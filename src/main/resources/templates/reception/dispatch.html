@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 
-<head th:replace="~{fragments/head :: head('Điều phối lượt khám & Ghế nha')}"></head>
+<head th:replace="~{fragments/head :: head('Điều phối ghế nha')}"></head>
 
 <body class="app-body">
   <div class="app-shell">
     <aside th:replace="~{fragments/sidebar :: sidebar('dispatch')}"></aside>
     <div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
     <div class="app-main">
-      <header th:replace="~{fragments/header :: appTopbar('Điều phối lượt khám')}"></header>
+      <header th:replace="~{fragments/header :: appTopbar('Điều phối ghế nha')}"></header>
       <main id="reception-content-area" class="app-content dispatch-page p-3"
         th:with="canManualDoctorAssign=${canAssignDoctor != null ? canAssignDoctor : (isAdmin == true or (session != null and session.isAdmin == true))}"
         th:attr="data-current-branch-id=${board.branchId}, data-can-manual-doctor-assign=${canManualDoctorAssign}">
@@ -17,6 +17,7 @@
         <link rel="stylesheet" th:href="@{/css/check-in.css}">
         <link rel="stylesheet" th:href="@{/css/reception-dispatch.css}">
         <link rel="stylesheet" th:href="@{/css/reception-workflow-navigation.css}">
+        <link rel="stylesheet" th:href="@{/css/reception-ui.css}">
         <style>
           .dv-toolbar-card {
             background: #ffffff;
@@ -204,46 +205,20 @@
               <i class="bi bi-diagram-3-fill"></i>
             </div>
             <div>
-              <h1 class="dv-page-title mb-0">Điều phối lượt khám &amp; Ghế nha</h1>
-              <p class="dv-page-subtitle">Quản lý sơ đồ ghế, điều phối bệnh nhân vào phòng khám và theo dõi trạng thái
-                điều trị</p>
+              <h1 class="dv-page-title mb-0">Điều phối ghế nha</h1>
+              <p class="dv-page-subtitle">Quản lý sơ đồ ghế, điều phối bệnh nhân vào phòng khám và theo dõi trạng thái điều trị</p>
             </div>
           </div>
-          <div class="d-flex align-items-center gap-2">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
             <div th:replace="~{fragments/header :: branchSelectInline}"></div>
-            <a th:href="@{/reception/dispatch(branchId=${board.branchId})}"
-              class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2">
+            <a th:href="@{/reception/dispatch(branchId=${board.branchId})}" class="rc-toolbar-btn">
               <i class="bi bi-arrow-clockwise"></i> Làm mới
             </a>
           </div>
         </div>
 
         <!-- 1. THANH DẪN HƯỚNG QUY TRÌNH TIẾP ĐÓN THỐNG NHẤT -->
-        <nav class="card border-0 shadow-sm rounded-4 mb-3 p-2 bg-white" data-reception-stepper
-          aria-label="Quy trình tiếp đón">
-          <div class="d-flex flex-wrap align-items-center gap-2 px-2 py-1">
-            <a th:href="@{/reception/appointments(branchId=${board.branchId})}"
-              class="btn btn-sm reception-step-pill rounded-pill text-decoration-none" title="Bước 1: Quản lý lịch hẹn">
-              <span class="badge rounded-circle">1</span><span>Lịch hẹn</span>
-            </a>
-            <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 11px;"></i>
-            <a th:href="@{/reception/check-in(branchId=${board.branchId})}"
-              class="btn btn-sm reception-step-pill rounded-pill text-decoration-none"
-              title="Bước 2: Tiếp đón &amp; Check-in">
-              <span class="badge rounded-circle">2</span><span>Tiếp đón &amp; Check-in</span>
-            </a>
-            <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 11px;"></i>
-            <span class="btn btn-sm reception-step-pill is-active rounded-pill"
-              title="Bước 3: Đang ở màn hình Điều phối ghế nha">
-              <span class="badge rounded-circle">3</span><span>Điều phối ghế nha</span>
-            </span>
-            <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 11px;"></i>
-            <a th:href="@{/reception/queue(branchId=${board.branchId})}"
-              class="btn btn-sm reception-step-pill rounded-pill text-decoration-none" title="Bước 4: Hàng chờ gọi số">
-              <span class="badge rounded-circle">4</span><span>Hàng chờ gọi số</span>
-            </a>
-          </div>
-        </nav>
+        <nav th:replace="~{fragments/reception-ui :: stepper('dispatch', ${board.branchId}, ${totalItems})}"></nav>
 
         <!-- 2. FLASH NOTIFICATIONS (HIỂN THỊ RÕ CẤP SỐ BAO NHIÊU, CHO AI, MÃ BN, LINK SANG HÀNG CHỜ & NÚT MỞ MODAL IN PHIẾU K80) -->
         <div
@@ -256,7 +231,7 @@
               <i class="bi bi-ticket-perforated-fill"></i>
             </div>
             <div>
-              <div class="d-flex align-items-center gap-2 mb-0.5">
+              <div class="d-flex align-items-center gap-2 mb-1">
                 <span class="badge bg-success text-white fw-bold rounded-pill px-3 py-1" style="font-size: 11px;">ĐỒNG
                   BỘ HÀNG CHỜ KHÁM</span>
                 <span th:if="${issuedTicketNumber != null}"
@@ -282,10 +257,9 @@
      ========================================================================= -->
         <div class="dv-toolbar-card mb-3">
           <!-- HÀNG 1: TÌM KIẾM NHANH (TRÁI) & ĐIỀU HƯỚNG MỐC THỜI GIAN (PHẢI) -->
-          <div class="d-flex align-items-center justify-content-between gap-3 flex-nowrap pb-2 mb-3 border-bottom"
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-3 border-bottom"
             style="border-color: #f1f5f9 !important;">
-            <!-- Live Search Box ProTable -->
-            <div class="dv-search-box" style="flex: 1; max-width: 440px; min-width: 250px;">
+            <div class="dv-search-box">
               <i class="bi bi-search search-lead-icon"></i>
               <input id="visitSearch" type="search"
                 placeholder="Tìm nhanh theo STT, Họ tên BN, Mã BN, SĐT, Mã ca khám..." th:value="${keyword}"
@@ -296,9 +270,7 @@
               </button>
             </div>
 
-            <!-- Cụm điều hướng & chọn mốc thời gian -->
-            <div class="d-flex align-items-center gap-2 flex-nowrap ms-auto flex-shrink-0">
-              <!-- Cụm chọn ngày: [< Thứ X, dd/MM/yyyy >] -->
+            <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
               <div class="dv-quick-segment" aria-label="Điều hướng ngày điều phối">
                 <button type="button" class="dv-seg-btn px-2" id="dispatchPrevDayBtn" title="Lùi lại">
                   <i class="bi bi-chevron-left"></i>
@@ -318,7 +290,6 @@
                 </button>
               </div>
 
-              <!-- Phạm vi thời gian: Hôm nay / Tuần này / Tháng này / Tất cả -->
               <div class="dv-quick-segment" role="group" aria-label="Phạm vi thời gian">
                 <button type="button" class="dv-seg-btn" id="dispatchTabToday"
                   th:classappend="${selectedDatePreset == 'TODAY'} ? 'active' : ''">
@@ -334,17 +305,15 @@
                 </button>
                 <button type="button" class="dv-seg-btn" id="dispatchTabAll"
                   th:classappend="${selectedDatePreset == 'ALL'} ? 'active' : ''">
-                  <i class="bi bi-infinity"></i> Tất cả ngày
+                  <i class="bi bi-infinity"></i> Tất cả
                 </button>
               </div>
             </div>
           </div>
 
-          <!-- HÀNG 2: PHÂN LOẠI TRẠNG THÁI (TRÁI) & SELECT BÁC SĨ + LỌC NÂNG CAO + IN (PHẢI) -->
-          <div class="d-flex align-items-center justify-content-between gap-2 flex-nowrap">
-            <!-- Phân loại trạng thái nhanh -->
-            <div class="dv-quick-segment flex-nowrap overflow-x-auto py-1" aria-label="Phân loại trạng thái"
-              style="scrollbar-width: thin;">
+          <!-- HÀNG 2: PHÂN LOẠI TRẠNG THÁI (TRÁI) & CHẾ ĐỘ XEM + BÁC SĨ + LỌC NÂNG CAO + IN (PHẢI) -->
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="dv-quick-segment" aria-label="Phân loại trạng thái">
               <button type="button" class="dv-seg-btn"
                 th:classappend="${selectedStatus == null or selectedStatus == 'ALL'} ? 'active' : ''" data-status="ALL"
                 title="Tất cả lượt khám">
@@ -363,7 +332,7 @@
               </button>
               <button type="button" class="dv-seg-btn" th:classappend="${selectedStatus == 'IN_EXAM'} ? 'active' : ''"
                 data-status="IN_EXAM" title="Đang khám / điều trị">
-                <span class="rounded-circle d-inline-block" style="width:7px;height:7px;background:#6366f1;"></span>
+                <span class="rounded-circle d-inline-block" style="width:7px;height:7px;background:#10b981;"></span>
                 Đang khám
               </button>
               <button type="button" class="dv-seg-btn" th:classappend="${selectedStatus == 'PRIORITY'} ? 'active' : ''"
@@ -373,15 +342,24 @@
               </button>
               <button type="button" class="dv-seg-btn" th:classappend="${selectedStatus == 'COMPLETED'} ? 'active' : ''"
                 data-status="COMPLETED" title="Đã hoàn thành">
-                <span class="rounded-circle d-inline-block" style="width:7px;height:7px;background:#10b981;"></span>
+                <span class="rounded-circle d-inline-block" style="width:7px;height:7px;background:#64748b;"></span>
                 Hoàn thành
               </button>
             </div>
 
-            <!-- Phải: Lọc bác sĩ + Nút Lọc nâng cao + Nút In (Đồng bộ chiều cao 38px, nằm ngang thẳng hàng) -->
-            <div class="d-flex align-items-center gap-2 flex-nowrap ms-auto flex-shrink-0">
-              <select id="dispatchDoctorFilter" class="form-select dv-adv-control"
-                style="width: 155px; min-width: 140px; height: 38px; border-radius: 10px; font-size: 13px; font-weight: 600; padding: 4px 28px 4px 10px; border: 1.5px solid #cbd5e1; background-color: #ffffff;">
+            <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+              <!-- Chuyển đổi chế độ xem: Bảng | Sơ đồ ghế -->
+              <div class="dv-quick-segment" role="group" aria-label="Chế độ hiển thị điều phối">
+                <button type="button" class="dv-seg-btn active" id="btnDispatchViewTable" onclick="setDispatchView('TABLE')">
+                  <i class="bi bi-table"></i> Bảng
+                </button>
+                <button type="button" class="dv-seg-btn" id="btnDispatchViewChairs" onclick="setDispatchView('CHAIRS')">
+                  <i class="bi bi-grid-3x3-gap-fill"></i> Sơ đồ ghế
+                  <span class="dv-seg-count" th:text="${#lists.size(board.chairs)}">0</span>
+                </button>
+              </div>
+
+              <select id="dispatchDoctorFilter" class="form-select dv-adv-control" style="width: 170px;">
                 <option value="">Tất cả bác sĩ</option>
                 <option th:each="doc : ${board.doctors}" th:value="${doc.id}"
                   th:text="|${doc.name} (${doc.waiting} chờ)|"
@@ -389,375 +367,324 @@
                 </option>
               </select>
 
-              <!-- Nút Lọc nâng cao -->
-              <button type="button" class="dv-adv-filter-btn" id="btnToggleDispatchAdvFilter"
-                style="height: 38px; border-radius: 10px; padding: 0 12px; font-size: 13px; font-weight: 600;">
+              <button type="button" class="dv-adv-filter-btn" id="btnToggleDispatchAdvFilter">
                 <i class="bi bi-funnel-fill text-primary"></i>
                 <span>Lọc nâng cao</span>
+                <span th:if="${selectedRoomId != null or selectedChairId != null}" class="dv-filter-pulse-badge"
+                      th:text="${(selectedRoomId != null ? 1 : 0) + (selectedChairId != null ? 1 : 0)}">1</span>
                 <i class="bi bi-chevron-down small"></i>
               </button>
 
-              <!-- Nút In -->
-              <button type="button" class="dv-adv-filter-btn px-0"
-                style="width: 38px; height: 38px; min-width: 38px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #0f172a; display: inline-flex; align-items: center; justify-content: center;"
+              <button type="button" class="dv-adv-filter-btn rc-icon-btn"
                 onclick="window.print()" title="In danh sách điều phối">
-                <i class="bi bi-printer fs-6 text-secondary"></i>
+                <i class="bi bi-printer"></i>
               </button>
             </div>
           </div>
 
-          <!-- PANEL LỌC NÂNG CAO (COLLAPSIBLE) -->
-          <div id="dispatchAdvFilterPanel" class="dv-adv-filter-panel mt-3 pt-3 border-top"
+          <!-- PANEL LỌC NÂNG CAO (AUTO-APPLY KHI ĐỔI PHÒNG / GHẾ) -->
+          <div id="dispatchAdvFilterPanel" class="mt-3 pt-3 border-top"
+            style="border-color: #f1f5f9 !important;"
             th:classappend="${selectedRoomId == null and selectedChairId == null} ? 'd-none' : ''">
-            <div class="row g-2">
-              <div class="col-12 col-md-4">
-                <label class="form-label small fw-bold text-muted mb-1">Phòng khám</label>
-                <select id="advFilterRoom" class="form-select form-select-sm dv-adv-control">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <span class="fw-bold text-dark d-flex align-items-center gap-2" style="font-size: 14px;">
+                <i class="bi bi-sliders2-vertical text-primary"></i> Lọc theo phòng &amp; ghế nha
+              </span>
+              <button type="button" class="btn btn-sm btn-link text-danger fw-bold text-decoration-none p-0" id="btnResetAdvFilter">
+                <i class="bi bi-arrow-counterclockwise me-1"></i>Đặt lại mặc định
+              </button>
+            </div>
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label for="advFilterRoom" class="dv-adv-label"><i class="bi bi-door-open text-primary"></i>Phòng khám</label>
+                <select id="advFilterRoom" class="form-select dv-adv-control" onchange="document.getElementById('btnApplyAdvFilter')?.click()">
                   <option value="">Tất cả phòng khám</option>
                   <option th:each="r : ${board.rooms}" th:value="${r.roomId}" th:text="${r.roomName}"
                     th:selected="${selectedRoomId != null and selectedRoomId == r.roomId}"></option>
                 </select>
               </div>
-              <div class="col-12 col-md-4">
-                <label class="form-label small fw-bold text-muted mb-1">Ghế nha</label>
-                <select id="advFilterChair" class="form-select form-select-sm dv-adv-control">
+              <div class="col-12 col-md-6">
+                <label for="advFilterChair" class="dv-adv-label"><i class="bi bi-hospital text-primary"></i>Ghế nha</label>
+                <select id="advFilterChair" class="form-select dv-adv-control" onchange="document.getElementById('btnApplyAdvFilter')?.click()">
                   <option value="">Tất cả ghế nha</option>
                   <option th:each="c : ${board.chairs}" th:value="${c.chairId}" th:text="${c.chairName}"
                     th:selected="${selectedChairId != null and selectedChairId == c.chairId}"></option>
                 </select>
               </div>
-              <div class="col-12 col-md-4 d-flex align-items-end gap-2">
-                <button type="button" class="btn btn-primary btn-sm fw-bold px-3 w-100"
-                  style="height: 44px; border-radius: 12px;" id="btnApplyAdvFilter">
-                  <i class="bi bi-check2-circle me-1"></i>Áp dụng
-                </button>
-                <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold px-3"
-                  style="height: 44px; border-radius: 12px;" id="btnResetAdvFilter">
-                  Đặt lại
-                </button>
-              </div>
             </div>
+            <button type="button" class="d-none" id="btnApplyAdvFilter"></button>
           </div>
         </div>
+
         <!-- =========================================================================
-     4. BẢNG GỘP ĐIỀU PHỐI GHẾ NHA DUY NHẤT (UNIFIED MATRIX TABLE)
-     ========================================================================= -->
-        <section class="dispatch-card-container mb-3" id="unifiedDispatchCard">
-          <div
-            class="dispatch-card-header bg-light-subtle d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3">
-            <div class="d-flex align-items-center gap-2">
-              <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center"
-                style="width: 28px; height: 28px; font-size: 13px;">
-                <i class="bi bi-table"></i>
+             3B. SƠ ĐỒ GHẾ NHA TRỰC QUAN (THEO PHÒNG KHÁM)
+             ========================================================================= -->
+        <section id="chairMapSection" class="mb-3 d-none" aria-label="Sơ đồ ghế nha">
+          <div class="dv-grid-card">
+            <div class="dv-grid-topbar">
+              <div class="d-flex align-items-center gap-2">
+                <h3 class="dv-grid-topbar-title">
+                  <i class="bi bi-grid-3x3-gap-fill text-primary"></i>
+                  <span>Sơ đồ ghế nha theo phòng khám</span>
+                </h3>
+                <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle fw-bold px-2 py-1"
+                      th:text="|${#lists.size(board.chairs)} ghế nha|">0 ghế nha</span>
               </div>
-              <h3 class="h6 fw-bold text-dark mb-0">Danh sách Điều phối &amp; Hàng chờ Ghế nha</h3>
+              <div class="d-flex flex-wrap align-items-center gap-2 small">
+                <span class="rc-status-pill st-active">Khả dụng</span>
+                <span class="rc-status-pill st-confirmed">Đang điều trị</span>
+                <span class="rc-status-pill st-pending">Vệ sinh / Chuẩn bị</span>
+                <span class="rc-status-pill st-muted">Bảo trì</span>
+              </div>
             </div>
-            <div class="d-flex align-items-center gap-2">
-              <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle fw-bold"
-                th:text="|Tổng cộng: ${totalItems} lượt khám|">Tổng cộng: 0 lượt khám</span>
+            <div class="p-3 bg-light-subtle">
+              <div th:if="${#lists.isEmpty(board.chairs)}"
+                   th:replace="~{fragments/reception-ui :: emptyState('Chưa cấu hình ghế nha', 'Chi nhánh hiện tại chưa có phòng khám hoặc ghế nha khả dụng.', null, null)}">
+              </div>
+
+              <div th:each="room : ${board.rooms}" class="rc-room-group"
+                   th:with="roomChairs=${board.chairs.?[room != null and room.roomId == #root.room.roomId]}">
+                <div class="rc-room-header">
+                  <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-door-open-fill text-primary"></i>
+                    <strong class="text-dark" th:text="${room.roomName}">Phòng khám 101</strong>
+                    <span class="dv-code-pill" th:text="${room.roomCode}">P101</span>
+                  </div>
+                  <span class="badge bg-light text-secondary border fw-semibold"
+                        th:text="|${#lists.size(roomChairs)} ghế|">0 ghế</span>
+                </div>
+                <div class="rc-chair-grid" th:if="${!#lists.isEmpty(roomChairs)}">
+                  <div th:each="chair : ${roomChairs}"
+                       class="rc-chair-card"
+                       th:classappend="${chair.status.name() == 'AVAILABLE' ? 'is-available' : (chair.status.name() == 'IN_USE' ? 'is-in-use' : (chair.status.name() == 'TURNOVER' ? 'is-turnover' : 'is-maintenance'))}"
+                       th:with="activeVisits=${board.visits.?[chairId != null and chairId == #root.chair.chairId and (status.name() == 'IN_EXAM' or status.name() == 'IN_TREATMENT' or status.name() == 'WAITING')]}">
+                    <div class="d-flex align-items-start justify-content-between gap-2">
+                      <div>
+                        <div class="fw-bold text-dark" th:text="${chair.chairName}">Ghế điều trị 01</div>
+                        <span class="dv-code-pill" th:text="${chair.chairCode}">G01</span>
+                      </div>
+                      <span class="rc-status-pill"
+                            th:classappend="${chair.status.name() == 'AVAILABLE' ? 'st-active' : (chair.status.name() == 'IN_USE' ? 'st-confirmed' : (chair.status.name() == 'TURNOVER' ? 'st-pending' : 'st-muted'))}"
+                            th:text="${chair.status.name() == 'AVAILABLE' ? 'Khả dụng' : (chair.status.name() == 'IN_USE' ? 'Đang dùng' : (chair.status.name() == 'TURNOVER' ? 'Vệ sinh' : 'Bảo trì'))}">Khả dụng</span>
+                    </div>
+
+                    <div th:if="${!#lists.isEmpty(activeVisits)}" class="rc-chair-patient" th:with="av=${activeVisits[0]}">
+                      <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                        <strong class="text-dark text-truncate" th:text="${av.patientProfile != null ? av.patientProfile.fullName : 'Bệnh nhân'}">Bệnh nhân</strong>
+                        <span class="dv-code-pill" th:if="${board.issued[av.visitId] != null}" th:text="${board.issued[av.visitId]}">01</span>
+                      </div>
+                      <div class="text-muted small d-flex align-items-center justify-content-between gap-2">
+                        <span class="text-truncate" th:text="${av.primaryDoctor != null ? av.primaryDoctor.fullName : 'Chưa gán BS'}">BS. Lê Hoàng Nam</span>
+                        <span class="font-monospace" th:if="${av.checkInAt != null}" th:text="${#temporals.format(av.checkInAt, 'HH:mm')}">08:30</span>
+                      </div>
+                    </div>
+                    <div th:if="${#lists.isEmpty(activeVisits)}" class="text-muted small py-2">
+                      <i class="bi bi-check-circle me-1 text-success" th:if="${chair.status.name() == 'AVAILABLE'}"></i>
+                      <span th:text="${chair.status.name() == 'AVAILABLE' ? 'Sẵn sàng đón bệnh nhân' : (chair.status.name() == 'TURNOVER' ? 'Đang khử khuẩn / chuẩn bị dụng cụ' : 'Chưa có bệnh nhân trên ghế')}">Sẵn sàng</span>
+                    </div>
+
+                    <div class="d-flex align-items-center justify-content-end gap-2 mt-auto" th:if="${chair.status.name() == 'TURNOVER'}">
+                      <button type="button" class="rc-action-btn is-tonal"
+                              th:onclick="|completeChairTurnover(${chair.chairId})|">
+                        <i class="bi bi-check2-circle"></i><span>Hoàn tất vệ sinh</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div th:if="${#lists.isEmpty(roomChairs)}" class="text-muted small py-2">Phòng chưa có ghế nha.</div>
+              </div>
             </div>
           </div>
+        </section>
 
-          <div class="dispatch-card-body pt-2 pb-3">
-            <div th:if="${totalItems == 0}" class="card border-0 rounded-4 p-5 text-center text-muted mb-2 bg-white">
-              <i class="bi bi-inbox fs-1 text-secondary opacity-50 d-block mb-2"></i>
-              <span class="fw-semibold">Không tìm thấy lượt điều phối nào phù hợp với bộ lọc hiện tại.</span>
+        <!-- =========================================================================
+             4. BẢNG ĐIỀU PHỐI GHẾ NHA (CHUẨN dv-grid-card + BẢNG GỌN 8 CỘT)
+             ========================================================================= -->
+        <section class="dv-grid-card mb-3" id="unifiedDispatchCard">
+          <div class="dv-grid-topbar">
+            <div class="d-flex align-items-center gap-2">
+              <h3 class="dv-grid-topbar-title">
+                <i class="bi bi-table text-primary"></i>
+                <span>Danh sách điều phối ghế nha</span>
+              </h3>
+              <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle fw-bold px-2 py-1"
+                th:text="|${totalItems} lượt khám|">0 lượt khám</span>
             </div>
 
-            <div class="dv-table-scroll-container rounded-3 border" th:if="${totalItems > 0}">
-              <table class="dv-amis-table align-middle mb-0" id="unifiedDispatchTable">
-                <thead>
-                  <tr>
-                    <th data-col="queueOrder" class="text-center" style="width: 110px; min-width: 95px;">
-                      <div class="dv-th-inner justify-content-center text-center"><span>Số phiếu / STT</span></div>
-                    </th>
-                    <th data-col="patientCode" class="text-center" style="width: 120px; min-width: 110px;">
-                      <div class="dv-th-inner justify-content-center text-center"><span>Mã BN</span></div>
-                    </th>
-                    <th data-col="checkInTime" class="text-center" style="width: 100px; min-width: 90px;">
-                      <div class="dv-th-inner justify-content-center text-center"><span>Giờ đến</span></div>
-                    </th>
-                    <th data-col="patientName" class="text-center" style="width: 180px; min-width: 150px;">
-                      <div class="dv-th-inner justify-content-center text-center"><span>Bệnh nhân</span></div>
-                    </th>
-                    <th data-col="phone" class="text-center" style="width: 135px; min-width: 120px;">
-                      <div class="dv-th-inner justify-content-center text-center"><span>Số điện thoại</span></div>
-                    </th>
-                    <th data-col="doctor" class="text-center" style="width: 190px; min-width: 160px;">
-                      <div class="dv-th-inner justify-content-center text-center"><span>Bác sĩ phụ trách</span></div>
-                    </th>
-                    <th data-col="type" class="text-center" style="width: 120px; min-width: 105px;">
-                      <div class="dv-th-inner justify-content-center text-center"><span>Phân loại</span></div>
-                    </th>
-                    <th data-col="roomChair" class="text-center" style="width: 180px; min-width: 150px;">
-                      <div class="dv-th-inner justify-content-center text-center"><span>Phòng &amp; Ghế</span></div>
-                    </th>
-                    <th data-col="symptoms" class="text-center" style="width: 200px; min-width: 160px;">
-                      <div class="dv-th-inner justify-content-center text-center"><span>Nội dung khám</span></div>
-                    </th>
-                    <th data-col="status" class="text-center" style="width: 135px; min-width: 120px;">
-                      <div class="dv-th-inner justify-content-center text-center"><span>Trạng thái</span></div>
-                    </th>
-                    <th data-col="actions" class="text-center" style="width: 175px; min-width: 160px;">
-                      <div class="dv-th-inner justify-content-center text-center"><span>Thao tác</span></div>
-                    </th>
-                    <th class="dv-floating-actions-track"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr th:each="v, vStat : ${items}" class="dv-data-row dispatch-table-row" th:attr="data-visit-id=${v.visitId},
-                             data-visit-code=${v.visitCode},
-                             data-patient-name=${v.patientProfile != null ? v.patientProfile.fullName : ''},
-                             data-patient-code=${v.patientProfile != null ? v.patientProfile.patientCode : ''},
-                             data-phone=${v.patientProfile != null ? v.patientProfile.phoneNumber : ''},
-                             data-doctor-name=${v.primaryDoctor != null ? v.primaryDoctor.fullName : 'Chưa phân công'},
-                             data-room-name=${board.roomNames[v.visitId]},
-                             data-chair-name=${board.chairNames[v.visitId]},
-                             data-ticket-number=${board.issued[v.visitId] != null ? board.issued[v.visitId] : 'Chưa cấp'},
-                             data-symptoms=${v.initialSymptoms},
-                             data-checkin-time=${#temporals.format(v.checkInAt, 'HH:mm dd/MM/yyyy')},
-                             data-search=|${v.visitCode} ${v.patientProfile != null ? v.patientProfile.fullName + ' ' + v.patientProfile.patientCode + ' ' + v.patientProfile.phoneNumber : ''} ${v.primaryDoctor != null ? v.primaryDoctor.fullName : 'chưa phân công'} ${v.initialSymptoms} ${board.issued[v.visitId] != null ? board.issued[v.visitId] : ''}|,
-                             data-doctor-id=${v.primaryDoctor != null ? v.primaryDoctor.staffId : ''}">
+            <!-- Nút Tùy biến cột & Ghim cột chuẩn MISA AMIS -->
+            <div th:replace="~{fragments/reception-ui :: columnCustomizer('dispatchColCustomizerWrapper', 'btnDispatchColCustomizer', 'dispatchColPopover', 'dispatchPinnedBadge', 'dispatchColList')}"></div>
+          </div>
 
-                    <!-- 1. Số phiếu / STT -->
-                    <td data-col="queueOrder" class="text-center">
-                      <div th:if="${board.issued[v.visitId] != null}">
-                        <span th:if="${v.visitType.name() == 'EMERGENCY'}"
-                          class="badge bg-danger text-white font-monospace fw-bold px-2 py-1" style="font-size: 13px;"
-                          th:text="${board.issued[v.visitId]}">P-01</span>
-                        <span
-                          th:if="${v.visitType.name() != 'EMERGENCY' and (board.issued[v.visitId].startsWith('P-') or v.status.name() == 'WAITING_RESULT')}"
-                          class="badge bg-warning text-dark font-monospace fw-bold px-2 py-1" style="font-size: 13px;"
-                          th:text="${board.issued[v.visitId]}">P-01</span>
-                        <span
-                          th:if="${v.visitType.name() != 'EMERGENCY' and v.status.name() != 'WAITING_RESULT' and !board.issued[v.visitId].startsWith('P-')}"
-                          class="badge bg-primary text-white font-monospace fw-bold px-2 py-1" style="font-size: 13px;"
-                          th:text="${board.issued[v.visitId]}">01</span>
-                      </div>
-                      <div th:if="${board.issued[v.visitId] == null}">
-                        <span class="badge bg-light text-muted border font-monospace" style="font-size: 11px;">Chưa cấp
-                          số</span>
-                      </div>
-                    </td>
+          <!-- Trạng thái trống SVG chuẩn (chỉ render khi totalItems == 0) -->
+          <div th:if="${totalItems == 0}"
+               class="card border-0 rounded-4 p-5 text-center text-muted mb-2 bg-white rc-empty-state">
+              <svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="width: 120px; height: 90px; margin: 0 auto 12px auto; display: block;">
+                  <ellipse cx="110" cy="148" rx="76" ry="12" fill="#E2E8F0" opacity="0.7" />
+                  <rect x="48" y="24" width="96" height="118" rx="14" fill="#FFFFFF" stroke="#94A3B8" stroke-width="3" />
+                  <rect x="76" y="14" width="40" height="18" rx="6" fill="#0284C7" />
+                  <rect x="64" y="48" width="44" height="8" rx="4" fill="#BAE6FD" />
+                  <rect x="64" y="66" width="64" height="7" rx="3.5" fill="#E2E8F0" />
+                  <circle cx="148" cy="102" r="32" fill="#EFF6FF" stroke="#0284C7" stroke-width="3" />
+                  <line x1="171" y1="124" x2="190" y2="143" stroke="#0284C7" stroke-width="6" stroke-linecap="round" />
+              </svg>
+              <h5 class="fw-bold text-dark">Không có lượt điều phối phù hợp</h5>
+              <p class="small text-muted mb-0">Chưa có lượt khám nào khớp với bộ lọc hiện tại. Hãy đổi mốc thời gian hoặc xóa bộ lọc.</p>
+          </div>
 
-                    <!-- 2. Mã bệnh nhân -->
-                    <td data-col="patientCode" class="text-center">
-                      <span class="badge bg-light text-dark border font-monospace fw-bold"
-                        th:text="${v.patientProfile != null ? v.patientProfile.patientCode : '---'}">BN001</span>
-                    </td>
+          <div class="rc-table-wrap" th:if="${totalItems > 0}">
+            <table class="rc-compact-table align-middle mb-0" id="unifiedDispatchTable">
+              <thead>
+                <tr>
+                  <th data-col="queueOrder" style="width: 145px;">Số phiếu &amp; Loại</th>
+                  <th data-col="patientName" style="width: 220px;">Bệnh nhân</th>
+                  <th data-col="checkInTime" class="text-center" style="width: 85px;">Giờ đến</th>
+                  <th data-col="doctor" style="width: 175px;">Bác sĩ phụ trách</th>
+                  <th data-col="roomChair" style="width: 165px;">Phòng &amp; Ghế</th>
+                  <th data-col="symptoms">Nội dung khám</th>
+                  <th data-col="status" class="text-center" style="width: 125px;">Trạng thái</th>
+                  <th data-col="actions" class="text-end" style="width: 150px;">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="v, vStat : ${items}" class="dv-data-row dispatch-table-row" th:attr="data-visit-id=${v.visitId},
+                           data-visit-code=${v.visitCode},
+                           data-patient-name=${v.patientProfile != null ? v.patientProfile.fullName : ''},
+                           data-patient-code=${v.patientProfile != null ? v.patientProfile.patientCode : ''},
+                           data-phone=${v.patientProfile != null ? v.patientProfile.phoneNumber : ''},
+                           data-doctor-name=${v.primaryDoctor != null ? v.primaryDoctor.fullName : 'Chưa phân công'},
+                           data-room-name=${board.roomNames[v.visitId]},
+                           data-chair-name=${board.chairNames[v.visitId]},
+                           data-ticket-number=${board.issued[v.visitId] != null ? board.issued[v.visitId] : 'Chưa cấp'},
+                           data-symptoms=${v.initialSymptoms},
+                           data-checkin-time=${#temporals.format(v.checkInAt, 'HH:mm dd/MM/yyyy')},
+                           data-search=|${v.visitCode} ${v.patientProfile != null ? v.patientProfile.fullName + ' ' + v.patientProfile.patientCode + ' ' + v.patientProfile.phoneNumber : ''} ${v.primaryDoctor != null ? v.primaryDoctor.fullName : 'chưa phân công'} ${v.initialSymptoms} ${board.issued[v.visitId] != null ? board.issued[v.visitId] : ''}|,
+                           data-doctor-id=${v.primaryDoctor != null ? v.primaryDoctor.staffId : ''}">
 
-                    <!-- 3. Giờ đến -->
-                    <td data-col="checkInTime" class="text-center">
-                      <span class="fw-semibold text-dark"
-                        th:text="${#temporals.format(v.checkInAt, 'HH:mm')}">--:--</span>
-                    </td>
+                  <!-- 1. Chip vé gộp Số phiếu + Phân loại -->
+                  <td data-col="queueOrder">
+                    <span class="rc-ticket-chip"
+                          th:classappend="${v.visitType.name() == 'EMERGENCY' ? 'is-emergency' : ((v.status.name() == 'WAITING_RESULT' or (board.issued[v.visitId] != null and board.issued[v.visitId].startsWith('P-'))) ? 'is-priority' : (board.issued[v.visitId] != null ? 'is-normal' : 'is-waiting'))}">
+                      <span class="rc-ticket-no" th:text="${board.issued[v.visitId] != null ? board.issued[v.visitId] : '—'}">P-01</span>
+                      <span class="rc-ticket-kind"
+                            th:text="${v.visitType.name() == 'EMERGENCY' ? 'Cấp cứu' : (v.status.name() == 'WAITING_RESULT' ? 'Ưu tiên CLS' : ((board.issued[v.visitId] != null and board.issued[v.visitId].startsWith('P-')) ? 'Ưu tiên' : (v.visitType.name() == 'WALK_IN' ? 'Vãng lai' : 'Hẹn trước')))}">Vãng lai</span>
+                    </span>
+                  </td>
 
-                    <!-- 4. Tên Bệnh nhân -->
-                    <td data-col="patientName" class="overflow-hidden">
-                      <strong class="text-dark text-truncate d-block"
+                  <!-- 2. Bệnh nhân (Gộp Tên + Mã BN · SĐT) -->
+                  <td data-col="patientName">
+                    <div class="rc-patient-cell">
+                      <span class="rc-patient-name"
                         th:text="${v.patientProfile != null ? v.patientProfile.fullName : 'Bệnh nhân'}"
-                        th:title="${v.patientProfile != null ? v.patientProfile.fullName : ''}">Nguyễn Minh An</strong>
-                    </td>
-
-                    <!-- 5. Số điện thoại -->
-                    <td data-col="phone" class="text-center">
-                      <span class="text-dark fw-medium small"
-                        th:text="${v.patientProfile != null ? v.patientProfile.phoneNumber : '---'}">0901100001</span>
-                    </td>
-
-                    <!-- 6. Bác sĩ phụ trách -->
-                    <td data-col="doctor" class="text-center">
-                      <div th:if="${v.primaryDoctor != null}">
-                        <strong class="text-primary d-block small" th:text="${v.primaryDoctor.fullName}">BS. Lê Hoàng
-                          Nam</strong>
-                        <span class="badge rounded-pill bg-light text-secondary border fw-normal"
-                          style="font-size: 10px;">Chính thức</span>
+                        th:title="${v.patientProfile != null ? v.patientProfile.fullName : ''}">Nguyễn Minh An</span>
+                      <div class="rc-patient-meta">
+                        <span class="dv-code-pill" th:text="${v.patientProfile != null ? v.patientProfile.patientCode : '---'}">BN001</span>
+                        <span>·</span>
+                        <span th:text="${v.patientProfile != null ? v.patientProfile.phoneNumber : '---'}">0901100001</span>
                       </div>
-                      <div th:if="${v.primaryDoctor == null}">
-                        <span
-                          class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-semibold"
-                          style="font-size: 11px;">
-                          <i class="bi bi-clock me-1"></i>Chưa phân công
-                        </span>
-                      </div>
-                    </td>
+                    </div>
+                  </td>
 
-                    <!-- 7. Phân loại -->
-                    <td data-col="type" class="text-center">
-                      <span class="badge rounded-pill bg-danger text-white" th:if="${v.visitType.name() == 'EMERGENCY'}"
-                        style="font-size: 11.5px; padding: 4px 10px;">
-                        Cấp cứu
-                      </span>
-                      <span class="badge rounded-pill text-white"
-                        style="background:#7c3aed; font-size: 11.5px; padding: 4px 10px;"
-                        th:if="${v.status.name() == 'WAITING_RESULT'}">
-                        Ưu tiên CLS
-                      </span>
-                      <span class="badge rounded-pill bg-warning text-dark fw-bold"
-                        th:if="${board.issued[v.visitId] != null and board.issued[v.visitId].startsWith('P-') and v.visitType.name() != 'EMERGENCY' and v.status.name() != 'WAITING_RESULT'}"
-                        style="font-size: 11.5px; padding: 4px 10px;">
-                        Ưu tiên
-                      </span>
-                      <span class="badge rounded-pill bg-light text-secondary border"
-                        style="font-size: 11.5px; padding: 4px 10px;"
-                        th:if="${v.visitType.name() != 'EMERGENCY' and v.status.name() != 'WAITING_RESULT' and (board.issued[v.visitId] == null or !board.issued[v.visitId].startsWith('P-'))}"
-                        th:text="${v.visitType.name() == 'WALK_IN' ? 'Vãng lai' : 'Hẹn trước'}">Hẹn trước</span>
-                    </td>
+                  <!-- 3. Giờ đến -->
+                  <td data-col="checkInTime" class="text-center">
+                    <span class="fw-bold text-dark font-monospace"
+                      th:text="${#temporals.format(v.checkInAt, 'HH:mm')}">--:--</span>
+                  </td>
 
-                    <!-- 8. Phòng & Ghế nha -->
-                    <td data-col="roomChair" class="text-center overflow-hidden">
-                      <div class="small fw-semibold text-dark text-truncate"
-                        th:title="${board.roomNames[v.visitId] != null ? board.roomNames[v.visitId] : 'Chưa xếp phòng'}">
-                        <i class="bi bi-door-open text-primary me-1"></i><span
-                          th:text="${board.roomNames[v.visitId] != null ? board.roomNames[v.visitId] : 'Chưa xếp phòng'}">Phòng
-                          101</span>
-                      </div>
-                      <div class="text-muted text-truncate" style="font-size: 11.5px;"
-                        th:title="${board.chairNames[v.visitId] != null ? board.chairNames[v.visitId] : 'Chưa gán ghế'}"
-                        th:text="${board.chairNames[v.visitId] != null ? board.chairNames[v.visitId] : 'Chưa gán ghế'}">
-                        Ghế 01</div>
-                    </td>
+                  <!-- 4. Bác sĩ phụ trách -->
+                  <td data-col="doctor">
+                    <div th:if="${v.primaryDoctor != null}">
+                      <span class="fw-semibold text-dark d-block text-truncate" style="max-width: 170px;" th:text="${v.primaryDoctor.fullName}">BS. Lê Hoàng Nam</span>
+                    </div>
+                    <div th:if="${v.primaryDoctor == null}">
+                      <span class="rc-status-pill st-pending">Chưa phân công</span>
+                    </div>
+                  </td>
 
-                    <!-- 9. Nội dung khám -->
-                    <td data-col="symptoms" class="overflow-hidden">
-                      <div class="small fw-medium text-dark text-truncate"
-                        th:text="${v.initialSymptoms != null and !v.initialSymptoms.isBlank() ? v.initialSymptoms : '—'}"
-                        th:title="${v.initialSymptoms}">Khám tổng quát và tư vấn</div>
-                    </td>
+                  <!-- 5. Phòng & Ghế nha -->
+                  <td data-col="roomChair">
+                    <div class="fw-semibold text-dark text-truncate" style="max-width: 160px; font-size: 13px;"
+                      th:title="${board.roomNames[v.visitId] != null ? board.roomNames[v.visitId] : 'Chưa xếp phòng'}"
+                      th:text="${board.roomNames[v.visitId] != null ? board.roomNames[v.visitId] : 'Chưa xếp phòng'}">Phòng 101</div>
+                    <div class="text-muted text-truncate" style="max-width: 160px; font-size: 12px;"
+                      th:title="${board.chairNames[v.visitId] != null ? board.chairNames[v.visitId] : 'Chưa xếp ghế'}"
+                      th:text="${board.chairNames[v.visitId] != null ? board.chairNames[v.visitId] : 'Chưa xếp ghế'}">Ghế 01</div>
+                  </td>
 
-                    <!-- 10. Trạng thái -->
-                    <td data-col="status" class="text-center">
-                      <span th:if="${v.status.name() == 'WAITING_RESULT'}" class="badge rounded-pill text-white"
-                        style="background:#7c3aed; font-size: 11.5px; padding: 4px 10px;">
-                        Chờ KQ CLS
-                      </span>
-                      <span th:if="${v.status.name() == 'IN_EXAM' or v.status.name() == 'IN_TREATMENT'}"
-                        class="badge rounded-pill bg-primary text-white" style="font-size: 11.5px; padding: 4px 10px;">
-                        Đang khám
-                      </span>
-                      <span th:if="${v.status.name() == 'COMPLETED' or v.status.name() == 'WAITING_PAYMENT'}"
-                        class="badge rounded-pill bg-success text-white" style="font-size: 11.5px; padding: 4px 10px;">
-                        Hoàn thành
-                      </span>
-                      <span th:if="${v.status.name() == 'WAITING' and v.primaryDoctor != null}"
-                        class="badge rounded-pill bg-warning text-dark" style="font-size: 11.5px; padding: 4px 10px;">
-                        Chờ khám
-                      </span>
-                      <span th:if="${v.status.name() == 'WAITING' and v.primaryDoctor == null}"
-                        class="badge rounded-pill bg-secondary text-white"
-                        style="font-size: 11.5px; padding: 4px 10px;">
-                        Chưa phân bổ
-                      </span>
-                    </td>
+                  <!-- 6. Nội dung khám -->
+                  <td data-col="symptoms">
+                    <div class="text-secondary text-truncate" style="max-width: 210px;"
+                      th:text="${v.initialSymptoms != null and !v.initialSymptoms.isBlank() ? v.initialSymptoms : '—'}"
+                      th:title="${v.initialSymptoms}">Khám tổng quát và tư vấn</div>
+                  </td>
 
-                    <!-- 11. Cột Thao tác tĩnh -->
-                    <td data-col="actions" class="text-center">
-                      <div class="dv-actions-cell-always d-flex align-items-center justify-content-center gap-1">
-                        <!-- Nút Phân công / Điều phối tự động nếu chưa có Bác sĩ -->
-                        <button th:if="${v.primaryDoctor == null}" type="button"
-                          class="dv-equal-btn-primary btn-open-assign" th:attr="data-visit-id=${v.visitId},
-                                   data-visit-code=${v.visitCode},
-                                   data-patient-name=${v.patientProfile != null ? v.patientProfile.fullName : ''},
-                                   data-patient-code=${v.patientProfile != null ? v.patientProfile.patientCode : ''},
-                                   data-symptoms=${v.initialSymptoms},
-                                   data-is-emergency=${v.visitType != null and v.visitType.name() == 'EMERGENCY'},
-                                   data-requested-doctor=${v.appointmentId != null and board.requests[v.appointmentId] != null ? board.requests[v.appointmentId].id : null},
-                                   data-requested-doctor-name=${v.appointmentId != null and board.requests[v.appointmentId] != null ? board.requests[v.appointmentId].name : null},
-                                   data-current-room=${v.roomId},
-                                   data-current-chair=${v.chairId}">
-                          <i class="bi bi-person-plus-fill"></i>
-                          <span th:text="${canManualDoctorAssign ? 'Phân BS' : 'Điều phối'}">Phân BS</span>
+                  <!-- 7. Trạng thái (Hệ màu thống nhất rc-status-pill) -->
+                  <td data-col="status" class="text-center">
+                    <span th:if="${v.status.name() == 'WAITING_RESULT'}" class="rc-status-pill st-priority">Chờ KQ CLS</span>
+                    <span th:if="${v.status.name() == 'IN_EXAM' or v.status.name() == 'IN_TREATMENT'}" class="rc-status-pill st-active">Đang khám</span>
+                    <span th:if="${v.status.name() == 'COMPLETED' or v.status.name() == 'WAITING_PAYMENT'}" class="rc-status-pill st-done">Hoàn thành</span>
+                    <span th:if="${v.status.name() == 'WAITING' and v.primaryDoctor != null}" class="rc-status-pill st-confirmed">Chờ khám</span>
+                    <span th:if="${v.status.name() == 'WAITING' and v.primaryDoctor == null}" class="rc-status-pill st-pending">Chưa phân bổ</span>
+                  </td>
+
+                  <!-- 8. Thao tác (1 DOM duy nhất — không lặp floating track) -->
+                  <td data-col="actions" class="text-end">
+                    <div class="rc-row-actions">
+                      <button th:if="${v.primaryDoctor == null}" type="button"
+                        class="rc-action-btn is-tonal btn-open-assign" th:attr="data-visit-id=${v.visitId},
+                                 data-visit-code=${v.visitCode},
+                                 data-patient-name=${v.patientProfile != null ? v.patientProfile.fullName : ''},
+                                 data-patient-code=${v.patientProfile != null ? v.patientProfile.patientCode : ''},
+                                 data-symptoms=${v.initialSymptoms},
+                                 data-is-emergency=${v.visitType != null and v.visitType.name() == 'EMERGENCY'},
+                                 data-requested-doctor=${v.appointmentId != null and board.requests[v.appointmentId] != null ? board.requests[v.appointmentId].id : null},
+                                 data-requested-doctor-name=${v.appointmentId != null and board.requests[v.appointmentId] != null ? board.requests[v.appointmentId].name : null},
+                                 data-current-room=${v.roomId},
+                                 data-current-chair=${v.chairId}">
+                        <i class="bi bi-person-plus-fill"></i>
+                        <span th:text="${canManualDoctorAssign ? 'Phân BS' : 'Điều phối'}">Điều phối</span>
+                      </button>
+
+                      <button th:if="${canManualDoctorAssign and v.primaryDoctor != null}" type="button"
+                        class="rc-action-btn btn-open-transfer" th:attr="data-visit-id=${v.visitId},
+                                 data-visit-code=${v.visitCode},
+                                 data-patient-name=${v.patientProfile != null ? v.patientProfile.fullName : ''},
+                                 data-patient-code=${v.patientProfile != null ? v.patientProfile.patientCode : ''},
+                                 data-symptoms=${v.initialSymptoms},
+                                 data-current-doctor=${v.primaryDoctor.staffId},
+                                 data-current-doctor-name=${v.primaryDoctor.fullName},
+                                 data-current-chair=${v.chairId != null ? v.chairId : ''}">
+                        <i class="bi bi-arrow-left-right text-primary"></i>
+                        <span>Đổi BS</span>
+                      </button>
+
+                      <button th:if="${board.ticketIds[v.visitId] != null or board.issued[v.visitId] != null}"
+                        type="button" class="rc-action-btn is-tonal"
+                        th:onclick="|printTicketDirect(${board.ticketIds[v.visitId] != null ? board.ticketIds[v.visitId] : v.visitId})|"
+                        title="In phiếu khám A6 tại chỗ">
+                        <i class="bi bi-printer-fill"></i>
+                        <span>In</span>
+                      </button>
+
+                      <form th:if="${board.issued[v.visitId] == null}"
+                        th:action="@{/reception/dispatch/{id}/ticket(id=${v.visitId})}" method="post"
+                        class="d-inline mb-0">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                        <input type="hidden" name="branchId" th:value="${board.branchId}">
+                        <input type="hidden" name="priority"
+                          th:value="${v.visitType.name() == 'EMERGENCY' or v.status.name() == 'WAITING_RESULT'}">
+                        <input type="hidden" name="reason"
+                          th:value="${v.status.name() == 'WAITING_RESULT' ? 'Bệnh nhân quay lại sau cận lâm sàng chờ đọc kết quả' : 'Cấp số khám tại bàn điều phối'}">
+                        <button type="submit" class="rc-action-btn is-tonal">
+                          <i class="bi bi-ticket-perforated"></i>
+                          <span>Cấp số</span>
                         </button>
-
-                        <!-- Nút Đổi Bác sĩ nếu đã có Bác sĩ (chỉ dành cho Admin/quyền phân bổ lâm sàng) -->
-                        <button th:if="${canManualDoctorAssign and v.primaryDoctor != null}" type="button"
-                          class="dv-equal-btn-secondary btn-open-transfer" th:attr="data-visit-id=${v.visitId},
-                                   data-visit-code=${v.visitCode},
-                                   data-patient-name=${v.patientProfile != null ? v.patientProfile.fullName : ''},
-                                   data-patient-code=${v.patientProfile != null ? v.patientProfile.patientCode : ''},
-                                   data-symptoms=${v.initialSymptoms},
-                                   data-current-doctor=${v.primaryDoctor.staffId},
-                                   data-current-doctor-name=${v.primaryDoctor.fullName},
-                                   data-current-chair=${v.chairId != null ? v.chairId : ''}">
-                          <i class="bi bi-arrow-left-right text-primary"></i>
-                          <span>Đổi BS</span>
-                        </button>
-
-                        <!-- Nút In phiếu A6 trực tiếp 1-chạm -->
-                        <button th:if="${board.ticketIds[v.visitId] != null or board.issued[v.visitId] != null}"
-                          type="button" class="dv-equal-btn-primary"
-                          th:onclick="|printTicketDirect(${board.ticketIds[v.visitId] != null ? board.ticketIds[v.visitId] : v.visitId})|"
-                          title="In phiếu khám A6 tại chỗ">
-                          <i class="bi bi-printer-fill"></i>
-                          <span>In</span>
-                        </button>
-
-                        <!-- Nút Cấp số (dự phòng nếu chưa có số) -->
-                        <form th:if="${board.issued[v.visitId] == null}"
-                          th:action="@{/reception/dispatch/{id}/ticket(id=${v.visitId})}" method="post"
-                          class="d-inline mb-0">
-                          <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
-                          <input type="hidden" name="branchId" th:value="${board.branchId}">
-                          <input type="hidden" name="priority"
-                            th:value="${v.visitType.name() == 'EMERGENCY' or v.status.name() == 'WAITING_RESULT'}">
-                          <input type="hidden" name="reason"
-                            th:value="${v.status.name() == 'WAITING_RESULT' ? 'Bệnh nhân quay lại sau cận lâm sàng chờ đọc kết quả' : 'Cấp số khám tại bàn điều phối'}">
-                          <button type="submit" class="dv-equal-btn-primary">
-                            <i class="bi bi-ticket-perforated"></i>
-                            <span>Cấp số</span>
-                          </button>
-                        </form>
-                      </div>
-                    </td>
-
-                    <!-- 12. Thanh thao tác nổi bám mép phải khi hover -->
-                    <td class="dv-floating-actions-track">
-                      <div class="dv-floating-actions-bar">
-                        <button th:if="${v.primaryDoctor == null}" type="button"
-                          class="dv-equal-btn-primary btn-open-assign" th:attr="data-visit-id=${v.visitId},
-                                   data-visit-code=${v.visitCode},
-                                   data-patient-name=${v.patientProfile != null ? v.patientProfile.fullName : ''},
-                                   data-patient-code=${v.patientProfile != null ? v.patientProfile.patientCode : ''},
-                                   data-symptoms=${v.initialSymptoms}">
-                          <i class="bi bi-person-plus-fill"></i><span
-                            th:text="${canManualDoctorAssign ? 'Phân BS' : 'Điều phối'}">Phân BS</span>
-                        </button>
-                        <button th:if="${canManualDoctorAssign and v.primaryDoctor != null}" type="button"
-                          class="dv-equal-btn-secondary btn-open-transfer" th:attr="data-visit-id=${v.visitId},
-                                   data-visit-code=${v.visitCode},
-                                   data-patient-name=${v.patientProfile != null ? v.patientProfile.fullName : ''},
-                                   data-patient-code=${v.patientProfile != null ? v.patientProfile.patientCode : ''},
-                                   data-symptoms=${v.initialSymptoms},
-                                   data-current-doctor=${v.primaryDoctor.staffId},
-                                   data-current-doctor-name=${v.primaryDoctor.fullName},
-                                   data-current-chair=${v.chairId != null ? v.chairId : ''}">
-                          <i class="bi bi-arrow-left-right text-primary"></i><span>Đổi BS</span>
-                        </button>
-                        <button th:if="${board.ticketIds[v.visitId] != null or board.issued[v.visitId] != null}"
-                          type="button" class="dv-equal-btn-primary"
-                          th:onclick="|printTicketDirect(${board.ticketIds[v.visitId] != null ? board.ticketIds[v.visitId] : v.visitId})|"
-                          title="In phiếu khám A6 tại chỗ">
-                          <i class="bi bi-printer-fill"></i><span>In phiếu</span>
-                        </button>
-                        <form th:if="${board.issued[v.visitId] == null}"
-                          th:action="@{/reception/dispatch/{id}/ticket(id=${v.visitId})}" method="post"
-                          class="d-inline mb-0">
-                          <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
-                          <input type="hidden" name="branchId" th:value="${board.branchId}">
-                          <input type="hidden" name="priority"
-                            th:value="${v.visitType.name() == 'EMERGENCY' or v.status.name() == 'WAITING_RESULT'}">
-                          <input type="hidden" name="reason"
-                            th:value="${v.status.name() == 'WAITING_RESULT' ? 'Bệnh nhân quay lại sau cận lâm sàng chờ đọc kết quả' : 'Cấp số khám tại bàn điều phối'}">
-                          <button type="submit" class="dv-equal-btn-primary">
-                            <i class="bi bi-ticket-perforated"></i><span>Cấp số</span>
-                          </button>
-                        </form>
-                      </div>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
             <!-- PHÂN TRANG CHUẨN MISA AMIS -->
             <div
@@ -813,7 +740,6 @@
                 </div>
               </div>
             </div>
-          </div>
         </section>
 
         <!-- FORM LỌC ẨN HỖ TRỢ LIVE SEARCH & SWITCH CHI NHÁNH -->
@@ -1158,8 +1084,57 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+  <script th:src="@{/js/reception-ui.js}" defer></script>
   <script th:src="@{/js/reception-dispatch.js}" defer></script>
   <script th:src="@{/js/reception-workflow-navigation.js}" defer></script>
+  <script>
+    function setDispatchView(mode) {
+      const tableSec = document.getElementById('unifiedDispatchCard');
+      const chairSec = document.getElementById('chairMapSection');
+      const btnTable = document.getElementById('btnDispatchViewTable');
+      const btnChairs = document.getElementById('btnDispatchViewChairs');
+      const isChairs = mode === 'CHAIRS';
+      if (tableSec) tableSec.classList.toggle('d-none', isChairs);
+      if (chairSec) chairSec.classList.toggle('d-none', !isChairs);
+      if (btnTable) btnTable.classList.toggle('active', !isChairs);
+      if (btnChairs) btnChairs.classList.toggle('active', isChairs);
+      try { sessionStorage.setItem('rcDispatchView', mode); } catch (_) {}
+    }
+
+    async function completeChairTurnover(chairId) {
+      const csrfToken = document.querySelector('input[name="_csrf"]')?.value || document.querySelector('meta[name="_csrf"]')?.content || '';
+      const headers = { 'X-Requested-With': 'XMLHttpRequest' };
+      if (csrfToken) headers['X-CSRF-TOKEN'] = csrfToken;
+      try {
+        const res = await fetch(`/reception/queue/chairs/${chairId}/turnover-complete`, { method: 'POST', headers, credentials: 'same-origin' });
+        if (res.ok) window.location.reload();
+      } catch (_) {}
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      try {
+        const saved = sessionStorage.getItem('rcDispatchView');
+        if (saved === 'CHAIRS') setDispatchView('CHAIRS');
+      } catch (_) {}
+      // Realtime WebSocket auto-refresh giống Hàng chờ
+      const branchId = document.getElementById('reception-content-area')?.dataset?.currentBranchId;
+      if (branchId && window.SockJS && window.Stomp) {
+        try {
+          const sock = new window.SockJS('/ws-chat');
+          const stomp = window.Stomp.over(sock);
+          stomp.debug = null;
+          let timer = null;
+          stomp.connect({}, () => {
+            stomp.subscribe(`/topic/queue/branch/${branchId}`, () => {
+              if (document.querySelector('.modal.show')) return;
+              clearTimeout(timer);
+              timer = setTimeout(() => window.location.reload(), 1200);
+            });
+          }, () => {});
+        } catch (_) {}
+      }
+    });
+  </script>
   <script>
     function printTicketDirect(ticketId) {
       if (!ticketId) return;
@@ -1365,6 +1340,32 @@
           if (kwInput) kwInput.value = '';
           submitDispatchFilters();
         });
+      }
+
+      // 5. Khởi tạo Tùy biến cột & Ghim cột cho Bảng Điều phối
+      if (window.ReceptionUI && window.ReceptionUI.createColCustomizer) {
+        const dispatchCols = [
+          { id: 'queueOrder', label: 'Số phiếu & Loại', visible: true, pinned: true },
+          { id: 'patientName', label: 'Bệnh nhân', visible: true, pinned: false },
+          { id: 'checkInTime', label: 'Giờ đến', visible: true, pinned: false },
+          { id: 'doctor', label: 'Bác sĩ phụ trách', visible: true, pinned: false },
+          { id: 'roomChair', label: 'Phòng & Ghế', visible: true, pinned: false },
+          { id: 'symptoms', label: 'Nội dung khám', visible: true, pinned: false },
+          { id: 'status', label: 'Trạng thái', visible: true, pinned: false },
+          { id: 'actions', label: 'Thao tác', visible: true, pinned: false }
+        ];
+        const customizer = window.ReceptionUI.createColCustomizer({
+          tableId: 'unifiedDispatchTable',
+          popoverId: 'dispatchColPopover',
+          badgeId: 'dispatchPinnedBadge',
+          listId: 'dispatchColList',
+          storageKey: 'cvdcms_cols_dispatch_v1',
+          columns: dispatchCols
+        });
+        const btnToggle = document.getElementById('btnDispatchColCustomizer');
+        if (btnToggle && customizer) {
+          btnToggle.onclick = (e) => customizer.toggle(e);
+        }
       }
     });
   </script>

@@ -614,7 +614,7 @@
                 const reason = modalTransferReasonInput.value.trim();
                 if (reason.length < 10) {
                     e.preventDefault();
-                    alert('Vui lòng ghi rõ lý do chuyển bác sĩ (ít nhất 10 ký tự) để phục vụ kiểm toán hệ thống.');
+                    (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Vui lòng ghi rõ lý do chuyển bác sĩ (ít nhất 10 ký tự) để phục vụ kiểm toán hệ thống.');
                     modalTransferReasonInput.focus();
                 }
             });
