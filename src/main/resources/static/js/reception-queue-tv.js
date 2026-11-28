@@ -11,10 +11,11 @@
             .replace(/'/g, '&#039;');
     }
 
-    function callEventKey(number) {
+    function callEventKey(number, fallbackBranchId) {
         if (!number) return null;
         const identity = number.ticketId || number.number;
-        return identity ? `${identity}_${number.callTime || 0}` : null;
+        const bId = number.branchId != null ? number.branchId : (fallbackBranchId || '0');
+        return identity ? `${bId}_${identity}_${number.callTime || 0}` : null;
     }
 
     function isAssignedValue(val) {
@@ -27,33 +28,38 @@
         return isAssignedValue(number.room) && isAssignedValue(number.chair);
     }
 
-    function formatSpokenTicket(rawNo) {
-        const cleaned = String(rawNo || '').trim().toUpperCase();
-        if (!cleaned) return 'số mới';
-        if (cleaned.startsWith('P-')) {
-            return `ưu tiên số ${cleaned.slice(2)}`;
+    function extractPureTicketNumber(rawNo) {
+        const cleaned = String(rawNo || '').trim().toUpperCase().replace(/^P-/, '');
+        return cleaned;
+    }
+
+    function formatRoomForSpeech(rawRoom) {
+        const s = String(rawRoom || '').trim();
+        const match = s.match(/(\d+)\s*$/);
+        if (match) {
+            const num = match[1].length === 1 ? '0' + match[1] : match[1];
+            return `phòng khám số ${num}`;
         }
-        return `số ${cleaned}`;
+        return s.toLowerCase().startsWith('phòng') ? s : `phòng khám ${s}`;
+    }
+
+    function formatChairForSpeech(rawChair) {
+        const s = String(rawChair || '').trim();
+        const match = s.match(/(\d+)\s*$/);
+        if (match) {
+            const num = match[1].length === 1 ? '0' + match[1] : match[1];
+            return `ghế số ${num}`;
+        }
+        return s.toLowerCase().startsWith('ghế') ? s : `ghế ${s}`;
     }
 
     function buildAnnouncementText(number) {
-        if (!number) return null;
-        const ticketPhrase = formatSpokenTicket(number.number);
-        const hasRoom = isAssignedValue(number.room);
-        const hasChair = isAssignedValue(number.chair);
-        const room = hasRoom ? String(number.room).trim() : '';
-        const chair = hasChair ? String(number.chair).trim() : '';
-
-        if (hasRoom && hasChair) {
-            return `Xin mời bệnh nhân ${ticketPhrase} vào ${room}, ${chair}.`;
-        }
-        if (hasRoom) {
-            return `Xin mời bệnh nhân ${ticketPhrase} vào ${room}.`;
-        }
-        if (hasChair) {
-            return `Xin mời bệnh nhân ${ticketPhrase} đến ${chair}.`;
-        }
-        return `Xin mời bệnh nhân ${ticketPhrase} đến khu vực tiếp đón để được hướng dẫn.`;
+        if (!hasValidRoomAndChair(number)) return null;
+        const ticketNo = extractPureTicketNumber(number.number);
+        if (!ticketNo) return null;
+        const roomSpeech = formatRoomForSpeech(number.room);
+        const chairSpeech = formatChairForSpeech(number.chair);
+        return `Xin mời bệnh nhân số ${ticketNo} vào ${roomSpeech}, ${chairSpeech}.`;
     }
 
     function pickVietnameseVoice(voices) {
@@ -67,7 +73,7 @@
         return preferred || viVoices.find(v => String(v.lang || '').toLowerCase().replace('_', '-') === 'vi-vn') || viVoices[0];
     }
 
-    function createCallDeduplicator(storage, storageKey) {
+    function createCallDeduplicator(storage, storageKey, branchId) {
         const seen = new Set();
         try {
             if (storage && storageKey) {
@@ -98,7 +104,10 @@
                 if (!Array.isArray(calledNumbers)) return;
                 let changed = false;
                 calledNumbers.forEach(n => {
-                    const k = callEventKey(n);
+                    if (n && n.branchId != null && branchId != null && String(n.branchId) !== String(branchId)) {
+                        return;
+                    }
+                    const k = callEventKey(n, branchId);
                     if (k && !seen.has(k)) {
                         seen.add(k);
                         changed = true;
@@ -109,7 +118,9 @@
             collectNewValidCalls(calledNumbers) {
                 if (!Array.isArray(calledNumbers)) return [];
                 const fresh = calledNumbers
-                    .map(n => ({ number: n, key: callEventKey(n) }))
+                    .filter(n => n && (n.branchId == null || branchId == null || String(n.branchId) === String(branchId)))
+                    .filter(n => hasValidRoomAndChair(n))
+                    .map(n => ({ number: n, key: callEventKey(n, branchId) }))
                     .filter(item => item.key && !seen.has(item.key));
                 fresh.sort((a, b) => (a.number.callTime || 0) - (b.number.callTime || 0));
                 if (fresh.length > 0) {
@@ -149,8 +160,10 @@
         let speechEnabled = false;
         const deduplicator = createCallDeduplicator(
             typeof window !== 'undefined' ? window.sessionStorage : null,
-            `cvdcms_tv_seen_calls_${branchId}`
+            `cvdcms_tv_seen_calls_${branchId}`,
+            branchId
         );
+        let latestCalledNumbers = [];
         let isInitialLoad = true;
         let failCount = 0;
         const speechQueue = [];
@@ -244,7 +257,9 @@
         if (testVoiceBtn) {
             testVoiceBtn.addEventListener('click', () => {
                 if (!speechEnabled) return;
-                speak('Xin mời bệnh nhân số 03 vào Phòng Khám Tổng quát 1, Ghế Khám Tổng Quát 01.', true);
+                const activeCall = latestCalledNumbers.find(n => hasValidRoomAndChair(n));
+                const phrase = activeCall ? buildAnnouncementText(activeCall) : null;
+                speak(phrase || 'Hiện chưa có bệnh nhân đang gọi tại cơ sở này.', true);
             });
         }
 
@@ -262,7 +277,7 @@
                     if (soundIcon) soundIcon.className = 'bi bi-volume-up-fill';
                     if (soundText) soundText.textContent = 'Âm thanh đang bật';
                     updateVoiceWarningUi();
-                    speak('Xin mời bệnh nhân số 03 vào Phòng Khám Tổng quát 1, Ghế Khám Tổng Quát 01.', false);
+                    speak('Âm thanh thông báo đã được bật.', false);
                 } else {
                     soundToggle.classList.remove('is-active');
                     if (soundIcon) soundIcon.className = 'bi bi-volume-mute-fill';
@@ -607,6 +622,9 @@
                 }
                 failCount = 0;
                 const data = await response.json();
+                if (data.branchId != null && String(data.branchId) !== String(branchId)) {
+                    return;
+                }
                 if (typeof data.serverNowEpochMs === 'number' && data.serverNowEpochMs > 0) {
                     serverOffsetMs = data.serverNowEpochMs - Date.now();
                 }
@@ -621,7 +639,9 @@
                 latestCleaningChairs = Array.isArray(data.cleaningChairs) ? data.cleaningChairs : [];
                 renderCleaningStrip(latestCleaningChairs, Date.now() + serverOffsetMs);
 
-                const calledNumbers = Array.isArray(data.called) ? data.called : [];
+                const calledNumbers = (Array.isArray(data.called) ? data.called : [])
+                    .filter(n => n && (n.branchId == null || String(n.branchId) === String(branchId)));
+                latestCalledNumbers = calledNumbers;
                 if (isInitialLoad) {
                     deduplicator.markSeen(calledNumbers);
                     isInitialLoad = false;

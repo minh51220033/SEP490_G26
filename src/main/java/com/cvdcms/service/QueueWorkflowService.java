@@ -190,31 +190,43 @@ public class QueueWorkflowService {
         Branch branch = branches.findById(branchId).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy chi nhánh."));
         if (!Boolean.TRUE.equals(branch.getIsActive())) throw error(HttpStatus.NOT_FOUND, "Chi nhánh không hoạt động.");
         List<QueueTicket> all = ordered(branchId);
+        // Strictly branch-scoped room & chair lookups (prevents cross-branch leakage and eliminates N+1)
+        Map<Long, String> branchRoomLookup = rooms.findByBranchBranchIdAndStatusOrderByRoomCode(branchId, RoomStatus.ACTIVE).stream()
+                .collect(Collectors.toMap(Room::getRoomId, Room::getRoomName, (a, b) -> a));
+        Map<Long, String> branchChairLookup = chairs.findByBranchBranchIdOrderByChairCode(branchId).stream()
+                .collect(Collectors.toMap(DentalChair::getChairId, DentalChair::getChairName, (a, b) -> a));
+
         List<PublicNumber> called = all.stream()
                 .filter(t -> t.getStatus() == QueueStatus.CALLED
+                        && t.getBranch() != null && Objects.equals(branchId, t.getBranch().getBranchId())
                         && t.getVisit() != null
                         && t.getVisit().getRoomId() != null
                         && t.getVisit().getChairId() != null)
                 .sorted(Comparator.comparing(QueueTicket::getCalledAt, Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing(QueueTicket::getTicketId, Comparator.reverseOrder()))
                 .map(t -> {
-                    String roomName = rooms.findById(t.getVisit().getRoomId()).map(Room::getRoomName).orElse("");
-                    String chairName = chairs.findById(t.getVisit().getChairId()).map(DentalChair::getChairName).orElse("");
+                    String roomName = branchRoomLookup.getOrDefault(t.getVisit().getRoomId(), "");
+                    String chairName = branchChairLookup.getOrDefault(t.getVisit().getChairId(), "");
                     String patientName = (t.getVisit().getPatientProfile() != null
                             && t.getVisit().getPatientProfile().getFullName() != null)
                             ? t.getVisit().getPatientProfile().getFullName().trim()
                             : null;
                     return new PublicNumber(t.getTicketId(), t.getDisplayNumber(), roomName, chairName,
                             t.getCalledAt() != null ? t.getCalledAt().atZone(ZONE).toInstant().toEpochMilli() : null,
-                            patientName);
+                            patientName, branchId);
                 })
                 .filter(n -> !n.room().isBlank() && !n.chair().isBlank())
                 .toList();
-        List<PublicNumber> serving = all.stream().filter(t -> t.getStatus() == QueueStatus.IN_SERVICE)
+        List<PublicNumber> serving = all.stream()
+                .filter(t -> t.getStatus() == QueueStatus.IN_SERVICE
+                        && t.getBranch() != null && Objects.equals(branchId, t.getBranch().getBranchId())
+                        && t.getVisit() != null)
                 .map(t -> new PublicNumber(t.getTicketId(), t.getDisplayNumber(),
-                        t.getVisit().getRoomId() == null ? "" : rooms.findById(t.getVisit().getRoomId()).map(Room::getRoomName).orElse(""),
-                        t.getVisit().getChairId() == null ? "" : chairs.findById(t.getVisit().getChairId()).map(DentalChair::getChairName).orElse(""),
-                        t.getVisit().getActualStartTime() != null ? t.getVisit().getActualStartTime().atZone(ZONE).toInstant().toEpochMilli() : null)).toList();
+                        t.getVisit().getRoomId() == null ? "" : branchRoomLookup.getOrDefault(t.getVisit().getRoomId(), ""),
+                        t.getVisit().getChairId() == null ? "" : branchChairLookup.getOrDefault(t.getVisit().getChairId(), ""),
+                        t.getVisit().getActualStartTime() != null ? t.getVisit().getActualStartTime().atZone(ZONE).toInstant().toEpochMilli() : null,
+                        null, branchId))
+                .toList();
         long waiting = all.stream().filter(t -> t.getStatus() == QueueStatus.WAITING
                 && t.getVisit() != null
                 && (t.getVisit().getStatus() == VisitStatus.WAITING || t.getVisit().getStatus() == VisitStatus.WAITING_RESULT)).count();
@@ -222,7 +234,7 @@ public class QueueWorkflowService {
                         && t.getVisit() != null
                         && (t.getVisit().getStatus() == VisitStatus.WAITING || t.getVisit().getStatus() == VisitStatus.WAITING_RESULT))
                 .limit(5).map(QueueTicket::getDisplayNumber).toList();
-        List<PublicQueueRow> queueList = buildPublicQueueList(all);
+        List<PublicQueueRow> queueList = buildPublicQueueList(all, branchRoomLookup, branchChairLookup);
         long nowMs = System.currentTimeMillis();
         List<ChairTurnoverItem> cleaningChairs = chairs.findByBranchBranchIdOrderByChairCode(branchId).stream()
                 .filter(c -> c.getStatus() == ChairStatus.TURNOVER)
@@ -240,17 +252,21 @@ public class QueueWorkflowService {
                     return new ChairTurnoverItem(c.getChairId(), c.getChairName(), rName, startedMs, durMin, remSec, elapsedSec >= totalSec);
                 })
                 .toList();
-        return new PublicBoard(branch.getBranchName(), called, serving, next, waiting, queueList, nowMs, cleaningChairs);
+        return new PublicBoard(branch.getBranchName(), called, serving, next, waiting, queueList, nowMs, cleaningChairs, branchId);
     }
 
     @Transactional(readOnly = true)
     public List<PublicQueueRow> publicQueueList(Long branchId) {
         Branch branch = branches.findById(branchId).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy chi nhánh."));
         if (!Boolean.TRUE.equals(branch.getIsActive())) throw error(HttpStatus.NOT_FOUND, "Chi nhánh không hoạt động.");
+        Map<Long, String> branchRoomLookup = rooms.findByBranchBranchIdAndStatusOrderByRoomCode(branchId, RoomStatus.ACTIVE).stream()
+                .collect(Collectors.toMap(Room::getRoomId, Room::getRoomName, (a, b) -> a));
+        Map<Long, String> branchChairLookup = chairs.findByBranchBranchIdOrderByChairCode(branchId).stream()
+                .collect(Collectors.toMap(DentalChair::getChairId, DentalChair::getChairName, (a, b) -> a));
         List<QueueTicket> all = ordered(branchId).stream()
                 .filter(t -> t.getStatus() != QueueStatus.CANCELLED && t.getStatus() != QueueStatus.DONE)
                 .toList();
-        return buildPublicQueueList(all);
+        return buildPublicQueueList(all, branchRoomLookup, branchChairLookup);
     }
 
     private String maskName(String fullName) {
@@ -285,12 +301,10 @@ public class QueueWorkflowService {
         return p.substring(0, 3) + "****" + p.substring(p.length() - 3);
     }
 
-    private List<PublicQueueRow> buildPublicQueueList(List<QueueTicket> all) {
+    private List<PublicQueueRow> buildPublicQueueList(List<QueueTicket> all,
+                                                      Map<Long, String> roomLookup,
+                                                      Map<Long, String> chairLookup) {
         List<PublicQueueRow> rows = new ArrayList<>();
-        Map<Long, String> roomLookup = rooms.findAll().stream()
-                .collect(Collectors.toMap(Room::getRoomId, Room::getRoomName, (a, b) -> a));
-        Map<Long, String> chairLookup = chairs.findAll().stream()
-                .collect(Collectors.toMap(DentalChair::getChairId, DentalChair::getChairName, (a, b) -> a));
 
         List<QueueTicket> active = all.stream()
                 .filter(t -> t.getStatus() != QueueStatus.CANCELLED && t.getStatus() != QueueStatus.DONE)
@@ -306,8 +320,8 @@ public class QueueWorkflowService {
             int idx = stt++;
             Long rId = t.getVisit() != null ? t.getVisit().getRoomId() : null;
             Long cId = t.getVisit() != null ? t.getVisit().getChairId() : null;
-            String rawRoom = rId != null ? roomLookup.getOrDefault(rId, "Phòng " + rId) : "";
-            String rawChair = cId != null ? chairLookup.getOrDefault(cId, "Ghế " + cId) : "";
+            String rawRoom = rId != null ? roomLookup.getOrDefault(rId, "") : "";
+            String rawChair = cId != null ? chairLookup.getOrDefault(cId, "") : "";
 
             boolean isCallingOrExam = (t.getStatus() == QueueStatus.CALLED || t.getStatus() == QueueStatus.IN_SERVICE);
             String displayRoom = !rawRoom.isEmpty() ? rawRoom : "Chưa phân công";
@@ -737,15 +751,18 @@ public class QueueWorkflowService {
             this(branchId, branches, tickets, doctors, List.of(), List.of(), Map.of(), Map.of());
         }
     }
-    public record PublicNumber(Long ticketId, String number, String room, String chair, Long callTime, String patientFullName) {
+    public record PublicNumber(Long ticketId, String number, String room, String chair, Long callTime, String patientFullName, Long branchId) {
+        public PublicNumber(Long ticketId, String number, String room, String chair, Long callTime, String patientFullName) {
+            this(ticketId, number, room, chair, callTime, patientFullName, null);
+        }
         public PublicNumber(Long ticketId, String number, String room, String chair, Long callTime) {
-            this(ticketId, number, room, chair, callTime, null);
+            this(ticketId, number, room, chair, callTime, null, null);
         }
         public PublicNumber(Long ticketId, String number, String room, String chair) {
-            this(ticketId, number, room, chair, null, null);
+            this(ticketId, number, room, chair, null, null, null);
         }
         public PublicNumber(String number, String room, String chair) {
-            this(null, number, room, chair, null, null);
+            this(null, number, room, chair, null, null, null);
         }
     }
     public record ServicePhaseProgress(
@@ -896,19 +913,24 @@ public class QueueWorkflowService {
 
     public record PublicBoard(String branch, List<PublicNumber> called, List<PublicNumber> serving,
                               List<String> next, long waiting, List<PublicQueueRow> queueList,
-                              long serverNowEpochMs, List<ChairTurnoverItem> cleaningChairs) {
+                              long serverNowEpochMs, List<ChairTurnoverItem> cleaningChairs, Long branchId) {
+        public PublicBoard(String branch, List<PublicNumber> called, List<PublicNumber> serving,
+                           List<String> next, long waiting, List<PublicQueueRow> queueList,
+                           long serverNowEpochMs, List<ChairTurnoverItem> cleaningChairs) {
+            this(branch, called, serving, next, waiting, queueList, serverNowEpochMs, cleaningChairs, null);
+        }
         public PublicBoard(String branch, List<PublicNumber> called, List<PublicNumber> serving,
                            List<String> next, long waiting) {
-            this(branch, called, serving, next, waiting, List.of(), System.currentTimeMillis(), List.of());
+            this(branch, called, serving, next, waiting, List.of(), System.currentTimeMillis(), List.of(), null);
         }
         public PublicBoard(String branch, List<PublicNumber> called, List<PublicNumber> serving,
                            List<String> next, long waiting, List<PublicQueueRow> queueList) {
-            this(branch, called, serving, next, waiting, queueList, System.currentTimeMillis(), List.of());
+            this(branch, called, serving, next, waiting, queueList, System.currentTimeMillis(), List.of(), null);
         }
         public PublicBoard(String branch, List<PublicNumber> called, List<PublicNumber> serving,
                            List<String> next, long waiting, List<PublicQueueRow> queueList,
                            long serverNowEpochMs) {
-            this(branch, called, serving, next, waiting, queueList, serverNowEpochMs, List.of());
+            this(branch, called, serving, next, waiting, queueList, serverNowEpochMs, List.of(), null);
         }
     }
     public record PublicQueueRow(
