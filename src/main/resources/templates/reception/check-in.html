@@ -182,10 +182,24 @@
                   z-index: 20 !important;
                   border-left: 1px solid #e2e8f0 !important;
                   box-shadow: -4px 0 12px rgba(15, 23, 42, 0.04) !important;
+                  overflow: visible !important;
                 }
                 #unifiedReceptionTable thead th[data-col="actions"] {
                   z-index: 30 !important;
                 }
+                #unifiedReceptionTable tbody tr:has(.dropdown-menu.show),
+                #unifiedReceptionTable tbody tr.is-dropdown-open {
+                  z-index: 1055 !important;
+                }
+                #unifiedReceptionTable tbody td[data-col="actions"]:has(.dropdown-menu.show),
+                #unifiedReceptionTable tbody tr.is-dropdown-open td[data-col="actions"] {
+                  z-index: 1060 !important;
+                }
+              }
+              #unifiedReceptionCard,
+              #unifiedReceptionCard .rc-table-wrap,
+              #unifiedReceptionTable {
+                overflow: visible !important;
               }
             </style>
 
@@ -689,7 +703,7 @@
                                     <span class="rc-status-pill st-active">Đã tiếp đón</span>
                                 </td>
 
-                                <!-- 7. Thao tác (1 nút In phiếu + Overflow menu cho Hoàn tác / Chi tiết) -->
+                                <!-- 7. Thao tác (Luôn hiển thị nút chính In phiếu / Chi tiết + Overflow menu không bị cắt) -->
                                 <td data-col="actions" class="text-end no-row-click">
                                     <div class="rc-row-actions">
                                         <button th:if="${v.ticketId != null}"
@@ -699,14 +713,26 @@
                                                 title="In phiếu khám A6">
                                             <i class="bi bi-printer-fill"></i><span>In phiếu</span>
                                         </button>
+                                        <button th:if="${v.ticketId == null}"
+                                                type="button"
+                                                class="rc-action-btn is-tonal btn-open-history-detail"
+                                                title="Xem chi tiết lượt tiếp đón">
+                                            <i class="bi bi-eye"></i><span>Chi tiết</span>
+                                        </button>
                                         <div class="dropdown">
-                                            <button type="button" class="rc-action-btn is-icon-only" data-bs-toggle="dropdown" aria-expanded="false" title="Thao tác khác">
+                                            <button type="button" class="rc-action-btn is-icon-only" data-bs-toggle="dropdown" data-bs-boundary="viewport" aria-expanded="false" title="Thao tác khác">
                                                 <i class="bi bi-three-dots"></i>
                                             </button>
-                                            <ul class="dropdown-menu dropdown-menu-end shadow-sm border rounded-3 py-1" style="min-width: 155px;">
+                                            <ul class="dropdown-menu dropdown-menu-end shadow border rounded-3 py-1" style="min-width: 165px;">
                                                 <li>
                                                     <button type="button" class="dropdown-item small fw-semibold d-flex align-items-center gap-2 btn-open-history-detail">
                                                         <i class="bi bi-eye text-primary"></i><span>Xem chi tiết</span>
+                                                    </button>
+                                                </li>
+                                                <li th:if="${v.ticketId != null}">
+                                                    <button type="button" class="dropdown-item small fw-semibold d-flex align-items-center gap-2"
+                                                            th:onclick="|printTicketDirect(${v.ticketId})|">
+                                                        <i class="bi bi-printer text-primary"></i><span>In lại phiếu khám</span>
                                                     </button>
                                                 </li>
                                                 <li th:if="${v.canRevert and v.appointmentId != null}"><hr class="dropdown-divider my-1"></li>
@@ -729,6 +755,29 @@
                             </tr>
                         </tbody>
                     </table>
+                </div>
+
+                <!-- Footer phân trang chuẩn MISA AMIS cho bảng Tiếp đón & Check-in -->
+                <div id="checkInPaginationBar" class="misa-pagination-footer"
+                     th:if="${!#lists.isEmpty(dashboard.appointments) or !#lists.isEmpty(dashboard.visits)}">
+                    <div class="misa-pagination-left">
+                        Tổng số: <strong id="checkInTotalCountText">0</strong> lượt tiếp đón
+                    </div>
+                    <div class="misa-pagination-right">
+                        <div class="misa-page-size-wrapper">
+                            <span>Số dòng/trang</span>
+                            <select id="checkInPageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang">
+                                <option value="10" selected>10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                            </select>
+                        </div>
+                        <div class="misa-page-range">
+                            <span id="checkInPageRangeFrom">0</span> - <span id="checkInPageRangeTo">0</span>
+                        </div>
+                        <div id="checkInPaginationNav" class="d-flex align-items-center gap-1"></div>
+                    </div>
                 </div>
             </div>
 
@@ -1375,10 +1424,71 @@
 
             let currentUnifiedFilter = 'ALL';
             let currentUnifiedQuery = '';
+            let checkInCurrentPage = 1;
+            let checkInPageSize = 10;
 
-            function applyUnifiedFilters() {
+            const checkInPageSizeSelect = document.getElementById('checkInPageSizeSelect');
+            if (checkInPageSizeSelect) {
+                checkInPageSizeSelect.addEventListener('change', (e) => {
+                    checkInPageSize = Number(e.target.value) || 10;
+                    checkInCurrentPage = 1;
+                    applyUnifiedFilters(true);
+                });
+            }
+
+            // Nâng z-index cho dòng đang mở dropdown để không bao giờ bị dòng dưới đè
+            document.querySelectorAll('#unifiedReceptionTable .dropdown').forEach(dd => {
+                dd.addEventListener('show.bs.dropdown', () => {
+                    dd.closest('tr')?.classList.add('is-dropdown-open');
+                });
+                dd.addEventListener('hide.bs.dropdown', () => {
+                    dd.closest('tr')?.classList.remove('is-dropdown-open');
+                });
+            });
+
+            function renderCheckInPagination(total) {
+                const bar = document.getElementById('checkInPaginationBar');
+                const totalEl = document.getElementById('checkInTotalCountText');
+                const fromEl = document.getElementById('checkInPageRangeFrom');
+                const toEl = document.getElementById('checkInPageRangeTo');
+                const navEl = document.getElementById('checkInPaginationNav');
+                if (!bar || !navEl) return;
+
+                if (total === 0) {
+                    bar.style.display = 'none';
+                    return;
+                }
+                bar.style.display = 'flex';
+                const totalPages = Math.max(1, Math.ceil(total / checkInPageSize));
+                if (checkInCurrentPage > totalPages) checkInCurrentPage = totalPages;
+                const from = (checkInCurrentPage - 1) * checkInPageSize + 1;
+                const to = Math.min(checkInCurrentPage * checkInPageSize, total);
+
+                if (totalEl) totalEl.textContent = String(total);
+                if (fromEl) fromEl.textContent = String(from);
+                if (toEl) toEl.textContent = String(to);
+
+                navEl.innerHTML = `
+                    <button type="button" class="misa-nav-btn" ${checkInCurrentPage <= 1 ? 'disabled' : ''} data-p="1" title="Trang đầu"><i class="bi bi-chevron-bar-left"></i></button>
+                    <button type="button" class="misa-nav-btn" ${checkInCurrentPage <= 1 ? 'disabled' : ''} data-p="${checkInCurrentPage - 1}" title="Trang trước"><i class="bi bi-chevron-left"></i></button>
+                    <button type="button" class="misa-nav-btn" ${checkInCurrentPage >= totalPages ? 'disabled' : ''} data-p="${checkInCurrentPage + 1}" title="Trang sau"><i class="bi bi-chevron-right"></i></button>
+                    <button type="button" class="misa-nav-btn" ${checkInCurrentPage >= totalPages ? 'disabled' : ''} data-p="${totalPages}" title="Trang cuối"><i class="bi bi-chevron-bar-right"></i></button>
+                `;
+                navEl.querySelectorAll('button[data-p]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const p = Number(btn.dataset.p);
+                        if (p >= 1 && p <= totalPages && p !== checkInCurrentPage) {
+                            checkInCurrentPage = p;
+                            applyUnifiedFilters(true);
+                        }
+                    });
+                });
+            }
+
+            function applyUnifiedFilters(preservePage = false) {
+                if (!preservePage) checkInCurrentPage = 1;
                 const normQuery = removeVietnameseDiacritics(currentUnifiedQuery);
-                let visibleCount = 0;
+                const matchedRows = [];
 
                 unifiedRows.forEach(row => {
                     const status = row.dataset.status;
@@ -1397,9 +1507,39 @@
                         matchesSearch = text.includes(normQuery);
                     }
 
-                    const show = matchesStatus && matchesSearch;
-                    row.style.display = show ? '' : 'none';
-                    if (show) visibleCount++;
+                    if (matchesStatus && matchesSearch) {
+                        matchedRows.push(row);
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
+
+                const visibleCount = matchedRows.length;
+                renderCheckInPagination(visibleCount);
+
+                const startIdx = (checkInCurrentPage - 1) * checkInPageSize;
+                const endIdx = startIdx + checkInPageSize;
+                let hasVisibleAppt = false;
+                let hasVisibleVisit = false;
+
+                matchedRows.forEach((row, idx) => {
+                    const inPage = idx >= startIdx && idx < endIdx;
+                    row.style.display = inPage ? '' : 'none';
+                    if (inPage) {
+                        if (row.dataset.kind === 'appointment') hasVisibleAppt = true;
+                        if (row.dataset.kind === 'visit') hasVisibleVisit = true;
+                    }
+                });
+
+                // Ẩn/hiện tiêu đề nhóm tương ứng trên trang hiện tại
+                const groupRows = document.querySelectorAll('#unifiedReceptionRows tr.rc-group-row');
+                groupRows.forEach(gr => {
+                    const txt = gr.textContent || '';
+                    if (txt.includes('chờ check-in')) {
+                        gr.style.display = hasVisibleAppt ? '' : 'none';
+                    } else if (txt.includes('Đã tiếp đón')) {
+                        gr.style.display = hasVisibleVisit ? '' : 'none';
+                    }
                 });
 
                 if (btnClearUnifiedSearch) {
@@ -1407,6 +1547,8 @@
                 }
                 setTxt('badgeUnifiedCount', visibleCount + ' lượt tiếp đón');
             }
+
+            applyUnifiedFilters();
 
             if (unifiedSearchInput) {
                 let debounceTimer;
