@@ -584,7 +584,12 @@
     window.changePageSize = function (newSize) {
         const url = new URL(window.location.href);
         url.searchParams.set('size', newSize);
-        url.searchParams.set('page', '0');
+        if (url.pathname.includes('/payments/dashboard')) {
+            url.searchParams.set('pendingPage', '0');
+            url.searchParams.delete('page');
+        } else {
+            url.searchParams.set('page', '0');
+        }
         if (document.getElementById('financeTabsWrapper')) {
             navigateFinancePjax(url.toString(), true, null, true);
         } else {

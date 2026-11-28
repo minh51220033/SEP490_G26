@@ -378,7 +378,7 @@ public class PaymentPageController {
         return patientFinancialDashboard(
                 profileId, patientId, keyword,
                 null, null, null, null, null, null, null, null,
-                pendingPageNumber, paymentPageNumber, invoicePageNumber,
+                pendingPageNumber, 10, paymentPageNumber, invoicePageNumber,
                 invoicePaymentStatus,
                 invoiceFromDate, invoiceToDate,
                 paymentFromDate, paymentToDate,
@@ -417,6 +417,8 @@ public class PaymentPageController {
             String status,
             @RequestParam(name = "pendingPage", defaultValue = "0")
             int pendingPageNumber,
+            @RequestParam(name = "size", defaultValue = "10")
+            int pendingSize,
             @RequestParam(name = "paymentPage", defaultValue = "0")
             int paymentPageNumber,
             @RequestParam(name = "invoicePage", defaultValue = "0")
@@ -459,7 +461,8 @@ public class PaymentPageController {
 
         // Bổ sung bảng danh sách bệnh nhân chờ lập hóa đơn / thu tiền trên tab Tổng quan (Requirement 2 & 7)
         int effectivePendingPage = Math.max(0, pendingPageNumber);
-        Pageable pendingPageable = PageRequest.of(effectivePendingPage, 10);
+        int safePendingSize = pendingSize <= 0 ? 10 : Math.min(pendingSize, 100);
+        Pageable pendingPageable = PageRequest.of(effectivePendingPage, safePendingSize);
         if (cashierOverviewService != null) {
             Page<com.cvdcms.DTO.CashierPendingPatientDTO> pendingPatientsPage = cashierOverviewService.getPendingCashierPatients(
                     keyword,
@@ -482,6 +485,7 @@ public class PaymentPageController {
         model.addAttribute("pendingToDate", effectivePendingToDate);
         model.addAttribute("pendingStatus", (effectivePendingStatus != null && !effectivePendingStatus.isBlank()) ? effectivePendingStatus.trim() : null);
         model.addAttribute("currentPendingPage", effectivePendingPage);
+        model.addAttribute("pageSize", safePendingSize);
 
         final boolean pendingDateRangeInvalid = effectivePendingFromDate != null
                 && effectivePendingToDate != null
