@@ -1,18 +1,85 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head('Tách tài khoản hoàn tất')}"></head>
-<body class="app-body"><div class="app-shell">
-    <aside th:replace="~{fragments/sidebar :: sidebar('portal-records')}"></aside><div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
-    <div class="app-main"><header th:replace="~{fragments/header :: appTopbar('Tách tài khoản')}"></header>
-        <main class="app-content"><link rel="stylesheet" th:href="@{/css/patients.css}"><link rel="stylesheet" th:href="@{/css/portal-records-ui.css}">
-            <div class="patient-page-heading"><div><h1>Tách tài khoản · Bước 3/3</h1><p>Đã chuyển quyền quản lý hồ sơ.</p></div></div>
-            <section class="panel patient-detail"><div class="alert alert-success">Tách tài khoản hoàn tất.</div>
-                <div class="patient-facts">
-                    <div><span>Mã hồ sơ</span><strong th:text="${transferredCode}">—</strong></div>
-                    <div><span>Họ và tên</span><strong th:text="${transferredName}">—</strong></div>
-                    <div><span>Email tài khoản nhận</span><strong th:text="${targetEmail}">—</strong></div>
+<head th:replace="~{fragments/head :: head('Hoàn tất tách tài khoản')}"></head>
+<body class="app-body">
+<div class="app-shell">
+    <aside th:replace="~{fragments/sidebar :: sidebar('portal-records')}"></aside>
+    <div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
+    <div class="app-main">
+        <header th:replace="~{fragments/header :: appTopbar('Hoàn tất tách tài khoản')}"></header>
+        <main class="app-content p-3">
+            <link rel="stylesheet" th:href="@{/css/patients.css}">
+            <link rel="stylesheet" th:href="@{/css/reception-ui.css}">
+            <link rel="stylesheet" th:href="@{/css/portal-records-ui.css}">
+
+            <!-- 1. HEADER CHUẨN LỄ TÂN -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="dv-header-icon" style="background: linear-gradient(135deg, #10b981, #059669);">
+                        <i class="bi bi-check2-all"></i>
+                    </div>
+                    <div>
+                        <h1 class="dv-page-title">Hoàn tất chuyển giao quyền quản lý hồ sơ</h1>
+                        <p class="dv-page-subtitle">Hồ sơ bệnh nhân đã được liên kết sang tài khoản độc lập và bảo toàn trọn vẹn bệnh án</p>
+                    </div>
                 </div>
-                <p class="mt-3">Tài khoản cũ đã bị thu hồi quyền xem hồ sơ. Người nhận đăng nhập để xem hồ sơ và lịch sử khám cũ.</p>
-                <a class="btn btn-primary" th:href="@{/portal/records}">Về hồ sơ của tôi</a>
-            </section>
-        </main></div></div></body></html>
+            </div>
+
+            <!-- 2. STEPPER NGANG 3 BƯỚC -->
+            <nav class="portal-stepper-card" aria-label="Tiến trình tách tài khoản">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="reception-step-pill is-done">
+                        <span class="badge"><i class="bi bi-check-lg"></i></span>
+                        <span>Nhập email tài khoản nhận</span>
+                    </span>
+                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
+                    <span class="reception-step-pill is-done">
+                        <span class="badge"><i class="bi bi-check-lg"></i></span>
+                        <span>Xác minh bảo mật 2 chiều</span>
+                    </span>
+                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
+                    <span class="reception-step-pill is-active">
+                        <span class="badge">3</span>
+                        <span>Hoàn tất bàn giao hồ sơ</span>
+                    </span>
+                </div>
+            </nav>
+
+            <!-- 3. THẺ XÁC NHẬN HOÀN TẤT -->
+            <div class="portal-section-card text-center py-4">
+                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+                     style="width: 64px; height: 64px; background: #ecfdf5; color: #059669; font-size: 32px; border: 2px solid #a7f3d0;">
+                    <i class="bi bi-shield-check"></i>
+                </div>
+                <h2 class="h4 fw-bold text-dark mb-2">Đã tách hồ sơ thành tài khoản riêng thành công!</h2>
+                <p class="text-muted mx-auto mb-4" style="max-width: 560px; font-size: 13.5px;">
+                    Quyền quản lý hồ sơ dưới đây đã được chuyển giao hoàn toàn sang tài khoản nhận. Người nhận có thể đăng nhập để đặt lịch khám và tra cứu toàn bộ lịch sử điều trị trước đây.
+                </p>
+
+                <div class="portal-info-grid text-start mx-auto mb-4" style="max-width: 720px;">
+                    <div class="portal-info-box">
+                        <span class="info-label"><i class="bi bi-upc-scan text-primary"></i>Mã hồ sơ bàn giao</span>
+                        <span class="info-val"><span class="dv-code-pill" th:text="${transferredCode}">BN000001</span></span>
+                    </div>
+                    <div class="portal-info-box">
+                        <span class="info-label"><i class="bi bi-person text-primary"></i>Họ và tên bệnh nhân</span>
+                        <span class="info-val" th:text="${transferredName}">Nguyễn Văn B</span>
+                    </div>
+                    <div class="portal-info-box">
+                        <span class="info-label"><i class="bi bi-envelope-check text-primary"></i>Email tài khoản nhận</span>
+                        <span class="info-val text-primary" th:text="${targetEmail}">email@gmail.com</span>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-center gap-2">
+                    <a class="rc-btn-primary px-4" th:href="@{/portal/records}">
+                        <i class="bi bi-people-fill"></i>
+                        <span>Quay về Hồ sơ sức khỏe gia đình</span>
+                    </a>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+</body>
+</html>

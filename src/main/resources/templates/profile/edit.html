@@ -337,61 +337,41 @@
                         <div class="row g-3 mb-3">
                             <div class="col-lg-3 col-md-6">
                                 <label class="pe-label">Tên đăng nhập (Cố định)</label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-light text-muted border-end-0">
-                                        <i class="bi bi-lock-fill"></i>
-                                    </span>
-                                    <input type="text" class="pe-input border-start-0" th:value="${user.username}" readonly>
-                                </div>
+                                <input type="text" class="pe-input" th:value="${user.username}" readonly>
                                 <div class="small text-muted mt-1" style="font-size: 11.5px;">Tên định danh duy nhất trên hệ thống.</div>
                             </div>
 
                             <div class="col-lg-3 col-md-6">
                                 <label class="pe-label">Phân loại tài khoản</label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-light text-muted border-end-0">
-                                        <i class="bi bi-shield-shaded"></i>
-                                    </span>
-                                    <input type="text" class="pe-input border-start-0"
-                                           th:value="${user.userType != null and user.userType.name() == 'STAFF' ? 'Nhân sự nội bộ phòng khám' : 'Bệnh nhân / Khách hàng'}" readonly>
-                                </div>
+                                <input type="text" class="pe-input"
+                                       th:value="${user.userType != null and user.userType.name() == 'STAFF' ? 'Nhân sự nội bộ phòng khám' : 'Bệnh nhân / Khách hàng'}" readonly>
                                 <div class="small text-muted mt-1" style="font-size: 11.5px;">Quyền hạn phân định theo nhóm người dùng.</div>
                             </div>
 
                             <div class="col-lg-3 col-md-6">
                                 <label for="accEmail" class="pe-label">Địa chỉ Email <span class="text-danger">*</span></label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-white border-end-0 text-primary">
-                                        <i class="bi bi-envelope"></i>
-                                    </span>
-                                    <input type="email"
-                                           id="accEmail"
-                                           name="email"
-                                           class="pe-input border-start-0"
-                                           th:value="${user.email}"
-                                           maxlength="254"
-                                           placeholder="ten@domain.com"
-                                           required>
-                                </div>
+                                <input type="email"
+                                       id="accEmail"
+                                       name="email"
+                                       class="pe-input"
+                                       th:value="${user.email}"
+                                       maxlength="254"
+                                       placeholder="ten@domain.com"
+                                       required>
                                 <div class="small text-muted mt-1" style="font-size: 11.5px;">Dùng nhận OTP xác thực và thông báo quan trọng.</div>
                             </div>
 
                             <div class="col-lg-3 col-md-6">
                                 <label for="accPhone" class="pe-label">Số điện thoại liên hệ <span class="text-danger">*</span></label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-white border-end-0 text-primary">
-                                        <i class="bi bi-telephone"></i>
-                                    </span>
-                                    <input type="text"
-                                           id="accPhone"
-                                           name="phoneNumber"
-                                           class="pe-input border-start-0"
-                                           th:value="${user.phoneNumber}"
-                                           pattern="^0\d{9,10}$"
-                                           maxlength="11"
-                                           placeholder="0901234567"
-                                           required>
-                                </div>
+                                <input type="text"
+                                       id="accPhone"
+                                       name="phoneNumber"
+                                       class="pe-input"
+                                       th:value="${user.phoneNumber}"
+                                       pattern="^0\d{9,10}$"
+                                       maxlength="11"
+                                       placeholder="0901234567"
+                                       required>
                                 <div class="small text-muted mt-1" style="font-size: 11.5px;">10-11 chữ số, dùng xác thực và liên lạc.</div>
                             </div>
                         </div>

@@ -1,145 +1,448 @@
-/* DentalSoft Unified Design System - Patient Portal Records */
-.app-content:has(.patient-detail), .app-content:has(.portal-record-list) {
+/* =========================================================================
+   PORTAL-RECORDS-UI.CSS — HỆ THỐNG THIẾT KẾ CỔNG BỆNH NHÂN ĐỒNG BỘ LỄ TÂN
+   Chuẩn hóa 100% theo reception-ui.css, daily-visits.html & GEMINI.md
+   ========================================================================= */
+
+:root {
+    --rc-primary: #0284c7;
+    --rc-primary-dark: #0369a1;
+    --rc-primary-grad: linear-gradient(135deg, #0284c7, #1d4ed8);
+    --rc-border: #cbd5e1;
+    --rc-border-soft: #e2e8f0;
+    --rc-surface: #ffffff;
+    --rc-surface-alt: #f8fafc;
+    --rc-text: #0f172a;
+    --rc-text-secondary: #334155;
+    --rc-text-muted: #64748b;
+
+    --st-pending-bg: #fffbeb;
+    --st-pending-text: #b45309;
+    --st-pending-border: #fde68a;
+    --st-pending-dot: #f59e0b;
+
+    --st-confirmed-bg: #f0f9ff;
+    --st-confirmed-text: #0369a1;
+    --st-confirmed-border: #bae6fd;
+    --st-confirmed-dot: #0284c7;
+
+    --st-active-bg: #ecfdf5;
+    --st-active-text: #047857;
+    --st-active-border: #a7f3d0;
+    --st-active-dot: #10b981;
+
+    --st-done-bg: #f1f5f9;
+    --st-done-text: #475569;
+    --st-done-border: #cbd5e1;
+    --st-done-dot: #64748b;
+
+    --st-priority-bg: #f5f3ff;
+    --st-priority-text: #6d28d9;
+    --st-priority-border: #ddd6fe;
+    --st-priority-dot: #7c3aed;
+
+    --st-emergency-bg: #fef2f2;
+    --st-emergency-text: #b91c1c;
+    --st-emergency-border: #fecaca;
+    --st-emergency-dot: #ef4444;
+
+    --st-muted-bg: #f8fafc;
+    --st-muted-text: #64748b;
+    --st-muted-border: #e2e8f0;
+    --st-muted-dot: #94a3b8;
+}
+
+.app-content {
     background: #f8fafc;
 }
 
-.patient-page-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 24px;
-    margin-bottom: 24px;
+/* Đảm bảo thuộc tính [hidden] luôn ẩn hoàn toàn kể cả khi có .d-flex của Bootstrap */
+[hidden] {
+    display: none !important;
 }
 
-.patient-page-heading h1 {
-    font-size: 24px;
-    line-height: 1.4;
-    color: #0f172a;
-    margin: 4px 0 6px 0;
-    font-weight: 700;
-}
-
-.patient-page-heading p {
-    font-size: 14px;
-    color: #64748b;
-    margin-bottom: 0;
-}
-
-.portal-heading {
-    background: #fff !important;
-    border: 1px solid #e2e8f0 !important;
-    padding: 24px 28px !important;
-    border-radius: 14px !important;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-}
-
-/* Stats Counter Row */
-.portal-stats-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 18px;
-    margin-bottom: 24px;
-}
-
-.portal-stat-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 18px 22px;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.portal-stat-card:hover {
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
-    transform: translateY(-1px);
-}
-
-.portal-stat-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
-    display: flex;
+/* =========================================================================
+   1. HEADER TRANG CHUẨN LỄ TÂN & BÁC SĨ (.dv-header-icon + .dv-page-title)
+   ========================================================================= */
+.dv-header-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    background: var(--rc-primary-grad);
+    color: #ffffff;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 22px;
+    font-size: 21px;
     flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
 }
 
-.portal-stat-icon.primary { background: #eff6ff; color: #1d4ed8; }
-.portal-stat-icon.success { background: #f0fdf4; color: #15803d; }
-.portal-stat-icon.purple  { background: #faf5ff; color: #7e22ce; }
-
-.portal-stat-info h4 {
+.dv-page-title {
     font-size: 20px;
-    font-weight: 700;
-    color: #0f172a;
+    font-weight: 800;
+    color: var(--rc-text);
     margin: 0;
-    line-height: 1.2;
+    line-height: 1.25;
 }
 
-.portal-stat-info span {
+.dv-page-subtitle {
+    font-size: 13.5px;
+    color: var(--rc-text-muted);
+    margin: 3px 0 0 0;
+}
+
+.portal-breadcrumb-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-size: 13px;
-    color: #64748b;
+    font-weight: 600;
+    color: var(--rc-primary);
+    text-decoration: none;
+    margin-bottom: 4px;
+    transition: color 0.15s ease;
 }
 
-/* Family Member Cards Grid */
+.portal-breadcrumb-back:hover {
+    color: var(--rc-primary-dark);
+    text-decoration: underline;
+}
+
+/* =========================================================================
+   2. STEPPER NGANG CHUẨN LỄ TÂN (Dùng cho Đặt lịch & Tách tài khoản)
+   ========================================================================= */
+.portal-stepper-card {
+    background: #ffffff;
+    border: 1.5px solid var(--rc-border-soft);
+    border-radius: 16px;
+    padding: 10px 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+}
+
+.reception-step-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #475569;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    transition: all 0.15s ease;
+    text-decoration: none;
+}
+
+.reception-step-pill .badge {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: #cbd5e1;
+    color: #1e293b;
+}
+
+.reception-step-pill.is-active {
+    background: var(--rc-primary-grad);
+    color: #ffffff !important;
+    border-color: transparent;
+    box-shadow: 0 3px 10px rgba(2, 132, 199, 0.25);
+}
+
+.reception-step-pill.is-active .badge {
+    background: rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+}
+
+.reception-step-pill.is-done {
+    background: #ecfdf5;
+    color: #047857;
+    border-color: #a7f3d0;
+}
+
+.reception-step-pill.is-done .badge {
+    background: #10b981;
+    color: #ffffff;
+}
+
+/* =========================================================================
+   3. TOOLBAR, SEARCH BOX & SEGMENT PILLS CHUẨN LỄ TÂN
+   ========================================================================= */
+.dv-toolbar-card {
+    background: var(--rc-surface) !important;
+    border: 1.5px solid var(--rc-border-soft) !important;
+    border-radius: 16px !important;
+    padding: 14px 18px !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+    margin-bottom: 16px !important;
+}
+
+.dv-search-box {
+    position: relative;
+    flex: 1 1 280px;
+    max-width: 440px;
+    min-width: 240px;
+}
+
+.dv-search-box input {
+    width: 100%;
+    height: 40px;
+    padding: 8px 36px 8px 38px;
+    border: 1.5px solid var(--rc-border);
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--rc-text);
+    background: var(--rc-surface-alt);
+    transition: all 0.18s ease;
+}
+
+.dv-search-box input:focus {
+    background: var(--rc-surface);
+    border-color: var(--rc-primary);
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+    outline: none;
+}
+
+.dv-search-box .search-lead-icon {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--rc-text-muted);
+    font-size: 15px;
+    pointer-events: none;
+}
+
+.dv-search-box .search-clear-btn {
+    position: absolute;
+    right: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: #e2e8f0;
+    color: #475569;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    font-size: 11px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.dv-quick-segment,
+.portal-view-segment {
+    display: inline-flex;
+    flex-wrap: wrap;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 11px;
+    border: 1px solid var(--rc-border-soft);
+    gap: 3px;
+    align-items: center;
+}
+
+.dv-seg-btn,
+.portal-view-btn {
+    border: none !important;
+    background: transparent !important;
+    color: #475569 !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.dv-seg-btn:hover,
+.portal-view-btn:hover {
+    color: var(--rc-text) !important;
+    background: rgba(255, 255, 255, 0.7) !important;
+}
+
+.dv-seg-btn.active,
+.portal-view-btn.active {
+    background: #ffffff !important;
+    color: var(--rc-primary) !important;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08) !important;
+    font-weight: 700 !important;
+}
+
+.dv-seg-count {
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #334155;
+    line-height: 1.35;
+}
+
+.dv-seg-btn.active .dv-seg-count {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+
+/* =========================================================================
+   4. NÚT BẤM CHUẨN HỆ THỐNG (1 PRIMARY CTA & TONAL / SECONDARY)
+   ========================================================================= */
+.rc-btn-primary,
+.portal-btn-primary {
+    background: var(--rc-primary-grad) !important;
+    color: #ffffff !important;
+    border: none !important;
+    font-weight: 700 !important;
+    font-size: 13.5px !important;
+    height: 40px;
+    padding: 0 18px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
+    text-decoration: none;
+    transition: all 0.15s ease;
+    cursor: pointer;
+}
+
+.rc-btn-primary:hover,
+.portal-btn-primary:hover {
+    filter: brightness(1.06);
+    color: #ffffff !important;
+}
+
+.rc-btn-primary:disabled,
+.portal-btn-primary:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.rc-btn-tonal,
+.portal-btn-tonal {
+    background: #eff6ff !important;
+    color: #0369a1 !important;
+    border: 1px solid #bae6fd !important;
+    font-weight: 600 !important;
+    font-size: 13px !important;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+
+.rc-btn-tonal:hover,
+.portal-btn-tonal:hover {
+    background: #e0f2fe !important;
+    color: #075985 !important;
+    border-color: #7dd3fc !important;
+}
+
+.rc-toolbar-btn {
+    height: 40px !important;
+    padding: 0 14px !important;
+    border-radius: 10px !important;
+    border: 1.5px solid var(--rc-border) !important;
+    background: var(--rc-surface) !important;
+    color: var(--rc-text) !important;
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.rc-toolbar-btn:hover {
+    border-color: var(--rc-primary) !important;
+    color: var(--rc-primary) !important;
+    background: #f0f9ff !important;
+}
+
+/* =========================================================================
+   5. THẺ THÀNH VIÊN GIA ĐÌNH CHUẨN ENTERPRISE MEDICAL CARD
+   ========================================================================= */
 .family-cards-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: 20px;
-    margin-bottom: 28px;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
 }
 
 .family-member-card {
     background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
-    padding: 22px;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.035);
+    border: 1.5px solid var(--rc-border-soft);
+    border-radius: 16px;
+    padding: 18px 20px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     transition: all 0.2s ease;
     position: relative;
-    overflow: hidden;
 }
 
 .family-member-card.is-self {
-    border-color: #bfdbfe;
-    background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+    border-color: #bae6fd;
+    background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 42%);
 }
 
 .family-member-card:hover {
-    border-color: #93c5fd;
-    box-shadow: 0 8px 20px rgba(30, 64, 175, 0.08);
+    border-color: #7dd3fc;
+    box-shadow: 0 8px 20px rgba(2, 132, 199, 0.09);
+    transform: translateY(-1px);
 }
 
 .family-card-header {
     display: flex;
-    align-items: flex-start;
-    gap: 16px;
-    margin-bottom: 16px;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 14px;
 }
 
 .family-card-avatar {
-    width: 52px;
-    height: 52px;
-    border-radius: 50%;
-    background: #e2e8f0;
-    color: #1e3a8a;
-    font-weight: 700;
-    font-size: 20px;
+    width: 48px;
+    height: 48px;
+    border-radius: 13px;
+    background: var(--rc-primary-grad);
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 18px;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
     overflow: hidden;
-    border: 2px solid #fff;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    box-shadow: 0 3px 8px rgba(2, 132, 199, 0.22);
+}
+
+.family-member-card:not(.is-self) .family-card-avatar {
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
 }
 
 .family-card-avatar img {
@@ -155,9 +458,9 @@
 
 .family-card-meta h3 {
     font-size: 16px;
-    font-weight: 700;
-    color: #0f172a;
-    margin: 0 0 4px 0;
+    font-weight: 800;
+    color: var(--rc-text);
+    margin: 0 0 5px 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -172,181 +475,505 @@
 
 .role-badge {
     font-size: 11.5px;
-    font-weight: 600;
-    padding: 3px 9px;
-    border-radius: 20px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
 }
 
 .role-badge.self {
-    background: #eff6ff;
-    color: #1d4ed8;
-    border: 1px solid #bfdbfe;
+    background: #fffbeb;
+    color: #b45309;
+    border: 1px solid #fde68a;
 }
 
 .role-badge.dependent {
-    background: #faf5ff;
-    color: #7e22ce;
-    border: 1px solid #e9d5ff;
+    background: #f5f3ff;
+    color: #6d28d9;
+    border: 1px solid #ddd6fe;
 }
 
-.family-card-details {
-    margin: 14px 0 18px 0;
+/* Lưới thông tin 2 cột gọn gàng trong thẻ thành viên */
+.family-card-info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px 12px;
     padding: 12px 14px;
     background: #f8fafc;
-    border-radius: 10px;
-    font-size: 13px;
+    border: 1px solid #f1f5f9;
+    border-radius: 12px;
+    margin-bottom: 14px;
+}
+
+.family-info-item {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 2px;
+    min-width: 0;
 }
 
-.family-card-details > div {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.family-card-details .label {
-    color: #64748b;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.family-card-details .value {
-    color: #1e293b;
+.family-info-item .info-label {
+    font-size: 11.5px;
     font-weight: 600;
+    color: var(--rc-text-muted);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.family-info-item .info-value {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--rc-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .family-card-actions {
     display: flex;
-    gap: 10px;
-    padding-top: 14px;
-    border-top: 1px dashed #e2e8f0;
+    align-items: center;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid #f1f5f9;
 }
 
-.family-card-actions .btn {
+.family-card-actions .btn-action-main {
     flex: 1;
-    font-size: 13px;
-    padding: 8px 12px;
-    font-weight: 600;
-    border-radius: 8px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
 }
 
-/* DentalSoft Table Styling */
-.portal-record-list, .patient-detail {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-    overflow: hidden;
+/* =========================================================================
+   6. GRID CARD, BẢNG KẺ LINE CHUẨN AMIS & PHÂN TRANG MISA AMIS
+   ========================================================================= */
+.dv-grid-card {
+    background: var(--rc-surface);
+    border: 1.5px solid var(--rc-border-soft);
+    border-radius: 16px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    overflow: visible;
+    margin-bottom: 18px;
 }
 
-.portal-record-list-head {
+.dv-grid-topbar {
     display: flex;
-    justify-content: space-between;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 16px;
-    padding: 20px 24px;
-    border-bottom: 1px solid #e2e8f0;
-    background: #fbfcfe;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 18px;
+    background: var(--rc-surface-alt);
+    border-bottom: 1px solid var(--rc-border-soft);
+    border-top-left-radius: 15px;
+    border-top-right-radius: 15px;
 }
 
-.portal-record-list-head h2 {
-    font-size: 16px;
-    font-weight: 700;
-    color: #0f172a;
-    margin: 0 0 4px 0;
-}
-
-.portal-record-list-head p {
-    font-size: 13px;
-    color: #64748b;
-    margin: 0;
-}
-
-.portal-table {
-    width: 100%;
-    margin-bottom: 0;
-    border-collapse: separate;
-    border-spacing: 0;
+/* Footer phân trang chuẩn MISA AMIS */
+.misa-pagination-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 10px 18px;
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+    border-bottom-left-radius: 15px;
+    border-bottom-right-radius: 15px;
     font-size: 13.5px;
-}
-
-.portal-table thead th {
-    background: #f8fafc;
-    color: #475569;
-    font-size: 12px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    padding: 14px 20px;
-    border-bottom: 1px solid #e2e8f0;
-    white-space: nowrap;
-}
-
-.portal-table tbody tr {
-    transition: background-color 0.15s ease;
-}
-
-.portal-table tbody tr:hover {
-    background-color: #f8fafc;
-}
-
-.portal-table tbody td {
-    padding: 16px 20px;
-    border-bottom: 1px solid #f1f5f9;
-    vertical-align: middle;
     color: #334155;
 }
 
-.portal-table tbody tr:last-child td {
-    border-bottom: 0;
+.misa-pagination-left {
+    font-size: 13.5px;
+    color: #475569;
 }
 
-/* DentalSoft Gender Pill */
-.gender-pill {
+.misa-pagination-left strong {
+    color: #0f172a;
+    font-weight: 700;
+}
+
+.misa-pagination-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.misa-page-size-wrapper {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    color: #475569;
+    white-space: nowrap;
+}
+
+.misa-page-size-select {
+    height: 32px;
+    width: 72px !important;
+    padding: 2px 22px 2px 10px;
+    font-size: 13px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background-color: #ffffff;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.misa-page-range {
+    font-size: 13.5px;
+    color: #334155;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.misa-nav-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
+    color: #475569;
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+
+.misa-nav-btn:hover:not(:disabled) {
+    background: #f1f5f9;
+    color: #0284c7;
+    border-color: #cbd5e1;
+}
+
+.misa-nav-btn:disabled {
+    color: #cbd5e1 !important;
+    cursor: not-allowed !important;
+    pointer-events: none !important;
+}
+
+.dv-grid-topbar-title {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--rc-text);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+
+.rc-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    position: relative;
+}
+
+.rc-compact-table,
+.portal-table {
+    width: 100% !important;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    margin-bottom: 0 !important;
+}
+
+.rc-compact-table thead th,
+.portal-table thead th {
+    background: #f8fafc !important;
+    color: #334155 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.35px;
+    padding: 12px 14px !important;
+    border-right: 1px solid #e2e8f0 !important;
+    border-bottom: 2px solid #cbd5e1 !important;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.rc-compact-table thead th:last-child,
+.portal-table thead th:last-child {
+    border-right: none !important;
+}
+
+.rc-compact-table tbody td,
+.portal-table tbody td {
+    padding: 12px 14px !important;
+    font-size: 13.5px !important;
+    color: var(--rc-text);
+    border-right: 1px solid #e2e8f0 !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    vertical-align: middle;
+    background: #ffffff;
+}
+
+.rc-compact-table tbody td:last-child,
+.portal-table tbody td:last-child {
+    border-right: none !important;
+}
+
+.rc-compact-table tbody tr:last-child td,
+.portal-table tbody tr:last-child td {
+    border-bottom: none !important;
+}
+
+.rc-compact-table tbody tr:hover td,
+.portal-table tbody tr:hover td {
+    background: #f0f9ff !important;
+}
+
+/* Code Pill & Status Pill chuẩn */
+.dv-code-pill,
+.patient-code-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #0369a1;
+    font-family: 'JetBrains Mono', 'Consolas', monospace;
     font-size: 12px;
     font-weight: 700;
+    white-space: nowrap;
 }
-.gender-pill.female { background: #fdf2f8; color: #db2777; border: 1px solid #fbcfe8; }
-.gender-pill.male   { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
 
-/* Patient Code Badge */
-.patient-code-badge {
-    display: inline-block;
+.rc-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     padding: 4px 10px;
-    background: #f1f5f9;
-    color: #0369a1;
+    border-radius: 999px;
+    font-size: 12px;
     font-weight: 700;
-    border-radius: 6px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    white-space: nowrap;
+    border: 1px solid transparent;
+}
+
+.rc-status-pill::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.rc-status-pill.st-pending { background: var(--st-pending-bg); color: var(--st-pending-text); border-color: var(--st-pending-border); }
+.rc-status-pill.st-pending::before { background: var(--st-pending-dot); }
+
+.rc-status-pill.st-confirmed { background: var(--st-confirmed-bg); color: var(--st-confirmed-text); border-color: var(--st-confirmed-border); }
+.rc-status-pill.st-confirmed::before { background: var(--st-confirmed-dot); }
+
+.rc-status-pill.st-active { background: var(--st-active-bg); color: var(--st-active-text); border-color: var(--st-active-border); }
+.rc-status-pill.st-active::before { background: var(--st-active-dot); }
+
+.rc-status-pill.st-done { background: var(--st-done-bg); color: var(--st-done-text); border-color: var(--st-done-border); }
+.rc-status-pill.st-done::before { background: var(--st-done-dot); }
+
+.rc-status-pill.st-priority { background: var(--st-priority-bg); color: var(--st-priority-text); border-color: var(--st-priority-border); }
+.rc-status-pill.st-priority::before { background: var(--st-priority-dot); }
+
+.rc-status-pill.st-emergency { background: var(--st-emergency-bg); color: var(--st-emergency-text); border-color: var(--st-emergency-border); }
+.rc-status-pill.st-emergency::before { background: var(--st-emergency-dot); }
+
+.rc-status-pill.st-muted { background: var(--st-muted-bg); color: var(--st-muted-text); border-color: var(--st-muted-border); }
+.rc-status-pill.st-muted::before { background: var(--st-muted-dot); }
+
+/* =========================================================================
+   7. FORM 2 CỘT, LIVE PREVIEW CARD & STICKY SUMMARY
+   ========================================================================= */
+.portal-form-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 20px;
+    align-items: start;
+}
+
+.portal-sticky-panel {
+    position: sticky;
+    top: 20px;
+}
+
+.portal-section-card {
+    background: #ffffff;
+    border: 1.5px solid var(--rc-border-soft);
+    border-radius: 16px;
+    padding: 20px 22px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    margin-bottom: 16px;
+}
+
+.portal-section-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.portal-section-head .sec-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: #f0f9ff;
+    color: var(--rc-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+}
+
+.portal-section-head h2 {
+    font-size: 15.5px;
+    font-weight: 800;
+    color: var(--rc-text);
+    margin: 0;
+}
+
+.portal-section-head p {
     font-size: 12.5px;
-    letter-spacing: 0.02em;
+    color: var(--rc-text-muted);
+    margin: 1px 0 0 0;
+}
+
+/* Input chuẩn Clean Enterprise (Không gắn icon đè trong ô input) */
+.portal-input-icon-wrap {
+    position: relative;
+}
+
+.portal-input-icon-wrap > i {
+    display: none !important;
+}
+
+.portal-input-icon-wrap .form-control,
+.portal-input-icon-wrap .form-select {
+    padding-left: 14px !important;
+    height: 42px;
+    border-radius: 10px;
+    border: 1.5px solid #cbd5e1;
+    font-size: 13.5px;
+    font-weight: 500;
+}
+
+.portal-input-icon-wrap .form-control:focus,
+.portal-input-icon-wrap .form-select:focus {
+    border-color: var(--rc-primary);
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+}
+
+/* Lưới thông tin Hồ sơ chi tiết (Thay thế .patient-facts cũ bị vỡ) */
+.portal-info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 14px;
+}
+
+.portal-info-box {
+    background: #f8fafc;
     border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 12px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.portal-info-box .info-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.portal-info-box .info-val {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+/* Micro-state cho khối dữ liệu rỗng (~48px chuẩn GEMINI.md Rule 8) */
+.portal-micro-empty {
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+    padding: 12px 16px;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: #64748b;
+    font-size: 13.5px;
+}
+
+/* Medical Journey Timeline */
+.portal-medical-timeline {
+    position: relative;
+    padding-left: 24px;
+    margin: 0;
+    list-style: none;
+}
+
+.portal-medical-timeline::before {
+    content: "";
+    position: absolute;
+    left: 7px;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    background: #e2e8f0;
+}
+
+.portal-timeline-item {
+    position: relative;
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-bottom: 12px;
+    transition: all 0.15s ease;
+}
+
+.portal-timeline-item:hover {
+    border-color: #7dd3fc;
+    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.06);
+}
+
+.portal-timeline-item::before {
+    content: "";
+    position: absolute;
+    left: -22px;
+    top: 18px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #0284c7;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 2px #bae6fd;
+}
+
+@media (max-width: 992px) {
+    .portal-form-layout {
+        grid-template-columns: 1fr;
+    }
+    .portal-sticky-panel {
+        position: static;
+    }
 }
 
 @media (max-width: 768px) {
-    .patient-page-heading {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 16px;
-    }
     .family-cards-grid {
         grid-template-columns: 1fr;
     }
-    .family-card-actions {
-        flex-direction: column;
+    .family-card-info-grid {
+        grid-template-columns: 1fr;
     }
 }

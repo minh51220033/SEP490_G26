@@ -353,6 +353,7 @@
 .rc-table-wrap {
     width: 100%;
     overflow-x: auto;
+    overflow-y: visible;
     position: relative;
     border-radius: 12px;
 }
@@ -364,8 +365,24 @@
     border-spacing: 0 !important;
     border: 1px solid #cbd5e1 !important;
     border-radius: 12px;
-    overflow: hidden;
+    overflow: visible;
     table-layout: auto;
+}
+
+/* Đảm bảo dropdown thao tác trên từng dòng luôn nổi lên trên dòng kế tiếp (không bị che khuất) */
+.rc-compact-table tbody tr:has(.dropdown-menu.show),
+.rc-compact-table tbody tr.is-dropdown-open {
+    position: relative;
+    z-index: 1055 !important;
+}
+
+.rc-compact-table tbody td[data-col="actions"]:has(.dropdown-menu.show),
+.rc-compact-table tbody tr.is-dropdown-open td[data-col="actions"] {
+    z-index: 1060 !important;
+}
+
+.rc-compact-table .dropdown-menu {
+    z-index: 1070 !important;
 }
 
 .rc-compact-table thead th {
