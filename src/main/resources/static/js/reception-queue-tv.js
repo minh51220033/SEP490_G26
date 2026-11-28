@@ -222,13 +222,9 @@
             if (testVoiceBtn) {
                 testVoiceBtn.style.display = speechEnabled ? 'inline-flex' : 'none';
             }
-            if (!voiceWarningEl) return;
-            if (!speechEnabled) {
-                voiceWarningEl.textContent = 'Nhấn "Âm thanh đang tắt" để bật đọc số tiếng Việt';
-                voiceWarningEl.style.display = 'inline-flex';
-                return;
+            if (voiceWarningEl) {
+                voiceWarningEl.style.display = 'none';
             }
-            voiceWarningEl.style.display = 'none';
         }
 
         if ('speechSynthesis' in window) {

@@ -13,6 +13,7 @@
                         <link rel="stylesheet" th:href="@{/css/check-in.css}">
             <link rel="stylesheet" th:href="@{/css/reception-dispatch.css}">
             <link rel="stylesheet" th:href="@{/css/reception-workflow-navigation.css}">
+            <link rel="stylesheet" th:href="@{/css/reception-ui.css}">
             <style>
               .dv-toolbar-card {
                 background: #ffffff !important;
@@ -199,34 +200,20 @@
                         <p class="dv-page-subtitle">Tiếp đón bệnh nhân, kiểm tra lịch hẹn, tiếp nhận thông tin và đưa vào luồng khám</p>
                     </div>
                 </div>
-                <div class="d-flex align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
                     <div th:replace="~{fragments/header :: branchSelectInline}"></div>
-                    <a th:href="@{/reception/check-in(branchId=${dashboard.branchId})}" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2">
+                    <a th:href="@{/reception/check-in(branchId=${dashboard.branchId})}" class="rc-toolbar-btn">
                         <i class="bi bi-arrow-clockwise"></i> Làm mới
                     </a>
+                    <button type="button" class="rc-btn-primary" id="btnToggleWalkInIntake">
+                        <i class="bi bi-person-plus-fill"></i>
+                        <span>Tiếp nhận vãng lai</span>
+                    </button>
                 </div>
             </div>
 
             <!-- 1. THANH DẪN HƯỚNG QUY TRÌNH TIẾP ĐÓN THỐNG NHẤT -->
-            <nav class="card border-0 shadow-sm rounded-4 mb-3 p-2 bg-white" data-reception-stepper aria-label="Quy trình tiếp đón">
-                <div class="d-flex flex-wrap align-items-center gap-2 px-2 py-1">
-                    <a th:href="@{/reception/appointments}" class="btn btn-sm reception-step-pill rounded-pill text-decoration-none" title="Bước 1: Quản lý lịch hẹn">
-                        <span class="badge rounded-circle">1</span><span>Lịch hẹn</span>
-                    </a>
-                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 11px;"></i>
-                    <span class="btn btn-sm reception-step-pill is-active rounded-pill" title="Bước 2: Đang ở màn hình Tiếp đón & Check-in">
-                        <span class="badge rounded-circle">2</span><span>Tiếp đón &amp; Check-in</span>
-                    </span>
-                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 11px;"></i>
-                    <a th:href="@{/reception/dispatch(branchId=${dashboard.branchId})}" class="btn btn-sm reception-step-pill rounded-pill text-decoration-none" title="Bước 3: Điều phối ghế &amp; gán bác sĩ">
-                        <span class="badge rounded-circle">3</span><span>Điều phối ghế nha</span>
-                    </a>
-                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 11px;"></i>
-                    <a th:href="@{/reception/queue(branchId=${dashboard.branchId})}" class="btn btn-sm reception-step-pill rounded-pill text-decoration-none" title="Bước 4: Hàng chờ gọi số">
-                        <span class="badge rounded-circle">4</span><span>Hàng chờ gọi số</span>
-                    </a>
-                </div>
-            </nav>
+            <nav th:replace="~{fragments/reception-ui :: stepper('checkin', ${dashboard.branchId}, ${(dashboard.appointments != null ? dashboard.appointments.size() : 0) + (dashboard.visits != null ? dashboard.visits.size() : 0)})}"></nav>
 
             <!-- 2. FLASH SUCCESS NOTIFICATION ACTION BAR -->
             <div th:if="${notice}" class="alert alert-success alert-dismissible fade show d-flex align-items-center justify-content-between gap-3 shadow-sm rounded-4 p-3 mb-3 border-0 bg-success-subtle text-success-emphasis" role="alert">
@@ -255,10 +242,10 @@
                  ========================================================================= -->
             <div class="dv-toolbar-card mb-3">
                 <!-- HÀNG 1: TÌM KIẾM NHANH (TRÁI) & ĐIỀU HƯỚNG MỐC THỜI GIAN (PHẢI) -->
-                <div class="d-flex align-items-center justify-content-between gap-3 flex-nowrap pb-2 mb-3 border-bottom"
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-3 border-bottom"
                     style="border-color: #f1f5f9 !important;">
-                    <!-- Live Search Box ProTable -->
-                    <div class="dv-search-box" style="flex: 1; max-width: 440px; min-width: 250px;">
+                    <!-- Live Search Box -->
+                    <div class="dv-search-box">
                         <i class="bi bi-search search-lead-icon"></i>
                         <input id="checkInUnifiedSearch" type="search"
                             placeholder="Tìm nhanh theo tên KH, mã BN, SĐT, mã lịch, triệu chứng..." autocomplete="off">
@@ -268,8 +255,8 @@
                     </div>
 
                     <!-- Cụm điều hướng & chọn mốc thời gian -->
-                    <div class="d-flex align-items-center gap-2 flex-nowrap ms-auto flex-shrink-0">
-                        <!-- Cụm chọn ngày: [< Thứ X, dd/MM/yyyy >] -->
+                    <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+                        <!-- Cụm chọn ngày -->
                         <div class="dv-quick-segment" aria-label="Điều hướng ngày tiếp đón">
                             <button type="button" class="dv-seg-btn px-2" id="checkInPrevDayBtn" title="Lùi lại">
                                 <i class="bi bi-chevron-left"></i>
@@ -289,7 +276,7 @@
                             </button>
                         </div>
 
-                        <!-- Phạm vi thời gian: Hôm nay / Tuần này / Tháng này / Tất cả -->
+                        <!-- Phạm vi thời gian -->
                         <div class="dv-quick-segment" role="group" aria-label="Phạm vi thời gian">
                             <a th:href="@{/reception/check-in(branchId=${dashboard.branchId}, datePreset='TODAY')}"
                                class="dv-seg-btn"
@@ -309,16 +296,15 @@
                             <a th:href="@{/reception/check-in(branchId=${dashboard.branchId}, datePreset='ALL')}"
                                class="dv-seg-btn"
                                th:classappend="${selectedDatePreset == 'ALL'} ? 'active' : ''">
-                                <i class="bi bi-infinity"></i> Tất cả các ngày
+                                <i class="bi bi-infinity"></i> Tất cả
                             </a>
                         </div>
                     </div>
                 </div>
 
-                <!-- HÀNG 2: PHÂN LOẠI TRẠNG THÁI (TRÁI) & TÁC VỤ VÃNG LAI + IN (PHẢI) -->
-                <div class="d-flex align-items-center justify-content-between gap-2 flex-nowrap">
-                    <!-- Phân loại trạng thái nhanh -->
-                    <div class="dv-quick-segment flex-nowrap overflow-x-auto py-1" aria-label="Phân loại trạng thái" id="unifiedStatusFilterPills" style="scrollbar-width: thin;">
+                <!-- HÀNG 2: PHÂN LOẠI TRẠNG THÁI (TRÁI) & IN (PHẢI) -->
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div class="dv-quick-segment" aria-label="Phân loại trạng thái" id="unifiedStatusFilterPills">
                         <button type="button" class="dv-seg-btn active" data-filter="ALL" title="Tất cả ca tiếp đón">
                             Tất cả <span class="dv-seg-count" id="countUnifiedTotal">0</span>
                         </button>
@@ -335,7 +321,7 @@
                             Đã tiếp đón <span class="dv-seg-count" id="countUnifiedCheckedIn">0</span>
                         </button>
                         <button type="button" class="dv-seg-btn" data-filter="WALK_IN" title="Khách vãng lai">
-                            <span class="rounded-circle d-inline-block" style="width:7px;height:7px;background:#0d9488;"></span>
+                            <span class="rounded-circle d-inline-block" style="width:7px;height:7px;background:#7c3aed;"></span>
                             Vãng lai <span class="dv-seg-count" id="countUnifiedWalkIn">0</span>
                         </button>
                         <button type="button" class="dv-seg-btn" data-filter="EMERGENCY" title="Ca cấp cứu">
@@ -344,20 +330,10 @@
                         </button>
                     </div>
 
-                    <!-- Phải: Nút Tiếp nhận vãng lai + Nút In (Đồng bộ chiều cao 38px, bo góc 10px) -->
-                    <div class="d-flex align-items-center gap-2 flex-nowrap ms-auto flex-shrink-0">
-                        <button type="button"
-                            class="btn btn-primary fw-bold px-3 d-inline-flex align-items-center gap-2 shadow-sm"
-                            style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none; height: 38px; border-radius: 10px !important; font-size: 13px; white-space: nowrap;"
-                            id="btnToggleWalkInIntake">
-                            <i class="bi bi-person-plus-fill"></i>
-                            <span>+ Tiếp nhận vãng lai</span>
-                        </button>
-
-                        <button type="button" class="dv-adv-filter-btn px-0"
-                            style="width: 38px; height: 38px; min-width: 38px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #0f172a; display: inline-flex; align-items: center; justify-content: center;"
+                    <div class="d-flex align-items-center gap-2 ms-auto">
+                        <button type="button" class="dv-adv-filter-btn rc-icon-btn"
                             onclick="window.print()" title="In danh sách tiếp đón">
-                            <i class="bi bi-printer fs-6 text-secondary"></i>
+                            <i class="bi bi-printer"></i>
                         </button>
                     </div>
                 </div>
@@ -472,28 +448,30 @@
                                     </label>
                                     <textarea id="walkInSymptoms" name="symptoms" class="form-control rounded-3 flex-grow-1" rows="3" maxlength="500"
                                               placeholder="Mô tả triệu chứng hoặc lý do bệnh nhân đến khám..." required th:text="${savedSymptoms}"></textarea>
-                                    <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
-                                        <div class="form-check mb-0">
-                                            <input class="form-check-input" type="checkbox" id="walkInPriority" name="priority" value="true">
-                                            <label class="form-check-label small fw-semibold text-primary" for="walkInPriority">
-                                                Ưu tiên (Người cao tuổi / Thai sản)
-                                            </label>
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+                                        <div class="dv-quick-segment" role="radiogroup" aria-label="Mức ưu tiên tiếp nhận">
+                                            <input type="hidden" id="walkInPriority" name="priority" value="false">
+                                            <input type="hidden" id="walkInEmergency" name="emergency" value="false">
+                                            <button type="button" class="dv-seg-btn active" data-walkin-tier="NORMAL"
+                                                    onclick="setWalkInTier('NORMAL', this)">Thường</button>
+                                            <button type="button" class="dv-seg-btn" data-walkin-tier="PRIORITY"
+                                                    onclick="setWalkInTier('PRIORITY', this)">
+                                                <i class="bi bi-star-fill text-warning"></i> Ưu tiên (NCT / Thai sản)
+                                            </button>
+                                            <button type="button" class="dv-seg-btn text-danger" data-walkin-tier="EMERGENCY"
+                                                    onclick="setWalkInTier('EMERGENCY', this)">
+                                                <i class="bi bi-lightning-fill text-danger"></i> Cấp cứu
+                                            </button>
                                         </div>
-                                        <div class="form-check mb-0">
-                                            <input class="form-check-input" type="checkbox" id="walkInEmergency" name="emergency" value="true"
-                                                   onchange="document.getElementById('walkInEmergencyHint').classList.toggle('d-none', !this.checked); document.getElementById('walkInSymptoms').minLength = this.checked ? 10 : 0;">
-                                            <label class="form-check-label small fw-semibold text-danger" for="walkInEmergency">
-                                                Cấp cứu (Bỏ qua giờ mở/đóng cửa, ưu tiên cao nhất)
-                                            </label>
-                                        </div>
+                                        <small id="walkInEmergencyHint" class="text-danger d-none fw-semibold">
+                                            Ca cấp cứu bỏ qua giờ mở/đóng cửa, yêu cầu mô tả triệu chứng tối thiểu 10 ký tự.
+                                        </small>
                                     </div>
-                                    <small id="walkInEmergencyHint" class="text-danger mt-1 d-none">
-                                        Ca cấp cứu bắt buộc nhập triệu chứng chi tiết tối thiểu 10 ký tự.
-                                    </small>
                                 </div>
 
-                                <div class="d-flex justify-content-end align-items-center gap-2 pt-1">
-                                    <button type="submit" id="btnSubmitWalkIn" class="btn btn-success px-4 py-2 fw-bold rounded-3 shadow-sm d-inline-flex align-items-center gap-2">
+                                <div class="d-flex justify-content-end align-items-center gap-2 pt-2">
+                                    <button type="button" class="rc-toolbar-btn" onclick="document.getElementById('btnCloseWalkInPanel')?.click()">Đóng</button>
+                                    <button type="submit" id="btnSubmitWalkIn" class="rc-btn-tonal">
                                         <i class="bi bi-person-check-fill"></i><span>Tạo lượt khám &amp; Tiếp đón</span>
                                     </button>
                                 </div>
@@ -504,306 +482,253 @@
             </div>
 
             <!-- =========================================================================
-                 5. BẢNG TIẾP ĐÓN & CHECK-IN BỆNH NHÂN THỐNG NHẤT (UNIFIED RECEPTION TABLE)
+                 5. BẢNG TIẾP ĐÓN & CHECK-IN BỆNH NHÂN (CHUẨN dv-grid-card + BẢNG GỌN 7 CỘT)
                  ========================================================================= -->
-            <div class="dispatch-card-container mb-3" id="unifiedReceptionCard">
-                <div class="dispatch-card-header bg-light-subtle d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 px-3">
+            <div class="dv-grid-card mb-3" id="unifiedReceptionCard">
+                <div class="dv-grid-topbar">
                     <div class="d-flex align-items-center gap-2">
-                        <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center"
-                            style="width: 28px; height: 28px; font-size: 13px;">
-                            <i class="bi bi-person-check-fill"></i>
-                        </div>
-                        <h3 class="h6 fw-bold text-dark mb-0">Danh sách Tiếp đón Bệnh nhân</h3>
+                        <h3 class="dv-grid-topbar-title">
+                            <i class="bi bi-person-check-fill text-primary"></i>
+                            <span>Danh sách tiếp đón</span>
+                        </h3>
+                        <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle fw-bold px-2 py-1"
+                              id="badgeUnifiedCount">0 lượt tiếp đón</span>
                     </div>
-                    <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle fw-bold"
-                          id="badgeUnifiedCount">0 lượt tiếp đón</span>
+
+                    <!-- Nút Tùy biến cột & Ghim cột chuẩn MISA AMIS -->
+                    <div th:replace="~{fragments/reception-ui :: columnCustomizer('checkInColCustomizerWrapper', 'btnCheckInColCustomizer', 'checkInColPopover', 'checkInPinnedBadge', 'checkInColList')}"></div>
                 </div>
 
-                <div class="dispatch-card-body pt-2 pb-3">
-                    <!-- Trạng thái trống khi không có bản ghi nào -->
-                    <div th:if="${#lists.isEmpty(dashboard.appointments) and #lists.isEmpty(dashboard.visits)}"
-                         class="card border-0 rounded-4 p-5 text-center text-muted mb-2 bg-white">
-                        <i class="bi bi-calendar-x fs-1 text-secondary opacity-50 d-block mb-2"></i>
-                        <span class="fw-semibold">Không có lịch hẹn hay lượt tiếp đón nào trong khoảng thời gian đã chọn.</span>
-                    </div>
+                <!-- Trạng thái trống SVG chuẩn (chỉ render khi cả 2 danh sách thực sự trống) -->
+                <div th:if="${#lists.isEmpty(dashboard.appointments) and #lists.isEmpty(dashboard.visits)}"
+                     class="card border-0 rounded-4 p-5 text-center text-muted mb-2 bg-white rc-empty-state">
+                    <svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="width: 120px; height: 90px; margin: 0 auto 12px auto; display: block;">
+                        <ellipse cx="110" cy="148" rx="76" ry="12" fill="#E2E8F0" opacity="0.7" />
+                        <rect x="48" y="24" width="96" height="118" rx="14" fill="#FFFFFF" stroke="#94A3B8" stroke-width="3" />
+                        <rect x="76" y="14" width="40" height="18" rx="6" fill="#0284C7" />
+                        <rect x="64" y="48" width="44" height="8" rx="4" fill="#BAE6FD" />
+                        <rect x="64" y="66" width="64" height="7" rx="3.5" fill="#E2E8F0" />
+                        <circle cx="148" cy="102" r="32" fill="#EFF6FF" stroke="#0284C7" stroke-width="3" />
+                        <line x1="171" y1="124" x2="190" y2="143" stroke="#0284C7" stroke-width="6" stroke-linecap="round" />
+                    </svg>
+                    <h5 class="fw-bold text-dark">Chưa có lượt tiếp đón</h5>
+                    <p class="small text-muted mb-0">Không có lịch hẹn hay bệnh nhân nào trong khoảng thời gian đã chọn.</p>
+                </div>
 
-                    <!-- Bảng dữ liệu thống nhất -->
-                    <div class="dv-table-scroll-container rounded-3 border"
-                         th:if="${!#lists.isEmpty(dashboard.appointments) or !#lists.isEmpty(dashboard.visits)}">
-                        <table class="dv-amis-table align-middle mb-0" id="unifiedReceptionTable">
-                            <thead>
-                                <tr>
-                                    <th data-col="queueOrder" class="text-center" style="width: 110px; min-width: 95px;">
-                                        <div class="dv-th-inner justify-content-center text-center"><span>Số phiếu / STT</span></div>
-                                    </th>
-                                    <th data-col="patientCode" class="text-center" style="width: 120px; min-width: 110px;">
-                                        <div class="dv-th-inner justify-content-center text-center"><span>Mã BN</span></div>
-                                    </th>
-                                    <th data-col="time" class="text-center" style="width: 105px; min-width: 95px;">
-                                        <div class="dv-th-inner justify-content-center text-center"><span>Thời gian</span></div>
-                                    </th>
-                                    <th data-col="patientName" class="text-center" style="width: 180px; min-width: 150px;">
-                                        <div class="dv-th-inner justify-content-center text-center"><span>Bệnh nhân</span></div>
-                                    </th>
-                                    <th data-col="phone" class="text-center" style="width: 135px; min-width: 120px;">
-                                        <div class="dv-th-inner justify-content-center text-center"><span>Số điện thoại</span></div>
-                                    </th>
-                                    <th data-col="doctor" class="text-center" style="width: 180px; min-width: 150px;">
-                                        <div class="dv-th-inner justify-content-center text-center"><span>Bác sĩ phụ trách</span></div>
-                                    </th>
-                                    <th data-col="type" class="text-center" style="width: 120px; min-width: 105px;">
-                                        <div class="dv-th-inner justify-content-center text-center"><span>Phân loại</span></div>
-                                    </th>
-                                    <th data-col="symptoms" class="text-center" style="width: 200px; min-width: 160px;">
-                                        <div class="dv-th-inner justify-content-center text-center"><span>Nội dung / Triệu chứng</span></div>
-                                    </th>
-                                    <th data-col="status" class="text-center" style="width: 135px; min-width: 120px;">
-                                        <div class="dv-th-inner justify-content-center text-center"><span>Trạng thái</span></div>
-                                    </th>
-                                    <th data-col="actions" class="text-center" style="width: 185px; min-width: 165px;">
-                                        <div class="dv-th-inner justify-content-center text-center"><span>Thao tác</span></div>
-                                    </th>
-                                    <th class="dv-floating-actions-track"></th>
-                                </tr>
-                            </thead>
-                            <tbody id="unifiedReceptionRows">
-                                <!-- NHÓM 1: LỊCH HẸN TRONG NGÀY (CHỜ CHECK-IN) -->
-                                <tr th:each="a, aStat : ${dashboard.appointments}"
-                                    th:if="${a.status.name() != 'CHECKED_IN'}"
-                                    class="dv-data-row unified-reception-row appointment-row"
-                                    th:id="|appointment-${a.id}|"
-                                    th:data-kind="appointment"
-                                    th:data-status="${a.status.name()}"
-                                    th:data-type="${#strings.startsWith(a.code, 'TK') ? 'TK' : 'APPOINTMENT'}"
-                                    th:data-search-text="|${a.patient != null ? a.patient.name + ' ' + a.patient.code + ' ' + a.patient.phone : ''} ${a.code} ${a.doctorName} ${a.symptoms}|">
-                                    
-                                    <!-- 1. STT / Số phiếu -->
-                                    <td data-col="queueOrder" class="text-center">
-                                        <span class="badge bg-light text-muted border font-monospace" style="font-size: 11px;">Chờ check-in</span>
-                                    </td>
+                <!-- Bảng dữ liệu gọn 7 cột (không cuộn ngang, không đè tiêu đề) -->
+                <div class="rc-table-wrap"
+                     th:if="${!#lists.isEmpty(dashboard.appointments) or !#lists.isEmpty(dashboard.visits)}">
+                    <table class="rc-compact-table align-middle mb-0" id="unifiedReceptionTable">
+                        <thead>
+                            <tr>
+                                <th data-col="queueOrder" style="width: 145px;">Số phiếu &amp; Loại</th>
+                                <th data-col="patientName" style="width: 230px;">Bệnh nhân</th>
+                                <th data-col="time" class="text-center" style="width: 105px;">Thời gian</th>
+                                <th data-col="doctor" style="width: 175px;">Bác sĩ</th>
+                                <th data-col="symptoms">Nội dung / Triệu chứng</th>
+                                <th data-col="status" class="text-center" style="width: 130px;">Trạng thái</th>
+                                <th data-col="actions" class="text-end" style="width: 155px;">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="unifiedReceptionRows">
+                            <!-- TIÊU ĐỀ NHÓM 1: CHỜ CHECK-IN -->
+                            <tr class="rc-group-row" th:if="${!#lists.isEmpty(dashboard.appointments)}">
+                                <td colspan="7">
+                                    <div class="rc-group-row-inner">
+                                        <i class="bi bi-clock-history text-warning"></i>
+                                        <span>Lịch hẹn chờ check-in</span>
+                                    </div>
+                                </td>
+                            </tr>
 
-                                    <!-- 2. Mã BN -->
-                                    <td data-col="patientCode" class="text-center">
-                                        <span class="badge bg-light text-dark border font-monospace fw-bold"
-                                              th:text="${a.patient != null ? a.patient.code : '---'}">BN10001</span>
-                                    </td>
+                            <!-- NHÓM 1: LỊCH HẸN TRONG NGÀY (CHỜ CHECK-IN) -->
+                            <tr th:each="a, aStat : ${dashboard.appointments}"
+                                th:if="${a.status.name() != 'CHECKED_IN'}"
+                                class="dv-data-row unified-reception-row appointment-row"
+                                th:id="|appointment-${a.id}|"
+                                th:data-kind="appointment"
+                                th:data-status="${a.status.name()}"
+                                th:data-type="${#strings.startsWith(a.code, 'TK') ? 'TK' : 'APPOINTMENT'}"
+                                th:data-search-text="|${a.patient != null ? a.patient.name + ' ' + a.patient.code + ' ' + a.patient.phone : ''} ${a.code} ${a.doctorName} ${a.symptoms}|">
 
-                                    <!-- 3. Thời gian hẹn -->
-                                    <td data-col="time" class="text-center">
-                                        <span class="fw-semibold text-dark" th:text="${a.expectedTime != null ? a.expectedTime : '--:--'}">09:30</span>
-                                        <small th:if="${a.lateMinutes > 15}" class="badge bg-danger-subtle text-danger border border-danger-subtle d-block mt-1" style="font-size: 10px;" th:text="|Trễ ${a.lateMinutes}p · Ưu tiên 4|"></small>
-                                        <small th:if="${a.lateMinutes > 0 and a.lateMinutes <= 15}" class="badge bg-success-subtle text-success border border-success-subtle d-block mt-1" style="font-size: 10px;" th:text="|Trễ ${a.lateMinutes}p · Trong Grace 15p|"></small>
-                                    </td>
+                                <!-- 1. Chip phiếu / Loại -->
+                                <td data-col="queueOrder">
+                                    <span class="rc-ticket-chip is-waiting">
+                                        <span class="rc-ticket-kind" th:text="${#strings.startsWith(a.code, 'TK') ? 'Tái khám' : 'Hẹn trước'}">Hẹn trước</span>
+                                    </span>
+                                </td>
 
-                                    <!-- 4. Tên BN -->
-                                    <td data-col="patientName" class="overflow-hidden">
-                                        <strong class="text-dark text-truncate d-block"
-                                                th:text="${a.patient != null ? a.patient.name : 'Bệnh nhân'}"
-                                                th:title="${a.patient != null ? a.patient.name : ''}">Nguyễn Minh An</strong>
-                                    </td>
-
-                                    <!-- 5. Số điện thoại -->
-                                    <td data-col="phone" class="text-center">
-                                        <span class="text-dark fw-medium small"
-                                              th:text="${a.patient != null ? a.patient.phone : '---'}">0905000601</span>
-                                    </td>
-
-                                    <!-- 6. Bác sĩ yêu cầu -->
-                                    <td data-col="doctor" class="text-center">
-                                        <span class="text-dark small d-inline-flex align-items-center gap-2">
-                                            <i class="bi bi-stethoscope text-primary"></i>
-                                            <span th:text="${a.doctorName != null ? a.doctorName : 'Không chỉ định'}">BS. Lê Hoàng Nam</span>
-                                        </span>
-                                    </td>
-
-                                    <!-- 7. Phân loại -->
-                                    <td data-col="type" class="text-center">
-                                        <span th:if="${#strings.startsWith(a.code, 'TK')}" class="badge rounded-pill bg-info text-white" style="font-size: 11px;">Tái khám</span>
-                                        <span th:if="${!#strings.startsWith(a.code, 'TK')}" class="badge rounded-pill bg-light text-secondary border" style="font-size: 11px;">Hẹn trước</span>
-                                    </td>
-
-                                    <!-- 8. Nội dung hẹn -->
-                                    <td data-col="symptoms" class="overflow-hidden">
-                                        <div class="small text-secondary text-truncate" style="max-width: 200px;"
-                                             th:text="${a.symptoms != null and !a.symptoms.isBlank() ? a.symptoms : '—'}"
-                                             th:title="${a.symptoms}">Khám răng tổng quát</div>
-                                    </td>
-
-                                    <!-- 9. Trạng thái -->
-                                    <td data-col="status" class="text-center">
-                                        <span class="badge rounded-pill"
-                                              th:classappend="${a.status.name() == 'PENDING' ? 'bg-warning text-dark' : 'bg-primary text-white'}"
-                                              style="font-size: 11.5px; padding: 4px 10px;"
-                                              th:text="${a.status.name() == 'PENDING' ? 'Chờ xác nhận' : 'Đã xác nhận'}">Đã xác nhận</span>
-                                    </td>
-
-                                    <!-- 10. Thao tác -->
-                                    <td data-col="actions" class="text-center">
-                                        <div class="dv-actions-cell-always d-flex align-items-center justify-content-center gap-1">
-                                            <button type="button" class="dv-equal-btn-primary"
-                                                    data-bs-toggle="modal" th:data-bs-target="|#checkInModal-${a.id}|" title="Tiếp đón bệnh nhân">
-                                                <i class="bi bi-person-check-fill"></i><span>Tiếp đón</span>
-                                            </button>
-                                            <button type="button" class="dv-equal-btn-secondary"
-                                                    data-bs-toggle="modal" th:data-bs-target="|#noteModal-${a.id}|" title="Chỉnh sửa chú thích">
-                                                <i class="bi bi-pencil-square text-primary"></i><span>Chú thích</span>
-                                            </button>
+                                <!-- 2. Bệnh nhân (Tên + Mã BN · SĐT) -->
+                                <td data-col="patientName">
+                                    <div class="rc-patient-cell">
+                                        <span class="rc-patient-name"
+                                              th:text="${a.patient != null ? a.patient.name : 'Bệnh nhân'}"
+                                              th:title="${a.patient != null ? a.patient.name : ''}">Nguyễn Minh An</span>
+                                        <div class="rc-patient-meta">
+                                            <span class="dv-code-pill" th:text="${a.patient != null ? a.patient.code : '---'}">BN10001</span>
+                                            <span>·</span>
+                                            <span th:text="${a.patient != null ? a.patient.phone : '---'}">0905000601</span>
                                         </div>
-                                    </td>
+                                    </div>
+                                </td>
 
-                                    <!-- 11. Thanh thao tác nổi -->
-                                    <td class="dv-floating-actions-track">
-                                        <div class="dv-floating-actions-bar">
-                                            <button type="button" class="dv-equal-btn-primary"
-                                                    data-bs-toggle="modal" th:data-bs-target="|#checkInModal-${a.id}|" title="Tiếp đón bệnh nhân">
-                                                <i class="bi bi-person-check-fill"></i><span>Tiếp đón</span>
-                                            </button>
-                                            <button type="button" class="dv-equal-btn-secondary"
-                                                    data-bs-toggle="modal" th:data-bs-target="|#noteModal-${a.id}|" title="Chỉnh sửa chú thích">
-                                                <i class="bi bi-pencil-square text-primary"></i><span>Chú thích</span>
-                                            </button>
+                                <!-- 3. Thời gian hẹn -->
+                                <td data-col="time" class="text-center">
+                                    <span class="fw-bold text-dark font-monospace" th:text="${a.expectedTime != null ? a.expectedTime : '--:--'}">09:30</span>
+                                    <small th:if="${a.lateMinutes > 15}" class="badge bg-danger-subtle text-danger border border-danger-subtle d-block mt-1" style="font-size: 11px;" th:text="|Trễ ${a.lateMinutes}p|"></small>
+                                    <small th:if="${a.lateMinutes > 0 and a.lateMinutes <= 15}" class="badge bg-success-subtle text-success border border-success-subtle d-block mt-1" style="font-size: 11px;" th:text="|Trễ ${a.lateMinutes}p|"></small>
+                                </td>
+
+                                <!-- 4. Bác sĩ yêu cầu -->
+                                <td data-col="doctor">
+                                    <span class="text-dark fw-medium" th:text="${a.doctorName != null ? a.doctorName : 'Không chỉ định'}">BS. Lê Hoàng Nam</span>
+                                </td>
+
+                                <!-- 5. Nội dung hẹn -->
+                                <td data-col="symptoms">
+                                    <div class="text-secondary text-truncate" style="max-width: 240px;"
+                                         th:text="${a.symptoms != null and !a.symptoms.isBlank() ? a.symptoms : '—'}"
+                                         th:title="${a.symptoms}">Khám răng tổng quát</div>
+                                </td>
+
+                                <!-- 6. Trạng thái (rc-status-pill) -->
+                                <td data-col="status" class="text-center">
+                                    <span class="rc-status-pill"
+                                          th:classappend="${a.status.name() == 'PENDING' ? 'st-pending' : 'st-confirmed'}"
+                                          th:text="${a.status.name() == 'PENDING' ? 'Chờ xác nhận' : 'Đã xác nhận'}">Đã xác nhận</span>
+                                </td>
+
+                                <!-- 7. Thao tác (1 nút ngữ cảnh + overflow) -->
+                                <td data-col="actions" class="text-end">
+                                    <div class="rc-row-actions">
+                                        <button type="button" class="rc-action-btn is-tonal"
+                                                data-bs-toggle="modal" th:data-bs-target="|#checkInModal-${a.id}|" title="Tiếp đón bệnh nhân">
+                                            <i class="bi bi-person-check-fill"></i><span>Tiếp đón</span>
+                                        </button>
+                                        <button type="button" class="rc-action-btn is-icon-only"
+                                                data-bs-toggle="modal" th:data-bs-target="|#noteModal-${a.id}|" title="Chỉnh sửa chú thích">
+                                            <i class="bi bi-pencil-square"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+
+                            <!-- TIÊU ĐỀ NHÓM 2: ĐÃ TIẾP ĐÓN -->
+                            <tr class="rc-group-row" th:if="${!#lists.isEmpty(dashboard.visits)}">
+                                <td colspan="7">
+                                    <div class="rc-group-row-inner">
+                                        <i class="bi bi-check-circle-fill text-success"></i>
+                                        <span>Đã tiếp đón trong ngày</span>
+                                        <span class="badge bg-white text-secondary border fw-semibold"
+                                              th:text="|${#lists.size(dashboard.visits)} lượt|">0</span>
+                                    </div>
+                                </td>
+                            </tr>
+
+                            <!-- NHÓM 2: CÁC CA ĐÃ TIẾP ĐÓN -->
+                            <tr th:each="v, vStat : ${dashboard.visits}"
+                                class="dv-data-row unified-reception-row visit-row reception-history-row"
+                                th:id="|visit-${v.id}|"
+                                th:data-kind="visit"
+                                th:data-status="CHECKED_IN"
+                                th:data-type="${v.type.name()}"
+                                th:data-visit-code="${v.code}"
+                                th:data-patient-name="${v.patient != null ? v.patient.name : ''}"
+                                th:data-patient-code="${v.patient != null ? v.patient.code : ''}"
+                                th:data-phone="${v.patient != null ? v.patient.phone : ''}"
+                                th:data-ticket-number="${v.ticketDisplayNumber != null ? v.ticketDisplayNumber : 'Chưa cấp'}"
+                                th:data-doctor-name="${v.doctorName != null ? v.doctorName : 'Theo điều phối'}"
+                                th:data-checkin-time="${#temporals.format(v.checkedInAt, 'HH:mm dd/MM/yyyy')}"
+                                th:data-symptoms="${v.symptoms}"
+                                th:data-search-text="|${v.patient != null ? v.patient.name + ' ' + v.patient.code + ' ' + v.patient.phone : ''} ${v.code} ${v.doctorName} ${v.symptoms} ${v.ticketDisplayNumber != null ? v.ticketDisplayNumber : ''}|">
+
+                                <!-- 1. Chip vé gộp Số phiếu + Phân loại -->
+                                <td data-col="queueOrder">
+                                    <span class="rc-ticket-chip"
+                                          th:classappend="${v.emergency ? 'is-emergency' : ((v.priority or (v.ticketDisplayNumber != null and v.ticketDisplayNumber.startsWith('P-'))) ? 'is-priority' : 'is-normal')}">
+                                        <span class="rc-ticket-no" th:text="${v.ticketDisplayNumber != null ? v.ticketDisplayNumber : '—'}">01</span>
+                                        <span class="rc-ticket-kind"
+                                              th:text="${v.queueTierRank() == 1 ? 'Cấp cứu' : (v.queueTierRank() == 2 ? 'Đúng giờ' : (v.queueTierRank() == 3 ? 'Vãng lai' : (v.earlyWaiting ? 'Đến sớm' : 'Trễ hẹn')))}">Vãng lai</span>
+                                    </span>
+                                </td>
+
+                                <!-- 2. Bệnh nhân (Tên + Mã BN · SĐT) -->
+                                <td data-col="patientName">
+                                    <div class="rc-patient-cell">
+                                        <span class="rc-patient-name"
+                                              th:text="${v.patient != null ? v.patient.name : 'Bệnh nhân'}"
+                                              th:title="${v.patient != null ? v.patient.name : ''}">Nguyễn Minh An</span>
+                                        <div class="rc-patient-meta">
+                                            <span class="dv-code-pill" th:text="${v.patient != null ? v.patient.code : '---'}">BN10001</span>
+                                            <span>·</span>
+                                            <span th:text="${v.patient != null ? v.patient.phone : '---'}">0905000601</span>
                                         </div>
-                                    </td>
-                                </tr>
+                                    </div>
+                                </td>
 
-                                <!-- NHÓM 2: CÁC CA ĐÃ TIẾP ĐÓN (LỊCH SỬ TIẾP ĐÓN - CẢ VÃNG LAI, CẤP CỨU & HẸN ĐÃ CHECK-IN) -->
-                                <tr th:each="v, vStat : ${dashboard.visits}"
-                                    class="dv-data-row unified-reception-row visit-row reception-history-row"
-                                    th:id="|visit-${v.id}|"
-                                    th:data-kind="visit"
-                                    th:data-status="CHECKED_IN"
-                                    th:data-type="${v.type.name()}"
-                                    th:data-visit-code="${v.code}"
-                                    th:data-patient-name="${v.patient != null ? v.patient.name : ''}"
-                                    th:data-patient-code="${v.patient != null ? v.patient.code : ''}"
-                                    th:data-phone="${v.patient != null ? v.patient.phone : ''}"
-                                    th:data-ticket-number="${v.ticketDisplayNumber != null ? v.ticketDisplayNumber : 'Chưa cấp'}"
-                                    th:data-doctor-name="${v.doctorName != null ? v.doctorName : 'Theo điều phối'}"
-                                    th:data-checkin-time="${#temporals.format(v.checkedInAt, 'HH:mm dd/MM/yyyy')}"
-                                    th:data-symptoms="${v.symptoms}"
-                                    th:data-search-text="|${v.patient != null ? v.patient.name + ' ' + v.patient.code + ' ' + v.patient.phone : ''} ${v.code} ${v.doctorName} ${v.symptoms} ${v.ticketDisplayNumber != null ? v.ticketDisplayNumber : ''}|">
+                                <!-- 3. Giờ tiếp đón -->
+                                <td data-col="time" class="text-center">
+                                    <span class="fw-bold text-dark font-monospace" th:text="${#temporals.format(v.checkedInAt, 'HH:mm')}">08:45</span>
+                                </td>
 
-                                    <!-- 1. STT / Số phiếu -->
-                                    <td data-col="queueOrder" class="text-center">
-                                        <span th:if="${v.ticketDisplayNumber != null and v.emergency}"
-                                              class="badge bg-danger text-white font-monospace fw-bold px-2 py-1" style="font-size: 13px;"
-                                              th:text="${v.ticketDisplayNumber}">P-01</span>
-                                        <span th:if="${v.ticketDisplayNumber != null and !v.emergency and (v.priority or v.ticketDisplayNumber.startsWith('P-'))}"
-                                              class="badge bg-warning text-dark font-monospace fw-bold px-2 py-1" style="font-size: 13px;"
-                                              th:text="${v.ticketDisplayNumber}">P-01</span>
-                                        <span th:if="${v.ticketDisplayNumber != null and !v.emergency and !v.priority and !v.ticketDisplayNumber.startsWith('P-')}"
-                                              class="badge bg-primary text-white font-monospace fw-bold px-2 py-1" style="font-size: 13px;"
-                                              th:text="${v.ticketDisplayNumber}">01</span>
-                                        <span th:if="${v.ticketDisplayNumber == null}" class="badge bg-light text-muted border font-monospace" style="font-size: 11px;">Chưa cấp số</span>
-                                    </td>
+                                <!-- 4. Bác sĩ phụ trách -->
+                                <td data-col="doctor">
+                                    <span th:if="${v.doctorName != null}" class="text-dark fw-medium" th:text="${v.doctorName}">BS. Lê Hoàng Nam</span>
+                                    <span th:if="${v.doctorName == null}" class="rc-status-pill st-pending">Chờ phân BS</span>
+                                </td>
 
-                                    <!-- 2. Mã BN -->
-                                    <td data-col="patientCode" class="text-center">
-                                        <span class="badge bg-light text-dark border font-monospace fw-bold"
-                                              th:text="${v.patient != null ? v.patient.code : '---'}">BN10001</span>
-                                    </td>
+                                <!-- 5. Triệu chứng -->
+                                <td data-col="symptoms">
+                                    <div class="text-secondary text-truncate" style="max-width: 240px;"
+                                         th:text="${v.symptoms != null and !v.symptoms.isBlank() ? v.symptoms : '—'}"
+                                         th:title="${v.symptoms}">Khám răng</div>
+                                </td>
 
-                                    <!-- 3. Giờ tiếp đón -->
-                                    <td data-col="time" class="text-center">
-                                        <span class="fw-semibold text-dark" th:text="${#temporals.format(v.checkedInAt, 'HH:mm')}">08:45</span>
-                                    </td>
+                                <!-- 6. Trạng thái -->
+                                <td data-col="status" class="text-center">
+                                    <span class="rc-status-pill st-active">Đã tiếp đón</span>
+                                </td>
 
-                                    <!-- 4. Tên BN -->
-                                    <td data-col="patientName" class="overflow-hidden">
-                                        <strong class="text-dark text-truncate d-block"
-                                                th:text="${v.patient != null ? v.patient.name : 'Bệnh nhân'}"
-                                                th:title="${v.patient != null ? v.patient.name : ''}">Nguyễn Minh An</strong>
-                                    </td>
-
-                                    <!-- 5. Số điện thoại -->
-                                    <td data-col="phone" class="text-center">
-                                        <span class="text-dark fw-medium small"
-                                              th:text="${v.patient != null ? v.patient.phone : '---'}">0905000601</span>
-                                    </td>
-
-                                    <!-- 6. Bác sĩ phụ trách -->
-                                    <td data-col="doctor" class="text-center">
-                                        <span th:if="${v.doctorName != null}" class="text-primary small d-inline-flex align-items-center gap-2 fw-semibold">
-                                            <i class="bi bi-stethoscope"></i><span th:text="${v.doctorName}">BS. Lê Hoàng Nam</span>
-                                        </span>
-                                        <span th:if="${v.doctorName == null}" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 11px;">
-                                            Chờ phân BS
-                                        </span>
-                                    </td>
-
-                                    <!-- 7. Phân loại -->
-                                    <td data-col="type" class="text-center">
-                                        <span th:if="${v.queueTierRank() == 1}" class="badge rounded-pill bg-danger text-white" style="font-size: 11px;" data-priority-group="EMERGENCY">P1 · Cấp cứu</span>
-                                        <span th:if="${v.queueTierRank() == 2}" class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 11px;" data-priority-group="ON_TIME">P2 · Hẹn đúng giờ</span>
-                                        <span th:if="${v.queueTierRank() == 3}" class="badge rounded-pill bg-success-subtle text-success border border-success-subtle" style="font-size: 11px;" data-priority-group="WALK_IN">P3 · Vãng lai</span>
-                                        <span th:if="${v.queueTierRank() == 4 and v.earlyWaiting}" class="badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size: 11px;" data-priority-group="EARLY_WAITING" title="EARLY_WAITING: Bệnh nhân đặt lịch đến sớm chờ tới giờ hẹn">Đến sớm · Chờ giờ hẹn</span>
-                                        <span th:if="${v.queueTierRank() == 4 and !v.earlyWaiting}" class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 11px;" data-priority-group="LATE_BOOKING">P4 · Hẹn trễ &gt;15p</span>
-                                    </td>
-
-                                    <!-- 8. Triệu chứng -->
-                                    <td data-col="symptoms" class="overflow-hidden">
-                                        <div class="small text-secondary text-truncate" style="max-width: 200px;"
-                                             th:text="${v.symptoms != null and !v.symptoms.isBlank() ? v.symptoms : '—'}"
-                                             th:title="${v.symptoms}">Khám răng</div>
-                                    </td>
-
-                                    <!-- 9. Trạng thái -->
-                                    <td data-col="status" class="text-center">
-                                        <span class="badge rounded-pill bg-success text-white" style="font-size: 11.5px; padding: 4px 10px;">Đã tiếp đón</span>
-                                    </td>
-
-                                    <!-- 10. Thao tác -->
-                                    <td data-col="actions" class="text-center no-row-click">
-                                        <div class="dv-actions-cell-always d-flex align-items-center justify-content-center gap-1">
-                                            <!-- Nút In phiếu A6 -->
-                                            <button th:if="${v.ticketId != null}"
-                                                    type="button"
-                                                    class="dv-equal-btn-primary"
-                                                    th:onclick="|printTicketDirect(${v.ticketId})|"
-                                                    title="In phiếu khám A6 tại chỗ">
-                                                <i class="bi bi-printer-fill"></i><span>In phiếu</span>
+                                <!-- 7. Thao tác (1 nút In phiếu + Overflow menu cho Hoàn tác / Chi tiết) -->
+                                <td data-col="actions" class="text-end no-row-click">
+                                    <div class="rc-row-actions">
+                                        <button th:if="${v.ticketId != null}"
+                                                type="button"
+                                                class="rc-action-btn is-tonal"
+                                                th:onclick="|printTicketDirect(${v.ticketId})|"
+                                                title="In phiếu khám A6">
+                                            <i class="bi bi-printer-fill"></i><span>In phiếu</span>
+                                        </button>
+                                        <div class="dropdown">
+                                            <button type="button" class="rc-action-btn is-icon-only" data-bs-toggle="dropdown" aria-expanded="false" title="Thao tác khác">
+                                                <i class="bi bi-three-dots"></i>
                                             </button>
-
-                                            <!-- Nút Hoàn tác check-in -->
-                                            <form th:if="${v.canRevert and v.appointmentId != null}"
-                                                  method="post"
-                                                  th:action="@{/reception/check-in/appointments/{id}/revert(id=${v.appointmentId})}"
-                                                  class="d-inline"
-                                                  onsubmit="return confirm('Xác nhận hoàn tác check-in cho lịch hẹn này?');">
-                                                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
-                                                <input type="hidden" name="branchId" th:value="${dashboard.branchId}" />
-                                                <input type="hidden" name="day" th:value="${dashboard.day}" />
-                                                <button type="submit" class="dv-equal-btn-secondary text-danger" title="Hoàn tác check-in (trả lịch về Đã xác nhận)">
-                                                    <i class="bi bi-arrow-counterclockwise"></i><span>Hoàn tác</span>
-                                                </button>
-                                            </form>
-
-                                            <!-- Nút Chi tiết -->
-                                            <button type="button" class="dv-equal-btn-secondary btn-open-history-detail" title="Xem chi tiết tiếp đón">
-                                                <i class="bi bi-eye text-primary"></i><span>Chi tiết</span>
-                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-end shadow-sm border rounded-3 py-1" style="min-width: 155px;">
+                                                <li>
+                                                    <button type="button" class="dropdown-item small fw-semibold d-flex align-items-center gap-2 btn-open-history-detail">
+                                                        <i class="bi bi-eye text-primary"></i><span>Xem chi tiết</span>
+                                                    </button>
+                                                </li>
+                                                <li th:if="${v.canRevert and v.appointmentId != null}"><hr class="dropdown-divider my-1"></li>
+                                                <li th:if="${v.canRevert and v.appointmentId != null}">
+                                                    <form method="post"
+                                                          th:action="@{/reception/check-in/appointments/{id}/revert(id=${v.appointmentId})}"
+                                                          class="m-0 rc-revert-form">
+                                                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                                                        <input type="hidden" name="branchId" th:value="${dashboard.branchId}" />
+                                                        <input type="hidden" name="day" th:value="${dashboard.day}" />
+                                                        <button type="button" class="dropdown-item small fw-semibold text-danger d-flex align-items-center gap-2 btn-rc-revert-confirm">
+                                                            <i class="bi bi-arrow-counterclockwise"></i><span>Hoàn tác check-in</span>
+                                                        </button>
+                                                    </form>
+                                                </li>
+                                            </ul>
                                         </div>
-                                    </td>
-
-                                    <!-- 11. Thanh thao tác nổi -->
-                                    <td class="dv-floating-actions-track no-row-click">
-                                        <div class="dv-floating-actions-bar">
-                                            <button th:if="${v.ticketId != null}"
-                                                    type="button"
-                                                    class="dv-equal-btn-primary"
-                                                    th:onclick="|printTicketDirect(${v.ticketId})|"
-                                                    title="In phiếu khám A6 tại chỗ">
-                                                <i class="bi bi-printer-fill"></i><span>In phiếu</span>
-                                            </button>
-                                            <button type="button" class="dv-equal-btn-secondary btn-open-history-detail" title="Xem chi tiết">
-                                                <i class="bi bi-eye text-primary"></i><span>Chi tiết</span>
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
 
@@ -1682,6 +1607,64 @@
             });
         }
     })();
+</script>
+<script th:src="@{/js/reception-ui.js}"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        if (window.ReceptionUI && window.ReceptionUI.createColCustomizer) {
+            const checkInCols = [
+                { id: 'queueOrder', label: 'Số phiếu & Loại', visible: true, pinned: true },
+                { id: 'patientName', label: 'Bệnh nhân', visible: true, pinned: false },
+                { id: 'time', label: 'Thời gian', visible: true, pinned: false },
+                { id: 'doctor', label: 'Bác sĩ phụ trách', visible: true, pinned: false },
+                { id: 'symptoms', label: 'Nội dung / Triệu chứng', visible: true, pinned: false },
+                { id: 'status', label: 'Trạng thái', visible: true, pinned: false },
+                { id: 'actions', label: 'Thao tác', visible: true, pinned: false }
+            ];
+            const customizer = window.ReceptionUI.createColCustomizer({
+                tableId: 'unifiedReceptionTable',
+                popoverId: 'checkInColPopover',
+                badgeId: 'checkInPinnedBadge',
+                listId: 'checkInColList',
+                storageKey: 'cvdcms_cols_checkin_v1',
+                columns: checkInCols
+            });
+            const btnToggle = document.getElementById('btnCheckInColCustomizer');
+            if (btnToggle && customizer) {
+                btnToggle.onclick = (e) => customizer.toggle(e);
+            }
+        }
+    });
+</script>
+<script>
+    function setWalkInTier(tier, btn) {
+        const pri = document.getElementById('walkInPriority');
+        const em = document.getElementById('walkInEmergency');
+        const hint = document.getElementById('walkInEmergencyHint');
+        const sym = document.getElementById('walkInSymptoms');
+        if (pri) pri.value = (tier === 'PRIORITY') ? 'true' : 'false';
+        if (em) em.value = (tier === 'EMERGENCY') ? 'true' : 'false';
+        if (hint) hint.classList.toggle('d-none', tier !== 'EMERGENCY');
+        if (sym) sym.minLength = (tier === 'EMERGENCY') ? 10 : 0;
+        if (btn && btn.parentElement) {
+            btn.parentElement.querySelectorAll('[data-walkin-tier]').forEach(b => b.classList.toggle('active', b === btn));
+        }
+    }
+    document.addEventListener('click', async (e) => {
+        const revertBtn = e.target.closest('.btn-rc-revert-confirm');
+        if (!revertBtn) return;
+        const form = revertBtn.closest('form');
+        if (!form) return;
+        const ok = window.ReceptionUI
+            ? await window.ReceptionUI.confirm({
+                title: 'Hoàn tác check-in',
+                message: 'Xác nhận hoàn tác check-in cho lịch hẹn này? Lịch hẹn sẽ quay lại trạng thái Đã xác nhận.',
+                variant: 'danger',
+                confirmText: 'Hoàn tác'
+            })
+            : confirm('Xác nhận hoàn tác check-in cho lịch hẹn này?');
+        if (ok) form.submit();
+    });
 </script>
 <script th:src="@{/js/reception-workflow-navigation.js}" defer></script>
 </body>

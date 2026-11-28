@@ -1,0 +1,1087 @@
+/* =========================================================================
+   RECEPTION-UI.CSS — HỆ THỐNG THIẾT KẾ THỐNG NHẤT LUỒNG TIẾP ĐÓN (4 MÀN + TV)
+   Chuẩn hóa theo daily-visits.html & Quy chuẩn UI/UX CV-DCMS
+   Single source of truth cho: Toolbar, Grid Card, Status Color System,
+   Ticket Chip, Chair Map, Kanban Micro-State, Responsive & Print.
+   ========================================================================= */
+
+:root {
+    --rc-primary: #0284c7;
+    --rc-primary-dark: #0369a1;
+    --rc-primary-grad: linear-gradient(135deg, #0284c7, #1d4ed8);
+    --rc-border: #cbd5e1;
+    --rc-border-soft: #e2e8f0;
+    --rc-surface: #ffffff;
+    --rc-surface-alt: #f8fafc;
+    --rc-text: #0f172a;
+    --rc-text-secondary: #334155;
+    --rc-text-muted: #64748b;
+
+    /* HỆ MÀU TRẠNG THÁI THỐNG NHẤT (1 MÀU = 1 Ý NGHĨA XUYÊN SUỐT 4 MÀN + TV) */
+    /* 1. Chờ xử lý (Chờ xác nhận / Chưa phân bổ / Đang chờ) -> Hổ phách */
+    --st-pending-bg: #fffbeb;
+    --st-pending-text: #b45309;
+    --st-pending-border: #fde68a;
+    --st-pending-dot: #f59e0b;
+
+    /* 2. Đã xác nhận / Chờ khám (đã gán BS) / Đang gọi -> Xanh lam */
+    --st-confirmed-bg: #f0f9ff;
+    --st-confirmed-text: #0369a1;
+    --st-confirmed-border: #bae6fd;
+    --st-confirmed-dot: #0284c7;
+
+    /* 3. Đang diễn ra (Đã đến / Đã tiếp đón / Đang khám) -> Xanh lục */
+    --st-active-bg: #ecfdf5;
+    --st-active-text: #047857;
+    --st-active-border: #a7f3d0;
+    --st-active-dot: #10b981;
+
+    /* 4. Hoàn thành / Hoàn tất -> Xám-lam trung tính */
+    --st-done-bg: #f1f5f9;
+    --st-done-text: #475569;
+    --st-done-border: #cbd5e1;
+    --st-done-dot: #64748b;
+
+    /* 5. Ưu tiên / Cận lâm sàng (Ưu tiên / Chờ KQ CLS) -> Tím */
+    --st-priority-bg: #f5f3ff;
+    --st-priority-text: #6d28d9;
+    --st-priority-border: #ddd6fe;
+    --st-priority-dot: #7c3aed;
+
+    /* 6. Cấp cứu -> Đỏ nổi bật */
+    --st-emergency-bg: #fef2f2;
+    --st-emergency-text: #b91c1c;
+    --st-emergency-border: #fecaca;
+    --st-emergency-dot: #ef4444;
+
+    /* 7. Không đến / Đã hủy / Tạm dừng -> Xám mờ (không tạo "bức tường đỏ") */
+    --st-muted-bg: #f8fafc;
+    --st-muted-text: #64748b;
+    --st-muted-border: #e2e8f0;
+    --st-muted-dot: #94a3b8;
+}
+
+/* =========================================================================
+   1. TOOLBAR THỐNG NHẤT (Gom 8 bản sao về 1 nguồn duy nhất)
+   ========================================================================= */
+.dv-toolbar-card {
+    background: var(--rc-surface) !important;
+    border: 1.5px solid var(--rc-border-soft) !important;
+    border-radius: 16px !important;
+    padding: 16px 20px !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+    margin-bottom: 16px !important;
+}
+
+.dv-search-box {
+    position: relative;
+    flex: 1 1 280px;
+    min-width: 240px;
+}
+
+.dv-search-box input {
+    width: 100%;
+    height: 40px;
+    padding: 8px 38px 8px 38px;
+    border: 1.5px solid var(--rc-border);
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--rc-text);
+    background: var(--rc-surface-alt);
+    transition: all 0.18s ease;
+}
+
+.dv-search-box input:focus {
+    background: var(--rc-surface);
+    border-color: var(--rc-primary);
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+    outline: none;
+}
+
+.dv-search-box .search-lead-icon {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--rc-text-muted);
+    font-size: 15px;
+    pointer-events: none;
+}
+
+.dv-search-box .search-clear-btn {
+    position: absolute;
+    right: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: #e2e8f0;
+    color: #475569;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    font-size: 12px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.dv-search-box .search-clear-btn:hover {
+    background: #cbd5e1;
+    color: var(--rc-text);
+}
+
+.dv-quick-segment {
+    display: inline-flex;
+    flex-wrap: wrap;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 11px;
+    border: 1px solid var(--rc-border-soft);
+    gap: 3px;
+    align-items: center;
+}
+
+.dv-seg-btn {
+    border: none !important;
+    background: transparent !important;
+    color: #475569 !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    text-decoration: none;
+    box-shadow: none !important;
+}
+
+.dv-seg-btn:hover {
+    color: var(--rc-text) !important;
+    background: rgba(255, 255, 255, 0.7) !important;
+}
+
+.dv-seg-btn.active,
+.dv-seg-btn.is-active,
+.dv-seg-btn.active.btn-primary {
+    background: #ffffff !important;
+    color: var(--rc-primary) !important;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08) !important;
+    font-weight: 700 !important;
+}
+
+.dv-seg-count {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #334155;
+    line-height: 1.3;
+}
+
+.dv-seg-btn.active .dv-seg-count,
+.dv-seg-btn.is-active .dv-seg-count {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+
+/* Chiều cao đồng nhất 40px cho các control lọc & nút hành động toolbar */
+.dv-adv-filter-btn,
+.rc-toolbar-btn {
+    height: 40px !important;
+    padding: 0 14px !important;
+    border-radius: 10px !important;
+    border: 1.5px solid var(--rc-border) !important;
+    background: var(--rc-surface) !important;
+    color: var(--rc-text) !important;
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.dv-adv-filter-btn:hover,
+.dv-adv-filter-btn.active,
+.dv-adv-filter-btn.is-open,
+.rc-toolbar-btn:hover {
+    border-color: var(--rc-primary) !important;
+    color: var(--rc-primary) !important;
+    background: #f0f9ff !important;
+}
+
+.rc-icon-btn {
+    width: 40px !important;
+    min-width: 40px !important;
+    padding: 0 !important;
+}
+
+.dv-adv-control {
+    height: 40px !important;
+    border-radius: 10px !important;
+    border: 1.5px solid var(--rc-border) !important;
+    font-size: 13.5px !important;
+    font-weight: 500 !important;
+    color: var(--rc-text) !important;
+    padding: 6px 12px !important;
+    background-color: var(--rc-surface-alt) !important;
+    transition: all 0.18s ease;
+}
+
+.dv-adv-control:focus {
+    background-color: var(--rc-surface) !important;
+    border-color: var(--rc-primary) !important;
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14) !important;
+    outline: none;
+}
+
+.dv-adv-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--rc-text-secondary);
+    margin-bottom: 6px;
+}
+
+.dv-filter-pulse-badge {
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #ffffff;
+}
+
+.rc-btn-tonal {
+    background: #eff6ff !important;
+    color: #1d4ed8 !important;
+    border: 1px solid #bfdbfe !important;
+    font-weight: 600 !important;
+    font-size: 13.5px !important;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+
+.rc-btn-tonal:hover {
+    background: #dbeafe !important;
+    color: #1e40af !important;
+    border-color: #93c5fd !important;
+}
+
+.rc-btn-primary {
+    background: var(--rc-primary-grad) !important;
+    color: #ffffff !important;
+    border: none !important;
+    font-weight: 700 !important;
+    font-size: 13.5px !important;
+    height: 40px;
+    padding: 0 18px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+
+.rc-btn-primary:hover {
+    filter: brightness(1.06);
+    color: #ffffff !important;
+}
+
+/* =========================================================================
+   2. GRID CARD & BẢNG CHUẨN (dv-grid-card — 1 vỏ duy nhất thay 4 vỏ cũ)
+   ========================================================================= */
+.dv-grid-card {
+    background: var(--rc-surface);
+    border: 1.5px solid var(--rc-border-soft);
+    border-radius: 16px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+    margin-bottom: 18px;
+}
+
+.dv-grid-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 18px;
+    background: var(--rc-surface-alt);
+    border-bottom: 1px solid var(--rc-border-soft);
+}
+
+.dv-grid-topbar-title {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--rc-text);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+
+/* Bảng gọn có kẻ ô chuẩn MISA AMIS Enterprise */
+.rc-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    position: relative;
+    border-radius: 12px;
+}
+
+.rc-compact-table {
+    width: 100% !important;
+    min-width: 960px !important;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 12px;
+    overflow: hidden;
+    table-layout: auto;
+}
+
+.rc-compact-table thead th {
+    background: #f8fafc !important;
+    color: #334155 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.35px;
+    padding: 11px 12px !important;
+    border-right: 1px solid #e2e8f0 !important;
+    border-bottom: 2px solid #cbd5e1 !important;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.rc-compact-table thead th:last-child {
+    border-right: none !important;
+}
+
+.rc-compact-table tbody td {
+    padding: 11px 12px !important;
+    font-size: 13.5px !important;
+    color: var(--rc-text);
+    border-right: 1px solid #e2e8f0 !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    vertical-align: middle;
+    background: #ffffff;
+}
+
+.rc-compact-table tbody td:last-child {
+    border-right: none !important;
+}
+
+.rc-compact-table tbody tr:last-child td {
+    border-bottom: none !important;
+}
+
+.rc-compact-table tbody tr.dv-data-row:hover td {
+    background: #f0f9ff !important;
+}
+
+/* Cột được ghim (Sticky Pinned Columns) */
+.rc-compact-table th.is-pinned-col,
+.rc-compact-table td.is-pinned-col {
+    position: sticky !important;
+    z-index: 10 !important;
+    background: #ffffff !important;
+    box-shadow: 2px 0 6px rgba(15, 23, 42, 0.06) !important;
+}
+
+.rc-compact-table thead th.is-pinned-col {
+    background: #f8fafc !important;
+    z-index: 20 !important;
+}
+
+.rc-compact-table tbody tr.dv-data-row:hover td.is-pinned-col {
+    background: #f0f9ff !important;
+}
+
+/* Ẩn Empty State phòng thủ khi bảng đã có dữ liệu thực tế */
+#unifiedReceptionCard:has(.rc-compact-table tbody tr.dv-data-row) .rc-empty-state,
+#unifiedDispatchCard:has(.rc-compact-table tbody tr.dv-data-row) .rc-empty-state,
+#listViewContainer:has(.rc-compact-table tbody tr.dv-data-row) .rc-empty-state {
+    display: none !important;
+}
+
+/* =========================================================================
+   COLUMN CUSTOMIZER POPOVER & PINNING UI (Chuẩn MISA AMIS & HubSpot)
+   ========================================================================= */
+.dv-col-customizer-wrapper {
+    position: relative;
+    display: inline-block;
+}
+
+.dv-col-popover {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    width: 360px;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 16px;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.16);
+    z-index: 1050;
+    display: none;
+    overflow: hidden;
+}
+
+.dv-col-popover.show {
+    display: block;
+    animation: dvFadeSlideDown 0.18s ease-out;
+}
+
+@keyframes dvFadeSlideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.dv-col-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid #f1f5f9;
+    background: #ffffff;
+    transition: background 0.15s;
+    user-select: none;
+}
+
+.dv-col-item:hover {
+    background: #f8fafc;
+}
+
+.dv-col-item.dragging {
+    opacity: 0.5;
+    background: #e0f2fe;
+}
+
+.dv-col-order-btn {
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.dv-col-order-btn:hover:not(:disabled) {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+.dv-col-order-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.dv-pin-btn {
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #94a3b8;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.dv-pin-btn:hover {
+    background: #e2e8f0;
+    color: #0284c7;
+}
+
+.dv-pin-btn.is-pinned {
+    background: #e0f2fe;
+    color: #0284c7;
+    border-color: #bae6fd;
+}
+
+/* Dòng nhóm ngày / nhóm loại — sticky trái để không bao giờ mất chữ khi cuộn */
+.rc-group-row td {
+    background: #f1f5f9 !important;
+    padding: 8px 14px !important;
+    border-top: 1px solid #e2e8f0 !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.rc-group-row-inner {
+    position: sticky;
+    left: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e293b;
+}
+
+/* Ô gộp thông tin bệnh nhân (Tên đậm + Mã BN · SĐT) */
+.rc-patient-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.rc-patient-name {
+    font-weight: 700;
+    font-size: 13.5px;
+    color: var(--rc-text);
+    text-decoration: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 210px;
+    display: block;
+}
+
+.rc-patient-name:hover {
+    color: var(--rc-primary);
+    text-decoration: underline;
+}
+
+.rc-patient-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--rc-text-muted);
+}
+
+.dv-code-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 6px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    color: #334155;
+    font-family: 'JetBrains Mono', 'Consolas', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.dv-code-pill:hover {
+    background: #e0f2fe;
+    border-color: #bae6fd;
+    color: #0369a1;
+}
+
+/* =========================================================================
+   3. STATUS PILL & TICKET CHIP THỐNG NHẤT
+   ========================================================================= */
+.rc-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    border: 1px solid transparent;
+}
+
+.rc-status-pill::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.rc-status-pill.st-pending {
+    background: var(--st-pending-bg);
+    color: var(--st-pending-text);
+    border-color: var(--st-pending-border);
+}
+.rc-status-pill.st-pending::before { background: var(--st-pending-dot); }
+
+.rc-status-pill.st-confirmed {
+    background: var(--st-confirmed-bg);
+    color: var(--st-confirmed-text);
+    border-color: var(--st-confirmed-border);
+}
+.rc-status-pill.st-confirmed::before { background: var(--st-confirmed-dot); }
+
+.rc-status-pill.st-active {
+    background: var(--st-active-bg);
+    color: var(--st-active-text);
+    border-color: var(--st-active-border);
+}
+.rc-status-pill.st-active::before { background: var(--st-active-dot); }
+
+.rc-status-pill.st-done {
+    background: var(--st-done-bg);
+    color: var(--st-done-text);
+    border-color: var(--st-done-border);
+}
+.rc-status-pill.st-done::before { background: var(--st-done-dot); }
+
+.rc-status-pill.st-priority {
+    background: var(--st-priority-bg);
+    color: var(--st-priority-text);
+    border-color: var(--st-priority-border);
+}
+.rc-status-pill.st-priority::before { background: var(--st-priority-dot); }
+
+.rc-status-pill.st-emergency {
+    background: var(--st-emergency-bg);
+    color: var(--st-emergency-text);
+    border-color: var(--st-emergency-border);
+}
+.rc-status-pill.st-emergency::before { background: var(--st-emergency-dot); }
+
+.rc-status-pill.st-muted {
+    background: var(--st-muted-bg);
+    color: var(--st-muted-text);
+    border-color: var(--st-muted-border);
+}
+.rc-status-pill.st-muted::before { background: var(--st-muted-dot); }
+
+/* Ticket Chip: gộp Số phiếu + Phân loại vào 1 khối thống nhất across 4 màn + TV */
+.rc-ticket-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #0f172a;
+}
+
+.rc-ticket-chip .rc-ticket-no {
+    font-family: 'JetBrains Mono', 'Consolas', monospace;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.rc-ticket-chip .rc-ticket-kind {
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0.9;
+}
+
+.rc-ticket-chip.is-emergency {
+    background: var(--st-emergency-bg);
+    color: var(--st-emergency-text);
+    border-color: var(--st-emergency-border);
+}
+
+.rc-ticket-chip.is-priority {
+    background: var(--st-priority-bg);
+    color: var(--st-priority-text);
+    border-color: var(--st-priority-border);
+}
+
+.rc-ticket-chip.is-normal {
+    background: var(--st-confirmed-bg);
+    color: var(--st-confirmed-text);
+    border-color: var(--st-confirmed-border);
+}
+
+.rc-ticket-chip.is-waiting {
+    background: var(--st-pending-bg);
+    color: var(--st-pending-text);
+    border-color: var(--st-pending-border);
+}
+
+/* Nút hành động trong bảng gọn: 1 nút ngữ cảnh + overflow "..." */
+.rc-row-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.rc-action-btn {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1e293b;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+.rc-action-btn:hover {
+    border-color: var(--rc-primary);
+    color: var(--rc-primary);
+    background: #f0f9ff;
+}
+
+.rc-action-btn.is-tonal {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1d4ed8;
+}
+
+.rc-action-btn.is-tonal:hover {
+    background: #dbeafe;
+    border-color: #93c5fd;
+    color: #1e40af;
+}
+
+.rc-action-btn.is-icon-only {
+    width: 30px;
+    padding: 0;
+    justify-content: center;
+}
+
+/* =========================================================================
+   4. STEPPER COUNT BADGE (Hiển thị số lượng xử lý ở từng bước)
+   ========================================================================= */
+[data-reception-stepper] .rc-step-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    background: #e2e8f0;
+    color: #334155;
+    margin-left: 2px;
+}
+
+[data-reception-stepper] .is-active .rc-step-count {
+    background: rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+}
+
+/* =========================================================================
+   5. SƠ ĐỒ GHẾ NHA (CHAIR MAP VIEW — ĐIỀU PHỐI GHẾ NHA)
+   ========================================================================= */
+.rc-room-group {
+    background: #ffffff;
+    border: 1px solid var(--rc-border-soft);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+}
+
+.rc-room-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.rc-chair-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 12px;
+}
+
+.rc-chair-card {
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-left-width: 4px;
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.rc-chair-card:hover {
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    transform: translateY(-1px);
+}
+
+.rc-chair-card.is-available { border-left-color: #10b981; background: #fcfffd; }
+.rc-chair-card.is-in-use { border-left-color: #0284c7; background: #f8fbff; }
+.rc-chair-card.is-turnover { border-left-color: #f59e0b; background: #fffdf7; }
+.rc-chair-card.is-maintenance { border-left-color: #94a3b8; background: #f8fafc; opacity: 0.85; }
+
+.rc-chair-patient {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+}
+
+/* =========================================================================
+   6. KANBAN HÀNG CHỜ: SLA WAIT CHIP & MICRO-STATE LÀN RỖNG
+   ========================================================================= */
+.rc-sla-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.rc-sla-chip.is-ok { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+.rc-sla-chip.is-warn { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+.rc-sla-chip.is-overdue { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+
+.rc-kpi-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.rc-kpi-chip {
+    background: #ffffff;
+    border: 1px solid var(--rc-border-soft);
+    border-radius: 12px;
+    padding: 8px 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--rc-text-secondary);
+}
+
+.rc-kpi-chip strong {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--rc-text);
+}
+
+/* Micro-state cho làn Kanban rỗng (~48px thay vì kéo dài cả cột trống) */
+.queue-lane.is-empty-lane {
+    min-height: 52px !important;
+    height: auto !important;
+    align-self: start;
+    background: #f8fafc !important;
+}
+
+.queue-lane.is-empty-lane .queue-lane-body {
+    min-height: 0 !important;
+    padding: 8px 12px !important;
+}
+
+.rc-lane-micro-empty {
+    font-size: 12.5px;
+    color: var(--rc-text-muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* =========================================================================
+   7. EMPTY STATE SVG THỐNG NHẤT
+   ========================================================================= */
+.rc-empty-state {
+    padding: 40px 20px;
+    text-align: center;
+    background: #ffffff;
+}
+
+.rc-empty-state svg {
+    width: 120px;
+    height: 92px;
+    margin-bottom: 12px;
+}
+
+.rc-empty-state h5 {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--rc-text);
+    margin-bottom: 6px;
+}
+
+.rc-empty-state p {
+    font-size: 13.5px;
+    color: var(--rc-text-muted);
+    max-width: 440px;
+    margin: 0 auto 14px;
+}
+
+/* =========================================================================
+   8. LỊCH TUẦN 3 CA — GỌN, KHÔNG CẮT CHỮ, LÀM MỜ QUÁ KHỨ KHÔNG ĐẾN
+   ========================================================================= */
+.rc-cal-card {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 7px !important;
+    border-radius: 7px !important;
+    border: 1px solid #e2e8f0;
+    border-left-width: 3.5px !important;
+    background: #ffffff;
+    font-size: 12px !important;
+    line-height: 1.3;
+    cursor: pointer;
+    margin-bottom: 5px;
+    transition: box-shadow 0.15s ease, transform 0.12s ease;
+    text-align: left;
+    width: 100%;
+}
+
+.rc-cal-card:hover {
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+    transform: translateY(-1px);
+}
+
+.rc-cal-card.st-pending { background: var(--st-pending-bg); border-left-color: var(--st-pending-dot); color: var(--st-pending-text); }
+.rc-cal-card.st-confirmed { background: var(--st-confirmed-bg); border-left-color: var(--st-confirmed-dot); color: var(--st-confirmed-text); }
+.rc-cal-card.st-active { background: var(--st-active-bg); border-left-color: var(--st-active-dot); color: var(--st-active-text); }
+.rc-cal-card.st-done { background: var(--st-done-bg); border-left-color: var(--st-done-dot); color: var(--st-done-text); }
+.rc-cal-card.st-muted {
+    background: var(--st-muted-bg);
+    border-left-color: var(--st-muted-dot);
+    color: var(--st-muted-text);
+    opacity: 0.72;
+}
+.rc-cal-card.st-muted .rc-cal-name { text-decoration: line-through; }
+
+.rc-cal-time {
+    font-family: 'JetBrains Mono', 'Consolas', monospace;
+    font-weight: 700;
+    font-size: 12px;
+    flex-shrink: 0;
+}
+
+.rc-cal-name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    min-width: 0;
+}
+
+.rc-cal-session-band {
+    border-top: 1px dashed #e2e8f0;
+    padding: 6px 5px;
+    min-height: 64px;
+}
+
+.rc-cal-session-band:first-child {
+    border-top: none;
+}
+
+.rc-cal-session-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #64748b;
+}
+
+/* =========================================================================
+   9. RESPONSIVE & PRINT STYLES (Cả 4 màn)
+   ========================================================================= */
+@media (max-width: 1200px) {
+    .dv-toolbar-card {
+        padding: 12px 14px !important;
+    }
+    .queue-kanban {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .dv-search-box {
+        min-width: 100%;
+    }
+    .queue-kanban {
+        grid-template-columns: 1fr !important;
+    }
+    .rc-chair-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media print {
+    aside, .app-sidebar, .app-topbar, header.app-topbar,
+    [data-reception-stepper], .dv-toolbar-card,
+    .rc-row-actions, .dv-floating-actions-track,
+    .misa-pagination-container, .misa-pagination-footer,
+    #walkInIntakePanel, .btn, .toast-container, .modal {
+        display: none !important;
+    }
+    .app-main, .app-content {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        background: #ffffff !important;
+    }
+    .dv-grid-card {
+        border: none !important;
+        box-shadow: none !important;
+    }
+    .rc-compact-table {
+        min-width: 100% !important;
+        font-size: 12px !important;
+    }
+}
