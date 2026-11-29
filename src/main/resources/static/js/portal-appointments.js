@@ -511,11 +511,17 @@
                                 <line x1="170" y1="124" x2="188" y2="142" stroke="#0284C7" stroke-width="6" stroke-linecap="round" />
                             </svg>
                             <h5>Không có lịch hẹn phù hợp</h5>
-                            <p>Chưa có lịch hẹn nào trong khoảng thời gian hoặc bộ lọc đang chọn.</p>
-                            <a href="/portal/appointments/new" class="rc-btn-tonal">
-                                <i class="bi bi-calendar-plus"></i>
-                                <span>Đặt lịch khám mới</span>
-                            </a>
+                            <p>Chưa có lịch hẹn nào trong khoảng thời gian hoặc bộ lọc đang chọn. Nếu bạn là khách vãng lai đã hoàn tất khám tại phòng khám, vui lòng xem lịch sử khám và bệnh án tại mục Hồ sơ của tôi.</p>
+                            <div class="d-flex align-items-center justify-content-center gap-2 flex-wrap mt-2">
+                                <a href="/portal/appointments/new" class="rc-btn-tonal">
+                                    <i class="bi bi-calendar-plus"></i>
+                                    <span>Đặt lịch khám mới</span>
+                                </a>
+                                <a href="/portal/records" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 rounded-3 px-3 py-1">
+                                    <i class="bi bi-journal-medical"></i>
+                                    <span>Xem kết quả khám &amp; Hồ sơ bệnh án</span>
+                                </a>
+                            </div>
                         </div>
                     </td>
                 `;

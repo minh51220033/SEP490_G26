@@ -268,8 +268,7 @@ public class DispatchService {
 
         try {
             assign(session, branchId, visitId, doctorId, roomId, chairId, reason, note);
-            // Điều phối bàn/ghế không được tự nâng mức ưu tiên thủ công
-            QueueTicket ticket = issue(session, branchId, visitId, false, reason);
+            QueueTicket ticket = issue(session, branchId, visitId, priority, reason);
             Visit target = ticket != null && ticket.getVisit() != null ? ticket.getVisit() : visits.findById(visitId).orElse(existing);
             if (target != null && target.getStatus() != VisitStatus.WAITING && target.getStatus() != VisitStatus.WAITING_RESULT) {
                 target.setStatus(VisitStatus.WAITING);
@@ -482,9 +481,7 @@ public class DispatchService {
         boolean bookedOnTime = Boolean.TRUE.equals(visit.getIsBookedAndOnTime())
                 && (visit.getAppointmentId() != null || visit.getVisitType() == VisitType.APPOINTMENT);
         boolean isWalkIn = visit.getAppointmentId() == null && visit.getVisitType() != VisitType.APPOINTMENT;
-        if (emergency && !priority) {
-            throw fail(HttpStatus.BAD_REQUEST, "Ca cấp cứu cần bật chế độ ưu tiên và mô tả triệu chứng hoặc lý do từ 10 đến 255 ký tự.");
-        }
+
         boolean autoPriority = emergency || returningParaclinical || bookedOnTime;
         if (autoPriority) {
             priority = true;
@@ -509,13 +506,14 @@ public class DispatchService {
             priorityReason = "Bệnh nhân đặt lịch hẹn check-in đúng giờ";
         }
         String emergencyReason = visit.getInitialSymptoms() == null ? "" : visit.getInitialSymptoms().trim();
-        if (emergency && (emergencyReason.length() < 10 || emergencyReason.length() > 255)) {
-            emergencyReason = priorityReason;
-        }
-        if (emergency && (emergencyReason.length() < 10 || emergencyReason.length() > 255)) {
-            throw fail(HttpStatus.BAD_REQUEST, "Ca cấp cứu cần mô tả triệu chứng hoặc lý do ưu tiên từ 10 đến 255 ký tự.");
-        }
-        if (priority && !emergency && !bookedOnTime && (priorityReason.length() < 10 || priorityReason.length() > 255)) {
+        if (emergency) {
+            if (emergencyReason.length() < 10 || emergencyReason.length() > 255) {
+                emergencyReason = !priorityReason.isEmpty() ? priorityReason : "Ca cấp cứu ưu tiên xử lý khẩn cấp";
+            }
+            if (priorityReason.isEmpty()) {
+                priorityReason = emergencyReason;
+            }
+        } else if (priority && !bookedOnTime && (priorityReason.length() < 10 || priorityReason.length() > 255)) {
             throw fail(HttpStatus.BAD_REQUEST, "Cấp số ưu tiên cần ghi lý do từ 10 đến 255 ký tự.");
         }
 
