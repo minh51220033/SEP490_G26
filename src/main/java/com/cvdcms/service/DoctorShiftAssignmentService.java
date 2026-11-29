@@ -236,6 +236,9 @@ public class DoctorShiftAssignmentService {
         if (effectiveRole == DoctorShiftAssignmentRole.PRIMARY && sortedStaffIds.size() > 1) {
             throw new IllegalArgumentException("Mỗi phòng trong một ca chỉ có tối đa 1 Bác sĩ chính. Vui lòng chọn 1 bác sĩ hoặc đổi sang vai trò 'Bác sĩ cùng trực'.");
         }
+        if (effectiveRole == DoctorShiftAssignmentRole.CO_ATTENDING && chairId != null) {
+            throw new IllegalArgumentException("Vai trò 'Bác sĩ cùng trực' dùng chế độ linh hoạt mọi ghế trong phòng, không gán ghế cố định.");
+        }
 
         List<DoctorShiftAssignment> created = new ArrayList<>();
         for (Long sid : sortedStaffIds) {

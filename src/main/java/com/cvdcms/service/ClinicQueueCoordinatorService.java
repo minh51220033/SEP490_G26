@@ -2278,6 +2278,7 @@ public class ClinicQueueCoordinatorService {
         }
 
         List<DoctorClinicalCapabilityService.EligibleDoctorDTO> doctorDTOs = new ArrayList<>();
+        Map<Long, Boolean> primaryOrPinnedByDocId = new HashMap<>();
         String suggestedReturnName = null;
         for (StaffProfile doc : branchDoctors.values()) {
             if (Objects.equals(doc.getStaffId(), currentDoctorId)) {
@@ -2286,6 +2287,11 @@ public class ClinicQueueCoordinatorService {
             if (!isDoctorEligibleToCallToday(branchId, doc, today)) {
                 continue;
             }
+            DoctorShiftAssignment docShift = resolveActiveDoctorShift(branchId, doc.getStaffId(), today);
+            boolean isPrimaryOrPinned = docShift != null
+                    && (docShift.getAssignmentRole() == com.cvdcms.entity.enums.DoctorShiftAssignmentRole.PRIMARY
+                    || docShift.getChair() != null);
+            primaryOrPinnedByDocId.put(doc.getStaffId(), isPrimaryOrPinned);
             boolean eligibleForService = capabilityService == null
                     || serviceId == null
                     || capabilityService.checkDoctorServicePermission(branchId, doc.getStaffId(), serviceId).allowed();
@@ -2354,6 +2360,7 @@ public class ClinicQueueCoordinatorService {
                 .comparing((DoctorClinicalCapabilityService.EligibleDoctorDTO d) -> !d.suggestedReturn())
                 .thenComparing(d -> !d.eligibleForService())
                 .thenComparing(DoctorClinicalCapabilityService.EligibleDoctorDTO::busy)
+                .thenComparing(d -> !Boolean.TRUE.equals(primaryOrPinnedByDocId.get(d.staffId())))
                 .thenComparingInt(DoctorClinicalCapabilityService.EligibleDoctorDTO::waitingCount)
                 .thenComparing(d -> d.fullName() != null ? d.fullName() : ""));
 
