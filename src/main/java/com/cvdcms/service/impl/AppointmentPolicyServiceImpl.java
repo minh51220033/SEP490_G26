@@ -101,7 +101,7 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
             return new DoctorOption(doctor.getStaffId(), doctor.getFullName(), doctor.getSpecialty(),
                     Math.max(0, doctorCap - (int) doctorBooked));
         }).filter(option -> option.remaining() > 0).toList();
-        String reason = remaining == 0 ? "Buổi khám đã đầy." : null;
+        String reason = remaining == 0 ? com.cvdcms.service.AppointmentSlotService.SLOT_TAKEN_CONCURRENT_MESSAGE : null;
         return new Availability(remaining > 0, reason, remaining, options);
     }
 

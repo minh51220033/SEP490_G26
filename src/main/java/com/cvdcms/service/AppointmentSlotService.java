@@ -60,9 +60,11 @@ import java.util.TreeSet;
 @Service
 public class AppointmentSlotService {
     public static final int GRACE_PERIOD_MINUTES = 15;
-    public static final int NO_SHOW_CUTOFF_MINUTES = 30;
+    public static final int NO_SHOW_CUTOFF_MINUTES = 45;
     public static final int SUGGESTED_STEP_MINUTES = 5;
     public static final int DEFAULT_CONCURRENT_ARRIVALS_PER_DOCTOR = 1;
+    public static final String SLOT_TAKEN_CONCURRENT_MESSAGE =
+            "Rất tiếc, lượt khám này vừa có khách hàng khác đặt trước, vui lòng chọn ca khác.";
 
     /**
      * Chỉ các trạng thái đang chiếm giữ khung giờ của bác sĩ.
@@ -452,9 +454,7 @@ public class AppointmentSlotService {
         boolean fits = availability.availableIntervals().stream()
                 .anyMatch(iv -> !requestedStart.isBefore(iv.start()) && !requestedEnd.isAfter(iv.end()));
         if (!fits) {
-            throw new SlotAlreadyTakenException(
-                    "Khung giờ " + requestedStart + " - " + requestedEnd + " của bác sĩ đã được đặt hoặc không còn khả dụng."
-            );
+            throw new SlotAlreadyTakenException(SLOT_TAKEN_CONCURRENT_MESSAGE);
         }
         return requestedStart;
     }
@@ -751,8 +751,7 @@ public class AppointmentSlotService {
                 .filter(a -> a.getPreferredSession() == session || a.getPreferredSession() == PreferredSession.ANY)
                 .count();
         if (doctorSessionBooked >= doctorCap) {
-            throw new SlotAlreadyTakenException(
-                    "Bác sĩ đã hết khả năng nhận lịch trong buổi (" + doctorSessionBooked + "/" + doctorCap + " ca).");
+            throw new SlotAlreadyTakenException(SLOT_TAKEN_CONCURRENT_MESSAGE);
         }
     }
 
@@ -942,13 +941,11 @@ public class AppointmentSlotService {
             AppointmentActorType actorType) {
         List<Slot> options = available(branch, date, session, doctorId, durationMinutes, excludeId, actorType);
         if (requested == null) {
-            if (options.isEmpty()) throw new SlotAlreadyTakenException(
-                    "Không còn khung giờ phù hợp. Vui lòng chọn ngày, buổi hoặc bác sĩ khác.");
+            if (options.isEmpty()) throw new SlotAlreadyTakenException(SLOT_TAKEN_CONCURRENT_MESSAGE);
             return options.get(0).time();
         }
         if (options.stream().noneMatch(slot -> slot.time().equals(requested)))
-            throw new SlotAlreadyTakenException(
-                    "Khung giờ đã hết chỗ hoặc không phù hợp với thời lượng khám. Vui lòng tải lại giờ trống.");
+            throw new SlotAlreadyTakenException(SLOT_TAKEN_CONCURRENT_MESSAGE);
         return requested;
     }
 
@@ -1041,9 +1038,7 @@ public class AppointmentSlotService {
                         resolveOperationalChairCap(branch.getBranchId()), remainingAtSlot,
                         requested, end, date, nowDt, booked, visitByApptId);
                 if (remainingAtSlot <= 0) {
-                    throw new SlotAlreadyTakenException(doctorId != null
-                            ? "Khung giờ " + requested + " - " + end + " của bác sĩ đã đạt giới hạn tiếp nhận."
-                            : "Khung giờ " + requested + " - " + end + " đã đạt tối đa công suất tiếp nhận của ca trực.");
+                    throw new SlotAlreadyTakenException(SLOT_TAKEN_CONCURRENT_MESSAGE);
                 }
             } else if (doctorId != null) {
                 long doctorOverlap = booked.stream()
@@ -1051,8 +1046,7 @@ public class AppointmentSlotService {
                                 && a.getDoctor() != null && doctorId.equals(a.getDoctor().getStaffId()))
                         .count();
                 if (doctorOverlap >= maxConcurrentPerDoctorSlot) {
-                    throw new SlotAlreadyTakenException(
-                            "Khung giờ " + requested + " - " + end + " của bác sĩ đã đạt giới hạn tiếp nhận.");
+                    throw new SlotAlreadyTakenException(SLOT_TAKEN_CONCURRENT_MESSAGE);
                 }
             }
         }
