@@ -9,7 +9,8 @@
 <nav th:fragment="newsTabs(active)" class="news-tabs-nav" aria-label="Phân hệ Quản lý tin tức">
     <style>
         /* Đồng bộ 100% phần đầu trang & thanh tab con Quản lý tin tức (chống nhảy layout khi chuyển tab) */
-        body.account-page-body .app-content {
+        body.account-page-body .app-content,
+        body.staff-page-body .app-content {
             padding: 16px 24px !important;
             display: flex !important;
             flex-direction: column !important;

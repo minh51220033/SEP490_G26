@@ -9,7 +9,8 @@
 <nav th:fragment="accountTabs(active)" class="account-tabs-nav" aria-label="Phân hệ Quản lý tài khoản">
     <style>
         /* Đồng bộ 100% phần đầu trang & thanh tab con Quản lý tài khoản (chống nhảy layout khi chuyển tab) */
-        body.account-page-body .app-content {
+        body.account-page-body .app-content,
+        body.staff-page-body .app-content {
             padding: 16px 24px !important;
             display: flex !important;
             flex-direction: column !important;
