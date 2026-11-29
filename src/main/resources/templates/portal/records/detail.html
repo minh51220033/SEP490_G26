@@ -1,18 +1,495 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head('Chi tiết hồ sơ bệnh nhân')}"></head>
+<head th:replace="~{fragments/head :: head('Hồ sơ bệnh nhân chi tiết')}"></head>
 <body class="app-body">
 <div class="app-shell">
     <aside th:replace="~{fragments/sidebar :: sidebar('portal-records')}"></aside>
     <div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
     <div class="app-main">
-        <header th:replace="~{fragments/header :: appTopbar('Hồ sơ của tôi')}"></header>
-        <main class="app-content p-3">
+        <header th:replace="~{fragments/header :: appTopbar('Hồ sơ sức khỏe & Bệnh án điện tử')}"></header>
+
+        <main class="app-content px-3 px-md-4 pt-3 pb-5" style="background: #f1f5f9; min-height: 100vh;">
             <link rel="stylesheet" th:href="@{/css/patients.css}">
             <link rel="stylesheet" th:href="@{/css/reception-ui.css}">
             <link rel="stylesheet" th:href="@{/css/portal-records-ui.css}">
 
-            <!-- THÔNG BÁO LƯU THÀNH CÔNG -->
+            <style>
+                /* =====================================================================
+                   PORTAL RECORD DETAIL - CHUẨN HÓA ĐỒNG BỘ /reception/patients/...#info
+                   (Tối giản bề mặt, phân cấp rõ, kết nối API BE cho Khách hàng)
+                   ===================================================================== */
+                .pt-header-card {
+                    background: #ffffff;
+                    border: 1px solid #e2e8f0;
+                    border-radius: 16px;
+                    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+                    margin-bottom: 14px;
+                    overflow: hidden;
+                }
+
+                .pt-header-topbar {
+                    padding: 12px 22px;
+                    background: #f8fafc;
+                    border-bottom: 1px solid #e2e8f0;
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 10px;
+                }
+
+                .pt-header-body {
+                    padding: 18px 22px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 24px;
+                    flex-wrap: wrap;
+                }
+
+                .pt-header-left {
+                    display: flex;
+                    align-items: center;
+                    gap: 16px;
+                    flex: 1 1 460px;
+                    min-width: 0;
+                }
+
+                .pt-avatar-wrap {
+                    position: relative;
+                    width: 64px;
+                    height: 64px;
+                    flex-shrink: 0;
+                }
+
+                .pt-avatar-box {
+                    width: 64px;
+                    height: 64px;
+                    border-radius: 50%;
+                    background: linear-gradient(135deg, #0284c7, #1d4ed8);
+                    color: #ffffff;
+                    font-size: 24px;
+                    font-weight: 800;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    overflow: hidden;
+                    border: 2px solid #e0f2fe;
+                    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
+                }
+
+                .pt-avatar-box img {
+                    width: 100%;
+                    height: 100%;
+                    object-fit: cover;
+                }
+
+                .pt-avatar-edit-btn {
+                    position: absolute;
+                    right: -2px;
+                    bottom: -2px;
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 50%;
+                    background: #ffffff;
+                    color: #0284c7;
+                    border: 1px solid #cbd5e1;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 11px;
+                    cursor: pointer;
+                    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.14);
+                    transition: all 0.15s ease;
+                }
+
+                .pt-avatar-edit-btn:hover {
+                    background: #0284c7;
+                    color: #ffffff;
+                    border-color: #0284c7;
+                }
+
+                .pt-patient-name {
+                    font-size: 20px;
+                    font-weight: 800;
+                    color: #0f172a;
+                    margin: 0;
+                    line-height: 1.25;
+                }
+
+                .pt-patient-meta {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 8px;
+                    font-size: 13px;
+                    color: #475569;
+                    font-weight: 500;
+                    margin-top: 5px;
+                }
+
+                .pt-alert-banner {
+                    background: #f0fdf4;
+                    border: 1px solid #bbf7d0;
+                    border-radius: 8px;
+                    padding: 4px 10px;
+                    margin-top: 8px;
+                    display: inline-flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 6px;
+                    color: #166534;
+                    font-size: 12px;
+                }
+
+                .pt-alert-banner.has-critical {
+                    background: #fff1f2;
+                    border-color: #fecdd3;
+                    color: #9f1239;
+                }
+
+                .pt-alert-banner.has-warning {
+                    background: #fffbeb;
+                    border-color: #fde68a;
+                    color: #92400e;
+                }
+
+                .pt-header-right {
+                    border-left: 1px solid #e2e8f0;
+                    padding-left: 22px;
+                    flex: 0 0 auto;
+                }
+
+                @media (max-width: 991.98px) {
+                    .pt-header-right {
+                        border-left: none;
+                        border-top: 1px solid #e2e8f0;
+                        padding-left: 0;
+                        padding-top: 14px;
+                        width: 100%;
+                    }
+                }
+
+                .pt-finance-grid {
+                    display: grid;
+                    grid-template-columns: repeat(3, minmax(120px, 1fr));
+                    gap: 10px;
+                }
+
+                @media (max-width: 575.98px) {
+                    .pt-finance-grid {
+                        grid-template-columns: 1fr;
+                    }
+                }
+
+                .pt-finance-card {
+                    background: #f8fafc;
+                    border: 1px solid #e2e8f0;
+                    border-radius: 12px;
+                    padding: 10px 13px;
+                    cursor: pointer;
+                    transition: all 0.16s ease;
+                }
+
+                .pt-finance-card:hover {
+                    background: #ffffff;
+                    border-color: #93c5fd;
+                    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.1);
+                }
+
+                .pt-finance-card.incurred { border-top: 3px solid #0284c7; }
+                .pt-finance-card.paid { border-top: 3px solid #16a34a; }
+                .pt-finance-card.debt { border-top: 3px solid #dc2626; }
+
+                .pt-finance-label {
+                    font-size: 11px;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.3px;
+                    color: #64748b;
+                    display: block;
+                }
+
+                .pt-finance-num {
+                    font-size: 16px;
+                    font-weight: 800;
+                    color: #0f172a;
+                    margin-top: 2px;
+                    white-space: nowrap;
+                }
+
+                /* Tab pills chuẩn DentalSoft */
+                .pt-pill-tabs {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 6px;
+                    border-bottom: 1px solid #cbd5e1;
+                    padding-bottom: 10px;
+                    margin-bottom: 16px;
+                }
+
+                .pt-pill-tabs .nav-link {
+                    border: 1px solid #cbd5e1;
+                    border-radius: 8px;
+                    background: #ffffff;
+                    color: #334155;
+                    font-size: 13px;
+                    font-weight: 600;
+                    padding: 7px 12px;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    transition: all 0.15s ease;
+                }
+
+                .pt-pill-tabs .nav-link:hover {
+                    background: #f8fafc;
+                    border-color: #94a3b8;
+                    color: #0f172a;
+                }
+
+                .pt-pill-tabs .nav-link.active {
+                    border-color: #2563eb;
+                    background: #eff6ff;
+                    color: #1d4ed8;
+                    font-weight: 700;
+                }
+
+                .pt-tab-badge {
+                    font-size: 11px;
+                    font-weight: 700;
+                    padding: 1px 7px;
+                    border-radius: 999px;
+                    background: #e2e8f0;
+                    color: #334155;
+                }
+
+                .pt-pill-tabs .nav-link.active .pt-tab-badge {
+                    background: #dbeafe;
+                    color: #1d4ed8;
+                }
+
+                /* Lưới 4 card 2x2 tab Thông tin hồ sơ */
+                .pt-card-grid-2x2 {
+                    display: grid;
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 16px;
+                }
+
+                @media (max-width: 991.98px) {
+                    .pt-card-grid-2x2 {
+                        grid-template-columns: 1fr;
+                    }
+                }
+
+                .pt-detail-card {
+                    background: #ffffff;
+                    border: 1px solid #e2e8f0;
+                    border-radius: 16px;
+                    padding: 18px 20px;
+                    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+                    display: flex;
+                    flex-direction: column;
+                }
+
+                .pt-card-head {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 10px;
+                    padding-bottom: 12px;
+                    margin-bottom: 12px;
+                    border-bottom: 1px solid #f1f5f9;
+                }
+
+                .pt-card-title {
+                    font-size: 15px;
+                    font-weight: 700;
+                    color: #0f172a;
+                    margin: 0;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 8px;
+                }
+
+                .pt-card-title i {
+                    color: #0284c7;
+                }
+
+                .pt-info-row {
+                    display: flex;
+                    align-items: baseline;
+                    justify-content: space-between;
+                    gap: 16px;
+                    padding: 8px 0;
+                    border-bottom: 1px dashed #f1f5f9;
+                    font-size: 13.5px;
+                }
+
+                .pt-info-row:last-child {
+                    border-bottom: none;
+                }
+
+                .pt-info-label {
+                    color: #64748b;
+                    font-weight: 500;
+                    flex-shrink: 0;
+                }
+
+                .pt-info-val {
+                    color: #0f172a;
+                    font-weight: 600;
+                    text-align: right;
+                    word-break: break-word;
+                }
+
+                .df-btn-tonal-primary {
+                    background: #eff6ff;
+                    color: #1d4ed8;
+                    border: 1px solid #bfdbfe;
+                    border-radius: 8px;
+                    font-size: 12.5px;
+                    font-weight: 600;
+                    padding: 5px 11px;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 5px;
+                    text-decoration: none;
+                    cursor: pointer;
+                    transition: all 0.15s ease;
+                }
+
+                .df-btn-tonal-primary:hover {
+                    background: #dbeafe;
+                    color: #1e40af;
+                }
+
+                /* Micro-state 1 dòng cho module trống */
+                .pt-micro-empty {
+                    background: #f8fafc;
+                    border: 1px dashed #cbd5e1;
+                    border-radius: 12px;
+                    padding: 12px 16px;
+                    min-height: 48px;
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 10px;
+                    font-size: 13.5px;
+                    color: #475569;
+                }
+
+                /* FDI Odontogram */
+                .pt-fdi-arch {
+                    background: #f8fafc;
+                    border: 1px solid #e2e8f0;
+                    border-radius: 14px;
+                    padding: 16px;
+                }
+
+                .pt-fdi-row {
+                    display: grid;
+                    grid-template-columns: repeat(16, minmax(28px, 1fr));
+                    gap: 5px;
+                }
+
+                @media (max-width: 767.98px) {
+                    .pt-fdi-row {
+                        grid-template-columns: repeat(8, minmax(32px, 1fr));
+                    }
+                }
+
+                .pt-tooth-btn {
+                    border: 1px solid #cbd5e1;
+                    background: #ffffff;
+                    border-radius: 8px;
+                    padding: 7px 2px;
+                    font-size: 12px;
+                    font-weight: 700;
+                    color: #334155;
+                    text-align: center;
+                    cursor: pointer;
+                    transition: all 0.15s ease;
+                }
+
+                .pt-tooth-btn:hover {
+                    border-color: #0284c7;
+                    transform: translateY(-1px);
+                }
+
+                .pt-tooth-btn.state-DIAGNOSED {
+                    background: #fffbeb;
+                    border-color: #f59e0b;
+                    color: #b45309;
+                }
+
+                .pt-tooth-btn.state-PLANNED {
+                    background: #eff6ff;
+                    border-color: #3b82f6;
+                    color: #1d4ed8;
+                }
+
+                .pt-tooth-btn.state-TREATED {
+                    background: #ecfdf5;
+                    border-color: #10b981;
+                    color: #047857;
+                }
+
+                .pt-tooth-btn.is-selected {
+                    box-shadow: 0 0 0 2.5px rgba(37, 99, 235, 0.35);
+                    transform: translateY(-2px);
+                }
+
+                /* Tree Accordion cho Phác đồ điều trị */
+                .pt-plan-tree-card {
+                    background: #ffffff;
+                    border: 1px solid #e2e8f0;
+                    border-radius: 14px;
+                    margin-bottom: 12px;
+                    overflow: hidden;
+                }
+
+                .pt-plan-tree-head {
+                    width: 100%;
+                    text-align: left;
+                    background: #ffffff;
+                    border: none;
+                    padding: 14px 18px;
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 12px;
+                    cursor: pointer;
+                    transition: background 0.15s ease;
+                }
+
+                .pt-plan-tree-head:hover {
+                    background: #f8fafc;
+                }
+
+                .pt-plan-tree-body {
+                    border-top: 1px solid #e2e8f0;
+                    background: #f8fafc;
+                    padding: 14px 18px;
+                }
+
+                .pt-stage-box {
+                    background: #ffffff;
+                    border: 1px solid #e2e8f0;
+                    border-radius: 12px;
+                    padding: 12px 14px;
+                    margin-bottom: 10px;
+                }
+
+                .pt-stage-box:last-child {
+                    margin-bottom: 0;
+                }
+            </style>
+
+            <!-- THÔNG BÁO THÀNH CÔNG KHI LƯU TỪ FORM SỬA -->
             <div class="alert alert-success alert-dismissible fade show d-flex align-items-center justify-content-between gap-3 shadow-sm rounded-4 p-3 mb-3 border-0 bg-success-subtle text-success-emphasis"
                  th:if="${param.saved != null}" role="alert">
                 <div class="d-flex align-items-center gap-2">
@@ -22,461 +499,1383 @@
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
             </div>
 
-            <!-- 1. HEADER HỒ SƠ BỆNH NHÂN ĐỒNG BỘ 100% CHUẨN LỄ TÂN (ẢNH 5) -->
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="family-card-avatar" style="width: 46px; height: 46px; border-radius: 13px; font-size: 19px;">
-                        <img th:if="${record.avatarUrl != null and !record.avatarUrl.isBlank()}"
-                             th:src="${record.avatarUrl}" th:alt="${record.fullName}">
-                        <span th:unless="${record.avatarUrl != null and !record.avatarUrl.isBlank()}"
-                              th:text="${#strings.substring(record.fullName, 0, 1)}">A</span>
+            <!-- VÙNG TOAST THÔNG BÁO AJAX -->
+            <div id="portalToastBox" class="alert alert-dismissible fade d-none align-items-center gap-2 shadow-sm rounded-4 mb-3 border-0" role="alert">
+                <i id="portalToastIcon" class="bi bi-check-circle-fill fs-5"></i>
+                <span id="portalToastMsg" class="fw-semibold"></span>
+                <button type="button" class="btn-close ms-auto" aria-label="Đóng" onclick="this.parentElement.classList.add('d-none')"></button>
+            </div>
+
+            <!-- 1. HEADER CARD HỒ SƠ (ĐỒNG BỘ CẤU TRÚC /reception/patients/...#info) -->
+            <div class="pt-header-card" th:with="p=${overview.profile}, f=${overview.finance}">
+                <div class="pt-header-topbar">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <a th:href="@{/portal/records}" class="btn btn-sm btn-outline-secondary rounded-3 fw-semibold">
+                            <i class="bi bi-arrow-left me-1"></i>Danh sách hồ sơ
+                        </a>
+                        <span class="dv-code-pill" th:text="${p.code}">BN000001</span>
+                        <span th:if="${p.self}" class="role-badge self">
+                            <i class="bi bi-star-fill text-warning"></i>Bản thân (Chủ tài khoản)
+                        </span>
+                        <span th:unless="${p.self}" class="role-badge dependent">
+                            <i class="bi bi-person-heart"></i>
+                            <span th:text="${p.guardianRelationship != null ? p.guardianRelationship : 'Người phụ thuộc'}">Người phụ thuộc</span>
+                        </span>
+                        <span class="badge bg-info-subtle text-primary border border-info-subtle rounded-pill px-2 py-1"
+                              th:text="${p.membershipTierName}">Thành viên tiêu chuẩn</span>
                     </div>
-                    <div>
-                        <div class="d-flex flex-wrap align-items-center gap-2">
-                            <h1 class="dv-page-title mb-0" th:text="${record.fullName}">Nguyễn Văn An</h1>
-                            <span class="dv-code-pill" th:text="${record.code}">BN000001</span>
-                            <span th:if="${record.self}" class="role-badge self">
-                                <i class="bi bi-star-fill text-warning"></i>Bản thân (Chủ hộ)
-                            </span>
-                            <span th:unless="${record.self}" class="role-badge dependent">
-                                <i class="bi bi-person-heart"></i>
-                                <span th:text="${record.guardianRelationship != null ? record.guardianRelationship : 'Người phụ thuộc'}">Người phụ thuộc</span>
-                            </span>
+
+                    <!-- Secondary trái — 1 Primary CTA phải -->
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <a class="rc-toolbar-btn" th:href="@{/portal/records/{id}/edit(id=${p.id})}">
+                            <i class="bi bi-pencil-square text-primary"></i>
+                            <span>Chỉnh sửa hồ sơ</span>
+                        </a>
+                        <a th:unless="${p.self}" class="rc-toolbar-btn"
+                           th:href="@{/portal/records/{id}/transfer(id=${p.id})}"
+                           title="Chuyển hồ sơ này sang một tài khoản độc lập">
+                            <i class="bi bi-arrow-left-right text-secondary"></i>
+                            <span>Tách tài khoản</span>
+                        </a>
+                        <a class="rc-btn-primary" th:href="@{/portal/appointments/new(profileId=${p.id})}">
+                            <i class="bi bi-calendar-plus-fill"></i>
+                            <span>Đặt lịch khám</span>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="pt-header-body">
+                    <div class="pt-header-left">
+                        <div class="pt-avatar-wrap">
+                            <div class="pt-avatar-box" id="headerAvatarBox">
+                                <img th:if="${p.avatarUrl != null and !p.avatarUrl.isBlank()}"
+                                     th:src="${p.avatarUrl}" th:alt="${p.fullName}" id="headerAvatarImg">
+                                <span th:unless="${p.avatarUrl != null and !p.avatarUrl.isBlank()}"
+                                      th:text="${#strings.substring(p.fullName, 0, 1).toUpperCase()}"
+                                      id="headerAvatarInitial">A</span>
+                            </div>
+                            <label for="portalAvatarInput" class="pt-avatar-edit-btn" title="Đổi ảnh đại diện">
+                                <i class="bi bi-camera-fill"></i>
+                            </label>
+                            <input type="file" id="portalAvatarInput" class="d-none" accept="image/jpeg,image/png,image/webp">
                         </div>
-                        <p class="dv-page-subtitle">
-                            <i class="bi bi-hospital me-1 text-primary"></i>
-                            <span th:text="${record.branchName != null ? record.branchName : 'Chưa chọn cơ sở'}">Cơ sở Quận 1</span>
-                            <span class="mx-2">·</span>
-                            <i class="bi bi-telephone me-1"></i>
-                            <span th:text="${record.phoneNumber != null ? record.phoneNumber : 'Dùng chung SĐT'}">0987654321</span>
-                        </p>
+
+                        <div class="flex-grow-1 min-w-0">
+                            <h1 class="pt-patient-name" id="headerFullName" th:text="${p.fullName}">Nguyễn Văn An</h1>
+
+                            <div class="pt-patient-meta">
+                                <span>
+                                    <i class="bi bi-telephone-fill text-primary me-1"></i>
+                                    <strong class="text-dark" th:text="${p.phoneNumber}">0901234567</strong>
+                                </span>
+                                <span class="text-muted">•</span>
+                                <span>
+                                    <span class="gender-pill me-1"
+                                          th:classappend="${p.genderShort == 'N' ? 'female' : 'male'}"
+                                          th:text="${p.genderShort}">M</span>
+                                    <span th:text="${p.gender}">Nam</span>
+                                </span>
+                                <span class="text-muted">•</span>
+                                <span>
+                                    <i class="bi bi-calendar3 text-secondary me-1"></i>
+                                    <span th:text="${p.dob != null ? (#temporals.format(p.dob, 'dd/MM/yyyy') + (p.age != null ? ' (' + p.age + ' tuổi)' : '')) : 'Chưa cập nhật ngày sinh'}">01/01/1995</span>
+                                </span>
+                                <span class="text-muted" th:if="${p.branchName != null}">•</span>
+                                <span th:if="${p.branchName != null}">
+                                    <i class="bi bi-hospital text-primary me-1"></i>
+                                    <span th:text="${p.branchName}">Cơ sở Quận 1</span>
+                                </span>
+                            </div>
+
+                            <!-- Cảnh báo dị ứng / bệnh nền đồng bộ trực tiếp với modal AJAX -->
+                            <div id="headerHealthAlert" class="pt-alert-banner"
+                                 th:classappend="${(p.allergyDetails != null and !p.allergyDetails.isBlank()) ? 'has-critical' : (((p.underlyingDiseaseDetails != null and !p.underlyingDiseaseDetails.isBlank()) or (p.cardiovascularDetails != null and !p.cardiovascularDetails.isBlank())) ? 'has-warning' : '')}">
+                                <i class="bi"
+                                   th:classappend="${(p.allergyDetails != null and !p.allergyDetails.isBlank()) or (p.underlyingDiseaseDetails != null and !p.underlyingDiseaseDetails.isBlank()) or (p.cardiovascularDetails != null and !p.cardiovascularDetails.isBlank()) ? 'bi-shield-exclamation-fill text-danger' : 'bi-shield-check text-success'}"></i>
+                                <span class="fw-bold">Cảnh báo y tế:</span>
+                                <span id="headerHealthSummaryText">
+                                    <th:block th:if="${p.allergyDetails != null and !p.allergyDetails.isBlank()}">
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-semibold"
+                                              th:text="'Dị ứng: ' + ${p.allergyDetails}">Dị ứng</span>
+                                    </th:block>
+                                    <th:block th:if="${p.underlyingDiseaseDetails != null and !p.underlyingDiseaseDetails.isBlank()}">
+                                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle fw-semibold"
+                                              th:text="'Bệnh nền: ' + ${p.underlyingDiseaseDetails}">Bệnh nền</span>
+                                    </th:block>
+                                    <th:block th:if="${p.cardiovascularDetails != null and !p.cardiovascularDetails.isBlank()}">
+                                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle fw-semibold"
+                                              th:text="'Tim mạch: ' + ${p.cardiovascularDetails}">Tim mạch</span>
+                                    </th:block>
+                                    <th:block th:if="${(p.allergyDetails == null or p.allergyDetails.isBlank()) and (p.underlyingDiseaseDetails == null or p.underlyingDiseaseDetails.isBlank()) and (p.cardiovascularDetails == null or p.cardiovascularDetails.isBlank())}">
+                                        Không ghi nhận dị ứng / bệnh lý nền
+                                    </th:block>
+                                </span>
+                                <button type="button" class="btn btn-sm btn-light border py-0 px-2 ms-1"
+                                        style="font-size: 11.5px; border-radius: 6px;"
+                                        data-bs-toggle="modal" data-bs-target="#portalHealthModal">
+                                    <i class="bi bi-pencil-square text-primary"></i> Khai báo / Sửa
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3 THẺ CHỈ SỐ VIỆN PHÍ CÁ NHÂN -->
+                    <div class="pt-header-right">
+                        <div class="pt-finance-grid">
+                            <div class="pt-finance-card incurred" onclick="switchPortalTab('tab-billing')" title="Xem chi tiết hóa đơn">
+                                <span class="pt-finance-label"><i class="bi bi-receipt-cutoff me-1"></i>Tổng chi phí</span>
+                                <div class="pt-finance-num" id="hdrTotalIncurred"
+                                     th:text="${#numbers.formatDecimal(f.totalIncurred ?: 0, 1, 'POINT', 0, 'COMMA')} + ' đ'">0 đ</div>
+                            </div>
+                            <div class="pt-finance-card paid" onclick="switchPortalTab('tab-billing')" title="Xem chi tiết thanh toán">
+                                <span class="pt-finance-label"><i class="bi bi-check2-circle me-1"></i>Đã thanh toán</span>
+                                <div class="pt-finance-num text-success" id="hdrTotalPaid"
+                                     th:text="${#numbers.formatDecimal(f.totalPaid ?: 0, 1, 'POINT', 0, 'COMMA')} + ' đ'">0 đ</div>
+                            </div>
+                            <div class="pt-finance-card debt" onclick="switchPortalTab('tab-billing')" title="Xem hóa đơn còn nợ">
+                                <span class="pt-finance-label"><i class="bi bi-exclamation-circle me-1"></i>Còn lại</span>
+                                <div class="pt-finance-num" id="hdrTotalDebt"
+                                     th:classappend="${f.totalDebt != null and f.totalDebt.compareTo(T(java.math.BigDecimal).ZERO) > 0 ? 'text-danger' : 'text-secondary'}"
+                                     th:text="${#numbers.formatDecimal(f.totalDebt ?: 0, 1, 'POINT', 0, 'COMMA')} + ' đ'">0 đ</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
-
-                <!-- Cụm nút hành động chuẩn IBM Carbon: Secondary trái - 1 Primary CTA phải -->
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    <a class="rc-toolbar-btn" th:href="@{/portal/records}">
-                        <i class="bi bi-arrow-left"></i>
-                        <span>Danh sách hồ sơ</span>
-                    </a>
-                    <a class="rc-toolbar-btn" th:href="@{/portal/records/{id}/edit(id=${record.id})}">
-                        <i class="bi bi-pencil-square text-primary"></i>
-                        <span>Chỉnh sửa</span>
-                    </a>
-                    <a th:unless="${record.self}"
-                       class="rc-toolbar-btn"
-                       th:href="@{/portal/records/{id}/transfer(id=${record.id})}"
-                       title="Chuyển giao hồ sơ này sang một tài khoản độc lập">
-                        <i class="bi bi-arrow-left-right text-secondary"></i>
-                        <span>Tách tài khoản riêng</span>
-                    </a>
-                    <a class="rc-btn-primary" th:href="@{/portal/appointments/new(profileId=${record.id})}">
-                        <i class="bi bi-calendar-plus-fill"></i>
-                        <span>Đặt lịch khám</span>
-                    </a>
-                </div>
             </div>
 
-            <!-- THANH DẪN HƯỚNG CHUYỂN MÀN THỐNG NHẤT CHUẨN LỄ TÂN -->
-            <nav class="portal-stepper-card" data-reception-stepper aria-label="Quy trình quản lý hồ sơ gia đình">
-                <div class="d-flex flex-wrap align-items-center gap-2">
-                    <a th:href="@{/portal/records}" class="reception-step-pill">
-                        <span class="badge">1</span>
-                        <span>Hồ sơ sức khỏe gia đình</span>
-                    </a>
-                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
-                    <span class="reception-step-pill is-active" aria-current="step">
-                        <span class="badge">2</span>
-                        <span>Chi tiết hồ sơ &amp; Bệnh án</span>
-                    </span>
-                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
-                    <a th:href="@{/portal/appointments(profileId=${record.id})}" class="reception-step-pill">
-                        <span class="badge">3</span>
-                        <span>Lịch hẹn của thành viên</span>
-                    </a>
-                </div>
-            </nav>
-
-            <!-- 2. THANH ĐIỀU HƯỚNG TAB CHUẨN .dv-toolbar-card + .dv-quick-segment -->
-            <div class="dv-toolbar-card py-2 px-3">
-                <div class="dv-quick-segment w-100 justify-content-start" role="tablist" id="portalDetailTabs">
-                    <button class="dv-seg-btn active" data-bs-toggle="tab" data-bs-target="#personal" type="button" role="tab">
+            <!-- 2. THANH TAB ĐIỀU HƯỚNG CHUẨN -->
+            <ul class="nav pt-pill-tabs" id="portalDetailTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="btn-info" data-bs-toggle="tab" data-bs-target="#info"
+                            type="button" role="tab">
                         <i class="bi bi-person-vcard"></i>
-                        <span>Thông tin cá nhân</span>
+                        <span>Thông tin hồ sơ</span>
                     </button>
-                    <button class="dv-seg-btn" data-bs-toggle="tab" data-bs-target="#history" type="button" role="tab">
-                        <i class="bi bi-clock-history"></i>
-                        <span>Lịch sử điều trị</span>
-                        <span class="dv-seg-count" th:if="${visits != null and !#lists.isEmpty(visits)}" th:text="${#lists.size(visits)}">0</span>
-                    </button>
-                    <button class="dv-seg-btn" data-bs-toggle="tab" data-bs-target="#medical" type="button" role="tab">
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="btn-tab-treatment" data-bs-toggle="tab" data-bs-target="#tab-treatment"
+                            type="button" role="tab">
                         <i class="bi bi-clipboard2-pulse"></i>
-                        <span>Bệnh án &amp; Kế hoạch</span>
-                        <span class="dv-seg-count" th:if="${plans != null and !#lists.isEmpty(plans)}" th:text="${#lists.size(plans)}">0</span>
+                        <span>Khám &amp; Điều trị</span>
+                        <span class="pt-tab-badge" id="cnt-visits"
+                              th:classappend="${#lists.isEmpty(overview.visits)} ? 'd-none' : ''"
+                              th:text="${#lists.size(overview.visits)}">0</span>
                     </button>
-                    <button class="dv-seg-btn" data-bs-toggle="tab" data-bs-target="#photos" type="button" role="tab">
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="btn-tab-odontogram" data-bs-toggle="tab" data-bs-target="#tab-odontogram"
+                            type="button" role="tab">
+                        <i class="bi bi-grid-3x2-gap"></i>
+                        <span>Tình trạng răng</span>
+                        <span class="pt-tab-badge" id="cnt-teeth"
+                              th:classappend="${#lists.isEmpty(overview.teeth)} ? 'd-none' : ''"
+                              th:text="${#lists.size(overview.teeth)}">0</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="btn-tab-plans" data-bs-toggle="tab" data-bs-target="#tab-plans"
+                            type="button" role="tab">
+                        <i class="bi bi-diagram-3"></i>
+                        <span>Phác đồ điều trị</span>
+                        <span class="pt-tab-badge" id="cnt-plans"
+                              th:classappend="${#lists.isEmpty(overview.plans)} ? 'd-none' : ''"
+                              th:text="${#lists.size(overview.plans)}">0</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="btn-tab-prescriptions" data-bs-toggle="tab" data-bs-target="#tab-prescriptions"
+                            type="button" role="tab">
+                        <i class="bi bi-capsule"></i>
+                        <span>Đơn thuốc &amp; Lời dặn</span>
+                        <span class="pt-tab-badge" id="cnt-prescriptions"
+                              th:classappend="${#lists.isEmpty(overview.prescriptions)} ? 'd-none' : ''"
+                              th:text="${#lists.size(overview.prescriptions)}">0</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="btn-tab-appointments" data-bs-toggle="tab" data-bs-target="#tab-appointments"
+                            type="button" role="tab">
+                        <i class="bi bi-calendar2-week"></i>
+                        <span>Lịch hẹn</span>
+                        <span class="pt-tab-badge" id="cnt-appointments"
+                              th:classappend="${#lists.isEmpty(overview.appointments)} ? 'd-none' : ''"
+                              th:text="${#lists.size(overview.appointments)}">0</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="btn-tab-photos" data-bs-toggle="tab" data-bs-target="#tab-photos"
+                            type="button" role="tab">
                         <i class="bi bi-images"></i>
-                        <span>Ảnh &amp; Phim X-Quang</span>
-                        <span class="dv-seg-count" th:if="${photos != null and !#lists.isEmpty(photos)}" th:text="${#lists.size(photos)}">0</span>
+                        <span>Phim &amp; Ảnh</span>
+                        <span class="pt-tab-badge" id="cnt-photos"
+                              th:classappend="${#lists.isEmpty(overview.photos)} ? 'd-none' : ''"
+                              th:text="${#lists.size(overview.photos)}">0</span>
                     </button>
-                    <button class="dv-seg-btn" data-bs-toggle="tab" data-bs-target="#invoices" type="button" role="tab">
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="btn-tab-billing" data-bs-toggle="tab" data-bs-target="#tab-billing"
+                            type="button" role="tab">
                         <i class="bi bi-receipt"></i>
-                        <span>Hóa đơn &amp; Viện phí</span>
-                        <span class="dv-seg-count" th:if="${invoices != null and !#lists.isEmpty(invoices)}" th:text="${#lists.size(invoices)}">0</span>
+                        <span>Viện phí &amp; Hóa đơn</span>
+                        <span class="pt-tab-badge" id="cnt-invoices"
+                              th:classappend="${#lists.isEmpty(overview.invoices)} ? 'd-none' : ''"
+                              th:text="${#lists.size(overview.invoices)}">0</span>
                     </button>
-                </div>
-            </div>
+                </li>
+
+                <li class="nav-item ms-auto">
+                    <button type="button" id="btnSyncPortalOverview" class="btn btn-sm btn-light border rounded-3 fw-semibold text-secondary"
+                            title="Đồng bộ dữ liệu mới nhất từ phòng khám">
+                        <i class="bi bi-arrow-clockwise me-1" id="syncOverviewIcon"></i>Làm mới
+                    </button>
+                </li>
+            </ul>
 
             <!-- 3. NỘI DUNG CÁC TAB -->
-            <div class="tab-content">
-                <!-- TAB 1: THÔNG TIN HÀNH CHÍNH CÁ NHÂN -->
-                <div class="tab-pane fade show active" id="personal" role="tabpanel">
-                    <div class="portal-section-card">
-                        <div class="portal-section-head">
-                            <div class="sec-icon"><i class="bi bi-person-lines-fill"></i></div>
-                            <div>
-                                <h2>Thông tin hành chính &amp; Liên hệ</h2>
-                                <p>Dữ liệu đồng bộ trực tiếp với hệ thống tiếp đón lễ tân tại phòng khám</p>
+            <div class="tab-content" id="portalDetailTabsContent" th:with="p=${overview.profile}">
+
+                <!-- ===============================================================
+                     TAB 1: THÔNG TIN HỒ SƠ (LƯỚI 4 CARD 2x2 CHUẨN /reception/patients/...#info)
+                     =============================================================== -->
+                <div class="tab-pane fade show active" id="info" role="tabpanel">
+                    <div class="pt-card-grid-2x2">
+                        <!-- Card 1: Định danh hồ sơ -->
+                        <div class="pt-detail-card">
+                            <div class="pt-card-head">
+                                <h2 class="pt-card-title"><i class="bi bi-person-badge-fill"></i>Định danh hồ sơ</h2>
+                                <a th:href="@{/portal/records/{id}/edit(id=${p.id})}" class="df-btn-tonal-primary">
+                                    <i class="bi bi-pencil"></i> Sửa thông tin
+                                </a>
+                            </div>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Mã hồ sơ bệnh nhân</span>
+                                <span class="pt-info-val"><span class="dv-code-pill" th:text="${p.code}">BN001</span></span>
+                            </div>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Họ và tên</span>
+                                <span class="pt-info-val" th:text="${p.fullName}">Nguyễn Văn An</span>
+                            </div>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Giới tính</span>
+                                <span class="pt-info-val" th:text="${p.gender}">Nam</span>
+                            </div>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Ngày sinh / Tuổi</span>
+                                <span class="pt-info-val"
+                                      th:text="${p.dob != null ? (#temporals.format(p.dob, 'dd/MM/yyyy') + (p.age != null ? ' (' + p.age + ' tuổi)' : '')) : 'Chưa cập nhật'}">01/01/1995</span>
+                            </div>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Số CCCD / Định danh</span>
+                                <span class="pt-info-val" th:text="${p.idCardNumber != null and !p.idCardNumber.isBlank() ? p.idCardNumber : 'Chưa cập nhật'}">—</span>
+                            </div>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Người giám hộ &amp; Quan hệ</span>
+                                <span class="pt-info-val"
+                                      th:text="${p.self ? 'Chính chủ tài khoản' : ((p.guardianName != null and !p.guardianName.isBlank() ? p.guardianName : 'Chủ tài khoản') + (p.guardianRelationship != null ? ' (' + p.guardianRelationship + ')' : ''))}">Chính chủ</span>
+                            </div>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Trạng thái hồ sơ</span>
+                                <span class="pt-info-val">
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1"
+                                          th:text="${@emrViewText.label(p.status)}">Đang hoạt động</span>
+                                </span>
                             </div>
                         </div>
 
-                        <div class="portal-info-grid">
-                            <div class="portal-info-box">
-                                <span class="info-label"><i class="bi bi-upc-scan text-primary"></i>Mã hồ sơ bệnh nhân</span>
-                                <span class="info-val"><span class="dv-code-pill" th:text="${record.code}">BN000001</span></span>
+                        <!-- Card 2: Liên hệ & Cơ sở khám -->
+                        <div class="pt-detail-card">
+                            <div class="pt-card-head">
+                                <h2 class="pt-card-title"><i class="bi bi-telephone-fill"></i>Liên hệ &amp; Cơ sở phụ trách</h2>
                             </div>
-                            <div class="portal-info-box">
-                                <span class="info-label"><i class="bi bi-calendar3 text-primary"></i>Ngày tháng năm sinh</span>
-                                <span class="info-val" th:text="${record.dob != null ? #temporals.format(record.dob, 'dd/MM/yyyy') : 'Chưa cập nhật'}">—</span>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Số điện thoại liên hệ</span>
+                                <span class="pt-info-val text-primary" th:text="${p.phoneNumber}">0901234567</span>
                             </div>
-                            <div class="portal-info-box">
-                                <span class="info-label"><i class="bi bi-gender-ambiguous text-primary"></i>Giới tính</span>
-                                <span class="info-val" th:text="${record.gender != null ? record.gender : 'Chưa cập nhật'}">—</span>
+                            <div class="pt-info-row" th:if="${p.email != null and !p.email.isBlank()}">
+                                <span class="pt-info-label">Email tài khoản</span>
+                                <span class="pt-info-val" th:text="${p.email}">patient@email.com</span>
                             </div>
-                            <div class="portal-info-box">
-                                <span class="info-label"><i class="bi bi-telephone text-primary"></i>Số điện thoại liên hệ</span>
-                                <span class="info-val" th:text="${record.phoneNumber != null ? record.phoneNumber : 'Dùng chung SĐT'}">—</span>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">SĐT người thân / Khẩn cấp</span>
+                                <span class="pt-info-val" th:text="${p.guardianPhone != null and !p.guardianPhone.isBlank() ? p.guardianPhone : 'Chưa cập nhật'}">—</span>
                             </div>
-                            <div class="portal-info-box">
-                                <span class="info-label"><i class="bi bi-hospital text-primary"></i>Cơ sở khám đăng ký</span>
-                                <span class="info-val" th:text="${record.branchName != null ? record.branchName : '—'}">—</span>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Địa chỉ thường trú</span>
+                                <span class="pt-info-val" th:text="${p.address != null and !p.address.isBlank() ? p.address : 'Chưa cập nhật'}">—</span>
                             </div>
-                            <div class="portal-info-box">
-                                <span class="info-label"><i class="bi bi-credit-card-2-front text-primary"></i>Số CCCD / Định danh</span>
-                                <span class="info-val" th:text="${record.idCardNumber != null and !record.idCardNumber.isBlank() ? record.idCardNumber : 'Chưa cập nhật'}">—</span>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Cơ sở đăng ký khám</span>
+                                <span class="pt-info-val" th:text="${p.branchName != null ? p.branchName : 'Chưa chọn'}">Cơ sở chính</span>
                             </div>
-                            <div class="portal-info-box">
-                                <span class="info-label"><i class="bi bi-shield-plus text-primary"></i>Số thẻ BHYT</span>
-                                <span class="info-val" th:text="${record.healthInsuranceNumber != null and !record.healthInsuranceNumber.isBlank() ? record.healthInsuranceNumber : 'Chưa cập nhật'}">—</span>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Hạng thành viên &amp; Tạm ứng</span>
+                                <span class="pt-info-val">
+                                    <span th:text="${p.membershipTierName}">Thành viên tiêu chuẩn</span>
+                                    <span class="text-muted ms-1" th:if="${p.depositBalance != null and p.depositBalance.compareTo(T(java.math.BigDecimal).ZERO) > 0}"
+                                          th:text="'· Tạm ứng: ' + ${#numbers.formatDecimal(p.depositBalance, 1, 'POINT', 0, 'COMMA')} + ' đ'"></span>
+                                </span>
                             </div>
-                            <div class="portal-info-box">
-                                <span class="info-label"><i class="bi bi-person-check text-primary"></i>Người giám hộ &amp; Quan hệ</span>
-                                <span class="info-val" th:text="${(record.guardianName != null ? record.guardianName : 'Chính chủ') + (record.guardianRelationship != null ? ' (' + record.guardianRelationship + ')' : '')}">—</span>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Ngày mở / Cập nhật</span>
+                                <span class="pt-info-val text-muted">
+                                    <span th:text="${p.createdAt != null ? #temporals.format(p.createdAt, 'dd/MM/yyyy') : '—'}">01/01/2026</span>
+                                    <span th:if="${p.updatedAt != null}" th:text="' · Cập nhật: ' + ${#temporals.format(p.updatedAt, 'dd/MM/yyyy HH:mm')}"></span>
+                                </span>
                             </div>
-                            <div class="portal-info-box" style="grid-column: 1 / -1;">
-                                <span class="info-label"><i class="bi bi-geo-alt text-primary"></i>Địa chỉ thường trú</span>
-                                <span class="info-val" th:text="${record.address != null and !record.address.isBlank() ? record.address : 'Chưa cập nhật địa chỉ'}">—</span>
+                        </div>
+
+                        <!-- Card 3: Tiền sử y khoa & Cảnh báo an toàn -->
+                        <div class="pt-detail-card">
+                            <div class="pt-card-head">
+                                <h2 class="pt-card-title"><i class="bi bi-heart-pulse-fill text-danger"></i>Tiền sử y khoa &amp; Cảnh báo an toàn</h2>
+                                <button type="button" class="df-btn-tonal-primary" data-bs-toggle="modal" data-bs-target="#portalHealthModal">
+                                    <i class="bi bi-pencil-square"></i> Khai báo / Sửa
+                                </button>
+                            </div>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Dị ứng thuốc / Vật liệu nha khoa</span>
+                                <span class="pt-info-val" id="cardAllergyVal"
+                                      th:classappend="${p.allergyDetails != null and !p.allergyDetails.isBlank() ? 'text-danger' : 'text-secondary'}"
+                                      th:text="${p.allergyDetails != null and !p.allergyDetails.isBlank() ? p.allergyDetails : 'Không ghi nhận dị ứng'}">Không ghi nhận</span>
+                            </div>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Bệnh lý nền (Tiểu đường, đông máu...)</span>
+                                <span class="pt-info-val" id="cardUnderlyingVal"
+                                      th:classappend="${p.underlyingDiseaseDetails != null and !p.underlyingDiseaseDetails.isBlank() ? 'text-warning-emphasis' : 'text-secondary'}"
+                                      th:text="${p.underlyingDiseaseDetails != null and !p.underlyingDiseaseDetails.isBlank() ? p.underlyingDiseaseDetails : 'Không ghi nhận bệnh lý nền'}">Không ghi nhận</span>
+                            </div>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Tim mạch &amp; Huyết áp</span>
+                                <span class="pt-info-val" id="cardCardioVal"
+                                      th:classappend="${p.cardiovascularDetails != null and !p.cardiovascularDetails.isBlank() ? 'text-warning-emphasis' : 'text-secondary'}"
+                                      th:text="${p.cardiovascularDetails != null and !p.cardiovascularDetails.isBlank() ? p.cardiovascularDetails : 'Không ghi nhận lưu ý tim mạch'}">Không ghi nhận</span>
+                            </div>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Trạng thái khai báo</span>
+                                <span class="pt-info-val" id="cardMedHistoryStatus">
+                                    <span th:if="${p.medicalHistoryCompleted}" class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">Đã hoàn tất khai báo y tế</span>
+                                    <span th:unless="${p.medicalHistoryCompleted}" class="badge bg-warning-subtle text-dark border border-warning-subtle px-2 py-1">Khuyến nghị bổ sung thông tin</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Card 4: Bảo hiểm & Giấy tờ tùy thân (CCCD / BHYT) -->
+                        <div class="pt-detail-card">
+                            <div class="pt-card-head">
+                                <h2 class="pt-card-title"><i class="bi bi-file-earmark-medical-fill"></i>Bảo hiểm &amp; Giấy tờ tùy thân</h2>
+                                <button type="button" class="df-btn-tonal-primary" data-bs-toggle="modal" data-bs-target="#portalUploadDocModal">
+                                    <i class="bi bi-cloud-arrow-up"></i> Tải bản chụp
+                                </button>
+                            </div>
+                            <div class="pt-info-row">
+                                <span class="pt-info-label">Số thẻ BHYT</span>
+                                <span class="pt-info-val" th:text="${p.healthInsuranceNumber != null and !p.healthInsuranceNumber.isBlank() ? p.healthInsuranceNumber : 'Chưa cập nhật'}">—</span>
+                            </div>
+                            <div class="pt-info-row mb-2">
+                                <span class="pt-info-label">Số CCCD / Định danh</span>
+                                <span class="pt-info-val" th:text="${p.idCardNumber != null and !p.idCardNumber.isBlank() ? p.idCardNumber : 'Chưa cập nhật'}">—</span>
+                            </div>
+
+                            <div class="pt-2 border-top mt-1" id="portalDocumentsWrap">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="small fw-bold text-dark"><i class="bi bi-paperclip text-primary me-1"></i>Bản chụp giấy tờ đã lưu</span>
+                                    <small class="text-muted" id="portalDocumentsCount"
+                                           th:text="|${#lists.size(overview.documents)} tệp|">0 tệp</small>
+                                </div>
+                                <div id="portalDocumentsBody"></div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- TAB 2: LỊCH SỬ ĐIỀU TRỊ & CÁC CA KHÁM -->
-                <div class="tab-pane fade" id="history" role="tabpanel">
+                <!-- ===============================================================
+                     TAB 2: KHÁM & ĐIỀU TRỊ
+                     =============================================================== -->
+                <div class="tab-pane fade" id="tab-treatment" role="tabpanel">
                     <div class="portal-section-card">
-                        <div class="portal-section-head">
-                            <div class="sec-icon"><i class="bi bi-clock-history"></i></div>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                             <div>
-                                <h2>Lịch sử lượt khám &amp; Điều trị</h2>
-                                <p>Nhật ký các lần thăm khám, chẩn đoán, thủ thuật và đơn thuốc tại phòng khám</p>
+                                <h2 class="h5 fw-bold text-dark mb-1">Lịch sử khám &amp; Thủ thuật đã thực hiện</h2>
+                                <p class="small text-muted mb-0">Theo dõi chẩn đoán, đánh giá bác sĩ và các dịch vụ đã thực hiện qua từng lần khám</p>
+                            </div>
+                            <div class="dv-search-box" style="max-width: 300px;" th:unless="${#lists.isEmpty(overview.visits)}">
+                                <i class="bi bi-search search-lead-icon"></i>
+                                <input type="text" id="visitFilterInput" placeholder="Lọc theo mã ca, bác sĩ, dịch vụ..." style="height: 38px;">
                             </div>
                         </div>
-
-                        <!-- Micro-State khi chưa có lượt khám -->
-                        <div th:if="${#lists.isEmpty(visits)}" class="portal-micro-empty">
-                            <span><i class="bi bi-calendar2-x me-2 text-secondary"></i>Hồ sơ này chưa có lượt khám lâm sàng nào được ghi nhận.</span>
-                            <a th:href="@{/portal/appointments/new(profileId=${record.id})}" class="rc-btn-tonal">
-                                <i class="bi bi-calendar-plus"></i>
-                                <span>Đặt lịch khám ngay</span>
-                            </a>
-                        </div>
-
-                        <!-- Dòng thời gian y khoa (Medical Journey Timeline) -->
-                        <ul class="portal-medical-timeline" th:unless="${#lists.isEmpty(visits)}">
-                            <li th:each="visit : ${visits}" class="portal-timeline-item">
-                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                                    <div class="d-flex flex-wrap align-items-center gap-2">
-                                        <span class="dv-code-pill" th:text="${visit.code}">VIS-0001</span>
-                                        <strong class="text-dark" style="font-size: 14.5px;"
-                                                th:text="${#temporals.format(visit.checkInAt, 'dd/MM/yyyy · HH:mm')}">28/11/2026 · 09:30</strong>
-                                        <span class="rc-status-pill"
-                                              th:classappend="${visit.completed ? 'st-done' : (visit.inProgress ? 'st-active' : 'st-confirmed')}"
-                                              th:text="${visit.completed ? 'Đã hoàn thành' : (visit.inProgress ? 'Đang điều trị' : visit.status)}">Đã hoàn thành</span>
-                                    </div>
-                                    <a class="rc-btn-tonal"
-                                       th:href="@{/portal/records/{id}/visits/{visitId}(id=${record.id},visitId=${visit.id})}">
-                                        <i class="bi bi-file-earmark-medical"></i>
-                                        <span>Chi tiết ca khám &amp; Đơn thuốc</span>
-                                    </a>
-                                </div>
-                                <div class="d-flex flex-wrap align-items-center gap-3 text-secondary" style="font-size: 13px;">
-                                    <span><i class="bi bi-hospital text-primary me-1"></i><strong th:text="${visit.branchName}">Chi nhánh</strong></span>
-                                    <span><i class="bi bi-person-badge text-primary me-1"></i><span th:text="${visit.doctorName != null ? visit.doctorName : 'Bác sĩ chuyên khoa'}">BS. Lê Hoàng Nam</span></span>
-                                    <span th:if="${visit.initialSymptoms != null and !visit.initialSymptoms.isBlank()}">
-                                        <i class="bi bi-chat-left-text text-muted me-1"></i><span th:text="${visit.initialSymptoms}">Triệu chứng</span>
-                                    </span>
-                                </div>
-                            </li>
-                        </ul>
+                        <div id="portalVisitsContainer"></div>
                     </div>
                 </div>
 
-                <!-- TAB 3: BỆNH ÁN & KẾ HOẠCH ĐIỀU TRỊ -->
-                <div class="tab-pane fade" id="medical" role="tabpanel">
+                <!-- ===============================================================
+                     TAB 3: TÌNH TRẠNG RĂNG (SƠ ĐỒ FDI TƯƠNG TÁC)
+                     =============================================================== -->
+                <div class="tab-pane fade" id="tab-odontogram" role="tabpanel">
                     <div class="portal-section-card">
-                        <div class="portal-section-head">
-                            <div class="sec-icon"><i class="bi bi-heart-pulse-fill"></i></div>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                             <div>
-                                <h2>Tiền sử y khoa &amp; Cảnh báo lâm sàng</h2>
-                                <p>Thông tin dị ứng và bệnh nền giúp bác sĩ đảm bảo an toàn trong quá trình điều trị</p>
+                                <h2 class="h5 fw-bold text-dark mb-1">Sơ đồ tình trạng răng (Chuẩn FDI)</h2>
+                                <p class="small text-muted mb-0">Bấm vào từng vị trí răng để xem chẩn đoán, thủ thuật đã làm hoặc lộ trình dự kiến</p>
+                            </div>
+                            <div id="portalOdontogramLegend" class="d-flex flex-wrap align-items-center gap-2 small">
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">Đã điều trị</span>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Đang trong phác đồ</span>
+                                <span class="badge bg-warning-subtle text-dark border border-warning-subtle">Có chẩn đoán</span>
                             </div>
                         </div>
-
-                        <div class="row g-3 mb-4">
-                            <div class="col-md-6">
-                                <div class="portal-info-box" style="background: #fef2f2; border-color: #fecaca;">
-                                    <span class="info-label text-danger"><i class="bi bi-exclamation-triangle-fill"></i>Tiền sử dị ứng thuốc / vật liệu</span>
-                                    <span class="info-val text-dark" th:text="${record.allergyDetails != null and !record.allergyDetails.isBlank() ? record.allergyDetails : 'Không ghi nhận dị ứng'}">Không ghi nhận dị ứng</span>
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <div class="portal-info-box" style="background: #fffbeb; border-color: #fde68a;">
-                                    <span class="info-label" style="color: #b45309;"><i class="bi bi-clipboard2-pulse-fill"></i>Bệnh lý nền &amp; Lưu ý đặc biệt</span>
-                                    <span class="info-val text-dark" th:text="${record.underlyingDiseaseDetails != null and !record.underlyingDiseaseDetails.isBlank() ? record.underlyingDiseaseDetails : 'Không ghi nhận bệnh lý nền'}">Không ghi nhận bệnh lý nền</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="portal-section-head mt-2">
-                            <div class="sec-icon"><i class="bi bi-list-check"></i></div>
-                            <div>
-                                <h2>Phác đồ &amp; Kế hoạch điều trị dài hạn</h2>
-                                <p>Các lộ trình điều trị chuyên sâu được bác sĩ lập và chia sẻ cho bệnh nhân</p>
-                            </div>
-                        </div>
-
-                        <!-- Micro-State khi chưa có kế hoạch điều trị -->
-                        <div th:if="${#lists.isEmpty(plans)}" class="portal-micro-empty">
-                            <span><i class="bi bi-journal-medical me-2 text-secondary"></i>Hiện chưa có kế hoạch điều trị dài hạn nào được khởi tạo.</span>
-                            <span class="small text-muted">Chẩn đoán và đơn thuốc từng buổi được lưu tại tab Lịch sử điều trị</span>
-                        </div>
-
-                        <div class="rc-table-wrap" th:unless="${#lists.isEmpty(plans)}">
-                            <table class="rc-compact-table align-middle">
-                                <thead>
-                                    <tr>
-                                        <th style="width: 150px;">MÃ PHÁC ĐỒ</th>
-                                        <th>TÊN KẾ HOẠCH ĐIỀU TRỊ</th>
-                                        <th class="text-center" style="width: 180px;">TRẠNG THÁI</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr th:each="plan : ${plans}">
-                                        <td><span class="dv-code-pill" th:text="${plan.code}">TP-001</span></td>
-                                        <td class="fw-bold text-dark" th:text="${plan.name}">Kế hoạch điều trị nha khoa</td>
-                                        <td class="text-center">
-                                            <span class="rc-status-pill st-confirmed" th:text="${plan.status}">Đang thực hiện</span>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
+                        <div id="portalOdontogramContainer"></div>
                     </div>
                 </div>
 
-                <!-- TAB 4: THƯ VIỆN ẢNH LÂM SÀNG & PHIM X-QUANG -->
-                <div class="tab-pane fade" id="photos" role="tabpanel">
+                <!-- ===============================================================
+                     TAB 4: PHÁC ĐỒ ĐIỀU TRỊ (TREE ACCORDION GIAI ĐOẠN & BƯỚC)
+                     =============================================================== -->
+                <div class="tab-pane fade" id="tab-plans" role="tabpanel">
                     <div class="portal-section-card">
-                        <div class="portal-section-head">
-                            <div class="sec-icon"><i class="bi bi-images"></i></div>
-                            <div>
-                                <h2>Thư viện ảnh lâm sàng &amp; Phim chụp X-Quang</h2>
-                                <p>Lưu trữ hình ảnh trước, trong và sau điều trị để theo dõi sự thay đổi</p>
-                            </div>
+                        <div class="mb-3">
+                            <h2 class="h5 fw-bold text-dark mb-1">Kế hoạch &amp; Phác đồ điều trị</h2>
+                            <p class="small text-muted mb-0">Bấm vào tên kế hoạch để xem chi tiết từng giai đoạn, tiến độ thực hiện và dự toán chi phí</p>
                         </div>
-
-                        <div th:if="${#lists.isEmpty(photos)}" class="portal-micro-empty">
-                            <span><i class="bi bi-camera me-2 text-secondary"></i>Chưa có ảnh lâm sàng hoặc phim chụp X-quang nào được tải lên hồ sơ này.</span>
-                        </div>
-
-                        <div th:unless="${#lists.isEmpty(photos)}">
-                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                                <div class="dv-quick-segment" id="portalPhotoStageGroup" role="group" aria-label="Lọc theo giai đoạn">
-                                    <button type="button" class="dv-seg-btn active" data-stage="ALL" onclick="portalSetPhotoStage('ALL', this)">Tất cả</button>
-                                    <button type="button" class="dv-seg-btn" data-stage="BEFORE" onclick="portalSetPhotoStage('BEFORE', this)">Trước điều trị</button>
-                                    <button type="button" class="dv-seg-btn" data-stage="DURING" onclick="portalSetPhotoStage('DURING', this)">Trong quá trình</button>
-                                    <button type="button" class="dv-seg-btn" data-stage="AFTER" onclick="portalSetPhotoStage('AFTER', this)">Sau điều trị</button>
-                                    <button type="button" class="dv-seg-btn" data-stage="XRAY" onclick="portalSetPhotoStage('XRAY', this)">X-Quang / CT</button>
-                                </div>
-                                <select id="portalPhotoCatFilter" class="form-select dv-adv-control" style="width: auto; min-width: 210px;" onchange="portalFilterPhotos()">
-                                    <option value="ALL">Tất cả phân loại góc chụp</option>
-                                    <option value="INTRAORAL">Trong miệng</option>
-                                    <option value="EXTRAORAL">Ngoài mặt / Chân dung</option>
-                                    <option value="SMILE">Nụ cười</option>
-                                    <option value="OCCLUSAL">Mặt nhai</option>
-                                    <option value="OTHER">Phim X-Quang / Panorama / CT</option>
-                                </select>
-                            </div>
-
-                            <div class="row g-3" id="portalPhotoGrid">
-                                <div class="col-sm-6 col-md-4 col-lg-3 portal-photo-card"
-                                     th:each="photo : ${photos}"
-                                     th:data-stage="${photo.stage ?: 'BEFORE'}"
-                                     th:data-category="${photo.category ?: 'INTRAORAL'}">
-                                    <div class="border rounded-4 p-2 bg-white h-100 shadow-xs">
-                                        <img th:src="${photo.imageUrl}" th:alt="${photo.caption != null ? photo.caption : 'Ảnh lâm sàng'}"
-                                             class="img-fluid rounded-3 w-100" style="height: 170px; object-fit: cover;">
-                                        <div class="p-2">
-                                            <div class="d-flex flex-wrap gap-1 mb-1">
-                                                <span class="badge bg-info-subtle text-primary border border-info-subtle"
-                                                      th:text="${@emrViewText.label(photo.stage ?: 'BEFORE')}">Trước điều trị</span>
-                                                <span class="badge bg-light text-secondary border"
-                                                      th:text="${@emrViewText.label(photo.category ?: 'INTRAORAL')}">Trong miệng</span>
-                                            </div>
-                                            <div class="fw-bold text-dark text-truncate" style="font-size: 13px;"
-                                                 th:text="${photo.caption != null and !photo.caption.isBlank() ? photo.caption : 'Ảnh lâm sàng'}">Ảnh</div>
-                                            <div class="small text-muted mt-1">
-                                                <span th:if="${photo.visitCode != null}" th:text="'Ca ' + ${photo.visitCode}">Lượt khám</span>
-                                                <span th:if="${photo.capturedAt != null}" th:text="${(photo.visitCode != null ? ' · ' : '') + #temporals.format(photo.capturedAt, 'dd/MM/yyyy')}"></span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div id="portalPhotoEmptyFilter" class="portal-micro-empty mt-3 d-none">
-                                <span>Không có ảnh hoặc phim X-quang khớp với bộ lọc hiện tại.</span>
-                            </div>
-                        </div>
+                        <div id="portalPlansContainer"></div>
                     </div>
                 </div>
 
-                <!-- TAB 5: HÓA ĐƠN & VIỆN PHÍ (BẢNG KẺ LINE CHUẨN AMIS) -->
-                <div class="tab-pane fade" id="invoices" role="tabpanel">
+                <!-- ===============================================================
+                     TAB 5: ĐƠN THUỐC & LỜI DẶN
+                     =============================================================== -->
+                <div class="tab-pane fade" id="tab-prescriptions" role="tabpanel">
+                    <div class="portal-section-card">
+                        <div class="mb-3">
+                            <h2 class="h5 fw-bold text-dark mb-1">Đơn thuốc &amp; Hướng dẫn chăm sóc tại nhà</h2>
+                            <p class="small text-muted mb-0">Tổng hợp đơn thuốc đã kê, liều dùng chi tiết và lịch hẹn tái khám từ bác sĩ</p>
+                        </div>
+                        <div id="portalPrescriptionsContainer"></div>
+                    </div>
+                </div>
+
+                <!-- ===============================================================
+                     TAB 6: LỊCH HẸN CỦA HỒ SƠ
+                     =============================================================== -->
+                <div class="tab-pane fade" id="tab-appointments" role="tabpanel">
                     <div class="dv-grid-card">
                         <div class="dv-grid-topbar">
-                            <div class="d-flex align-items-center gap-2">
-                                <h2 class="dv-grid-topbar-title">
-                                    <i class="bi bi-receipt-cutoff text-primary"></i>
-                                    <span>Danh sách hóa đơn &amp; Viện phí</span>
-                                </h2>
-                                <span class="badge bg-primary-subtle text-primary rounded-pill fw-bold"
-                                      th:text="|${invoices != null ? #lists.size(invoices) : 0} hóa đơn|">0 hóa đơn</span>
-                            </div>
+                            <h2 class="dv-grid-topbar-title mb-0">
+                                <i class="bi bi-calendar2-week text-primary"></i>
+                                <span>Lịch hẹn khám của hồ sơ</span>
+                            </h2>
+                            <a th:href="@{/portal/appointments/new(profileId=${p.id})}" class="df-btn-tonal-primary">
+                                <i class="bi bi-calendar-plus"></i> Đặt lịch mới
+                            </a>
                         </div>
+                        <div id="portalAppointmentsContainer" class="p-3"></div>
+                    </div>
+                </div>
 
-                        <div th:if="${#lists.isEmpty(invoices)}" class="p-3">
-                            <div class="portal-micro-empty">
-                                <span><i class="bi bi-receipt me-2 text-secondary"></i>Hồ sơ này hiện chưa phát sinh hóa đơn dịch vụ hoặc đơn thuốc nào.</span>
-                            </div>
+                <!-- ===============================================================
+                     TAB 7: PHIM X-QUANG & ẢNH LÂM SÀNG
+                     =============================================================== -->
+                <div class="tab-pane fade" id="tab-photos" role="tabpanel">
+                    <div class="portal-section-card">
+                        <div class="mb-3">
+                            <h2 class="h5 fw-bold text-dark mb-1">Thư viện ảnh lâm sàng &amp; Phim chụp X-Quang</h2>
+                            <p class="small text-muted mb-0">Hình ảnh theo dõi trước, trong và sau điều trị của hồ sơ</p>
                         </div>
+                        <div id="portalPhotosContainer"></div>
+                    </div>
+                </div>
 
-                        <div class="rc-table-wrap" th:unless="${#lists.isEmpty(invoices)}">
-                            <table class="rc-compact-table align-middle">
-                                <thead>
-                                    <tr>
-                                        <th style="width: 140px;">MÃ HÓA ĐƠN</th>
-                                        <th class="text-center" style="width: 135px;">PHÂN LOẠI</th>
-                                        <th style="width: 140px;">NGÀY LẬP</th>
-                                        <th>CƠ SỞ KHÁM</th>
-                                        <th class="text-end" style="width: 135px;">TỔNG TIỀN</th>
-                                        <th class="text-end" style="width: 135px;">ĐÃ THANH TOÁN</th>
-                                        <th class="text-end" style="width: 125px;">CÒN NỢ</th>
-                                        <th class="text-center" style="width: 150px;">TRẠNG THÁI</th>
-                                        <th class="text-end" style="width: 120px;">THAO TÁC</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr th:each="inv : ${invoices}">
-                                        <td>
-                                            <span class="dv-code-pill" th:text="${inv.invoiceCode}">HD123456</span>
-                                        </td>
-                                        <td class="text-center">
-                                            <span th:if="${inv.invoiceType != null and inv.invoiceType.name() == 'MIXED'}" class="role-badge dependent">
-                                                <i class="bi bi-layers"></i>DV &amp; Thuốc
-                                            </span>
-                                            <span th:if="${inv.invoiceType != null and inv.invoiceType.name() == 'MEDICINE'}" class="role-badge self">
-                                                <i class="bi bi-capsule"></i>Đơn thuốc
-                                            </span>
-                                            <span th:if="${inv.invoiceType == null or inv.invoiceType.name() == 'SERVICE'}" class="badge bg-info-subtle text-primary border border-info-subtle rounded-pill">
-                                                <i class="bi bi-tools me-1"></i>Dịch vụ
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <strong class="text-dark d-block" th:text="${#temporals.format(inv.issuedAt, 'dd/MM/yyyy')}">01/01/2026</strong>
-                                            <small class="text-muted" th:text="${#temporals.format(inv.issuedAt, 'HH:mm')}">10:00</small>
-                                        </td>
-                                        <td class="fw-medium text-dark" th:text="${inv.branch != null ? inv.branch.branchName : '—'}">Chi nhánh</td>
-                                        <td class="text-end fw-bold text-dark" th:text="${#numbers.formatDecimal(inv.totalAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
-                                        <td class="text-end fw-bold text-success" th:text="${#numbers.formatDecimal(inv.paidAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
-                                        <td class="text-end fw-bold"
-                                            th:classappend="${inv.remainingDebt != null and inv.remainingDebt.compareTo(T(java.math.BigDecimal).ZERO) > 0 ? 'text-danger' : 'text-secondary'}"
-                                            th:text="${#numbers.formatDecimal(inv.remainingDebt, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
-                                        <td class="text-center">
-                                            <span th:if="${inv.paymentStatus != null and inv.paymentStatus.name() == 'PAID'}" class="rc-status-pill st-active">Đã thanh toán</span>
-                                            <span th:if="${inv.paymentStatus != null and inv.paymentStatus.name() == 'PARTIAL'}" class="rc-status-pill st-pending">Trả 1 phần</span>
-                                            <span th:if="${inv.paymentStatus != null and inv.paymentStatus.name() == 'UNPAID'}" class="rc-status-pill st-emergency">Chưa thanh toán</span>
-                                            <span th:if="${inv.paymentStatus != null and inv.paymentStatus.name() == 'CANCELLED'}" class="rc-status-pill st-muted">Đã hủy</span>
-                                        </td>
-                                        <td class="text-end">
-                                            <a th:href="@{/invoices/{id}/print(id=${inv.invoiceId})}" target="_blank" class="rc-action-btn">
-                                                <i class="bi bi-printer text-primary"></i>
-                                                <span>In phiếu</span>
-                                            </a>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                <!-- ===============================================================
+                     TAB 8: VIỆN PHÍ & HÓA ĐƠN
+                     =============================================================== -->
+                <div class="tab-pane fade" id="tab-billing" role="tabpanel">
+                    <div class="dv-grid-card">
+                        <div class="dv-grid-topbar">
+                            <h2 class="dv-grid-topbar-title mb-0">
+                                <i class="bi bi-receipt-cutoff text-primary"></i>
+                                <span>Danh sách hóa đơn &amp; Viện phí</span>
+                            </h2>
                         </div>
+                        <div id="portalInvoicesContainer" class="p-3"></div>
                     </div>
                 </div>
             </div>
         </main>
     </div>
 </div>
+
+<!-- MODAL 1: KHAI BÁO / CẬP NHẬT TIỀN SỬ Y KHOA (AJAX PATCH) -->
+<div class="modal fade" id="portalHealthModal" tabindex="-1" aria-labelledby="portalHealthModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold" id="portalHealthModalLabel">
+                    <i class="bi bi-heart-pulse-fill text-danger me-2"></i>Khai báo tiền sử y khoa &amp; Dị ứng
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <form id="portalHealthForm">
+                <div class="modal-body">
+                    <div id="portalHealthError" class="alert alert-danger py-2 px-3 small d-none"></div>
+                    <div class="mb-3">
+                        <label for="inpAllergyDetails" class="form-label small fw-bold">Tiền sử dị ứng thuốc / vật liệu</label>
+                        <textarea id="inpAllergyDetails" class="form-control" rows="2"
+                                  placeholder="Ví dụ: Dị ứng Penicillin, thuốc tê Lidocaine, hải sản... (để trống nếu không có)"
+                                  th:text="${overview.profile.allergyDetails}"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label for="inpUnderlyingDetails" class="form-label small fw-bold">Bệnh lý nền &amp; Lưu ý đặc biệt</label>
+                        <textarea id="inpUnderlyingDetails" class="form-control" rows="2"
+                                  placeholder="Ví dụ: Tiểu đường, rối loạn đông máu, đang mang thai..."
+                                  th:text="${overview.profile.underlyingDiseaseDetails}"></textarea>
+                    </div>
+                    <div class="mb-0">
+                        <label for="inpCardioDetails" class="form-label small fw-bold">Tim mạch &amp; Huyết áp</label>
+                        <textarea id="inpCardioDetails" class="form-control" rows="2"
+                                  placeholder="Ví dụ: Tăng huyết áp, đang dùng thuốc chống đông..."
+                                  th:text="${overview.profile.cardiovascularDetails}"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                    <button type="submit" id="btnSaveHealthNotes" class="btn btn-primary fw-semibold px-4">
+                        <i class="bi bi-check2-circle me-1"></i>Lưu thông tin y tế
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 2: TẢI BẢN CHỤP CCCD / BHYT (AJAX POST) -->
+<div class="modal fade" id="portalUploadDocModal" tabindex="-1" aria-labelledby="portalUploadDocModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold" id="portalUploadDocModalLabel">
+                    <i class="bi bi-cloud-arrow-up-fill text-primary me-2"></i>Tải bản chụp giấy tờ tùy thân
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <form id="portalUploadDocForm">
+                <div class="modal-body">
+                    <div id="portalUploadDocError" class="alert alert-danger py-2 px-3 small d-none"></div>
+                    <div class="mb-3">
+                        <label for="docTypeSelect" class="form-label small fw-bold">Loại giấy tờ</label>
+                        <select id="docTypeSelect" class="form-select">
+                            <option value="ID_CARD">Căn cước công dân (CCCD / CMND)</option>
+                            <option value="INSURANCE_CARD">Thẻ Bảo hiểm y tế (BHYT)</option>
+                        </select>
+                    </div>
+                    <div class="mb-0">
+                        <label for="docFileInput" class="form-label small fw-bold">Chọn tệp ảnh hoặc PDF (tối đa 5 MB)</label>
+                        <input type="file" id="docFileInput" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.webp,image/*,application/pdf">
+                    </div>
+                </div>
+                <div class="modal-footer border-top">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                    <button type="submit" id="btnUploadDocSubmit" class="btn btn-primary fw-semibold px-4">
+                        <i class="bi bi-upload me-1"></i>Tải lên hồ sơ
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 3: XEM CHI TIẾT & IN BIÊN LAI HÓA ĐƠN -->
+<div class="modal fade" id="portalInvoiceModal" tabindex="-1" aria-labelledby="portalInvoiceModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title fw-bold" id="portalInvoiceModalLabel">
+                    <i class="bi bi-receipt-cutoff text-primary me-2"></i>Chi tiết biên lai / Hóa đơn
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body" id="portalInvoiceModalBody"></div>
+            <div class="modal-footer border-top">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Đóng</button>
+                <button type="button" class="btn btn-primary fw-semibold" onclick="printPortalInvoice()">
+                    <i class="bi bi-printer me-1"></i>In biên lai
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 4: PHÓNG TO ẢNH LÂM SÀNG / PHIM X-QUANG -->
+<div class="modal fade" id="portalPhotoLightbox" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-bottom">
+                <h6 class="modal-title fw-bold" id="lightboxTitle">Hình ảnh lâm sàng</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body text-center bg-light p-3">
+                <img id="lightboxImg" src="" alt="" class="img-fluid rounded-3" style="max-height: 70vh;">
+                <p id="lightboxMeta" class="small text-muted mt-2 mb-0"></p>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script>
+<script th:inline="javascript">
+    window.__PORTAL_PROFILE_ID__ = /*[[${overview.profile.id}]]*/ null;
+</script>
+<script th:inline="none">
     (function () {
-        let currentPortalStage = 'ALL';
-        window.portalSetPhotoStage = function (stageVal) {
-            currentPortalStage = stageVal || 'ALL';
-            document.querySelectorAll('#portalPhotoStageGroup button').forEach(b => {
-                const active = (b.getAttribute('data-stage') || '') === currentPortalStage;
-                b.classList.toggle('active', active);
-            });
-            window.portalFilterPhotos();
+        const profileId = window.__PORTAL_PROFILE_ID__;
+        let state = {
+            profile: { id: profileId },
+            finance: {},
+            visits: [],
+            teeth: [],
+            plans: [],
+            prescriptions: [],
+            appointments: [],
+            documents: [],
+            photos: [],
+            invoices: []
         };
-        window.portalFilterPhotos = function () {
-            const catEl = document.getElementById('portalPhotoCatFilter');
-            const catVal = catEl ? catEl.value : 'ALL';
-            const cards = document.querySelectorAll('#portalPhotoGrid .portal-photo-card');
-            let visible = 0;
-            cards.forEach(c => {
-                const st = (c.getAttribute('data-stage') || 'BEFORE').toUpperCase();
-                const ct = (c.getAttribute('data-category') || 'INTRAORAL').toUpperCase();
-                let okStage = true;
-                if (currentPortalStage === 'XRAY') {
-                    okStage = (ct === 'OTHER' || ct === 'XRAY');
-                } else if (currentPortalStage !== 'ALL') {
-                    okStage = (st === currentPortalStage);
+        let selectedTooth = null;
+        let photoStageFilter = 'ALL';
+        let photoCatFilter = 'ALL';
+
+        function esc(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function money(val) {
+            const num = Number(val || 0);
+            return Math.round(num).toLocaleString('vi-VN') + ' đ';
+        }
+
+        function fmtDate(iso) {
+            if (!iso) return '—';
+            const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+            return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso);
+        }
+
+        function fmtDateTime(iso) {
+            if (!iso) return '—';
+            const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+            if (m) return `${m[3]}/${m[2]}/${m[1]} · ${m[4]}:${m[5]}`;
+            return fmtDate(iso);
+        }
+
+        function csrfHeaders() {
+            const tokenMeta = document.querySelector('meta[name="_csrf"]');
+            const headerMeta = document.querySelector('meta[name="_csrf_header"]');
+            const headers = {};
+            if (tokenMeta && headerMeta && tokenMeta.content && headerMeta.content) {
+                headers[headerMeta.content] = tokenMeta.content;
+            }
+            return headers;
+        }
+
+        function showToast(msg, isError) {
+            const box = document.getElementById('portalToastBox');
+            const icon = document.getElementById('portalToastIcon');
+            const text = document.getElementById('portalToastMsg');
+            if (!box || !text) return;
+            box.classList.remove('d-none', 'alert-success', 'alert-danger', 'bg-success-subtle', 'text-success-emphasis', 'bg-danger-subtle', 'text-danger-emphasis');
+            box.classList.add('d-flex', 'show');
+            if (isError) {
+                box.classList.add('alert-danger', 'bg-danger-subtle', 'text-danger-emphasis');
+                if (icon) icon.className = 'bi bi-exclamation-octagon-fill fs-5';
+            } else {
+                box.classList.add('alert-success', 'bg-success-subtle', 'text-success-emphasis');
+                if (icon) icon.className = 'bi bi-check-circle-fill fs-5';
+            }
+            text.textContent = msg;
+            setTimeout(() => box.classList.add('d-none'), 5000);
+        }
+
+        window.switchPortalTab = function (targetId) {
+            const id = (targetId || 'info').replace(/^#/, '');
+            const btn = document.querySelector(`#portalDetailTabs button[data-bs-target="#${id}"]`);
+            if (btn && window.bootstrap && bootstrap.Tab) {
+                bootstrap.Tab.getOrCreateInstance(btn).show();
+            }
+        };
+
+        document.querySelectorAll('#portalDetailTabs button[data-bs-toggle="tab"]').forEach(btn => {
+            btn.addEventListener('shown.bs.tab', e => {
+                const target = e.target.getAttribute('data-bs-target');
+                if (target) history.replaceState(null, '', target);
+            });
+        });
+
+        function applyHashTabOnLoad() {
+            const hash = (window.location.hash || '').replace(/^#/, '');
+            if (hash) window.switchPortalTab(hash);
+        }
+
+        function setCountBadge(id, count) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.textContent = String(count || 0);
+            el.classList.toggle('d-none', !count || count <= 0);
+        }
+
+        function renderHeaderAndHealth() {
+            const p = state.profile || {};
+            const f = state.finance || {};
+
+            const incEl = document.getElementById('hdrTotalIncurred');
+            const paidEl = document.getElementById('hdrTotalPaid');
+            const debtEl = document.getElementById('hdrTotalDebt');
+            if (incEl) incEl.textContent = money(f.totalIncurred);
+            if (paidEl) paidEl.textContent = money(f.totalPaid);
+            if (debtEl) {
+                debtEl.textContent = money(f.totalDebt);
+                debtEl.className = 'pt-finance-num ' + (Number(f.totalDebt || 0) > 0 ? 'text-danger' : 'text-secondary');
+            }
+
+            const banner = document.getElementById('headerHealthAlert');
+            const summary = document.getElementById('headerHealthSummaryText');
+            if (banner && summary) {
+                const hasAllergy = !!(p.allergyDetails && p.allergyDetails.trim());
+                const hasUnd = !!(p.underlyingDiseaseDetails && p.underlyingDiseaseDetails.trim());
+                const hasCardio = !!(p.cardiovascularDetails && p.cardiovascularDetails.trim());
+                banner.className = 'pt-alert-banner' + (hasAllergy ? ' has-critical' : ((hasUnd || hasCardio) ? ' has-warning' : ''));
+                const icon = banner.querySelector('i');
+                if (icon) {
+                    icon.className = (hasAllergy || hasUnd || hasCardio)
+                        ? 'bi bi-shield-exclamation-fill text-danger'
+                        : 'bi bi-shield-check text-success';
                 }
-                const okCat = (catVal === 'ALL') || (ct === catVal);
-                const show = okStage && okCat;
-                c.style.display = show ? '' : 'none';
-                if (show) visible++;
+                if (!hasAllergy && !hasUnd && !hasCardio) {
+                    summary.textContent = 'Không ghi nhận dị ứng / bệnh lý nền';
+                } else {
+                    const parts = [];
+                    if (hasAllergy) parts.push(`<span class="badge bg-danger-subtle text-danger border border-danger-subtle fw-semibold">Dị ứng: ${esc(p.allergyDetails)}</span>`);
+                    if (hasUnd) parts.push(`<span class="badge bg-warning-subtle text-dark border border-warning-subtle fw-semibold">Bệnh nền: ${esc(p.underlyingDiseaseDetails)}</span>`);
+                    if (hasCardio) parts.push(`<span class="badge bg-warning-subtle text-dark border border-warning-subtle fw-semibold">Tim mạch: ${esc(p.cardiovascularDetails)}</span>`);
+                    summary.innerHTML = parts.join(' ');
+                }
+            }
+
+            const cAllergy = document.getElementById('cardAllergyVal');
+            const cUnd = document.getElementById('cardUnderlyingVal');
+            const cCardio = document.getElementById('cardCardioVal');
+            const cStatus = document.getElementById('cardMedHistoryStatus');
+            if (cAllergy) {
+                cAllergy.textContent = (p.allergyDetails && p.allergyDetails.trim()) ? p.allergyDetails : 'Không ghi nhận dị ứng';
+                cAllergy.className = 'pt-info-val ' + ((p.allergyDetails && p.allergyDetails.trim()) ? 'text-danger' : 'text-secondary');
+            }
+            if (cUnd) {
+                cUnd.textContent = (p.underlyingDiseaseDetails && p.underlyingDiseaseDetails.trim()) ? p.underlyingDiseaseDetails : 'Không ghi nhận bệnh lý nền';
+                cUnd.className = 'pt-info-val ' + ((p.underlyingDiseaseDetails && p.underlyingDiseaseDetails.trim()) ? 'text-warning-emphasis' : 'text-secondary');
+            }
+            if (cCardio) {
+                cCardio.textContent = (p.cardiovascularDetails && p.cardiovascularDetails.trim()) ? p.cardiovascularDetails : 'Không ghi nhận lưu ý tim mạch';
+                cCardio.className = 'pt-info-val ' + ((p.cardiovascularDetails && p.cardiovascularDetails.trim()) ? 'text-warning-emphasis' : 'text-secondary');
+            }
+            if (cStatus) {
+                cStatus.innerHTML = p.medicalHistoryCompleted
+                    ? '<span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">Đã hoàn tất khai báo y tế</span>'
+                    : '<span class="badge bg-warning-subtle text-dark border border-warning-subtle px-2 py-1">Khuyến nghị bổ sung thông tin</span>';
+            }
+
+            setCountBadge('cnt-visits', (state.visits || []).length);
+            setCountBadge('cnt-teeth', (state.teeth || []).length);
+            setCountBadge('cnt-plans', (state.plans || []).length);
+            setCountBadge('cnt-prescriptions', (state.prescriptions || []).length);
+            setCountBadge('cnt-appointments', (state.appointments || []).length);
+            setCountBadge('cnt-photos', (state.photos || []).length);
+            setCountBadge('cnt-invoices', (state.invoices || []).length);
+        }
+
+        function renderDocuments() {
+            const docs = state.documents || [];
+            const cnt = document.getElementById('portalDocumentsCount');
+            const body = document.getElementById('portalDocumentsBody');
+            if (cnt) cnt.textContent = `${docs.length} tệp`;
+            if (!body) return;
+            if (!docs.length) {
+                body.innerHTML = '<div class="pt-micro-empty"><span>Chưa tải lên bản chụp CCCD hoặc thẻ BHYT nào.</span></div>';
+                return;
+            }
+            body.innerHTML = `<div class="table-responsive"><table class="table table-sm align-middle mb-0" style="font-size: 13px;">
+                <thead class="table-light"><tr><th>Loại</th><th>Tên tệp</th><th>Ngày tải</th><th class="text-end">Xem</th></tr></thead>
+                <tbody>${docs.map(d => `<tr>
+                    <td><span class="badge ${d.type === 'ID_CARD' ? 'bg-primary-subtle text-primary' : 'bg-success-subtle text-success'}">${esc(d.typeLabel)}</span></td>
+                    <td class="fw-semibold text-truncate" style="max-width: 170px;" title="${esc(d.name)}">${esc(d.name)}</td>
+                    <td class="text-muted">${fmtDate(d.uploadedAt)}</td>
+                    <td class="text-end"><a href="${esc(d.downloadUrl)}" target="_blank" class="btn btn-sm btn-light border py-0 px-2"><i class="bi bi-eye text-primary"></i> Mở</a></td>
+                </tr>`).join('')}</tbody>
+            </table></div>`;
+        }
+
+        function renderVisits() {
+            const container = document.getElementById('portalVisitsContainer');
+            if (!container) return;
+            const list = state.visits || [];
+            if (!list.length) {
+                container.innerHTML = `<div class="pt-micro-empty">
+                    <span><i class="bi bi-calendar2-x me-2 text-secondary"></i>Hồ sơ này chưa có lượt khám lâm sàng nào được ghi nhận.</span>
+                    <a href="/portal/appointments/new?profileId=${profileId}" class="df-btn-tonal-primary"><i class="bi bi-calendar-plus"></i> Đặt lịch khám ngay</a>
+                </div>`;
+                return;
+            }
+            const qEl = document.getElementById('visitFilterInput');
+            const q = qEl ? qEl.value.trim().toLowerCase() : '';
+            const filtered = list.filter(v => {
+                if (!q) return true;
+                const hay = [v.code, v.branchName, v.doctorName, v.initialSymptoms, v.summaryAssessment,
+                    ...(v.diagnoses || []).map(d => d.diagnosisText + ' ' + (d.icd10Code || '')),
+                    ...(v.services || []).map(s => s.serviceName + ' ' + (s.stepName || ''))
+                ].join(' ').toLowerCase();
+                return hay.includes(q);
             });
-            const empty = document.getElementById('portalPhotoEmptyFilter');
-            if (empty) empty.classList.toggle('d-none', visible > 0 || cards.length === 0);
+            if (!filtered.length) {
+                container.innerHTML = '<div class="pt-micro-empty"><span>Không tìm thấy lượt khám khớp với từ khóa tìm kiếm.</span></div>';
+                return;
+            }
+            container.innerHTML = filtered.map(v => {
+                const stClass = v.completed ? 'st-done' : (v.inProgress ? 'st-active' : 'st-confirmed');
+                const diagsHtml = (v.diagnoses || []).length
+                    ? `<div class="mb-2 d-flex flex-wrap gap-1 align-items-center">
+                        <span class="small fw-bold text-secondary me-1">Chẩn đoán:</span>
+                        ${v.diagnoses.map(d => `<span class="badge bg-info-subtle text-primary border border-info-subtle fw-semibold">${d.icd10Code ? '[' + esc(d.icd10Code) + '] ' : ''}${esc(d.diagnosisText)}${d.toothNumbers ? ' (R' + esc(d.toothNumbers) + ')' : ''}</span>`).join('')}
+                       </div>`
+                    : '';
+                const svcHtml = (v.services || []).length
+                    ? `<div class="table-responsive mt-2"><table class="table table-sm table-borderless align-middle mb-0" style="font-size: 13px; background: #ffffff; border-radius: 10px;">
+                        <thead class="border-bottom text-muted small"><tr><th>Dịch vụ / Thủ thuật</th><th>Răng</th><th>SL</th><th class="text-end">Thành tiền</th></tr></thead>
+                        <tbody>${v.services.map(s => `<tr class="border-bottom border-light">
+                            <td class="fw-semibold text-dark">${esc(s.serviceName)}${s.stepName ? ` <span class="text-muted fw-normal">— ${esc(s.stepName)}</span>` : ''}</td>
+                            <td class="text-secondary">${esc(s.toothNumbers || '—')}</td>
+                            <td>${esc(s.quantity)}</td>
+                            <td class="text-end fw-semibold text-primary">${money(s.finalPrice)}</td>
+                        </tr>`).join('')}</tbody>
+                       </table></div>`
+                    : '';
+                return `<div class="border rounded-4 p-3 mb-3 bg-light">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="dv-code-pill">${esc(v.code)}</span>
+                            <strong class="text-dark">${fmtDateTime(v.checkInAt)}</strong>
+                            <span class="rc-status-pill ${stClass}">${esc(v.statusLabel)}</span>
+                        </div>
+                        <a href="/portal/records/${profileId}/visits/${v.id}" class="df-btn-tonal-primary">
+                            <i class="bi bi-file-earmark-medical"></i> Chi tiết ca khám
+                        </a>
+                    </div>
+                    <div class="d-flex flex-wrap gap-3 small text-secondary mb-2">
+                        <span><i class="bi bi-hospital text-primary me-1"></i><strong>${esc(v.branchName || '—')}</strong></span>
+                        <span><i class="bi bi-person-badge text-primary me-1"></i>${esc(v.doctorName || 'Bác sĩ chuyên khoa')}</span>
+                        ${v.initialSymptoms ? `<span><i class="bi bi-chat-left-text me-1"></i>${esc(v.initialSymptoms)}</span>` : ''}
+                    </div>
+                    ${v.summaryAssessment ? `<div class="small bg-white border rounded-3 px-3 py-2 mb-2 text-dark"><strong>Kết luận khám:</strong> ${esc(v.summaryAssessment)}</div>` : ''}
+                    ${diagsHtml}
+                    ${svcHtml}
+                </div>`;
+            }).join('');
+        }
+
+        function renderOdontogram() {
+            const container = document.getElementById('portalOdontogramContainer');
+            const legend = document.getElementById('portalOdontogramLegend');
+            if (!container) return;
+            const teeth = state.teeth || [];
+            if (legend) legend.classList.toggle('d-none', !teeth.length);
+            if (!teeth.length) {
+                container.innerHTML = '<div class="pt-micro-empty"><span>Chưa ghi nhận chẩn đoán hoặc thủ thuật gắn với vị trí răng cụ thể trên hồ sơ này.</span></div>';
+                return;
+            }
+            const byNum = {};
+            teeth.forEach(t => { byNum[t.toothNumber] = t; });
+            if (!selectedTooth || !byNum[selectedTooth]) {
+                selectedTooth = teeth[0].toothNumber;
+            }
+
+            const upper = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
+            const lower = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
+
+            const renderRow = nums => nums.map(n => {
+                const info = byNum[n];
+                const stCls = info ? 'state-' + info.state : '';
+                const selCls = selectedTooth === n ? 'is-selected' : '';
+                return `<button type="button" class="pt-tooth-btn ${stCls} ${selCls}" onclick="window.selectPortalTooth('${n}')">${n}</button>`;
+            }).join('');
+
+            const detail = byNum[selectedTooth];
+            const detailHtml = detail ? `
+                <div class="border rounded-4 p-3 bg-white mt-3">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2 pb-2 border-bottom">
+                        <strong class="text-dark"><i class="bi bi-tooth text-primary me-1"></i>Chi tiết răng số ${esc(detail.toothNumber)}</strong>
+                        <span class="badge ${detail.state === 'TREATED' ? 'bg-success-subtle text-success' : (detail.state === 'PLANNED' ? 'bg-primary-subtle text-primary' : 'bg-warning-subtle text-dark')}">
+                            ${detail.state === 'TREATED' ? 'Đã điều trị' : (detail.state === 'PLANNED' ? 'Đang trong phác đồ' : 'Có chẩn đoán')}
+                        </span>
+                    </div>
+                    <div class="row g-3 small">
+                        <div class="col-md-4">
+                            <div class="fw-bold text-secondary mb-1">Chẩn đoán ghi nhận</div>
+                            ${(detail.diagnoses || []).length ? `<ul class="ps-3 mb-0">${detail.diagnoses.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<span class="text-muted">Chưa có</span>'}
+                        </div>
+                        <div class="col-md-4">
+                            <div class="fw-bold text-secondary mb-1">Thủ thuật đã thực hiện</div>
+                            ${(detail.procedures || []).length ? `<ul class="ps-3 mb-0">${detail.procedures.map(x => `<li class="text-success fw-medium">${esc(x)}</li>`).join('')}</ul>` : '<span class="text-muted">Chưa thực hiện</span>'}
+                        </div>
+                        <div class="col-md-4">
+                            <div class="fw-bold text-secondary mb-1">Dự kiến trong phác đồ</div>
+                            ${(detail.plannedSteps || []).length ? `<ul class="ps-3 mb-0">${detail.plannedSteps.map(x => `<li class="text-primary fw-medium">${esc(x)}</li>`).join('')}</ul>` : '<span class="text-muted">Không có bước chờ</span>'}
+                        </div>
+                    </div>
+                </div>` : '';
+
+            container.innerHTML = `<div class="pt-fdi-arch">
+                <div class="small fw-bold text-muted mb-2">HÀM TRÊN (18–11 | 21–28)</div>
+                <div class="pt-fdi-row mb-3">${renderRow(upper)}</div>
+                <div class="small fw-bold text-muted mb-2">HÀM DƯỚI (48–41 | 31–38)</div>
+                <div class="pt-fdi-row">${renderRow(lower)}</div>
+                ${detailHtml}
+            </div>`;
+        }
+
+        window.selectPortalTooth = function (toothNumber) {
+            selectedTooth = toothNumber;
+            renderOdontogram();
         };
+
+        function renderPlans() {
+            const container = document.getElementById('portalPlansContainer');
+            if (!container) return;
+            const list = state.plans || [];
+            if (!list.length) {
+                container.innerHTML = '<div class="pt-micro-empty"><span>Hiện chưa có phác đồ điều trị dài hạn nào được khởi tạo cho hồ sơ này.</span></div>';
+                return;
+            }
+            container.innerHTML = list.map((plan, idx) => {
+                const bodyId = 'planTreeBody_' + plan.planId;
+                const stagesHtml = (plan.stages || []).map(st => {
+                    const stepsHtml = (st.items || []).length
+                        ? `<div class="table-responsive mt-2"><table class="table table-sm align-middle mb-0" style="font-size: 13px;">
+                            <thead class="table-light"><tr><th>Dịch vụ / Bước</th><th>Răng</th><th>SL</th><th class="text-end">Dự toán</th><th class="text-center">Trạng thái</th></tr></thead>
+                            <tbody>${st.items.map(it => `<tr>
+                                <td class="fw-semibold text-dark">${esc(it.serviceName)}${it.stepName ? `<div class="small text-muted fw-normal">${esc(it.stepName)}</div>` : ''}</td>
+                                <td>${esc(it.toothNumbers || 'Toàn hàm')}</td>
+                                <td>${esc(it.quantity)}</td>
+                                <td class="text-end fw-semibold">${money(it.estimatedPrice)}</td>
+                                <td class="text-center"><span class="badge ${it.status === 'COMPLETED' ? 'bg-success-subtle text-success' : (it.status === 'IN_PROGRESS' ? 'bg-primary-subtle text-primary' : 'bg-light text-secondary border')}">${esc(it.statusLabel)}</span></td>
+                            </tr>`).join('')}</tbody>
+                           </table></div>`
+                        : '<div class="small text-muted mt-1">Chưa có bước thủ thuật cụ thể trong giai đoạn này.</div>';
+                    return `<div class="pt-stage-box">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div>
+                                <span class="badge bg-primary-subtle text-primary me-2">Giai đoạn ${esc(st.stageOrder)}</span>
+                                <strong class="text-dark">${esc(st.stageName)}</strong>
+                            </div>
+                            <span class="small fw-semibold text-secondary">${esc(st.statusLabel)}</span>
+                        </div>
+                        ${st.description ? `<p class="small text-muted mt-1 mb-0">${esc(st.description)}</p>` : ''}
+                        ${stepsHtml}
+                    </div>`;
+                }).join('');
+
+                return `<div class="pt-plan-tree-card">
+                    <button type="button" class="pt-plan-tree-head" onclick="document.getElementById('${bodyId}').classList.toggle('d-none');this.querySelector('.js-chev').classList.toggle('bi-chevron-up');this.querySelector('.js-chev').classList.toggle('bi-chevron-down');">
+                        <div class="d-flex flex-column gap-1" style="min-width: 260px;">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="dv-code-pill">${esc(plan.planCode)}</span>
+                                <strong class="text-dark" style="font-size: 15px;">${esc(plan.planName)}</strong>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">${esc(plan.statusLabel)}</span>
+                            </div>
+                            <div class="small text-muted">
+                                ${plan.doctorName ? `<i class="bi bi-person-badge me-1 text-primary"></i>${esc(plan.doctorName)}` : ''}
+                                ${plan.branchName ? ` · <i class="bi bi-hospital me-1 text-primary"></i>${esc(plan.branchName)}` : ''}
+                            </div>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-3 ms-auto">
+                            <div style="min-width: 140px;">
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <span class="text-muted">Tiến độ</span>
+                                    <strong class="text-primary">${plan.completedItems}/${plan.totalItems} (${plan.progressPercent}%)</strong>
+                                </div>
+                                <div class="progress" style="height: 6px;">
+                                    <div class="progress-bar bg-primary" style="width: ${plan.progressPercent}%"></div>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <div class="small text-muted">Dự toán</div>
+                                <strong class="text-dark">${money(plan.estimatedCost)}</strong>
+                            </div>
+                            <i class="bi ${idx === 0 ? 'bi-chevron-up' : 'bi-chevron-down'} js-chev text-secondary"></i>
+                        </div>
+                    </button>
+                    <div id="${bodyId}" class="pt-plan-tree-body ${idx === 0 ? '' : 'd-none'}">
+                        ${stagesHtml || '<div class="small text-muted">Chưa phân chia giai đoạn.</div>'}
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function renderPrescriptions() {
+            const container = document.getElementById('portalPrescriptionsContainer');
+            if (!container) return;
+            const list = state.prescriptions || [];
+            if (!list.length) {
+                container.innerHTML = '<div class="pt-micro-empty"><span>Hồ sơ này chưa có đơn thuốc nào được kê.</span></div>';
+                return;
+            }
+            container.innerHTML = list.map(rx => {
+                const itemsHtml = (rx.items || []).length
+                    ? `<div class="table-responsive mt-2"><table class="table table-sm align-middle mb-0" style="font-size: 13px; background: #ffffff; border-radius: 10px;">
+                        <thead class="table-light"><tr><th>Tên thuốc</th><th>Liều dùng</th><th>SL</th><th>Số ngày</th><th>Cách dùng</th></tr></thead>
+                        <tbody>${rx.items.map(it => `<tr>
+                            <td class="fw-semibold text-dark">${esc(it.drugName)}</td>
+                            <td>${esc(it.dosage)}</td>
+                            <td>${esc(it.quantity)} ${esc(it.unit || '')}</td>
+                            <td>${esc(it.durationDays || '—')} ngày</td>
+                            <td class="text-secondary">${esc(it.usageInstruction)}</td>
+                        </tr>`).join('')}</tbody>
+                       </table></div>`
+                    : '';
+                return `<div class="border rounded-4 p-3 mb-3 bg-light">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="dv-code-pill">${esc(rx.prescriptionCode)}</span>
+                            <strong class="text-dark">${fmtDateTime(rx.createdAt)}</strong>
+                            <span class="badge bg-info-subtle text-primary border border-info-subtle">${esc(rx.statusLabel)}</span>
+                        </div>
+                        ${rx.followupDate ? `<span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1"><i class="bi bi-calendar-check me-1"></i>Tái khám: ${fmtDate(rx.followupDate)}</span>` : ''}
+                    </div>
+                    <div class="small text-secondary mb-2">
+                        <strong>Chẩn đoán:</strong> ${esc(rx.diagnosisText)}
+                        ${rx.doctorName ? ` · <strong>Bác sĩ kê:</strong> ${esc(rx.doctorName)}` : ''}
+                    </div>
+                    ${rx.adviceNotes ? `<div class="small rounded-3 px-3 py-2 mb-2" style="background: #fffbeb; border: 1px solid #fde68a; color: #92400e;"><i class="bi bi-info-circle-fill me-1"></i><strong>Lời dặn bác sĩ:</strong> ${esc(rx.adviceNotes)}</div>` : ''}
+                    ${itemsHtml}
+                </div>`;
+            }).join('');
+        }
+
+        function renderAppointments() {
+            const container = document.getElementById('portalAppointmentsContainer');
+            if (!container) return;
+            const list = state.appointments || [];
+            if (!list.length) {
+                container.innerHTML = `<div class="pt-micro-empty">
+                    <span>Chưa có lịch hẹn khám nào gắn với hồ sơ này.</span>
+                    <a href="/portal/appointments/new?profileId=${profileId}" class="df-btn-tonal-primary"><i class="bi bi-calendar-plus"></i> Đặt lịch khám ngay</a>
+                </div>`;
+                return;
+            }
+            container.innerHTML = `<div class="table-responsive"><table class="rc-compact-table align-middle">
+                <thead><tr><th>MÃ HẸN</th><th>NGÀY &amp; GIỜ</th><th>CƠ SỞ</th><th>BÁC SĨ</th><th>DỊCH VỤ</th><th class="text-center">TRẠNG THÁI</th><th class="text-end">THAO TÁC</th></tr></thead>
+                <tbody>${list.map(a => {
+                    const stCls = a.status === 'COMPLETED' ? 'st-active' : (a.status === 'CANCELLED' || a.status === 'NO_SHOW' ? 'st-emergency' : 'st-confirmed');
+                    return `<tr>
+                        <td><span class="dv-code-pill">${esc(a.appointmentCode)}</span></td>
+                        <td><strong class="text-dark d-block">${fmtDate(a.appointmentDate)}</strong><small class="text-muted">${a.expectedTime ? esc(String(a.expectedTime).slice(0, 5)) + ' · ' : ''}${esc(a.preferredSession)}</small></td>
+                        <td>${esc(a.branchName || '—')}</td>
+                        <td>${esc(a.doctorName || 'Bác sĩ trực ca')}</td>
+                        <td>${esc(a.serviceName || 'Khám & tư vấn')}</td>
+                        <td class="text-center"><span class="rc-status-pill ${stCls}">${esc(a.statusLabel)}</span></td>
+                        <td class="text-end"><a href="/portal/appointments/${a.appointmentId}" class="rc-action-btn"><i class="bi bi-eye text-primary"></i> <span>Chi tiết</span></a></td>
+                    </tr>`;
+                }).join('')}</tbody>
+            </table></div>`;
+        }
+
+        function renderPhotos() {
+            const container = document.getElementById('portalPhotosContainer');
+            if (!container) return;
+            const photos = state.photos || [];
+            if (!photos.length) {
+                container.innerHTML = '<div class="pt-micro-empty"><span>Chưa có ảnh lâm sàng hoặc phim chụp X-quang nào được tải lên hồ sơ này.</span></div>';
+                return;
+            }
+            const filtered = photos.filter(ph => {
+                const st = (ph.stage || 'BEFORE').toUpperCase();
+                const ct = (ph.category || 'INTRAORAL').toUpperCase();
+                let okStage = true;
+                if (photoStageFilter === 'XRAY') okStage = (ct === 'OTHER' || ct === 'XRAY' || st === 'XRAY');
+                else if (photoStageFilter !== 'ALL') okStage = (st === photoStageFilter);
+                const okCat = (photoCatFilter === 'ALL') || (ct === photoCatFilter);
+                return okStage && okCat;
+            });
+
+            const controls = `<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="dv-quick-segment">
+                    ${[{k:'ALL',lbl:'Tất cả'},{k:'BEFORE',lbl:'Trước điều trị'},{k:'DURING',lbl:'Trong quá trình'},{k:'AFTER',lbl:'Sau điều trị'},{k:'XRAY',lbl:'X-Quang / CT'}].map(({k,lbl}) =>
+                        `<button type="button" class="dv-seg-btn ${photoStageFilter === k ? 'active' : ''}" onclick="window.setPortalPhotoStage('${k}')">${lbl}</button>`
+                    ).join('')}
+                </div>
+                <select class="form-select dv-adv-control" style="width: auto; min-width: 210px;" onchange="window.setPortalPhotoCat(this.value)">
+                    ${[{k:'ALL',lbl:'Tất cả góc chụp'},{k:'INTRAORAL',lbl:'Trong miệng'},{k:'EXTRAORAL',lbl:'Ngoài mặt'},{k:'SMILE',lbl:'Nụ cười'},{k:'OCCLUSAL',lbl:'Mặt nhai'},{k:'OTHER',lbl:'Phim X-Quang / CT'}].map(({k,lbl}) =>
+                        `<option value="${k}" ${photoCatFilter === k ? 'selected' : ''}>${lbl}</option>`
+                    ).join('')}
+                </select>
+            </div>`;
+
+            const grid = filtered.length
+                ? `<div class="row g-3">${filtered.map(ph => `<div class="col-sm-6 col-md-4 col-lg-3">
+                    <div class="border rounded-4 p-2 bg-white h-100" style="cursor: pointer;" onclick="window.openPhotoLightbox('${esc(ph.imageUrl)}','${esc(ph.caption || ph.categoryLabel)}','${esc((ph.visitCode ? 'Ca ' + ph.visitCode + ' · ' : '') + fmtDate(ph.capturedAt))}')">
+                        <img src="${esc(ph.imageUrl)}" alt="${esc(ph.caption || 'Ảnh lâm sàng')}" class="img-fluid rounded-3 w-100" style="height: 165px; object-fit: cover;">
+                        <div class="p-2">
+                            <div class="d-flex flex-wrap gap-1 mb-1">
+                                <span class="badge bg-info-subtle text-primary">${esc(ph.stageLabel)}</span>
+                                <span class="badge bg-light text-secondary border">${esc(ph.categoryLabel)}</span>
+                            </div>
+                            <div class="fw-bold text-dark text-truncate" style="font-size: 13px;">${esc(ph.caption || 'Ảnh lâm sàng')}</div>
+                            <div class="small text-muted mt-1">${ph.visitCode ? 'Ca ' + esc(ph.visitCode) + ' · ' : ''}${fmtDate(ph.capturedAt)}</div>
+                        </div>
+                    </div>
+                  </div>`).join('')}</div>`
+                : '<div class="pt-micro-empty"><span>Không có ảnh hoặc phim X-quang khớp với bộ lọc hiện tại.</span></div>';
+
+            container.innerHTML = controls + grid;
+        }
+
+        window.setPortalPhotoStage = function (s) { photoStageFilter = s || 'ALL'; renderPhotos(); };
+        window.setPortalPhotoCat = function (c) { photoCatFilter = c || 'ALL'; renderPhotos(); };
+        window.openPhotoLightbox = function (url, title, meta) {
+            document.getElementById('lightboxImg').src = url;
+            document.getElementById('lightboxTitle').textContent = title || 'Hình ảnh lâm sàng';
+            document.getElementById('lightboxMeta').textContent = meta || '';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('portalPhotoLightbox')).show();
+        };
+
+        function renderInvoices() {
+            const container = document.getElementById('portalInvoicesContainer');
+            if (!container) return;
+            const list = state.invoices || [];
+            if (!list.length) {
+                container.innerHTML = '<div class="pt-micro-empty"><span>Hồ sơ này hiện chưa phát sinh hóa đơn dịch vụ hoặc đơn thuốc nào.</span></div>';
+                return;
+            }
+            container.innerHTML = `<div class="table-responsive"><table class="rc-compact-table align-middle">
+                <thead><tr><th>MÃ HÓA ĐƠN</th><th class="text-center">PHÂN LOẠI</th><th>NGÀY LẬP</th><th>CƠ SỞ KHÁM</th><th class="text-end">TỔNG TIỀN</th><th class="text-end">ĐÃ THANH TOÁN</th><th class="text-end">CÒN LẠI</th><th class="text-center">TRẠNG THÁI</th><th class="text-end">THAO TÁC</th></tr></thead>
+                <tbody>${list.map(inv => {
+                    const stCls = inv.paymentStatus === 'PAID' ? 'st-active' : (inv.paymentStatus === 'PARTIAL' ? 'st-pending' : (inv.paymentStatus === 'CANCELLED' ? 'st-muted' : 'st-emergency'));
+                    return `<tr>
+                        <td><span class="dv-code-pill">${esc(inv.invoiceCode)}</span></td>
+                        <td class="text-center"><span class="badge bg-info-subtle text-primary border border-info-subtle rounded-pill">${esc(inv.invoiceTypeLabel)}</span></td>
+                        <td><strong class="text-dark d-block">${fmtDate(inv.issuedAt)}</strong><small class="text-muted">${esc(inv.visitCode || '')}</small></td>
+                        <td>${esc(inv.branchName || '—')}</td>
+                        <td class="text-end fw-bold text-dark">${money(inv.totalAmount)}</td>
+                        <td class="text-end fw-bold text-success">${money(inv.paidAmount)}</td>
+                        <td class="text-end fw-bold ${Number(inv.remainingDebt || 0) > 0 ? 'text-danger' : 'text-secondary'}">${money(inv.remainingDebt)}</td>
+                        <td class="text-center"><span class="rc-status-pill ${stCls}">${esc(inv.paymentStatusLabel)}</span></td>
+                        <td class="text-end"><button type="button" class="rc-action-btn" onclick="window.openPortalInvoice(${inv.invoiceId})"><i class="bi bi-receipt text-primary"></i> <span>Xem biên lai</span></button></td>
+                    </tr>`;
+                }).join('')}</tbody>
+            </table></div>`;
+        }
+
+        window.openPortalInvoice = function (invoiceId) {
+            const inv = (state.invoices || []).find(i => i.invoiceId === invoiceId);
+            if (!inv) return;
+            const p = state.profile || {};
+            const lines = (inv.items || []).map((it, idx) => `<tr>
+                <td>${idx + 1}</td>
+                <td class="fw-semibold">${esc(it.itemName)}${it.usageInstruction ? `<div class="small text-muted fw-normal">${esc(it.usageInstruction)}</div>` : ''}</td>
+                <td class="text-center">${esc(it.quantity)} ${esc(it.unit || '')}</td>
+                <td class="text-end">${money(it.unitPrice)}</td>
+                <td class="text-end fw-semibold">${money(it.payableAmount)}</td>
+            </tr>`).join('');
+            document.getElementById('portalInvoiceModalBody').innerHTML = `
+                <div class="border rounded-3 p-3 bg-light mb-3 d-flex flex-wrap justify-content-between gap-3">
+                    <div>
+                        <div class="fw-bold text-dark fs-6">NHA KHOA CƯỜNG VIỆT — ${esc(inv.branchName || '')}</div>
+                        <div class="small text-secondary">Khách hàng: <strong>${esc(p.fullName)}</strong> (${esc(p.code)}) · SĐT: ${esc(p.phoneNumber)}</div>
+                    </div>
+                    <div class="text-md-end small">
+                        <div>Mã hóa đơn: <strong class="text-primary">${esc(inv.invoiceCode)}</strong></div>
+                        <div>Ngày lập: <strong>${fmtDateTime(inv.issuedAt)}</strong></div>
+                    </div>
+                </div>
+                <div class="table-responsive mb-3">
+                    <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 13.5px;">
+                        <thead class="table-light"><tr><th style="width:45px;">#</th><th>Nội dung dịch vụ / Thuốc</th><th class="text-center">SL</th><th class="text-end">Đơn giá</th><th class="text-end">Thành tiền</th></tr></thead>
+                        <tbody>${lines || '<tr><td colspan="5" class="text-center text-muted">Không có chi tiết dòng</td></tr>'}</tbody>
+                    </table>
+                </div>
+                <div class="row justify-content-end">
+                    <div class="col-md-6 small">
+                        <div class="d-flex justify-content-between py-1"><span>Tổng tiền hóa đơn:</span><strong>${money(inv.totalAmount)}</strong></div>
+                        <div class="d-flex justify-content-between py-1 text-success"><span>Đã thanh toán:</span><strong>${money(inv.paidAmount)}</strong></div>
+                        <div class="d-flex justify-content-between py-1 border-top mt-1 pt-2 fs-6"><strong>Còn chưa thanh toán:</strong><strong class="text-danger">${money(inv.remainingDebt)}</strong></div>
+                    </div>
+                </div>`;
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('portalInvoiceModal')).show();
+        };
+
+        window.printPortalInvoice = function () {
+            const content = document.getElementById('portalInvoiceModalBody').innerHTML;
+            const win = window.open('', '_blank', 'width=860,height=700');
+            if (!win) { window.print(); return; }
+            win.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><title>Biên lai viện phí</title>
+                <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+                <style>body{padding:28px;font-family:'Roboto',Arial,sans-serif;}</style></head>
+                <body>${content}<script>window.onload=function(){window.print();};<\/script></body></html>`);
+            win.document.close();
+        };
+
+        function renderAll() {
+            renderHeaderAndHealth();
+            renderDocuments();
+            renderVisits();
+            renderOdontogram();
+            renderPlans();
+            renderPrescriptions();
+            renderAppointments();
+            renderPhotos();
+            renderInvoices();
+        }
+
+        async function refreshOverview(silent) {
+            if (!profileId) return;
+            const icon = document.getElementById('syncOverviewIcon');
+            if (icon) icon.classList.add('spinner-border', 'spinner-border-sm');
+            try {
+                const res = await fetch(`/portal/patients/${profileId}/overview?_=${Date.now()}`, {
+                    headers: { 'Accept': 'application/json' },
+                    credentials: 'same-origin'
+                });
+                if (!res.ok) throw new Error('Không thể đồng bộ dữ liệu hồ sơ.');
+                state = await res.json();
+                window.__PORTAL_OVERVIEW__ = state;
+                renderAll();
+                if (!silent) showToast('Đã đồng bộ dữ liệu hồ sơ mới nhất từ hệ thống.', false);
+            } catch (err) {
+                if (!silent) showToast(err.message || 'Lỗi đồng bộ dữ liệu.', true);
+            } finally {
+                if (icon) icon.classList.remove('spinner-border', 'spinner-border-sm');
+            }
+        }
+
+        // Gắn các sự kiện tương tác BE
+        const syncBtn = document.getElementById('btnSyncPortalOverview');
+        if (syncBtn) syncBtn.addEventListener('click', () => refreshOverview(false));
+
+        const visitInput = document.getElementById('visitFilterInput');
+        if (visitInput) visitInput.addEventListener('input', renderVisits);
+
+        // Đổi ảnh đại diện qua POST /portal/patients/{id}/avatar
+        const avatarInput = document.getElementById('portalAvatarInput');
+        if (avatarInput && profileId) {
+            avatarInput.addEventListener('change', async () => {
+                const file = avatarInput.files && avatarInput.files[0];
+                if (!file) return;
+                const fd = new FormData();
+                fd.append('avatar', file);
+                try {
+                    const res = await fetch(`/portal/patients/${profileId}/avatar`, {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: csrfHeaders(),
+                        body: fd
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(data.message || 'Không thể cập nhật ảnh đại diện.');
+                    if (data.avatarUrl) {
+                        const box = document.getElementById('headerAvatarBox');
+                        if (box) box.innerHTML = `<img src="${esc(data.avatarUrl)}?t=${Date.now()}" alt="Avatar">`;
+                    }
+                    showToast('Đã cập nhật ảnh đại diện hồ sơ.', false);
+                } catch (err) {
+                    showToast(err.message || 'Lỗi cập nhật ảnh.', true);
+                } finally {
+                    avatarInput.value = '';
+                }
+            });
+        }
+
+        // Lưu tiền sử y khoa qua PATCH /portal/patients/{id}/health-notes
+        const healthForm = document.getElementById('portalHealthForm');
+        if (healthForm && profileId) {
+            healthForm.addEventListener('submit', async e => {
+                e.preventDefault();
+                const errBox = document.getElementById('portalHealthError');
+                const btn = document.getElementById('btnSaveHealthNotes');
+                if (errBox) errBox.classList.add('d-none');
+                if (btn) btn.disabled = true;
+                try {
+                    const payload = {
+                        allergyDetails: document.getElementById('inpAllergyDetails').value,
+                        underlyingDiseaseDetails: document.getElementById('inpUnderlyingDetails').value,
+                        cardiovascularDetails: document.getElementById('inpCardioDetails').value
+                    };
+                    const res = await fetch(`/portal/patients/${profileId}/health-notes`, {
+                        method: 'PATCH',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', ...csrfHeaders() },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(data.message || 'Không thể lưu thông tin y tế.');
+                    state.profile = data;
+                    renderHeaderAndHealth();
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('portalHealthModal')).hide();
+                    showToast('Đã cập nhật tiền sử y khoa an toàn cho hồ sơ.', false);
+                } catch (err) {
+                    if (errBox) {
+                        errBox.textContent = err.message || 'Có lỗi xảy ra.';
+                        errBox.classList.remove('d-none');
+                    }
+                } finally {
+                    if (btn) btn.disabled = false;
+                }
+            });
+        }
+
+        // Tải lên bản chụp CCCD/BHYT qua POST /portal/patients/{id}/documents
+        const docForm = document.getElementById('portalUploadDocForm');
+        if (docForm && profileId) {
+            docForm.addEventListener('submit', async e => {
+                e.preventDefault();
+                const errBox = document.getElementById('portalUploadDocError');
+                const btn = document.getElementById('btnUploadDocSubmit');
+                const fileEl = document.getElementById('docFileInput');
+                const typeEl = document.getElementById('docTypeSelect');
+                if (errBox) errBox.classList.add('d-none');
+                const file = fileEl && fileEl.files ? fileEl.files[0] : null;
+                if (!file) {
+                    if (errBox) { errBox.textContent = 'Vui lòng chọn tệp ảnh hoặc PDF.'; errBox.classList.remove('d-none'); }
+                    return;
+                }
+                const fd = new FormData();
+                fd.append('type', typeEl ? typeEl.value : 'ID_CARD');
+                fd.append('file', file);
+                if (btn) btn.disabled = true;
+                try {
+                    const res = await fetch(`/portal/patients/${profileId}/documents`, {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: csrfHeaders(),
+                        body: fd
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(data.message || 'Không thể tải tệp lên.');
+                    await refreshOverview(true);
+                    fileEl.value = '';
+                    bootstrap.Modal.getOrCreateInstance(document.getElementById('portalUploadDocModal')).hide();
+                    showToast('Đã tải bản chụp giấy tờ lên hồ sơ thành công.', false);
+                } catch (err) {
+                    if (errBox) {
+                        errBox.textContent = err.message || 'Có lỗi khi tải giấy tờ.';
+                        errBox.classList.remove('d-none');
+                    }
+                } finally {
+                    if (btn) btn.disabled = false;
+                }
+            });
+        }
+
+        applyHashTabOnLoad();
+        refreshOverview(true);
     })();
 </script>
 </body>
