@@ -29,59 +29,6 @@
     </div>
 </div>
 
-<!-- ===================================================================== -->
-<!-- THANH TIỆN ÍCH CÁ NHÂN (CHỈ HIỂN THỊ KHI NGƯỜI DÙNG ĐÃ ĐĂNG NHẬP)      -->
-<!-- ===================================================================== -->
-<section class="cv-user-bar" th:if="${session.loggedInUser != null}" aria-label="Tiện ích tài khoản đã đăng nhập">
-    <div class="cv-container cv-user-bar__inner">
-        <div class="cv-user-bar__greeting">
-            <span class="cv-user-bar__badge">
-                <i class="bi bi-person-check-fill" aria-hidden="true"></i>
-                <span th:text="${isPatientUser ? 'Khách hàng thành viên' : 'Nhân sự phòng khám'}">Đã đăng nhập</span>
-            </span>
-            <span>
-                Xin chào,
-                <strong th:text="${displayName != null and !#strings.isEmpty(displayName)
-                        ? displayName : session.loggedInUser.username}">Khách hàng</strong>!
-                <span id="cvUserBarBranchWrap"
-                      class="text-muted d-none d-md-inline"
-                      th:style="${currentPortalBranch == null} ? 'display: none !important;' : ''">
-                    · Cơ sở đang xem:
-                    <strong id="cvUserBarBranchName" class="text-primary"
-                            th:text="${currentPortalBranch != null ? currentPortalBranch.branchName : 'Cơ sở Cường Việt'}">Cơ sở Cường Việt</strong>
-                    <a href="#lien-he" class="ms-1 small text-decoration-underline">(Đổi cơ sở)</a>
-                </span>
-            </span>
-        </div>
-
-        <!-- Lối tắt nhanh cho Bệnh nhân đã đăng nhập -->
-        <div class="cv-user-bar__actions" th:if="${isPatientUser}">
-            <a th:href="@{/portal/appointments/new}" class="cv-user-bar__pill cv-user-bar__pill--primary">
-                <i class="bi bi-calendar2-plus" aria-hidden="true"></i> Đặt lịch khám trực tuyến
-            </a>
-            <a th:href="@{/portal/appointments}" class="cv-user-bar__pill">
-                <i class="bi bi-calendar2-week" aria-hidden="true"></i> Lịch hẹn của tôi
-            </a>
-            <a th:href="@{/portal/records}" class="cv-user-bar__pill">
-                <i class="bi bi-folder2-open" aria-hidden="true"></i> Hồ sơ bệnh án &amp; Phim chụp
-            </a>
-            <a th:href="@{/profile}" class="cv-user-bar__pill">
-                <i class="bi bi-person-circle" aria-hidden="true"></i> Thông tin cá nhân
-            </a>
-        </div>
-
-        <!-- Lối tắt nhanh cho Nhân sự / Bác sĩ / Admin đã đăng nhập -->
-        <div class="cv-user-bar__actions" th:if="${!isPatientUser}">
-            <a th:href="@{/home}" class="cv-user-bar__pill cv-user-bar__pill--primary">
-                <i class="bi bi-speedometer2" aria-hidden="true"></i> Vào Bàn làm việc nội bộ
-            </a>
-            <a th:href="@{/profile}" class="cv-user-bar__pill">
-                <i class="bi bi-person-vcard" aria-hidden="true"></i> Thông tin cá nhân
-            </a>
-        </div>
-    </div>
-</section>
-
 <main>
     <!-- ================================================================= -->
     <!-- SECTION 1: HERO (TRAO NIỀM TIN, NỞ NỤ CƯỜI)                       -->
