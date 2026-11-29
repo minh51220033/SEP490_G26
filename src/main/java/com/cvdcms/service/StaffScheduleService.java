@@ -298,13 +298,22 @@ public class StaffScheduleService {
             }
         }
 
+        Long currentScheduleId = s.getScheduleId();
+        boolean hasOtherActiveShiftOnDay = staffId != null && scheduleRepository
+                .findByStaffStaffIdAndWorkDateAndStatusNot(staffId, s.getWorkDate(), ScheduleStatus.CANCELLED)
+                .stream()
+                .anyMatch(other -> other.getScheduleId() != null
+                        && !other.getScheduleId().equals(currentScheduleId)
+                        && other.getStatus() == ScheduleStatus.SCHEDULED);
         boolean removedAttendance = false;
-        // Nếu nhân viên đã chấm công (check-in) hôm nay, tự động xóa luôn bản ghi chấm công nhầm cùng ca trực
-        Optional<AttendanceRecord> attendanceOpt = attendanceRepository.findByStaffStaffIdAndWorkDate(
-                s.getStaff().getStaffId(), s.getWorkDate());
-        if (attendanceOpt.isPresent()) {
-            attendanceRepository.delete(attendanceOpt.get());
-            removedAttendance = true;
+        // Chỉ tự động xóa bản ghi chấm công trong ngày khi nhân viên không còn ca trực nào khác trong ngày đó
+        if (!hasOtherActiveShiftOnDay && staffId != null) {
+            Optional<AttendanceRecord> attendanceOpt = attendanceRepository.findByStaffStaffIdAndWorkDate(
+                    staffId, s.getWorkDate());
+            if (attendanceOpt.isPresent()) {
+                attendanceRepository.delete(attendanceOpt.get());
+                removedAttendance = true;
+            }
         }
 
         boolean hasShiftRoomHistory = false;
@@ -353,10 +362,6 @@ public class StaffScheduleService {
                     continue;
                 }
                 try {
-                    com.cvdcms.entity.enums.DoctorShiftAssignmentRole copyRole =
-                            src.getAssignmentRole() == com.cvdcms.entity.enums.DoctorShiftAssignmentRole.REPLACEMENT
-                                    ? com.cvdcms.entity.enums.DoctorShiftAssignmentRole.PRIMARY
-                                    : src.getAssignmentRole();
                     doctorShiftAssignmentService.assignDoctorsToRoomIsolated(
                             branchId,
                             target,
@@ -364,7 +369,7 @@ public class StaffScheduleService {
                             src.getRoom().getRoomId(),
                             src.getChair() != null ? src.getChair().getChairId() : null,
                             List.of(src.getStaff().getStaffId()),
-                            copyRole,
+                            null,
                             src.getNote(),
                             null);
                     copied++;

@@ -3013,6 +3013,42 @@ a.feature-card:hover {
     margin-bottom: 0;
 }
 
+/* Chống nháy layout (FOUC / fade-up / scrollbar shift) ngay từ <head> cho các màn có thanh tab con Quản trị */
+body.staff-page-body .app-content,
+body.account-page-body .app-content {
+    animation: none !important;
+    padding: 16px 24px !important;
+    gap: 12px !important;
+    scrollbar-gutter: stable;
+}
+.hr-page-header,
+.admin-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    margin: 0;
+    padding: 0;
+    min-height: 48px;
+    flex-shrink: 0;
+}
+.hr-page-header-left,
+.admin-page-header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+.hr-page-header-actions,
+.admin-page-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
 /* --- 4 THẺ KPI TỔNG QUAN --- */
 .dv-kpi-card {
     background: #ffffff;

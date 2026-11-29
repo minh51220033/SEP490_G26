@@ -21,30 +21,29 @@
 
 
 
-                <!-- TIÊU ĐỀ TRANG ĐỒNG BỘ CHUẨN GỌN GÀNG -->
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="dv-header-icon" style="width: 38px; height: 38px; font-size: 18px; border-radius: 10px; background: linear-gradient(135deg, #0284c7, #1d4ed8); color: white;">
+                <!-- TIÊU ĐỀ TRANG ĐỒNG BỘ CHUẨN PHÂN HỆ NHÂN SỰ -->
+                <div class="hr-page-header">
+                    <div class="hr-page-header-left">
+                        <div class="dv-header-icon">
                             <i class="bi bi-calendar2-check-fill"></i>
                         </div>
                         <div>
-                            <h1 class="dv-page-title mb-0" style="font-size: 20px;">Bảng chấm công toàn chi nhánh</h1>
-                            <p class="dv-page-subtitle" style="font-size: 12.5px;">
+                            <h1 class="dv-page-title">Bảng chấm công toàn chi nhánh</h1>
+                            <p class="dv-page-subtitle">
                                 Tháng <strong class="text-primary" th:text="${#temporals.format(month.atDay(1), 'MM/yyyy')}">01/2026</strong>
                                 · Đối chiếu tự động với lịch phân ca để tính lương &amp; đối soát nhân sự
                             </p>
                         </div>
                     </div>
-                    <div class="d-flex align-items-center gap-2">
+                    <div class="hr-page-header-actions">
                         <div th:replace="~{fragments/header :: branchSelectInline}"></div>
                         <a th:href="@{/admin/schedules(branchId=${selectedBranchId})}"
-                           class="btn btn-outline-primary fw-semibold px-3 py-1 rounded-3 shadow-xs d-inline-flex align-items-center gap-2"
-                           style="height: 36px; font-size: 13px;">
+                           class="btn btn-outline-primary fw-semibold shadow-xs">
                             <i class="bi bi-calendar-week"></i> Bảng phân ca tuần
                         </a>
                         <button th:if="${!#lists.isEmpty(records)}" type="button"
-                                class="btn btn-primary fw-bold px-3 py-1 rounded-3 shadow-xs d-inline-flex align-items-center gap-2 btn-view-all-att"
-                                style="height: 36px; font-size: 13px; background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
+                                class="btn btn-primary fw-bold shadow-xs btn-view-all-att"
+                                style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
                             <i class="bi bi-clock-history"></i>
                             <span>Nhật ký <span th:text="${selectedBranchId == null ? 'toàn hệ thống' : 'toàn cơ sở'}">toàn cơ sở</span> (<span th:text="${#lists.size(records)}">0</span> lượt)</span>
                         </button>

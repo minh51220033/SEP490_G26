@@ -1,22 +1,14 @@
 /* FT33 - Phân ca làm việc (SCR-33.1, SCR-33.3)
    Chuẩn thiết kế giao diện MISA AMIS Table & Modern Calendar */
 
-/* Mở khóa cuộn dọc tự nhiên cho trang Phân ca (tránh bị staff.css khóa 100vh cắt cụt Ca Chiều/Ca Tối) */
-body.staff-page-body {
-    height: auto !important;
-    min-height: 100vh;
-    overflow-x: hidden;
-    overflow-y: auto !important;
-}
-body.staff-page-body .app-shell,
-body.staff-page-body .app-main {
-    height: auto !important;
-    min-height: 100vh;
-    overflow: visible !important;
-}
+/* Cuộn dọc gọn bên trong .app-content (giữ viewport cố định đồng bộ 5 tab Nhân sự) */
 body.staff-page-body .app-content {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
     height: auto !important;
-    overflow: visible !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding-bottom: 32px !important;
 }
 
 /* ---------- Container & Header Card ---------- */

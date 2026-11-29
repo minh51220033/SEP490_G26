@@ -33,20 +33,20 @@
 
 
 
-            <!-- TIÊU ĐỀ TRANG ĐỒNG BỘ CHUẨN DOCTOR/DAILY-VISITS -->
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="dv-header-icon" style="background: linear-gradient(135deg, #0284c7, #1d4ed8); color: white;">
+            <!-- TIÊU ĐỀ TRANG ĐỒNG BỘ CHUẨN PHÂN HỆ NHÂN SỰ -->
+            <div class="hr-page-header">
+                <div class="hr-page-header-left">
+                    <div class="dv-header-icon">
                         <i class="bi bi-calendar-check-fill"></i>
                     </div>
                     <div>
-                        <h1 class="dv-page-title mb-0">Quản lý &amp; Duyệt yêu cầu nghỉ phép Bác sĩ</h1>
-                        <p class="dv-page-subtitle">Kiểm duyệt đơn xin nghỉ, tự động khóa lịch trực và rà soát lịch hẹn bệnh nhân bị ảnh hưởng</p>
+                        <h1 class="dv-page-title">Quản lý &amp; duyệt nghỉ phép</h1>
+                        <p class="dv-page-subtitle">Kiểm duyệt đơn xin nghỉ, khóa lịch trực và rà soát lịch hẹn bệnh nhân bị ảnh hưởng</p>
                     </div>
                 </div>
-                <div class="d-flex align-items-center gap-2">
+                <div class="hr-page-header-actions">
                     <div th:replace="~{fragments/header :: branchSelectInline}"></div>
-                    <a th:href="@{/admin/leave-requests}" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2">
+                    <a th:href="@{/admin/leave-requests}" class="btn btn-outline-secondary fw-semibold shadow-sm">
                         <i class="bi bi-arrow-clockwise"></i> Làm mới
                     </a>
                 </div>
