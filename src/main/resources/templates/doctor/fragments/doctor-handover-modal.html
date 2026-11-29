@@ -81,14 +81,6 @@
                     <div class="modal-body p-4" style="background: #f8fafc; min-height: 0; overflow-y: auto;">
                         <div id="handoverModalError" class="alert alert-danger py-2 px-3 small d-none mb-3" role="alert"></div>
 
-                        <!-- Lịch sử chuyển giao nếu có -->
-                        <div id="hoHistoryBox" class="d-none mb-3 p-3 rounded-3 bg-white border">
-                            <div class="small fw-bold text-secondary mb-2">
-                                <i class="bi bi-clock-history me-1"></i>Lịch sử bàn giao trong ca này
-                            </div>
-                            <div id="hoHistoryList" class="d-flex flex-column gap-2 small"></div>
-                        </div>
-
                         <!-- 1. CHỌN BÁC SĨ TIẾP NHẬN -->
                         <div class="mb-3 p-3 rounded-3 bg-white border">
                             <div class="d-flex align-items-center justify-content-between gap-2 mb-2 flex-wrap">
@@ -141,6 +133,37 @@
                                 </label>
                             </div>
                         </div>
+
+                        <!-- Lịch sử chuyển giao nếu có (mặc định thu gọn, có phân trang) -->
+                        <div id="hoHistoryBox" class="d-none mt-3 rounded-3 bg-white border overflow-hidden">
+                            <button type="button" id="hoHistoryToggleBtn"
+                                    class="w-100 btn btn-link text-decoration-none d-flex align-items-center justify-content-between px-3 py-2 text-secondary small fw-bold"
+                                    onclick="window.DFHandover.toggleHistory()"
+                                    aria-expanded="false">
+                                <span>
+                                    <i class="bi bi-clock-history me-1"></i>Lịch sử bàn giao trong ca này
+                                    <span id="hoHistoryCountBadge" class="badge bg-light text-secondary border ms-1 fw-semibold">0</span>
+                                </span>
+                                <span class="d-inline-flex align-items-center gap-1 fw-normal text-primary" id="hoHistoryToggleText">
+                                    <span>Mở rộng</span>
+                                    <i class="bi bi-chevron-down" id="hoHistoryChevron"></i>
+                                </span>
+                            </button>
+                            <div id="hoHistoryBody" class="d-none px-3 pb-3 pt-1 border-top">
+                                <div id="hoHistoryList" class="d-flex flex-column gap-2 small mt-2"></div>
+                                <div id="hoHistoryPagination" class="d-none d-flex align-items-center justify-content-between mt-3 pt-2 border-top small">
+                                    <span id="hoHistoryPageInfo" class="text-muted"></span>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <button type="button" id="hoHistoryPrevBtn" class="btn btn-sm btn-outline-secondary py-1 px-2" onclick="window.DFHandover.setHistoryPage(-1)">
+                                            <i class="bi bi-chevron-left"></i> Trước
+                                        </button>
+                                        <button type="button" id="hoHistoryNextBtn" class="btn btn-sm btn-outline-secondary py-1 px-2" onclick="window.DFHandover.setHistoryPage(1)">
+                                            Sau <i class="bi bi-chevron-right"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="modal-footer bg-white py-3 px-4 border-top justify-content-between">
@@ -163,6 +186,10 @@
                 options: null,
                 selectedDoctorId: null,
                 selectedRoomId: null,
+                historyItems: [],
+                historyPage: 1,
+                historyPageSize: 4,
+                historyExpanded: false,
                 submitting: false
             };
 
@@ -324,16 +351,36 @@
                 }).join('');
             }
 
-            function renderHistory(history) {
-                const box = document.getElementById('hoHistoryBox');
-                const listEl = document.getElementById('hoHistoryList');
-                if (!box || !listEl) return;
-                if (!Array.isArray(history) || history.length === 0) {
-                    box.classList.add('d-none');
-                    return;
+            function applyHistoryCollapseUI() {
+                const bodyEl = document.getElementById('hoHistoryBody');
+                const btnEl = document.getElementById('hoHistoryToggleBtn');
+                const textEl = document.getElementById('hoHistoryToggleText');
+                if (bodyEl) bodyEl.classList.toggle('d-none', !state.historyExpanded);
+                if (btnEl) btnEl.setAttribute('aria-expanded', state.historyExpanded ? 'true' : 'false');
+                if (textEl) {
+                    textEl.innerHTML = state.historyExpanded
+                        ? '<span>Thu gọn</span><i class="bi bi-chevron-up"></i>'
+                        : '<span>Mở rộng</span><i class="bi bi-chevron-down"></i>';
                 }
-                box.classList.remove('d-none');
-                listEl.innerHTML = history.map(function (h) {
+            }
+
+            function renderHistoryPage() {
+                const listEl = document.getElementById('hoHistoryList');
+                const pagEl = document.getElementById('hoHistoryPagination');
+                const infoEl = document.getElementById('hoHistoryPageInfo');
+                const prevBtn = document.getElementById('hoHistoryPrevBtn');
+                const nextBtn = document.getElementById('hoHistoryNextBtn');
+                if (!listEl) return;
+
+                const total = state.historyItems.length;
+                const totalPages = Math.max(1, Math.ceil(total / state.historyPageSize));
+                if (state.historyPage < 1) state.historyPage = 1;
+                if (state.historyPage > totalPages) state.historyPage = totalPages;
+
+                const startIdx = (state.historyPage - 1) * state.historyPageSize;
+                const pageItems = state.historyItems.slice(startIdx, startIdx + state.historyPageSize);
+
+                listEl.innerHTML = pageItems.map(function (h) {
                     return '<div class="p-2 rounded bg-light border-start border-3 border-primary">'
                         + '<div class="fw-semibold text-dark">'
                         + esc(h.fromDoctorName) + ' &rarr; ' + esc(h.toDoctorName)
@@ -343,6 +390,35 @@
                         + (h.note ? '<div class="text-secondary mt-1">' + esc(h.note) + '</div>' : '')
                         + '</div>';
                 }).join('');
+
+                if (pagEl) {
+                    if (totalPages > 1) {
+                        pagEl.classList.remove('d-none');
+                        if (infoEl) infoEl.textContent = 'Trang ' + state.historyPage + ' / ' + totalPages + ' (' + total + ' lượt)';
+                        if (prevBtn) prevBtn.disabled = state.historyPage <= 1;
+                        if (nextBtn) nextBtn.disabled = state.historyPage >= totalPages;
+                    } else {
+                        pagEl.classList.add('d-none');
+                    }
+                }
+            }
+
+            function renderHistory(history) {
+                const box = document.getElementById('hoHistoryBox');
+                const badgeEl = document.getElementById('hoHistoryCountBadge');
+                if (!box) return;
+                if (!Array.isArray(history) || history.length === 0) {
+                    state.historyItems = [];
+                    box.classList.add('d-none');
+                    return;
+                }
+                state.historyItems = history;
+                state.historyPage = 1;
+                state.historyExpanded = false;
+                if (badgeEl) badgeEl.textContent = String(history.length);
+                box.classList.remove('d-none');
+                applyHistoryCollapseUI();
+                renderHistoryPage();
             }
 
             function renderIncomingBanner(data) {
@@ -547,6 +623,17 @@
                             state.submitting = false;
                             if (btn) btn.innerHTML = '<i class="bi bi-send-check me-1"></i>Xác nhận chuyển BS';
                         });
+                },
+                toggleHistory: function () {
+                    state.historyExpanded = !state.historyExpanded;
+                    applyHistoryCollapseUI();
+                },
+                setHistoryPage: function (delta) {
+                    const totalPages = Math.max(1, Math.ceil(state.historyItems.length / state.historyPageSize));
+                    const nextPage = state.historyPage + delta;
+                    if (nextPage < 1 || nextPage > totalPages) return;
+                    state.historyPage = nextPage;
+                    renderHistoryPage();
                 }
             };
 

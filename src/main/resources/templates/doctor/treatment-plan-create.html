@@ -1547,18 +1547,19 @@
                 <div class="df-sticky-bottom-bar">
                     <!-- Bên trái: Chi tiết phân bổ dịch vụ -->
                     <div>
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="fw-semibold text-dark small">Tổng chi phí dự kiến:</span>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="fw-semibold text-dark small" id="footerTotalLabel">Tổng chi phí dự kiến:</span>
                             <span class="df-meta-tertiary" id="footerStatsSummary">0 dịch vụ • 0 giai đoạn</span>
+                            <span id="footerEditCostSummary" class="d-none d-inline-flex flex-wrap align-items-center gap-2 small"></span>
                         </div>
                         <div id="footerBreakdownBadges" class="d-flex flex-wrap align-items-center gap-1 mt-1"></div>
                     </div>
 
-                    <!-- Bên phải: Tổng tiền nổi bật + 1 Primary CTA duy nhất -->
+                    <!-- Bên phải: Tổng tiền nổi bật (khi tạo mới) / Ghi chú kế toán + 1 Primary CTA duy nhất -->
                     <div class="d-flex align-items-center gap-3 ms-auto">
                         <div class="text-end me-2">
                             <div class="fw-bold text-primary" style="font-size: 24px; line-height: 1.1;" id="footerGrandTotalDisplay">0 đ</div>
-                            <div class="df-meta-tertiary" style="font-size: 11.5px;">Đồng bộ trực tiếp vào hồ sơ</div>
+                            <div class="df-meta-tertiary" style="font-size: 12px;" id="footerSubNote">Đồng bộ trực tiếp vào hồ sơ</div>
                         </div>
                         <button type="button" id="btnSaveTreatmentPlan" class="btn btn-primary px-4 py-2 fw-bold d-flex align-items-center gap-2"
                                 th:disabled="${isClinicalLocked}"
@@ -2016,6 +2017,9 @@
     let EDIT_PLAN_STATUS = null;
     let EDIT_IS_INSTALLMENT = false;
     let IS_INSTALLMENT_LOCKED = false;
+    let EDIT_ORIGINAL_TOTAL = 0;
+    let EDIT_PAID_AMOUNT = 0;
+    let EDIT_SENT_TO_ACCOUNTING = false;
     let userEditedPlanName = false;
     let planServiceSeq = 1;
     let icdSearchTimer = null;
@@ -3960,6 +3964,7 @@
     // =========================================================================
     function renderFooter() {
         let total = 0;
+        let doneTotal = 0;
         let stagesCount = 0;
         let badges = [];
 
@@ -3968,6 +3973,7 @@
             const basePrice = srv ? Number(srv.price || 0) : 0;
             const srvName = srv ? srv.name : (d.serviceName || 'Dịch vụ');
             let srvStepsTotal = 0;
+            let srvDoneTotal = 0;
             let hasSteps = false;
 
             if (d.stages) {
@@ -3978,7 +3984,11 @@
                         st.steps.forEach(sp => {
                             const p = (sp.price !== undefined && sp.price !== null) ? Number(sp.price) : 0;
                             const q = Number(sp.qty || 1);
-                            srvStepsTotal += (p * q);
+                            const stepSub = (p * q);
+                            srvStepsTotal += stepSub;
+                            if (sp.isLocked) {
+                                srvDoneTotal += stepSub;
+                            }
                         });
                     }
                 });
@@ -3986,6 +3996,7 @@
 
             const effectiveSub = hasSteps ? srvStepsTotal : (basePrice * Number(d.qty || 1));
             total += effectiveSub;
+            doneTotal += srvDoneTotal;
 
             badges.push(`
                 <span class="badge bg-light text-dark border">
@@ -3997,9 +4008,73 @@
         const badgesEl = document.getElementById('footerBreakdownBadges');
         const grandEl = document.getElementById('footerGrandTotalDisplay');
         const statsEl = document.getElementById('footerStatsSummary');
+        const labelEl = document.getElementById('footerTotalLabel');
+        const editSummaryEl = document.getElementById('footerEditCostSummary');
+        const subNoteEl = document.getElementById('footerSubNote');
+
         if (badgesEl) badgesEl.innerHTML = badges.join(' <span class="text-muted fw-bold">+</span> ');
         if (grandEl) grandEl.innerText = formatMoney(total);
         if (statsEl) statsEl.innerText = `${PLAN_SERVICES.length} dịch vụ • ${stagesCount} giai đoạn`;
+
+        if (EDIT_PLAN_ID) {
+            if (labelEl) labelEl.innerText = 'Tổng giá trị phác đồ:';
+            if (grandEl) grandEl.classList.add('d-none');
+            if (subNoteEl) {
+                subNoteEl.innerText = EDIT_SENT_TO_ACCOUNTING
+                    ? 'Đã gửi kế toán · Chỉ thu theo dịch vụ thực tế / phần còn thiếu'
+                    : 'Tổng giá trị toàn phác đồ · Đồng bộ trực tiếp vào hồ sơ';
+            }
+            if (editSummaryEl) {
+                const delta = total - EDIT_ORIGINAL_TOTAL;
+                const pendingTotal = Math.max(0, total - doneTotal);
+                const parts = [];
+
+                if (delta !== 0) {
+                    parts.push(
+                        `<span class="badge bg-light text-secondary border fw-normal px-2 py-1" style="font-size: 13.5px;">Đã lưu trước đó: <strong class="text-dark">${formatMoney(EDIT_ORIGINAL_TOTAL)}</strong></span>`
+                    );
+                    if (delta > 0) {
+                        parts.push(`<span class="text-muted fw-bold" style="font-size: 15px;">+</span>`);
+                        parts.push(
+                            `<span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold px-2 py-1" style="font-size: 13.5px;">Phát sinh mới: <strong>${formatMoney(delta)}</strong></span>`
+                        );
+                    } else {
+                        parts.push(`<span class="text-muted fw-bold" style="font-size: 15px;">−</span>`);
+                        parts.push(
+                            `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-semibold px-2 py-1" style="font-size: 13.5px;">Giảm: <strong>${formatMoney(Math.abs(delta))}</strong></span>`
+                        );
+                    }
+                } else if (doneTotal > 0 && pendingTotal > 0) {
+                    parts.push(
+                        `<span class="badge bg-success-subtle text-success border border-success-subtle fw-normal px-2 py-1" style="font-size: 13.5px;">Đã thực hiện: <strong>${formatMoney(doneTotal)}</strong></span>`
+                    );
+                    parts.push(`<span class="text-muted fw-bold" style="font-size: 15px;">+</span>`);
+                    parts.push(
+                        `<span class="badge bg-light text-secondary border fw-normal px-2 py-1" style="font-size: 13.5px;">Chưa thực hiện: <strong class="text-dark">${formatMoney(pendingTotal)}</strong></span>`
+                    );
+                }
+
+                parts.push(`<span class="text-dark fw-bold" style="font-size: 16px;">=</span>`);
+                parts.push(
+                    `<span class="fw-bold text-primary df-num" style="font-size: 20px; line-height: 1.1;">${formatMoney(total)}</span>`
+                );
+                if (EDIT_PAID_AMOUNT > 0) {
+                    parts.push(
+                        `<span class="badge bg-success-subtle text-success border border-success-subtle fw-normal px-2 py-1 ms-1" style="font-size: 13px;">Đã thu: <strong>${formatMoney(EDIT_PAID_AMOUNT)}</strong></span>`
+                    );
+                }
+                editSummaryEl.innerHTML = parts.join(' ');
+                editSummaryEl.classList.remove('d-none');
+            }
+        } else {
+            if (labelEl) labelEl.innerText = 'Tổng chi phí dự kiến:';
+            if (grandEl) grandEl.classList.remove('d-none');
+            if (subNoteEl) subNoteEl.innerText = 'Đồng bộ trực tiếp vào hồ sơ';
+            if (editSummaryEl) {
+                editSummaryEl.innerHTML = '';
+                editSummaryEl.classList.add('d-none');
+            }
+        }
     }
 
     function renderAll() {
@@ -4019,6 +4094,9 @@
         EDIT_PLAN_STATUS = null;
         EDIT_IS_INSTALLMENT = false;
         IS_INSTALLMENT_LOCKED = false;
+        EDIT_ORIGINAL_TOTAL = 0;
+        EDIT_PAID_AMOUNT = 0;
+        EDIT_SENT_TO_ACCOUNTING = false;
         userEditedPlanName = false;
         PLAN_SERVICES.length = 0;
         CUSTOM_ICDS.length = 0;
@@ -4133,6 +4211,9 @@
                     EDIT_IS_INSTALLMENT = Boolean(plan.isInstallment);
                     IS_INSTALLMENT_LOCKED = Number(plan.totalPaidAmount || 0) > 0
                         || (Number(plan.finalEstimatedCost || 0) > 0 && Number(plan.remainingCost || 0) <= 0);
+                    EDIT_ORIGINAL_TOTAL = Number(plan.finalEstimatedCost ?? plan.totalEstimatedCost ?? 0);
+                    EDIT_PAID_AMOUNT = Number(plan.totalPaidAmount || 0);
+                    EDIT_SENT_TO_ACCOUNTING = Boolean(plan.sentToAccounting);
 
                     const nameInp = document.getElementById('planNameInput');
                     if (nameInp && plan.planName) nameInp.value = plan.planName;
@@ -5104,6 +5185,7 @@
     })();
 </script>
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <div th:if="${visit != null}" th:replace="~{doctor/fragments/doctor-handover-modal :: doctorHandoverModal}"></div>
 </body>
 </html>
