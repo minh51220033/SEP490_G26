@@ -599,26 +599,23 @@
    FT01 - Quản lý tài khoản (Đồng bộ theo Quản lý nhân sự FT41 / Chuẩn MISA AMIS)
    ===================================================================== */
 
-/* Khóa cuộn trình duyệt bên phải & toàn màn hình */
+/* Mở rộng tự nhiên, không khóa 100vh để tránh cắt mất thanh phân trang */
 body.account-page-body {
-    height: 100vh;
-    overflow: hidden !important;
+    min-height: 100vh;
+    overflow-y: auto;
 }
 
 body.account-page-body .app-shell,
 body.account-page-body .app-main {
-    height: 100vh;
-    overflow: hidden;
+    min-height: 100vh;
 }
 
 body.account-page-body .app-content {
     flex: 1;
-    overflow: hidden !important;
     padding: 16px 24px;
     gap: 12px;
     display: flex;
     flex-direction: column;
-    height: calc(100vh - 64px);
 }
 
 .account-page-header {

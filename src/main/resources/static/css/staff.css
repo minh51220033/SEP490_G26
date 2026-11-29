@@ -18,33 +18,23 @@
     --staff-table-header-bg: #f8fafc;
 }
 
-/* ---------- Toàn màn hình & Khóa Scroll trình duyệt bên phải ---------- */
+/* ---------- Mở rộng tự nhiên, không khóa 100vh để tránh cắt mất thanh phân trang ---------- */
 body.staff-page-body {
-    height: 100vh;
-    overflow: hidden !important;
+    min-height: 100vh;
+    overflow-y: auto;
 }
 
-
-
-body.staff-page-body .app-shell {
-    height: 100vh;
-    overflow: hidden;
-}
-
+body.staff-page-body .app-shell,
 body.staff-page-body .app-main {
-    height: 100vh;
-    overflow: hidden;
+    min-height: 100vh;
 }
 
 body.staff-page-body .app-content {
     flex: 1;
-    overflow: hidden !important;
     padding: 16px 24px;
     gap: 12px;
     display: flex;
     flex-direction: column;
-    height: calc(100vh - 64px);
-    /* Trừ đi chiều cao topbar */
 }
 
 /* Bộ điều khiển kéo giãn cột (Column Resizer) */
