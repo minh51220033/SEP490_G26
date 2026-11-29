@@ -1430,6 +1430,7 @@
 
         <form id="bookingForm" class="cv-drawer__form" novalidate>
             <div class="cv-drawer__body">
+                <div id="bkFormFields">
                 <!-- Khối hướng dẫn và link đồng bộ sang trang /portal/appointments/new -->
                 <div class="cv-drawer__info-box">
                     <div class="d-flex align-items-center justify-content-between mb-2">
@@ -1647,9 +1648,64 @@
                             th:text="${effectivePhone}">0987654321</a>
                     </p>
                 </div>
+                </div> <!-- /#bkFormFields -->
+
+                <!-- Khối hiển thị trạng thái Thành công chuyên nghiệp -->
+                <div id="bkSuccessView" class="py-2" style="display: none;">
+                    <div class="text-center mb-3">
+                        <div class="d-inline-flex align-items-center justify-content-center bg-success-subtle text-success rounded-circle mb-2" style="width: 58px; height: 58px;">
+                            <i class="bi bi-check-circle-fill" style="font-size: 2.2rem;"></i>
+                        </div>
+                        <h3 class="fw-bold mb-1 text-dark" style="font-size: 1.25rem;">Đặt lịch khám thành công!</h3>
+                        <p class="text-muted small mb-0" style="line-height: 1.45;">Yêu cầu đặt hẹn đã được chuyển tới hệ thống tiếp đón của phòng khám.</p>
+                    </div>
+
+                    <div class="card border border-light-subtle shadow-sm p-3 mb-3" style="border-radius: 12px; background: #f8fafc; font-size: 0.85rem;">
+                        <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom border-secondary-subtle">
+                            <span class="text-muted">Mã lịch hẹn</span>
+                            <span id="bkSuccessCode" class="fw-bold text-primary font-monospace fs-6">BK-...</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="text-muted">Người khám</span>
+                            <span id="bkSuccessPatient" class="fw-semibold text-dark">-</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="text-muted">Thời gian khám</span>
+                            <span id="bkSuccessTime" class="fw-semibold text-dark">-</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="text-muted">Cơ sở tiếp nhận</span>
+                            <span id="bkSuccessBranch" class="fw-semibold text-dark">-</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="text-muted">Dịch vụ quan tâm</span>
+                            <span id="bkSuccessService" class="fw-semibold text-dark text-end text-truncate" style="max-width: 200px;">-</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center pt-2 border-top border-secondary-subtle">
+                            <span class="text-muted">Trạng thái</span>
+                            <span class="badge bg-warning text-dark"><i class="bi bi-clock-history me-1"></i>Chờ xác nhận</span>
+                        </div>
+                    </div>
+
+                    <div class="alert alert-info border-0 py-2 px-3 mb-3 small d-flex align-items-start gap-2" style="background-color: #e0f2fe; color: #0369a1; border-radius: 8px;">
+                        <i class="bi bi-info-circle-fill fs-6 mt-1"></i>
+                        <div style="font-size: 0.8rem; line-height: 1.4;">
+                            Lịch hẹn đang ở trạng thái <strong>Chờ xác nhận</strong>. Lễ tân/CSKH sẽ gọi xác nhận trước giờ khám, hoặc bạn có thể đến thẳng quầy để được <strong>Tiếp đón ngay</strong>.
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <a id="bkSuccessViewLink" href="/portal/appointments" class="cv-btn cv-btn--primary text-center text-white text-decoration-none py-2" style="font-size: 0.9rem;">
+                            <i class="bi bi-calendar-check me-1"></i> Xem lịch hẹn của tôi
+                        </a>
+                        <button type="button" id="bkSuccessNewBookingBtn" class="btn btn-outline-secondary py-2 fw-semibold" style="border-radius: 8px; font-size: 0.85rem;">
+                            <i class="bi bi-plus-circle me-1"></i> Đặt lịch hẹn khác
+                        </button>
+                    </div>
+                </div>
             </div>
 
-            <div class="cv-drawer__foot">
+            <div id="bkDrawerFoot" class="cv-drawer__foot">
                 <button type="submit" id="bkSubmitBtn" class="cv-btn cv-btn--primary"
                     style="width: 100%; padding: 0.82rem 1.25rem;">
                     <span id="bkSubmitSpinner" class="spinner-border spinner-border-sm me-1" style="display: none;"
@@ -2106,8 +2162,22 @@
             const branchPhoneCall = document.getElementById('bookingBranchPhoneCall');
             const footPhoneCall = document.getElementById('bookingFootPhoneCall');
             const submitBtn = document.getElementById('bkSubmitBtn');
+            const submitSpinner = document.getElementById('bkSubmitSpinner');
+            const submitIcon = document.getElementById('bkSubmitIcon');
+            const submitText = document.getElementById('bkSubmitText');
             const actionNext = document.getElementById('bookingActionNext');
             const nextLink = document.getElementById('bookingNextLink');
+
+            const formFieldsEl = document.getElementById('bkFormFields');
+            const successViewEl = document.getElementById('bkSuccessView');
+            const drawerFootEl = document.getElementById('bkDrawerFoot');
+            const successCodeEl = document.getElementById('bkSuccessCode');
+            const successPatientEl = document.getElementById('bkSuccessPatient');
+            const successTimeEl = document.getElementById('bkSuccessTime');
+            const successBranchEl = document.getElementById('bkSuccessBranch');
+            const successServiceEl = document.getElementById('bkSuccessService');
+            const successViewLink = document.getElementById('bkSuccessViewLink');
+            const successNewBookingBtn = document.getElementById('bkSuccessNewBookingBtn');
 
             let targetDoctorId = null;
             let targetDoctorName = null;
@@ -3232,6 +3302,13 @@
                 if (successBox) successBox.classList.remove('is-visible');
                 if (actionNext) actionNext.style.display = 'none';
 
+                if (successViewEl) successViewEl.style.display = 'none';
+                if (formFieldsEl) formFieldsEl.style.display = 'block';
+                if (drawerFootEl) drawerFootEl.style.display = 'block';
+                if (submitBtn) submitBtn.disabled = false;
+                if (submitText) submitText.textContent = 'Gửi yêu cầu đặt lịch';
+                if (submitIcon) submitIcon.className = 'bi bi-send-check me-1';
+
                 // 1. Lưu bác sĩ đích danh được chọn từ thẻ ngoài
                 targetDoctorId = opts.doctorId ? String(opts.doctorId) : null;
                 targetDoctorName = opts.doctorName || null;
@@ -3344,10 +3421,6 @@
                     closeBooking();
                 }
             });
-
-            const submitSpinner = document.getElementById('bkSubmitSpinner');
-            const submitIcon = document.getElementById('bkSubmitIcon');
-            const submitText = document.getElementById('bkSubmitText');
 
             // Tự động mở drawer nếu URL có query ?openBooking=true
             const urlOpenParams = new URLSearchParams(window.location.search);
@@ -3517,51 +3590,46 @@
                             }
                             showToast(data.message || 'Đã tiếp nhận thông tin của Quý khách.', 'Đã tiếp nhận thông tin!');
                         } else {
-                            // Thành công: cập nhật giao diện trong Drawer cho tài khoản bệnh nhân
+                            // Thành công: chuyển sang màn hình thông báo Đặt lịch thành công chuyên nghiệp
                             const appointmentCode = data.appointmentCode || '';
-                            if (summaryEl) {
-                                summaryEl.replaceChildren();
-                                const strong = document.createElement('strong');
-                                strong.append('Mã đặt lịch: ');
-                                const codeSpan = document.createElement('span');
-                                codeSpan.className = 'text-primary';
-                                codeSpan.textContent = appointmentCode;
-                                strong.appendChild(codeSpan);
-                                summaryEl.appendChild(strong);
-                                summaryEl.appendChild(document.createElement('br'));
-                                summaryEl.append(data.message || '');
-                            }
-                            if (successBox) {
-                                successBox.classList.add('is-visible');
-                                successBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                            }
-                            if (actionNext && nextLink) {
-                                nextLink.href = data.appointmentId ? `/portal/appointments/${data.appointmentId}` : '/portal/appointments';
-                                nextLink.textContent = 'Xem lịch hẹn của tôi';
-                                actionNext.style.display = 'block';
+                            if (successViewEl) {
+                                if (successCodeEl) successCodeEl.textContent = appointmentCode;
+                                const selectedPatientName = (isLoggedInPatient && profileSelect && profileSelect.selectedIndex >= 0)
+                                    ? profileSelect.options[profileSelect.selectedIndex].textContent
+                                    : (name || 'Bệnh nhân');
+                                if (successPatientEl) successPatientEl.textContent = selectedPatientName;
+
+                                const dParts = (dateVal || '').split('-');
+                                const formattedDate = dParts.length === 3 ? `${dParts[2]}/${dParts[1]}/${dParts[0]}` : dateVal;
+                                const sessionText = sessionVal === 'MORNING' ? 'Buổi sáng' : (sessionVal === 'EVENING' ? 'Buổi tối' : 'Buổi chiều');
+                                const timeText = slotVal ? `${sessionText} · Giờ hẹn: ${slotVal} (${formattedDate})` : `${sessionText} (${formattedDate})`;
+                                if (successTimeEl) successTimeEl.textContent = timeText;
+
+                                const branchText = branchSelect && branchSelect.options[branchSelect.selectedIndex]
+                                    ? branchSelect.options[branchSelect.selectedIndex].textContent
+                                    : 'Phòng khám Răng – Hàm – Mặt Cường Việt';
+                                if (successBranchEl) successBranchEl.textContent = branchText;
+
+                                const serviceText = serviceSelect && serviceSelect.selectedIndex >= 0 && serviceSelect.value
+                                    ? serviceSelect.options[serviceSelect.selectedIndex].textContent
+                                    : 'Khám & tư vấn tổng quát';
+                                if (successServiceEl) successServiceEl.textContent = serviceText;
+
+                                if (successViewLink) {
+                                    successViewLink.href = data.appointmentId ? `/portal/appointments/${data.appointmentId}` : '/portal/appointments';
+                                }
+
+                                if (formFieldsEl) formFieldsEl.style.display = 'none';
+                                if (drawerFootEl) drawerFootEl.style.display = 'none';
+                                if (noticeEl) noticeEl.style.display = 'none';
+                                successViewEl.style.display = 'block';
+                                drawer.querySelector('.cv-drawer__body')?.scrollTo({ top: 0, behavior: 'smooth' });
                             }
                             showToast(`Đặt lịch thành công! Mã hẹn: ${appointmentCode}.`);
                         }
 
-                        // Cập nhật lại trạng thái slot/trùng buổi ngay sau khi đặt
-                        checkAvailability();
-
-                        // Reset form fields
+                        // Reset trường ghi chú
                         if (noteInput) noteInput.value = '';
-
-                        // Nút đổi thành "Đã gửi thành công"
-                        if (submitText) submitText.textContent = 'Đã gửi thành công';
-                        if (submitSpinner) submitSpinner.style.display = 'none';
-                        if (submitIcon) {
-                            submitIcon.className = 'bi bi-check2-all me-1';
-                            submitIcon.style.display = 'inline-block';
-                        }
-
-                        setTimeout(() => {
-                            if (submitBtn) submitBtn.disabled = hasSessionConflict;
-                            if (submitText) submitText.textContent = hasSessionConflict ? 'Đã đặt lịch trong buổi này' : 'Gửi yêu cầu đặt lịch khác';
-                            if (submitIcon) submitIcon.className = 'bi bi-send-check me-1';
-                        }, 4000);
 
                     } catch (err) {
                         if (errorEl) {
@@ -3575,6 +3643,22 @@
                         if (submitText) submitText.textContent = 'Thử lại';
                     }
                 });
+
+                if (successNewBookingBtn) {
+                    successNewBookingBtn.addEventListener('click', () => {
+                        if (successViewEl) successViewEl.style.display = 'none';
+                        if (formFieldsEl) formFieldsEl.style.display = 'block';
+                        if (drawerFootEl) drawerFootEl.style.display = 'block';
+                        if (noteInput) noteInput.value = '';
+                        if (submitBtn) submitBtn.disabled = false;
+                        if (submitSpinner) submitSpinner.style.display = 'none';
+                        if (submitIcon) submitIcon.style.display = 'inline-block';
+                        if (submitText) submitText.textContent = 'Gửi yêu cầu đặt lịch';
+                        if (noticeEl) noticeEl.style.display = 'none';
+                        if (errorEl) errorEl.classList.remove('is-visible');
+                        hasSessionConflict = false;
+                    });
+                }
             }
         })();
     </script>

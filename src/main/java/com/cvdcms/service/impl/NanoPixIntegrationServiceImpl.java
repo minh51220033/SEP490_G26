@@ -56,6 +56,9 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
             VisitStatus.IN_TREATMENT
     );
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.service.ClinicQueueCoordinatorService clinicQueueCoordinatorService;
+
     @Override
     @Transactional
     public NanopixXraySyncLog ingestXray(NanopixSyncRequestDTO request, MultipartFile file, Long staffId) throws IOException {
@@ -420,6 +423,10 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
                 if (visit != null && visit.getStatus() == VisitStatus.WAITING_PARACLINICAL) {
                     visit.setStatus(VisitStatus.WAITING_RESULT);
                     visitRepository.save(visit);
+                    if (clinicQueueCoordinatorService != null) {
+                        clinicQueueCoordinatorService.promoteReturningParaclinicalPatient(
+                                visit.getVisitId(), parentOrder.getDoctor());
+                    }
                 }
             }
         }
