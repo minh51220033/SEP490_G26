@@ -636,17 +636,24 @@
   transition: opacity 110ms ease-out;
 }
 
-.df-odon-scope .chart-corner-clear-btn {
+.df-odon-scope .chart-corner-actions {
   position: absolute;
-  top: 10px;
-  right: 12px;
+  top: 6px;
+  right: 4px;
   z-index: 15;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.df-odon-scope .chart-corner-clear-btn {
   border: 1px solid #e2e8f0;
   background: #ffffff;
   color: #64748b;
   font-size: 0.76rem;
   font-weight: 600;
-  padding: 4px 11px;
+  padding: 4px 10px;
   border-radius: 8px;
   outline: none;
   display: inline-flex;
@@ -1145,7 +1152,9 @@
 }
 
 /* Read-only editor adjustments */
-.df-odon-scope.is-readonly #btnCornerClear,
+.df-odon-scope.is-readonly #chartCornerActions,
+.df-odon-scope.is-readonly #btnCornerDeselect,
+.df-odon-scope.is-readonly #btnCornerErase,
 .df-odon-scope.is-readonly #btnResetAll,
 .df-odon-scope.is-readonly #btnUndo,
 .df-odon-scope.is-readonly #btnRedo,
@@ -1168,6 +1177,7 @@
   .df-odon-scope #CandisArea_Large,
   .df-odon-scope #CandisArea_Short,
   .df-odon-scope .rao-inline-bar,
+  .df-odon-scope .chart-corner-actions,
   .df-odon-scope .chart-corner-clear-btn {
     display: none !important;
   }

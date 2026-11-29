@@ -184,9 +184,14 @@
                             <!-- Right Main Area -->
                             <div class="p-1 w-100" style="min-width: 0;">
                                 <div class="position-relative" style="min-height: 416px;">
-                                    <button type="button" id="btnCornerClear" class="chart-corner-clear-btn" title="Khi đang chọn răng: bỏ chọn • Khi chưa chọn răng: bật xóa nhanh (Esc để tắt)">
-                                        <i id="btnCornerClearIcon" class="bi bi-eraser"></i><span id="btnCornerClearText">Xóa nhanh</span>
-                                    </button>
+                                    <div id="chartCornerActions" class="chart-corner-actions">
+                                        <button type="button" id="btnCornerErase" class="chart-corner-clear-btn" title="Bật/tắt chế độ xóa nhanh khi click lên răng (Esc để tắt)">
+                                            <span>Xóa nhanh</span>
+                                        </button>
+                                        <button type="button" id="btnCornerDeselect" class="chart-corner-clear-btn d-none" title="Bỏ chọn các răng đang chọn (Esc)">
+                                            <span id="btnCornerDeselectText">Bỏ chọn</span>
+                                        </button>
+                                    </div>
                                     <div class="overflow-auto position-relative d-xxl-flex justify-content-center" id="Canteeth_TeethArea">
                                         <div id="Canteeth_UpDown" class="position-relative" style="width: 848px;">
                                             <div id="Canteeth_Up" class="w-100 d-flex justify-content-center py-2 z-index-1 overflow-visible position-relative"></div>

@@ -121,6 +121,8 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
     private WorkflowStepExecutionRepository workflowStepExecutionRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private ClinicalWorkflowStepRepository clinicalWorkflowStepRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ClinicalWorkflowTemplateRepository clinicalWorkflowTemplateRepository;
 
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
@@ -2014,6 +2016,15 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         item.setPlan(plan);
 
         com.cvdcms.entity.Service service = resolveServiceForPlanItem(itemReq, allServices);
+        if (itemReq.getWorkflowTemplateId() != null && clinicalWorkflowTemplateRepository != null) {
+            ClinicalWorkflowTemplate wfTemplate = clinicalWorkflowTemplateRepository.findById(itemReq.getWorkflowTemplateId())
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy quy trình chuẩn đã chọn."));
+            if (wfTemplate.getService() == null
+                    || service.getServiceId() == null
+                    || !wfTemplate.getService().getServiceId().equals(service.getServiceId())) {
+                throw new IllegalArgumentException("Quy trình áp dụng phải đúng chuẩn của dịch vụ đã chọn!");
+            }
+        }
         item.setService(service);
         String stepName = (itemReq.getStepName() != null && !itemReq.getStepName().trim().isEmpty())
                 ? itemReq.getStepName().trim()

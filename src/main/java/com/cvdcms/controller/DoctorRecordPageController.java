@@ -76,6 +76,7 @@ public class DoctorRecordPageController {
         return records.isAdmin(session) ? List.of("ADMIN") : List.of("BAC_SI");
     }
 
+    /** Hiển thị danh sách hồ sơ bệnh nhân mà bác sĩ được phép tra cứu theo từ khóa, ngày sinh, trạng thái và chi nhánh. */
     @GetMapping
     public String list(HttpSession session, Model model,
             @RequestParam(required = false) String query,
@@ -118,6 +119,7 @@ public class DoctorRecordPageController {
         return "patient-records/list";
     }
 
+    /** Hiển thị trang chi tiết hồ sơ bệnh nhân (thông tin chung, lịch sử khám, điều trị, ảnh và giấy tờ). */
     @GetMapping("/{patientRef}")
     public String detail(HttpSession session, Model model, @PathVariable String patientRef,
             @RequestParam(required = false) String tab) {
@@ -210,6 +212,7 @@ public class DoctorRecordPageController {
         return "patient-records/detail";
     }
 
+    /** Cập nhật ghi chú dị ứng và bệnh nền của bệnh nhân. */
     @PostMapping("/{patientRef}/health-notes")
     public String updateHealthNotes(HttpSession session, @PathVariable String patientRef,
             @RequestParam(required = false) String allergyDetails,
@@ -226,6 +229,7 @@ public class DoctorRecordPageController {
         return "redirect:/doctor/patient-records/" + routeRef;
     }
 
+    /** Đổi mã hồ sơ bệnh nhân. */
     @PostMapping("/{patientRef}/change-code")
     public String changeCode(HttpSession session, @PathVariable String patientRef,
             @RequestParam String newCode,
@@ -241,6 +245,7 @@ public class DoctorRecordPageController {
         return "redirect:/doctor/patient-records/" + routeRef;
     }
 
+    /** Xử lý yêu cầu gộp hồ sơ bệnh nhân (hiện đang khóa tự động để bảo toàn EMR và hóa đơn). */
     @PostMapping("/{patientRef}/merge")
     public String mergeRecords(HttpSession session, @PathVariable String patientRef,
             @RequestParam(required = false) String targetCode,
@@ -265,6 +270,7 @@ public class DoctorRecordPageController {
         return "redirect:/doctor/patient-records/" + routeRef;
     }
 
+    /** Chuyển hướng sang trang chỉnh sửa thông tin hành chính của bệnh nhân. */
     @GetMapping("/{patientRef}/edit")
     public String edit(HttpSession session, @PathVariable String patientRef) {
         Long id = decodePatientRef(patientRef);
@@ -272,6 +278,7 @@ public class DoctorRecordPageController {
         return "redirect:/reception/patients/" + encodePatient(id) + "/edit";
     }
 
+    /** Tải lên bản scan giấy tờ đính kèm vào hồ sơ bệnh nhân. */
     @PostMapping("/{patientRef}/documents")
     public String uploadDocument(HttpSession session, @PathVariable String patientRef,
             @RequestParam DocumentType documentType,
@@ -290,6 +297,7 @@ public class DoctorRecordPageController {
         return "redirect:/doctor/patient-records/" + routeRef + "#info";
     }
 
+    /** Cập nhật phân loại của một bản scan giấy tờ trong hồ sơ bệnh nhân. */
     @PostMapping("/{patientRef}/documents/{documentId}/type")
     public String updateDocumentType(HttpSession session, @PathVariable String patientRef,
             @PathVariable Long documentId,
@@ -306,6 +314,7 @@ public class DoctorRecordPageController {
         return "redirect:/doctor/patient-records/" + routeRef;
     }
 
+    /** Xóa một bản scan giấy tờ khỏi hồ sơ bệnh nhân. */
     @PostMapping("/{patientRef}/documents/{documentId}/delete")
     public String deleteDocument(HttpSession session, @PathVariable String patientRef,
             @PathVariable Long documentId,
@@ -321,6 +330,7 @@ public class DoctorRecordPageController {
         return "redirect:/doctor/patient-records/" + routeRef;
     }
 
+    /** Tải lên ảnh lâm sàng trực tiếp vào hồ sơ bệnh nhân. */
     @PostMapping("/{patientRef}/photos")
     public String uploadPhoto(HttpSession session, @PathVariable String patientRef,
             @RequestParam(required = false) Long visitId,
@@ -368,6 +378,7 @@ public class DoctorRecordPageController {
         return "redirect:/doctor/patient-records/" + routeRef + "#photos";
     }
 
+    /** Chỉnh sửa chú thích, giai đoạn hoặc phân loại của ảnh lâm sàng trong hồ sơ bệnh nhân. */
     @PostMapping("/{patientRef}/photos/{photoId}/edit")
     public String editPhoto(HttpSession session, @PathVariable String patientRef,
             @PathVariable Long photoId,
@@ -386,6 +397,7 @@ public class DoctorRecordPageController {
         return "redirect:/doctor/patient-records/" + routeRef + "#photos";
     }
 
+    /** Xóa một ảnh lâm sàng khỏi hồ sơ bệnh nhân. */
     @PostMapping("/{patientRef}/photos/{photoId}/delete")
     public String deletePhoto(HttpSession session, @PathVariable String patientRef,
             @PathVariable Long photoId,
@@ -401,6 +413,7 @@ public class DoctorRecordPageController {
         return "redirect:/doctor/patient-records/" + routeRef + "#photos";
     }
 
+    /** Hiển thị trang chi tiết một lượt khám của bệnh nhân (chẩn đoán, kế hoạch, đơn thuốc, tái khám, BAĐT). */
     @GetMapping("/{patientRef}/visits/{visitRef}")
     public String visit(HttpSession session, Model model, @PathVariable String patientRef,
             @PathVariable String visitRef) {
@@ -462,6 +475,7 @@ public class DoctorRecordPageController {
         }
     }
 
+    /** Xem hoặc tải xuống tệp giấy tờ đính kèm trong hồ sơ bệnh nhân. */
     @GetMapping("/{patientRef}/documents/{documentId}")
     public ResponseEntity<Resource> downloadDocument(HttpSession session, @PathVariable String patientRef,
             @PathVariable Long documentId) {

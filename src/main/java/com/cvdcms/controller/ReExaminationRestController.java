@@ -37,6 +37,7 @@ public class ReExaminationRestController {
                 instanceof org.springframework.web.context.request.ServletRequestAttributes;
     }
 
+    /** Tạo lịch hẹn tái khám mới cho bệnh nhân từ ca khám hoặc hồ sơ. */
     @PostMapping("/re-examinations")
     public ResponseEntity<ReExaminationResponseDTO> createReExamination(@RequestBody ReExaminationRequestDTO dto) {
         if (doctorVisitAccess != null && isHttpRequestActive()) {
@@ -57,6 +58,7 @@ public class ReExaminationRestController {
         return ResponseEntity.ok(response);
     }
 
+    /** Lấy danh sách lịch hẹn tái khám của một bệnh nhân. */
     @GetMapping("/re-examinations/patient/{patientId}")
     public ResponseEntity<List<ReExaminationResponseDTO>> getPatientReExaminations(@PathVariable Long patientId) {
         if (doctorVisitAccess != null && isHttpRequestActive()) {
@@ -65,6 +67,7 @@ public class ReExaminationRestController {
         return ResponseEntity.ok(reExaminationService.getReExaminationsByPatient(patientId));
     }
 
+    /** Lấy danh sách lịch tái khám theo ngày, bác sĩ, trạng thái và từ khóa. */
     @GetMapping("/recalls")
     public ResponseEntity<List<ReExaminationResponseDTO>> getRecalls(
             @RequestParam(value = "dateFilter", defaultValue = "ALL") String dateFilter,
@@ -82,6 +85,7 @@ public class ReExaminationRestController {
         return ResponseEntity.ok(list);
     }
 
+    /** Lấy số liệu thống kê tổng quan lịch tái khám. */
     @GetMapping("/recalls/statistics")
     public ResponseEntity<Map<String, Object>> getRecallsStatistics() {
         if (doctorVisitAccess != null && isHttpRequestActive()) {
@@ -90,6 +94,7 @@ public class ReExaminationRestController {
         return ResponseEntity.ok(reExaminationService.getRecallsStatistics());
     }
 
+    /** Cập nhật trạng thái một lịch hẹn tái khám. */
     @PutMapping("/re-examinations/{id}/status")
     public ResponseEntity<ReExaminationResponseDTO> updateStatus(
             @PathVariable Long id,
@@ -102,6 +107,7 @@ public class ReExaminationRestController {
         return ResponseEntity.ok(reExaminationService.updateAppointmentStatus(id, status, cancelReason));
     }
 
+    /** Dời ngày/giờ cho một lịch hẹn tái khám. */
     @PutMapping("/re-examinations/{id}/reschedule")
     public ResponseEntity<ReExaminationResponseDTO> reschedule(
             @PathVariable Long id,
@@ -115,6 +121,7 @@ public class ReExaminationRestController {
         return ResponseEntity.ok(reExaminationService.updateAppointmentDate(id, newDate, newTime, session));
     }
 
+    /** Cập nhật kết quả liên hệ chăm sóc khách hàng sau khám. */
     @PutMapping("/care-tasks")
     public ResponseEntity<Map<String, Object>> updateCareTask(@RequestBody CareTaskUpdateDTO dto) {
         if (doctorVisitAccess != null && isHttpRequestActive()) {
@@ -128,6 +135,7 @@ public class ReExaminationRestController {
         return ResponseEntity.ok(Map.of("success", true, "message", "Đã cập nhật kết quả liên hệ CSKH"));
     }
 
+    /** Hủy một lịch hẹn tái khám kèm lý do hủy. */
     @DeleteMapping("/re-examinations/{id}")
     public ResponseEntity<Map<String, Object>> cancelAppointment(
             @PathVariable Long id,

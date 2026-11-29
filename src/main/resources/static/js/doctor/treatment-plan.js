@@ -134,8 +134,9 @@ function openPlanModalForSingleDiagRow(trEl) {
     openAddPlanModal(diagId);
 }
 
-// Lưu trữ các Quá trình điều trị đang ở trạng thái Gập (collapsed)
-const COLLAPSED_COURSE_IDS = new Set();
+// Lưu trữ các Quá trình điều trị & nhóm Combo đang ở trạng thái Mở (expanded) — mặc định thu gọn
+const EXPANDED_COURSE_IDS = new Set();
+const EXPANDED_PLAN_COMBO_GROUPS = new Set();
 
 /**
  * Bật / tắt gập mở một Quá trình điều trị (Course Accordion)
@@ -148,20 +149,43 @@ function toggleCourseAccordion(courseId) {
     const isHidden = window.getComputedStyle(body).display === 'none';
     if (isHidden) {
         body.style.display = 'block';
-        COLLAPSED_COURSE_IDS.delete(courseId);
+        EXPANDED_COURSE_IDS.add(courseId);
         if (chevron) {
-            chevron.classList.remove('bi-chevron-down');
-            chevron.classList.add('bi-chevron-up');
+            chevron.classList.remove('bi-chevron-right');
+            chevron.classList.add('bi-chevron-down');
         }
     } else {
         body.style.display = 'none';
-        COLLAPSED_COURSE_IDS.add(courseId);
+        EXPANDED_COURSE_IDS.delete(courseId);
         if (chevron) {
-            chevron.classList.remove('bi-chevron-up');
-            chevron.classList.add('bi-chevron-down');
+            chevron.classList.remove('bi-chevron-down');
+            chevron.classList.add('bi-chevron-right');
         }
     }
 }
+
+window.togglePlanComboGroup = function (comboDomId) {
+    const body = document.getElementById(`${comboDomId}-body`);
+    const chevron = document.getElementById(`chevron-${comboDomId}`);
+    if (!body) return;
+
+    const isHidden = window.getComputedStyle(body).display === 'none';
+    if (isHidden) {
+        body.style.display = 'block';
+        EXPANDED_PLAN_COMBO_GROUPS.add(comboDomId);
+        if (chevron) {
+            chevron.classList.remove('bi-chevron-right');
+            chevron.classList.add('bi-chevron-down');
+        }
+    } else {
+        body.style.display = 'none';
+        EXPANDED_PLAN_COMBO_GROUPS.delete(comboDomId);
+        if (chevron) {
+            chevron.classList.remove('bi-chevron-down');
+            chevron.classList.add('bi-chevron-right');
+        }
+    }
+};
 
 /**
  * Thu gọn hoặc Mở tất cả các Quá trình điều trị trong 1 kế hoạch
@@ -183,11 +207,11 @@ function toggleAllCoursesInPlan(planId) {
         bodies.forEach(b => {
             b.style.display = 'none';
             const cid = b.id.replace('-body', '');
-            COLLAPSED_COURSE_IDS.add(cid);
+            EXPANDED_COURSE_IDS.delete(cid);
         });
         chevrons.forEach(c => {
-            c.classList.remove('bi-chevron-up');
-            c.classList.add('bi-chevron-down');
+            c.classList.remove('bi-chevron-down');
+            c.classList.add('bi-chevron-right');
         });
         if (btnText) btnText.innerText = 'Mở tất cả quá trình';
         if (btnIcon) {
@@ -198,11 +222,11 @@ function toggleAllCoursesInPlan(planId) {
         bodies.forEach(b => {
             b.style.display = 'block';
             const cid = b.id.replace('-body', '');
-            COLLAPSED_COURSE_IDS.delete(cid);
+            EXPANDED_COURSE_IDS.add(cid);
         });
         chevrons.forEach(c => {
-            c.classList.remove('bi-chevron-down');
-            c.classList.add('bi-chevron-up');
+            c.classList.remove('bi-chevron-right');
+            c.classList.add('bi-chevron-down');
         });
         if (btnText) btnText.innerText = 'Thu gọn tất cả';
         if (btnIcon) {
@@ -213,27 +237,34 @@ function toggleAllCoursesInPlan(planId) {
 }
 
 /**
- * Phân tách & Nhóm các giai đoạn (stages) thành từng Quá trình điều trị độc lập
+ * Phân tách & Nhóm các giai đoạn (stages) thành từng Quá trình điều trị độc lập (kèm nhóm Combo nếu có)
  */
 function groupStagesIntoCourses(stages, plan) {
     if (!stages || stages.length === 0) return [];
 
     const coursesMap = new Map();
     let courseSeq = 1;
+    const comboTagRegex = /\[COMBO:([^|\]]+)\|([^|\]]*)\|([^\]]*)\]/;
 
     stages.forEach(st => {
         let courseKey = null;
         let courseTitle = null;
         let cleanStageName = (st.stageName || '').trim();
+        const rawDesc = st.description ? String(st.description) : '';
+        const comboMatch = rawDesc.match(comboTagRegex);
+        const comboGroupId = comboMatch ? comboMatch[1].trim() : null;
+        const comboCode = comboMatch ? comboMatch[2].trim() : '';
+        const comboName = comboMatch ? comboMatch[3].trim() : '';
+        const cleanDesc = rawDesc.replace(comboTagRegex, '').trim();
 
         // 1. Kiểm tra prefix dạng [CĐ #1], [SV #1]...
         const cdMatch = cleanStageName.match(/^\[((?:CĐ|SV)\s*#?\d+)\]\s*(.*)$/i);
         if (cdMatch) {
-            courseKey = cdMatch[1].toUpperCase().replace(/\s+/g, ' '); // Ví dụ: "CĐ #1" hoặc "SV #1"
+            courseKey = cdMatch[1].toUpperCase().replace(/\s+/g, ' ');
             cleanStageName = cdMatch[2].trim();
 
-            if (st.description && /(?:chẩn đoán|dịch vụ):\s*/i.test(st.description)) {
-                const parts = st.description.split(/(?:chẩn đoán|dịch vụ):\s*/i);
+            if (cleanDesc && /(?:chẩn đoán|dịch vụ):\s*/i.test(cleanDesc)) {
+                const parts = cleanDesc.split(/(?:chẩn đoán|dịch vụ):\s*/i);
                 if (parts[1]) {
                     courseTitle = `[${courseKey}] ${parts[1].trim()}`;
                 }
@@ -241,8 +272,8 @@ function groupStagesIntoCourses(stages, plan) {
             if (!courseTitle) {
                 courseTitle = `[${courseKey}] Quá trình điều trị`;
             }
-        } else if (st.description && /^(?:điều trị chẩn đoán|dịch vụ):\s*/i.test(st.description.trim())) {
-            const diagPart = st.description.trim().replace(/^(?:điều trị chẩn đoán|dịch vụ):\s*/i, '');
+        } else if (cleanDesc && /^(?:điều trị chẩn đoán|dịch vụ):\s*/i.test(cleanDesc)) {
+            const diagPart = cleanDesc.replace(/^(?:điều trị chẩn đoán|dịch vụ):\s*/i, '');
             courseKey = 'DIAG_' + diagPart;
             courseTitle = diagPart;
         } else {
@@ -256,6 +287,9 @@ function groupStagesIntoCourses(stages, plan) {
                 courseIndex: coursesMap.size + 1,
                 courseKey: courseKey,
                 courseTitle: courseTitle,
+                comboGroupId: comboGroupId,
+                comboCode: comboCode,
+                comboName: comboName,
                 stages: []
             });
         }
@@ -263,6 +297,7 @@ function groupStagesIntoCourses(stages, plan) {
         const course = coursesMap.get(courseKey);
         course.stages.push({
             ...st,
+            cleanDescription: cleanDesc,
             cleanStageName: cleanStageName || st.stageName,
             internalOrder: course.stages.length + 1
         });
@@ -290,7 +325,7 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
     if (courses.length === 0) {
         coursesHtml = '<div class="text-center py-4 text-muted fst-italic">Kế hoạch này chưa có giai đoạn hoặc bước điều trị nào.</div>';
     } else {
-        courses.forEach(course => {
+        const buildCourseNodeHtml = (course, treePrefix = '', isComboChild = false) => {
             const totalStagesInCourse = course.stages.length;
             const completedStagesInCourse = course.stages.filter(s => s.status === 'COMPLETED').length;
             const hasInProgressStage = course.stages.some(s => s.status === 'IN_PROGRESS');
@@ -310,9 +345,9 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                 courseStatusIcon = 'bi-arrow-repeat';
             }
 
-            const isCollapsed = COLLAPSED_COURSE_IDS.has(course.courseId);
-            const bodyDisplayStyle = isCollapsed ? 'none' : 'block';
-            const chevronIconClass = isCollapsed ? 'bi-chevron-down' : 'bi-chevron-up';
+            const isExpanded = EXPANDED_COURSE_IDS.has(course.courseId);
+            const bodyDisplayStyle = isExpanded ? 'block' : 'none';
+            const chevronIconClass = isExpanded ? 'bi-chevron-down' : 'bi-chevron-right';
 
             let stagesInsideCourseHtml = '';
             course.stages.forEach(st => {
@@ -517,7 +552,7 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                                 </span>
                             </div>
                         </div>
-                        ${st.description ? `<div class="small text-secondary mb-2 fst-italic"><i class="bi bi-info-circle me-1"></i>${st.description}</div>` : ''}
+                        ${st.cleanDescription ? `<div class="small text-secondary mb-2 fst-italic"><i class="bi bi-info-circle me-1"></i>${escapePlanHtml(st.cleanDescription)}</div>` : ''}
                         <div class="table-responsive bg-white">
                             <table class="table df-clean-table align-middle mb-0" data-disable-floating-actions="true" style="font-size: 13px;">
                                 <thead>
@@ -540,20 +575,21 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                 `;
             });
 
-            coursesHtml += `
-                <div class="tp-flat-course" id="${course.courseId}-wrapper">
+            return `
+                <div class="tp-flat-course ${isComboChild ? 'ms-3 ps-3 border-start border-primary border-2' : ''}" id="${course.courseId}-wrapper">
                     <div class="py-2 d-flex flex-wrap align-items-center justify-content-between gap-2"
                          style="cursor: pointer; user-select: none;"
                          onclick="toggleCourseAccordion('${course.courseId}')"
                          title="Nhấn để gập / mở quá trình điều trị này">
                         
                         <div class="d-flex align-items-center gap-2 flex-grow-1">
+                            ${treePrefix ? `<span class="text-primary fw-bold font-monospace small">${treePrefix}</span>` : ''}
                             <span class="badge rounded-pill px-2 py-1 fw-bold df-num"
                                   style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 11.5px;">
-                                Quá trình ${course.courseIndex}
+                                DV #${course.courseIndex}
                             </span>
                             <div class="d-flex flex-column">
-                                <span class="text-dark fw-bold" style="font-size: 14.5px; line-height: 1.35;">${course.courseTitle}</span>
+                                <span class="text-dark fw-bold" style="font-size: 14.5px; line-height: 1.35;">${escapePlanHtml(course.courseTitle)}</span>
                                 <span class="df-meta-tertiary df-num">
                                     <i class="bi bi-layers me-1"></i>${course.stages.length} giai đoạn &bull; Đã hoàn thành <strong>${completedStagesInCourse}/${course.stages.length}</strong>
                                 </span>
@@ -574,8 +610,60 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                         </div>
                     </div>
 
-                    <div class="pt-2" id="${course.courseId}-body" style="display: ${bodyDisplayStyle};">
+                    <div class="pt-2 df-course-body" id="${course.courseId}-body" style="display: ${bodyDisplayStyle};">
                         ${stagesInsideCourseHtml}
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderedComboGroups = new Set();
+        courses.forEach(course => {
+            if (!course.comboGroupId) {
+                coursesHtml += buildCourseNodeHtml(course, '', false);
+                return;
+            }
+            if (renderedComboGroups.has(course.comboGroupId)) return;
+            renderedComboGroups.add(course.comboGroupId);
+
+            const groupCourses = courses.filter(c => c.comboGroupId === course.comboGroupId);
+            const comboDomId = `plan-${plan ? plan.planId : '0'}-combo-${course.comboGroupId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+            const isComboExpanded = EXPANDED_PLAN_COMBO_GROUPS.has(comboDomId);
+            const comboTitle = course.comboName || course.comboCode || 'Combo dịch vụ';
+            const totalComboStages = groupCourses.reduce((sum, c) => sum + c.stages.length, 0);
+            const doneComboStages = groupCourses.reduce((sum, c) => sum + c.stages.filter(s => s.status === 'COMPLETED').length, 0);
+            const comboAllDone = totalComboStages > 0 && doneComboStages === totalComboStages;
+            const comboInProg = groupCourses.some(c => c.stages.some(s => s.status === 'IN_PROGRESS')) || doneComboStages > 0;
+
+            const comboStatusClass = comboAllDone
+                ? 'bg-success text-white fw-bold'
+                : (comboInProg ? 'bg-primary-subtle text-primary border border-primary fw-bold' : 'bg-light text-secondary border');
+            const comboStatusLabel = comboAllDone ? 'Đã hoàn thành' : (comboInProg ? 'Đang điều trị' : 'Chưa thực hiện');
+
+            let childrenHtml = '';
+            groupCourses.forEach((child, idx) => {
+                const prefix = (idx === groupCourses.length - 1) ? '└─' : '├─';
+                childrenHtml += buildCourseNodeHtml(child, prefix, true);
+            });
+
+            coursesHtml += `
+                <div class="border border-primary-subtle rounded-3 mb-3 overflow-hidden bg-white" style="border-left: 3px solid #2563eb !important;">
+                    <div class="px-3 py-2 d-flex flex-wrap align-items-center justify-content-between gap-2"
+                         style="background: #eff6ff; cursor: pointer; user-select: none;"
+                         onclick="togglePlanComboGroup('${comboDomId}')">
+                        <div class="d-flex align-items-center flex-wrap gap-2">
+                            <button type="button" class="btn btn-sm btn-light border px-2 py-0 text-primary fw-bold">
+                                <i class="bi ${isComboExpanded ? 'bi-chevron-down' : 'bi-chevron-right'}" id="chevron-${comboDomId}"></i>
+                            </button>
+                            <span class="badge bg-primary text-white fw-semibold">COMBO</span>
+                            ${course.comboCode ? `<span class="badge bg-white text-primary border font-monospace">${escapePlanHtml(course.comboCode)}</span>` : ''}
+                            <strong class="text-dark">${escapePlanHtml(comboTitle)}</strong>
+                            <span class="df-meta-tertiary df-num">(${groupCourses.length} dịch vụ &bull; ${doneComboStages}/${totalComboStages} giai đoạn)</span>
+                        </div>
+                        <span class="badge ${comboStatusClass} px-2 py-1 rounded-pill" style="font-size: 12px;">${comboStatusLabel}</span>
+                    </div>
+                    <div class="p-2" id="${comboDomId}-body" style="display: ${isComboExpanded ? 'block' : 'none'}; background: #fafcff;">
+                        ${childrenHtml}
                     </div>
                 </div>
             `;

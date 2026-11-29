@@ -18,6 +18,7 @@ public class DoctorNotificationController {
 
     private final DoctorNotificationService doctorNotificationService;
 
+    /** Hiển thị trang trung tâm thông báo của bác sĩ. */
     @GetMapping("/doctor/notifications")
     public String notificationsPage(HttpSession session, Model model) {
         User user = requireSessionUser(session);
@@ -26,6 +27,7 @@ public class DoctorNotificationController {
         return "doctor/notifications";
     }
 
+    /** Lấy danh sách thông báo của bác sĩ theo danh mục và trạng thái chưa đọc. */
     @GetMapping("/api/doctor/notifications")
     @ResponseBody
     public Map<String, Object> listNotifications(
@@ -37,6 +39,7 @@ public class DoctorNotificationController {
         return doctorNotificationService.getNotifications(user.getUserId(), category, unreadOnly, limit);
     }
 
+    /** Đánh dấu một thông báo cụ thể của bác sĩ là đã đọc. */
     @PostMapping("/api/doctor/notifications/{id}/read")
     @ResponseBody
     public Map<String, Object> markRead(@PathVariable Long id, HttpSession session) {
@@ -44,6 +47,7 @@ public class DoctorNotificationController {
         return doctorNotificationService.markAsRead(id, user.getUserId());
     }
 
+    /** Đánh dấu toàn bộ thông báo của bác sĩ là đã đọc. */
     @PostMapping("/api/doctor/notifications/read-all")
     @ResponseBody
     public Map<String, Object> markAllRead(HttpSession session) {

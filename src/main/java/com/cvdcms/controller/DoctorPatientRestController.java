@@ -104,6 +104,7 @@ public class DoctorPatientRestController {
         return null;
     }
 
+    /** Tìm kiếm nhanh hồ sơ bệnh nhân theo tên, mã hoặc số điện thoại trong phạm vi chi nhánh bác sĩ được truy cập. */
     @GetMapping("/search")
     @Transactional(readOnly = true)
     public ResponseEntity<List<PatientSearchResponseDTO>> searchPatients(
@@ -142,6 +143,7 @@ public class DoctorPatientRestController {
         return ResponseEntity.ok(results);
     }
 
+    /** Mở lại ca khám đang hoạt động hoặc tạo ca khám mới cho bệnh nhân từ màn hình bác sĩ. */
     @PostMapping("/{profileId}/open-visit")
     @Transactional
     public ResponseEntity<Map<String, Object>> openOrCreateVisitForPatient(
@@ -347,6 +349,7 @@ public class DoctorPatientRestController {
                 .build();
     }
 
+    /** Lấy danh sách các ca khám trong ngày theo bộ lọc ngày, trạng thái, chi nhánh và từ khóa tìm kiếm. */
     @GetMapping("/daily-visits")
     @Transactional(readOnly = true)
     public ResponseEntity<List<com.cvdcms.DTO.DailyVisitDTO>> getDailyVisits(

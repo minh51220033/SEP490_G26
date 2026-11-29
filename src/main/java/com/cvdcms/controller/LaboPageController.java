@@ -30,6 +30,7 @@ public class LaboPageController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.security.DoctorVisitAccess doctorVisitAccess;
 
+    /** Hiển thị trang quản lý đơn đặt làm răng Labo và lọc theo trạng thái, nhà cung cấp, từ khóa. */
     @GetMapping({"/doctor/labo", "/doctor/labo-management", "/labo"})
     public String laboManagement(
             @RequestParam(value = "tab", defaultValue = "orders") String tab,
