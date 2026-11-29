@@ -70,6 +70,7 @@ public class OverdueVisitCleanupService {
     private InvoiceRepository invoices;
 
     @Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
     private ParaclinicalOrderService paraclinicalOrderService;
 
     @Autowired(required = false)

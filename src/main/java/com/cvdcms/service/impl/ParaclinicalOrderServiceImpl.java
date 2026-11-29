@@ -56,6 +56,7 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
     private com.cvdcms.service.DoctorNotificationService doctorNotificationService;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
     private com.cvdcms.service.ClinicQueueCoordinatorService clinicQueueCoordinatorService;
 
     public void setServiceCommissionService(com.cvdcms.service.ServiceCommissionService serviceCommissionService) {

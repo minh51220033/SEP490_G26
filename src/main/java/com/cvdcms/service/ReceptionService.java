@@ -1227,6 +1227,7 @@ public class ReceptionService {
             case MORNING -> LocalTime.of(12, 0);
             case AFTERNOON -> LocalTime.of(17, 30);
             case EVENING -> LocalTime.of(21, 30);
+            default -> LocalTime.of(17, 30);
         };
     }
 
