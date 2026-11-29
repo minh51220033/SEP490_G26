@@ -9,10 +9,99 @@
 -->
 <nav th:fragment="hrTabs(active)" class="hr-tabs-nav" aria-label="Phân hệ Quản lý nhân sự">
     <style>
+        /* Đồng bộ 100% phần đầu trang & thanh tab con Nhân sự trên cả 5 trang (chống nhảy layout khi chuyển tab) */
+        body.staff-page-body .app-content {
+            padding: 16px 24px !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 12px !important;
+            flex: 1 1 0% !important;
+            min-height: 0 !important;
+            height: auto !important;
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+            scrollbar-gutter: stable;
+            animation: none !important;
+            font-family: 'Roboto', -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+        }
+
+        .hr-page-header {
+            display: flex !important;
+            flex-wrap: wrap;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 10px 16px !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            min-height: 48px !important;
+            flex-shrink: 0 !important;
+        }
+
+        .hr-page-header-left {
+            display: flex !important;
+            align-items: center !important;
+            gap: 14px !important;
+            min-width: 0;
+        }
+
+        .hr-page-header .dv-header-icon {
+            width: 44px !important;
+            height: 44px !important;
+            border-radius: 12px !important;
+            font-size: 20px !important;
+            background: linear-gradient(135deg, #0284c7, #1d4ed8) !important;
+            color: #ffffff !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            flex-shrink: 0 !important;
+        }
+
+        .hr-page-header .dv-page-title {
+            font-family: 'Roboto', -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+            font-size: 22px !important;
+            font-weight: 800 !important;
+            line-height: 1.25 !important;
+            letter-spacing: -0.02em !important;
+            color: #0f172a !important;
+            margin: 0 !important;
+            display: block !important;
+        }
+
+        .hr-page-header .dv-page-subtitle {
+            font-family: 'Roboto', -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+            font-size: 13px !important;
+            line-height: 1.35 !important;
+            color: #64748b !important;
+            margin: 2px 0 0 0 !important;
+        }
+
+        .hr-page-header-actions {
+            display: flex !important;
+            flex-wrap: wrap;
+            align-items: center !important;
+            gap: 8px !important;
+            flex-shrink: 0 !important;
+        }
+
+        .hr-page-header-actions .btn:not(.df-branch-btn) {
+            height: 36px !important;
+            padding: 0 14px !important;
+            font-size: 13.5px !important;
+            border-radius: 8px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 6px !important;
+            line-height: 1 !important;
+            white-space: nowrap !important;
+        }
+
         .hr-tabs-nav {
             border-bottom: 1px solid #e2e8f0;
-            padding-bottom: 0.75rem;
-            margin-bottom: 1rem;
+            padding: 0 0 10px 0 !important;
+            margin: 0 !important;
+            flex-shrink: 0 !important;
+            font-family: 'Roboto', -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
         }
 
         .hr-tabs-list {
