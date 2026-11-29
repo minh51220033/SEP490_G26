@@ -911,6 +911,8 @@
                     cb.checked = false;
                 });
                 renderDoctorsForSelectedRoom(roomVal, workDateVal);
+                var noteEl = document.getElementById('docAssignNote');
+                if (noteEl) noteEl.value = '';
             });
         }
 
@@ -966,6 +968,10 @@
                 affectedBox.textContent = '-';
                 selectEl.innerHTML = '<option value="">-- Đang tải --</option>';
                 noteEl.textContent = '';
+                var overrideChk = document.getElementById('overrideRoomPermissionChk');
+                if (overrideChk) overrideChk.checked = false;
+                var reasonInput = document.getElementById('replacementReasonInput');
+                if (reasonInput) reasonInput.value = '';
 
                 fetch('/admin/schedules/doctor-shifts/' + dsaId + '/replacement-preview')
                     .then(function (resp) { return resp.json(); })

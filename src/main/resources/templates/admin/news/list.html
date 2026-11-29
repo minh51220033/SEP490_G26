@@ -647,29 +647,27 @@
                                 <span th:text="${fromItem}">0</span> - <span th:text="${toItem}">0</span>
                             </div>
 
-                            <div class="misa-page-nav">
+                            <div class="d-flex align-items-center gap-1">
                                 <a th:href="@{/admin/news(page=0, size=${pageSize}, keyword=${keyword}, branchId=${branchId}, status=${status}, sort=${sort}, direction=${direction})}"
-                                   class="misa-page-btn"
+                                   class="misa-nav-btn"
                                    th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                    title="Trang đầu">
                                     <i class="bi bi-chevron-bar-left"></i>
                                 </a>
                                 <a th:href="@{/admin/news(page=${currentPage - 1}, size=${pageSize}, keyword=${keyword}, branchId=${branchId}, status=${status}, sort=${sort}, direction=${direction})}"
-                                   class="misa-page-btn"
+                                   class="misa-nav-btn"
                                    th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                    title="Trang trước">
                                     <i class="bi bi-chevron-left"></i>
                                 </a>
-                                <span class="misa-page-current" th:text="${currentPage + 1}">1</span>
-                                <span class="text-muted small">/ <span th:text="${totalPages == 0 ? 1 : totalPages}">1</span></span>
                                 <a th:href="@{/admin/news(page=${currentPage + 1}, size=${pageSize}, keyword=${keyword}, branchId=${branchId}, status=${status}, sort=${sort}, direction=${direction})}"
-                                   class="misa-page-btn"
+                                   class="misa-nav-btn"
                                    th:classappend="${currentPage >= totalPages - 1} ? 'disabled' : ''"
                                    title="Trang sau">
                                     <i class="bi bi-chevron-right"></i>
                                 </a>
                                 <a th:href="@{/admin/news(page=${totalPages - 1}, size=${pageSize}, keyword=${keyword}, branchId=${branchId}, status=${status}, sort=${sort}, direction=${direction})}"
-                                   class="misa-page-btn"
+                                   class="misa-nav-btn"
                                    th:classappend="${currentPage >= totalPages - 1} ? 'disabled' : ''"
                                    title="Trang cuối">
                                     <i class="bi bi-chevron-bar-right"></i>
