@@ -27,15 +27,26 @@ public class DoctorNotificationController {
         return "doctor/notifications";
     }
 
-    /** Lấy danh sách thông báo của bác sĩ theo danh mục và trạng thái chưa đọc. */
+    /** Lấy danh sách thông báo của bác sĩ theo danh mục và trạng thái chưa đọc (hỗ trợ phân trang tùy chọn). */
     @GetMapping("/api/doctor/notifications")
     @ResponseBody
     public Map<String, Object> listNotifications(
             @RequestParam(defaultValue = "ALL") String category,
             @RequestParam(defaultValue = "false") boolean unreadOnly,
             @RequestParam(defaultValue = "30") int limit,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
             HttpSession session) {
         User user = requireSessionUser(session);
+        if (page != null || size != null) {
+            return doctorNotificationService.getNotificationsPaged(
+                    user.getUserId(),
+                    category,
+                    unreadOnly,
+                    page != null ? page : 1,
+                    size != null ? size : 10
+            );
+        }
         return doctorNotificationService.getNotifications(user.getUserId(), category, unreadOnly, limit);
     }
 
