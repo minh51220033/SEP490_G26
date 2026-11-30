@@ -649,19 +649,6 @@
                         <span th:text="${canManualDoctorAssign ? 'Phân BS' : 'Điều phối'}">Điều phối</span>
                       </button>
 
-                      <button th:if="${canManualDoctorAssign and v.primaryDoctor != null}" type="button"
-                        class="rc-action-btn btn-open-transfer" th:attr="data-visit-id=${v.visitId},
-                                 data-visit-code=${v.visitCode},
-                                 data-patient-name=${v.patientProfile != null ? v.patientProfile.fullName : ''},
-                                 data-patient-code=${v.patientProfile != null ? v.patientProfile.patientCode : ''},
-                                 data-symptoms=${v.initialSymptoms},
-                                 data-current-doctor=${v.primaryDoctor.staffId},
-                                 data-current-doctor-name=${v.primaryDoctor.fullName},
-                                 data-current-chair=${v.chairId != null ? v.chairId : ''}">
-                        <i class="bi bi-arrow-left-right text-primary"></i>
-                        <span>Đổi BS</span>
-                      </button>
-
                       <button th:if="${board.ticketIds[v.visitId] != null or board.issued[v.visitId] != null}"
                         type="button" class="rc-action-btn is-tonal"
                         th:onclick="|printTicketDirect(${board.ticketIds[v.visitId] != null ? board.ticketIds[v.visitId] : v.visitId})|"
@@ -858,78 +845,6 @@
                   <button type="submit"
                     class="btn btn-primary btn-sm fw-bold px-3 d-inline-flex align-items-center gap-2 shadow-sm">
                     <i class="bi bi-check2-circle"></i><span>Xác nhận phân công &amp; Cấp số</span>
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-
-        <!-- =========================================================================
-     MODAL 2: ĐỔI BÁC SĨ & CHUYỂN HÀNG CHỜ
-     ========================================================================= -->
-        <div class="modal fade" id="dispatchTransferModal" tabindex="-1" aria-labelledby="transferModalLabel"
-          aria-hidden="true" th:if="${canManualDoctorAssign}">
-          <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg rounded-4">
-              <form id="modalTransferForm" method="post" action="">
-                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
-                <input type="hidden" name="branchId" th:value="${board.branchId}">
-                <input type="hidden" name="issueTicket" value="true">
-
-                <div class="modal-header bg-light border-0 py-3 px-4 rounded-top-4">
-                  <div>
-                    <h5 class="modal-title fw-bold text-dark mb-0" id="transferModalLabel">
-                      <i class="bi bi-arrow-left-right text-primary me-1"></i> Đổi Bác sĩ &amp; Chuyển hàng chờ
-                    </h5>
-                    <small class="text-muted">Chuyển bệnh nhân đang chờ sang hàng chờ của bác sĩ khác.</small>
-                  </div>
-                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-
-                <div class="modal-body p-4">
-                  <div class="p-3 bg-light rounded-3 mb-3 border">
-                    <div class="d-flex align-items-center justify-content-between mb-1">
-                      <strong id="modalTransferPatientName" class="fs-6 text-dark">Nguyễn Văn A</strong>
-                      <span id="modalTransferVisitCode"
-                        class="badge bg-white text-primary border font-monospace">V12345</span>
-                    </div>
-                    <div class="small text-muted" id="modalTransferCurrentDoctor">Bác sĩ hiện tại: <strong>BS. Lê Hoàng
-                        Nam</strong></div>
-                  </div>
-
-                  <div class="mb-3">
-                    <label for="modalTransferDoctorSelect" class="form-label small fw-bold text-dark mb-1">
-                      Chuyển sang Bác sĩ mới *
-                    </label>
-                    <select name="doctorId" id="modalTransferDoctorSelect" class="form-select rounded-3" required>
-                      <option value="">-- Chọn bác sĩ tiếp nhận mới --</option>
-                      <option th:each="d : ${board.doctors}" th:value="${d.id}" th:disabled="${d.isFull}"
-                        th:attr="data-waiting=${d.waiting}"
-                        th:text="|${d.name} (${d.waiting} đang chờ${d.isFull ? ' - ⚠️ Quá tải ca' : ''})|">
-                      </option>
-                    </select>
-                  </div>
-
-                  <div class="mb-2">
-                    <label for="modalTransferReasonInput" class="form-label small fw-bold text-danger mb-1">
-                      Lý do đổi bác sĩ / chuyển hàng chờ *
-                    </label>
-                    <textarea id="modalTransferReasonInput" name="reason" class="form-control rounded-3" rows="3"
-                      maxlength="255" required minlength="10"
-                      placeholder="Bắt buộc ghi rõ lý do chuyển bác sĩ (tối thiểu 10 ký tự)..."></textarea>
-                    <small class="text-muted d-block mt-1" style="font-size: 11px;">
-                      Lý do này được lưu vào nhật ký hệ thống (Audit Log) để phục vụ kiểm toán và tránh quá tải bác sĩ.
-                    </small>
-                  </div>
-                </div>
-
-                <div class="modal-footer bg-light border-0 py-2 px-4 rounded-bottom-4">
-                  <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
-                  <button type="submit"
-                    class="btn btn-primary btn-sm fw-bold px-3 d-inline-flex align-items-center gap-2 shadow-sm"
-                    id="btnConfirmTransfer">
-                    <i class="bi bi-check2-circle"></i><span>Xác nhận chuyển Bác sĩ</span>
                   </button>
                 </div>
               </form>

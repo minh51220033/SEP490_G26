@@ -727,7 +727,8 @@
                     </h1>
 
                     <p class="cv-hero__desc">
-                        Phòng khám Chuyên khoa Răng – Hàm – Mặt Cường Việt do BS. Nguyễn Đình Toàn phụ trách — thăm khám tận tâm, phác đồ chuẩn y khoa cho cả gia đình từ trẻ nhỏ đến ông bà.
+                        Phòng khám Chuyên khoa Răng – Hàm – Mặt Cường Việt do BS. Nguyễn Đình Toàn phụ trách — thăm khám
+                        tận tâm, phác đồ chuẩn y khoa cho cả gia đình từ trẻ nhỏ đến ông bà.
                     </p>
 
                     <div id="heroBranchAddressWrap"
@@ -763,7 +764,8 @@
                             </div>
                         </div>
                         <div class="hm-trust-item">
-                            <span class="hm-trust-item__icon"><i class="bi bi-person-Vcard-fill bi-award-fill"></i></span>
+                            <span class="hm-trust-item__icon"><i
+                                    class="bi bi-person-Vcard-fill bi-award-fill"></i></span>
                             <div>
                                 <p class="hm-trust-item__title">Bác sĩ CCHN trực tiếp</p>
                                 <p class="hm-trust-item__sub">Tư vấn &amp; theo dõi sát ca</p>
@@ -788,7 +790,8 @@
                             <img th:src="@{/uploads/images/waiting_area.png}" src="/uploads/images/waiting_area.png"
                                 alt="Không gian phòng chờ Nha khoa Cường Việt" class="cv-hero-bento__sub" />
                             <div class="cv-hero-bento__stat">
-                                <span class="d-inline-flex align-items-center gap-1 small fw-semibold" style="color: #7dd3fc; font-size: 11.5px;">
+                                <span class="d-inline-flex align-items-center gap-1 small fw-semibold"
+                                    style="color: #7dd3fc; font-size: 11.5px;">
                                     <i class="bi bi-clock-history"></i> Phục vụ xuyên tuần
                                 </span>
                                 <div>
@@ -817,12 +820,10 @@
                         <h2 class="cv-section__title">Chúng tôi điều trị gì</h2>
                     </div>
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                        <button type="button"
-                                id="toggleHomeServiceFilterBtn"
-                                class="cv-filter-pill d-inline-flex align-items-center gap-2"
-                                aria-expanded="false"
-                                aria-controls="homeServiceFilterBar"
-                                onclick="const bar=document.getElementById('homeServiceFilterBar');const isHidden=bar.hasAttribute('hidden');if(isHidden){bar.removeAttribute('hidden');}else{bar.setAttribute('hidden','');}this.setAttribute('aria-expanded',String(isHidden));this.querySelector('.js-chevron').classList.toggle('bi-chevron-up',isHidden);this.querySelector('.js-chevron').classList.toggle('bi-chevron-down',!isHidden);">
+                        <button type="button" id="toggleHomeServiceFilterBtn"
+                            class="cv-filter-pill d-inline-flex align-items-center gap-2" aria-expanded="false"
+                            aria-controls="homeServiceFilterBar"
+                            onclick="const bar=document.getElementById('homeServiceFilterBar');const isHidden=bar.hasAttribute('hidden');if(isHidden){bar.removeAttribute('hidden');}else{bar.setAttribute('hidden','');}this.setAttribute('aria-expanded',String(isHidden));this.querySelector('.js-chevron').classList.toggle('bi-chevron-up',isHidden);this.querySelector('.js-chevron').classList.toggle('bi-chevron-down',!isHidden);">
                             <i class="bi bi-funnel" aria-hidden="true"></i>
                             <span>Lọc theo nhóm dịch vụ</span>
                             <i class="bi bi-chevron-down js-chevron" aria-hidden="true"></i>
@@ -835,7 +836,8 @@
                 </div>
 
                 <!-- Thanh lọc theo Nhóm danh mục thực tế từ Backend DB (Mặc định ẩn, ấn vào mới hiện) -->
-                <div id="homeServiceFilterBar" class="cv-filter-bar mt-2 mb-3" role="tablist" aria-label="Lọc nhóm dịch vụ" hidden>
+                <div id="homeServiceFilterBar" class="cv-filter-bar mt-2 mb-3" role="tablist"
+                    aria-label="Lọc nhóm dịch vụ" hidden>
                     <button type="button" data-service-filter="all" class="cv-filter-pill is-active">Tất cả</button>
                     <th:block th:if="${categories != null and !#lists.isEmpty(categories)}">
                         <button type="button" th:each="cat : ${categories}"
@@ -910,7 +912,8 @@
                             <div>
                                 <span class="cv-service-cell__num" data-service-num>01</span>
                                 <h3 class="cv-service-cell__title">Răng sứ thẩm mỹ</h3>
-                                <p class="cv-service-cell__desc">Phục hình răng sứ tự nhiên, khớp màu với hàm răng thật.</p>
+                                <p class="cv-service-cell__desc">Phục hình răng sứ tự nhiên, khớp màu với hàm răng thật.
+                                </p>
                             </div>
                             <div class="cv-service-cell__footer">
                                 <button type="button" data-open-booking data-service-name="Răng sứ thẩm mỹ"
@@ -936,7 +939,8 @@
                             <div>
                                 <span class="cv-service-cell__num" data-service-num>03</span>
                                 <h3 class="cv-service-cell__title">Điều trị tủy</h3>
-                                <p class="cv-service-cell__desc">Xử lý viêm tủy nhẹ nhàng, giữ lại răng thật lâu dài.</p>
+                                <p class="cv-service-cell__desc">Xử lý viêm tủy nhẹ nhàng, giữ lại răng thật lâu dài.
+                                </p>
                             </div>
                             <div class="cv-service-cell__footer">
                                 <button type="button" data-open-booking data-service-name="Điều trị tủy"
@@ -949,7 +953,8 @@
                             <div>
                                 <span class="cv-service-cell__num" data-service-num>04</span>
                                 <h3 class="cv-service-cell__title">Hàm tháo lắp</h3>
-                                <p class="cv-service-cell__desc">Giải pháp phục hình tiết kiệm, ăn nhai vững, dễ vệ sinh.</p>
+                                <p class="cv-service-cell__desc">Giải pháp phục hình tiết kiệm, ăn nhai vững, dễ vệ
+                                    sinh.</p>
                             </div>
                             <div class="cv-service-cell__footer">
                                 <button type="button" data-open-booking data-service-name="Hàm tháo lắp"
@@ -962,7 +967,8 @@
                             <div>
                                 <span class="cv-service-cell__num" data-service-num>05</span>
                                 <h3 class="cv-service-cell__title">Tẩy trắng răng</h3>
-                                <p class="cv-service-cell__desc">Làm trắng bằng đèn chuyên dụng an toàn men răng ngay tại phòng khám.</p>
+                                <p class="cv-service-cell__desc">Làm trắng bằng đèn chuyên dụng an toàn men răng ngay
+                                    tại phòng khám.</p>
                             </div>
                             <div class="cv-service-cell__footer">
                                 <button type="button" data-open-booking data-service-name="Tẩy trắng răng"
@@ -977,14 +983,16 @@
                     <div class="cv-service-cell cv-service-cell--cta">
                         <div>
                             <span class="d-inline-flex align-items-center gap-1 px-2 py-1 rounded-pill mb-3"
-                                  style="background: rgba(255,255,255,0.14); font-size: 12px; font-weight: 600; color: #e0f2fe;">
+                                style="background: rgba(255,255,255,0.14); font-size: 12px; font-weight: 600; color: #e0f2fe;">
                                 <i class="bi bi-headset"></i> Tư vấn 1:1 cùng bác sĩ
                             </span>
                             <h3 class="cv-service-cell__title">Chưa rõ cần làm gì?</h3>
-                            <p class="cv-service-cell__desc">Đặt hẹn kiểm tra tổng quát để bác sĩ thăm khám và tư vấn phác đồ phù hợp nhất.</p>
+                            <p class="cv-service-cell__desc">Đặt hẹn kiểm tra tổng quát để bác sĩ thăm khám và tư vấn
+                                phác đồ phù hợp nhất.</p>
                         </div>
                         <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
-                            <button type="button" data-open-booking class="btn btn-light btn-sm fw-bold px-3 py-2 rounded-3 text-primary">
+                            <button type="button" data-open-booking
+                                class="btn btn-light btn-sm fw-bold px-3 py-2 rounded-3 text-primary">
                                 <i class="bi bi-calendar2-check me-1"></i> Đặt lịch tư vấn
                             </button>
                             <a th:href="'tel:' + ${effectivePhone}" class="cv-service-cell__cta-phone"
@@ -1008,7 +1016,8 @@
                         <h2 class="cv-section__title">Quy trình rõ ràng, không gian vô trùng hiện đại</h2>
                     </div>
                     <p class="cv-section__desc">
-                        Mọi lượt khám đều tuân thủ quy trình 4 bước khép kín, giúp bạn chủ động thời gian và yên tâm suốt quá trình điều trị.
+                        Mọi lượt khám đều tuân thủ quy trình 4 bước khép kín, giúp bạn chủ động thời gian và yên tâm
+                        suốt quá trình điều trị.
                     </p>
                 </div>
 
@@ -1020,7 +1029,8 @@
                             <i class="bi bi-calendar2-check hm-step-card__icon"></i>
                         </div>
                         <h3 class="hm-step-card__title">Đặt lịch hẹn nhanh</h3>
-                        <p class="hm-step-card__desc">Chọn cơ sở, khung giờ và bác sĩ trực tuyến chỉ trong 30 giây, không phải xếp hàng chờ.</p>
+                        <p class="hm-step-card__desc">Chọn cơ sở, khung giờ và bác sĩ trực tuyến chỉ trong 30 giây,
+                            không phải xếp hàng chờ.</p>
                     </div>
                     <div class="hm-step-card">
                         <div class="hm-step-card__head">
@@ -1028,7 +1038,8 @@
                             <i class="bi bi-clipboard2-pulse hm-step-card__icon"></i>
                         </div>
                         <h3 class="hm-step-card__title">Khám &amp; Chẩn đoán</h3>
-                        <p class="hm-step-card__desc">Bác sĩ kiểm tra tổng quát, chụp phim cận lâm sàng tại chỗ để đánh giá chính xác.</p>
+                        <p class="hm-step-card__desc">Bác sĩ kiểm tra tổng quát, chụp phim cận lâm sàng tại chỗ để đánh
+                            giá chính xác.</p>
                     </div>
                     <div class="hm-step-card">
                         <div class="hm-step-card__head">
@@ -1036,7 +1047,8 @@
                             <i class="bi bi-file-earmark-medical hm-step-card__icon"></i>
                         </div>
                         <h3 class="hm-step-card__title">Phác đồ minh bạch</h3>
-                        <p class="hm-step-card__desc">Giải thích rõ tình trạng răng, lộ trình từng buổi và thống nhất chi phí trước khi làm.</p>
+                        <p class="hm-step-card__desc">Giải thích rõ tình trạng răng, lộ trình từng buổi và thống nhất
+                            chi phí trước khi làm.</p>
                     </div>
                     <div class="hm-step-card">
                         <div class="hm-step-card__head">
@@ -1044,7 +1056,8 @@
                             <i class="bi bi-heart-pulse hm-step-card__icon"></i>
                         </div>
                         <h3 class="hm-step-card__title">Điều trị &amp; Đồng hành</h3>
-                        <p class="hm-step-card__desc">Thao tác êm ái, lưu hồ sơ bệnh án điện tử và nhắc lịch tái khám định kỳ tự động.</p>
+                        <p class="hm-step-card__desc">Thao tác êm ái, lưu hồ sơ bệnh án điện tử và nhắc lịch tái khám
+                            định kỳ tự động.</p>
                     </div>
                 </div>
 
@@ -1059,7 +1072,8 @@
                     </div>
                     <div class="cv-gallery-grid__quote">
                         <p>
-                            “Mỗi bệnh nhân ra về với nụ cười khỏe mạnh và sự an tâm trọn vẹn là điều chúng tôi trân trọng nhất.”
+                            “Mỗi bệnh nhân ra về với nụ cười khỏe mạnh và sự an tâm trọn vẹn là điều chúng tôi trân
+                            trọng nhất.”
                         </p>
                     </div>
                 </div>
@@ -1102,7 +1116,8 @@
                             </div>
 
                             <div class="mt-2">
-                                <span class="cv-doc-card__spec" th:text="${doc.specialty}">Chuyên khoa Răng Hàm Mặt</span>
+                                <span class="cv-doc-card__spec" th:text="${doc.specialty}">Chuyên khoa Răng Hàm
+                                    Mặt</span>
                             </div>
 
                             <ul class="cv-doc-card__meta">
@@ -1119,12 +1134,14 @@
                             </ul>
 
                             <div class="cv-doc-card__footer">
-                                <a th:href="@{/doctors/{id}(id=${doc.staffId})}" class="small fw-semibold text-secondary text-decoration-none">
+                                <a th:href="@{/doctors/{id}(id=${doc.staffId})}"
+                                    class="small fw-semibold text-secondary text-decoration-none">
                                     Hồ sơ &amp; Lịch trực &rarr;
                                 </a>
                                 <button type="button" data-open-booking
                                     th:attr="data-doctor-id=${doc.staffId}, data-doctor-name=${doc.fullName}"
-                                    class="cv-btn cv-btn--secondary" style="padding: 0.42rem 0.9rem; font-size: 0.8rem;">
+                                    class="cv-btn cv-btn--secondary"
+                                    style="padding: 0.42rem 0.9rem; font-size: 0.8rem;">
                                     <i class="bi bi-calendar-plus"></i> Đặt lịch
                                 </button>
                             </div>
@@ -1214,7 +1231,8 @@
                             <div class="cv-news-editorial__subgrid">
                                 <article class="cv-news-subcard" th:each="item, stat : ${latestNews}"
                                     th:if="${stat.index > 0 and stat.index <= 3}">
-                                    <a th:href="@{/news/{slug}(slug=${item.slug})}" class="cv-news-subcard__thumb mb-3 mt-0">
+                                    <a th:href="@{/news/{slug}(slug=${item.slug})}"
+                                        class="cv-news-subcard__thumb mb-3 mt-0">
                                         <img th:if="${item.thumbnail != null and !#strings.isEmpty(item.thumbnail)}"
                                             th:src="${item.thumbnail}" th:alt="${item.title}" loading="lazy" />
                                         <img th:if="${item.thumbnail == null or #strings.isEmpty(item.thumbnail)}"
@@ -1323,19 +1341,23 @@
 
                                     <div class="cv-visit__schedule">
                                         <div class="cv-visit__row">
-                                            <span class="cv-visit__row-label"><i class="bi bi-clock text-primary me-1"></i>Giờ mở cửa</span>
+                                            <span class="cv-visit__row-label"><i
+                                                    class="bi bi-clock text-primary me-1"></i>Giờ mở cửa</span>
                                             <span class="cv-visit__row-val" th:text="${br.openingTime != null and br.closingTime != null
                                                       ? #temporals.format(br.openingTime, 'HH:mm') + ' – ' + #temporals.format(br.closingTime, 'HH:mm')
                                                       : '08:00 – 20:00'}">08:00 – 20:00</span>
                                         </div>
                                         <div class="cv-visit__row">
-                                            <span class="cv-visit__row-label"><i class="bi bi-calendar-week text-primary me-1"></i>Ngày làm việc</span>
+                                            <span class="cv-visit__row-label"><i
+                                                    class="bi bi-calendar-week text-primary me-1"></i>Ngày làm
+                                                việc</span>
                                             <span class="cv-visit__row-val" th:text="${br.workingDays != null and !#strings.isEmpty(br.workingDays)
                                                       ? 'Thứ ' + br.workingDays
                                                       : 'Thứ 2 – Chủ nhật'}">Thứ 2 – Chủ nhật</span>
                                         </div>
                                         <div class="cv-visit__row">
-                                            <span class="cv-visit__row-label"><i class="bi bi-telephone text-primary me-1"></i>Điện thoại</span>
+                                            <span class="cv-visit__row-label"><i
+                                                    class="bi bi-telephone text-primary me-1"></i>Điện thoại</span>
                                             <div class="cv-visit__phones">
                                                 <a th:if="${br.phone != null and !#strings.isEmpty(br.phone)}"
                                                     th:href="'tel:' + ${br.phone}" th:text="${br.phone}">0985 575
@@ -1347,7 +1369,8 @@
                                         </div>
                                         <div class="cv-visit__row"
                                             th:if="${br.email != null and !#strings.isEmpty(br.email)}">
-                                            <span class="cv-visit__row-label"><i class="bi bi-envelope text-primary me-1"></i>Email</span>
+                                            <span class="cv-visit__row-label"><i
+                                                    class="bi bi-envelope text-primary me-1"></i>Email</span>
                                             <span class="cv-visit__row-val"
                                                 th:text="${br.email}">contact@cuongvietdental.vn</span>
                                         </div>
@@ -1431,243 +1454,254 @@
         <form id="bookingForm" class="cv-drawer__form" novalidate>
             <div class="cv-drawer__body">
                 <div id="bkFormFields">
-                <!-- Khối hướng dẫn và link đồng bộ sang trang /portal/appointments/new -->
-                <div class="cv-drawer__info-box">
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <span style="font-weight: 700; color: var(--cp-primary); font-size: 12.5px;">
-                            <i class="bi bi-shield-check me-1"></i> Giữ chỗ trực tuyến
-                        </span>
-                        <a id="bkGoFullPageBtn" th:href="@{/portal/appointments/new}" class="fw-semibold text-primary"
-                            style="font-size: 12px; text-decoration: none;"
-                            title="Xem chi tiết khung giờ trống và chọn slot thời gian chính xác">
-                            Trang đặt lịch đầy đủ <i class="bi bi-arrow-right-short"></i>
-                        </a>
+                    <!-- Khối hướng dẫn và link đồng bộ sang trang /portal/appointments/new -->
+                    <div class="cv-drawer__info-box">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <span style="font-weight: 700; color: var(--cp-primary); font-size: 12.5px;">
+                                <i class="bi bi-shield-check me-1"></i> Giữ chỗ trực tuyến
+                            </span>
+                            <a id="bkGoFullPageBtn" th:href="@{/portal/appointments/new}"
+                                class="fw-semibold text-primary" style="font-size: 12px; text-decoration: none;"
+                                title="Xem chi tiết khung giờ trống và chọn slot thời gian chính xác">
+                                Trang đặt lịch đầy đủ <i class="bi bi-arrow-right-short"></i>
+                            </a>
+                        </div>
+                        <p class="mb-0" style="font-size: 12.5px; line-height: 1.55; color: var(--cp-ink-soft);">
+                            Thông tin bạn chọn bên dưới sẽ được tự động đồng bộ sang trang đặt lịch trực tuyến, hoặc bạn
+                            có
+                            thể gửi nhanh yêu cầu để lễ tân gọi xác nhận.
+                        </p>
                     </div>
-                    <p class="mb-0" style="font-size: 12.5px; line-height: 1.55; color: var(--cp-ink-soft);">
-                        Thông tin bạn chọn bên dưới sẽ được tự động đồng bộ sang trang đặt lịch trực tuyến, hoặc bạn có
-                        thể gửi nhanh yêu cầu để lễ tân gọi xác nhận.
-                    </p>
-                </div>
 
-                <!-- 1. Chi nhánh tiếp nhận -->
-                <div class="cv-form-group">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <label for="bkBranch" class="cv-form-label mb-0">
-                            <i class="bi bi-geo-alt-fill text-primary me-1"></i> Cơ sở (Chi nhánh) <span
+                    <!-- 1. Chi nhánh tiếp nhận -->
+                    <div class="cv-form-group">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label for="bkBranch" class="cv-form-label mb-0">
+                                <i class="bi bi-geo-alt-fill text-primary me-1"></i> Cơ sở (Chi nhánh) <span
+                                    class="text-danger">*</span>
+                            </label>
+                            <span id="bkBranchBadge" class="small text-muted text-truncate"
+                                style="max-width: 220px; font-size: 11.5px;"></span>
+                        </div>
+                        <select id="bkBranch" name="branchId" class="cv-form-select" required>
+                            <th:block th:if="${branches != null and !#lists.isEmpty(branches)}">
+                                <option th:each="b : ${branches}" th:value="${b.branchId}" th:text="${b.branchName}"
+                                    th:attr="data-address=${b.address}, data-phone=${b.phone}"
+                                    th:selected="${currentPortalBranch != null and currentPortalBranch.branchId == b.branchId}">
+                                </option>
+                            </th:block>
+                            <option th:if="${branches == null or #lists.isEmpty(branches)}" value=""
+                                data-phone="0987654321">Cơ sở Nha khoa Cường Việt</option>
+                        </select>
+                    </div>
+
+                    <!-- 2. Dịch vụ quan tâm + Nút Chi tiết dịch vụ -->
+                    <div class="cv-form-group">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label for="bkService" class="cv-form-label mb-0">
+                                <i class="bi bi-heart-pulse-fill text-primary me-1"></i> Dịch vụ quan tâm
+                            </label>
+                            <a id="bkServiceDetailBtn" href="/services" target="_blank" class="cv-btn-link-detail"
+                                style="display: none;">
+                                <i class="bi bi-box-arrow-up-right"></i> Chi tiết
+                            </a>
+                        </div>
+                        <select id="bkService" name="serviceId" class="cv-form-select">
+                            <option value="" data-url="/services" data-name="Khám & tư vấn tổng quát">Khám &amp; tư vấn
+                                tổng
+                                quát (Chưa chọn dịch vụ cụ thể)</option>
+                            <th:block th:if="${bookingServices != null and !#lists.isEmpty(bookingServices)}">
+                                <option th:each="svc : ${bookingServices}" th:value="${svc.serviceId}"
+                                    th:text="${svc.serviceName}"
+                                    th:attr="data-url=@{/services/{id}(id=${svc.serviceId})}, data-name=${svc.serviceName}">
+                                    Tên dịch vụ</option>
+                            </th:block>
+                            <th:block
+                                th:if="${(bookingServices == null or #lists.isEmpty(bookingServices)) and portalServices != null and !#lists.isEmpty(portalServices)}">
+                                <option th:each="svc : ${portalServices}" th:value="${svc.serviceId}"
+                                    th:text="${svc.serviceName}"
+                                    th:attr="data-url=@{/services/{id}(id=${svc.serviceId})}, data-name=${svc.serviceName}">
+                                    Tên dịch vụ</option>
+                            </th:block>
+                        </select>
+                    </div>
+
+                    <!-- 3. Người khám (chọn từ hồ sơ của tài khoản khi đã đăng nhập; ẩn nhập tự do) -->
+                    <div id="bkProfileGroup" class="cv-form-group" style="display: none;">
+                        <label for="bkProfile" class="cv-form-label">
+                            <i class="bi bi-person-vcard-fill text-primary me-1"></i> Người khám <span
                                 class="text-danger">*</span>
                         </label>
-                        <span id="bkBranchBadge" class="small text-muted text-truncate"
-                            style="max-width: 220px; font-size: 11.5px;"></span>
+                        <select id="bkProfile" name="profileId" class="cv-form-select"></select>
                     </div>
-                    <select id="bkBranch" name="branchId" class="cv-form-select" required>
-                        <th:block th:if="${branches != null and !#lists.isEmpty(branches)}">
-                            <option th:each="b : ${branches}" th:value="${b.branchId}" th:text="${b.branchName}"
-                                th:attr="data-address=${b.address}, data-phone=${b.phone}"
-                                th:selected="${currentPortalBranch != null and currentPortalBranch.branchId == b.branchId}">
-                            </option>
-                        </th:block>
-                        <option th:if="${branches == null or #lists.isEmpty(branches)}" value=""
-                            data-phone="0987654321">Cơ sở Nha khoa Cường Việt</option>
-                    </select>
-                </div>
 
-                <!-- 2. Dịch vụ quan tâm + Nút Chi tiết dịch vụ -->
-                <div class="cv-form-group">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <label for="bkService" class="cv-form-label mb-0">
-                            <i class="bi bi-heart-pulse-fill text-primary me-1"></i> Dịch vụ quan tâm
-                        </label>
-                        <a id="bkServiceDetailBtn" href="/services" target="_blank" class="cv-btn-link-detail"
-                            style="display: none;">
-                            <i class="bi bi-box-arrow-up-right"></i> Chi tiết
-                        </a>
-                    </div>
-                    <select id="bkService" name="serviceId" class="cv-form-select">
-                        <option value="" data-url="/services" data-name="Khám & tư vấn tổng quát">Khám &amp; tư vấn tổng
-                            quát (Chưa chọn dịch vụ cụ thể)</option>
-                        <th:block th:if="${bookingServices != null and !#lists.isEmpty(bookingServices)}">
-                            <option th:each="svc : ${bookingServices}" th:value="${svc.serviceId}"
-                                th:text="${svc.serviceName}"
-                                th:attr="data-url=@{/services/{id}(id=${svc.serviceId})}, data-name=${svc.serviceName}">
-                                Tên dịch vụ</option>
-                        </th:block>
-                        <th:block th:if="${(bookingServices == null or #lists.isEmpty(bookingServices)) and portalServices != null and !#lists.isEmpty(portalServices)}">
-                            <option th:each="svc : ${portalServices}" th:value="${svc.serviceId}"
-                                th:text="${svc.serviceName}"
-                                th:attr="data-url=@{/services/{id}(id=${svc.serviceId})}, data-name=${svc.serviceName}">
-                                Tên dịch vụ</option>
-                        </th:block>
-                    </select>
-                </div>
-
-                <!-- 3. Người khám (chọn từ hồ sơ của tài khoản khi đã đăng nhập; ẩn nhập tự do) -->
-                <div id="bkProfileGroup" class="cv-form-group" style="display: none;">
-                    <label for="bkProfile" class="cv-form-label">
-                        <i class="bi bi-person-vcard-fill text-primary me-1"></i> Người khám <span
-                            class="text-danger">*</span>
-                    </label>
-                    <select id="bkProfile" name="profileId" class="cv-form-select"></select>
-                </div>
-
-                <!-- 4. Ngày mong muốn & 5. Buổi khám -->
-                <div class="cv-form-row-2">
-                    <div>
-                        <label for="bkDateDisplay" class="cv-form-label">
-                            <i class="bi bi-calendar-event-fill text-primary me-1"></i> Ngày mong muốn <span
-                                class="text-danger">*</span>
-                        </label>
-                        <div class="position-relative" id="bkDatePickerWrap">
-                            <input id="bkDateDisplay" type="text" class="cv-form-input pe-5" placeholder="dd/mm/yyyy"
-                                autocomplete="off" inputmode="numeric" required />
-                            <input id="bkDate" name="date" type="hidden" required />
-                            <button type="button" id="bkDateToggleBtn"
-                                class="btn btn-link text-secondary position-absolute top-50 end-0 translate-middle-y px-2 text-decoration-none"
-                                aria-label="Mở lịch chọn ngày">
-                                <i class="bi bi-calendar3"></i>
-                            </button>
-                            <div id="bkDateCalendarPopover" class="card shadow-lg border d-none"
-                                style="position: absolute; top: calc(100% + 6px); left: 0; z-index: 1060; width: 292px; border-radius: 12px;">
-                                <div class="card-body p-3">
-                                    <div class="d-flex align-items-center justify-content-between gap-1 mb-2">
-                                        <button type="button" id="bkCalPrevMonth"
-                                            class="btn btn-sm btn-light border px-2 py-1" title="Tháng trước">
-                                            <i class="bi bi-chevron-left"></i>
-                                        </button>
-                                        <div class="d-flex align-items-center gap-1">
-                                            <select id="bkCalMonthSelect" class="form-select form-select-sm fw-semibold"
-                                                style="width: auto; font-size: 12.5px;"></select>
-                                            <input id="bkCalYearInput" type="number"
-                                                class="form-control form-control-sm text-center fw-semibold"
-                                                style="width: 72px; font-size: 12.5px;" min="2020" max="2099" />
+                    <!-- 4. Ngày mong muốn & 5. Buổi khám -->
+                    <div class="cv-form-row-2">
+                        <div>
+                            <label for="bkDateDisplay" class="cv-form-label">
+                                <i class="bi bi-calendar-event-fill text-primary me-1"></i> Ngày mong muốn <span
+                                    class="text-danger">*</span>
+                            </label>
+                            <div class="position-relative" id="bkDatePickerWrap">
+                                <input id="bkDateDisplay" type="text" class="cv-form-input pe-5"
+                                    placeholder="dd/mm/yyyy" autocomplete="off" inputmode="numeric" required />
+                                <input id="bkDate" name="date" type="hidden" required />
+                                <button type="button" id="bkDateToggleBtn"
+                                    class="btn btn-link text-secondary position-absolute top-50 end-0 translate-middle-y px-2 text-decoration-none"
+                                    aria-label="Mở lịch chọn ngày">
+                                    <i class="bi bi-calendar3"></i>
+                                </button>
+                                <div id="bkDateCalendarPopover" class="card shadow-lg border d-none"
+                                    style="position: absolute; top: calc(100% + 6px); left: 0; z-index: 1060; width: 292px; border-radius: 12px;">
+                                    <div class="card-body p-3">
+                                        <div class="d-flex align-items-center justify-content-between gap-1 mb-2">
+                                            <button type="button" id="bkCalPrevMonth"
+                                                class="btn btn-sm btn-light border px-2 py-1" title="Tháng trước">
+                                                <i class="bi bi-chevron-left"></i>
+                                            </button>
+                                            <div class="d-flex align-items-center gap-1">
+                                                <select id="bkCalMonthSelect"
+                                                    class="form-select form-select-sm fw-semibold"
+                                                    style="width: auto; font-size: 12.5px;"></select>
+                                                <input id="bkCalYearInput" type="number"
+                                                    class="form-control form-control-sm text-center fw-semibold"
+                                                    style="width: 72px; font-size: 12.5px;" min="2020" max="2099" />
+                                            </div>
+                                            <button type="button" id="bkCalNextMonth"
+                                                class="btn btn-sm btn-light border px-2 py-1" title="Tháng sau">
+                                                <i class="bi bi-chevron-right"></i>
+                                            </button>
                                         </div>
-                                        <button type="button" id="bkCalNextMonth"
-                                            class="btn btn-sm btn-light border px-2 py-1" title="Tháng sau">
-                                            <i class="bi bi-chevron-right"></i>
-                                        </button>
-                                    </div>
-                                    <div class="d-grid text-center text-muted fw-semibold mb-1"
-                                        style="grid-template-columns: repeat(7, 1fr); font-size: 11.5px;">
-                                        <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
-                                    </div>
-                                    <div id="bkCalDaysGrid" class="d-grid gap-1"
-                                        style="grid-template-columns: repeat(7, 1fr);"></div>
-                                    <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
-                                        <span class="text-muted" style="font-size: 11.5px;">Nhập dd/mm/yyyy hoặc
-                                            chọn</span>
-                                        <button type="button" id="bkCalTodayBtn"
-                                            class="btn btn-sm btn-link p-0 text-decoration-none fw-semibold"
-                                            style="font-size: 12.5px;">Hôm nay</button>
+                                        <div class="d-grid text-center text-muted fw-semibold mb-1"
+                                            style="grid-template-columns: repeat(7, 1fr); font-size: 11.5px;">
+                                            <span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span>
+                                        </div>
+                                        <div id="bkCalDaysGrid" class="d-grid gap-1"
+                                            style="grid-template-columns: repeat(7, 1fr);"></div>
+                                        <div
+                                            class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+                                            <span class="text-muted" style="font-size: 11.5px;">Nhập dd/mm/yyyy hoặc
+                                                chọn</span>
+                                            <button type="button" id="bkCalTodayBtn"
+                                                class="btn btn-sm btn-link p-0 text-decoration-none fw-semibold"
+                                                style="font-size: 12.5px;">Hôm nay</button>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                    <div>
-                        <label for="bkSession" class="cv-form-label">
-                            <i class="bi bi-clock-fill text-primary me-1"></i> Buổi khám <span
-                                class="text-danger">*</span>
-                        </label>
-                        <select id="bkSession" name="session" class="cv-form-select" required>
-                            <option value="MORNING">Buổi sáng (08:00 – 12:00)</option>
-                            <option value="AFTERNOON" selected>Buổi chiều (13:30 – 17:30)</option>
-                            <option value="EVENING">Buổi tối (18:00 – 21:30)</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- 6. Bác sĩ chỉ định & 7. Giờ hẹn dự kiến -->
-                <div class="cv-form-row-2">
-                    <div>
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <label for="bkDoctor" class="cv-form-label mb-0">
-                                <i class="bi bi-person-badge-fill text-primary me-1"></i> Bác sĩ chỉ định
+                        <div>
+                            <label for="bkSession" class="cv-form-label">
+                                <i class="bi bi-clock-fill text-primary me-1"></i> Buổi khám <span
+                                    class="text-danger">*</span>
                             </label>
+                            <select id="bkSession" name="session" class="cv-form-select" required>
+                                <option value="MORNING">Buổi sáng (08:00 – 12:00)</option>
+                                <option value="AFTERNOON" selected>Buổi chiều (13:30 – 17:30)</option>
+                                <option value="EVENING">Buổi tối (18:00 – 21:30)</option>
+                            </select>
                         </div>
-                        <select id="bkDoctor" name="doctorId" class="cv-form-select">
-                            <option value="">Không yêu cầu bác sĩ cụ thể</option>
-                        </select>
                     </div>
-                    <div>
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <label for="bkSlotTime" class="cv-form-label mb-0">
-                                <i class="bi bi-stopwatch-fill text-primary me-1"></i> Giờ hẹn dự kiến
+
+                    <!-- 6. Bác sĩ chỉ định & 7. Giờ hẹn dự kiến -->
+                    <div class="cv-form-row-2">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label for="bkDoctor" class="cv-form-label mb-0">
+                                    <i class="bi bi-person-badge-fill text-primary me-1"></i> Bác sĩ chỉ định
+                                </label>
+                            </div>
+                            <select id="bkDoctor" name="doctorId" class="cv-form-select">
+                                <option value="">Không yêu cầu bác sĩ cụ thể</option>
+                            </select>
+                        </div>
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label for="bkSlotTime" class="cv-form-label mb-0">
+                                    <i class="bi bi-stopwatch-fill text-primary me-1"></i> Giờ hẹn dự kiến
+                                </label>
+                            </div>
+                            <select id="bkSlotTime" name="slotTime" class="cv-form-select">
+                                <option value="">Đang tải giờ hẹn...</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Thông báo kiểm tra lịch trực và khả năng tiếp nhận theo chính sách -->
+                    <div id="bkAvailabilityNotice" class="cv-drawer__notice" style="display: none;"></div>
+                    <div id="bkOverlapWarningPanel" class="mt-2" style="display: none;"></div>
+
+                    <!-- Thông tin người đặt (chỉ hiển thị cho khách vãng lai chưa đăng nhập) -->
+                    <div id="bkGuestContactRow" class="cv-form-row-2">
+                        <div>
+                            <label for="bkName" class="cv-form-label">
+                                <i class="bi bi-person-fill text-primary me-1"></i> Họ và tên <span
+                                    class="text-danger">*</span>
                             </label>
+                            <input id="bkName" name="name" type="text" required placeholder="Nguyễn Văn A"
+                                class="cv-form-input" />
                         </div>
-                        <select id="bkSlotTime" name="slotTime" class="cv-form-select">
-                            <option value="">Đang tải giờ hẹn...</option>
-                        </select>
+                        <div>
+                            <label for="bkPhone" class="cv-form-label">
+                                <i class="bi bi-telephone-fill text-primary me-1"></i> Số điện thoại <span
+                                    class="text-danger">*</span>
+                            </label>
+                            <input id="bkPhone" name="phone" type="tel" required pattern="[0-9\s+.-]{8,15}"
+                                placeholder="0912 345 678" class="cv-form-input" />
+                        </div>
                     </div>
-                </div>
 
-                <!-- Thông báo kiểm tra lịch trực và khả năng tiếp nhận theo chính sách -->
-                <div id="bkAvailabilityNotice" class="cv-drawer__notice" style="display: none;"></div>
-                <div id="bkOverlapWarningPanel" class="mt-2" style="display: none;"></div>
+                    <!-- 8. Lý do đến khám / Triệu chứng ban đầu -->
 
-                <!-- Thông tin người đặt (chỉ hiển thị cho khách vãng lai chưa đăng nhập) -->
-                <div id="bkGuestContactRow" class="cv-form-row-2">
-                    <div>
-                        <label for="bkName" class="cv-form-label">
-                            <i class="bi bi-person-fill text-primary me-1"></i> Họ và tên <span
-                                class="text-danger">*</span>
+                    <div class="cv-form-group">
+                        <label for="bkNote" class="cv-form-label">
+                            <i class="bi bi-chat-left-dots-fill text-primary me-1"></i> Lý do đến khám / Triệu chứng ban
+                            đầu
                         </label>
-                        <input id="bkName" name="name" type="text" required placeholder="Nguyễn Văn A"
-                            class="cv-form-input" />
+                        <textarea id="bkNote" name="note" rows="2"
+                            placeholder="Ví dụ: đau buốt răng hàm dưới, kiểm tra khớp cắn, tư vấn niềng răng..."
+                            class="cv-form-textarea"></textarea>
                     </div>
-                    <div>
-                        <label for="bkPhone" class="cv-form-label">
-                            <i class="bi bi-telephone-fill text-primary me-1"></i> Số điện thoại <span
-                                class="text-danger">*</span>
-                        </label>
-                        <input id="bkPhone" name="phone" type="tel" required pattern="[0-9\s+.-]{8,15}"
-                            placeholder="0912 345 678" class="cv-form-input" />
+
+                    <p id="bookingError" class="cv-drawer__error" role="alert"></p>
+
+                    <div id="bookingSuccess" class="cv-drawer__success">
+                        <p class="cv-drawer__success-title">
+                            <i class="bi bi-check-circle-fill me-1"></i> Đã ghi nhận thông tin đặt lịch
+                        </p>
+                        <p id="bookingSummary" class="cv-drawer__success-desc"></p>
+                        <div id="bookingActionNext" class="mt-2" style="display: none;">
+                            <a id="bookingNextLink" href="/portal/appointments/new" class="cv-btn cv-btn--primary"
+                                style="padding: 0.45rem 0.9rem; font-size: 0.8rem;">
+                                Mở chi tiết lịch hẹn
+                            </a>
+                        </div>
+                        <p
+                            style="margin-top: 0.75rem; margin-bottom: 0; font-size: 0.78rem; color: var(--cv-ink-muted);">
+                            Cần xác nhận lịch gấp? Gọi trực tiếp cơ sở:
+                            <a id="bookingBranchPhoneCall" th:href="'tel:' + ${effectivePhone}"
+                                style="font-weight: 700; color: var(--cv-primary); text-decoration: underline;"
+                                th:text="${effectivePhone}">0987654321</a>
+                        </p>
                     </div>
-                </div>
-
-                <!-- 8. Lý do đến khám / Triệu chứng ban đầu -->
-
-                <div class="cv-form-group">
-                    <label for="bkNote" class="cv-form-label">
-                        <i class="bi bi-chat-left-dots-fill text-primary me-1"></i> Lý do đến khám / Triệu chứng ban đầu
-                    </label>
-                    <textarea id="bkNote" name="note" rows="2"
-                        placeholder="Ví dụ: đau buốt răng hàm dưới, kiểm tra khớp cắn, tư vấn niềng răng..."
-                        class="cv-form-textarea"></textarea>
-                </div>
-
-                <p id="bookingError" class="cv-drawer__error" role="alert"></p>
-
-                <div id="bookingSuccess" class="cv-drawer__success">
-                    <p class="cv-drawer__success-title">
-                        <i class="bi bi-check-circle-fill me-1"></i> Đã ghi nhận thông tin đặt lịch
-                    </p>
-                    <p id="bookingSummary" class="cv-drawer__success-desc"></p>
-                    <div id="bookingActionNext" class="mt-2" style="display: none;">
-                        <a id="bookingNextLink" href="/portal/appointments/new" class="cv-btn cv-btn--primary"
-                            style="padding: 0.45rem 0.9rem; font-size: 0.8rem;">
-                            Mở chi tiết lịch hẹn
-                        </a>
-                    </div>
-                    <p style="margin-top: 0.75rem; margin-bottom: 0; font-size: 0.78rem; color: var(--cv-ink-muted);">
-                        Cần xác nhận lịch gấp? Gọi trực tiếp cơ sở:
-                        <a id="bookingBranchPhoneCall" th:href="'tel:' + ${effectivePhone}"
-                            style="font-weight: 700; color: var(--cv-primary); text-decoration: underline;"
-                            th:text="${effectivePhone}">0987654321</a>
-                    </p>
-                </div>
                 </div> <!-- /#bkFormFields -->
 
                 <!-- Khối hiển thị trạng thái Thành công chuyên nghiệp -->
                 <div id="bkSuccessView" class="py-2" style="display: none;">
                     <div class="text-center mb-3">
-                        <div class="d-inline-flex align-items-center justify-content-center bg-success-subtle text-success rounded-circle mb-2" style="width: 58px; height: 58px;">
+                        <div class="d-inline-flex align-items-center justify-content-center bg-success-subtle text-success rounded-circle mb-2"
+                            style="width: 58px; height: 58px;">
                             <i class="bi bi-check-circle-fill" style="font-size: 2.2rem;"></i>
                         </div>
                         <h3 class="fw-bold mb-1 text-dark" style="font-size: 1.25rem;">Đặt lịch khám thành công!</h3>
-                        <p class="text-muted small mb-0" style="line-height: 1.45;">Yêu cầu đặt hẹn đã được chuyển tới hệ thống tiếp đón của phòng khám.</p>
+                        <p class="text-muted small mb-0" style="line-height: 1.45;">Yêu cầu đặt hẹn đã được chuyển tới
+                            hệ thống tiếp đón của phòng khám.</p>
                     </div>
 
-                    <div class="card border border-light-subtle shadow-sm p-3 mb-3" style="border-radius: 12px; background: #f8fafc; font-size: 0.85rem;">
-                        <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom border-secondary-subtle">
+                    <div class="card border border-light-subtle shadow-sm p-3 mb-3"
+                        style="border-radius: 12px; background: #f8fafc; font-size: 0.85rem;">
+                        <div
+                            class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom border-secondary-subtle">
                             <span class="text-muted">Mã lịch hẹn</span>
                             <span id="bkSuccessCode" class="fw-bold text-primary font-monospace fs-6">BK-...</span>
                         </div>
@@ -1685,26 +1719,35 @@
                         </div>
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <span class="text-muted">Dịch vụ quan tâm</span>
-                            <span id="bkSuccessService" class="fw-semibold text-dark text-end text-truncate" style="max-width: 200px;">-</span>
+                            <span id="bkSuccessService" class="fw-semibold text-dark text-end text-truncate"
+                                style="max-width: 200px;">-</span>
                         </div>
-                        <div class="d-flex justify-content-between align-items-center pt-2 border-top border-secondary-subtle">
+                        <div
+                            class="d-flex justify-content-between align-items-center pt-2 border-top border-secondary-subtle">
                             <span class="text-muted">Trạng thái</span>
-                            <span class="badge bg-warning text-dark"><i class="bi bi-clock-history me-1"></i>Chờ xác nhận</span>
+                            <span class="badge bg-warning text-dark"><i class="bi bi-clock-history me-1"></i>Chờ xác
+                                nhận</span>
                         </div>
                     </div>
 
-                    <div class="alert alert-info border-0 py-2 px-3 mb-3 small d-flex align-items-start gap-2" style="background-color: #e0f2fe; color: #0369a1; border-radius: 8px;">
+                    <div class="alert alert-info border-0 py-2 px-3 mb-3 small d-flex align-items-start gap-2"
+                        style="background-color: #e0f2fe; color: #0369a1; border-radius: 8px;">
                         <i class="bi bi-info-circle-fill fs-6 mt-1"></i>
                         <div style="font-size: 0.8rem; line-height: 1.4;">
-                            Lịch hẹn đang ở trạng thái <strong>Chờ xác nhận</strong>. Lễ tân/CSKH sẽ gọi xác nhận trước giờ khám, hoặc bạn có thể đến thẳng quầy để được <strong>Tiếp đón ngay</strong>.
+                            Lịch hẹn đang ở trạng thái <strong>Chờ xác nhận</strong>. Lễ tân/CSKH sẽ gọi xác nhận trước
+                            giờ khám, hoặc bạn có thể đến thẳng quầy để được <strong>Tiếp đón ngay</strong>.
                         </div>
                     </div>
 
                     <div class="d-grid gap-2">
-                        <a id="bkSuccessViewLink" href="/portal/appointments" class="cv-btn cv-btn--primary text-center text-white text-decoration-none py-2" style="font-size: 0.9rem;">
+                        <a id="bkSuccessViewLink" href="/portal/appointments"
+                            class="cv-btn cv-btn--primary text-center text-white text-decoration-none py-2"
+                            style="font-size: 0.9rem;">
                             <i class="bi bi-calendar-check me-1"></i> Xem lịch hẹn của tôi
                         </a>
-                        <button type="button" id="bkSuccessNewBookingBtn" class="btn btn-outline-secondary py-2 fw-semibold" style="border-radius: 8px; font-size: 0.85rem;">
+                        <button type="button" id="bkSuccessNewBookingBtn"
+                            class="btn btn-outline-secondary py-2 fw-semibold"
+                            style="border-radius: 8px; font-size: 0.85rem;">
                             <i class="bi bi-plus-circle me-1"></i> Đặt lịch hẹn khác
                         </button>
                     </div>
@@ -1719,12 +1762,7 @@
                     <i id="bkSubmitIcon" class="bi bi-send-check me-1"></i>
                     <span id="bkSubmitText">Gửi yêu cầu đặt lịch</span>
                 </button>
-                <p class="cv-drawer__foot-note">
-                    Hoặc liên hệ hotline:
-                    <a id="bookingFootPhoneCall" th:href="'tel:' + ${effectivePhone}"
-                        style="font-weight: 600; color: var(--cv-ink-muted); text-decoration: underline;"
-                        th:text="${effectivePhone}">0987654321</a>
-                </p>
+
             </div>
         </form>
     </aside>

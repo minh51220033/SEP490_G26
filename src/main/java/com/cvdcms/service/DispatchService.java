@@ -366,9 +366,10 @@ public class DispatchService {
         Long previousDoctor = visit.getPrimaryDoctor() == null ? null : visit.getPrimaryDoctor().getStaffId();
         boolean overridesRequest = requestedDoctor != null && !requestedDoctor.equals(doctorId);
         boolean transfersQueue = previousDoctor != null && !previousDoctor.equals(doctorId);
-        if (transfersQueue && tickets.findByVisitVisitIdAndQueueType(visitId, QueueType.EXAM)
-                .filter(t -> t.getStatus() != QueueStatus.WAITING && t.getStatus() != QueueStatus.PAUSED).isPresent())
-            throw fail(HttpStatus.CONFLICT, "Số đã được gọi hoặc đang phục vụ; không thể chuyển bác sĩ tại bàn điều phối.");
+        if (transfersQueue) {
+            throw fail(HttpStatus.CONFLICT,
+                    "Không hỗ trợ đổi bác sĩ tại bàn điều phối. Việc chuyển bác sĩ phụ trách do bác sĩ điều trị thực hiện trong màn hình khám bệnh.");
+        }
 
         // Ràng buộc chống quá tải khi phân công hoặc chuyển bác sĩ
         if (selectedDoctor != null && (previousDoctor == null || transfersQueue)) {

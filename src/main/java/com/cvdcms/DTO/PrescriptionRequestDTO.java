@@ -25,6 +25,8 @@ public class PrescriptionRequestDTO {
     private String guardianInfo;
     private Boolean confirmAllergyWarning;
     private String clientRequestId;
+    /** Bác sĩ chủ động chọn có cần CSKH chăm sóc sau kê đơn hay không (mặc định false). */
+    private Boolean requirePostPrescriptionCare;
 
     @Builder.Default
     private List<PrescriptionItemRequestDTO> items = new ArrayList<>();

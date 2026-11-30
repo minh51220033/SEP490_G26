@@ -163,11 +163,35 @@
         el.hidden = !text;
     }
 
+    function getCsrfHeaders() {
+        const metaToken = document.querySelector('meta[name="_csrf"]')?.getAttribute("content");
+        const metaHeader = document.querySelector('meta[name="_csrf_header"]')?.getAttribute("content") || "X-CSRF-TOKEN";
+        if (metaToken) {
+            return { [metaHeader]: metaToken };
+        }
+        const cookieMatch = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+        if (cookieMatch) {
+            return { "X-XSRF-TOKEN": decodeURIComponent(cookieMatch[1]) };
+        }
+        return {};
+    }
+
+    function canEscalateTask(t) {
+        if (!t || isTaskClosed(t)) return false;
+        if (typeof t.canEscalateToDoctor === "boolean") return t.canEscalateToDoctor;
+        const group = t.careGroup || t.taskType;
+        return group === "POST_TREATMENT_FOLLOWUP"
+            || group === "MEDICATION_REMINDER"
+            || group === "FEEDBACK_COMPLAINT";
+    }
+
     async function request(url, options = {}) {
+        const method = String(options.method || "GET").toUpperCase();
+        const csrfHeaders = (method === "GET" || method === "HEAD" || method === "OPTIONS") ? {} : getCsrfHeaders();
         const response = await fetch(url, {
             credentials: "same-origin",
-            headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-            ...options
+            ...options,
+            headers: { "Content-Type": "application/json", ...csrfHeaders, ...(options.headers || {}) }
         });
         const raw = await response.text();
         let body = null;
@@ -1777,9 +1801,6 @@
                                 <button type="button" class="btn btn-primary btn-sm cc-act-btn" data-record-interaction="${t.taskId}" title="Chi tiết & Ghi kết quả liên hệ" style="background:linear-gradient(135deg, #0284c7, #2563eb);border:none;">
                                     <i class="bi bi-pencil-square"></i> Ghi KQ
                                 </button>
-                                <button type="button" class="btn btn-outline-danger btn-sm cc-act-btn" data-escalate-task="${t.taskId}" title="Chuyển Bác sĩ hỗ trợ chuyên môn">
-                                    <i class="bi bi-arrow-up-right-circle"></i> Chuyển BS
-                                </button>
                                 <button type="button" class="btn btn-outline-secondary btn-sm cc-act-btn" data-view-history="${t.profileId}" title="Xem lịch sử chăm sóc bệnh nhân">
                                     <i class="bi bi-clock-history"></i> Lịch sử
                                 </button>
@@ -2020,18 +2041,33 @@
     function renderInteractionSpecialContextBox(t) {
         const box = $("interactionSpecialContextBox");
         if (!box) return;
+        const group = t.careGroup || t.taskType;
         const type = t.taskType || t.careGroup;
-        if (type === "DOCTOR_LEAVE_RESCHEDULE" || (type === "APPOINTMENT_REMINDER" && t.appointmentId)) {
-            const isLeave = type === "DOCTOR_LEAVE_RESCHEDULE";
+        const isAppointmentContext = group === "DOCTOR_LEAVE_RESCHEDULE"
+            || group === "APPOINTMENT_REMINDER"
+            || group === "NO_SHOW_RECALL";
+        if (isAppointmentContext) {
+            const isLeave = group === "DOCTOR_LEAVE_RESCHEDULE";
+            const isNoShow = group === "NO_SHOW_RECALL";
+            const titleText = isLeave
+                ? "Bác sĩ nghỉ – Cần liên hệ bệnh nhân"
+                : (isNoShow ? "Lịch lỡ hẹn – Thao tác lịch khám" : "Nhắc lịch hẹn – Thao tác lịch khám");
+            const titleIcon = isLeave ? "bi-calendar-x" : (isNoShow ? "bi-calendar-minus" : "bi-calendar2-check");
+            const titleClass = isLeave ? "text-danger" : (isNoShow ? "text-warning-emphasis" : "text-primary");
             const leaveRange = (t.leaveStartDate || "") + (t.leaveEndDate && t.leaveEndDate !== t.leaveStartDate ? " đến " + t.leaveEndDate : "");
             const apptId = t.appointmentId;
+            const apptBranchId = t.appointmentBranchId || t.branchId || "";
+            const canReschedule = Boolean(t.canRescheduleAppointment && apptId);
+            const canRebook = Boolean(t.canRebookMissedAppointment && apptId);
+            const canCancel = Boolean(t.canCancelAppointment && apptId);
+            const hasActions = canReschedule || canRebook || canCancel;
             box.hidden = false;
             box.innerHTML = `
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                    <strong class="${isLeave ? "text-danger" : "text-primary"}">
-                        <i class="bi ${isLeave ? "bi-calendar-x" : "bi-calendar2-check"} me-1"></i>${isLeave ? "Bác sĩ nghỉ – Cần liên hệ bệnh nhân" : "Nhắc lịch hẹn – Thao tác lịch khám"}
+                    <strong class="${titleClass}">
+                        <i class="bi ${titleIcon} me-1"></i>${titleText}
                     </strong>
-                    <span class="badge bg-warning-subtle text-dark border">${escapeHtml(t.branchName || "")}</span>
+                    <span class="badge bg-warning-subtle text-dark border">${escapeHtml(t.appointmentBranchName || t.branchName || "")}</span>
                 </div>
                 <div class="row g-2 small">
                     <div class="col-md-6"><strong>Bác sĩ phụ trách:</strong> ${escapeHtml(t.leaveDoctorName || t.doctorName || "—")}</div>
@@ -2039,31 +2075,43 @@
                     <div class="col-md-6"><strong>Lịch khám:</strong> ${escapeHtml(t.appointmentCode || "—")} · ${escapeHtml(t.appointmentDate || "—")} ${escapeHtml(t.appointmentExpectedTime || "")}</div>
                     <div class="col-md-6"><strong>Trạng thái lịch hẹn:</strong> ${escapeHtml(t.appointmentStatus || "—")}</div>
                 </div>
-                ${apptId ? `
+                ${hasActions ? `
                 <div class="d-flex flex-wrap gap-2 mt-2 pt-2 border-top">
-                    <a class="btn btn-sm btn-primary" href="/reception/appointments?branchId=${encodeURIComponent(t.branchId || "")}&rescheduleId=${encodeURIComponent(apptId)}" target="_blank" rel="noopener">
+                    ${canReschedule ? `
+                    <a class="btn btn-sm btn-primary" href="/reception/appointments/${encodeURIComponent(apptId)}/edit" target="_blank" rel="noopener">
                         <i class="bi bi-calendar2-week me-1"></i>Đổi lịch theo quy trình đặt lịch
-                    </a>
+                    </a>` : ""}
+                    ${canRebook ? `
+                    <a class="btn btn-sm btn-primary" href="/reception/appointments/new?branchId=${encodeURIComponent(apptBranchId)}&patientId=${encodeURIComponent(t.profileId || "")}" target="_blank" rel="noopener">
+                        <i class="bi bi-calendar-plus me-1"></i>Đặt lại lịch mới theo quy trình đặt lịch
+                    </a>` : ""}
+                    ${canCancel ? `
                     <button type="button" class="btn btn-sm btn-outline-danger" id="ccQuickCancelLeaveApptBtn">
                         <i class="bi bi-x-circle me-1"></i>Hủy lịch hẹn này
-                    </button>
+                    </button>` : ""}
+                </div>` : ""}
+                ${t.appointmentActionNote ? `
+                <div class="small text-muted mt-2 pt-2 border-top">
+                    <i class="bi bi-info-circle me-1"></i>${escapeHtml(t.appointmentActionNote)}
                 </div>` : ""}
             `;
             const cancelBtn = $("ccQuickCancelLeaveApptBtn");
-            if (cancelBtn && apptId) {
+            if (cancelBtn && canCancel) {
                 cancelBtn.onclick = async () => {
                     const reason = window.prompt("Nhập lý do hủy lịch hẹn theo yêu cầu của bệnh nhân:");
                     if (!reason || !reason.trim()) return;
                     cancelBtn.disabled = true;
                     try {
-                        await request(`/api/reception/appointments/${apptId}/cancel`, {
+                        const updated = await request(`/api/customer-care/tasks/${t.taskId}/cancel-appointment`, {
                             method: "POST",
-                            body: JSON.stringify({ cancelReason: reason.trim() })
+                            body: JSON.stringify({ reasonCode: "Khác", note: reason.trim() })
                         });
-                        showMessage("Đã hủy lịch hẹn theo quy trình Lễ tân. Vui lòng lưu kết quả liên hệ CSKH.", "success");
-                        $("intContactResult").value = "CONNECTED";
-                        $("intNotes").value = ($("intNotes").value ? $("intNotes").value + "\n" : "") + "Bệnh nhân đồng ý hủy lịch hẹn. Lý do: " + reason.trim();
-                        updateRetryFieldRequirement();
+                        showMessage("Đã hủy lịch hẹn và đồng bộ công việc CSKH thành công.", "success");
+                        state.currentTaskDetail = updated;
+                        renderInteractionTaskHeaderAndAlert(updated);
+                        applyInteractionModalLockState(updated);
+                        renderInteractionHistoryInModal(updated.interactions || []);
+                        await Promise.all([loadSummary(), loadTasks()]);
                     } catch (err) {
                         showMessage(err.message || "Không thể hủy lịch hẹn.", "error");
                     } finally {
@@ -2151,7 +2199,11 @@
         const saveBtn = $("saveInteractionBtn");
         if (saveBtn) saveBtn.disabled = closed;
         const escBtn = $("switchToEscalateFromIntBtn");
-        if (escBtn) escBtn.disabled = closed;
+        if (escBtn) {
+            const allowEsc = canEscalateTask(t);
+            escBtn.hidden = !allowEsc;
+            escBtn.disabled = closed || !allowEsc;
+        }
 
         if (closed) {
             const isDone = t.status === "COMPLETED";
@@ -2298,6 +2350,10 @@
             const t = await request(`/api/customer-care/tasks/${taskId}`);
             if (isTaskClosed(t)) {
                 showMessage(`Công việc ${t.taskCode} đã đóng (${t.statusLabel || t.status}), không thể chuyển Bác sĩ.`, "warning");
+                return;
+            }
+            if (!canEscalateTask(t)) {
+                showMessage("Loại công việc CSKH này không hỗ trợ chuyển Bác sĩ hỗ trợ chuyên môn.", "warning");
                 return;
             }
             $("escalateForm").reset();

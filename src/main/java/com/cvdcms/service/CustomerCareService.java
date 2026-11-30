@@ -137,6 +137,16 @@ public interface CustomerCareService {
     CustomerCareTaskDTO escalateToDoctor(Long taskId, CustomerCareEscalateDTO dto, Long userId);
 
     /**
+     * Hủy lịch hẹn liên kết từ công việc CSKH (tái sử dụng ReceptionAppointmentService + kiểm tra quyền/chi nhánh/trạng thái + ghi lịch sử tương tác).
+     */
+    CustomerCareTaskDTO cancelLinkedAppointment(
+            Long taskId,
+            String reasonCode,
+            String note,
+            jakarta.servlet.http.HttpSession session,
+            Long userId);
+
+    /**
      * Bác sĩ nhập phản hồi chuyên môn cho ca CSKH được chuyển đến (SCR-44.5).
      */
     CustomerCareTaskDTO submitDoctorResponse(Long taskId, CustomerCareEscalateDTO dto, Long userId);

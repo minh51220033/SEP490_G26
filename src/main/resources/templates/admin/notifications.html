@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="~{fragments/head :: head('Thông báo quản trị')}"></head>
+
+<body class="app-body">
+    <div class="app-shell">
+        <aside th:replace="~{fragments/sidebar :: sidebar('admin-notifications')}"></aside>
+        <div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
+
+        <div class="app-main">
+            <header th:replace="~{fragments/header :: appTopbar('Thông báo quản trị')}"></header>
+
+            <main class="app-content p-3 p-md-4" style="background: #f1f5f9 !important; min-height: calc(100vh - 64px); font-family: 'Roboto', 'Be Vietnam Pro', sans-serif;">
+                <link th:href="@{/css/cv-pagination.css}" rel="stylesheet">
+                <style>
+                    .an-toolbar-card {
+                        background: #ffffff;
+                        border: 1px solid #e2e8f0;
+                        border-radius: 16px;
+                        padding: 14px 18px;
+                        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+                    }
+                    .an-list-card {
+                        background: #ffffff;
+                        border: 1px solid #e2e8f0;
+                        border-radius: 16px;
+                        overflow: hidden;
+                        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+                    }
+                    .an-item {
+                        display: flex;
+                        align-items: flex-start;
+                        gap: 14px;
+                        padding: 14px 18px;
+                        border-bottom: 1px solid #f1f5f9;
+                        background: #ffffff;
+                        transition: background-color 0.15s ease;
+                        cursor: pointer;
+                    }
+                    .an-item:last-child {
+                        border-bottom: none;
+                    }
+                    .an-item:hover {
+                        background: #f8fafc;
+                    }
+                    .an-item.is-unread {
+                        background: #f0f9ff;
+                    }
+                    .an-item.is-unread:hover {
+                        background: #e0f2fe;
+                    }
+                    .an-icon {
+                        width: 40px;
+                        height: 40px;
+                        border-radius: 12px;
+                        display: inline-flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-size: 17px;
+                        flex-shrink: 0;
+                    }
+                    .an-cat-btn {
+                        border: 1px solid #e2e8f0;
+                        background: #ffffff;
+                        color: #475569;
+                        border-radius: 999px;
+                        padding: 6px 13px;
+                        font-size: 13px;
+                        font-weight: 600;
+                        transition: all 0.15s ease;
+                    }
+                    .an-cat-btn:hover {
+                        border-color: #38bdf8;
+                        color: #0284c7;
+                    }
+                    .an-cat-btn.active {
+                        background: #0284c7;
+                        border-color: #0284c7;
+                        color: #ffffff;
+                    }
+                    .an-dot-unread {
+                        width: 9px;
+                        height: 9px;
+                        border-radius: 50%;
+                        background: #0284c7;
+                        display: inline-block;
+                        flex-shrink: 0;
+                    }
+                </style>
+
+                <div class="container-fluid px-0" style="max-width: 1120px;">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                        <div>
+                            <h1 class="h5 fw-bold text-dark mb-1">Thông báo quản trị</h1>
+                            <div class="small text-secondary">
+                                Đơn xin nghỉ phép chờ duyệt, cảnh báo lịch hẹn, công việc CSKH, tài chính và thông báo hệ thống.
+                            </div>
+                        </div>
+                        <button type="button" id="anMarkAllBtn" class="btn btn-primary rounded-pill px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2 text-nowrap"
+                                style="background: #0284c7; border-color: #0284c7; font-size: 13.5px;"
+                                onclick="markAllAdminNotificationsRead()">
+                            <i class="bi bi-check2-all"></i>
+                            <span>Đánh dấu tất cả đã đọc</span>
+                        </button>
+                    </div>
+
+                    <div class="an-toolbar-card mb-3">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div class="d-flex flex-wrap align-items-center gap-2" id="anCategoryTabs">
+                                <button type="button" class="an-cat-btn active" data-cat="ALL" onclick="selectCategory('ALL')">Tất cả <span id="cnt-ALL" class="ms-1 opacity-75">0</span></button>
+                                <button type="button" class="an-cat-btn" data-cat="LEAVE_APPROVAL" onclick="selectCategory('LEAVE_APPROVAL')">Nghỉ phép <span id="cnt-LEAVE_APPROVAL" class="ms-1 opacity-75">0</span></button>
+                                <button type="button" class="an-cat-btn" data-cat="APPOINTMENT" onclick="selectCategory('APPOINTMENT')">Lịch hẹn <span id="cnt-APPOINTMENT" class="ms-1 opacity-75">0</span></button>
+                                <button type="button" class="an-cat-btn" data-cat="CUSTOMER_CARE" onclick="selectCategory('CUSTOMER_CARE')">CSKH <span id="cnt-CUSTOMER_CARE" class="ms-1 opacity-75">0</span></button>
+                                <button type="button" class="an-cat-btn" data-cat="PAYROLL" onclick="selectCategory('PAYROLL')">Tài chính <span id="cnt-PAYROLL" class="ms-1 opacity-75">0</span></button>
+                                <button type="button" class="an-cat-btn" data-cat="SYSTEM" onclick="selectCategory('SYSTEM')">Hệ thống <span id="cnt-SYSTEM" class="ms-1 opacity-75">0</span></button>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="form-check form-switch mb-0 d-inline-flex align-items-center gap-2 ps-0">
+                                    <input class="form-check-input ms-0 mt-0" type="checkbox" role="switch" id="anUnreadOnlySwitch" onchange="onToggleUnreadOnly()" style="cursor: pointer;">
+                                    <label class="form-check-label small fw-semibold text-dark mb-0" for="anUnreadOnlySwitch" style="cursor: pointer;">Chỉ hiện chưa đọc</label>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1"
+                                        onclick="loadAdminNotifications()">
+                                    <i class="bi bi-arrow-clockwise"></i><span>Làm mới</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="an-list-card" id="anListCard">
+                        <div id="anListContainer">
+                            <div class="p-5 text-center text-muted small">Đang tải thông báo...</div>
+                        </div>
+                        <div id="anPaginationFooter" class="cv-pagination-footer" style="display: none;">
+                            <div class="cv-pagination-left">
+                                Tổng số: <strong id="anTotalItems">0</strong> thông báo
+                            </div>
+                            <div class="cv-pagination-right">
+                                <div class="cv-page-size-wrapper">
+                                    <span>Số dòng/trang</span>
+                                    <select id="anPageSizeSelect" class="form-select form-select-sm cv-page-size-select"
+                                            onchange="changeNotificationPageSize(this.value)">
+                                        <option value="10" selected>10</option>
+                                        <option value="20">20</option>
+                                        <option value="50">50</option>
+                                    </select>
+                                </div>
+                                <div class="cv-page-range">
+                                    <span id="anPageRange">0 - 0</span>
+                                </div>
+                                <div class="d-flex align-items-center gap-1" id="anPaginationNav"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let currentCategory = 'ALL';
+        let currentPage = 1;
+        let currentPageSize = 10;
+        let totalPages = 1;
+
+        function esc(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function csrfHeaders() {
+            const h = { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+            const t = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
+            const n = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content');
+            if (t && n) h[n] = t;
+            return h;
+        }
+
+        function iconMeta(cat) {
+            switch (cat) {
+                case 'LEAVE_APPROVAL': return { icon: 'bi-calendar2-check', bg: '#ede9fe', color: '#6d28d9' };
+                case 'APPOINTMENT': return { icon: 'bi-calendar-event', bg: '#e0f2fe', color: '#0284c7' };
+                case 'CUSTOMER_CARE': return { icon: 'bi-headset', bg: '#fef3c7', color: '#b45309' };
+                case 'PAYROLL': return { icon: 'bi-cash-coin', bg: '#dcfce7', color: '#15803d' };
+                default: return { icon: 'bi-shield-exclamation', bg: '#e0e7ff', color: '#4338ca' };
+            }
+        }
+
+        function selectCategory(cat) {
+            currentCategory = cat || 'ALL';
+            currentPage = 1;
+            document.querySelectorAll('#anCategoryTabs .an-cat-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.cat === currentCategory);
+            });
+            loadAdminNotifications();
+        }
+
+        function onToggleUnreadOnly() {
+            currentPage = 1;
+            loadAdminNotifications();
+        }
+
+        function changeNotificationPageSize(val) {
+            const parsed = parseInt(val, 10);
+            currentPageSize = Number.isFinite(parsed) && parsed > 0 ? parsed : 10;
+            currentPage = 1;
+            loadAdminNotifications();
+        }
+
+        function goNotificationPage(p) {
+            const target = Math.max(1, Math.min(Number(p) || 1, totalPages));
+            if (target === currentPage) return;
+            currentPage = target;
+            loadAdminNotifications(true);
+        }
+
+        function renderPaginationFooter(data) {
+            const footer = document.getElementById('anPaginationFooter');
+            if (!footer) return;
+            const totalItems = Number(data.totalItems) || 0;
+            if (totalItems <= 0) {
+                footer.style.display = 'none';
+                return;
+            }
+
+            const fromItem = Number(data.fromItem) || 0;
+            const toItem = Number(data.toItem) || 0;
+            const isFirst = currentPage <= 1;
+            const isLast = currentPage >= totalPages;
+
+            footer.style.display = 'flex';
+            const totalEl = document.getElementById('anTotalItems');
+            if (totalEl) totalEl.textContent = String(totalItems);
+            const rangeEl = document.getElementById('anPageRange');
+            if (rangeEl) rangeEl.textContent = `${fromItem} - ${toItem}`;
+
+            const navEl = document.getElementById('anPaginationNav');
+            if (navEl) {
+                navEl.innerHTML = `
+                    <button type="button" class="cv-nav-btn" ${isFirst ? 'disabled' : ''} onclick="goNotificationPage(1)" title="Trang đầu" aria-label="Trang đầu">
+                        <i class="bi bi-chevron-bar-left"></i>
+                    </button>
+                    <button type="button" class="cv-nav-btn" ${isFirst ? 'disabled' : ''} onclick="goNotificationPage(${currentPage - 1})" title="Trang trước" aria-label="Trang trước">
+                        <i class="bi bi-chevron-left"></i>
+                    </button>
+                    <span class="small fw-semibold text-secondary px-2 text-nowrap">Trang ${currentPage}/${totalPages}</span>
+                    <button type="button" class="cv-nav-btn" ${isLast ? 'disabled' : ''} onclick="goNotificationPage(${currentPage + 1})" title="Trang sau" aria-label="Trang sau">
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+                    <button type="button" class="cv-nav-btn" ${isLast ? 'disabled' : ''} onclick="goNotificationPage(${totalPages})" title="Trang cuối" aria-label="Trang cuối">
+                        <i class="bi bi-chevron-bar-right"></i>
+                    </button>
+                `;
+            }
+        }
+
+        async function loadAdminNotifications(scrollToTop = false) {
+            const unreadOnly = Boolean(document.getElementById('anUnreadOnlySwitch')?.checked);
+            const url = `/api/admin/notifications?category=${encodeURIComponent(currentCategory)}&unreadOnly=${unreadOnly}&page=${currentPage}&size=${currentPageSize}`;
+            const container = document.getElementById('anListContainer');
+            const footer = document.getElementById('anPaginationFooter');
+            try {
+                const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+                if (!res.ok) throw new Error('Không thể tải thông báo quản trị');
+                const data = await res.json();
+
+                currentPage = Number(data.page) || 1;
+                totalPages = Number(data.totalPages) || 1;
+
+                if (window.DFDoctorNotif) {
+                    window.DFDoctorNotif.setBadgeCount(data.unreadCount);
+                }
+
+                const counts = data.categoryCounts || {};
+                Object.keys(counts).forEach(k => {
+                    const el = document.getElementById('cnt-' + k);
+                    if (el) el.textContent = counts[k];
+                });
+
+                const items = Array.isArray(data.notifications) ? data.notifications : [];
+                if (items.length === 0) {
+                    if (footer) footer.style.display = 'none';
+                    container.innerHTML = `
+                        <div class="p-5 text-center">
+                            <div class="text-secondary mb-2" style="font-size: 32px;"><i class="bi bi-bell-slash"></i></div>
+                            <div class="fw-bold text-dark mb-1">Không có thông báo nào</div>
+                            <div class="small text-muted">${unreadOnly ? 'Bạn đã đọc hết các thông báo trong mục này.' : 'Khi có đơn nghỉ phép mới, cảnh báo lịch hẹn hoặc thông báo hệ thống, nội dung sẽ hiển thị tại đây.'}</div>
+                        </div>`;
+                    return;
+                }
+
+                container.innerHTML = items.map(n => {
+                    const meta = iconMeta(n.category);
+                    const highBadge = n.priorityLevel === 'HIGH'
+                        ? '<span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1" style="font-size:11px;">Ưu tiên</span>'
+                        : '';
+                    const openBtn = n.actionUrl
+                        ? `<a href="${esc(n.actionUrl)}" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold text-nowrap" onclick="event.stopPropagation(); markAndNavigate(event, ${Number(n.notificationId)}, '${esc(n.actionUrl)}')">Mở ngay</a>`
+                        : '';
+                    return `
+                        <div class="an-item ${n.isRead ? '' : 'is-unread'}" onclick="markAdminNotificationRead(${Number(n.notificationId)}, null)">
+                            <div class="an-icon" style="background:${meta.bg};color:${meta.color};">
+                                <i class="bi ${meta.icon}"></i>
+                            </div>
+                            <div class="flex-grow-1" style="min-width: 0;">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        ${n.isRead ? '' : '<span class="an-dot-unread" title="Chưa đọc"></span>'}
+                                        <span class="fw-bold text-dark" style="font-size: 14px;">${esc(n.title)}</span>
+                                        <span class="badge bg-light text-secondary border" style="font-size: 11px;">${esc(n.typeLabel || '')}</span>
+                                        ${highBadge}
+                                    </div>
+                                    <span class="small text-muted text-nowrap" title="${esc(n.createdAtText)}">${esc(n.relativeTime || n.createdAtText)}</span>
+                                </div>
+                                <div class="small text-secondary" style="line-height: 1.5;">${esc(n.message)}</div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                ${openBtn}
+                            </div>
+                        </div>`;
+                }).join('');
+
+                renderPaginationFooter(data);
+
+                if (scrollToTop) {
+                    document.getElementById('anListCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            } catch (err) {
+                if (footer) footer.style.display = 'none';
+                container.innerHTML = `<div class="p-4 text-center text-danger small">${esc(err.message)}</div>`;
+            }
+        }
+
+        async function markAdminNotificationRead(id, redirectUrl) {
+            try {
+                const res = await fetch(`/api/admin/notifications/${encodeURIComponent(id)}/read`, {
+                    method: 'POST',
+                    headers: csrfHeaders()
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (window.DFDoctorNotif) window.DFDoctorNotif.setBadgeCount(data.unreadCount);
+                }
+            } catch (e) {}
+            if (redirectUrl) {
+                window.location.href = redirectUrl;
+            } else {
+                loadAdminNotifications();
+            }
+        }
+
+        function markAndNavigate(ev, id, url) {
+            ev.preventDefault();
+            markAdminNotificationRead(id, url);
+        }
+
+        async function markAllAdminNotificationsRead() {
+            try {
+                const res = await fetch('/api/admin/notifications/read-all', {
+                    method: 'POST',
+                    headers: csrfHeaders()
+                });
+                if (res.ok) {
+                    if (window.DFDoctorNotif) window.DFDoctorNotif.setBadgeCount(0);
+                    loadAdminNotifications();
+                }
+            } catch (e) {}
+        }
+
+        document.addEventListener('DOMContentLoaded', () => loadAdminNotifications());
+    </script>
+</body>
+</html>

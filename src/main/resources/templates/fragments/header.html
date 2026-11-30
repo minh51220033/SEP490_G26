@@ -163,6 +163,10 @@
                                 <a th:href="@{/portal/appointments}" class="dropdown-item-link">
                                     <i class="bi bi-calendar2-week" aria-hidden="true"></i> Lịch hẹn của tôi
                                 </a>
+                                <a th:href="@{/notifications}" class="dropdown-item-link d-flex align-items-center justify-content-between">
+                                    <span><i class="bi bi-bell me-1" aria-hidden="true"></i> Thông báo</span>
+                                    <span data-doctor-notif-badge class="badge rounded-pill bg-danger" hidden>0</span>
+                                </a>
                                 <form th:action="@{/logout}" method="post" class="m-0">
                                     <button type="submit"
                                         class="dropdown-item-link dropdown-item-link--danger w-100 border-0 bg-transparent text-start">

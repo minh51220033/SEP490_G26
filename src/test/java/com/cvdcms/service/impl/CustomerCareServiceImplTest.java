@@ -588,17 +588,16 @@ class CustomerCareServiceImplTest {
         noShowAppt.setBranch(branch1);
         noShowAppt.setStatus(AppointmentStatus.NO_SHOW);
 
-        when(taskRepository.findCompletedVisitsByBranchForCare(1L)).thenReturn(List.of(visit));
-        when(taskRepository.findValidPrescriptionsByBranchForCare(1L)).thenReturn(List.of(pr));
         when(appointmentRepository.findByBranchWithDetails(1L)).thenReturn(List.of(upcomingAppt, noShowAppt));
 
         Map<String, Object> result = service.autoGenerateTasks(1L, 1L);
-        assertEquals(4, result.get("totalCreated"));
-        assertEquals(1, result.get("createdPostTreatment"));
-        assertEquals(1, result.get("createdMedication"));
+        // Không tự động sinh POST_TREATMENT_FOLLOWUP / MEDICATION_REMINDER khi bác sĩ không chủ động chọn
+        assertEquals(2, result.get("totalCreated"));
+        assertEquals(0, result.get("createdPostTreatment"));
+        assertEquals(0, result.get("createdMedication"));
         assertEquals(1, result.get("createdAppointment"));
         assertEquals(1, result.get("createdNoShow"));
-        verify(taskRepository, times(4)).save(any(CustomerCareTask.class));
+        verify(taskRepository, times(2)).save(any(CustomerCareTask.class));
     }
 
     // ==================== 6. recordInteraction, escalateToDoctor, submitDoctorResponse, reopenTask ====================
@@ -1201,13 +1200,12 @@ class CustomerCareServiceImplTest {
         when(branchRepository.findById(1L)).thenReturn(Optional.of(branch1));
         when(staffRepository.findByUser_UserId(1L)).thenReturn(Optional.of(receptionistStaff));
 
-        Visit existingVisit = new Visit();
-        existingVisit.setVisitId(1L);
-        existingVisit.setPatientProfile(patient);
-        when(taskRepository.findCompletedVisitsByBranchForCare(1L)).thenReturn(List.of(existingVisit));
-        when(taskRepository.existsByVisit_VisitIdAndTaskType(1L, CustomerCareTaskType.POST_TREATMENT_FOLLOWUP)).thenReturn(true);
-        when(taskRepository.findValidPrescriptionsByBranchForCare(1L)).thenReturn(List.of());
-        when(appointmentRepository.findByBranchWithDetails(1L)).thenReturn(List.of());
+        Appointment existingAppt = new Appointment();
+        existingAppt.setAppointmentId(3L);
+        existingAppt.setPatientProfile(patient);
+        existingAppt.setStatus(AppointmentStatus.CONFIRMED);
+        when(appointmentRepository.findByBranchWithDetails(1L)).thenReturn(List.of(existingAppt));
+        when(taskRepository.existsByAppointment_AppointmentIdAndTaskType(3L, CustomerCareTaskType.APPOINTMENT_REMINDER)).thenReturn(true);
 
         Map<String, Object> res = service.autoGenerateTasks(1L, 1L);
         assertEquals(0, res.get("totalCreated"));

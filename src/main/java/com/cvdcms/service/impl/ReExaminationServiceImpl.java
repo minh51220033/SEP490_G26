@@ -162,7 +162,9 @@ public class ReExaminationServiceImpl implements ReExaminationService {
             Appointment savedAppt = appointmentRepository.findById(resResult.appointmentId())
                     .orElseThrow(() -> new IllegalStateException("Không thể tải lịch hẹn tái khám sau khi lưu."));
             CustomerCareTask careTask = null;
-            if (dto.isCreateCareTask()) {
+            if (dto.isCreateCareTask()
+                    && !customerCareTaskRepository.existsByAppointment_AppointmentIdAndTaskType(
+                            savedAppt.getAppointmentId(), CustomerCareTaskType.APPOINTMENT_REMINDER)) {
                 careTask = new CustomerCareTask();
                 careTask.setTaskCode("CSKH" + System.currentTimeMillis() % 10000000);
                 careTask.setPatientProfile(patient);
@@ -222,9 +224,11 @@ public class ReExaminationServiceImpl implements ReExaminationService {
 
         Appointment savedAppt = appointmentRepository.save(appt);
 
-        // Tạo nhiệm vụ chăm sóc khách hàng nếu có yêu cầu
+        // Tạo nhiệm vụ chăm sóc khách hàng nếu có yêu cầu (chống trùng theo appointmentId + taskType)
         CustomerCareTask careTask = null;
-        if (dto.isCreateCareTask()) {
+        if (dto.isCreateCareTask()
+                && !customerCareTaskRepository.existsByAppointment_AppointmentIdAndTaskType(
+                        savedAppt.getAppointmentId(), CustomerCareTaskType.APPOINTMENT_REMINDER)) {
             careTask = new CustomerCareTask();
             careTask.setTaskCode("CSKH" + System.currentTimeMillis() % 10000000);
             careTask.setPatientProfile(patient);

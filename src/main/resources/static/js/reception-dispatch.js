@@ -232,55 +232,6 @@
         openModalSafe(assignModalEl);
     }
 
-    function handleOpenTransfer(btn) {
-        if (!canManualDoctorAssign()) return;
-        const transferModalEl = document.getElementById('dispatchTransferModal');
-        const modalTransferForm = document.getElementById('modalTransferForm');
-        const modalTransferPatientName = document.getElementById('modalTransferPatientName');
-        const modalTransferVisitCode = document.getElementById('modalTransferVisitCode');
-        const modalTransferCurrentDoctor = document.getElementById('modalTransferCurrentDoctor');
-        const modalTransferDoctorSelect = document.getElementById('modalTransferDoctorSelect');
-        const modalTransferReasonInput = document.getElementById('modalTransferReasonInput');
-        if (!transferModalEl || !modalTransferDoctorSelect) return;
-
-        const visitId = btn.dataset.visitId;
-        const visitCode = btn.dataset.visitCode;
-        const patientName = btn.dataset.patientName;
-        const currentDoctor = btn.dataset.currentDoctor;
-        const currentDoctorName = btn.dataset.currentDoctorName;
-
-        if (modalTransferForm) modalTransferForm.action = `/reception/dispatch/${visitId}/assign`;
-        if (modalTransferPatientName) modalTransferPatientName.textContent = patientName || '';
-        if (modalTransferVisitCode) modalTransferVisitCode.textContent = visitCode || '';
-        if (modalTransferCurrentDoctor) {
-            modalTransferCurrentDoctor.innerHTML = `Bác sĩ hiện tại: <strong class="text-dark">${currentDoctorName || 'Chưa rõ'}</strong>`;
-        }
-
-        if (modalTransferDoctorSelect) {
-            modalTransferDoctorSelect.value = '';
-            Array.from(modalTransferDoctorSelect.options).forEach(opt => {
-                if (opt.value && opt.value === currentDoctor) {
-                    opt.disabled = true;
-                    opt.hidden = true;
-                } else if (opt.value) {
-                    const waiting = parseInt(opt.dataset.waiting || '0', 10);
-                    if (waiting >= 8) {
-                        opt.disabled = true;
-                    } else {
-                        opt.disabled = false;
-                        opt.hidden = false;
-                    }
-                }
-            });
-        }
-
-        if (modalTransferReasonInput) {
-            modalTransferReasonInput.value = '';
-        }
-
-        openModalSafe(transferModalEl);
-    }
-
     function populateTicketData(btn) {
         const ticketNumber = btn.dataset.ticketNumber || '01';
         const patientName = btn.dataset.patientName || '—';
@@ -615,19 +566,6 @@
             });
         }
 
-        const modalTransferForm = document.getElementById('modalTransferForm');
-        const modalTransferReasonInput = document.getElementById('modalTransferReasonInput');
-        if (modalTransferForm && modalTransferReasonInput) {
-            modalTransferForm.addEventListener('submit', (e) => {
-                const reason = modalTransferReasonInput.value.trim();
-                if (reason.length < 10) {
-                    e.preventDefault();
-                    (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Vui lòng ghi rõ lý do chuyển bác sĩ (ít nhất 10 ký tự) để phục vụ kiểm toán hệ thống.');
-                    modalTransferReasonInput.focus();
-                }
-            });
-        }
-
         // CV-DCMS Pagination handler
         const pageSizeSelect = document.getElementById('pageSizeSelect');
         const filterForm = document.getElementById('filterForm');
@@ -656,12 +594,6 @@
         const btnAssign = e.target.closest('.btn-open-assign');
         if (btnAssign) {
             handleOpenAssign(btnAssign);
-            return;
-        }
-
-        const btnTransfer = e.target.closest('.btn-open-transfer');
-        if (btnTransfer) {
-            handleOpenTransfer(btnTransfer);
             return;
         }
 

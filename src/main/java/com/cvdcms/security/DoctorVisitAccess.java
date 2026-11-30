@@ -1063,6 +1063,7 @@ public class DoctorVisitAccess {
                 : null;
 
         com.cvdcms.entity.Service targetService = null;
+        TreatmentPlanItem planItem = null;
         if (planItemId != null && treatmentPlanItems != null) {
             if (workflowExecutions != null) {
                 boolean hasItemExec = workflowExecutions.findByPlanItem_PlanItemId(planItemId).stream()
@@ -1072,6 +1073,7 @@ public class DoctorVisitAccess {
                 }
             }
             var it = treatmentPlanItems.findById(planItemId).orElse(null);
+            planItem = it;
             if (it != null) {
                 if (it.getService() != null) {
                     targetService = it.getService();
@@ -1104,12 +1106,11 @@ public class DoctorVisitAccess {
                 }
                 var plan = it.getPlan();
                 if (plan != null) {
-                    if (plan.getStatus() == com.cvdcms.entity.enums.TreatmentPlanStatus.ACCEPTED
-                            || plan.getStatus() == com.cvdcms.entity.enums.TreatmentPlanStatus.IN_PROGRESS) {
-                        return;
-                    }
-                    if (plan.getCreatedAt() != null && visit.getCheckInAt() != null
-                            && plan.getCreatedAt().isBefore(visit.getCheckInAt())) {
+                    boolean isFromPreviousVisit = (plan.getVisit() != null && plan.getVisit().getVisitId() != null
+                            && !plan.getVisit().getVisitId().equals(visit.getVisitId()))
+                            || (plan.getCreatedAt() != null && visit.getCheckInAt() != null
+                            && plan.getCreatedAt().isBefore(visit.getCheckInAt()));
+                    if (isFromPreviousVisit) {
                         return;
                     }
                 }
@@ -1127,7 +1128,16 @@ public class DoctorVisitAccess {
 
         List<EngagedService> engaged = resolveEngagedServices(visitId);
         int waiting = countWaitingPatientsForVisitDoctor(visit);
-        String verdict = evaluateSameVisitService(targetService, durationOf(targetService), engaged, bookedServiceId, waiting);
+        int effectiveMinutes = durationOf(targetService);
+        if (planItem != null && planItem.getStage() != null && planItem.getPlan() != null) {
+            String comboGroupId = extractComboGroupId(planItem.getStage().getDescription());
+            if (comboGroupId != null) {
+                int comboMinutes = resolvePlanComboAddonMinutes(
+                        planItem.getPlan(), comboGroupId, bookedServiceId, engaged, visit);
+                effectiveMinutes = Math.max(effectiveMinutes, comboMinutes);
+            }
+        }
+        String verdict = evaluateSameVisitService(targetService, effectiveMinutes, engaged, bookedServiceId, waiting);
         if (verdict == null) {
             return;
         }
@@ -1140,9 +1150,51 @@ public class DoctorVisitAccess {
         throw new IllegalStateException(verdict);
     }
 
+    private String extractComboGroupId(String description) {
+        if (description == null || description.isBlank()) {
+            return null;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("\\[COMBO:([^|\\]]+)\\|")
+                .matcher(description);
+        if (m.find()) {
+            String groupId = m.group(1) != null ? m.group(1).trim() : "";
+            return groupId.isEmpty() ? null : groupId;
+        }
+        return null;
+    }
+
+    private int resolvePlanComboAddonMinutes(TreatmentPlan plan, String comboGroupId, Long bookedServiceId,
+            List<EngagedService> engaged, Visit visit) {
+        if (plan == null || comboGroupId == null || plan.getStages() == null) {
+            return 0;
+        }
+        int totalMinutes = 0;
+        for (TreatmentPlanStage st : plan.getStages()) {
+            if (st == null) continue;
+            if (!comboGroupId.equals(extractComboGroupId(st.getDescription()))) continue;
+            if (st.getItems() == null) continue;
+            for (TreatmentPlanItem pi : st.getItems()) {
+                if (pi == null || pi.getService() == null) continue;
+                if (pi.getStatus() == com.cvdcms.entity.enums.TreatmentPlanItemStatus.COMPLETED) continue;
+                var srv = pi.getService();
+                if (Boolean.TRUE.equals(srv.getIsParaclinical())) continue;
+                Long sid = srv.getServiceId();
+                if (sid != null && bookedServiceId != null && bookedServiceId.equals(sid)) continue;
+                if (sid != null && engaged != null && engaged.stream().anyMatch(e -> sid.equals(e.serviceId()))) continue;
+                if (sid != null && hasOpenExecutionFromPreviousVisit(visit, sid)) continue;
+                int qty = (pi.getQuantity() != null && pi.getQuantity().intValue() > 0)
+                        ? pi.getQuantity().intValue()
+                        : 1;
+                totalMinutes += durationOf(srv) * qty;
+            }
+        }
+        return totalMinutes;
+    }
+
     /**
      * [Chức năng]: Phân loại các dịch vụ trong Combo cần dời sang buổi sau khi áp dụng Combo vào ca khám.
-     * [Mục đích]: Mô phỏng thứ tự dịch vụ trong combo theo năng lực bác sĩ/phòng và ngưỡng thời gian làm thêm (45p/dịch vụ, 60p/tổng khi có bệnh nhân chờ); ném lỗi nếu mọi dịch vụ đủ năng lực đều bị chặn hoặc cần xác nhận từ bệnh nhân, ngược lại trả về tập `serviceId` phải lưu KHDT hẹn buổi sau.
+     * [Mục đích]: Kiểm tra tổng thời gian cả gói Combo theo ngưỡng làm thêm (45p/gói, 60p/tổng khi có bệnh nhân chờ) để dời cả Combo sang buổi sau nếu vượt ngưỡng; ngược lại đánh giá từng dịch vụ và ném lỗi xác nhận bệnh nhân nếu cần.
      */
     public Set<Long> resolveComboDeferredServiceIds(Long visitId, Long comboId, boolean patientConfirmed) {
         if (visitId == null || comboId == null || serviceComboRepository == null) {
@@ -1169,6 +1221,45 @@ public class DoctorVisitAccess {
                 .toList();
         if (ordered.isEmpty()) {
             return Set.of();
+        }
+
+        int comboAddonMinutes = 0;
+        boolean hasDisallowedSameVisit = false;
+        for (var item : ordered) {
+            var srv = item.getService();
+            if (srv == null || Boolean.TRUE.equals(srv.getIsParaclinical())) {
+                continue;
+            }
+            Long sid = srv.getServiceId();
+            if (sid != null && bookedServiceId != null && bookedServiceId.equals(sid)) {
+                continue;
+            }
+            if (sid != null && engaged.stream().anyMatch(e -> sid.equals(e.serviceId()))) {
+                continue;
+            }
+            if (sid != null && hasOpenExecutionFromPreviousVisit(visit, sid)) {
+                continue;
+            }
+            if (Boolean.FALSE.equals(srv.getAllowSameVisit())) {
+                hasDisallowedSameVisit = true;
+            }
+            int qty = item.getDefaultQuantity() != null ? Math.max(1, item.getDefaultQuantity()) : 1;
+            comboAddonMinutes += durationOf(srv) * qty;
+        }
+        String comboName = combo.getComboName() != null ? combo.getComboName() : "Combo dịch vụ";
+        if (hasDisallowedSameVisit) {
+            throw new IllegalStateException("Combo \"" + comboName
+                    + "\" có dịch vụ được cấu hình không làm gộp trong cùng ca khám. Vui lòng lưu Combo vào Kế hoạch điều trị để hẹn buổi sau!");
+        }
+        if (waiting > 0 && comboAddonMinutes > 0) {
+            int used = addOnMinutesUsed(engaged, bookedServiceId);
+            if (comboAddonMinutes > MAX_ADDON_SERVICE_MINUTES || used + comboAddonMinutes > MAX_ADDON_TOTAL_MINUTES) {
+                throw new IllegalStateException("Đang có " + waiting + " bệnh nhân chờ. Tổng thời gian Combo \""
+                        + comboName + "\" cần ~" + comboAddonMinutes + " phút"
+                        + (used > 0 ? (" (tổng làm thêm trong ca: " + (used + comboAddonMinutes) + " phút)") : "")
+                        + " (vượt ngưỡng " + MAX_ADDON_SERVICE_MINUTES + " phút/gói, "
+                        + MAX_ADDON_TOTAL_MINUTES + " phút tổng làm thêm). Vui lòng lưu Combo vào Kế hoạch điều trị để hẹn buổi sau!");
+            }
         }
 
         Set<Long> deferred = new LinkedHashSet<>();
