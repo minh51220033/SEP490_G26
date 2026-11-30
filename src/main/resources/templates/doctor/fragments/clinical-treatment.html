@@ -1110,7 +1110,7 @@
                                 <i class="bi bi-capsule text-primary"></i>
                                 <span id="prescModalTitleText">Kê đơn thuốc (SCR-18.3 &amp; SCR-18.4)</span>
                             </h5>
-                            <small class="df-meta-tertiary">Liên kết trực tiếp kho thuốc chi nhánh — tự động kiểm tra tồn còn hạn &amp; xuất kho FEFO khi lưu đơn</small>
+                            <small class="df-meta-tertiary">Tra cứu tồn kho chi nhánh (chỉ xem) — lưu đơn không trừ kho, Kế toán sẽ quyết định mua tại phòng khám &amp; xuất kho FEFO khi lập hóa đơn</small>
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
@@ -1256,8 +1256,8 @@
                                     class="df-soft-panel py-2 px-3 mt-2 mb-0 d-flex align-items-center justify-content-between df-meta-tertiary">
                                     <div>
                                         <i class="bi bi-box-seam-fill text-primary me-1"></i>
-                                        <strong class="text-dark">Đồng bộ kho thuốc FEFO:</strong> Tồn kho hiển thị chỉ tính các lô còn hạn &amp; khả dụng tại chi nhánh hiện tại.
-                                        Xác nhận đơn sẽ tự động trừ kho theo lô hết hạn sớm nhất (FEFO) và đồng bộ giá tạm tính sang Kế toán.
+                                        <strong class="text-dark">Tra cứu tồn kho chi nhánh (chỉ xem):</strong> Tồn kho hiển thị các lô còn hạn &amp; khả dụng tại chi nhánh để bác sĩ tham khảo.
+                                        Lưu đơn thuốc không trừ kho; bộ phận Kế toán sẽ quyết định bệnh nhân mua thuốc tại phòng khám hay mua ngoài và xuất kho FEFO khi lập hóa đơn.
                                     </div>
                                 </div>
                             </div>
@@ -3415,6 +3415,7 @@
             const rows = document.querySelectorAll('#prescDrugsTableBody tr');
             const totalRequestedByMed = {};
             const errors = [];
+            const warnings = [];
 
             rows.forEach(tr => {
                 const selectEl = tr.querySelector('.drug-select');
@@ -3423,37 +3424,40 @@
                 if (warnEl) {
                     warnEl.textContent = '';
                     warnEl.classList.add('d-none');
+                    warnEl.classList.remove('text-danger', 'text-warning');
                 }
                 if (qtyEl) qtyEl.classList.remove('is-invalid');
 
                 const medId = selectEl && selectEl.value ? selectEl.value : '';
+                const customName = tr.querySelector('.drug-custom-name')?.value?.trim() || '';
                 const qty = parseFloat(qtyEl?.value);
-                if (!medId) {
-                    const customName = tr.querySelector('.drug-custom-name')?.value?.trim();
-                    if (customName) {
-                        if (warnEl) {
-                            warnEl.textContent = 'Vui lòng chọn thuốc từ danh mục kho';
-                            warnEl.classList.remove('d-none');
-                        }
-                        errors.push(`Thuốc "${customName}" chưa được chọn từ danh mục liên kết kho.`);
-                    }
+                if (!medId && !customName) {
                     return;
                 }
                 if (isNaN(qty) || qty <= 0) {
                     if (qtyEl) qtyEl.classList.add('is-invalid');
                     if (warnEl) {
                         warnEl.textContent = 'SL phải > 0';
+                        warnEl.classList.add('text-danger');
                         warnEl.classList.remove('d-none');
                     }
                     errors.push('Số lượng kê phải lớn hơn 0.');
                     return;
                 }
-                totalRequestedByMed[medId] = (totalRequestedByMed[medId] || 0) + qty;
+                if (medId) {
+                    totalRequestedByMed[medId] = (totalRequestedByMed[medId] || 0) + qty;
+                } else if (customName) {
+                    if (warnEl) {
+                        warnEl.textContent = 'Ngoài kho PK (BN mua ngoài)';
+                        warnEl.classList.add('text-warning');
+                        warnEl.classList.remove('d-none');
+                    }
+                    warnings.push(`Thuốc "${customName}" không có trong kho phòng khám — bệnh nhân có thể tự mua ngoài.`);
+                }
             });
 
             rows.forEach(tr => {
                 const selectEl = tr.querySelector('.drug-select');
-                const qtyEl = tr.querySelector('.drug-qty');
                 const warnEl = tr.querySelector('.drug-stock-warn');
                 const medId = selectEl && selectEl.value ? selectEl.value : '';
                 if (!medId) return;
@@ -3467,27 +3471,34 @@
                 const unit = med.unit || 'Viên';
 
                 if (avail <= 0) {
-                    const reason = med.stockStatus === 'EXPIRED_ONLY' ? 'chỉ còn lô hết hạn (tồn khả dụng: 0)' : 'đã hết hàng (tồn khả dụng: 0)';
-                    if (qtyEl) qtyEl.classList.add('is-invalid');
+                    const reason = med.stockStatus === 'EXPIRED_ONLY' ? 'chỉ còn lô hết hạn tại kho PK' : 'hiện hết hàng tại kho PK';
                     if (warnEl) {
-                        warnEl.textContent = med.stockStatus === 'EXPIRED_ONLY' ? 'Chỉ còn lô hết hạn' : 'Hết hàng khả dụng';
+                        warnEl.textContent = med.stockStatus === 'EXPIRED_ONLY' ? 'Kho PK hết hạn · BN mua ngoài' : 'Kho PK hết hàng · BN mua ngoài';
+                        warnEl.classList.add('text-warning');
                         warnEl.classList.remove('d-none');
                     }
-                    errors.push(`Thuốc "${med.drugName}" ${reason}, không thể kê.`);
+                    warnings.push(`Lưu ý tồn kho: "${med.drugName}" ${reason} (bác sĩ vẫn có thể kê đơn, Kế toán sẽ tư vấn bệnh nhân mua ngoài).`);
                 } else if (reqTotal > avail) {
-                    if (qtyEl) qtyEl.classList.add('is-invalid');
                     if (warnEl) {
-                        warnEl.textContent = `Vượt tồn (${formatStockNumber(avail)} ${unit})`;
+                        warnEl.textContent = `Vượt tồn PK (tồn ${formatStockNumber(avail)} ${unit})`;
+                        warnEl.classList.add('text-warning');
                         warnEl.classList.remove('d-none');
                     }
-                    errors.push(`Thuốc "${med.drugName}" vượt tồn kho khả dụng (Tồn: ${formatStockNumber(avail)} ${unit}, Kê: ${formatStockNumber(reqTotal)} ${unit}).`);
+                    warnings.push(`Lưu ý tồn kho: "${med.drugName}" kê ${formatStockNumber(reqTotal)} ${unit} vượt tồn khả dụng tại PK (${formatStockNumber(avail)} ${unit}) — Kế toán sẽ xử lý khi lập hóa đơn.`);
                 }
             });
 
             const uniqueErrors = [...new Set(errors)];
+            const uniqueWarnings = [...new Set(warnings)];
             if (banner) {
+                banner.classList.remove('alert-danger', 'alert-warning');
                 if (uniqueErrors.length > 0) {
+                    banner.classList.add('alert-danger');
                     banner.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> ' + uniqueErrors.map(_safeEscapeHtml).join('<br>');
+                    banner.classList.remove('d-none');
+                } else if (uniqueWarnings.length > 0) {
+                    banner.classList.add('alert-warning');
+                    banner.innerHTML = '<i class="bi bi-info-circle-fill me-1"></i> ' + uniqueWarnings.map(_safeEscapeHtml).join('<br>');
                     banner.classList.remove('d-none');
                 } else {
                     banner.innerHTML = '';
@@ -3653,7 +3664,7 @@
                 const titleEl = document.getElementById('prescModalTitleText');
                 if (titleEl) titleEl.innerText = `Sửa đơn thuốc ${pr.prescriptionCode || ''}`;
                 const submitBtn = document.getElementById('submitPrescBtn');
-                if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Cập nhật đơn & đồng bộ kho';
+                if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Cập nhật đơn thuốc';
                 const searchEl = document.getElementById('prescMedSearchInput');
                 if (searchEl) searchEl.value = '';
                 const banner = document.getElementById('prescStockErrorBanner');
@@ -3661,7 +3672,7 @@
 
                 document.getElementById('prescAdviceNotes').value = pr.adviceNotes || '';
                 editingPrescriptionOriginalQtyByMed = {};
-                if (Array.isArray(pr.items)) {
+                if (pr.inventoryDeducted === true && Array.isArray(pr.items)) {
                     pr.items.forEach(it => {
                         if (it.medicationId) {
                             const key = String(it.medicationId);
@@ -3913,9 +3924,10 @@
                 const medId = selectEl && selectEl.value ? parseInt(selectEl.value) : null;
                 const unit = r.querySelector('.drug-unit').value.trim() || 'Viên';
                 const qty = parseFloat(r.querySelector('.drug-qty').value);
+                const price = parseFloat(r.querySelector('.drug-price')?.value);
                 const usage = r.querySelector('.drug-usage').value.trim() || 'Uống theo chỉ dẫn';
 
-                if (medId && qty > 0) {
+                if ((medId || customName) && qty > 0) {
                     items.push({
                         medicationId: medId,
                         drugName: customName,
@@ -3923,14 +3935,14 @@
                         durationDays: 5,
                         quantity: qty,
                         unit: unit,
-                        unitPrice: null,
+                        unitPrice: !medId && !isNaN(price) && price >= 0 ? price : null,
                         usageInstruction: usage
                     });
                 }
             });
 
             if (items.length === 0) {
-                showToast('Vui lòng chọn ít nhất 1 loại thuốc hợp lệ từ danh mục kho!', true);
+                showToast('Vui lòng chọn ít nhất 1 loại thuốc hợp lệ trong đơn!', true);
                 return;
             }
 
@@ -3956,7 +3968,7 @@
                 isSubmittingPrescription = true;
                 if (submitBtn) {
                     submitBtn.disabled = true;
-                    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang lưu &amp; trừ kho...';
+                    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang lưu đơn thuốc...';
                 }
 
                 try {
@@ -3978,12 +3990,14 @@
                         }
                         const banner = document.getElementById('prescStockErrorBanner');
                         if (banner) {
+                            banner.classList.remove('alert-warning');
+                            banner.classList.add('alert-danger');
                             banner.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> ' + _safeEscapeHtml(msg);
                             banner.classList.remove('d-none');
                         }
                         throw new Error(msg);
                     }
-                    showToast(isEditMode ? 'Đã cập nhật đơn thuốc và đồng bộ tồn kho!' : 'Đã kê đơn thuốc và xuất kho FEFO thành công!');
+                    showToast(isEditMode ? 'Đã cập nhật đơn thuốc thành công!' : 'Đã kê đơn thuốc thành công! Chuyển Kế toán xử lý.');
                     if (isEditMode) {
                         const oldRow = document.getElementById(`pr-row-${editId}`);
                         if (oldRow) oldRow.remove();
@@ -4000,7 +4014,7 @@
                     if (submitBtn) {
                         submitBtn.disabled = false;
                         submitBtn.innerHTML = isEditMode
-                            ? '<i class="bi bi-check-circle-fill me-1"></i> Cập nhật đơn & đồng bộ kho'
+                            ? '<i class="bi bi-check-circle-fill me-1"></i> Cập nhật đơn thuốc'
                             : '<i class="bi bi-check-circle-fill me-1"></i> Lưu đơn thuốc';
                     }
                 }
@@ -4048,12 +4062,12 @@
             const issueSuffix = pr.stockIssueCode ? ` (${_safeEscapeHtml(pr.stockIssueCode)})` : '';
             const actionButtons = isCancelled ? '' : `
                     <button type="button" class="btn btn-sm btn-outline-primary"
-                            title="Sửa đơn thuốc &amp; điều chỉnh kho"
+                            title="Sửa đơn thuốc"
                             onclick="openEditPrescriptionModal(${pr.prescriptionId})">
                         <i class="bi bi-pencil-square"></i>
                     </button>
                     <button type="button" class="btn btn-sm btn-outline-warning text-dark"
-                            title="Hủy đơn thuốc &amp; hoàn kho"
+                            title="Hủy đơn thuốc"
                             onclick="cancelPrescription(${pr.prescriptionId})">
                         <i class="bi bi-arrow-counterclockwise"></i>
                     </button>`;
@@ -4076,7 +4090,7 @@
                 <div class="fw-bold text-success fs-6 presc-row-amount df-num" data-amount="${pr.totalAmount || 0}">${formattedTotal}</div>
                 <small class="text-muted d-block df-num">${itemCount} loại thuốc</small>
                 <span class="badge ${badgeCls} mt-1" style="font-size: 10px;">
-                    <i class="bi ${badgeIcon} me-1"></i>${_safeEscapeHtml(pr.statusDisplay || 'Đã xuất kho theo đơn')}${issueSuffix}
+                    <i class="bi ${badgeIcon} me-1"></i>${_safeEscapeHtml(pr.statusDisplay || 'Chờ kế toán xử lý')}${issueSuffix}
                 </span>
             </td>
             <td class="df-num">${followupBadge}</td>
@@ -4102,7 +4116,7 @@
         }
 
         async function cancelPrescription(prescriptionId) {
-            const reason = prompt('Nhập lý do hủy đơn thuốc (hệ thống sẽ tự động hoàn kho nếu đơn chưa cấp phát/thanh toán):', 'Bác sĩ điều chỉnh chỉ định');
+            const reason = prompt('Nhập lý do hủy đơn thuốc:', 'Bác sĩ điều chỉnh chỉ định');
             if (reason === null) return;
 
             try {
@@ -4115,7 +4129,7 @@
                 if (!res.ok) {
                     throw new Error(result.message || 'Không thể hủy đơn thuốc');
                 }
-                showToast('Đã hủy đơn thuốc và hoàn kho thành công!');
+                showToast('Đã hủy đơn thuốc thành công!');
                 const oldRow = document.getElementById(`pr-row-${prescriptionId}`);
                 if (oldRow) oldRow.remove();
                 if (result.data) {
@@ -4128,7 +4142,7 @@
         }
 
         function deletePrescription(prescriptionId) {
-            if (!confirm('Bạn có chắc chắn muốn xóa đơn thuốc này? (Nếu đã trừ kho và chưa thanh toán, hệ thống sẽ tự hoàn kho)')) {
+            if (!confirm('Bạn có chắc chắn muốn xóa đơn thuốc này?')) {
                 return;
             }
 
@@ -4142,7 +4156,7 @@
                     return res.json();
                 })
                 .then(async result => {
-                    showToast('Đã xóa đơn thuốc và đồng bộ hoàn kho thành công!');
+                    showToast('Đã xóa đơn thuốc thành công!');
                     const row = document.getElementById(`pr-row-${prescriptionId}`);
                     if (row) row.remove();
                     updatePrescriptionCount();

@@ -63,14 +63,14 @@
             </div>
         </div>
 
-        <!-- Ghi chú nghiệp vụ kê đơn đồng bộ kho thuốc -->
+        <!-- Ghi chú nghiệp vụ tra cứu tồn kho thuốc -->
         <div class="px-4 pt-3">
             <div class="df-soft-panel py-2 px-3 mb-0 df-subtitle-secondary d-flex align-items-center gap-2">
                 <i class="bi bi-info-circle-fill text-primary flex-shrink-0"></i>
                 <div>
-                    <strong class="text-dark">Đồng bộ kho thuốc theo chi nhánh:</strong>
-                    Tồn kho hiển thị chỉ tính các lô <strong>còn hạn sử dụng &amp; đang hoạt động</strong> tại chi nhánh hiện tại.
-                    Khi xác nhận lưu đơn, hệ thống tự động <strong>xuất kho theo FEFO (hết hạn sớm xuất trước)</strong> và ghi nhận phiếu xuất truy vết.
+                    <strong class="text-dark">Tra cứu tồn kho thuốc chi nhánh (chỉ xem):</strong>
+                    Tồn kho hiển thị các lô <strong>còn hạn sử dụng &amp; đang hoạt động</strong> tại chi nhánh hiện tại để bác sĩ tham khảo.
+                    Lưu đơn thuốc <strong>không trừ kho</strong> — việc xác nhận mua thuốc tại phòng khám và <strong>xuất kho FEFO</strong> do bộ phận Kế toán thực hiện khi lập hóa đơn.
                 </div>
             </div>
         </div>
@@ -149,7 +149,7 @@
                         <span class="badge mt-1" style="font-size: 10px;"
                               th:classappend="${pr.status == 'CANCELLED' ? 'bg-danger-subtle text-danger border border-danger-subtle' : (pr.inventoryDeducted == true ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-light text-secondary border')}">
                             <i class="bi me-1" th:classappend="${pr.status == 'CANCELLED' ? 'bi-x-circle-fill' : (pr.inventoryDeducted == true ? 'bi-box-seam-fill' : 'bi-send-check text-primary')}"></i>
-                            <span th:text="${pr.statusDisplay != null ? pr.statusDisplay : 'Chờ tiếp nhận'}">Đã xuất kho theo đơn</span>
+                            <span th:text="${pr.statusDisplay != null ? pr.statusDisplay : 'Chờ kế toán xử lý'}">Chờ kế toán xử lý</span>
                             <span th:if="${pr.stockIssueCode != null}" th:text="' (' + ${pr.stockIssueCode} + ')'"></span>
                         </span>
                     </td>
@@ -171,14 +171,14 @@
                             </button>
                             <button th:if="${!isClinicalLocked and pr.status != 'CANCELLED' and pr.status != 'CLINIC_PURCHASE_COMPLETED' and pr.status != 'DISPENSED'}"
                                     type="button" class="btn btn-sm btn-outline-primary"
-                                    title="Sửa đơn thuốc &amp; điều chỉnh kho"
+                                    title="Sửa đơn thuốc"
                                     th:data-id="${pr.prescriptionId}"
                                     onclick="openEditPrescriptionModal(this.getAttribute('data-id'))">
                                 <i class="bi bi-pencil-square"></i>
                             </button>
                             <button th:if="${!isClinicalLocked and pr.status != 'CANCELLED' and pr.status != 'CLINIC_PURCHASE_COMPLETED' and pr.status != 'DISPENSED'}"
                                     type="button" class="btn btn-sm btn-outline-warning text-dark"
-                                    title="Hủy đơn thuốc &amp; hoàn kho"
+                                    title="Hủy đơn thuốc"
                                     th:data-id="${pr.prescriptionId}"
                                     onclick="cancelPrescription(this.getAttribute('data-id'))">
                                 <i class="bi bi-arrow-counterclockwise"></i>

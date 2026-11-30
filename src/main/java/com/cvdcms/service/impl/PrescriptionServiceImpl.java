@@ -292,24 +292,13 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             throw new IllegalArgumentException("Vui lòng chọn ít nhất 1 loại thuốc hợp lệ trong đơn!");
         }
 
-        // Lưu đơn thuốc trước để lấy prescription_id gắn vào chứng từ xuất kho (cùng transaction, rollback toàn bộ nếu thiếu kho)
-        prescription.setInventoryDeducted(true);
+        // Bác sĩ chỉ xem tồn kho tham khảo khi kê đơn — KHÔNG tự ý trừ kho.
+        // Việc bệnh nhân có mua thuốc tại phòng khám hay không và xuất kho FEFO do Kế toán quyết định khi lập hóa đơn.
+        prescription.setInventoryDeducted(false);
         Prescription saved = prescriptionRepository.saveAndFlush(prescription);
 
-        // Kiểm tra tồn kho thực tế (chỉ tính lô ACTIVE còn hạn của đúng chi nhánh) & xuất kho theo FEFO
-        StockIssue issue = deductInventoryFefoForPrescription(
-                saved,
-                targetBranch,
-                doctor,
-                requestedQtyByMaterial,
-                materialById,
-                drugNameByMaterial,
-                "Xuất thuốc theo đơn " + saved.getPrescriptionCode() + " - BN: " + patient.getFullName(),
-                "BS: " + doctor.getFullName() + " | Ca khám: " + (visit.getVisitCode() != null ? visit.getVisitCode() : visit.getVisitId())
-        );
-
-        log.info("Đã tạo đơn thuốc {} (ID={}) và xuất kho FEFO mã phiếu {} tại chi nhánh {}",
-                saved.getPrescriptionCode(), saved.getPrescriptionId(), issue.getIssueCode(), targetBranch.getBranchName());
+        log.info("Đã tạo đơn thuốc {} (ID={}) tại chi nhánh {} (chỉ tham khảo tồn kho, chờ Kế toán quyết định mua thuốc & xuất kho)",
+                saved.getPrescriptionCode(), saved.getPrescriptionId(), targetBranch.getBranchName());
         if (careEventPublisher != null && saved.getPrescriptionId() != null
                 && Boolean.TRUE.equals(request.getRequirePostPrescriptionCare())) {
             careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.PrescriptionCreatedCareEvent(saved.getPrescriptionId()));
@@ -616,21 +605,15 @@ public class PrescriptionServiceImpl implements PrescriptionService {
                 throw new IllegalArgumentException("Số lượng thuốc kê đơn phải lớn hơn 0!");
             }
 
-            if (itemDTO.getMedicationId() == null) {
-                throw new IllegalArgumentException(
-                        "Thuốc '" + (itemDTO.getDrugName() != null ? itemDTO.getDrugName().trim() : "") +
-                                "' chưa được chọn từ danh mục thuốc liên kết kho. Vui lòng chọn thuốc trong danh mục.");
-            }
-
-            Medication med = medicationRepository.findById(itemDTO.getMedicationId())
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thuốc trong danh mục ID: " + itemDTO.getMedicationId()));
-            if (Boolean.FALSE.equals(med.getIsActive())) {
-                throw new IllegalStateException("Thuốc '" + med.getDrugName() + "' đã ngừng sử dụng trong danh mục.");
-            }
-
-            Material mat = resolveLinkedMaterial(med);
-            if (mat == null || mat.getMaterialId() == null) {
-                throw new IllegalStateException("Thuốc '" + med.getDrugName() + "' chưa được liên kết với kho vật tư. Không thể kê đơn trừ kho.");
+            Medication med = null;
+            Material mat = null;
+            if (itemDTO.getMedicationId() != null) {
+                med = medicationRepository.findById(itemDTO.getMedicationId())
+                        .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thuốc trong danh mục ID: " + itemDTO.getMedicationId()));
+                if (Boolean.FALSE.equals(med.getIsActive())) {
+                    throw new IllegalStateException("Thuốc '" + med.getDrugName() + "' đã ngừng sử dụng trong danh mục.");
+                }
+                mat = resolveLinkedMaterial(med);
             }
 
             PrescriptionItem item = new PrescriptionItem();
@@ -639,7 +622,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             item.setDrugName(
                     (itemDTO.getDrugName() != null && !itemDTO.getDrugName().trim().isEmpty())
                             ? itemDTO.getDrugName().trim()
-                            : med.getDrugName()
+                            : (med != null ? med.getDrugName() : "")
             );
             item.setDosage(
                     (itemDTO.getDosage() != null && !itemDTO.getDosage().trim().isEmpty())
@@ -655,27 +638,31 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             item.setUnit(
                     (itemDTO.getUnit() != null && !itemDTO.getUnit().trim().isEmpty())
                             ? itemDTO.getUnit().trim()
-                            : (med.getUnit() != null && !med.getUnit().isBlank() ? med.getUnit() : "Viên")
+                            : (med != null && med.getUnit() != null && !med.getUnit().isBlank() ? med.getUnit() : "Viên")
             );
             item.setUsageInstruction(
                     (itemDTO.getUsageInstruction() != null && !itemDTO.getUsageInstruction().trim().isEmpty())
                             ? itemDTO.getUsageInstruction().trim()
-                            : (med.getUsageInstruction() != null && !med.getUsageInstruction().isBlank()
+                            : (med != null && med.getUsageInstruction() != null && !med.getUsageInstruction().isBlank()
                                     ? med.getUsageInstruction() : "Uống sau khi ăn")
             );
 
             if (itemDTO.getUnitPrice() != null && itemDTO.getUnitPrice().compareTo(BigDecimal.ZERO) < 0) {
                 throw new IllegalArgumentException("Đơn giá thuốc không được âm!");
             }
-            BigDecimal unitPrice = med.getSalePrice() != null ? med.getSalePrice() : BigDecimal.ZERO;
+            BigDecimal unitPrice = (med != null && med.getSalePrice() != null)
+                    ? med.getSalePrice()
+                    : (itemDTO.getUnitPrice() != null ? itemDTO.getUnitPrice() : BigDecimal.ZERO);
             item.setUnitPrice(unitPrice);
 
             prescription.getItems().add(item);
 
-            Long matId = mat.getMaterialId();
-            requestedQtyByMaterial.merge(matId, item.getQuantity(), BigDecimal::add);
-            materialById.put(matId, mat);
-            drugNameByMaterial.putIfAbsent(matId, med.getDrugName());
+            if (mat != null && mat.getMaterialId() != null) {
+                Long matId = mat.getMaterialId();
+                requestedQtyByMaterial.merge(matId, item.getQuantity(), BigDecimal::add);
+                materialById.put(matId, mat);
+                drugNameByMaterial.putIfAbsent(matId, med != null ? med.getDrugName() : item.getDrugName());
+            }
         }
     }
 
@@ -1112,7 +1099,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             case "CLINIC_PURCHASE_COMPLETED" -> "Đã mua đủ tại PK";
             case "DISPENSED" -> "Đã cấp phát";
             case "CANCELLED" -> "Đã hủy";
-            default -> p.isInventoryDeducted() ? "Đã xuất kho theo đơn" : "Chờ tiếp nhận";
+            default -> p.isInventoryDeducted() ? "Đã xuất kho theo đơn" : "Chờ kế toán xử lý";
         };
 
         String latestIssueCode = null;
