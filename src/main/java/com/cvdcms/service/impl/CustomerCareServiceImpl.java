@@ -1327,7 +1327,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         }
 
         List<CustomerCareInteraction> interactions = interactionRepository.findByTaskIdWithDetails(taskId);
-        CustomerCareTaskDTO resultDto = toTaskDTO(task, interactions, true);
+        CustomerCareTaskDTO            resultDto = toTaskDTO(task, interactions, true);
         enrichAppointmentCapabilities(resultDto, task, userId);
         return resultDto;
     }
