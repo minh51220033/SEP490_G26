@@ -2043,82 +2043,23 @@
         if (!box) return;
         const group = t.careGroup || t.taskType;
         const type = t.taskType || t.careGroup;
-        const isAppointmentContext = group === "DOCTOR_LEAVE_RESCHEDULE"
-            || group === "APPOINTMENT_REMINDER"
-            || group === "NO_SHOW_RECALL";
-        if (isAppointmentContext) {
-            const isLeave = group === "DOCTOR_LEAVE_RESCHEDULE";
-            const isNoShow = group === "NO_SHOW_RECALL";
-            const titleText = isLeave
-                ? "Bác sĩ nghỉ – Cần liên hệ bệnh nhân"
-                : (isNoShow ? "Lịch lỡ hẹn – Thao tác lịch khám" : "Nhắc lịch hẹn – Thao tác lịch khám");
-            const titleIcon = isLeave ? "bi-calendar-x" : (isNoShow ? "bi-calendar-minus" : "bi-calendar2-check");
-            const titleClass = isLeave ? "text-danger" : (isNoShow ? "text-warning-emphasis" : "text-primary");
+        if (group === "DOCTOR_LEAVE_RESCHEDULE") {
             const leaveRange = (t.leaveStartDate || "") + (t.leaveEndDate && t.leaveEndDate !== t.leaveStartDate ? " đến " + t.leaveEndDate : "");
-            const apptId = t.appointmentId;
-            const apptBranchId = t.appointmentBranchId || t.branchId || "";
-            const canReschedule = Boolean(t.canRescheduleAppointment && apptId);
-            const canRebook = Boolean(t.canRebookMissedAppointment && apptId);
-            const canCancel = Boolean(t.canCancelAppointment && apptId);
-            const hasActions = canReschedule || canRebook || canCancel;
             box.hidden = false;
             box.innerHTML = `
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                    <strong class="${titleClass}">
-                        <i class="bi ${titleIcon} me-1"></i>${titleText}
+                    <strong class="text-danger">
+                        <i class="bi bi-calendar-x me-1"></i>Bác sĩ nghỉ – Cần liên hệ bệnh nhân
                     </strong>
                     <span class="badge bg-warning-subtle text-dark border">${escapeHtml(t.appointmentBranchName || t.branchName || "")}</span>
                 </div>
                 <div class="row g-2 small">
                     <div class="col-md-6"><strong>Bác sĩ phụ trách:</strong> ${escapeHtml(t.leaveDoctorName || t.doctorName || "—")}</div>
-                    ${isLeave ? `<div class="col-md-6"><strong>Thời gian BS nghỉ:</strong> ${escapeHtml(leaveRange || "—")}${t.leaveShiftName ? " (" + escapeHtml(t.leaveShiftName) + ")" : ""}</div>` : ""}
+                    <div class="col-md-6"><strong>Thời gian BS nghỉ:</strong> ${escapeHtml(leaveRange || "—")}${t.leaveShiftName ? " (" + escapeHtml(t.leaveShiftName) + ")" : ""}</div>
                     <div class="col-md-6"><strong>Lịch khám:</strong> ${escapeHtml(t.appointmentCode || "—")} · ${escapeHtml(t.appointmentDate || "—")} ${escapeHtml(t.appointmentExpectedTime || "")}</div>
                     <div class="col-md-6"><strong>Trạng thái lịch hẹn:</strong> ${escapeHtml(t.appointmentStatus || "—")}</div>
                 </div>
-                ${hasActions ? `
-                <div class="d-flex flex-wrap gap-2 mt-2 pt-2 border-top">
-                    ${canReschedule ? `
-                    <a class="btn btn-sm btn-primary" href="/reception/appointments/${encodeURIComponent(apptId)}/edit" target="_blank" rel="noopener">
-                        <i class="bi bi-calendar2-week me-1"></i>Đổi lịch theo quy trình đặt lịch
-                    </a>` : ""}
-                    ${canRebook ? `
-                    <a class="btn btn-sm btn-primary" href="/reception/appointments/new?branchId=${encodeURIComponent(apptBranchId)}&patientId=${encodeURIComponent(t.profileId || "")}" target="_blank" rel="noopener">
-                        <i class="bi bi-calendar-plus me-1"></i>Đặt lại lịch mới theo quy trình đặt lịch
-                    </a>` : ""}
-                    ${canCancel ? `
-                    <button type="button" class="btn btn-sm btn-outline-danger" id="ccQuickCancelLeaveApptBtn">
-                        <i class="bi bi-x-circle me-1"></i>Hủy lịch hẹn này
-                    </button>` : ""}
-                </div>` : ""}
-                ${t.appointmentActionNote ? `
-                <div class="small text-muted mt-2 pt-2 border-top">
-                    <i class="bi bi-info-circle me-1"></i>${escapeHtml(t.appointmentActionNote)}
-                </div>` : ""}
             `;
-            const cancelBtn = $("ccQuickCancelLeaveApptBtn");
-            if (cancelBtn && canCancel) {
-                cancelBtn.onclick = async () => {
-                    const reason = window.prompt("Nhập lý do hủy lịch hẹn theo yêu cầu của bệnh nhân:");
-                    if (!reason || !reason.trim()) return;
-                    cancelBtn.disabled = true;
-                    try {
-                        const updated = await request(`/api/customer-care/tasks/${t.taskId}/cancel-appointment`, {
-                            method: "POST",
-                            body: JSON.stringify({ reasonCode: "Khác", note: reason.trim() })
-                        });
-                        showMessage("Đã hủy lịch hẹn và đồng bộ công việc CSKH thành công.", "success");
-                        state.currentTaskDetail = updated;
-                        renderInteractionTaskHeaderAndAlert(updated);
-                        applyInteractionModalLockState(updated);
-                        renderInteractionHistoryInModal(updated.interactions || []);
-                        await Promise.all([loadSummary(), loadTasks()]);
-                    } catch (err) {
-                        showMessage(err.message || "Không thể hủy lịch hẹn.", "error");
-                    } finally {
-                        cancelBtn.disabled = false;
-                    }
-                };
-            }
             return;
         }
         if (type === "PAYMENT_REMINDER") {
