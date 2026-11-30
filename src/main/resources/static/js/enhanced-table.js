@@ -338,7 +338,7 @@
         /* 5. Tạo thanh công cụ trên bảng với nút "Tùy chỉnh cột" */
         renderToolbar() {
             // Kiểm tra xem vùng thẻ cha có sẵn thanh topbar (.fin-grid-topbar hoặc .dv-grid-topbar) không
-            let hostCard = this.container.closest('.fin-card, .staff-table-card, .patient-table-card, .card') || this.container.parentElement;
+            let hostCard = this.container.closest('.fin-card, .dv-grid-card, .staff-table-card, .patient-table-card, .card') || this.container.parentElement;
             let existingTopbar = hostCard ? hostCard.querySelector('.fin-grid-topbar, .dv-grid-topbar') : null;
 
             let toolbar = existingTopbar;

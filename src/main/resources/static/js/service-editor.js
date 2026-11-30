@@ -8,6 +8,11 @@
         form.dataset.serviceEditorBound = "true";
 
     const uploadUrl = form.dataset.uploadUrl || "/admin/services/upload/image";
+    const csrfToken = (document.querySelector('meta[name="_csrf"]') && document.querySelector('meta[name="_csrf"]').content)
+        || (document.querySelector('input[name="_csrf"]') && document.querySelector('input[name="_csrf"]').value)
+        || "";
+    const csrfHeader = (document.querySelector('meta[name="_csrf_header"]') && document.querySelector('meta[name="_csrf_header"]').content)
+        || "X-CSRF-TOKEN";
     const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
     const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
     const ALLOWED_EXT_REGEX = /\.(jpe?g|png|webp)$/i;
@@ -133,12 +138,22 @@
         const formData = new FormData();
         formData.append("file", file);
 
+        const fetchHeaders = {};
+        if (csrfToken && csrfHeader) {
+            fetchHeaders[csrfHeader] = csrfToken;
+        }
+
         fetch(uploadUrl, {
             method: "POST",
+            headers: fetchHeaders,
             body: formData,
             credentials: "same-origin"
         })
             .then(function (res) {
+                const contentType = (res.headers.get("content-type") || "").toLowerCase();
+                if (!contentType.includes("application/json")) {
+                    throw { message: "Phiên làm việc hết hạn hoặc yêu cầu bị từ chối (" + res.status + "). Vui lòng tải lại trang và thử lại." };
+                }
                 return res.json().then(function (data) {
                     if (!res.ok) {
                         throw data;
@@ -292,7 +307,9 @@
                 contentToolbar: ["tableColumn", "tableRow", "mergeTableCells"]
             },
             simpleUpload: {
-                uploadUrl: uploadUrl
+                uploadUrl: uploadUrl,
+                withCredentials: true,
+                headers: csrfToken && csrfHeader ? { [csrfHeader]: csrfToken } : {}
             },
             placeholder: "Nhập nội dung giới thiệu dịch vụ, quy trình thực hiện, lưu ý chuyên môn...",
             initialData: descriptionTextarea.value || ""

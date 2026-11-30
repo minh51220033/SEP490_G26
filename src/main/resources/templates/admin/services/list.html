@@ -6,7 +6,7 @@
 <body class="app-body service-catalog-page fin-brand-theme">
 
   <th:block th:replace="~{fragments/table_style :: tableStyle}"></th:block>
-  <link rel="stylesheet" th:href="@{/css/catalog-management.css(v='20261125-3')}">
+  <link rel="stylesheet" th:href="@{/css/catalog-management.css(v='20261130-1')}">
 
   <div class="app-shell">
 
@@ -43,7 +43,7 @@
               <!-- 1. Ô tìm kiếm theo mã hoặc tên -->
               <div class="col-12 col-md-4 col-lg-3">
                 <label for="serviceKeyword" class="form-label small text-muted mb-1">
-                  Tìm kiếm dịch vụ / sản phẩm
+                  Tìm kiếm dịch vụ
                 </label>
                 <div class="input-group">
                   <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
@@ -73,7 +73,7 @@
                 </label>
                 <select id="typeFilter" name="type" class="form-select">
                   <option value="">Tất cả loại</option>
-                  <option th:each="stype : ${serviceTypes}" th:value="${stype.name()}"
+                  <option th:each="stype : ${serviceTypes}" th:if="${stype.name() != 'PRODUCT'}" th:value="${stype.name()}"
                     th:selected="${selectedServiceType != null and selectedServiceType == stype}"
                     th:text="${stype.label}">
                   </option>
@@ -116,31 +116,9 @@
           <div class="dv-grid-topbar">
             <div class="d-flex align-items-center flex-wrap gap-3">
               <div class="d-flex align-items-center gap-2">
-                <span class="fw-bold text-dark fs-6">Danh sách</span>
+                <span class="fw-bold text-dark fs-6">Danh sách dịch vụ</span>
                 <span class="badge bg-primary-subtle text-primary rounded-pill fw-bold"
                   th:text="|Tổng ${totalItems ?: #lists.size(services)}|">Tổng 0</span>
-              </div>
-
-              <div class="dv-quick-segment" role="tablist" aria-label="Phân loại Dịch vụ và Sản phẩm">
-                <a th:href="@{/admin/services(q=${keyword}, categoryId=${selectedCategoryId}, status=${selectedStatus}, size=${pageSize})}"
-                  class="dv-seg-btn"
-                  th:classappend="${(selectedKind == null or selectedKind == '') and selectedServiceType == null} ? 'active' : ''">
-                  <span>Tất cả</span>
-                  <span class="dv-seg-count" th:text="${totalServicesCount ?: 0}">0</span>
-                </a>
-                <a th:href="@{/admin/services(kind='SERVICE', q=${keyword}, categoryId=${selectedCategoryId}, status=${selectedStatus}, size=${pageSize})}"
-                  class="dv-seg-btn" th:classappend="${selectedKind == 'SERVICE'} ? 'active' : ''">
-                  <i class="bi bi-heart-pulse" aria-hidden="true"></i>
-                  <span>Dịch vụ</span>
-                  <span class="dv-seg-count" th:text="${serviceOnlyCount ?: 0}">0</span>
-                </a>
-                <a th:href="@{/admin/services(kind='PRODUCT', q=${keyword}, categoryId=${selectedCategoryId}, status=${selectedStatus}, size=${pageSize})}"
-                  class="dv-seg-btn"
-                  th:classappend="${selectedKind == 'PRODUCT' or (selectedServiceType != null and selectedServiceType.name() == 'PRODUCT')} ? 'active' : ''">
-                  <i class="bi bi-bag-check" aria-hidden="true"></i>
-                  <span>Sản phẩm</span>
-                  <span class="dv-seg-count" th:text="${productOnlyCount ?: 0}">0</span>
-                </a>
               </div>
             </div>
 
@@ -148,39 +126,25 @@
               <button type="button" class="btn btn-primary btn-sm fw-semibold d-inline-flex align-items-center gap-1"
                 id="openCreateServiceModalBtn" data-bs-toggle="modal" data-bs-target="#createServiceModal">
                 <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                <span th:text="${selectedKind == 'PRODUCT'} ? 'Thêm mới sản phẩm' : 'Thêm mới dịch vụ / sản phẩm'">Thêm
-                  mới dịch vụ / sản phẩm</span>
+                <span>Thêm dịch vụ mới</span>
               </button>
             </div>
           </div>
 
           <div class="dv-table-scroll-container">
-            <table class="dv-data-table align-middle mb-0" data-enhanced-table="ft02-services">
+            <table class="dv-data-table align-middle mb-0" data-enhanced-table="ft02-services-v2">
 
               <thead>
                 <tr>
-                  <th scope="col" data-column-key="service" data-column-required="true" data-column-pinned="true">
-                    <div class="dv-th-inner"><span>Dịch vụ</span></div>
-                  </th>
-                  <th scope="col" data-column-key="category">
-                    <div class="dv-th-inner"><span>Nhóm</span></div>
-                  </th>
-                  <th scope="col" data-column-key="type">
-                    <div class="dv-th-inner"><span>Loại</span></div>
-                  </th>
-                  <th scope="col" class="text-end" data-column-key="base_price">
-                    <div class="dv-th-inner justify-content-end"><span>Đơn giá</span></div>
-                  </th>
-                  <th scope="col" class="text-end" data-column-key="surcharge">
-                    <div class="dv-th-inner justify-content-end"><span>Phụ phí</span></div>
-                  </th>
-                  <th scope="col" data-column-key="status">
-                    <div class="dv-th-inner"><span>Trạng thái</span></div>
-                  </th>
+                  <th scope="col" data-column-key="service" data-column-required="true" data-column-pinned="true"
+                    style="min-width: 240px;">Dịch vụ</th>
+                  <th scope="col" data-column-key="category" style="min-width: 170px;">Nhóm</th>
+                  <th scope="col" data-column-key="type" style="min-width: 140px;">Loại</th>
+                  <th scope="col" class="text-end" data-column-key="base_price" style="min-width: 130px;">Đơn giá</th>
+                  <th scope="col" class="text-end" data-column-key="surcharge" style="min-width: 120px;">Phụ phí</th>
+                  <th scope="col" class="text-center" data-column-key="status" style="min-width: 130px;">Trạng thái</th>
                   <th scope="col" class="text-center" data-column-key="actions" data-column-action="true"
-                    style="min-width: 150px;">
-                    <div class="dv-th-inner justify-content-center"><span>Thao tác</span></div>
-                  </th>
+                    style="min-width: 176px;">Thao tác</th>
                 </tr>
               </thead>
 
@@ -248,7 +212,7 @@
                     ₫
                   </td>
 
-                  <td data-column-key="status">
+                  <td data-column-key="status" class="text-center text-nowrap">
                     <span th:if="${service.status.name() == 'ACTIVE'}" class="badge bg-success">
                       Đang sử dụng
                     </span>
@@ -463,20 +427,6 @@
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body p-4">
-            <div
-              class="d-flex align-items-center justify-content-between flex-wrap gap-2 p-2 mb-3 rounded-3 bg-light border">
-              <span class="small fw-semibold text-secondary px-2">Phân loại danh mục:</span>
-              <div class="dv-quick-segment" role="group" aria-label="Chọn thêm Dịch vụ hoặc Sản phẩm">
-                <button type="button" class="dv-seg-btn active" id="modalKindServiceBtn" data-modal-kind="SERVICE">
-                  <i class="bi bi-heart-pulse" aria-hidden="true"></i>
-                  <span>Dịch vụ</span>
-                </button>
-                <button type="button" class="dv-seg-btn" id="modalKindProductBtn" data-modal-kind="PRODUCT">
-                  <i class="bi bi-bag-check" aria-hidden="true"></i>
-                  <span>Sản phẩm</span>
-                </button>
-              </div>
-            </div>
             <div class="row g-3">
               <!-- Ma dich vu / san pham -->
               <div class="col-md-4">
@@ -527,8 +477,6 @@
                   <option value="XRAY" th:selected="${serviceForm?.serviceType?.name() == 'XRAY'}">X-Ray</option>
                   <option value="CONSULTATION" th:selected="${serviceForm?.serviceType?.name() == 'CONSULTATION'}">Khám
                     / Tư vấn</option>
-                  <option value="PRODUCT" th:selected="${serviceForm?.serviceType?.name() == 'PRODUCT'}">Sản phẩm
-                  </option>
                 </select>
                 <div class="form-text text-muted small">Tự động đồng bộ theo nhóm danh mục</div>
               </div>
@@ -700,7 +648,7 @@
 
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script th:src="@{/js/service-editor.js}"></script>
+  <script th:src="@{/js/service-editor.js(v='20261130-1')}"></script>
   <script th:inline="javascript">
     document.addEventListener("DOMContentLoaded", function () {
       var catSelect = document.getElementById("modalServiceCategory");
