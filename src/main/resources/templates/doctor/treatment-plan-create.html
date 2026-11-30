@@ -1006,7 +1006,7 @@
                                         <tr>
                                             <th style="width: 130px;">Mã KHĐT</th>
                                             <th>Tên kế hoạch điều trị</th>
-                                            <th style="width: 195px;">Thời gian dự kiến</th>
+                                            <th style="width: 195px;">Thời gian tạo kế hoạch</th>
                                             <th style="width: 155px;" class="text-end">Giá dự kiến</th>
                                             <th style="width: 140px;" class="text-center">Trạng thái</th>
                                             <th style="width: 190px;" class="text-center">Thao tác</th>
@@ -1041,10 +1041,8 @@
                                                      th:text="${#strings.abbreviate(plan.diagnosisText, 90)}">Chẩn đoán</div>
                                             </td>
                                             <td class="small text-dark fw-semibold df-num text-nowrap">
-                                                <i class="bi bi-calendar-event me-1 text-primary"></i>
-                                                <span th:text="${plan.startDate != null ? plan.startDate : '---'}">---</span>
-                                                <span class="text-muted"> &rarr; </span>
-                                                <span th:text="${plan.expectedEndDate != null ? plan.expectedEndDate : '---'}">---</span>
+                                                <i class="bi bi-clock me-1 text-primary"></i>
+                                                <span th:text="${plan.createdAt != null and !#strings.isEmpty(plan.createdAt) ? plan.createdAt : '---'}">---</span>
                                             </td>
                                             <td class="text-end df-num">
                                                 <strong class="text-primary"
@@ -1102,10 +1100,8 @@
                                                      th:text="${#strings.abbreviate(plan.diagnosisText, 90)}">Chẩn đoán</div>
                                             </td>
                                             <td class="small text-dark fw-semibold df-num text-nowrap">
-                                                <i class="bi bi-calendar-event me-1 text-primary"></i>
-                                                <span th:text="${plan.startDate != null ? plan.startDate : '---'}">---</span>
-                                                <span class="text-muted"> &rarr; </span>
-                                                <span th:text="${plan.expectedEndDate != null ? plan.expectedEndDate : '---'}">---</span>
+                                                <i class="bi bi-clock me-1 text-primary"></i>
+                                                <span th:text="${plan.createdAt != null and !#strings.isEmpty(plan.createdAt) ? plan.createdAt : '---'}">---</span>
                                             </td>
                                             <td class="text-end df-num">
                                                 <strong class="text-primary"
