@@ -10,7 +10,7 @@
 
     <header th:fragment="siteHeader" class="site-header"
         th:with="roleNames=${(session != null and session.roleNames != null and !#lists.isEmpty(session.roleNames)) ? session.roleNames : (roleNames != null ? roleNames : {})},
-                 displayName=${(displayName != null and !#strings.isEmpty(displayName)) ? displayName : (session != null and session.loggedInUser != null ? session.loggedInUser.username : '')}">
+                 displayName=${(session != null and session.displayName != null and !#strings.isEmpty(session.displayName)) ? session.displayName : ((displayName != null and !#strings.isEmpty(displayName)) ? displayName : (session != null and session.loggedInUser != null ? session.loggedInUser.username : ''))}">
 
         <!-- Thanh thông báo trên cùng: lấy dữ liệu cơ sở động từ DB nếu có -->
         <div class="announcement-bar">
@@ -102,7 +102,7 @@
                         </li>
                     </ul>
 
-
+                    <div class="site-nav__actions">
 
                     <!-- TRƯỜNG HỢP 1: KHÁCH CHƯA ĐĂNG NHẬP (GUEST) -->
                     <th:block th:if="${session.loggedInUser == null}">
@@ -267,9 +267,7 @@
                 <span th:text="${inactiveBranchWarning}">Cơ sở trực thuộc hiện đang tạm ngừng hoạt động.</span>
             </div>
         </div>
-
-    </div>
-</th:block>
+    </th:block>
 
 <!-- ===================================================================== -->
 <!-- 3. BỘ CHỌN CHI NHÁNH INLINE CHUẨN CV-DCMS (TÍCH HỢP THANH TÌM KIẾM/BỘ LỌC) -->
