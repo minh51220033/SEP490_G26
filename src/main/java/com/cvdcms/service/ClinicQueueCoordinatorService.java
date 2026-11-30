@@ -924,8 +924,6 @@ public class ClinicQueueCoordinatorService {
 
         DeskTicketSummary inServiceSummary = toDeskSummary(inServiceTicket);
         DeskTicketSummary calledSummary = toDeskSummary(calledTicket);
-        DeskTicketSummary inServiceSummary = toDeskSummary(inServiceTicket);
-        DeskTicketSummary calledSummary = toDeskSummary(calledTicket);
         boolean eligibleNow = isDoctorEligibleToCallToday(branchId, doctor, today);
         boolean hasCallableWaiting = eligibleNow && waitingList.stream()
                 .anyMatch(t -> canDoctorServeVisit(branchId, doctorId, t.getVisit(), today));
@@ -976,6 +974,7 @@ public class ClinicQueueCoordinatorService {
                 calledSummary != null && inServiceSummary == null && reopenedActiveVisit == null,
                 bannerText,
                 emergencyAlerts);
+    }
 
     private List<QueueTicket> findDoctorDeskTickets(Long branchId, LocalDate today, Long doctorId) {
         List<QueueTicket> doctorTickets = new ArrayList<>(tickets.findForDoctorOnDay(branchId, today, QueueType.EXAM, doctorId));
