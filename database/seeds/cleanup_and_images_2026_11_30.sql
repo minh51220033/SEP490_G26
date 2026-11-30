@@ -303,9 +303,10 @@ UPDATE patient_profiles SET patient_code = 'BN-2026-017'                        
 UPDATE patient_profiles SET patient_code = 'BN-2026-018'                                       WHERE profile_id = 17;
 UPDATE patient_profiles SET patient_code = 'BN-2026-019'                                       WHERE profile_id = 18;
 UPDATE patient_profiles SET patient_code = 'BN-2026-020', full_name = 'Phạm Mỹ Hạnh'          WHERE profile_id = 19;
-UPDATE patient_profiles SET patient_code = 'BN-2026-021', full_name = 'Nguyễn Khánh Linh'     WHERE profile_id = 20;
+UPDATE patient_profiles SET patient_code = 'BN-2026-021', full_name = 'Nguyễn Khánh Linh',
+       is_default = 1                                                                          WHERE profile_id = 20;
 UPDATE patient_profiles SET patient_code = 'BN-2026-022', full_name = 'Hoàng Minh Khôi',
-       guardian_name = 'Nguyễn Khánh Linh'                                                     WHERE profile_id = 30;
+       guardian_name = 'Nguyễn Khánh Linh', guardian_relationship = 'Con'                      WHERE profile_id = 30;
 UPDATE patient_profiles SET patient_code = 'BN-2026-023', full_name = 'Ngô Thành Trung'       WHERE profile_id = 39;
 UPDATE patient_profiles SET patient_code = 'BN-2026-024', full_name = 'Trịnh Tuấn Kiệt'       WHERE profile_id = 40;
 

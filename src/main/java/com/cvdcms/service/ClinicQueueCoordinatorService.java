@@ -701,7 +701,7 @@ public class ClinicQueueCoordinatorService {
             return Optional.empty();
         }
 
-        List<QueueTicket> doctorTickets = tickets.findForDoctorOnDay(branchId, today, QueueType.EXAM, doctorId);
+        List<QueueTicket> doctorTickets = findDoctorDeskTickets(branchId, today, doctorId);
         boolean deskBusy = doctorTickets.stream().anyMatch(t -> ACTIVE_DESK_STATUSES.contains(t.getStatus()))
                 || !findActiveExamsForDoctorToday(branchId, doctorId, today).isEmpty();
         if (deskBusy) {
@@ -882,7 +882,7 @@ public class ClinicQueueCoordinatorService {
         Long branchId = target.branchId();
         Long doctorId = doctor.getStaffId();
 
-        List<QueueTicket> doctorTickets = tickets.findForDoctorOnDay(branchId, today, QueueType.EXAM, doctorId);
+        List<QueueTicket> doctorTickets = findDoctorDeskTickets(branchId, today, doctorId);
 
         QueueTicket inServiceTicket = doctorTickets.stream()
                 .filter(t -> t.getStatus() == QueueStatus.IN_SERVICE
@@ -925,6 +925,7 @@ public class ClinicQueueCoordinatorService {
         DeskTicketSummary inServiceSummary = toDeskSummary(inServiceTicket);
         DeskTicketSummary calledSummary = toDeskSummary(calledTicket);
 
+        boolean eligibleToCallWaiting = !waitingList.isEmpty() && isDoctorEligibleToCallToday(branchId, doctor, today);
         String bannerText;
         if (reopenedActiveVisit != null) {
             String baseReopen = "Đang mở lại ca " + reopenedActiveVisit.getVisitCode()
@@ -945,9 +946,8 @@ public class ClinicQueueCoordinatorService {
                         : "Không có bệnh nhân đang chờ";
             }
         } else {
-            boolean eligibleNow = isDoctorEligibleToCallToday(branchId, doctor, today);
-            bannerText = eligibleNow
-                    ? "Chưa có lượt đang gọi (" + waitingList.size() + " lượt chờ)"
+            bannerText = eligibleToCallWaiting
+                    ? "Sẵn sàng vào khám (" + waitingList.size() + " lượt chờ)"
                     : "Chưa tới ca trực hoặc ca đã kết thúc (" + waitingList.size() + " lượt chờ)";
         }
 
@@ -960,10 +960,29 @@ public class ClinicQueueCoordinatorService {
                 inServiceSummary,
                 calledSummary,
                 waitingList.size(),
-                reopenedActiveVisit == null && (calledSummary != null || inServiceSummary != null),
+                reopenedActiveVisit == null && (calledSummary != null || inServiceSummary != null || eligibleToCallWaiting),
                 calledSummary != null && inServiceSummary == null && reopenedActiveVisit == null,
                 bannerText,
                 emergencyAlerts);
+    }
+
+    private List<QueueTicket> findDoctorDeskTickets(Long branchId, LocalDate today, Long doctorId) {
+        List<QueueTicket> doctorTickets = new ArrayList<>(tickets.findForDoctorOnDay(branchId, today, QueueType.EXAM, doctorId));
+        Set<Long> seenExamVisitIds = new HashSet<>();
+        for (QueueTicket t : doctorTickets) {
+            if (t.getVisit() != null && t.getStatus() != QueueStatus.CANCELLED) {
+                seenExamVisitIds.add(t.getVisit().getVisitId());
+            }
+        }
+        for (QueueTicket lt : tickets.findForDoctorOnDay(branchId, today, QueueType.TREATMENT, doctorId)) {
+            if (lt.getVisit() != null
+                    && lt.getStatus() != QueueStatus.CANCELLED
+                    && lt.getStatus() != QueueStatus.DONE
+                    && !seenExamVisitIds.contains(lt.getVisit().getVisitId())) {
+                doctorTickets.add(lt);
+            }
+        }
+        return doctorTickets;
     }
 
     @Transactional
@@ -979,7 +998,25 @@ public class ClinicQueueCoordinatorService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chi nhánh."));
         Long doctorId = doctor.getStaffId();
 
-        List<QueueTicket> doctorTickets = tickets.findForDoctorOnDay(branchId, today, QueueType.EXAM, doctorId);
+        // Chuẩn hóa an toàn các phiếu TREATMENT còn mở (từ dữ liệu seed/cũ) sang EXAM
+        for (QueueTicket lt : tickets.findForDoctorOnDay(branchId, today, QueueType.TREATMENT, doctorId)) {
+            if (lt.getVisit() == null
+                    || lt.getStatus() == QueueStatus.CANCELLED
+                    || lt.getStatus() == QueueStatus.DONE) {
+                continue;
+            }
+            boolean hasExamTicket = tickets.findByVisitVisitIdAndQueueType(lt.getVisit().getVisitId(), QueueType.EXAM)
+                    .stream().anyMatch(et -> et.getStatus() != QueueStatus.CANCELLED);
+            if (!hasExamTicket) {
+                boolean pri = Boolean.TRUE.equals(lt.getIsPriority());
+                int nextNum = tickets.maxTicketNumber(branchId, today, QueueType.EXAM, pri) + 1;
+                lt.setQueueType(QueueType.EXAM);
+                lt.setTicketNumber(nextNum);
+                tickets.saveAndFlush(lt);
+            }
+        }
+
+        List<QueueTicket> doctorTickets = findDoctorDeskTickets(branchId, today, doctorId);
 
         // 1. Idempotency: nếu đang có ca IN_SERVICE của bàn này, mở lại chính ca đó (kể cả khi vừa xong CLS)
         Optional<QueueTicket> existingInService = doctorTickets.stream()
@@ -1089,7 +1126,7 @@ public class ClinicQueueCoordinatorService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chi nhánh."));
         Long doctorId = doctor.getStaffId();
 
-        List<QueueTicket> doctorTickets = tickets.findForDoctorOnDay(branchId, today, QueueType.EXAM, doctorId);
+        List<QueueTicket> doctorTickets = findDoctorDeskTickets(branchId, today, doctorId);
         QueueTicket calledSnapshot = doctorTickets.stream()
                 .filter(t -> t.getStatus() == QueueStatus.CALLED
                         && t.getVisit() != null

@@ -26,16 +26,19 @@
                 </div>
             </div>
 
-            <form class="auth-form" th:action="@{/register}" method="POST">
+            <form id="registerForm" class="auth-form" th:action="@{/register}" method="POST" novalidate>
                 <div class="field">
                     <div class="field__head">
                         <label class="field__label" for="username">Tên đăng nhập <span class="req">*</span></label>
                     </div>
                     <div class="field__control">
                         <input class="field__input" type="text" id="username" name="username"
-                               maxlength="50" required autocomplete="username" placeholder="Nhập tên đăng nhập">
+                               minlength="4" maxlength="50" pattern="[A-Za-z0-9][A-Za-z0-9._-]{3,49}"
+                               required autocomplete="username" placeholder="Nhập tên đăng nhập"
+                               aria-describedby="username-error">
                         <i class="bi bi-person field__icon" aria-hidden="true"></i>
                     </div>
+                    <p id="username-error" class="field__error" hidden>Tên đăng nhập gồm 4–50 ký tự chữ không dấu, số, ".", "_" hoặc "-" (không khoảng trắng).</p>
                 </div>
 
                 <div class="auth-row">
@@ -45,9 +48,11 @@
                         </div>
                         <div class="field__control">
                             <input class="field__input" type="email" id="email" name="email"
-                                   maxlength="100" required autocomplete="email" placeholder="ten@email.com">
+                                   maxlength="100" required autocomplete="email" placeholder="ten@email.com"
+                                   aria-describedby="email-error">
                             <i class="bi bi-envelope field__icon" aria-hidden="true"></i>
                         </div>
+                        <p id="email-error" class="field__error" hidden>Vui lòng nhập địa chỉ email hợp lệ (VD: ten@email.com).</p>
                     </div>
                     <div class="field">
                         <div class="field__head">
@@ -55,9 +60,11 @@
                         </div>
                         <div class="field__control">
                             <input class="field__input" type="tel" id="phoneNumber" name="phoneNumber"
-                                   maxlength="20" required autocomplete="tel" placeholder="09xx xxx xxx">
+                                   pattern="0[0-9]{9,10}" maxlength="11" required autocomplete="tel" placeholder="09xxxxxxxx"
+                                   aria-describedby="phoneNumber-error">
                             <i class="bi bi-telephone field__icon" aria-hidden="true"></i>
                         </div>
+                        <p id="phoneNumber-error" class="field__error" hidden>Số điện thoại Việt Nam phải bắt đầu bằng 0 và gồm 10–11 chữ số.</p>
                     </div>
                 </div>
 
@@ -69,7 +76,7 @@
                     <div class="field__control">
                         <input class="field__input has-toggle" type="password" id="password" name="password"
                                minlength="8" maxlength="64" required autocomplete="new-password"
-                               placeholder="Nhập mật khẩu" aria-describedby="password-strength-text">
+                               placeholder="Nhập mật khẩu" aria-describedby="password-strength-text password-error">
                         <i class="bi bi-lock field__icon" aria-hidden="true"></i>
                         <button type="button" class="field__toggle" data-toggle-password="password"
                                 aria-label="Hiện mật khẩu" aria-pressed="false">
@@ -81,6 +88,7 @@
                         <span></span><span></span><span></span><span></span>
                     </div>
                     <p id="password-strength-text" class="strength__text" aria-live="polite">Tối thiểu 8 ký tự</p>
+                    <p id="password-error" class="field__error" hidden>Mật khẩu phải từ 8 đến 64 ký tự.</p>
                 </div>
 
                 <div class="field">
@@ -112,5 +120,80 @@
     </main>
 </div>
 
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const form = document.getElementById('registerForm');
+        if (!form) return;
+
+        const usernameEl = document.getElementById('username');
+        const emailEl = document.getElementById('email');
+        const phoneEl = document.getElementById('phoneNumber');
+        const passEl = document.getElementById('password');
+        const confirmEl = document.getElementById('confirmPassword');
+
+        const rules = [
+            {
+                el: usernameEl,
+                errId: 'username-error',
+                check: v => /^[A-Za-z0-9][A-Za-z0-9._-]{3,49}$/.test(v.trim())
+            },
+            {
+                el: emailEl,
+                errId: 'email-error',
+                check: v => /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(v.trim())
+            },
+            {
+                el: phoneEl,
+                errId: 'phoneNumber-error',
+                check: v => /^0\d{9,10}$/.test(v.trim().replace(/\s+/g, ''))
+            },
+            {
+                el: passEl,
+                errId: 'password-error',
+                check: v => v.length >= 8 && v.length <= 64
+            },
+            {
+                el: confirmEl,
+                errId: 'confirmPassword-error',
+                check: v => v.length > 0 && v === (passEl?.value || '')
+            }
+        ];
+
+        function setFieldState(el, errId, ok) {
+            const errEl = document.getElementById(errId);
+            if (errEl) errEl.hidden = ok;
+            if (el) el.setAttribute('aria-invalid', ok ? 'false' : 'true');
+        }
+
+        rules.forEach(r => {
+            if (!r.el) return;
+            r.el.addEventListener('input', () => {
+                setFieldState(r.el, r.errId, true);
+                if (r.el === passEl && confirmEl && confirmEl.value) {
+                    setFieldState(confirmEl, 'confirmPassword-error', confirmEl.value === passEl.value);
+                }
+            });
+        });
+
+        form.addEventListener('submit', function (e) {
+            let firstInvalid = null;
+            if (usernameEl) usernameEl.value = usernameEl.value.trim();
+            if (emailEl) emailEl.value = emailEl.value.trim();
+            if (phoneEl) phoneEl.value = phoneEl.value.trim().replace(/\s+/g, '');
+
+            rules.forEach(r => {
+                if (!r.el) return;
+                const ok = r.check(r.el.value);
+                setFieldState(r.el, r.errId, ok);
+                if (!ok && !firstInvalid) firstInvalid = r.el;
+            });
+
+            if (firstInvalid) {
+                e.preventDefault();
+                firstInvalid.focus();
+            }
+        });
+    });
+</script>
 </body>
 </html>

@@ -36,9 +36,13 @@
 
             <!-- Form Card -->
             <div class="fin-card">
-                <form th:action="@{/admin/promotions/save}" th:object="${promotionForm}" method="post">
+                <form id="promotionFormEl" th:action="@{/admin/promotions/save}" th:object="${promotionForm}" method="post" novalidate>
                     <input type="hidden" th:field="*{promotionId}">
                     <input type="hidden" th:field="*{usedCount}">
+
+                    <div id="promoInlineError" class="alert alert-danger py-2 px-3 small mb-3" style="display: none;">
+                        <i class="bi bi-exclamation-circle me-1"></i><span id="promoInlineErrorText"></span>
+                    </div>
 
                     <div class="row g-4">
                         <!-- Cột trái: Thông tin cơ bản -->
@@ -51,20 +55,23 @@
                                 <div class="col-md-5">
                                     <label for="promoCode" class="form-label small fw-bold text-muted">MÃ KHUYẾN MÃI / VOUCHER <span class="text-danger">*</span></label>
                                     <input type="text" id="promoCode" th:field="*{promoCode}" class="form-control"
-                                           placeholder="VD: KM-TRIAN-10, VC200K..." required style="text-transform: uppercase;">
+                                           placeholder="VD: KM-TRIAN-10, VC200K..." required maxlength="50"
+                                           pattern="[A-Za-z0-9_-]{3,50}" style="text-transform: uppercase;">
+                                    <div class="invalid-feedback">Mã gồm 3–50 ký tự chữ không dấu, số, dấu gạch ngang (-) hoặc gạch dưới (_).</div>
                                     <div class="text-danger small" th:if="${#fields.hasErrors('promoCode')}" th:errors="*{promoCode}"></div>
                                 </div>
                                 <div class="col-md-7">
                                     <label for="promoName" class="form-label small fw-bold text-muted">TÊN CHƯƠNG TRÌNH KHUYẾN MÃI <span class="text-danger">*</span></label>
                                     <input type="text" id="promoName" th:field="*{promoName}" class="form-control"
-                                           placeholder="VD: Tri ân khách hàng tháng 10..." required>
+                                           placeholder="VD: Tri ân khách hàng tháng 10..." required maxlength="200">
+                                    <div class="invalid-feedback">Vui lòng nhập tên chương trình khuyến mãi.</div>
                                     <div class="text-danger small" th:if="${#fields.hasErrors('promoName')}" th:errors="*{promoName}"></div>
                                 </div>
                             </div>
 
                             <div class="mb-3">
                                 <label for="description" class="form-label small fw-bold text-muted">MÔ TẢ CHI TIẾT ƯU ĐÃI</label>
-                                <textarea id="description" th:field="*{description}" class="form-control" rows="3"
+                                <textarea id="description" th:field="*{description}" class="form-control" rows="3" maxlength="1000"
                                           placeholder="Nhập nội dung chi tiết điều kiện, đối tượng và thể lệ áp dụng..."></textarea>
                                 <div class="text-danger small" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></div>
                             </div>
@@ -85,7 +92,8 @@
                                 </div>
                                 <div class="col-md-6">
                                     <label for="discountValue" id="lblDiscountVal" class="form-label small fw-bold text-muted">GIÁ TRỊ GIẢM (%) <span class="text-danger">*</span></label>
-                                    <input type="number" id="discountValue" th:field="*{discountValue}" class="form-control" required min="0" step="0.5">
+                                    <input type="number" id="discountValue" th:field="*{discountValue}" class="form-control" required min="0.01" max="100" step="0.5">
+                                    <div id="discountValueFeedback" class="invalid-feedback">Giá trị giảm phải lớn hơn 0 và không vượt quá 100%.</div>
                                     <div class="text-danger small" th:if="${#fields.hasErrors('discountValue')}" th:errors="*{discountValue}"></div>
                                 </div>
                             </div>
@@ -94,11 +102,13 @@
                                 <div class="col-md-6" id="boxMaxDiscount">
                                     <label for="maxDiscountAmount" class="form-label small fw-bold text-muted">MỨC GIẢM TỐI ĐA (VNĐ)</label>
                                     <input type="number" id="maxDiscountAmount" th:field="*{maxDiscountAmount}" class="form-control" min="0" step="10000" placeholder="Để trống nếu không giới hạn">
+                                    <div class="invalid-feedback">Mức giảm tối đa phải lớn hơn 0 hoặc để trống.</div>
                                     <div class="text-danger small" th:if="${#fields.hasErrors('maxDiscountAmount')}" th:errors="*{maxDiscountAmount}"></div>
                                 </div>
                                 <div class="col-md-6">
                                     <label for="minBillAmount" class="form-label small fw-bold text-muted">HÓA ĐƠN TỐI THIỂU ĐẠT ĐIỀU KIỆN (VNĐ)</label>
                                     <input type="number" id="minBillAmount" th:field="*{minBillAmount}" class="form-control" min="0" step="50000" placeholder="0">
+                                    <div class="invalid-feedback">Giá trị hóa đơn tối thiểu không được âm.</div>
                                 </div>
                             </div>
 
@@ -106,10 +116,12 @@
                                 <div class="col-md-6">
                                     <label for="startDate" class="form-label small fw-bold text-muted">THỜI GIAN BẮT ĐẦU <span class="text-danger">*</span></label>
                                     <input type="datetime-local" id="startDate" th:field="*{startDate}" class="form-control" required>
+                                    <div class="invalid-feedback">Vui lòng chọn thời gian bắt đầu.</div>
                                 </div>
                                 <div class="col-md-6">
                                     <label for="endDate" class="form-label small fw-bold text-muted">THỜI GIAN KẾT THÚC <span class="text-danger">*</span></label>
                                     <input type="datetime-local" id="endDate" th:field="*{endDate}" class="form-control" required>
+                                    <div id="endDateFeedback" class="invalid-feedback">Thời gian kết thúc phải lớn hơn thời gian bắt đầu.</div>
                                 </div>
                             </div>
                         </div>
@@ -149,7 +161,8 @@
 
                             <div class="mb-3">
                                 <label for="usageLimit" class="form-label small fw-bold text-muted">GIỚI HẠN TỔNG LƯỢT DÙNG</label>
-                                <input type="number" id="usageLimit" th:field="*{usageLimit}" class="form-control" min="1" placeholder="Để trống nếu không giới hạn">
+                                <input type="number" id="usageLimit" th:field="*{usageLimit}" class="form-control" min="1" step="1" placeholder="Để trống nếu không giới hạn">
+                                <div id="usageLimitFeedback" class="invalid-feedback">Giới hạn lượt dùng phải là số nguyên lớn hơn hoặc bằng 1.</div>
                                 <div class="form-text" style="font-size: 11px;">Chống sử dụng vượt giới hạn bằng khóa xử lý đồng thời tại backend.</div>
                             </div>
 
@@ -180,15 +193,154 @@
         const isPercent = document.getElementById('typePercent').checked;
         const lbl = document.getElementById('lblDiscountVal');
         const boxMax = document.getElementById('boxMaxDiscount');
+        const valInput = document.getElementById('discountValue');
+        const valFb = document.getElementById('discountValueFeedback');
         if (isPercent) {
-            lbl.innerText = 'GIÁ TRỊ GIẢM (%) *';
+            lbl.innerHTML = 'GIÁ TRỊ GIẢM (%) <span class="text-danger">*</span>';
             boxMax.style.display = 'block';
+            if (valInput) {
+                valInput.min = '0.01';
+                valInput.max = '100';
+                valInput.step = '0.5';
+            }
+            if (valFb) valFb.textContent = 'Giá trị giảm phải lớn hơn 0 và không vượt quá 100%.';
         } else {
-            lbl.innerText = 'GIÁ TRỊ GIẢM (VNĐ) *';
+            lbl.innerHTML = 'GIÁ TRỊ GIẢM (VNĐ) <span class="text-danger">*</span>';
             boxMax.style.display = 'none';
+            if (valInput) {
+                valInput.min = '1';
+                valInput.removeAttribute('max');
+                valInput.step = '1000';
+            }
+            if (valFb) valFb.textContent = 'Số tiền giảm cố định phải lớn hơn 0 VNĐ.';
         }
+        if (valInput) valInput.classList.remove('is-invalid');
     }
-    document.addEventListener('DOMContentLoaded', toggleDiscountInputs);
+
+    document.addEventListener('DOMContentLoaded', function () {
+        toggleDiscountInputs();
+
+        const form = document.getElementById('promotionFormEl');
+        const errBox = document.getElementById('promoInlineError');
+        const errText = document.getElementById('promoInlineErrorText');
+        const codeEl = document.getElementById('promoCode');
+        const nameEl = document.getElementById('promoName');
+        const valEl = document.getElementById('discountValue');
+        const maxEl = document.getElementById('maxDiscountAmount');
+        const minBillEl = document.getElementById('minBillAmount');
+        const startEl = document.getElementById('startDate');
+        const endEl = document.getElementById('endDate');
+        const usageEl = document.getElementById('usageLimit');
+        const usedCountEl = document.getElementById('usedCount');
+
+        function clearBanner() {
+            if (errBox) errBox.style.display = 'none';
+        }
+
+        [codeEl, nameEl, valEl, maxEl, minBillEl, startEl, endEl, usageEl].forEach(el => {
+            if (!el) return;
+            el.addEventListener('input', function () {
+                this.classList.remove('is-invalid');
+                clearBanner();
+            });
+            el.addEventListener('change', function () {
+                this.classList.remove('is-invalid');
+                clearBanner();
+            });
+        });
+
+        if (startEl && endEl) {
+            startEl.addEventListener('change', function () {
+                if (this.value) endEl.min = this.value;
+            });
+            if (startEl.value) endEl.min = startEl.value;
+        }
+
+        if (form) {
+            form.addEventListener('submit', function (e) {
+                let firstInvalid = null;
+                let firstMsg = '';
+
+                function fail(el, msg, fbId) {
+                    if (el) {
+                        el.classList.add('is-invalid');
+                        if (!firstInvalid) {
+                            firstInvalid = el;
+                            firstMsg = msg;
+                        }
+                    }
+                    if (fbId) {
+                        const fb = document.getElementById(fbId);
+                        if (fb) fb.textContent = msg;
+                    }
+                }
+
+                const codeVal = (codeEl?.value || '').trim();
+                if (!/^[A-Za-z0-9_-]{3,50}$/.test(codeVal)) {
+                    fail(codeEl, 'Mã khuyến mãi phải gồm 3–50 ký tự chữ không dấu, số, "-" hoặc "_".');
+                } else if (codeEl) {
+                    codeEl.value = codeVal.toUpperCase();
+                }
+
+                const nameVal = (nameEl?.value || '').trim();
+                if (!nameVal) {
+                    fail(nameEl, 'Vui lòng nhập tên chương trình khuyến mãi.');
+                } else if (nameEl) {
+                    nameEl.value = nameVal;
+                }
+
+                const isPercent = document.getElementById('typePercent')?.checked;
+                const dVal = parseFloat(valEl?.value);
+                if (!Number.isFinite(dVal) || dVal <= 0) {
+                    fail(valEl, isPercent ? 'Giá trị giảm (%) phải lớn hơn 0.' : 'Số tiền giảm phải lớn hơn 0 VNĐ.', 'discountValueFeedback');
+                } else if (isPercent && dVal > 100) {
+                    fail(valEl, 'Tỷ lệ giảm phần trăm không được vượt quá 100%.', 'discountValueFeedback');
+                }
+
+                if (isPercent && maxEl && maxEl.value.trim() !== '') {
+                    const maxVal = parseFloat(maxEl.value);
+                    if (!Number.isFinite(maxVal) || maxVal <= 0) {
+                        fail(maxEl, 'Mức giảm tối đa phải lớn hơn 0 VNĐ hoặc để trống.');
+                    }
+                }
+
+                if (minBillEl && minBillEl.value.trim() !== '') {
+                    const minBill = parseFloat(minBillEl.value);
+                    if (!Number.isFinite(minBill) || minBill < 0) {
+                        fail(minBillEl, 'Hóa đơn tối thiểu không được nhỏ hơn 0.');
+                    }
+                }
+
+                if (!startEl?.value) {
+                    fail(startEl, 'Vui lòng chọn thời gian bắt đầu.');
+                }
+                if (!endEl?.value) {
+                    fail(endEl, 'Vui lòng chọn thời gian kết thúc.', 'endDateFeedback');
+                } else if (startEl?.value && new Date(endEl.value) <= new Date(startEl.value)) {
+                    fail(endEl, 'Thời gian kết thúc phải sau thời gian bắt đầu.', 'endDateFeedback');
+                }
+
+                if (usageEl && usageEl.value.trim() !== '') {
+                    const limitVal = Number(usageEl.value);
+                    const usedVal = parseInt(usedCountEl?.value || '0', 10) || 0;
+                    if (!Number.isInteger(limitVal) || limitVal < 1) {
+                        fail(usageEl, 'Giới hạn lượt dùng phải là số nguyên lớn hơn hoặc bằng 1.', 'usageLimitFeedback');
+                    } else if (usedVal > 0 && limitVal < usedVal) {
+                        fail(usageEl, 'Giới hạn lượt dùng không được nhỏ hơn số lượt đã sử dụng (' + usedVal + ').', 'usageLimitFeedback');
+                    }
+                }
+
+                if (firstInvalid) {
+                    e.preventDefault();
+                    if (errBox && errText) {
+                        errText.textContent = firstMsg;
+                        errBox.style.display = 'block';
+                    }
+                    firstInvalid.focus();
+                }
+            });
+        }
+    });
 </script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
