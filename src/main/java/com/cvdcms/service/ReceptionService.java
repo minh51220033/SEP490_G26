@@ -86,6 +86,9 @@ public class ReceptionService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private OverdueVisitCleanupService overdueVisitCleanupService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.repository.SystemNotificationRepository notificationRepository;
+
     @PersistenceContext
     private EntityManager entityManager;
 
@@ -261,6 +264,7 @@ public class ReceptionService {
                 visit.getPrimaryDoctor() != null ? visit.getPrimaryDoctor().getStaffId() : null,
                 visit.getVisitId(), appointmentId, visit.getStatus().name(),
                 "Check-in lịch hẹn #" + appointment.getAppointmentCode(), nowDateTime);
+        notifyCheckInSuccess(visit, appointment);
         return result(visit);
     }
 
@@ -376,6 +380,7 @@ public class ReceptionService {
                 visit.getPrimaryDoctor() != null ? visit.getPrimaryDoctor().getStaffId() : null,
                 visit.getVisitId(), appointmentId, visit.getStatus().name(),
                 "Xác nhận & Check-in lịch hẹn #" + appointment.getAppointmentCode(), nowDateTime);
+        notifyCheckInSuccess(visit, appointment);
         return result(visit);
     }
 
@@ -514,6 +519,7 @@ public class ReceptionService {
                 visit.getPrimaryDoctor() != null ? visit.getPrimaryDoctor().getStaffId() : null,
                 visit.getVisitId(), null, visit.getStatus().name(),
                 "Tiếp nhận " + (emergency ? "cấp cứu" : "vãng lai") + " " + patient.getFullName(), nowDateTime);
+        notifyCheckInSuccess(visit, null);
         return result(visit);
     }
 
@@ -1336,7 +1342,56 @@ public class ReceptionService {
         }
         audit(session, branch, "QUICK_CONSULT_CHECK_IN", visit,
                 Map.of("appointmentId", appointmentId, "visitCode", visit.getVisitCode(), "mode", "QUICK_CONSULT_20M"));
+        notifyCheckInSuccess(visit, appointment);
         return result(visit);
+    }
+
+    private void notifyCheckInSuccess(Visit visit, Appointment appointment) {
+        if (notificationRepository == null || visit == null) {
+            return;
+        }
+        try {
+            PatientProfile patient = visit.getPatientProfile();
+            Branch branch = visit.getBranch();
+            StaffProfile doctor = visit.getPrimaryDoctor() != null
+                    ? visit.getPrimaryDoctor()
+                    : (appointment != null ? appointment.getDoctor() : null);
+
+            String visitCode = visit.getVisitCode() != null ? visit.getVisitCode() : ("#" + visit.getVisitId());
+            String branchName = branch != null && branch.getBranchName() != null ? branch.getBranchName() : "phòng khám";
+            Long branchId = branch != null ? branch.getBranchId() : null;
+            String docName = doctor != null && doctor.getFullName() != null ? doctor.getFullName() : null;
+            String apptSuffix = (appointment != null && appointment.getAppointmentCode() != null)
+                    ? " (Lịch hẹn #" + appointment.getAppointmentCode() + ")"
+                    : "";
+
+            if (patient != null && patient.getUser() != null) {
+                SystemNotification patientNotif = new SystemNotification();
+                patientNotif.setUser(patient.getUser());
+                patientNotif.setTitle("Tiếp đón thành công — Lượt khám " + visitCode);
+                patientNotif.setMessage("Quý khách đã được tiếp đón tại " + branchName + apptSuffix
+                        + (docName != null ? " với Bác sĩ " + docName : "")
+                        + ". Vui lòng chờ gọi tên vào phòng khám.");
+                patientNotif.setNotificationType(NotificationType.APPOINTMENT);
+                patientNotif.setActionUrl("/portal/appointments");
+                patientNotif.setBranchId(branchId);
+                notificationRepository.save(patientNotif);
+            }
+
+            if (doctor != null && doctor.getUser() != null) {
+                String patientName = patient != null && patient.getFullName() != null ? patient.getFullName() : "Bệnh nhân";
+                SystemNotification docNotif = new SystemNotification();
+                docNotif.setUser(doctor.getUser());
+                docNotif.setTitle("Bệnh nhân đã tiếp đón — Lượt khám " + visitCode);
+                docNotif.setMessage("Bệnh nhân " + patientName + " đã hoàn tất check-in tại " + branchName
+                        + apptSuffix + " và đang chờ khám.");
+                docNotif.setNotificationType(NotificationType.APPOINTMENT);
+                docNotif.setActionUrl("/doctor/daily-visits");
+                docNotif.setBranchId(branchId);
+                notificationRepository.save(docNotif);
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private VisitRow visitRow(Visit v, Map<Long, QueueTicket> ticketMap) {
