@@ -388,15 +388,24 @@
                                     <label class="form-label small fw-bold text-dark mb-1" for="formServiceId">
                                         Dịch vụ nha khoa liên kết
                                     </label>
-                                    <select id="formServiceId" class="form-select">
+                                    <select id="formServiceId" class="form-select" onchange="syncFullJawSwitchFromService()">
                                         <option value="">-- Chọn dịch vụ liên kết --</option>
                                         <option th:each="s : ${activeServices}"
                                                 th:value="${s.serviceId}"
+                                                th:data-requires-tooth="${s.requiresTooth}"
                                                 th:text="${s.serviceName}"
                                                 th:selected="${workflow != null and workflow.serviceId != null and workflow.serviceId == s.serviceId}">
                                             Dịch vụ mẫu
                                         </option>
                                     </select>
+                                    <div class="form-check form-switch mt-2">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="formFullJawService"
+                                               th:checked="${workflow != null and workflow.serviceRequiresTooth == false}"
+                                               th:disabled="${workflow == null or workflow.serviceId == null}">
+                                        <label class="form-check-label small fw-medium text-secondary" for="formFullJawService">
+                                            Dịch vụ này áp dụng <strong>Toàn hàm</strong>
+                                        </label>
+                                    </div>
                                 </div>
 
                                 <div class="col-md-3">
@@ -967,6 +976,21 @@
         return fallback;
     }
 
+    function syncFullJawSwitchFromService() {
+        const sel = document.getElementById('formServiceId');
+        const sw = document.getElementById('formFullJawService');
+        if (!sel || !sw) return;
+        const opt = sel.options[sel.selectedIndex];
+        if (!sel.value || !opt) {
+            sw.checked = false;
+            sw.disabled = true;
+            return;
+        }
+        sw.disabled = false;
+        const reqAttr = opt.getAttribute('data-requires-tooth');
+        sw.checked = (reqAttr === 'false');
+    }
+
     async function saveWorkflowForm() {
         clearPageBannerError();
 
@@ -976,6 +1000,8 @@
         const templateName = (nameEl?.value || '').trim();
         const templateCode = (codeEl?.value || '').trim().toUpperCase();
         const serviceId = document.getElementById('formServiceId').value;
+        const fullJawEl = document.getElementById('formFullJawService');
+        const fullJawService = (serviceId && fullJawEl) ? fullJawEl.checked : null;
         const status = document.getElementById('formStatus').value;
         const flowMode = document.getElementById('formFlowMode').value || 'CONTINUOUS';
         const description = document.getElementById('formDescription').value.trim();
@@ -1073,6 +1099,7 @@
             templateName,
             templateCode,
             serviceId: serviceId ? parseInt(serviceId) : null,
+            fullJawService,
             status,
             flowMode,
             description,

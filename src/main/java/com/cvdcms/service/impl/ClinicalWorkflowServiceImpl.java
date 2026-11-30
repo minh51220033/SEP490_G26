@@ -236,6 +236,13 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             com.cvdcms.entity.Service s = serviceRepo.findById(dto.getServiceId())
                     .orElseThrow(
                             () -> new IllegalArgumentException("Không tìm thấy dịch vụ với ID: " + dto.getServiceId()));
+            if (dto.getFullJawService() != null) {
+                boolean nextRequiresTooth = !Boolean.TRUE.equals(dto.getFullJawService());
+                if (!Objects.equals(s.getRequiresTooth(), nextRequiresTooth)) {
+                    s.setRequiresTooth(nextRequiresTooth);
+                    s = serviceRepo.save(s);
+                }
+            }
             template.setService(s);
         } else {
             template.setService(null);
@@ -3047,6 +3054,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             builder.serviceId(t.getService().getServiceId())
                     .serviceCode(t.getService().getServiceCode())
                     .serviceName(t.getService().getServiceName())
+                    .serviceRequiresTooth(t.getService().getRequiresTooth())
                     .serviceDurationMinutes(resolveServiceDuration(t.getService()))
                     .allowSameVisit(!Boolean.FALSE.equals(t.getService().getAllowSameVisit()));
         }

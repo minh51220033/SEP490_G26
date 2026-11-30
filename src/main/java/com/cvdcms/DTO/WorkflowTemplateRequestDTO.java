@@ -18,6 +18,7 @@ public class WorkflowTemplateRequestDTO {
     private String templateName;
     private String description;
     private Long serviceId;
+    private Boolean fullJawService;
     private Long clinicId;
     private String status; // DRAFT, ACTIVE, INACTIVE
     private String flowMode; // CONTINUOUS, INTERRUPTIBLE

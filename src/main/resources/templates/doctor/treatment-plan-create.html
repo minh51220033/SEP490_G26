@@ -1593,6 +1593,10 @@
     function isDefaultFullJawService(serviceId) {
         const srv = SERVICES_DICT[serviceId];
         if (!srv || srv.requiresTooth === true) return false;
+        const wf = (typeof getWorkflowForService === 'function') ? getWorkflowForService(serviceId) : null;
+        if (wf && wf.serviceRequiresTooth !== undefined && wf.serviceRequiresTooth !== null) {
+            return wf.serviceRequiresTooth === false;
+        }
         const u = normalizeText(srv.unit || '');
         const n = normalizeText(srv.name || '');
 
