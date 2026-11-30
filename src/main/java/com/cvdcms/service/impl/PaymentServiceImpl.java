@@ -461,7 +461,6 @@ public class PaymentServiceImpl implements PaymentService {
         visitRepository.saveAndFlush(visit);
         appointmentLifecycleService.completeByVisit(visit.getVisitId(), actorUserId);
         if (careEventPublisher != null && visit.getVisitId() != null) {
-            careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.VisitCompletedCareEvent(visit.getVisitId()));
             careEventPublisher.publishEvent(new com.cvdcms.event.ClinicQueueDomainEvent(
                     "VISIT_COMPLETED",
                     visit.getBranch() != null ? visit.getBranch().getBranchId() : null,

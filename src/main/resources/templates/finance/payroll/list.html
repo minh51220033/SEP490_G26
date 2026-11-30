@@ -204,7 +204,7 @@
                     <!-- Modal Khởi Tạo Kỳ Lương Mới -->
                     <div class="modal fade" id="createPeriodModal" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog modal-dialog-centered">
-                            <form th:action="@{/payroll/create}" method="post">
+                            <form id="createPeriodForm" th:action="@{/payroll/create}" method="post" novalidate>
                                 <div class="modal-content">
                                     <div class="modal-header">
                                         <h5 class="modal-title"><i
@@ -214,6 +214,9 @@
                                             aria-label="Close"></button>
                                     </div>
                                     <div class="modal-body">
+                                        <div id="createPeriodError" class="alert alert-danger py-2 px-3 small mb-3" style="display: none;">
+                                            <i class="bi bi-exclamation-circle me-1"></i><span id="createPeriodErrorText"></span>
+                                        </div>
                                         <div class="mb-3">
                                             <label for="mBranchId" class="form-label fw-bold">Chi nhánh <span
                                                     class="text-danger">*</span></label>
@@ -221,6 +224,7 @@
                                                 <option th:each="b : ${branches}" th:value="${b.branchId}"
                                                     th:text="${b.branchName}"></option>
                                             </select>
+                                            <div class="invalid-feedback">Vui lòng chọn chi nhánh.</div>
                                         </div>
                                         <div class="row g-2 mb-3">
                                             <div class="col-6">
@@ -237,14 +241,18 @@
                                                 <label for="mYear" class="form-label fw-bold">Năm <span
                                                         class="text-danger">*</span></label>
                                                 <input type="number" id="mYear" name="year" class="form-control"
-                                                    required th:value="${#temporals.year(#temporals.createNow())}">
+                                                    required min="2020" max="2100" step="1"
+                                                    th:value="${#temporals.year(#temporals.createNow())}">
+                                                <div class="invalid-feedback">Năm hợp lệ phải từ 2020 đến 2100.</div>
                                             </div>
                                         </div>
                                         <div class="mb-3">
                                             <label for="mPeriodName" class="form-label">Tên bảng lương (để trống sẽ tự
                                                 động đặt)</label>
                                             <input type="text" id="mPeriodName" name="periodName" class="form-control"
+                                                maxlength="150"
                                                 placeholder="Ví dụ: Bảng lương nhân sự tháng 10/2026">
+                                            <div class="invalid-feedback">Tên bảng lương tối đa 150 ký tự.</div>
                                         </div>
                                         <div class="alert alert-info py-2 small mb-0">
                                             <i class="bi bi-info-circle me-1"></i> Hệ thống sẽ tự động quét nhân sự đang
@@ -265,6 +273,65 @@
                             </form>
                         </div>
                     </div>
+                    <script>
+                        (function initCreatePeriodValidation() {
+                            const form = document.getElementById('createPeriodForm');
+                            const branchEl = document.getElementById('mBranchId');
+                            const yearEl = document.getElementById('mYear');
+                            const nameEl = document.getElementById('mPeriodName');
+                            const errBox = document.getElementById('createPeriodError');
+                            const errText = document.getElementById('createPeriodErrorText');
+                            const modalEl = document.getElementById('createPeriodModal');
+                            if (!form) return;
+
+                            [branchEl, yearEl, nameEl].forEach(el => {
+                                if (!el) return;
+                                el.addEventListener('input', () => {
+                                    el.classList.remove('is-invalid');
+                                    if (errBox) errBox.style.display = 'none';
+                                });
+                                el.addEventListener('change', () => {
+                                    el.classList.remove('is-invalid');
+                                    if (errBox) errBox.style.display = 'none';
+                                });
+                            });
+                            if (modalEl) {
+                                modalEl.addEventListener('show.bs.modal', () => {
+                                    form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+                                    if (errBox) errBox.style.display = 'none';
+                                });
+                            }
+
+                            form.addEventListener('submit', function (e) {
+                                let firstInvalid = null;
+                                let firstMsg = '';
+
+                                if (branchEl && !branchEl.value) {
+                                    branchEl.classList.add('is-invalid');
+                                    firstInvalid = branchEl;
+                                    firstMsg = 'Vui lòng chọn chi nhánh.';
+                                }
+                                const yearVal = Number(yearEl?.value);
+                                if (!Number.isInteger(yearVal) || yearVal < 2020 || yearVal > 2100) {
+                                    yearEl?.classList.add('is-invalid');
+                                    if (!firstInvalid) { firstInvalid = yearEl; firstMsg = 'Năm lập kỳ lương phải là số nguyên từ 2020 đến 2100.'; }
+                                }
+                                if (nameEl && nameEl.value.trim().length > 150) {
+                                    nameEl.classList.add('is-invalid');
+                                    if (!firstInvalid) { firstInvalid = nameEl; firstMsg = 'Tên bảng lương tối đa 150 ký tự.'; }
+                                }
+
+                                if (firstInvalid) {
+                                    e.preventDefault();
+                                    if (errBox && errText) {
+                                        errText.textContent = firstMsg;
+                                        errBox.style.display = 'block';
+                                    }
+                                    firstInvalid.focus();
+                                }
+                            });
+                        })();
+                    </script>
                 </div>
             </main>
         </div>

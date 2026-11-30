@@ -11,4 +11,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class ClinicalCompletionRequestDTO {
     private String doctorNotes;
+    /** Bác sĩ chủ động chọn có cần CSKH chăm sóc sau khám hay không (mặc định false). */
+    private Boolean requirePostExamCare;
 }

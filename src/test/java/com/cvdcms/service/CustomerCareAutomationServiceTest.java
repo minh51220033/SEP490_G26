@@ -269,14 +269,7 @@ class CustomerCareAutomationServiceTest {
         badBranch.setBranchId(2L);
 
         when(branchRepository.findByIsActiveTrueOrderByBranchNameAsc()).thenReturn(List.of(badBranch, branch));
-        when(taskRepository.findCompletedVisitsByBranchForCare(2L)).thenThrow(new RuntimeException("Branch 2 error"));
-
-        Visit visit = new Visit();
-        visit.setVisitId(100L);
-        visit.setVisitCode("LK-100");
-        visit.setStatus(VisitStatus.COMPLETED);
-        visit.setPatientProfile(patient);
-        visit.setBranch(branch);
+        when(appointmentRepository.findByBranchWithDetails(2L)).thenThrow(new RuntimeException("Branch 2 error"));
 
         Appointment noShow = new Appointment();
         noShow.setAppointmentId(200L);
@@ -285,18 +278,18 @@ class CustomerCareAutomationServiceTest {
         noShow.setBranch(branch);
         noShow.setStatus(AppointmentStatus.NO_SHOW);
 
-        when(taskRepository.findCompletedVisitsByBranchForCare(1L)).thenReturn(List.of(visit));
-        when(taskRepository.findValidPrescriptionsByBranchForCare(1L)).thenReturn(List.of());
         when(appointmentRepository.findByBranchWithDetails(1L)).thenReturn(List.of(noShow));
-        when(visitRepository.findWithDetailsById(100L)).thenReturn(Optional.of(visit));
         when(appointmentRepository.findById(200L)).thenReturn(Optional.of(noShow));
         when(taskRepository.findActiveStaffIdsByBranch(1L)).thenReturn(List.of(20L));
         when(staffRepository.findById(20L)).thenReturn(Optional.of(receptionist));
 
         automationService.catchUpMissedTasks();
 
-        verify(taskRepository, times(2)).save(any(CustomerCareTask.class));
-        verify(notificationService, times(2)).notifyTaskCreated(any(), isNull(), eq("Hệ thống tự động"), eq(true));
+        // Scheduler chỉ tạo bù nhắc lịch hẹn / lịch lỡ hẹn, KHÔNG tự tạo POST_TREATMENT_FOLLOWUP hay MEDICATION_REMINDER
+        verify(taskRepository, times(1)).save(any(CustomerCareTask.class));
+        verify(notificationService, times(1)).notifyTaskCreated(any(), isNull(), eq("Hệ thống tự động"), eq(true));
+        verify(taskRepository, never()).findCompletedVisitsByBranchForCare(anyLong());
+        verify(taskRepository, never()).findValidPrescriptionsByBranchForCare(anyLong());
     }
 
     @Test

@@ -1302,6 +1302,22 @@
                                 </div>
                             </div>
 
+                            <!-- 8. CHỦ ĐỘNG CHỌN CHĂM SÓC SAU KÊ ĐƠN (MẶC ĐỊNH TẮT) -->
+                            <div class="mt-3 p-3 rounded-3 border bg-light d-flex align-items-center justify-content-between gap-2">
+                                <div>
+                                    <label class="form-check-label fw-bold text-dark small d-block mb-0" for="prescRequireCareToggle">
+                                        <i class="bi bi-headset text-primary me-1"></i>Cần chăm sóc sau kê đơn
+                                    </label>
+                                    <div class="text-muted" style="font-size: 12px;">
+                                        Mặc định tắt — chỉ bật khi bác sĩ cần CSKH nhắc dùng thuốc &amp; theo dõi sau kê đơn.
+                                    </div>
+                                </div>
+                                <div class="form-check form-switch m-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="prescRequireCareToggle"
+                                        style="width: 2.5em; height: 1.3em; cursor: pointer;">
+                                </div>
+                            </div>
+
                         </div>
                         <div class="modal-footer bg-white border-top px-4 py-3">
                             <button type="button" class="btn btn-outline-secondary btn-sm px-3"
@@ -3928,6 +3944,7 @@
                 patientWeight: patientWeight,
                 guardianInfo: guardianInfo,
                 clientRequestId: isEditMode ? null : currentPrescriptionClientRequestId,
+                requirePostPrescriptionCare: Boolean(document.getElementById('prescRequireCareToggle')?.checked),
                 items: items
             };
 

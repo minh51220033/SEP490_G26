@@ -940,7 +940,7 @@
                     return { plans: plans, serviceGroupCount: serviceGroupCount };
                 }
 
-                function renderStageItemHtml(item, idx, bookedId, waitingCount, isComboGroup) {
+                function renderStageItemHtml(item, idx, bookedId, waitingCount, isComboGroup, comboTotalMinutes) {
                     var kind = item.kind;
                     var d = item.data;
                     var stageNum = d.planStageOrder != null ? d.planStageOrder : (idx + 1);
@@ -1034,7 +1034,9 @@
 
                     var pTotal = d.stepCount || 0;
                     var isBooked = Boolean(bookedId && d.serviceId && Number(d.serviceId) === bookedId);
-                    var isDeferred = Boolean(!isBooked && !d.isParaclinical && (d.allowSameVisit === false || (waitingCount > 0 && Number(d.estimatedDurationMinutes || 30) > 45)));
+                    var itemMinutes = Number(d.estimatedDurationMinutes || 30);
+                    var effectiveMinutes = Math.max(itemMinutes, Number(comboTotalMinutes || 0));
+                    var isDeferred = Boolean(!isBooked && !d.isParaclinical && (d.allowSameVisit === false || (waitingCount > 0 && effectiveMinutes > 45)));
                     var needsHandover = (d.canPerform === false);
                     var pBadges = '';
                     if (needsHandover) {
@@ -1042,7 +1044,9 @@
                     } else if (isDeferred) {
                         var deferredHintTitle = d.allowSameVisit === false
                             ? 'Dịch vụ cấu hình không làm gộp trong ca — hẹn buổi sau'
-                            : 'Đang có bệnh nhân chờ — dịch vụ làm thêm > 45 phút, hẹn buổi sau';
+                            : (Number(comboTotalMinutes || 0) > 45
+                                ? ('Đang có bệnh nhân chờ — tổng thời gian Combo (~' + Number(comboTotalMinutes) + ' phút) > 45 phút, hẹn buổi sau')
+                                : 'Đang có bệnh nhân chờ — dịch vụ làm thêm > 45 phút, hẹn buổi sau');
                         pBadges += '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1" style="font-size:11px;" title="' + deferredHintTitle + '"><i class="bi bi-calendar2-week me-1"></i>Hẹn ca sau</span>';
                     }
 
@@ -1186,7 +1190,7 @@
                         };
                     }
 
-                    function renderServiceRowAndDrawer(g, indentLevel, treePrefix) {
+                    function renderServiceRowAndDrawer(g, indentLevel, treePrefix, comboTotalMinutes) {
                         var isExpanded = !!state.expandedGroups[g.key];
                         var sum = summarizeItems(g.items);
                         var badges = '';
@@ -1233,7 +1237,7 @@
                         if (isExpanded) {
                             var childrenHtml = '';
                             g.items.forEach(function (item, idx) {
-                                childrenHtml += renderStageItemHtml(item, idx, bookedId, waitingCount, false);
+                                childrenHtml += renderStageItemHtml(item, idx, bookedId, waitingCount, false, comboTotalMinutes);
                             });
                             out += '<tr class="wf-stage-drawer-row">'
                                 + '<td colspan="5" style="padding-left: ' + (padPx + 12) + 'px;"><div class="wf-stage-list-wrap">' + childrenHtml + '</div></td>'
@@ -1304,6 +1308,23 @@
                                     var cItems = [];
                                     ch.services.forEach(function (sv) { Array.prototype.push.apply(cItems, sv.items); });
                                     var cSum = summarizeItems(cItems);
+                                    var comboTotalMinutes = 0;
+                                    var hasComboActiveWork = false;
+                                    cItems.forEach(function (ci) {
+                                        var cd = ci.data || {};
+                                        if (ci.kind === 'EXEC') {
+                                            hasComboActiveWork = true;
+                                            return;
+                                        }
+                                        var ciIsBooked = Boolean(bookedId && cd.serviceId && Number(cd.serviceId) === bookedId);
+                                        if (!ciIsBooked && !cd.isParaclinical) {
+                                            comboTotalMinutes += Number(cd.estimatedDurationMinutes || 30);
+                                        }
+                                    });
+                                    var isComboDeferred = Boolean(waitingCount > 0 && !hasComboActiveWork && comboTotalMinutes > 45);
+                                    var comboDeferredBadge = isComboDeferred
+                                        ? (' <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1" style="font-size:11px;" title="Đang có bệnh nhân chờ — tổng thời gian Combo (~' + comboTotalMinutes + ' phút) &gt; 45 phút, hẹn buổi sau"><i class="bi bi-calendar2-week me-1"></i>Hẹn ca sau (~' + comboTotalMinutes + 'p)</span>')
+                                        : '';
                                     var cToothHtml = cSum.toothNumbers
                                         ? '<span class="badge bg-light text-dark border df-num">R-' + esc(cSum.toothNumbers) + '</span>'
                                         : '<span class="text-muted small">Toàn hàm</span>';
@@ -1322,6 +1343,7 @@
                                         + '<td>'
                                         + '  <div class="fw-bold text-dark">' + esc(ch.comboName)
                                         + (ch.code ? (' <span class="badge bg-white text-primary border font-monospace ms-1" style="font-size:11px;">' + esc(ch.code) + '</span>') : '')
+                                        + comboDeferredBadge
                                         + '  </div>'
                                         + '  <div class="df-meta-tertiary mt-1">Combo ' + ch.services.length + ' dịch vụ · ' + cSum.completedStages + '/' + cSum.totalStages + ' giai đoạn hoàn tất</div>'
                                         + '</td>'
@@ -1341,7 +1363,7 @@
                                     if (isComboExpanded) {
                                         ch.services.forEach(function (subSvc, sIdx) {
                                             var subPrefix = (sIdx === ch.services.length - 1) ? '└─' : '├─';
-                                            html += renderServiceRowAndDrawer(subSvc, 2, subPrefix);
+                                            html += renderServiceRowAndDrawer(subSvc, 2, subPrefix, comboTotalMinutes);
                                         });
                                     }
                                 }

@@ -27,6 +27,10 @@ public interface DiagnosisService {
 
     Visit completeClinicalExamination(Long visitId, String doctorNotes);
 
+    default Visit completeClinicalExamination(Long visitId, String doctorNotes, boolean requirePostExamCare) {
+        return completeClinicalExamination(visitId, doctorNotes);
+    }
+
     Visit reopenClinicalExamination(Long visitId, String reason);
 
     ClinicalExamination getClinicalExaminationByVisitId(Long visitId);
