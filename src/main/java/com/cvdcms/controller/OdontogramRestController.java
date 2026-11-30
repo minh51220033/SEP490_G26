@@ -34,6 +34,9 @@ public class OdontogramRestController {
     private final VisitRepository visitRepository;
     private final PatientAccess patientAccess;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.repository.UserRepository userRepository;
+
     @GetMapping("/patients/{patientId}/odontograms")
     public ResponseEntity<Map<String, Object>> listByPatient(
             @PathVariable Long patientId,
@@ -66,7 +69,7 @@ public class OdontogramRestController {
             @PathVariable Long patientId,
             @RequestBody OdontogramRequestDTO request,
             HttpSession session) {
-        User actor = requirePatientAccess(session, patientId);
+        User actor = requireClinicalWriteAccess(session, patientId);
         OdontogramResponseDTO created = odontogramService.create(patientId, request, actor);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "success", true,
@@ -82,7 +85,7 @@ public class OdontogramRestController {
             HttpSession session) {
         PatientOdontogram record = odontogramRepository.findByOdontogramIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bản ghi tình trạng răng."));
-        User actor = requirePatientAccess(session, record.getPatientProfile().getProfileId());
+        User actor = requireClinicalWriteAccess(session, record.getPatientProfile().getProfileId());
         OdontogramResponseDTO updated = odontogramService.update(id, request, actor);
         return ResponseEntity.ok(Map.of(
                 "success", true,
@@ -97,12 +100,38 @@ public class OdontogramRestController {
             HttpSession session) {
         PatientOdontogram record = odontogramRepository.findByOdontogramIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bản ghi tình trạng răng."));
-        User actor = requirePatientAccess(session, record.getPatientProfile().getProfileId());
+        User actor = requireClinicalWriteAccess(session, record.getPatientProfile().getProfileId());
         odontogramService.softDelete(id, actor);
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "message", "Đã xóa bản ghi sơ đồ răng."
         ));
+    }
+
+    private User requireClinicalWriteAccess(HttpSession session, Long patientId) {
+        User actor = requirePatientAccess(session, patientId);
+        if (actor == null || userRepository == null) {
+            return actor;
+        }
+        if (userRepository.hasActiveAdminRole(actor.getUserId())) {
+            return actor;
+        }
+        List<String> roles = userRepository.findActiveRoleNamesByUserId(actor.getUserId());
+        boolean isDoctor = roles != null && roles.stream()
+                .anyMatch(r -> "BAC_SI".equalsIgnoreCase(r) || "ROLE_BAC_SI".equalsIgnoreCase(r));
+        if (isDoctor) {
+            return actor;
+        }
+        List<String> perms = userRepository.findActivePermissionCodesByUserId(actor.getUserId());
+        boolean hasClinicalPerm = perms != null && perms.stream().anyMatch(p ->
+                "CLINICAL_DAILY_VISITS".equalsIgnoreCase(p)
+                        || "CLINICAL_WORKFLOWS".equalsIgnoreCase(p)
+                        || "TREATMENT_PLAN_MANAGE".equalsIgnoreCase(p));
+        if (hasClinicalPerm) {
+            return actor;
+        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Chỉ bác sĩ hoặc nhân sự có quyền chuyên môn lâm sàng mới được chỉnh sửa sơ đồ răng.");
     }
 
     private User requirePatientAccess(HttpSession session, Long patientId) {

@@ -302,7 +302,7 @@
                         ? '<span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1" style="font-size:11px;">Ưu tiên</span>'
                         : '';
                     const openBtn = n.actionUrl
-                        ? `<a href="${esc(n.actionUrl)}" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold text-nowrap" onclick="event.stopPropagation(); markAndNavigate(event, ${Number(n.notificationId)}, '${esc(n.actionUrl)}')">Mở ngay</a>`
+                        ? `<a href="${esc(n.actionUrl)}" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold text-nowrap" data-action-url="${esc(n.actionUrl)}" onclick="event.stopPropagation(); markAndNavigate(event, ${Number(n.notificationId)}, this.getAttribute('data-action-url'))">Mở ngay</a>`
                         : '';
                     return `
                         <div class="an-item ${n.isRead ? '' : 'is-unread'}" onclick="markAdminNotificationRead(${Number(n.notificationId)}, null)">

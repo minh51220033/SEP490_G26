@@ -2694,9 +2694,10 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                         .build();
                 performedServiceService.createPerformedService(req);
             }
+        } catch (RuntimeException ex) {
+            throw ex;
         } catch (Exception ex) {
-            log.warn("Không thể đồng bộ hoàn tất quy trình sang Kế hoạch/Dịch vụ cho execution {}: {}",
-                    execution.getExecutionId(), ex.getMessage());
+            throw new IllegalStateException("Không thể đồng bộ hoàn tất quy trình sang Dịch vụ/KHDT: " + ex.getMessage(), ex);
         }
     }
 

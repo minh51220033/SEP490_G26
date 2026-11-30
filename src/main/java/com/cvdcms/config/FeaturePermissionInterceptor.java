@@ -83,7 +83,7 @@ public class FeaturePermissionInterceptor implements HandlerInterceptor {
                         || "ROLE_ACCOUNTANT".equalsIgnoreCase(r));
 
         boolean allowed = hasAnyPermission(activePermissionCodes, requiredAnyOf)
-                || (isDoctor && requiredAnyOf.contains("MEDICAL_RECORD_VIEW"))
+                || (!isWriteMethod && isDoctor && requiredAnyOf.contains("MEDICAL_RECORD_VIEW"))
                 || (isKeToan && isFinanceUri(uri));
         if (!allowed) {
             denyAccess(request, response, session, uri, String.join(" / ", requiredAnyOf));
@@ -146,7 +146,11 @@ public class FeaturePermissionInterceptor implements HandlerInterceptor {
         if (uri.startsWith("/reception/dispatch") || uri.startsWith("/api/reception/dispatch")) {
             return List.of("RECEPTION_DISPATCH", "CLINICAL_DISPATCH");
         }
+        if (uri.matches("^/api/customer-care/visits/\\d+/interactions/?$")) {
+            return List.of("CUSTOMER_CARE_MANAGE", "CLINICAL_DAILY_VISITS");
+        }
         if (uri.startsWith("/customer-care")
+                || uri.startsWith("/cskh")
                 || uri.startsWith("/api/customer-care")
                 || uri.startsWith("/doctor/recalls")
                 || uri.startsWith("/doctor/re-examinations")
@@ -166,7 +170,8 @@ public class FeaturePermissionInterceptor implements HandlerInterceptor {
         // =====================================================================
         if (uri.startsWith("/doctor/daily-visits")
                 || uri.startsWith("/doctor/visits")
-                || uri.startsWith("/api/doctor/patients/daily-visits")) {
+                || uri.startsWith("/api/doctor/patients/daily-visits")
+                || uri.startsWith("/api/doctor/patients/waiting-queue")) {
             if (!isWriteMethod && uri.startsWith("/api/doctor/patients/daily-visits")) {
                 return List.of("CLINICAL_DAILY_VISITS", "MEDICAL_RECORD_VIEW", "PATIENT_PROFILE_MANAGE");
             }
@@ -188,7 +193,7 @@ public class FeaturePermissionInterceptor implements HandlerInterceptor {
             }
             return List.of("PRESCRIPTION_WRITE");
         }
-        if (uri.startsWith("/doctor/labo") || uri.startsWith("/api/doctor/labo-orders")) {
+        if (uri.startsWith("/doctor/labo") || uri.startsWith("/labo") || uri.startsWith("/api/doctor/labo-orders")) {
             if (!isWriteMethod) {
                 return List.of("CLINICAL_LABO", "LABO_SUPPLIERS", "LABO_PRICING", "MEDICAL_RECORD_VIEW", "PATIENT_PROFILE_MANAGE");
             }
@@ -214,6 +219,12 @@ public class FeaturePermissionInterceptor implements HandlerInterceptor {
             }
             return List.of("TREATMENT_PLAN_MANAGE");
         }
+        if (uri.matches("^/api/patients/\\d+/odontograms/?$") || uri.startsWith("/api/odontograms")) {
+            if (isWriteMethod) {
+                return List.of("CLINICAL_DAILY_VISITS", "CLINICAL_WORKFLOWS", "TREATMENT_PLAN_MANAGE");
+            }
+            return List.of("MEDICAL_RECORD_VIEW", "CLINICAL_DAILY_VISITS", "PATIENT_PROFILE_MANAGE");
+        }
         if (uri.startsWith("/admin/notifications") || uri.startsWith("/api/admin/notifications")) {
             return List.of("SYSTEM_AUDIT");
         }
@@ -221,6 +232,12 @@ public class FeaturePermissionInterceptor implements HandlerInterceptor {
             return List.of("MEDICAL_RECORD_VIEW", "CLINICAL_DAILY_VISITS", "CLINICAL_WORKFLOWS", "CUSTOMER_CARE_MANAGE");
         }
         if (uri.startsWith("/doctor/patient-records") || uri.startsWith("/api/doctor/patients")) {
+            if (isWriteMethod) {
+                if (uri.matches("^/api/doctor/patients/\\d+/open-visit/?$")) {
+                    return List.of("CLINICAL_DAILY_VISITS");
+                }
+                return List.of("PATIENT_PROFILE_MANAGE", "CLINICAL_DAILY_VISITS", "CLINICAL_PHOTOS");
+            }
             return List.of("MEDICAL_RECORD_VIEW");
         }
         if (uri.startsWith("/records")) {
@@ -333,7 +350,9 @@ public class FeaturePermissionInterceptor implements HandlerInterceptor {
                 || uri.startsWith("/attendance/check-out")) {
             return List.of("HR_MY_ATTENDANCE");
         }
-        if (uri.startsWith("/doctor/leave-requests") || uri.startsWith("/api/doctor/leave-requests")) {
+        if (uri.startsWith("/doctor/leave-requests")
+                || uri.startsWith("/api/doctor/leave-requests")
+                || uri.startsWith("/api/doctor/shifts")) {
             return List.of("HR_LEAVE_REQUESTS");
         }
         if (uri.startsWith("/schedules/my")) {

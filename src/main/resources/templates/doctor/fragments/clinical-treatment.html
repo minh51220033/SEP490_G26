@@ -367,13 +367,13 @@
                                         th:text="${d.diseaseNameEn}">Caries of dentine</div>
                                 </td>
                                 <td>
-                                    <span th:if="${d.diagnosisType.name() == 'MAIN'}" class="badge-main">
+                                    <span th:if="${d.diagnosisType != null and d.diagnosisType.name() == 'MAIN'}" class="badge-main">
                                         <i class="bi bi-star-fill me-1"></i>Chính
                                     </span>
-                                    <span th:if="${d.diagnosisType.name() == 'SECONDARY'}" class="badge-secondary">
+                                    <span th:if="${d.diagnosisType != null and d.diagnosisType.name() == 'SECONDARY'}" class="badge-secondary">
                                         <i class="bi bi-plus-circle me-1"></i>Kèm theo
                                     </span>
-                                    <span th:if="${d.diagnosisType.name() == 'DIFFERENTIAL'}" class="badge-diff">
+                                    <span th:if="${d.diagnosisType != null and d.diagnosisType.name() == 'DIFFERENTIAL'}" class="badge-diff">
                                         <i class="bi bi-question-circle me-1"></i>Phân biệt
                                     </span>
                                 </td>
@@ -437,7 +437,7 @@
                                 <span>+ Thêm điều trị</span>
                             </button>
                             <span th:if="${isClinicalLocked}"
-                                class="badge bg-secondary-subtle text-secondary border border-secondary px-3 py-1.5 rounded-pill fw-semibold">
+                                class="badge bg-secondary-subtle text-secondary border border-secondary px-3 py-1 rounded-pill fw-semibold">
                                 <i class="bi bi-lock-fill me-1"></i>Đã khóa (BR-EMR-02)
                             </span>
                         </div>
@@ -602,7 +602,7 @@
                                 <span>Hẹn tái khám</span>
                             </button>
                             <span th:if="${isClinicalLocked}"
-                                class="badge bg-secondary-subtle text-secondary border border-secondary px-3 py-1.5 rounded-pill fw-semibold">
+                                class="badge bg-secondary-subtle text-secondary border border-secondary px-3 py-1 rounded-pill fw-semibold">
                                 <i class="bi bi-lock-fill me-1"></i>Đã khóa (BR-EMR-02)
                             </span>
                         </div>
@@ -642,7 +642,7 @@
                                                 nhanh từ các mẫu đơn thuốc đã thiết lập sẵn.
                                             </p>
                                             <button type="button"
-                                                class="btn btn-primary px-4 py-2.5 rounded-pill fw-bold shadow-sm d-inline-flex align-items-center gap-2"
+                                                class="btn btn-primary px-4 py-2 rounded-pill fw-bold shadow-sm d-inline-flex align-items-center gap-2"
                                                 style="background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%); border: none; font-size: 15px;"
                                                 onclick="openAddPrescriptionModal()" data-bs-toggle="modal"
                                                 data-bs-target="#addPrescriptionModal">

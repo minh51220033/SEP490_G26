@@ -446,11 +446,82 @@ public class DiagnosisController {
     }
 
     /**
-     * [Chức năng]: Mở bàn khám theo hồ sơ bệnh nhân hoặc khởi tạo lượt khám walk-in mới (`GET /doctor/examination/patient/{patientRef}`).
-     * [Mục đích]: Dọn ca quá hạn của bệnh nhân, chặn vượt hàng chờ nếu đang có lượt `WAITING`/`WAITING_RESULT`, tái mở ca đang hoạt động nếu bác sĩ có quyền (hoặc mở chỉ xem ca gần nhất), hoặc tạo lượt khám `WALK_IN` mới khi `newVisit=true` và khởi tạo phiếu khám lâm sàng.
+     * [Chức năng]: Điều hướng vào bàn khám từ hồ sơ bệnh nhân trên HTTP GET (chỉ đọc, không ghi DB).
+     * [Mục đích]: Chặn vượt hàng chờ nếu đang có lượt `WAITING`/`WAITING_RESULT`, tái mở ca đang hoạt động (chỉnh sửa nếu có quyền) hoặc mở ca gần nhất ở chế độ chỉ xem; không tự tạo lượt khám mới trên GET.
      */
     @GetMapping("/doctor/examination/patient/{patientRef}")
     public String examinationByPatient(
+            @PathVariable("patientRef") String patientRef,
+            jakarta.servlet.http.HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        Long patientId = decodePatientRef(patientRef);
+        doctorVisitAccess.requirePatientRead(session, patientId);
+
+        User currentUser = getLoggedInUser(session);
+        boolean isAdmin = currentUser != null && userRepository.hasActiveAdminRole(currentUser.getUserId());
+        StaffProfile currentDoctor = currentUser != null
+                ? staffProfileRepository.findByUser_UserId(currentUser.getUserId()).orElse(null)
+                : null;
+
+        LocalDateTime nowClinic = LocalDateTime.now(com.cvdcms.service.ClinicQueueCoordinatorService.CLINIC_ZONE);
+        LocalDateTime startOfToday = nowClinic.toLocalDate().atStartOfDay();
+
+        Optional<Visit> queuedVisitOpt = visitRepository.findFirstByPatientProfile_ProfileIdAndStatusIn(
+                patientId,
+                List.of(VisitStatus.WAITING, VisitStatus.WAITING_RESULT))
+                .filter(v -> v.getCheckInAt() == null || !v.getCheckInAt().isBefore(startOfToday));
+        if (queuedVisitOpt.isPresent()) {
+            redirectAttributes.addFlashAttribute("errorMessage",
+                    "Bệnh nhân đang có lượt chờ khám (" + queuedVisitOpt.get().getVisitCode()
+                            + "). Không thể mở khám hoặc tạo lượt mới bỏ qua hàng chờ; vui lòng dùng nút 'Vào khám' khi đến lượt.");
+            return "redirect:/doctor/daily-visits";
+        }
+
+        Optional<Visit> activeVisitOpt = visitRepository.findFirstByPatientProfile_ProfileIdAndStatusIn(
+                patientId,
+                List.of(VisitStatus.IN_EXAM, VisitStatus.IN_TREATMENT, VisitStatus.WAITING_PARACLINICAL,
+                        VisitStatus.WAITING_PAYMENT))
+                .filter(v -> v.getStatus() == VisitStatus.WAITING_PAYMENT
+                        || v.getCheckInAt() == null
+                        || !v.getCheckInAt().isBefore(startOfToday));
+        if (activeVisitOpt.isPresent()) {
+            Visit av = activeVisitOpt.get();
+            Long avBranchId = av.getBranch() != null ? av.getBranch().getBranchId() : null;
+            if (isAdmin || avBranchId == null || doctorVisitAccess.isBranchAllowed(currentUser, avBranchId)) {
+                if (canDoctorAccessVisitForExam(isAdmin, currentDoctor, av)) {
+                    return "redirect:/doctor/examination/" + encodeVisit(av.getVisitId()) + "/diagnoses";
+                }
+                String ownerName = av.getPrimaryDoctor() != null && av.getPrimaryDoctor().getFullName() != null
+                        ? av.getPrimaryDoctor().getFullName()
+                        : "bác sĩ khác";
+                redirectAttributes.addFlashAttribute("errorMessage",
+                        "Bệnh nhân đang có ca khám hoạt động (" + av.getVisitCode() + ") do " + ownerName
+                                + " phụ trách và bạn chưa được ủy quyền khám thay.");
+                return "redirect:/doctor/daily-visits";
+            }
+        }
+        Optional<Visit> latestVisitOpt = visitRepository
+                .findFirstByPatientProfile_ProfileIdOrderByCheckInAtDesc(patientId);
+        if (latestVisitOpt.isPresent()) {
+            Visit lv = latestVisitOpt.get();
+            Long lvBranchId = lv.getBranch() != null ? lv.getBranch().getBranchId() : null;
+            if (isAdmin || lvBranchId == null || doctorVisitAccess.isBranchAllowed(currentUser, lvBranchId)) {
+                return "redirect:/doctor/examination/" + encodeVisit(lv.getVisitId())
+                        + "/diagnoses?readOnly=true&fromPatientRef=" + patientRef;
+            }
+        }
+
+        redirectAttributes.addFlashAttribute("errorMessage",
+                "Bệnh nhân chưa có ca khám nào để mở. Vui lòng tiếp đón hoặc dùng thao tác Mở khám.");
+        return "redirect:/doctor/daily-visits";
+    }
+
+    /**
+     * [Chức năng]: Khởi tạo lượt khám walk-in mới hoặc mở lại ca đang hoạt động theo hồ sơ bệnh nhân qua HTTP POST có CSRF (`POST /doctor/examination/patient/{patientRef}`).
+     */
+    @org.springframework.web.bind.annotation.PostMapping("/doctor/examination/patient/{patientRef}")
+    @org.springframework.transaction.annotation.Transactional
+    public String openOrCreateExaminationByPatient(
             @PathVariable("patientRef") String patientRef,
             @RequestParam(value = "newVisit", defaultValue = "false") boolean forceNewVisit,
             jakarta.servlet.http.HttpSession session,
@@ -492,8 +563,8 @@ public class DiagnosisController {
                             || !v.getCheckInAt().isBefore(startOfToday));
             if (activeVisitOpt.isPresent()) {
                 Visit av = activeVisitOpt.get();
-                if (isAdmin || assignedBranch == null || (av.getBranch() != null
-                        && av.getBranch().getBranchId().equals(assignedBranch.getBranchId()))) {
+                Long avBranchId = av.getBranch() != null ? av.getBranch().getBranchId() : null;
+                if (isAdmin || avBranchId == null || doctorVisitAccess.isBranchAllowed(currentUser, avBranchId)) {
                     if (canDoctorAccessVisitForExam(isAdmin, currentDoctor, av)) {
                         return "redirect:/doctor/examination/" + encodeVisit(av.getVisitId()) + "/diagnoses";
                     }
@@ -504,16 +575,6 @@ public class DiagnosisController {
                             "Bệnh nhân đang có ca khám hoạt động (" + av.getVisitCode() + ") do " + ownerName
                                     + " phụ trách và bạn chưa được ủy quyền khám thay.");
                     return "redirect:/doctor/daily-visits";
-                }
-            }
-            Optional<Visit> latestVisitOpt = visitRepository
-                    .findFirstByPatientProfile_ProfileIdOrderByCheckInAtDesc(patientId);
-            if (latestVisitOpt.isPresent()) {
-                Visit lv = latestVisitOpt.get();
-                if (isAdmin || assignedBranch == null || (lv.getBranch() != null
-                        && lv.getBranch().getBranchId().equals(assignedBranch.getBranchId()))) {
-                    return "redirect:/doctor/examination/" + encodeVisit(lv.getVisitId())
-                            + "/diagnoses?readOnly=true&fromPatientRef=" + patientRef;
                 }
             }
         }
@@ -529,9 +590,8 @@ public class DiagnosisController {
 
         Visit newVisit = new Visit();
         newVisit.setPatientProfile(patient);
-        LocalDateTime nowStart = LocalDateTime.now();
-        newVisit.setCheckInAt(nowStart);
-        newVisit.setActualStartTime(nowStart);
+        newVisit.setCheckInAt(nowClinic);
+        newVisit.setActualStartTime(nowClinic);
         newVisit.setStatus(VisitStatus.IN_EXAM);
         newVisit.setVisitType(com.cvdcms.entity.enums.VisitType.WALK_IN);
         newVisit.setInitialSymptoms("Khám và điều trị tại ghế theo yêu cầu");
@@ -548,7 +608,7 @@ public class DiagnosisController {
         long count = visitRepository.count() + 1;
         String genCode = "VIS" + (10000 + count);
         if (visitRepository.findByVisitCode(genCode).isPresent()) {
-            genCode = "VIS" + System.currentTimeMillis();
+            genCode = "VIS" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
         }
         newVisit.setVisitCode(genCode);
         newVisit = visitRepository.save(newVisit);
@@ -674,12 +734,13 @@ public class DiagnosisController {
                 return "redirect:/doctor/daily-visits";
             }
 
-            // Kiểm tra ca khám có thuộc cơ sở của bác sĩ không
-            if (isDoctorRestricted && visit.getBranch() != null && !visit.getBranch().getBranchId().equals(assignedBranch.getBranchId())) {
+            // Kiểm tra ca khám có thuộc các chi nhánh được phân công của bác sĩ không
+            if (!isAdmin && visit.getBranch() != null
+                    && !doctorVisitAccess.isBranchAllowed(currentUser, visit.getBranch().getBranchId())) {
                 redirectAttributes.addFlashAttribute("errorMessage",
                         "Cảnh báo: Ca khám " + visit.getVisitCode() + " thuộc cơ sở khác (" +
                                 (visit.getBranch().getBranchCode() != null ? visit.getBranch().getBranchCode() + " - " : "") + visit.getBranch().getBranchName() +
-                                "). Bác sĩ chỉ được phép tác động vào các ca khám tại cơ sở đang làm việc (" + assignedBranchFullName + ")!");
+                                "). Bác sĩ chỉ được phép tác động vào các ca khám tại cơ sở đang phụ trách!");
                 return "redirect:/doctor/daily-visits";
             }
 
@@ -1062,8 +1123,8 @@ public class DiagnosisController {
             return "redirect:/doctor/daily-visits";
         }
 
-        if (isDoctorRestricted && visit.getBranch() != null
-                && !visit.getBranch().getBranchId().equals(assignedBranch.getBranchId())) {
+        if (!isAdmin && visit.getBranch() != null
+                && !doctorVisitAccess.isBranchAllowed(currentUser, visit.getBranch().getBranchId())) {
             return "redirect:/doctor/daily-visits";
         }
 

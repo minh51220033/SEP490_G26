@@ -117,13 +117,43 @@ public class LaboRestController {
                     .filter(o -> doctorVisitAccess.isBranchAllowed(filterUser, o.getBranchId()))
                     .toList();
         }
-        Map<String, Object> stats = laboOrderService.getLaboStatistics(visitId, profileId);
+        Map<String, Object> stats;
+        if (currentUser != null && doctorVisitAccess != null
+                && visitId == null && profileId == null
+                && doctorVisitAccess.resolveAccessibleBranchIds(currentUser) != null) {
+            final com.cvdcms.entity.User filterUser = currentUser;
+            stats = computeLaboStats(
+                    laboOrderService.getAllOrders(null, null, null, null, null).stream()
+                            .filter(o -> doctorVisitAccess.isBranchAllowed(filterUser, o.getBranchId()))
+                            .toList());
+        } else {
+            stats = laboOrderService.getLaboStatistics(visitId, profileId);
+        }
 
         Map<String, Object> res = new HashMap<>();
         res.put("success", true);
         res.put("data", list);
         res.put("stats", stats);
         return ResponseEntity.ok(res);
+    }
+
+    /** Tính thống kê phiếu Labo từ danh sách đã lọc theo phạm vi chi nhánh. */
+    public static Map<String, Object> computeLaboStats(List<LaboOrderResponseDTO> orders) {
+        List<LaboOrderResponseDTO> safeList = orders != null ? orders : List.of();
+        long total = safeList.size();
+        long sent = safeList.stream().filter(o -> o.getStatus() == LaboOrderStatus.SENT).count();
+        long processing = safeList.stream().filter(o -> o.getStatus() == LaboOrderStatus.PROCESSING).count();
+        long delivered = safeList.stream().filter(o -> o.getStatus() == LaboOrderStatus.DELIVERED).count();
+        long fitted = safeList.stream().filter(o -> o.getStatus() == LaboOrderStatus.FITTED_SUCCESS).count();
+        long withImage = safeList.stream().filter(o -> o.getImageUrl() != null && !o.getImageUrl().isBlank()).count();
+        Map<String, Object> stats = new HashMap<>();
+        stats.put("total", total);
+        stats.put("sent", sent);
+        stats.put("processing", processing);
+        stats.put("delivered", delivered);
+        stats.put("fitted", fitted);
+        stats.put("withImage", withImage);
+        return stats;
     }
 
     /** Xem chi tiết một phiếu đặt làm răng Labo theo mã phiếu. */

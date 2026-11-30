@@ -160,14 +160,22 @@ public class DoctorPatientRestController {
                 ? doctorVisitAccess.requireAuthenticatedUser(session)
                 : getLoggedInUser(session);
         boolean isAdmin = currentUser != null && userRepository.hasActiveAdminRole(currentUser.getUserId());
-        Branch assignedBranch = !isAdmin ? getDoctorAssignedBranch(currentUser) : null;
-        if (!isAdmin && assignedBranch != null) {
-            if (branchId != null && !branchId.equals(assignedBranch.getBranchId())) {
-                String fullBranchName = (assignedBranch.getBranchCode() != null ? assignedBranch.getBranchCode() + " - " : "") + assignedBranch.getBranchName();
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
-                        "message", "Cảnh báo: Bác sĩ chỉ được phép tiếp nhận ca khám tại cơ sở đang làm việc (" + fullBranchName + ")!"
-                ));
+        if (!isAdmin && currentUser != null) {
+            List<String> roleNames = userRepository.findActiveRoleNamesByUserId(currentUser.getUserId());
+            List<String> perms = userRepository.findActivePermissionCodesByUserId(currentUser.getUserId());
+            boolean isDoctorRole = roleNames != null && roleNames.stream()
+                    .anyMatch(r -> "BAC_SI".equalsIgnoreCase(r) || "ROLE_BAC_SI".equalsIgnoreCase(r));
+            boolean hasClinicalVisitPerm = perms != null && perms.stream()
+                    .anyMatch(p -> "CLINICAL_DAILY_VISITS".equalsIgnoreCase(p));
+            if (!isDoctorRole && !hasClinicalVisitPerm) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Chỉ bác sĩ hoặc nhân sự có quyền khám bệnh mới được mở lượt khám mới.");
             }
+        }
+        Branch assignedBranch = !isAdmin ? getDoctorAssignedBranch(currentUser) : null;
+        if (!isAdmin && branchId != null && doctorVisitAccess != null) {
+            doctorVisitAccess.requireBranch(session, branchId);
+        } else if (!isAdmin && branchId == null && assignedBranch != null) {
             branchId = assignedBranch.getBranchId();
         }
 
@@ -198,7 +206,11 @@ public class DoctorPatientRestController {
         if (activeVisitOpt.isPresent()) {
             Visit activeVisit = activeVisitOpt.get();
             Long activeBranchId = activeVisit.getBranch() != null ? activeVisit.getBranch().getBranchId() : null;
-            if (isAdmin || assignedBranch == null || (activeBranchId != null && activeBranchId.equals(assignedBranch.getBranchId()))) {
+            boolean activeBranchAllowed = isAdmin || activeBranchId == null
+                    || (doctorVisitAccess != null
+                            ? doctorVisitAccess.isBranchAllowed(currentUser, activeBranchId)
+                            : (assignedBranch == null || activeBranchId.equals(assignedBranch.getBranchId())));
+            if (activeBranchAllowed) {
                 StaffProfile actingDoctor = (!isAdmin && currentUser != null)
                         ? staffProfileRepository.findByUser_UserId(currentUser.getUserId()).orElse(null)
                         : null;
@@ -235,9 +247,8 @@ public class DoctorPatientRestController {
         // 2. Nếu chưa có ca hoạt động, tạo mới ca khám cho hôm nay
         Visit newVisit = new Visit();
         newVisit.setPatientProfile(patient);
-        LocalDateTime nowStart = LocalDateTime.now();
-        newVisit.setCheckInAt(nowStart);
-        newVisit.setActualStartTime(nowStart);
+        newVisit.setCheckInAt(nowClinic);
+        newVisit.setActualStartTime(nowClinic);
         newVisit.setStatus(VisitStatus.IN_EXAM);
         newVisit.setVisitType(VisitType.WALK_IN);
         newVisit.setInitialSymptoms("Khám và điều trị tại ghế theo yêu cầu");
@@ -267,7 +278,11 @@ public class DoctorPatientRestController {
         newVisit.setPrimaryDoctor(doctor);
 
         long visitCount = visitRepository.count() + 1;
-        newVisit.setVisitCode("VIS" + (10000 + visitCount));
+        String genCode = "VIS" + (10000 + visitCount);
+        if (visitRepository.findByVisitCode(genCode).isPresent()) {
+            genCode = "VIS" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
+        }
+        newVisit.setVisitCode(genCode);
 
         newVisit = visitRepository.save(newVisit);
         examinations.ensureForAssignedVisit(newVisit.getVisitId());

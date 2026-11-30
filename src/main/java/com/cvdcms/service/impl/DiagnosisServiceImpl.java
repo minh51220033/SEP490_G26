@@ -339,6 +339,13 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         int reExamCount = upcomingAppointments.size();
         boolean hasReExam = reExamCount > 0;
 
+        List<ParaclinicalOrderItem> visitPcoItems = paraclinicalOrderItemRepository != null
+                ? paraclinicalOrderItemRepository.findByOrder_Visit_VisitIdOrderByOrder_OrderIdDescOrderItemIdDesc(visitId)
+                : Collections.emptyList();
+        boolean hasCompletedParaclinical = visitPcoItems.stream()
+                .anyMatch(i -> i.getStatus() == com.cvdcms.entity.enums.ParaclinicalOrderItemStatus.COMPLETED);
+        boolean hasBillableForCompletion = hasCompletedServices || hasPrescription || hasCompletedParaclinical;
+
         List<String> missingRequirements = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
 
@@ -349,8 +356,8 @@ public class DiagnosisServiceImpl implements DiagnosisService {
             missingRequirements.add("Ca khám này đã hoàn tất toàn bộ quy trình và xuất hóa đơn.");
         }
 
-        // Bắt buộc lập phác đồ / kế hoạch điều trị (<<include>> trong Kết thúc khám)
-        if (treatmentPlanCount <= 0) {
+        // Bắt buộc lập phác đồ / kế hoạch điều trị nếu ca khám chưa có dịch vụ/đơn thuốc/CLS tính tiền
+        if (treatmentPlanCount <= 0 && !hasBillableForCompletion) {
             missingRequirements.add("Bắt buộc phải lập phác đồ / kế hoạch điều trị trước khi kết thúc khám.");
         }
 
@@ -364,15 +371,13 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         }
 
         // Cảnh báo về dịch vụ thực hiện & chi phí
-        if (!hasCompletedServices && !hasPrescription) {
+        if (!hasCompletedServices && !hasPrescription && !hasCompletedParaclinical) {
             warnings.add(
                     "Ca khám này chưa ghi nhận dịch vụ thực hiện tại ghế hoặc đơn thuốc phát sinh chi phí. Nếu không có viện phí, ca khám sẽ được hoàn tất trực tiếp.");
         }
 
         // Kiểm tra chỉ định cận lâm sàng còn chờ thực hiện (tách riêng X-quang tại chỗ và XN máu ngoài viện)
-        if (paraclinicalOrderItemRepository != null) {
-            List<ParaclinicalOrderItem> visitPcoItems = paraclinicalOrderItemRepository
-                    .findByOrder_Visit_VisitIdOrderByOrder_OrderIdDescOrderItemIdDesc(visitId);
+        if (!visitPcoItems.isEmpty()) {
             long waitingOnsiteCount = visitPcoItems.stream()
                     .filter(i -> i.getStatus() == com.cvdcms.entity.enums.ParaclinicalOrderItemStatus.WAITING)
                     .filter(i -> i.getLabExternalOrder() == null

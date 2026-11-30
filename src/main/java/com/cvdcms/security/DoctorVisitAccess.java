@@ -179,6 +179,35 @@ public class DoctorVisitAccess {
     }
 
     /**
+     * [Chức năng]: Xác thực quyền tải file kết quả CLS gắn vào `orderItemId` trong ngữ cảnh `activeVisitId` (nếu có).
+     * [Mục đích]: Kiểm tra quyền khám lâm sàng trên `activeVisitId`, đồng thời xác nhận `orderItemId` thuộc cùng bệnh nhân và chi nhánh được phép trước khi ghi file ra đĩa.
+     */
+    public void requireParaclinicalUploadTarget(HttpSession session, Long orderItemId, Long activeVisitId) {
+        if (activeVisitId == null) {
+            requireParaclinicalItem(session, orderItemId);
+            return;
+        }
+        Visit activeVisit = requireActiveClinicalExam(session, activeVisitId);
+        var item = paraclinicalItems.findById(orderItemId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chỉ định cận lâm sàng."));
+        Visit originVisit = item.getOrder() != null ? item.getOrder().getVisit() : null;
+        Long activePatientId = activeVisit.getPatientProfile() != null ? activeVisit.getPatientProfile().getProfileId() : null;
+        Long originPatientId = (originVisit != null && originVisit.getPatientProfile() != null)
+                ? originVisit.getPatientProfile().getProfileId()
+                : null;
+        if (activePatientId == null || originPatientId == null || !activePatientId.equals(originPatientId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Chỉ định cận lâm sàng không thuộc bệnh nhân của ca khám hiện tại.");
+        }
+        User user = requireAuthenticatedUser(session);
+        Long originBranchId = (originVisit.getBranch() != null) ? originVisit.getBranch().getBranchId() : null;
+        if (originBranchId != null && !isBranchAllowed(user, originBranchId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Không có quyền cập nhật kết quả cận lâm sàng của chi nhánh khác.");
+        }
+    }
+
+    /**
      * [Chức năng]: Kiểm tra quyền thao tác trên một bản ghi chẩn đoán theo `diagnosisId`.
      * [Mục đích]: Tải `ExaminationDiagnosis` và xác thực quyền ghi của bác sĩ trên ca khám gắn chẩn đoán qua `require`.
      */

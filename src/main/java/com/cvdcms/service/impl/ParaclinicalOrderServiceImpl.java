@@ -156,7 +156,7 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
     @Override
     @Transactional
     public ParaclinicalOrderItemResponseDTO createOrder(Long visitId, ParaclinicalOrderCreateDTO dto, Long currentDoctorId) {
-        Visit visit = visitRepository.findById(visitId)
+        Visit visit = visitRepository.lockById(visitId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy lượt khám ID: " + visitId));
 
         if (visit.getBranch() == null || visit.getPatientProfile() == null) {
