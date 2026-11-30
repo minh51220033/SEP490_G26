@@ -41,9 +41,11 @@ public class DoctorCoverController {
                 || request.reason().trim().length() < 10 || request.reason().trim().length() > 255
                 || request.hours() == null || request.hours() < 1 || request.hours() > 8)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cần bác sĩ khám thay, lý do 10–255 ký tự và thời hạn 1–8 giờ.");
-        var visit = visits.findById(visitId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var visit = visits.lockById(visitId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (visit.getStatus() != VisitStatus.IN_EXAM && visit.getStatus() != VisitStatus.IN_TREATMENT)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Chỉ cấp quyền khám thay cho ca đang khám.");
+        if (visit.getBranch() == null)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ca khám chưa gắn chi nhánh hợp lệ.");
         var doctor = staff.findById(request.coveringDoctorId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bác sĩ khám thay."));
         if (visit.getPrimaryDoctor() == null || doctor.getStaffId().equals(visit.getPrimaryDoctor().getStaffId()))

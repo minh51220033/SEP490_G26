@@ -148,7 +148,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         if (visitId == null || visitRepository == null || appointmentRepository == null) {
             return null;
         }
-        Visit visit = visitRepository.findById(visitId).orElse(null);
+        Visit visit = visitRepository.lockById(visitId).orElse(null);
         if (visit == null || visit.getPatientProfile() == null || visit.getAppointmentId() == null) {
             return null;
         }

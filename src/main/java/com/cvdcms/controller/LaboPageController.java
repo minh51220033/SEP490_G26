@@ -68,7 +68,18 @@ public class LaboPageController {
         long toItem = toIndex;
         long fromItem = totalItems == 0 ? 0 : Math.min(((long) currentPage * size) + 1, toItem);
 
-        Map<String, Object> stats = laboOrderService.getLaboStatistics(null, null);
+        Map<String, Object> stats;
+        if (allowedBranchIds != null && currentUser != null && doctorVisitAccess != null) {
+            final com.cvdcms.entity.User filterUser = currentUser;
+            List<LaboOrderResponseDTO> branchAllOrders = (keyword == null && status == null && supplierId == null)
+                    ? allOrders
+                    : laboOrderService.getAllOrders(null, null, null, null, null).stream()
+                            .filter(o -> doctorVisitAccess.isBranchAllowed(filterUser, o.getBranchId()))
+                            .toList();
+            stats = LaboRestController.computeLaboStats(branchAllOrders);
+        } else {
+            stats = laboOrderService.getLaboStatistics(null, null);
+        }
         List<Supplier> suppliers = supplierRepository.findAll();
 
         var patientList = patientProfileRepository.findAll();

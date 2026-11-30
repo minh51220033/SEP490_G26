@@ -701,7 +701,7 @@ public class ClinicQueueCoordinatorService {
             return Optional.empty();
         }
 
-        List<QueueTicket> doctorTickets = tickets.findForDoctorOnDay(branchId, today, QueueType.EXAM, doctorId);
+        List<QueueTicket> doctorTickets = findDoctorDeskTickets(branchId, today, doctorId);
         boolean deskBusy = doctorTickets.stream().anyMatch(t -> ACTIVE_DESK_STATUSES.contains(t.getStatus()))
                 || !findActiveExamsForDoctorToday(branchId, doctorId, today).isEmpty();
         if (deskBusy) {
@@ -882,7 +882,7 @@ public class ClinicQueueCoordinatorService {
         Long branchId = target.branchId();
         Long doctorId = doctor.getStaffId();
 
-        List<QueueTicket> doctorTickets = tickets.findForDoctorOnDay(branchId, today, QueueType.EXAM, doctorId);
+        List<QueueTicket> doctorTickets = findDoctorDeskTickets(branchId, today, doctorId);
 
         QueueTicket inServiceTicket = doctorTickets.stream()
                 .filter(t -> t.getStatus() == QueueStatus.IN_SERVICE
@@ -924,7 +924,6 @@ public class ClinicQueueCoordinatorService {
 
         DeskTicketSummary inServiceSummary = toDeskSummary(inServiceTicket);
         DeskTicketSummary calledSummary = toDeskSummary(calledTicket);
-
         boolean eligibleNow = isDoctorEligibleToCallToday(branchId, doctor, today);
         boolean hasCallableWaiting = eligibleNow && waitingList.stream()
                 .anyMatch(t -> canDoctorServeVisit(branchId, doctorId, t.getVisit(), today));
@@ -933,7 +932,6 @@ public class ClinicQueueCoordinatorService {
                 .filter(r -> r != null && !r.isBlank())
                 .findFirst()
                 .orElse(null);
-
         String bannerText;
         if (reopenedActiveVisit != null) {
             String baseReopen = "Đang mở lại ca " + reopenedActiveVisit.getVisitCode()
@@ -958,13 +956,13 @@ public class ClinicQueueCoordinatorService {
                 bannerText = "Chưa tới ca trực hoặc ca đã kết thúc (" + waitingList.size() + " lượt chờ)";
             } else if (waitingBlockReason != null) {
                 bannerText = waitingBlockReason + " (" + waitingList.size() + " lượt chờ)";
+            } else if (hasCallableWaiting) {
+                bannerText = "Sẵn sàng vào khám (" + waitingList.size() + " lượt chờ)";
             } else {
                 bannerText = "Chưa có lượt đang gọi (" + waitingList.size() + " lượt chờ)";
             }
         }
-
         List<EmergencyAlertDTO> emergencyAlerts = findActiveEmergencyAlerts(branchId, doctorId, today, doctorTickets);
-
         return new DoctorDeskStatusDTO(
                 doctorId,
                 doctor.getFullName(),
@@ -976,6 +974,25 @@ public class ClinicQueueCoordinatorService {
                 calledSummary != null && inServiceSummary == null && reopenedActiveVisit == null,
                 bannerText,
                 emergencyAlerts);
+    }
+
+    private List<QueueTicket> findDoctorDeskTickets(Long branchId, LocalDate today, Long doctorId) {
+        List<QueueTicket> doctorTickets = new ArrayList<>(tickets.findForDoctorOnDay(branchId, today, QueueType.EXAM, doctorId));
+        Set<Long> seenExamVisitIds = new HashSet<>();
+        for (QueueTicket t : doctorTickets) {
+            if (t.getVisit() != null && t.getStatus() != QueueStatus.CANCELLED) {
+                seenExamVisitIds.add(t.getVisit().getVisitId());
+            }
+        }
+        for (QueueTicket lt : tickets.findForDoctorOnDay(branchId, today, QueueType.TREATMENT, doctorId)) {
+            if (lt.getVisit() != null
+                    && lt.getStatus() != QueueStatus.CANCELLED
+                    && lt.getStatus() != QueueStatus.DONE
+                    && !seenExamVisitIds.contains(lt.getVisit().getVisitId())) {
+                doctorTickets.add(lt);
+            }
+        }
+        return doctorTickets;
     }
 
     @Transactional
@@ -991,7 +1008,25 @@ public class ClinicQueueCoordinatorService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chi nhánh."));
         Long doctorId = doctor.getStaffId();
 
-        List<QueueTicket> doctorTickets = tickets.findForDoctorOnDay(branchId, today, QueueType.EXAM, doctorId);
+        // Chuẩn hóa an toàn các phiếu TREATMENT còn mở (từ dữ liệu seed/cũ) sang EXAM
+        for (QueueTicket lt : tickets.findForDoctorOnDay(branchId, today, QueueType.TREATMENT, doctorId)) {
+            if (lt.getVisit() == null
+                    || lt.getStatus() == QueueStatus.CANCELLED
+                    || lt.getStatus() == QueueStatus.DONE) {
+                continue;
+            }
+            boolean hasExamTicket = tickets.findByVisitVisitIdAndQueueType(lt.getVisit().getVisitId(), QueueType.EXAM)
+                    .stream().anyMatch(et -> et.getStatus() != QueueStatus.CANCELLED);
+            if (!hasExamTicket) {
+                boolean pri = Boolean.TRUE.equals(lt.getIsPriority());
+                int nextNum = tickets.maxTicketNumber(branchId, today, QueueType.EXAM, pri) + 1;
+                lt.setQueueType(QueueType.EXAM);
+                lt.setTicketNumber(nextNum);
+                tickets.saveAndFlush(lt);
+            }
+        }
+
+        List<QueueTicket> doctorTickets = findDoctorDeskTickets(branchId, today, doctorId);
 
         // 1. Idempotency: nếu đang có ca IN_SERVICE của bàn này, mở lại chính ca đó (kể cả khi vừa xong CLS)
         Optional<QueueTicket> existingInService = doctorTickets.stream()
@@ -1112,7 +1147,7 @@ public class ClinicQueueCoordinatorService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chi nhánh."));
         Long doctorId = doctor.getStaffId();
 
-        List<QueueTicket> doctorTickets = tickets.findForDoctorOnDay(branchId, today, QueueType.EXAM, doctorId);
+        List<QueueTicket> doctorTickets = findDoctorDeskTickets(branchId, today, doctorId);
         QueueTicket calledSnapshot = doctorTickets.stream()
                 .filter(t -> t.getStatus() == QueueStatus.CALLED
                         && t.getVisit() != null
@@ -1286,7 +1321,13 @@ public class ClinicQueueCoordinatorService {
     @Transactional
     public void promoteReturningParaclinicalPatient(Long visitId, StaffProfile orderingDoctor) {
         if (visitId == null) return;
-        Visit visit = visits.findById(visitId).orElse(null);
+        Visit initial = visits.findById(visitId).orElse(null);
+        Long branchId = (initial != null && initial.getBranch() != null)
+                ? initial.getBranch().getBranchId()
+                : null;
+        if (branchId == null) return;
+        branches.findByIdForUpdate(branchId);
+        Visit visit = visits.lockById(visitId).orElse(null);
         if (visit == null || visit.getBranch() == null) return;
         if (visit.getPrimaryDoctor() == null && orderingDoctor != null) {
             visit.setPrimaryDoctor(orderingDoctor);
@@ -1296,7 +1337,6 @@ public class ClinicQueueCoordinatorService {
         }
         visits.saveAndFlush(visit);
 
-        Long branchId = visit.getBranch().getBranchId();
         LocalDate today = LocalDate.now(CLINIC_ZONE);
         LocalDateTime now = LocalDateTime.now(CLINIC_ZONE);
         List<QueueTicket> existingList = tickets.findByVisitIdAndTypeOrderByDesc(visitId, QueueType.EXAM);
@@ -1344,7 +1384,7 @@ public class ClinicQueueCoordinatorService {
         publishEvent("PARACLINICAL_RETURN_PROMOTED", branchId, doctorId, visitId, visit.getAppointmentId(),
                 "WAITING_RESULT", "Bệnh nhân quay lại từ Cận lâm sàng – tự động xếp vị trí kế tiếp", now);
         if (doctorId != null) {
-            autoCallNextForDoctorIfIdle(branchId, doctorId, null);
+            autoCallNextForDoctorIfIdleLocked(branchId, doctorId, null, today);
         }
     }
 
@@ -2846,6 +2886,7 @@ public class ClinicQueueCoordinatorService {
         LocalDateTime startOfDay = today.atStartOfDay();
         LocalDateTime endOfDay = today.plusDays(1).atStartOfDay();
         for (Long bId : targetBranchIds) {
+            branches.findByIdForUpdate(bId);
             if (isDoctorEligibleToCallToday(bId, doctor, today)) {
                 continue;
             }
@@ -2875,7 +2916,7 @@ public class ClinicQueueCoordinatorService {
                     lockedTicket.setStatus(QueueStatus.WAITING);
                     lockedTicket.setCalledAt(null);
                     if (heldChairId != null) {
-                        DentalChair ch = chairs.findById(heldChairId).orElse(null);
+                        DentalChair ch = chairs.findByIdForUpdate(heldChairId).orElse(null);
                         if (ch != null && ch.getStatus() == ChairStatus.IN_USE
                                 && visits.countOccupiedChairOnDay(heldChairId, lockedVisit.getVisitId(),
                                         ACTIVE_EXAM_VISIT_STATUSES, startOfDay, endOfDay) == 0) {

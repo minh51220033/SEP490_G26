@@ -461,7 +461,8 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                                                 style="width: 34px; height: 34px;"
                                                 title="Làm nhanh (hoàn tất ngay dịch vụ này)"
                                                 aria-label="Làm nhanh"
-                                                onclick="executePlanItemDirectly(${it.planItemId}, false, ${Number(it.serviceId || 0)}, '${cleanServiceLabel.replace(/'/g, "\\'")}')">
+                                                data-service-name="${cleanServiceLabel}"
+                                                onclick="executePlanItemDirectly(${it.planItemId}, false, ${Number(it.serviceId || 0)}, this.getAttribute('data-service-name'))">
                                             <i class="bi bi-lightning-charge-fill" style="font-size: 14px;"></i>
                                         </button>
                                     </div>
@@ -507,8 +508,8 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                             <tr id="item-row-${it.planItemId}">
                                 <td class="text-center text-muted df-num">${idx + 1}</td>
                                 <td>
-                                    <strong class="text-dark">${it.stepName || it.serviceName}</strong>
-                                    ${(it.stepName && it.stepName !== it.serviceName) ? `<span class="badge bg-light text-primary border ms-1" style="font-size: 10px;">${it.serviceName}</span>` : (it.categoryName ? `<span class="badge bg-light text-muted border ms-1" style="font-size: 10px;">${it.categoryName}</span>` : '')}
+                                    <strong class="text-dark">${escapePlanHtml(it.stepName || it.serviceName)}</strong>
+                                    ${(it.stepName && it.stepName !== it.serviceName) ? `<span class="badge bg-light text-primary border ms-1" style="font-size: 10px;">${escapePlanHtml(it.serviceName)}</span>` : (it.categoryName ? `<span class="badge bg-light text-muted border ms-1" style="font-size: 10px;">${escapePlanHtml(it.categoryName)}</span>` : '')}
                                     ${bookedBadgeHtml}
                                 </td>
                                 <td class="text-center">${toothBadge}</td>
@@ -538,7 +539,7 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 mb-2 border-bottom">
                             <div class="d-flex align-items-center gap-2">
                                 <span class="badge bg-light text-dark border px-2 py-1 rounded-pill fw-semibold df-num" style="font-size: 11.5px;">Giai đoạn ${st.internalOrder}</span>
-                                <strong class="text-dark" style="font-size: 14px;">${st.cleanStageName}</strong>
+                                <strong class="text-dark" style="font-size: 14px;">${escapePlanHtml(st.cleanStageName)}</strong>
                             </div>
                             <div class="d-flex flex-wrap align-items-center gap-2">
                                 <span class="badge bg-white text-dark border px-2 py-1 rounded-pill df-num">

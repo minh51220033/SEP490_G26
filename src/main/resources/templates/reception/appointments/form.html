@@ -28,7 +28,7 @@
                     <div id="existingPatientBox" hidden><label>Bệnh nhân</label><strong id="existingPatientName"></strong></div>
                     <div><label for="appointmentDate">Ngày khám *</label><input id="appointmentDate" type="date" class="form-control" required></div>
                     <div><label for="preferredSession">Buổi khám *</label><select id="preferredSession" class="form-select" required><option value="">Chọn buổi</option><option value="MORNING">Buổi sáng</option><option value="AFTERNOON">Buổi chiều</option><option value="EVENING">Buổi tối</option></select></div>
-                    <div><label for="doctorId">Bác sĩ phụ trách (Tùy chọn / Điều phối)</label><select id="doctorId" class="form-select" disabled><option value="">Tự động phân bổ bác sĩ</option></select><small>Hệ thống tự động phân bổ bác sĩ trống lịch nếu để trống hoặc không có quyền điều phối.</small></div>
+                    <div><label>Điều phối bác sĩ</label><div class="form-control bg-light text-dark small d-flex align-items-center gap-2" id="doctorAutoNotice"><i class="bi bi-diagram-3 text-primary"></i><span>Tự động phân bổ bác sĩ (Mô hình thác nước)</span></div><small>Bệnh nhân sẽ vào hàng chờ chung khi check-in; bác sĩ trống tiếp theo tự động gọi vào khám.</small></div>
                     <div><label for="serviceId">Dịch vụ quan tâm</label><select id="serviceId" class="form-select"></select></div>
                     <div><label for="slotTime">Giờ hẹn dự kiến (Tùy chọn)</label><select id="slotTime" class="form-select" disabled><option value="">Linh động trong ca</option></select><small>Có thể để trống để khám linh động trong ca, hoặc chọn giờ dự kiến đến.</small></div>
                 </div>

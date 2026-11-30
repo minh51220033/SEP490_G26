@@ -128,16 +128,20 @@
                 <!-- Modal Thêm Chính Sách Hoa Hồng -->
                 <div class="modal fade" id="createPolicyModal" tabindex="-1" aria-hidden="true">
                     <div class="modal-dialog modal-dialog-centered">
-                        <form th:action="@{/payroll/commission-config/save}" method="post">
+                        <form id="createPolicyForm" th:action="@{/payroll/commission-config/save}" method="post" novalidate>
                             <div class="modal-content">
                                 <div class="modal-header">
                                     <h5 class="modal-title"><i class="bi bi-sliders text-primary me-2"></i>Thêm chính sách hoa hồng mới</h5>
                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                 </div>
                                 <div class="modal-body">
+                                    <div id="policyFormError" class="alert alert-danger py-2 px-3 small mb-3" style="display: none;">
+                                        <i class="bi bi-exclamation-circle me-1"></i><span id="policyFormErrorText"></span>
+                                    </div>
                                     <div class="mb-3">
                                         <label for="pName" class="form-label fw-bold">Tên chính sách <span class="text-danger">*</span></label>
-                                        <input type="text" id="pName" name="policyName" class="form-control" required placeholder="Ví dụ: Hoa hồng cấy ghép Implant 5%">
+                                        <input type="text" id="pName" name="policyName" class="form-control" required maxlength="150" placeholder="Ví dụ: Hoa hồng cấy ghép Implant 5%">
+                                        <div class="invalid-feedback">Vui lòng nhập tên chính sách hoa hồng (tối đa 150 ký tự).</div>
                                     </div>
 
                                     <div class="mb-3">
@@ -174,7 +178,8 @@
                                         </div>
                                         <div class="col-6">
                                             <label for="pValue" class="form-label fw-bold">Mức hoa hồng <span class="text-danger">*</span></label>
-                                            <input type="number" id="pValue" name="commissionValue" class="form-control" min="0" step="0.5" required placeholder="Nhập % hoặc số tiền">
+                                            <input type="number" id="pValue" name="commissionValue" class="form-control" min="0.01" max="100" step="0.5" required placeholder="Nhập % (0.01 - 100)">
+                                            <div id="pValueFeedback" class="invalid-feedback">Tỷ lệ hoa hồng phải lớn hơn 0 và không vượt quá 100%.</div>
                                         </div>
                                     </div>
 
@@ -192,6 +197,98 @@
                         </form>
                     </div>
                 </div>
+
+                <script>
+                    (function initCommissionPolicyValidation() {
+                        const form = document.getElementById('createPolicyForm');
+                        const nameEl = document.getElementById('pName');
+                        const typeEl = document.getElementById('pType');
+                        const valEl = document.getElementById('pValue');
+                        const valFb = document.getElementById('pValueFeedback');
+                        const errBox = document.getElementById('policyFormError');
+                        const errText = document.getElementById('policyFormErrorText');
+                        const modalEl = document.getElementById('createPolicyModal');
+                        if (!form) return;
+
+                        function syncValueConstraints() {
+                            const isPercent = !typeEl || typeEl.value === 'PERCENTAGE';
+                            if (valEl) {
+                                if (isPercent) {
+                                    valEl.min = '0.01';
+                                    valEl.max = '100';
+                                    valEl.step = '0.5';
+                                    valEl.placeholder = 'Nhập % (0.01 - 100)';
+                                } else {
+                                    valEl.min = '1';
+                                    valEl.removeAttribute('max');
+                                    valEl.step = '1000';
+                                    valEl.placeholder = 'Nhập số tiền (VNĐ)';
+                                }
+                                valEl.classList.remove('is-invalid');
+                            }
+                            if (valFb) {
+                                valFb.textContent = isPercent
+                                    ? 'Tỷ lệ hoa hồng phải lớn hơn 0 và không vượt quá 100%.'
+                                    : 'Mức hoa hồng cố định phải lớn hơn 0 VNĐ.';
+                            }
+                            if (errBox) errBox.style.display = 'none';
+                        }
+
+                        if (typeEl) typeEl.addEventListener('change', syncValueConstraints);
+                        [nameEl, valEl].forEach(el => {
+                            if (!el) return;
+                            el.addEventListener('input', () => {
+                                el.classList.remove('is-invalid');
+                                if (errBox) errBox.style.display = 'none';
+                            });
+                        });
+                        if (modalEl) {
+                            modalEl.addEventListener('show.bs.modal', () => {
+                                form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+                                if (errBox) errBox.style.display = 'none';
+                                syncValueConstraints();
+                            });
+                        }
+                        syncValueConstraints();
+
+                        form.addEventListener('submit', function (e) {
+                            let firstInvalid = null;
+                            let firstMsg = '';
+
+                            const nameVal = (nameEl?.value || '').trim();
+                            if (!nameVal || nameVal.length > 150) {
+                                nameEl?.classList.add('is-invalid');
+                                firstInvalid = nameEl;
+                                firstMsg = 'Tên chính sách hoa hồng không được để trống (tối đa 150 ký tự).';
+                            } else if (nameEl) {
+                                nameEl.value = nameVal;
+                            }
+
+                            const isPercent = !typeEl || typeEl.value === 'PERCENTAGE';
+                            const numVal = parseFloat(valEl?.value);
+                            if (!Number.isFinite(numVal) || numVal <= 0) {
+                                valEl?.classList.add('is-invalid');
+                                const msg = isPercent ? 'Tỷ lệ hoa hồng phải lớn hơn 0%.' : 'Số tiền hoa hồng phải lớn hơn 0 VNĐ.';
+                                if (valFb) valFb.textContent = msg;
+                                if (!firstInvalid) { firstInvalid = valEl; firstMsg = msg; }
+                            } else if (isPercent && numVal > 100) {
+                                valEl?.classList.add('is-invalid');
+                                const msg = 'Tỷ lệ hoa hồng phần trăm không được vượt quá 100%.';
+                                if (valFb) valFb.textContent = msg;
+                                if (!firstInvalid) { firstInvalid = valEl; firstMsg = msg; }
+                            }
+
+                            if (firstInvalid) {
+                                e.preventDefault();
+                                if (errBox && errText) {
+                                    errText.textContent = firstMsg;
+                                    errBox.style.display = 'block';
+                                }
+                                firstInvalid.focus();
+                            }
+                        });
+                    })();
+                </script>
             </div>
         </main>
     </div>

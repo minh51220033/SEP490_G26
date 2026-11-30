@@ -548,7 +548,7 @@ public class LeaveRequestService {
         leaveRequestRepository.save(leave);
 
         // Gửi thông báo từ chối cho Bác sĩ
-        if (leave.getStaff().getUser() != null) {
+        if (leave.getStaff() != null && leave.getStaff().getUser() != null) {
             SystemNotification notif = new SystemNotification();
             notif.setUser(leave.getStaff().getUser());
             notif.setTitle("Đơn nghỉ phép bị từ chối");

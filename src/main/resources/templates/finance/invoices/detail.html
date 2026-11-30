@@ -584,7 +584,7 @@
      th:if="${invoice.status.name() != 'CANCELLED' and invoice.paymentStatus.name() != 'PAID'}">
     <div id="invoiceQuickPayDialog" class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content shadow">
-            <form th:action="@{/payments/create}" method="post">
+            <form id="quickPayForm" th:action="@{/payments/create}" method="post" novalidate>
                 <input type="hidden" name="returnUrl"
                        th:value="${returnUrl != null and !returnUrl.isBlank() ? '/invoices/' + invoice.invoiceId + '?returnUrl=' + returnUrl : '/invoices/' + invoice.invoiceId}">
                 <input type="hidden" id="quickPayIdempotencyKey" name="idempotencyKey">
@@ -595,6 +595,9 @@
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4">
+                    <div id="quickPayFormError" class="alert alert-danger py-2 px-3 small mb-3" style="display: none;">
+                        <i class="bi bi-exclamation-circle me-1"></i><span id="quickPayFormErrorText"></span>
+                    </div>
                     <div class="row g-4 align-items-start">
                         <div id="invoiceQuickPayFormCol" class="col-12">
                             <div class="mb-3 p-3 bg-light rounded border">
@@ -642,6 +645,7 @@
                                        th:value="${invoice.remainingDebt}"
                                        th:max="${invoice.remainingDebt}"
                                        oninput="triggerInvoiceAllocationPreview()">
+                                <div id="modalPayAmountFeedback" class="invalid-feedback">Số tiền thanh toán phải lớn hơn 0 đ và không vượt quá số tiền còn nợ.</div>
                             </div>
 
                             <!-- LIVE PREVIEW PHÂN BỔ TIỀN THU -->
@@ -692,14 +696,16 @@
 
                             <div class="mb-3">
                                 <label for="modalTransRef" class="form-label fw-bold">Mã giao dịch / Tham chiếu:</label>
-                                <input type="text" id="modalTransRef" name="transactionRef" class="form-control"
+                                <input type="text" id="modalTransRef" name="transactionRef" class="form-control" maxlength="100"
                                        placeholder="Mã giao dịch ngân hàng / hóa đơn đối soát...">
+                                <div class="invalid-feedback">Mã giao dịch tối đa 100 ký tự.</div>
                             </div>
 
                             <div class="mb-3 mb-lg-0">
                                 <label for="modalPayNotes" class="form-label">Ghi chú thanh toán:</label>
-                                <textarea id="modalPayNotes" name="notes" class="form-control" rows="2"
+                                <textarea id="modalPayNotes" name="notes" class="form-control" rows="2" maxlength="500"
                                           placeholder="Ghi chú đợt thanh toán..."></textarea>
+                                <div class="invalid-feedback">Ghi chú tối đa 500 ký tự.</div>
                             </div>
                         </div>
 
@@ -860,7 +866,84 @@
             methodSelect.addEventListener('change', syncInvoiceQuickPayLayout);
         }
 
+        const qpForm = document.getElementById('quickPayForm');
+        const qpErrBox = document.getElementById('quickPayFormError');
+        const qpErrText = document.getElementById('quickPayFormErrorText');
+        const qpAmtEl = document.getElementById('modalPayAmount');
+        const qpAmtFb = document.getElementById('modalPayAmountFeedback');
+        const qpRefEl = document.getElementById('modalTransRef');
+        const qpNotesEl = document.getElementById('modalPayNotes');
+        const invoiceRemainingDebt = Number(/*[[${invoice.remainingDebt}]]*/ 0) || 0;
+        const patientDepositBalance = Number(/*[[${invoice.patientProfile != null and invoice.patientProfile.depositBalance != null ? invoice.patientProfile.depositBalance : 0}]]*/ 0) || 0;
+
+        function clearQuickPayErrors() {
+            if (qpForm) qpForm.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+            if (qpErrBox) qpErrBox.style.display = 'none';
+        }
+
+        if (qpForm) {
+            [qpAmtEl, methodSelect, qpRefEl, qpNotesEl].forEach(el => {
+                if (!el) return;
+                el.addEventListener('input', () => {
+                    el.classList.remove('is-invalid');
+                    if (qpErrBox) qpErrBox.style.display = 'none';
+                });
+                el.addEventListener('change', () => {
+                    el.classList.remove('is-invalid');
+                    if (qpErrBox) qpErrBox.style.display = 'none';
+                });
+            });
+
+            qpForm.addEventListener('submit', function (e) {
+                clearQuickPayErrors();
+                let firstInvalid = null;
+                let firstMsg = '';
+                function fail(el, msg) {
+                    if (el) {
+                        el.classList.add('is-invalid');
+                        if (!firstInvalid) { firstInvalid = el; firstMsg = msg; }
+                    }
+                }
+
+                const rawAmt = String(qpAmtEl?.value || '').trim();
+                const parsedAmt = typeof window.parseCashierMoney === 'function'
+                    ? window.parseCashierMoney(rawAmt)
+                    : Number(rawAmt.replace(/,/g, ''));
+
+                if (!rawAmt || !Number.isFinite(parsedAmt) || parsedAmt <= 0) {
+                    const msg = 'Vui lòng nhập số tiền thanh toán lớn hơn 0 đ.';
+                    if (qpAmtFb) qpAmtFb.textContent = msg;
+                    fail(qpAmtEl, msg);
+                } else if (invoiceRemainingDebt > 0 && parsedAmt > invoiceRemainingDebt + 0.01) {
+                    const msg = 'Số tiền thanh toán không được vượt quá công nợ còn lại (' + formatInvoiceMoney(invoiceRemainingDebt) + ').';
+                    if (qpAmtFb) qpAmtFb.textContent = msg;
+                    fail(qpAmtEl, msg);
+                } else if (methodSelect && methodSelect.value === 'DEPOSIT_WALLET' && parsedAmt > patientDepositBalance + 0.01) {
+                    const msg = 'Số tiền trừ ví vượt quá số dư ví tạm ứng hiện có (' + formatInvoiceMoney(patientDepositBalance) + ').';
+                    if (qpAmtFb) qpAmtFb.textContent = msg;
+                    fail(qpAmtEl, msg);
+                }
+
+                if (qpRefEl && qpRefEl.value.trim().length > 100) {
+                    fail(qpRefEl, 'Mã giao dịch tối đa 100 ký tự.');
+                }
+                if (qpNotesEl && qpNotesEl.value.trim().length > 500) {
+                    fail(qpNotesEl, 'Ghi chú thanh toán tối đa 500 ký tự.');
+                }
+
+                if (firstInvalid) {
+                    e.preventDefault();
+                    if (qpErrBox && qpErrText) {
+                        qpErrText.textContent = firstMsg;
+                        qpErrBox.style.display = 'block';
+                    }
+                    firstInvalid.focus();
+                }
+            });
+        }
+
         qpModalEl.addEventListener('show.bs.modal', function () {
+            clearQuickPayErrors();
             syncInvoiceQuickPayLayout();
             const payKey = document.getElementById('quickPayIdempotencyKey');
             if (payKey && !payKey.value) {

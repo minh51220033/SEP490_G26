@@ -157,7 +157,11 @@ public class PortalPatientService {
             }
         }
 
-        return List.copyOf(owned.values());
+        return owned.values().stream()
+                .sorted(Comparator.comparing(PortalProfileView::self).reversed()
+                        .thenComparing(Comparator.comparing(PortalProfileView::defaultProfile).reversed())
+                        .thenComparing(PortalProfileView::id, Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
     }
 
     @Transactional(readOnly = true)
