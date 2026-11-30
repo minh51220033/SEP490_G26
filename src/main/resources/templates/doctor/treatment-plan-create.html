@@ -1585,17 +1585,59 @@
                 name: s.serviceName || 'Dịch vụ',
                 price: realPrice,
                 unit: (s.unit && s.unit.trim()) ? s.unit.trim() : 'Răng',
-                requiresTooth: s.requiresTooth !== false
+                requiresTooth: s.requiresTooth === true
             };
         });
+    }
+
+    function isDefaultFullJawService(serviceId) {
+        const srv = SERVICES_DICT[serviceId];
+        if (!srv || srv.requiresTooth === true) return false;
+        const u = normalizeText(srv.unit || '');
+        const n = normalizeText(srv.name || '');
+
+        if (u.includes('rang') || u.includes('cai') || u.includes('tru')
+                || u.includes('ong tuy') || u.includes('xoang') || u.includes('mat')
+                || u.includes('chot') || u.includes('mao')) {
+            return false;
+        }
+        if (n.includes('tram') || n.includes('han rang') || n.includes('xoang')
+                || n.includes('nho') || n.includes('rang khon') || n.includes('rang so')
+                || n.includes('rang sua') || n.includes('rang ngam') || n.includes('rang thua')
+                || n.includes('tuy') || n.includes('noi nha') || n.includes('cat chop')
+                || n.includes('implant') || n.includes('cay ghep') || n.includes('rang su')
+                || n.includes('mao su') || n.includes('veneer') || n.includes('inlay')
+                || n.includes('onlay') || n.includes('chot') || n.includes('dinh da')
+                || n.includes('than rang')) {
+            return false;
+        }
+        return u.includes('ham') || u.includes('goi') || u.includes('lieu trinh')
+                || n.includes('toan ham') || n.includes('2 ham') || n.includes('hai ham')
+                || n.includes('cao voi') || n.includes('lay cao') || n.includes('danh bong')
+                || n.includes('tay trang') || n.includes('kham') || n.includes('tu van')
+                || n.includes('chinh nha') || n.includes('nieng') || n.includes('thao lap')
+                || n.includes('mang');
     }
 
     function isPackageService(serviceId) {
         const srv = SERVICES_DICT[serviceId];
         if (!srv) return false;
-        if (srv.requiresTooth === false) return true;
-        const u = (srv.unit || '').toLowerCase();
-        return u.includes('lần') || u.includes('gói') || u.includes('hàm') || u.includes('liệu trình') || u.includes('ca');
+        const u = normalizeText(srv.unit || '');
+        if (u.includes('ham') || u.includes('goi') || u.includes('lieu trinh')) return true;
+        return isDefaultFullJawService(serviceId);
+    }
+
+    function allowsFlexibleStepQty(serviceId) {
+        if (isPackageService(serviceId)) return true;
+        const u = normalizeText(SERVICES_DICT[serviceId]?.unit || '');
+        return u.includes('ong tuy') || u.includes('lan') || u.includes('ca') || u.includes('buoi');
+    }
+
+    function getDefaultStepQtyForTeeth(d, activeTeethNums) {
+        const specific = (activeTeethNums || []).filter(n => n && n !== 'Toàn hàm');
+        return (!isPackageService(d.serviceId) && specific.length > 0)
+            ? specific.length
+            : Math.max(1, Number(d.qty || 1));
     }
 
     function getServiceUnitLabel(serviceId) {
@@ -2257,14 +2299,22 @@
         }
     }
 
+    function getServiceActiveTeethNums(d) {
+        return (d && Array.isArray(d.teeth) && d.teeth.length > 0) ? d.teeth.map(t => t.num) : [];
+    }
+
     function parseTeethInput(rawStr, serviceId) {
-        const isPkg = isPackageService(serviceId);
         const text = (rawStr || '').trim();
-        if (isPkg || !text || normalizeText(text) === 'toan ham') {
+        if (normalizeText(text) === 'toan ham') {
             return [{ num: 'Toàn hàm', surf: '', disp: 'Toàn hàm', isFullJaw: true }];
         }
+        if (!text) {
+            return isDefaultFullJawService(serviceId)
+                ? [{ num: 'Toàn hàm', surf: '', disp: 'Toàn hàm', isFullJaw: true }]
+                : [];
+        }
 
-        const fdiMatches = text.match(/\b([1-4][1-8])\b/g);
+        const fdiMatches = text.match(/\b([1-4][1-8]|[5-8][1-5])\b/g);
         if (fdiMatches && fdiMatches.length > 0) {
             const unique = Array.from(new Set(fdiMatches));
             return unique.map(n => ({ num: n, surf: '', disp: `R-${n}`, isFullJaw: false }));
@@ -2369,7 +2419,7 @@
             const sId = it && it.serviceId != null ? String(it.serviceId) : '';
             if (!sId || !SERVICES_DICT[sId]) return;
 
-            const defaultScope = isPackageService(sId) ? 'Toàn hàm' : ((rawTeeth || '').trim());
+            const defaultScope = (rawTeeth || '').trim() || (isDefaultFullJawService(sId) ? 'Toàn hàm' : '');
             const parsedQty = parseInt(overrideQty, 10);
             const qty = (!isNaN(parsedQty) && parsedQty > 1) ? parsedQty : (it.defaultQuantity || 1);
 
@@ -2422,8 +2472,9 @@
         }
 
         diag.selected = true;
-        const qty = isPackageService(matchedSrvId) ? 1 : (diag.teeth.length || 1);
-        addServiceFromPicker(String(matchedSrvId), teethStr, qty);
+        const specificCount = diag.teeth.filter(t => !t.isFullJaw).length;
+        const qty = (isPackageService(matchedSrvId) || specificCount === 0) ? 1 : specificCount;
+        addServiceFromPicker(String(matchedSrvId), teethStr, qty, false, diag.id);
     }
 
     function renderServiceSuggestionsBar() {
@@ -2480,20 +2531,26 @@
         const isPkg = isPackageService(d.serviceId);
         const initialTeeth = d.teeth.map(t => t.num);
         openFdiToothPopover(anchorEl || document.getElementById('tpPlanFormWorkspace'), (selectedArr) => {
-            const rawStr = selectedArr.length === 0 ? '' : (selectedArr[0] === 'Toàn hàm' ? 'Toàn hàm' : selectedArr.join(', '));
+            if (!Array.isArray(selectedArr) || selectedArr.length === 0) {
+                showToast('Vui lòng chọn ít nhất 1 vị trí răng trên sơ đồ hoặc bấm "Chọn Toàn hàm".', 'warning');
+                return;
+            }
+            d.userSelectedFullJaw = (selectedArr[0] === 'Toàn hàm');
+            const rawStr = selectedArr[0] === 'Toàn hàm' ? 'Toàn hàm' : selectedArr.join(', ');
             d.teeth = parseTeethInput(rawStr, d.serviceId);
             if (!isPkg && !d.teeth.some(t => t.isFullJaw)) {
                 d.qty = d.teeth.length || 1;
             }
-            const activeNums = isPkg ? ['Toàn hàm'] : d.teeth.map(t => t.num);
+            const activeNums = getServiceActiveTeethNums(d);
             d.stages.forEach(st => {
                 (st.steps || []).forEach(sp => {
                     if (!sp.isLocked) {
                         sp.activeTeeth = [...activeNums];
-                        sp.qty = isPkg ? (d.qty || 1) : (activeNums.length || 1);
+                        sp.qty = getDefaultStepQtyForTeeth(d, activeNums);
                     }
                 });
             });
+            hideInlineBanner();
             renderAll();
         }, initialTeeth);
     }
@@ -2515,13 +2572,15 @@
     // Khởi tạo / cập nhật quy trình kỹ thuật & lộ trình ĐI THEO DỊCH VỤ ĐƯỢC CHỌN
     function initServiceStagesFromCatalog(d) {
         const isPackage = isPackageService(d.serviceId);
-        if (isPackage && (!d.qty || d.qty < 1)) {
-            d.qty = 1;
-        } else if (!isPackage) {
-            d.qty = d.teeth.some(t => t.num === 'Toàn hàm' || t.isFullJaw) ? Math.max(1, d.qty || 1) : (d.teeth.length || 1);
+        const specificCount = (d.teeth || []).filter(t => !t.isFullJaw).length;
+        if (isPackage) {
+            d.qty = Math.max(1, d.qty || 1);
+        } else {
+            d.qty = specificCount > 0 ? specificCount : Math.max(1, d.qty || 1);
         }
 
-        const activeTeethNums = isPackage ? ['Toàn hàm'] : d.teeth.map(t => t.num);
+        const activeTeethNums = getServiceActiveTeethNums(d);
+        const defaultStepQty = getDefaultStepQtyForTeeth(d, activeTeethNums);
         const srv = SERVICES_DICT[d.serviceId];
         const srvP = srv ? Number(srv.price || 0) : 0;
         d.serviceName = srv ? srv.name : (d.serviceName || 'Dịch vụ điều trị');
@@ -2549,7 +2608,7 @@
                     isLocked: false,
                     name: st.stepName || 'Thủ thuật kỹ thuật',
                     activeTeeth: [...activeTeethNums],
-                    qty: (!isPackage && activeTeethNums.length > 0) ? activeTeethNums.length : Math.max(1, Number(d.qty || 1)),
+                    qty: defaultStepQty,
                     price: hasAdminStepPrices ? Number(st.stepPrice || 0) : distributed[idx],
                     notes: st.stepDescription || 'Thực hiện chuẩn Bộ Y Tế (QĐ 3207/QĐ-BYT)'
                 }))
@@ -2582,7 +2641,7 @@
                     isLocked: false,
                     name: sp.name,
                     activeTeeth: [...activeTeethNums],
-                    qty: (!isPackage && activeTeethNums.length > 0) ? activeTeethNums.length : Math.max(1, Number(d.qty || 1)),
+                    qty: defaultStepQty,
                     price: (sp.price !== undefined && sp.price !== null) ? sp.price : autoP,
                     notes: sp.notes || ''
                 };
@@ -2702,30 +2761,33 @@
                 surfaceTag = 'Mặt D';
             }
 
+            const matchedSrvId = findBestServiceForDiagnosis(icd, d.diagnosisText || d.diseaseNameVi, rawTeeth);
+
             let teethArray = [];
-            const numMatches = rawTeeth.match(/\b([1-4][1-8])\b/g);
+            const numMatches = rawTeeth.match(/\b([1-4][1-8]|[5-8][1-5])\b/g);
             if (numMatches && numMatches.length > 0) {
-                teethArray = numMatches.map(n => ({
+                const uniqueNums = Array.from(new Set(numMatches));
+                teethArray = uniqueNums.map(n => ({
                     num: n,
                     surf: surfaceTag,
                     disp: `R-${n}` + (surfaceTag ? ` (${surfaceTag})` : ''),
                     isFullJaw: false
                 }));
-            } else if (icd.startsWith('K01')) {
-                teethArray = [
-                    { num: '18', surf: '', disp: 'R-18', isFullJaw: false },
-                    { num: '28', surf: '', disp: 'R-28', isFullJaw: false },
-                    { num: '38', surf: '', disp: 'R-38', isFullJaw: false },
-                    { num: '48', surf: '', disp: 'R-48', isFullJaw: false }
-                ];
-            } else if (rawTeeth.trim() && rawTeeth.trim().toLowerCase() !== 'toàn hàm') {
+            } else if (normalizeText(rawTeeth) === 'toan ham') {
+                teethArray = [{
+                    num: 'Toàn hàm',
+                    surf: '',
+                    disp: 'Toàn hàm',
+                    isFullJaw: true
+                }];
+            } else if (rawTeeth.trim()) {
                 teethArray = [{
                     num: rawTeeth.trim(),
                     surf: surfaceTag,
                     disp: rawTeeth.trim() + (surfaceTag ? ` (${surfaceTag})` : ''),
                     isFullJaw: false
                 }];
-            } else {
+            } else if (isDefaultFullJawService(matchedSrvId) || icd.startsWith('K05')) {
                 teethArray = [{
                     num: 'Toàn hàm',
                     surf: '',
@@ -2734,7 +2796,6 @@
                 }];
             }
 
-            const matchedSrvId = findBestServiceForDiagnosis(icd, d.diagnosisText || d.diseaseNameVi, rawTeeth);
             let isSelected = true;
             if (PRESELECTED_DIAG_ID && Number(PRESELECTED_DIAG_ID) > 0) {
                 isSelected = (d.diagnosisId == PRESELECTED_DIAG_ID);
@@ -2856,10 +2917,13 @@
 
         const buildServiceRowHtml = (d, treePrefix = '', isComboChild = false) => {
             const hasLocked = hasServiceLockedSteps(d);
-            const isFullJaw = d.teeth.some(t => t.num === 'Toàn hàm' || t.isFullJaw);
-            const teethText = isFullJaw
-                ? '<span class="chip-tooth bg-info-subtle text-info fw-semibold">Toàn hàm</span>'
-                : d.teeth.map(t => `<span class="chip-tooth">${escapeHtml(t.disp)}</span>`).join(' ');
+            const hasTeeth = Array.isArray(d.teeth) && d.teeth.length > 0;
+            const isFullJaw = hasTeeth && d.teeth.some(t => t.num === 'Toàn hàm' || t.isFullJaw);
+            const teethText = !hasTeeth
+                ? '<span class="chip-tooth bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-semibold"><i class="bi bi-exclamation-circle me-1"></i>Chưa chọn răng</span>'
+                : (isFullJaw
+                    ? '<span class="chip-tooth bg-info-subtle text-info fw-semibold">Toàn hàm</span>'
+                    : d.teeth.map(t => `<span class="chip-tooth">${escapeHtml(t.disp)}</span>`).join(' '));
             const srv = SERVICES_DICT[d.serviceId] || { id: d.serviceId, name: d.serviceName || 'Dịch vụ điều trị', price: 0, unit: 'Lần' };
             const unitP = Number(srv.price || 0);
             const hasSteps = (d.stages || []).some(st => st.steps && st.steps.length > 0);
@@ -2910,9 +2974,9 @@
                     </td>
                     <td>
                         <div class="d-flex flex-wrap align-items-center gap-1 mb-1">${teethText}</div>
-                        <button type="button" class="btn btn-sm btn-link text-secondary p-0 text-decoration-none" style="font-size: 12px;"
+                        <button type="button" class="btn btn-sm btn-link ${hasTeeth ? 'text-secondary' : 'text-primary fw-semibold'} p-0 text-decoration-none" style="font-size: 12px;"
                                 ${hasLocked ? 'disabled' : `onclick="promptEditServiceTeeth('${escapeJsAttr(d.id)}', this)" `}>
-                            <i class="bi bi-pencil me-1"></i>Đổi vị trí răng
+                            ${hasTeeth ? '<i class="bi bi-pencil me-1"></i>Đổi vị trí răng' : '<i class="bi bi-plus-circle me-1"></i>Chọn vị trí răng'}
                         </button>
                     </td>
                     <td>
@@ -3042,8 +3106,8 @@
         const d = PLAN_SERVICES.find(x => x.id === id);
         if (!d || hasServiceLockedSteps(d)) return;
 
-        const isPackage = isPackageService(d.serviceId);
-        const activeTeethNums = isPackage ? ['Toàn hàm'] : d.teeth.map(t => t.num);
+        const activeTeethNums = getServiceActiveTeethNums(d);
+        const defaultStepQty = getDefaultStepQtyForTeeth(d, activeTeethNums);
         const srv = SERVICES_DICT[d.serviceId];
         const srvP = srv ? Number(srv.price || 0) : 0;
 
@@ -3066,7 +3130,7 @@
                     isLocked: false,
                     name: sp.name,
                     activeTeeth: [...activeTeethNums],
-                    qty: isPackage ? d.qty : (activeTeethNums.length || 1),
+                    qty: defaultStepQty,
                     price: distributed[idx++] || 0,
                     notes: sp.notes || ''
                 }))
@@ -3143,6 +3207,18 @@
             return;
         }
         d.serviceId = String(srvId);
+        const hasSpecificTeeth = Array.isArray(d.teeth) && d.teeth.some(t => !t.isFullJaw);
+        if (!hasSpecificTeeth && !d.userSelectedFullJaw) {
+            const diag = d.sourceDiagId ? DIAGNOSES.find(x => String(x.id) === String(d.sourceDiagId)) : null;
+            const diagHasSpecific = diag && Array.isArray(diag.teeth) && diag.teeth.some(t => !t.isFullJaw);
+            if (diagHasSpecific) {
+                d.teeth = diag.teeth.map(t => ({ num: t.num, surf: t.surf || '', disp: `R-${t.num}`, isFullJaw: false }));
+            } else {
+                d.teeth = isDefaultFullJawService(srvId)
+                    ? [{ num: 'Toàn hàm', surf: '', disp: 'Toàn hàm', isFullJaw: true }]
+                    : [];
+            }
+        }
         initServiceStagesFromCatalog(d);
         recalculateStepPrices(d);
         recalculatePlanEndDate();
@@ -3187,7 +3263,8 @@
         const teethStr = diag.teeth.some(t => t.isFullJaw)
             ? 'Toàn hàm'
             : diag.teeth.map(t => t.num).join(', ');
-        const qty = isPackageService(diag.serviceId) ? 1 : (diag.teeth.length || 1);
+        const specificCount = diag.teeth.filter(t => !t.isFullJaw).length;
+        const qty = (isPackageService(diag.serviceId) || specificCount === 0) ? 1 : specificCount;
         addServiceFromPicker(String(diag.serviceId), teethStr, qty, false, diag.id);
     }
 
@@ -3214,16 +3291,19 @@
         const allServices = Object.values(SERVICES_DICT);
         let html = '';
         DIAGNOSES.forEach(d => {
-            const isFullJaw = d.teeth.some(t => t.num === 'Toàn hàm' || t.isFullJaw);
-            const teethTokens = d.teeth.map(t => {
-                if (t.num === 'Toàn hàm' || t.isFullJaw) {
-                    return `<span class="chip-tooth bg-info-subtle text-info border fw-bold">Toàn hàm</span>`;
-                }
-                const surf = t.surf ? ` <span class="chip-surface">${escapeHtml(t.surf)}</span>` : '';
-                return `<span class="chip-tooth">R-${escapeHtml(t.num)}${surf}</span>`;
-            }).join(' ');
+            const hasDiagTeeth = Array.isArray(d.teeth) && d.teeth.length > 0;
+            const isFullJaw = hasDiagTeeth && d.teeth.some(t => t.num === 'Toàn hàm' || t.isFullJaw);
+            const teethTokens = !hasDiagTeeth
+                ? '<span class="text-muted small">Chưa ghi nhận răng</span>'
+                : d.teeth.map(t => {
+                    if (t.num === 'Toàn hàm' || t.isFullJaw) {
+                        return `<span class="chip-tooth bg-info-subtle text-info border fw-bold">Toàn hàm</span>`;
+                    }
+                    const surf = t.surf ? ` <span class="chip-surface">${escapeHtml(t.surf)}</span>` : '';
+                    return `<span class="chip-tooth">R-${escapeHtml(t.num)}${surf}</span>`;
+                }).join(' ');
 
-            const countBadge = isFullJaw
+            const countBadge = (!hasDiagTeeth || isFullJaw)
                 ? ''
                 : `<span class="text-muted small ms-1">(${d.teeth.length} răng)</span>`;
 
@@ -3371,9 +3451,9 @@
         const buildServiceRoadmapBoxHtml = (d) => {
             const srv = SERVICES_DICT[d.serviceId];
             const srvLabel = srv ? srv.name : (d.serviceName || 'Dịch vụ điều trị');
-            const isPkg = isPackageService(d.serviceId);
-            const maxT = isPkg ? 32 : Math.max(1, d.teeth.length, d.qty || 1);
-            const teethStr = d.teeth.map(t => t.disp).join(', ');
+            const isPkg = allowsFlexibleStepQty(d.serviceId);
+            const maxT = isPkg ? 32 : Math.max(1, d.teeth.filter(t => !t.isFullJaw).length, d.qty || 1);
+            const teethStr = (d.teeth && d.teeth.length > 0) ? d.teeth.map(t => t.disp).join(', ') : 'Chưa chọn răng';
             const preset = PRESETS_DICT[d.presetKey];
 
             let stagesHtml = '';
@@ -3394,21 +3474,23 @@
                         </div>
                     `).join('');
 
-                    const toothButtons = d.teeth.map(t => {
-                        const isChecked = sp.activeTeeth && sp.activeTeeth.includes(t.num);
-                        return `
-                            <button type="button" class="df-tooth-toggle ${isChecked ? 'is-active' : ''}"
-                                    ${isLocked ? 'disabled' : `onclick="toggleStepTooth('${escapeJsAttr(d.id)}', ${sIdx}, ${spIdx}, '${escapeJsAttr(t.num)}')" `}
-                                    title="${isLocked ? 'Bước đã thực hiện' : (isChecked ? 'Bấm để bỏ chọn răng này' : 'Bấm để chọn răng này')}">
-                                ${isChecked ? '<i class="bi bi-check"></i>' : ''}<span>${escapeHtml(t.disp)}</span>
-                            </button>
-                        `;
-                    }).join(' ');
+                    const toothButtons = (d.teeth && d.teeth.length > 0)
+                        ? d.teeth.map(t => {
+                            const isChecked = sp.activeTeeth && sp.activeTeeth.includes(t.num);
+                            return `
+                                <button type="button" class="df-tooth-toggle ${isChecked ? 'is-active' : ''}"
+                                        ${isLocked ? 'disabled' : `onclick="toggleStepTooth('${escapeJsAttr(d.id)}', ${sIdx}, ${spIdx}, '${escapeJsAttr(t.num)}')" `}
+                                        title="${isLocked ? 'Bước đã thực hiện' : (isChecked ? 'Bấm để bỏ chọn răng này' : 'Bấm để chọn răng này')}">
+                                    ${isChecked ? '<i class="bi bi-check"></i>' : ''}<span>${escapeHtml(t.disp)}</span>
+                                </button>
+                            `;
+                        }).join(' ')
+                        : '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-medium">Chưa chọn răng</span>';
 
                     const addToothBtn = isLocked ? '' : `
                         <button type="button" class="btn btn-sm btn-link text-primary text-decoration-none p-0 ms-1" style="font-size: 11.5px;"
                                 onclick="promptAddStepTooth('${escapeJsAttr(d.id)}', ${sIdx}, ${spIdx}, this)" title="Thêm răng khác cho bước này">
-                            + Răng
+                            ${(d.teeth && d.teeth.length > 0) ? '+ Răng' : '+ Chọn răng'}
                         </button>
                     `;
 
@@ -3657,7 +3739,7 @@
         fdiSelectedSet = new Set((initialTeeth || []).filter(t => t && t !== 'Toàn hàm'));
         if (typeof targetInputIdOrCallback === 'string') {
             const inp = document.getElementById(targetInputIdOrCallback);
-            const existing = (inp?.value || '').match(/\b([1-4][1-8])\b/g) || [];
+            const existing = (inp?.value || '').match(/\b([1-4][1-8]|[5-8][1-5])\b/g) || [];
             existing.forEach(n => fdiSelectedSet.add(n));
             fdiActiveCallback = (arr) => {
                 if (inp) inp.value = arr.length === 0 ? '' : (arr[0] === 'Toàn hàm' ? 'Toàn hàm' : arr.join(', '));
@@ -3743,23 +3825,30 @@
                 return;
             }
             const isPkg = isPackageService(d.serviceId);
-            selectedArr.forEach(num => {
-                const isFullJaw = (num === 'Toàn hàm');
-                if (!d.teeth.some(t => t.num === num)) {
-                    d.teeth.push({
-                        num: num,
-                        surf: '',
-                        disp: isFullJaw ? 'Toàn hàm' : `R-${num}`,
-                        isFullJaw: isFullJaw
-                    });
-                }
-            });
+            if (selectedArr[0] === 'Toàn hàm') {
+                d.userSelectedFullJaw = true;
+                d.teeth = [{ num: 'Toàn hàm', surf: '', disp: 'Toàn hàm', isFullJaw: true }];
+            } else {
+                d.userSelectedFullJaw = false;
+                d.teeth = (d.teeth || []).filter(t => !t.isFullJaw);
+                selectedArr.forEach(num => {
+                    if (!d.teeth.some(t => t.num === num)) {
+                        d.teeth.push({
+                            num: num,
+                            surf: '',
+                            disp: `R-${num}`,
+                            isFullJaw: false
+                        });
+                    }
+                });
+            }
             if (!isPkg) {
                 const fdiCount = d.teeth.filter(t => !t.isFullJaw).length;
                 if (fdiCount > 0) d.qty = fdiCount;
             }
             sp.activeTeeth = [...selectedArr];
-            sp.qty = isPkg ? (d.qty || 1) : sp.activeTeeth.length;
+            sp.qty = getDefaultStepQtyForTeeth(d, sp.activeTeeth);
+            hideInlineBanner();
             renderAll();
         }, sp.activeTeeth || []);
     }
@@ -3780,7 +3869,7 @@
         } else {
             sp.activeTeeth.push(num);
         }
-        sp.qty = isPackageService(d.serviceId) ? d.qty : sp.activeTeeth.length;
+        sp.qty = getDefaultStepQtyForTeeth(d, sp.activeTeeth);
         renderRoadmaps();
         renderFooter();
     }
@@ -3810,8 +3899,8 @@
     function changeStepQty(id, sIdx, spIdx, val) {
         const d = PLAN_SERVICES.find(x => x.id === id);
         if (!d || !d.stages[sIdx] || !d.stages[sIdx].steps[spIdx] || d.stages[sIdx].steps[spIdx].isLocked) return;
-        const isPackage = isPackageService(d.serviceId);
-        const maxT = isPackage ? 32 : Math.max(1, d.teeth.length, d.qty || 1);
+        const isPackage = allowsFlexibleStepQty(d.serviceId);
+        const maxT = isPackage ? 32 : Math.max(1, d.teeth.filter(t => !t.isFullJaw).length, d.qty || 1);
         const uLabel = getServiceUnitLabel(d.serviceId);
 
         if (String(val).includes('.') || String(val).includes(',')) {
@@ -3848,15 +3937,14 @@
         const d = PLAN_SERVICES.find(x => x.id === id);
         if (!d || !d.stages[sIdx]) return;
         const preset = PRESETS_DICT[d.presetKey];
-        const isPackage = isPackageService(d.serviceId);
-        const activeTeeth = isPackage ? ['Toàn hàm'] : d.teeth.map(t => t.num);
+        const activeTeeth = getServiceActiveTeethNums(d);
         d.stages[sIdx].steps.push({
             planItemId: null,
             status: 'PLANNED',
             isLocked: false,
             name: (preset?.stepsPool && preset.stepsPool[0]) || 'Thủ thuật bổ sung',
             activeTeeth: [...activeTeeth],
-            qty: isPackage ? d.qty : (activeTeeth.length || 1),
+            qty: getDefaultStepQtyForTeeth(d, activeTeeth),
             price: 0,
             notes: ''
         });
@@ -3894,8 +3982,7 @@
     function addNewStage(id, afterIdx) {
         const d = PLAN_SERVICES.find(x => x.id === id);
         if (!d) return;
-        const isPackage = isPackageService(d.serviceId);
-        const activeTeeth = isPackage ? ['Toàn hàm'] : d.teeth.map(t => t.num);
+        const activeTeeth = getServiceActiveTeethNums(d);
         const insertIdx = (typeof afterIdx === 'number' && afterIdx >= 0 && afterIdx < d.stages.length)
             ? afterIdx + 1
             : d.stages.length;
@@ -3917,7 +4004,7 @@
                     isLocked: false,
                     name: 'Thủ thuật mới',
                     activeTeeth: [...activeTeeth],
-                    qty: isPackage ? d.qty : (activeTeeth.length || 1),
+                    qty: getDefaultStepQtyForTeeth(d, activeTeeth),
                     price: 0,
                     notes: ''
                 }
@@ -4174,7 +4261,7 @@
             existing.isBookedLocked = true;
             return;
         }
-        const defaultScope = isPackageService(bookedId) ? 'Toàn hàm' : '';
+        const defaultScope = isDefaultFullJawService(bookedId) ? 'Toàn hàm' : '';
         addServiceFromPicker(bookedId, defaultScope, 1, true);
         const added = PLAN_SERVICES.find(x => String(x.serviceId) === bookedId);
         if (added) added.isBookedLocked = true;
@@ -4287,7 +4374,7 @@
 
                             if (!groupMap.has(groupKey)) {
                                 let descName = srvObj ? srvObj.name : ((firstItem && firstItem.serviceName) || plan.planName || 'Dịch vụ điều trị');
-                                const teethRaw = firstItem && firstItem.toothNumbers ? firstItem.toothNumbers : 'Toàn hàm';
+                                const teethRaw = firstItem && firstItem.toothNumbers ? firstItem.toothNumbers : '';
                                 groupMap.set(groupKey, {
                                     id: 'srv-plan-' + (groupMap.size + 1),
                                     order: groupMap.size + 1,
@@ -4309,7 +4396,9 @@
 
                             const srvGroup = groupMap.get(groupKey);
                             const steps = (st.items && st.items.length > 0) ? st.items.map(it => {
-                                const teethList = it.toothNumbers ? it.toothNumbers.split(',').map(s => s.trim()).filter(Boolean) : ['Toàn hàm'];
+                                const teethList = it.toothNumbers
+                                    ? it.toothNumbers.split(',').map(s => s.trim()).filter(Boolean)
+                                    : (isDefaultFullJawService(rawSrvId) ? ['Toàn hàm'] : []);
                                 const itemStatus = (it.status || 'PLANNED').toUpperCase();
                                 return {
                                     planItemId: it.planItemId || null,
@@ -4326,7 +4415,7 @@
                                 status: 'PLANNED',
                                 isLocked: false,
                                 name: cleanStageName || 'Bước điều trị',
-                                activeTeeth: ['Toàn hàm'],
+                                activeTeeth: isDefaultFullJawService(rawSrvId) ? ['Toàn hàm'] : [],
                                 qty: 1,
                                 price: Number(st.stageTotalCost || 0),
                                 notes: ''
@@ -4356,17 +4445,24 @@
                         groupMap.forEach(srvGroup => {
                             const collectedTeeth = [];
                             const seenTeeth = new Set();
+                            let hasExplicitFullJaw = false;
                             (srvGroup.stages || []).forEach(st => {
                                 (st.steps || []).forEach(sp => {
                                     (sp.activeTeeth || []).forEach(t => {
                                         const cleanT = String(t || '').trim();
-                                        if (cleanT && cleanT.toLowerCase() !== 'toàn hàm' && !seenTeeth.has(cleanT)) {
+                                        if (!cleanT) return;
+                                        if (normalizeText(cleanT) === 'toan ham') {
+                                            hasExplicitFullJaw = true;
+                                        } else if (!seenTeeth.has(cleanT)) {
                                             seenTeeth.add(cleanT);
                                             collectedTeeth.push(cleanT);
                                         }
                                     });
                                 });
                             });
+                            const isAutoBookedDraftPlan = (plan.planName || '').startsWith('Kế hoạch ca khám hôm nay —')
+                                && !isDefaultFullJawService(srvGroup.serviceId)
+                                && !hasServiceLockedSteps(srvGroup);
                             if (collectedTeeth.length > 0) {
                                 srvGroup.teeth = parseTeethInput(collectedTeeth.join(', '), srvGroup.serviceId);
                                 if (!isPackageService(srvGroup.serviceId) && !srvGroup.teeth.some(t => t.isFullJaw)) {
@@ -4374,8 +4470,18 @@
                                     const maxStepQty = stepQtys.length > 0 ? Math.max(...stepQtys) : 1;
                                     srvGroup.qty = Math.max(srvGroup.teeth.length, maxStepQty);
                                 }
-                            } else {
+                            } else if (hasExplicitFullJaw && !isAutoBookedDraftPlan) {
+                                srvGroup.userSelectedFullJaw = true;
                                 srvGroup.teeth = parseTeethInput('Toàn hàm', srvGroup.serviceId);
+                            } else {
+                                srvGroup.teeth = parseTeethInput('', srvGroup.serviceId);
+                                if (isAutoBookedDraftPlan && srvGroup.teeth.length === 0) {
+                                    (srvGroup.stages || []).forEach(st => {
+                                        (st.steps || []).forEach(sp => {
+                                            if (!sp.isLocked) sp.activeTeeth = [];
+                                        });
+                                    });
+                                }
                             }
                         });
 
@@ -4968,6 +5074,24 @@
         }
         clearFieldError('planNameError');
         hideInlineBanner();
+
+        for (const d of PLAN_SERVICES) {
+            const srv = SERVICES_DICT[d.serviceId];
+            const srvLabel = srv ? srv.name : (d.serviceName || 'Dịch vụ điều trị');
+            if (!Array.isArray(d.teeth) || d.teeth.length === 0) {
+                showInlineBanner(`Vui lòng chọn vị trí răng (hoặc Toàn hàm) cho dịch vụ "${srvLabel}" (DV #${d.order}) trước khi lưu kế hoạch.`, 'error');
+                document.getElementById('tpSelectedServicesBox')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+            const defaultTeeth = getServiceActiveTeethNums(d);
+            (d.stages || []).forEach(st => {
+                (st.steps || []).forEach(sp => {
+                    if (!Array.isArray(sp.activeTeeth) || sp.activeTeeth.length === 0) {
+                        sp.activeTeeth = [...defaultTeeth];
+                    }
+                });
+            });
+        }
 
         const diagParts = DIAGNOSES.filter(d => d.selected).map(d => {
             const teethText = d.teeth.map(t => t.disp).join(', ');

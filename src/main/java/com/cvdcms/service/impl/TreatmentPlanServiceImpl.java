@@ -290,16 +290,52 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
     }
 
     /**
-     * [Hàm hỗ trợ]: Xác định phạm vi răng mặc định ("Toàn hàm" hoặc null) cho dịch vụ đặt hẹn dựa trên cờ requiresTooth và đơn vị tính của dịch vụ.
+     * [Hàm hỗ trợ]: Xác định phạm vi răng mặc định ("Toàn hàm" hoặc null) cho dịch vụ đặt hẹn dựa trên cờ requiresTooth, đơn vị tính và tên dịch vụ.
      */
     private String resolveDefaultBookedToothScope(com.cvdcms.entity.Service svc) {
-        if (svc == null) return null;
-        if (Boolean.FALSE.equals(svc.getRequiresTooth())) return "Toàn hàm";
-        String u = svc.getUnit() != null ? svc.getUnit().toLowerCase(Locale.ROOT) : "";
-        if (u.contains("lần") || u.contains("gói") || u.contains("hàm") || u.contains("liệu trình") || u.contains("ca")) {
+        if (svc == null || Boolean.TRUE.equals(svc.getRequiresTooth())) {
+            return null;
+        }
+        String u = normalizeClinicalScopeText(svc.getUnit());
+        String n = normalizeClinicalScopeText(svc.getServiceName());
+
+        if (u.contains("rang") || u.contains("cai") || u.contains("tru")
+                || u.contains("ong tuy") || u.contains("xoang") || u.contains("mat")
+                || u.contains("chot") || u.contains("mao")) {
+            return null;
+        }
+        if (n.contains("tram") || n.contains("han rang") || n.contains("xoang")
+                || n.contains("nho") || n.contains("rang khon") || n.contains("rang so")
+                || n.contains("rang sua") || n.contains("rang ngam") || n.contains("rang thua")
+                || n.contains("tuy") || n.contains("noi nha") || n.contains("cat chop")
+                || n.contains("implant") || n.contains("cay ghep") || n.contains("rang su")
+                || n.contains("mao su") || n.contains("veneer") || n.contains("inlay")
+                || n.contains("onlay") || n.contains("chot") || n.contains("dinh da")
+                || n.contains("than rang")) {
+            return null;
+        }
+        if (Boolean.TRUE.equals(svc.getIsParaclinical())
+                || u.contains("ham") || u.contains("goi") || u.contains("lieu trinh")
+                || n.contains("toan ham") || n.contains("2 ham") || n.contains("hai ham")
+                || n.contains("cao voi") || n.contains("lay cao") || n.contains("danh bong")
+                || n.contains("tay trang") || n.contains("kham") || n.contains("tu van")
+                || n.contains("chinh nha") || n.contains("nieng") || n.contains("thao lap")
+                || n.contains("mang")) {
             return "Toàn hàm";
         }
         return null;
+    }
+
+    private String normalizeClinicalScopeText(String input) {
+        if (input == null) {
+            return "";
+        }
+        return java.text.Normalizer.normalize(input, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
+                .replace('đ', 'd')
+                .replace('Đ', 'd')
+                .toLowerCase(Locale.ROOT)
+                .trim();
     }
 
     /**
