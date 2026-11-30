@@ -1485,7 +1485,13 @@
                     <select id="bkService" name="serviceId" class="cv-form-select">
                         <option value="" data-url="/services" data-name="Khám & tư vấn tổng quát">Khám &amp; tư vấn tổng
                             quát (Chưa chọn dịch vụ cụ thể)</option>
-                        <th:block th:if="${portalServices != null and !#lists.isEmpty(portalServices)}">
+                        <th:block th:if="${bookingServices != null and !#lists.isEmpty(bookingServices)}">
+                            <option th:each="svc : ${bookingServices}" th:value="${svc.serviceId}"
+                                th:text="${svc.serviceName}"
+                                th:attr="data-url=@{/services/{id}(id=${svc.serviceId})}, data-name=${svc.serviceName}">
+                                Tên dịch vụ</option>
+                        </th:block>
+                        <th:block th:if="${(bookingServices == null or #lists.isEmpty(bookingServices)) and portalServices != null and !#lists.isEmpty(portalServices)}">
                             <option th:each="svc : ${portalServices}" th:value="${svc.serviceId}"
                                 th:text="${svc.serviceName}"
                                 th:attr="data-url=@{/services/{id}(id=${svc.serviceId})}, data-name=${svc.serviceName}">

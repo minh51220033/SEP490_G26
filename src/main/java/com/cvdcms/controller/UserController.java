@@ -136,15 +136,22 @@ public class UserController {
                 }
             }
 
-            List<Service> allPortalServices = customerPortalService.getFeaturedServices(30);
+            List<Service> allPortalServices = customerPortalService.getFeaturedServices(Integer.MAX_VALUE);
             List<Service> topFeatured = allPortalServices.size() <= 5
                     ? allPortalServices
                     : allPortalServices.subList(0, 5);
+            List<Service> bookingServices = allPortalServices.stream()
+                    .filter(s -> Boolean.TRUE.equals(s.getIsBookableOnline()))
+                    .sorted(java.util.Comparator.comparing(
+                            s -> s.getServiceName() == null ? "" : s.getServiceName(),
+                            String.CASE_INSENSITIVE_ORDER))
+                    .toList();
 
             model.addAttribute("currentPortalBranch", currentBranch);
             model.addAttribute("effectiveContactPhone", effectivePhone);
             model.addAttribute("categories", serviceCatalogService != null ? serviceCatalogService.getActiveCategories() : List.of());
             model.addAttribute("portalServices", allPortalServices);
+            model.addAttribute("bookingServices", bookingServices);
             model.addAttribute("featuredServices", topFeatured);
             model.addAttribute("servicePromotions", customerPortalService.getActiveServicePromotionsMap(targetBranchId));
             model.addAttribute("featuredDoctors", customerPortalService.getFeaturedDoctors(4, targetBranchId));
@@ -156,6 +163,7 @@ public class UserController {
             model.addAttribute("effectiveContactPhone", "0987654321");
             model.addAttribute("categories", List.of());
             model.addAttribute("portalServices", List.of());
+            model.addAttribute("bookingServices", List.of());
             model.addAttribute("featuredServices", List.of());
             model.addAttribute("servicePromotions", java.util.Map.of());
             model.addAttribute("featuredDoctors", List.of());
