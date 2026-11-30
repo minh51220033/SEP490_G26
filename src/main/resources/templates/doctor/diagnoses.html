@@ -1152,13 +1152,27 @@
                                 nếu có phát sinh chi phí.</span>
                         </div>
                     </div>
-                    <div class="mb-1">
+                    <div class="mb-3">
                         <label for="paymentHandoverNotes" class="form-label small fw-bold text-dark mb-1">
                             Ghi chú bàn giao bác sĩ (tùy chọn)
                         </label>
                         <textarea id="paymentHandoverNotes" class="form-control rounded-3" rows="3"
                             placeholder="Nhập ghi chú lưu ý cho kế toán / lễ tân hoặc kết luận bàn giao sau khám..."
                             style="font-size: 13.5px;"></textarea>
+                    </div>
+                    <div class="p-3 rounded-3 border bg-light d-flex align-items-center justify-content-between gap-2">
+                        <div>
+                            <label class="form-check-label fw-bold text-dark small d-block mb-0" for="requirePostExamCareToggle">
+                                <i class="bi bi-headset text-primary me-1"></i>Cần chăm sóc sau khám
+                            </label>
+                            <div class="text-muted" style="font-size: 12px;">
+                                Mặc định tắt — chỉ bật khi bác sĩ cần CSKH gọi hỏi thăm bệnh nhân sau khám.
+                            </div>
+                        </div>
+                        <div class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" role="switch" id="requirePostExamCareToggle"
+                                style="width: 2.5em; height: 1.3em; cursor: pointer;">
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer border-top bg-light px-4 py-3 d-flex justify-content-end gap-2">
@@ -2289,10 +2303,14 @@
             }
 
             try {
+                const requirePostExamCare = Boolean(document.getElementById('requirePostExamCareToggle')?.checked);
                 const res = await fetch(`/api/doctor/visits/${targetVisitId}/complete-clinical`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ doctorNotes: doctorNotes })
+                    body: JSON.stringify({
+                        doctorNotes: doctorNotes,
+                        requirePostExamCare: requirePostExamCare
+                    })
                 });
 
                 const result = await res.json();

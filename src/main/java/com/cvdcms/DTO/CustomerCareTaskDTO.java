@@ -120,6 +120,16 @@ public class CustomerCareTaskDTO {
     private String leaveShiftName;
     private String appointmentExpectedTime;
     private String appointmentStatus;
+    private Long appointmentBranchId;
+    private String appointmentBranchName;
+
+    // Cờ điều khiển nghiệp vụ phía máy chủ (chuyển BS & thao tác lịch khám)
+    private boolean canEscalateToDoctor;
+    private boolean canManageAppointment;
+    private boolean canRescheduleAppointment;
+    private boolean canRebookMissedAppointment;
+    private boolean canCancelAppointment;
+    private String appointmentActionNote;
 
     // FT02 — Nhắc thanh toán từng đợt (8 chỉ số)
     private Long treatmentPlanId;

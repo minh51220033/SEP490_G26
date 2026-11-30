@@ -310,7 +310,8 @@ public class PrescriptionServiceImpl implements PrescriptionService {
 
         log.info("Đã tạo đơn thuốc {} (ID={}) và xuất kho FEFO mã phiếu {} tại chi nhánh {}",
                 saved.getPrescriptionCode(), saved.getPrescriptionId(), issue.getIssueCode(), targetBranch.getBranchName());
-        if (careEventPublisher != null && saved.getPrescriptionId() != null) {
+        if (careEventPublisher != null && saved.getPrescriptionId() != null
+                && Boolean.TRUE.equals(request.getRequirePostPrescriptionCare())) {
             careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.PrescriptionCreatedCareEvent(saved.getPrescriptionId()));
         }
         return mapToPrescriptionResponseDTO(saved);
@@ -422,6 +423,10 @@ public class PrescriptionServiceImpl implements PrescriptionService {
 
         Prescription saved = prescriptionRepository.saveAndFlush(prescription);
         log.info("Đã cập nhật đơn thuốc {} (ID={}) và đồng bộ chênh lệch kho.", saved.getPrescriptionCode(), saved.getPrescriptionId());
+        if (careEventPublisher != null && saved.getPrescriptionId() != null
+                && Boolean.TRUE.equals(request.getRequirePostPrescriptionCare())) {
+            careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.PrescriptionCreatedCareEvent(saved.getPrescriptionId()));
+        }
         return mapToPrescriptionResponseDTO(saved);
     }
 
