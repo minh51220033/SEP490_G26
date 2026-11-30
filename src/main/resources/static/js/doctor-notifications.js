@@ -28,8 +28,8 @@
     function resolveNotifConfig() {
         const badge = document.querySelector('[data-doctor-notif-badge]');
         return {
-            endpoint: (badge && badge.dataset && badge.dataset.notifEndpoint) || '/api/doctor/notifications',
-            fallbackPage: (badge && badge.dataset && badge.dataset.notifPage) || '/doctor/notifications'
+            endpoint: (badge && badge.dataset && badge.dataset.notifEndpoint) || '/api/notifications',
+            fallbackPage: (badge && badge.dataset && badge.dataset.notifPage) || '/notifications'
         };
     }
 

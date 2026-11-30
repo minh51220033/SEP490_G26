@@ -455,6 +455,10 @@ public class LeaveRequestService {
                             + " với Bác sĩ " + doctorName + " chưa bị hủy nhưng đang chờ điều phối lại do bác sĩ có lịch nghỉ phép đột xuất. "
                             + "Lễ tân sẽ liên hệ hỗ trợ đổi bác sĩ phù hợp hoặc đề xuất khung giờ khám mới cho quý khách.");
                     patientNotif.setNotificationType(NotificationType.APPOINTMENT);
+                    patientNotif.setActionUrl("/portal/appointments");
+                    if (leave.getBranch() != null) {
+                        patientNotif.setBranchId(leave.getBranch().getBranchId());
+                    }
                     extraNotifications.add(patientNotif);
                 }
             }
@@ -491,6 +495,10 @@ public class LeaveRequestService {
             notif.setMessage("Yêu cầu nghỉ phép từ ngày " + leave.getStartDate() + " đến " + leave.getEndDate()
                     + " của bạn đã được phê duyệt bởi " + reviewer.getUsername() + ".");
             notif.setNotificationType(NotificationType.LEAVE_APPROVAL);
+            notif.setActionUrl("/doctor/leave-requests");
+            if (leave.getBranch() != null) {
+                notif.setBranchId(leave.getBranch().getBranchId());
+            }
             notificationRepository.save(notif);
         }
 
@@ -547,6 +555,10 @@ public class LeaveRequestService {
             notif.setMessage("Yêu cầu nghỉ phép từ ngày " + leave.getStartDate() + " đến " + leave.getEndDate()
                     + " của bạn đã bị từ chối. Lý do: " + reviewNote.trim());
             notif.setNotificationType(NotificationType.LEAVE_APPROVAL);
+            notif.setActionUrl("/doctor/leave-requests");
+            if (leave.getBranch() != null) {
+                notif.setBranchId(leave.getBranch().getBranchId());
+            }
             notificationRepository.save(notif);
         }
     }
