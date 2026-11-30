@@ -300,6 +300,9 @@ public class ResourceAvailabilityService {
                 matched.add(dsa);
             }
         }
+        matched.sort(Comparator
+                .comparing((DoctorShiftAssignment d) -> d.getAssignmentRole() != com.cvdcms.entity.enums.DoctorShiftAssignmentRole.PRIMARY)
+                .thenComparing(d -> d.getChair() == null));
         return matched;
     }
 

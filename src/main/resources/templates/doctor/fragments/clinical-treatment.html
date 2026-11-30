@@ -180,7 +180,7 @@
                                         </div>
                                     </div>
 
-                                    <!-- VỊ TRÍ RĂNG ÁP DỤNG (THEO DENTALFLOW BƯỚC 3: CHỌN RĂNG) -->
+                                    <!-- VỊ TRÍ RĂNG ÁP DỤNG (BƯỚC 3: CHỌN RĂNG) -->
                                     <div class="mb-3">
                                         <div class="d-flex justify-content-between align-items-center mb-1">
                                             <label class="form-label fw-bold small text-secondary mb-0">
@@ -201,7 +201,7 @@
                                         <input type="text" class="form-control mb-2" id="toothNumbersInput"
                                             placeholder="Ví dụ: 18, 28 hoặc bấm vào sơ đồ bên dưới">
 
-                                        <!-- SƠ ĐỒ RĂNG FDI THÔNG MINH (DentalFlow image120.png) -->
+                                        <!-- SƠ ĐỒ RĂNG FDI THÔNG MINH (CV-DCMS) -->
                                         <div class="p-2 border rounded-3 bg-light">
                                             <div class="text-center small text-muted mb-1" style="font-size: 11px;">Bấm
                                                 chọn răng (Cung 1 - 2 - 3 - 4):</div>
@@ -314,7 +314,7 @@
                     </div>
                 </div>
 
-                <!-- BẢNG DANH SÁCH CHẨN ĐOÁN THEO GIAO DIỆN DENTALFLOW (DARK HEADER TABLE) -->
+                <!-- BẢNG DANH SÁCH CHẨN ĐOÁN THEO GIAO DIỆN CV-DCMS (DARK HEADER TABLE) -->
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <h6 class="fw-bold mb-0 text-dark">
                         <i class="bi bi-list-check me-1 text-primary"></i> DANH SÁCH CHẨN ĐOÁN ĐÃ GHI NHẬN (ICD-10)
@@ -339,7 +339,7 @@
                         </thead>
                         <tbody id="diagnosesTableBody">
 
-                            <!-- KHI CHƯA CÓ DỮ LIỆU (EMPTY STATE THEO DENTALFLOW) -->
+                            <!-- KHI CHƯA CÓ DỮ LIỆU (EMPTY STATE CV-DCMS) -->
                             <tr th:if="${diagnoses == null or #lists.isEmpty(diagnoses)}" id="emptyRow">
                                 <td colspan="6">
                                     <div class="df-no-data">
@@ -406,7 +406,7 @@
 
                 <!-- ===================================================================== -->
                 <!-- FT16: DỊCH VỤ THỰC HIỆN THỰC TẾ (SCR-16.1 & SCR-16.2)                 -->
-                <!-- Chuẩn giao diện DentalFlow & DentalSoft (image7.png, image121.png)    -->
+                <!-- Chuẩn giao diện CV-DCMS    -->
                 <!-- ===================================================================== -->
                 <div class="df-treatment-card mt-4" id="performedServicesSection">
                     <div class="df-treatment-header">
@@ -574,7 +574,7 @@
 
                 <!-- ===================================================================== -->
                 <!-- FT18: KÊ ĐƠN THUỐC & DẶN DÒ BỆNH NHÂN (SCR-18.3, SCR-18.4, SCR-18.5)    -->
-                <!-- Chuẩn giao diện DentalSoft (image10.png)                              -->
+                <!-- Chuẩn giao diện CV-DCMS                              -->
                 <!-- ===================================================================== -->
                 <div class="df-presc-card" id="prescriptionsSection">
                     <div class="df-presc-header">
@@ -803,7 +803,7 @@
 
         <!-- ===================================================================== -->
         <!-- MODAL THÊM DỊCH VỤ THỰC HIỆN THỰC TẾ (SCR-16.1)                       -->
-        <!-- Theo chuẩn giao diện DentalFlow (image121.png)                        -->
+        <!-- Theo chuẩn giao diện CV-DCMS                        -->
         <!-- ===================================================================== -->
         <div class="modal fade" id="addTreatmentModal" tabindex="-1" aria-labelledby="addTreatmentModalLabel"
             aria-hidden="true">
@@ -913,7 +913,7 @@
                                 <input type="text" class="form-control mb-2" id="treatToothInput"
                                     placeholder="Ví dụ: 16 hoặc bấm chọn các răng bên dưới">
 
-                                <!-- SƠ ĐỒ RĂNG FDI MODAL (DentalFlow image118.png) -->
+                                <!-- SƠ ĐỒ RĂNG FDI MODAL (CV-DCMS) -->
                                 <div class="p-2 border rounded-3 bg-light">
                                     <div class="d-flex justify-content-center gap-2 mb-1">
                                         <div class="fdi-quadrant">
@@ -1097,7 +1097,7 @@
 
         <!-- ===================================================================== -->
         <!-- MODAL KÊ ĐƠN THUỐC (SCR-18.3 & SCR-18.4)                               -->
-        <!-- Theo chuẩn giao diện DentalSoft (image10.png)                         -->
+        <!-- Theo chuẩn giao diện CV-DCMS                         -->
         <!-- ===================================================================== -->
         <div class="modal fade" id="addPrescriptionModal" tabindex="-1" aria-labelledby="addPrescriptionModalLabel"
             aria-hidden="true">

@@ -47,6 +47,9 @@ public class GlobalModelAttributesAdvice {
     @Autowired(required = false)
     private com.cvdcms.security.UrlIdCodec urlIdCodec;
 
+    @Autowired(required = false)
+    private com.cvdcms.repository.StaffProfileRepository staffProfileRepository;
+
     public GlobalModelAttributesAdvice(UserRepository userRepository) {
         this(userRepository, null, null, null);
     }
@@ -221,8 +224,20 @@ public class GlobalModelAttributesAdvice {
         if (displayName != null && !displayName.toString().isBlank()) {
             return displayName.toString();
         }
+        if (session.getAttribute("loggedInUser") instanceof User user && user.getUserId() != null
+                && staffProfileRepository != null) {
+            String staffFullName = staffProfileRepository.findByUser_UserId(user.getUserId())
+                    .map(com.cvdcms.entity.StaffProfile::getFullName)
+                    .filter(name -> name != null && !name.isBlank())
+                    .orElse(null);
+            if (staffFullName != null) {
+                session.setAttribute("displayName", staffFullName);
+                return staffFullName;
+            }
+        }
         PatientProfile pp = populateDefaultPatientProfile(session);
         if (pp != null && pp.getFullName() != null && !pp.getFullName().isBlank()) {
+            session.setAttribute("displayName", pp.getFullName());
             return pp.getFullName();
         }
         if (session.getAttribute("loggedInUser") instanceof User user) {

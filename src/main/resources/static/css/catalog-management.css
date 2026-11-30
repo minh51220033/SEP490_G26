@@ -293,17 +293,150 @@ section.panel.catalog-filter-panel {
     padding: 6px 12px !important;
 }
 
-.service-catalog-page .dv-amis-table thead th,
-.service-category-page .dv-amis-table thead th,
-.medication-catalog-page .dv-amis-table thead th,
-.icd10-catalog-page .dv-amis-table thead th {
+/* Đồng bộ bảng & tiêu đề dính (Sticky Header) khi cuộn dọc giống phân hệ Tài chính */
+.service-catalog-page .dv-grid-card .dv-table-scroll-container,
+.service-category-page .dv-grid-card .dv-table-scroll-container,
+.medication-catalog-page .dv-grid-card .dv-table-scroll-container,
+.icd10-catalog-page .dv-grid-card .dv-table-scroll-container {
+    overflow: visible !important;
+    max-height: none !important;
+    min-height: 0 !important;
+}
+
+.service-catalog-page .dv-grid-card .enhanced-table-container,
+.service-category-page .dv-grid-card .enhanced-table-container,
+.medication-catalog-page .dv-grid-card .enhanced-table-container,
+.icd10-catalog-page .dv-grid-card .enhanced-table-container {
+    margin-bottom: 0 !important;
+}
+
+.service-catalog-page .dv-grid-card .enhanced-table-wrapper,
+.service-category-page .dv-grid-card .enhanced-table-wrapper,
+.medication-catalog-page .dv-grid-card .enhanced-table-wrapper,
+.icd10-catalog-page .dv-grid-card .enhanced-table-wrapper {
+    max-height: clamp(340px, calc(100vh - 300px), 680px) !important;
+    overflow-y: auto !important;
+    overflow-x: auto !important;
+    border: none !important;
+    border-radius: 0 !important;
+    -webkit-overflow-scrolling: touch !important;
+}
+
+.service-catalog-page table.dv-data-table,
+.service-category-page table.dv-data-table,
+.medication-catalog-page table.dv-data-table,
+.icd10-catalog-page table.dv-data-table {
+    table-layout: auto !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+}
+
+.service-catalog-page .dv-data-table thead th,
+.service-category-page .dv-data-table thead th,
+.medication-catalog-page .dv-data-table thead th,
+.icd10-catalog-page .dv-data-table thead th {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 15 !important;
     background: #f8fafc !important;
     color: #475569 !important;
     font-size: 12px !important;
     font-weight: 800 !important;
     text-transform: uppercase !important;
     letter-spacing: 0.4px !important;
+    padding: 11px 14px !important;
     border-bottom: 1.5px solid #e2e8f0 !important;
+    box-shadow: inset 0 -1.5px 0 #e2e8f0 !important;
+    border-right: none !important;
+    white-space: nowrap !important;
+    text-align: left !important;
+    vertical-align: middle !important;
+    line-height: 1.3 !important;
+    overflow: visible !important;
+}
+
+.service-catalog-page .dv-data-table thead th.enhanced-col-pinned,
+.service-category-page .dv-data-table thead th.enhanced-col-pinned,
+.medication-catalog-page .dv-data-table thead th.enhanced-col-pinned,
+.icd10-catalog-page .dv-data-table thead th.enhanced-col-pinned {
+    z-index: 25 !important;
+}
+
+.service-catalog-page .dv-data-table thead th.text-end,
+.service-category-page .dv-data-table thead th.text-end,
+.medication-catalog-page .dv-data-table thead th.text-end,
+.icd10-catalog-page .dv-data-table thead th.text-end {
+    text-align: right !important;
+}
+
+.service-catalog-page .dv-data-table thead th.text-center,
+.service-category-page .dv-data-table thead th.text-center,
+.medication-catalog-page .dv-data-table thead th.text-center,
+.icd10-catalog-page .dv-data-table thead th.text-center,
+.service-catalog-page .dv-data-table thead th[data-column-action="true"],
+.service-category-page .dv-data-table thead th[data-column-action="true"],
+.medication-catalog-page .dv-data-table thead th[data-column-action="true"],
+.icd10-catalog-page .dv-data-table thead th[data-column-action="true"] {
+    text-align: center !important;
+}
+
+.service-catalog-page .dv-data-table thead th .dv-th-inner,
+.service-category-page .dv-data-table thead th .dv-th-inner,
+.medication-catalog-page .dv-data-table thead th .dv-th-inner,
+.icd10-catalog-page .dv-data-table thead th .dv-th-inner {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+}
+
+.service-catalog-page .dv-data-table thead th .enhanced-pin-btn,
+.service-category-page .dv-data-table thead th .enhanced-pin-btn,
+.medication-catalog-page .dv-data-table thead th .enhanced-pin-btn,
+.icd10-catalog-page .dv-data-table thead th .enhanced-pin-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    vertical-align: middle !important;
+    margin-left: 4px !important;
+    padding: 1px 3px !important;
+    line-height: 1 !important;
+}
+
+.service-catalog-page .dv-data-table tbody td,
+.service-category-page .dv-data-table tbody td,
+.medication-catalog-page .dv-data-table tbody td,
+.icd10-catalog-page .dv-data-table tbody td {
+    padding: 11px 14px !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+    border-right: none !important;
+    font-size: 13px !important;
+    vertical-align: middle !important;
+    color: #1e293b !important;
+}
+
+.service-catalog-page .dv-data-table tbody td.text-end,
+.service-category-page .dv-data-table tbody td.text-end,
+.medication-catalog-page .dv-data-table tbody td.text-end,
+.icd10-catalog-page .dv-data-table tbody td.text-end {
+    text-align: right !important;
+    font-variant-numeric: tabular-nums !important;
+    white-space: nowrap !important;
+}
+
+.service-catalog-page .dv-data-table tbody td[data-column-action="true"],
+.service-category-page .dv-data-table tbody td[data-column-action="true"],
+.medication-catalog-page .dv-data-table tbody td[data-column-action="true"],
+.icd10-catalog-page .dv-data-table tbody td[data-column-action="true"] {
+    text-align: center !important;
+    white-space: nowrap !important;
+}
+
+.service-catalog-page .dv-data-table tbody tr:hover td,
+.service-category-page .dv-data-table tbody tr:hover td,
+.medication-catalog-page .dv-data-table tbody tr:hover td,
+.icd10-catalog-page .dv-data-table tbody tr:hover td {
+    background-color: #f0f9ff !important;
 }
 
 .service-catalog-page .panel:not(.catalog-filter-panel),

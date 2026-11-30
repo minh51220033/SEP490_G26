@@ -83,7 +83,7 @@ function initialiseQueue() {
                 };
 
                 // Update modal elements
-                if (titleEl) titleEl.innerHTML = `<i class="bi bi-gear-fill text-primary me-1.5"></i> ${config.title}`;
+                if (titleEl) titleEl.innerHTML = `<i class="bi bi-gear-fill text-primary me-1"></i> ${config.title}`;
                 if (subtitleEl) subtitleEl.textContent = config.subtitle;
                 if (patientNameEl) patientNameEl.textContent = patientName;
                 if (visitCodeEl) visitCodeEl.textContent = `Mã khám: ${visitCode}`;
@@ -128,16 +128,41 @@ function initialiseQueue() {
         });
     }
 
+    const searchInput = document.getElementById('queueSearchInput');
+    const priorityBtns = document.querySelectorAll('[data-queue-priority]');
+    let activePriorityFilter = 'ALL';
+
+    function normalizeText(str) {
+        return (str || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();
+    }
+
     function applyFilter() {
-        if (!filter) return;
-        board.querySelectorAll('[data-doctor]').forEach(item => {
-            item.hidden = Boolean(filter.value) && item.dataset.doctor !== filter.value;
+        const docVal = filter ? filter.value : '';
+        const query = normalizeText(searchInput ? searchInput.value : '');
+        board.querySelectorAll('.queue-doctor-section[data-doctor]').forEach(sec => {
+            sec.hidden = Boolean(docVal) && sec.dataset.doctor !== docVal;
+        });
+        board.querySelectorAll('.queue-card').forEach(card => {
+            const matchDoc = !docVal || card.dataset.doctor === docVal;
+            const matchPri = activePriorityFilter !== 'PRIORITY' || card.dataset.priority === 'true';
+            const matchSearch = !query || normalizeText(card.dataset.search || card.textContent).includes(query);
+            card.hidden = !(matchDoc && matchPri && matchSearch);
         });
     }
 
     if (filter) {
         filter.addEventListener('change', applyFilter);
     }
+    if (searchInput) {
+        searchInput.addEventListener('input', applyFilter);
+    }
+    priorityBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            activePriorityFilter = btn.dataset.queuePriority || 'ALL';
+            priorityBtns.forEach(b => b.classList.toggle('active', b === btn));
+            applyFilter();
+        });
+    });
 
     function updateQueueViews() {
         const btnTable = document.getElementById('btnViewQueueTable');
@@ -171,6 +196,7 @@ function initialiseQueue() {
 
     bindQueueActions();
     updateQueueViews();
+    if (window.ReceptionUI) window.ReceptionUI.updateWaitTimers();
 
     async function refresh() {
         if (board.querySelector('details[open]') || board.contains(document.activeElement) || document.querySelector('.modal.show')) {
@@ -188,6 +214,7 @@ function initialiseQueue() {
                 applyFilter();
                 bindQueueActions();
                 updateQueueViews();
+                if (window.ReceptionUI) window.ReceptionUI.updateWaitTimers();
             }
         } catch (_) {
             return;

@@ -7,87 +7,272 @@
     <div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
     <div class="app-main">
         <header th:replace="~{fragments/header :: appTopbar('Lịch hẹn của tôi')}"></header>
-        <main class="app-content">
+        <main class="app-content p-3">
             <link rel="stylesheet" th:href="@{/css/patients.css}">
+            <link rel="stylesheet" th:href="@{/css/reception-ui.css}">
             <link rel="stylesheet" th:href="@{/css/portal-appointments.css}">
 
-            <!-- TIÊU ĐỀ TRANG VÀ NÚT ĐẶT LỊCH NỘI BỘ -->
-            <div class="patient-page-heading portal-heading mb-4">
-                <div>
-                    <h1 class="mb-1"><i class="bi bi-calendar2-check-fill text-primary me-2"></i>Lịch hẹn khám nha khoa</h1>
-                    <p class="mb-0 text-muted">Theo dõi danh sách lịch hẹn khám, lịch tái khám chỉ định của bác sĩ và tiến độ tiếp nhận cho cả gia đình.</p>
+            <!-- 1. TIÊU ĐỀ TRANG ĐỒNG BỘ CHUẨN LỄ TÂN (ẢNH 5) -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="dv-header-icon">
+                        <i class="bi bi-calendar-check-fill"></i>
+                    </div>
+                    <div>
+                        <h1 class="dv-page-title mb-0">Quản lý lịch hẹn khám</h1>
+                        <p class="dv-page-subtitle">Đặt lịch hẹn khám, theo dõi lịch tái khám chỉ định của bác sĩ và trạng thái tiếp đón cho cả gia đình</p>
+                    </div>
                 </div>
-                <div>
-                    <a class="btn btn-primary px-3 py-2 fw-semibold shadow-sm d-inline-flex align-items-center"
-                       th:href="@{/portal/appointments/new}"
-                       style="background-color: #1e40af; border-color: #1e40af;">
-                        <i class="bi bi-calendar-plus me-2"></i> Đặt lịch khám mới
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <a th:href="@{/portal/records}" class="rc-btn-tonal" style="height: 40px;">
+                        <i class="bi bi-people-fill"></i>
+                        <span>Hồ sơ gia đình</span>
+                    </a>
+                    <a th:href="@{/portal/appointments}" class="rc-toolbar-btn">
+                        <i class="bi bi-arrow-clockwise"></i>
+                        <span>Làm mới</span>
+                    </a>
+                    <a class="rc-btn-primary" th:href="@{/portal/appointments/new}">
+                        <i class="bi bi-plus-lg"></i>
+                        <span>Đặt lịch khám mới</span>
                     </a>
                 </div>
             </div>
 
-            <div id="pageError" class="alert alert-danger py-3 px-4 rounded-3 mb-4 shadow-sm" hidden></div>
-
-            <section class="panel appointment-panel">
-                <!-- BỘ LỌC THEO THÀNH VIÊN GIA ĐÌNH (FAMILY PILL FILTERS - FT35) -->
-                <div class="family-filter-container">
-                    <div class="family-filter-label">
-                        <i class="bi bi-people-fill text-primary me-2"></i>Xem lịch hẹn theo thành viên:
-                    </div>
-                    <div id="familyPillsRow" class="family-pills-row">
-                        <button type="button" class="family-pill-btn active" data-profile-id="">
-                            <i class="bi bi-house-door-fill me-1.5 text-primary"></i>
-                            <span>Tất cả gia đình</span>
-                            <span class="pill-count" id="allCountBadge">0</span>
-                        </button>
-                        <!-- Dynamic member pills injected via JS -->
-                    </div>
-                    <!-- Hidden select for compatibility -->
-                    <select id="profileFilter" class="d-none" aria-label="Chọn hồ sơ"></select>
-                </div>
-
-                <!-- BỘ LỌC TRẠNG THÁI LỊCH HẸN -->
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-                    <div class="status-pills-row mb-0" id="statusFilterRow">
-                        <button type="button" class="status-pill-btn active" data-status="">Tất cả trạng thái</button>
-                        <button type="button" class="status-pill-btn" data-status="UPCOMING">Sắp tới</button>
-                        <button type="button" class="status-pill-btn" data-status="PENDING">Chờ xác nhận</button>
-                        <button type="button" class="status-pill-btn" data-status="RE_EXAM">Lịch tái khám</button>
-                        <button type="button" class="status-pill-btn" data-status="COMPLETED">Đã khám</button>
-                        <button type="button" class="status-pill-btn" data-status="CANCELLED">Đã hủy</button>
-                    </div>
-                    <span id="appointmentCountDisplay" class="badge bg-light text-secondary border px-3 py-2 rounded-3 fw-normal" style="font-size: 13px;">
-                        <i class="bi bi-eye me-1.5"></i>Đang hiển thị <strong class="text-dark" id="showingCount">0</strong> lịch hẹn
+            <!-- 2. THANH DẪN HƯỚNG CHUYỂN MÀN THỐNG NHẤT (CHUẨN TIẾP ĐÓN BỆNH NHÂN LỄ TÂN) -->
+            <nav class="portal-stepper-card" data-reception-stepper aria-label="Quy trình đặt lịch và theo dõi">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="reception-step-pill is-active" aria-current="step">
+                        <span class="badge">1</span>
+                        <span>Quản lý lịch hẹn</span>
+                        <span class="rc-step-count" id="allCountBadge">0</span>
                     </span>
+                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
+                    <a th:href="@{/portal/appointments/new}" class="reception-step-pill">
+                        <span class="badge">2</span>
+                        <span>Đăng ký lịch khám mới</span>
+                    </a>
+                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
+                    <a th:href="@{/portal/records}" class="reception-step-pill">
+                        <span class="badge">3</span>
+                        <span>Hồ sơ sức khỏe gia đình</span>
+                    </a>
+                </div>
+            </nav>
+
+            <!-- Banner thông báo lỗi (Ẩn hoàn toàn khi không có lỗi) -->
+            <div id="pageError" class="alert alert-danger border-0 shadow-sm rounded-4 mb-3 p-3" hidden role="alert"></div>
+
+            <!-- 3. TOOLBAR CHUẨN LỄ TÂN (.dv-toolbar-card: DROPDOWN THÀNH VIÊN + LỌC NÂNG CAO) -->
+            <div class="dv-toolbar-card">
+                <!-- HÀNG 1: TÌM KIẾM NHANH (TRÁI) & DROPDOWN THÀNH VIÊN + KHOẢNG THỜI GIAN (PHẢI) -->
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-3 border-bottom"
+                     style="border-color: #f1f5f9 !important;">
+                    <div class="dv-search-box">
+                        <i class="bi bi-search search-lead-icon"></i>
+                        <input id="portalApptSearchInput" type="search"
+                               placeholder="Tìm nhanh theo tên thành viên, mã lịch, dịch vụ, bác sĩ..."
+                               autocomplete="off">
+                        <button type="button" class="search-clear-btn" id="btnClearApptSearch" title="Xóa từ khóa">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+                        <!-- Dropdown chọn nhanh thành viên gia đình -->
+                        <select id="quickProfileSelect" class="form-select dv-adv-control" style="width: auto; min-width: 215px;" aria-label="Lọc theo thành viên gia đình">
+                            <option value="">Tất cả thành viên gia đình</option>
+                        </select>
+
+                        <!-- Phạm vi thời gian chuẩn Lễ tân -->
+                        <div class="dv-quick-segment" role="group" id="portalPeriodGroup" aria-label="Phạm vi thời gian">
+                            <button type="button" class="dv-seg-btn active" data-period="ALL">
+                                <i class="bi bi-infinity"></i> Tất cả
+                            </button>
+                            <button type="button" class="dv-seg-btn" data-period="TODAY">
+                                <i class="bi bi-calendar-check"></i> Hôm nay
+                            </button>
+                            <button type="button" class="dv-seg-btn" data-period="WEEK">
+                                <i class="bi bi-calendar-week"></i> Tuần này
+                            </button>
+                            <button type="button" class="dv-seg-btn" data-period="MONTH">
+                                <i class="bi bi-calendar-month"></i> Tháng này
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
-                <!-- BẢNG LỊCH HẸN DENTALSOFT THOÁNG ĐÃNG -->
-                <div class="table-responsive rounded-3 border">
-                    <table class="portal-appt-table align-middle">
+                <!-- HÀNG 2: PHÂN LOẠI TRẠNG THÁI (TRÁI) & NÚT LỌC NÂNG CAO (PHẢI) -->
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                    <div class="dv-quick-segment" id="statusFilterRow" role="group" aria-label="Phân loại trạng thái">
+                        <button type="button" class="dv-seg-btn status-pill-btn active" data-status="">
+                            <span>Tất cả</span>
+                            <span class="dv-seg-count" data-count-for="">0</span>
+                        </button>
+                        <button type="button" class="dv-seg-btn status-pill-btn" data-status="PENDING">
+                            <span class="d-inline-block rounded-circle" style="width: 8px; height: 8px; background: #f59e0b;"></span>
+                            <span>Chờ xác nhận</span>
+                            <span class="dv-seg-count" data-count-for="PENDING">0</span>
+                        </button>
+                        <button type="button" class="dv-seg-btn status-pill-btn" data-status="CONFIRMED">
+                            <span class="d-inline-block rounded-circle" style="width: 8px; height: 8px; background: #0284c7;"></span>
+                            <span>Đã xác nhận</span>
+                            <span class="dv-seg-count" data-count-for="CONFIRMED">0</span>
+                        </button>
+                        <button type="button" class="dv-seg-btn status-pill-btn" data-status="CHECKED_IN">
+                            <span class="d-inline-block rounded-circle" style="width: 8px; height: 8px; background: #10b981;"></span>
+                            <span>Đã đến</span>
+                            <span class="dv-seg-count" data-count-for="CHECKED_IN">0</span>
+                        </button>
+                        <button type="button" class="dv-seg-btn status-pill-btn" data-status="COMPLETED">
+                            <span class="d-inline-block rounded-circle" style="width: 8px; height: 8px; background: #6366f1;"></span>
+                            <span>Hoàn thành</span>
+                            <span class="dv-seg-count" data-count-for="COMPLETED">0</span>
+                        </button>
+                        <button type="button" class="dv-seg-btn status-pill-btn" data-status="CANCELLED">
+                            <span class="d-inline-block rounded-circle" style="width: 8px; height: 8px; background: #94a3b8;"></span>
+                            <span>Đã hủy</span>
+                            <span class="dv-seg-count" data-count-for="CANCELLED">0</span>
+                        </button>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2 ms-auto">
+                        <button type="button" class="dv-adv-filter-btn" id="btnTogglePortalAdvFilter">
+                            <i class="bi bi-funnel-fill text-primary"></i>
+                            <span>Lọc nâng cao</span>
+                            <span class="dv-filter-pulse-badge d-none" id="portalAdvFilterCount">0</span>
+                            <i class="bi bi-chevron-down small" id="portalAdvFilterChevron"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PANEL BỘ LỌC NÂNG CAO (ĐƯA THÀNH VIÊN GIA ĐÌNH, CƠ SỞ, CA KHÁM, LOẠI LỊCH VÀO SELECT) -->
+                <div id="portalAdvFilterPanel" class="mt-3 pt-3 border-top" style="display: none; border-color: #f1f5f9 !important;">
+                    <div class="d-flex align-items-center justify-content-between mb-3">
+                        <div class="d-flex align-items-center gap-2 text-dark fw-bold" style="font-size: 14px;">
+                            <i class="bi bi-sliders2-vertical text-primary"></i>
+                            <span>Bộ lọc nâng cao</span>
+                        </div>
+                        <button type="button" class="btn btn-link text-decoration-none text-danger p-0 small fw-bold" id="btnResetPortalAdvFilter">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i>Đặt lại mặc định
+                        </button>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-3 col-sm-6">
+                            <label for="profileFilter" class="dv-adv-label">
+                                <i class="bi bi-people text-primary"></i>Thành viên gia đình
+                            </label>
+                            <select id="profileFilter" class="form-select dv-adv-control">
+                                <option value="">Tất cả thành viên gia đình</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-3 col-sm-6">
+                            <label for="advFilterBranch" class="dv-adv-label">
+                                <i class="bi bi-hospital text-primary"></i>Cơ sở / Chi nhánh khám
+                            </label>
+                            <select id="advFilterBranch" class="form-select dv-adv-control">
+                                <option value="">Tất cả cơ sở nha khoa</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-3 col-sm-6">
+                            <label for="advFilterSession" class="dv-adv-label">
+                                <i class="bi bi-clock text-primary"></i>Khung giờ / Ca khám
+                            </label>
+                            <select id="advFilterSession" class="form-select dv-adv-control">
+                                <option value="">Tất cả ca khám</option>
+                                <option value="MORNING">Ca Sáng (08:00 - 12:00)</option>
+                                <option value="AFTERNOON">Ca Chiều (13:30 - 17:30)</option>
+                                <option value="EVENING">Ca Tối (18:00 - 21:00)</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-3 col-sm-6">
+                            <label for="advFilterType" class="dv-adv-label">
+                                <i class="bi bi-tag text-primary"></i>Phân loại phiếu hẹn
+                            </label>
+                            <select id="advFilterType" class="form-select dv-adv-control">
+                                <option value="">Tất cả loại lịch hẹn</option>
+                                <option value="NEW">Lịch đặt khám trực tuyến</option>
+                                <option value="RE_EXAM">Lịch tái khám bác sĩ hẹn (TK)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. BẢNG LỊCH HẸN MẪU CHUẨN LỄ TÂN (GIỜ HẸN | KHÁCH HÀNG | NỘI DUNG & DỊCH VỤ | BÁC SĨ PHỤ TRÁCH | TRẠNG THÁI | THAO TÁC) -->
+            <div class="dv-grid-card">
+                <div class="dv-grid-topbar">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="dv-grid-topbar-title">
+                            <i class="bi bi-calendar-check text-primary"></i>
+                            <span>Danh sách lịch hẹn</span>
+                        </span>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2.5 py-1 fw-bold"
+                              id="showingCount">0 lịch hẹn</span>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-3">
+                        <div class="d-none d-lg-flex align-items-center gap-3 small text-muted">
+                            <span><i class="bi bi-sunrise text-warning me-1"></i>Ca Sáng: 08:00–12:00</span>
+                            <span><i class="bi bi-sun text-primary me-1"></i>Ca Chiều: 13:30–17:30</span>
+                            <span><i class="bi bi-moon-stars text-secondary me-1"></i>Ca Tối: 18:00–21:00</span>
+                        </div>
+                        <div th:replace="~{fragments/reception-ui :: columnCustomizer('portalApptColWrap', 'btnPortalApptCols', 'popPortalApptCols', 'badgePortalApptCols', 'listPortalApptCols')}"></div>
+                    </div>
+                </div>
+
+                <div class="rc-table-wrap">
+                    <table class="rc-compact-table align-middle mb-0" id="portalApptDataTable">
                         <thead>
                             <tr>
-                                <th style="width: 150px;">MÃ LỊCH</th>
-                                <th style="min-width: 220px;">NGƯỜI ĐI KHÁM</th>
-                                <th style="min-width: 200px;">NGÀY &amp; BUỔI HẸN</th>
-                                <th style="min-width: 200px;">CƠ SỞ &amp; BÁC SĨ</th>
-                                <th style="width: 170px;">TRẠNG THÁI</th>
-                                <th class="text-end pe-3" style="width: 140px;">THAO TÁC</th>
+                                <th data-col="sessionTime" data-col-label="Giờ hẹn" style="width: 145px;">GIỜ HẸN</th>
+                                <th data-col="patientName" data-col-label="Khách hàng" style="width: 245px;">KHÁCH HÀNG</th>
+                                <th data-col="symptoms" data-col-label="Nội dung & Dịch vụ">NỘI DUNG &amp; DỊCH VỤ</th>
+                                <th data-col="doctor" data-col-label="Bác sĩ phụ trách" style="width: 195px;">BÁC SĨ PHỤ TRÁCH</th>
+                                <th data-col="status" data-col-label="Trạng thái" class="text-center" style="width: 145px;">TRẠNG THÁI</th>
+                                <th data-col="actions" data-col-label="Thao tác" data-no-hide="true" class="text-end" style="width: 155px;">THAO TÁC</th>
                             </tr>
                         </thead>
                         <tbody id="appointmentRows">
                             <tr>
                                 <td colspan="6" class="text-muted text-center py-5">
                                     <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-                                    Đang tải danh sách lịch hẹn gia đình…
+                                    Đang tải dữ liệu lịch hẹn…
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-            </section>
+
+                <!-- Footer phân trang chuẩn CV-DCMS (Đồng bộ Lịch hẹn Lễ tân) -->
+                <div id="portalApptPaginationBar" class="cv-pagination-footer" style="display: none;">
+                    <div class="cv-pagination-left">
+                        Tổng số: <strong id="portalApptTotalCountText">0</strong> lịch hẹn
+                    </div>
+                    <div class="cv-pagination-right">
+                        <div class="cv-page-size-wrapper">
+                            <span>Số dòng/trang</span>
+                            <select id="portalApptPageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang">
+                                <option value="10" selected>10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                            </select>
+                        </div>
+                        <div class="cv-page-range">
+                            <span id="portalApptPageRangeFrom">0</span> - <span id="portalApptPageRangeTo">0</span>
+                        </div>
+                        <div id="portalApptPaginationNav" class="d-flex align-items-center gap-1"></div>
+                    </div>
+                </div>
+            </div>
         </main>
     </div>
 </div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script th:src="@{/js/portal-appointments.js}" defer></script>
 </body>
 </html>

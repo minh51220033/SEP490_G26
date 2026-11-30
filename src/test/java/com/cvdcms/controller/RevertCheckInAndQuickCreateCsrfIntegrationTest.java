@@ -98,7 +98,7 @@ class RevertCheckInAndQuickCreateCsrfIntegrationTest {
         branch = branchRepository.findAll().stream().findFirst().orElseGet(() -> {
             Branch b = new Branch();
             b.setBranchCode("CN-REVERT-01");
-            b.setBranchName("Nha Khoa SmileCare Trung Tâm");
+            b.setBranchName("Nha Khoa Cường Việt Trung Tâm");
             b.setAddress("123 Nguyễn Trãi, Hà Nội");
             b.setPhone("02438889999");
             b.setOpeningTime(LocalTime.of(0, 0));
@@ -155,7 +155,7 @@ class RevertCheckInAndQuickCreateCsrfIntegrationTest {
         receptionistUser = new User();
         receptionistUser.setUsername(recUsername);
         receptionistUser.setPassword("$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5m2k7m2oYIev1q2Zk7xN5wQ1hJ7uS");
-        receptionistUser.setEmail(recUsername + "@smilecare.vn");
+        receptionistUser.setEmail(recUsername + "@cuongvietdental.vn");
         receptionistUser.setPhoneNumber("0961" + (System.nanoTime() % 1000000));
         receptionistUser.setStatus("ACTIVE");
         receptionistUser.setIsActive(true);
@@ -185,7 +185,7 @@ class RevertCheckInAndQuickCreateCsrfIntegrationTest {
         User docUser = new User();
         docUser.setUsername(docUsername);
         docUser.setPassword("$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5m2k7m2oYIev1q2Zk7xN5wQ1hJ7uS");
-        docUser.setEmail(docUsername + "@smilecare.vn");
+        docUser.setEmail(docUsername + "@cuongvietdental.vn");
         docUser.setPhoneNumber("0972" + (System.nanoTime() % 1000000));
         docUser.setStatus("ACTIVE");
         docUser.setIsActive(true);

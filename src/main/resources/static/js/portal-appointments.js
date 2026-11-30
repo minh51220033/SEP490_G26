@@ -1,22 +1,22 @@
 (() => {
     const api = '/portal/appointments/api';
     const $ = id => document.getElementById(id);
-    const sessionLabel = { MORNING: 'Buổi sáng (08:00 – 12:00)', AFTERNOON: 'Buổi chiều (13:30 – 17:30)', EVENING: 'Buổi tối (18:00 – 21:00)' };
+    const sessionLabel = { MORNING: 'Ca Sáng (08:00 – 12:00)', AFTERNOON: 'Ca Chiều (13:30 – 17:30)', EVENING: 'Ca Tối (18:00 – 21:00)' };
     const statusLabel = {
-        PENDING: 'Đang chờ xác nhận',
+        PENDING: 'Chờ xác nhận',
         CONFIRMED: 'Đã xác nhận',
-        CHECKED_IN: 'Đã đến phòng khám',
-        COMPLETED: 'Đã hoàn thành',
+        CHECKED_IN: 'Đã đến',
+        COMPLETED: 'Hoàn thành',
         CANCELLED: 'Đã hủy',
         NO_SHOW: 'Không đến'
     };
     const statusClass = {
-        PENDING: 'bg-warning text-dark border-warning-subtle',
-        CONFIRMED: 'bg-primary text-white',
-        CHECKED_IN: 'bg-info text-white',
-        COMPLETED: 'bg-success text-white',
-        CANCELLED: 'bg-danger text-white',
-        NO_SHOW: 'bg-secondary text-white'
+        PENDING: 'st-pending',
+        CONFIRMED: 'st-confirmed',
+        CHECKED_IN: 'st-active',
+        COMPLETED: 'st-done',
+        CANCELLED: 'st-muted',
+        NO_SHOW: 'st-muted'
     };
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g,
         char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -78,6 +78,15 @@
         return `${day}/${month}/${year}`;
     }
 
+    function formatDayWithWeekday(isoDate) {
+        if (!isoDate) return '—';
+        const parts = isoDate.split('-');
+        if (parts.length !== 3) return isoDate;
+        const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        const weekdays = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+        return `${weekdays[d.getDay()]}, ${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
     function localDate(offset = 0) {
         const d = new Date();
         d.setDate(d.getDate() + offset);
@@ -91,52 +100,283 @@
     }
 
     /* =========================================================================
-       1. MÀN HÌNH DANH SÁCH LỊCH HẸN (listPage)
+       TÙY BIẾN CỘT & GHIM CỘT CHUẨN LỄ TÂN (ReceptionColCustomizer)
        ========================================================================= */
-    async function listPage() {
-        const options = await request('/options');
-        const pillsContainer = $('familyPillsRow');
-        let currentProfileFilter = new URLSearchParams(location.search).get('profileId') || '';
-        let currentStatusFilter = '';
-        let allAppointmentsCache = [];
+    function initApptColCustomizer() {
+        const table = $('portalApptDataTable');
+        const btn = $('btnPortalApptCols');
+        const pop = $('popPortalApptCols');
+        const list = $('listPortalApptCols');
+        const badge = $('badgePortalApptCols');
+        if (!table || !btn || !pop || !list) return null;
 
-        // Render Family Member Pills
-        if (pillsContainer && options.profiles && options.profiles.length > 0) {
-            options.profiles.forEach(p => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = `family-pill-btn ${currentProfileFilter === String(p.id) ? 'active' : ''}`;
-                btn.dataset.profileId = String(p.id);
-                btn.innerHTML = `
-                    <i class="bi ${p.self ? 'bi-person-fill' : 'bi-person-heart'} me-1.5 ${p.self ? 'text-primary' : 'text-purple'}"></i>
-                    <span>${escapeHtml(p.name)}</span>
-                    <span class="badge ${p.self ? 'bg-light text-primary border' : 'text-white'}" style="${!p.self ? 'background-color: #7c3aed;' : ''}; font-size: 11px;">
-                        ${escapeHtml(p.relation || (p.self ? 'Bản thân' : 'Phụ thuộc'))}
-                    </span>
-                `;
-                btn.addEventListener('click', () => {
-                    pillsContainer.querySelectorAll('.family-pill-btn').forEach(b => b.classList.remove('active'));
-                    btn.classList.add('active');
-                    currentProfileFilter = String(p.id);
-                    renderFilteredAppointments();
+        const storageKey = 'portal_appt_cols_v2';
+        const ths = Array.from(table.querySelectorAll('thead th[data-col]'));
+        let state = {};
+        try {
+            state = JSON.parse(localStorage.getItem(storageKey) || '{}');
+        } catch (_) {}
+
+        function applyState() {
+            let pinnedCount = 0;
+            let leftOffset = 0;
+            ths.forEach(th => {
+                const key = th.getAttribute('data-col');
+                const conf = state[key] || { visible: true, pinned: false };
+                const visible = conf.visible !== false;
+                const pinned = Boolean(conf.pinned) && visible;
+
+                th.classList.toggle('d-none', !visible);
+                th.classList.toggle('is-pinned-col', pinned);
+                th.style.left = pinned ? `${leftOffset}px` : '';
+
+                table.querySelectorAll(`tbody td[data-col="${key}"]`).forEach(td => {
+                    td.classList.toggle('d-none', !visible);
+                    td.classList.toggle('is-pinned-col', pinned);
+                    td.style.left = pinned ? `${leftOffset}px` : '';
                 });
-                pillsContainer.appendChild(btn);
+
+                if (pinned) {
+                    pinnedCount++;
+                    leftOffset += th.offsetWidth || 140;
+                }
             });
 
-            // Handle "Tất cả gia đình" button
-            const allBtn = pillsContainer.querySelector('[data-profile-id=""]');
-            if (allBtn) {
-                if (currentProfileFilter) allBtn.classList.remove('active');
-                allBtn.addEventListener('click', () => {
-                    pillsContainer.querySelectorAll('.family-pill-btn').forEach(b => b.classList.remove('active'));
-                    allBtn.classList.add('active');
-                    currentProfileFilter = '';
-                    renderFilteredAppointments();
+            if (badge) {
+                badge.style.display = pinnedCount > 0 ? 'inline-block' : 'none';
+                badge.textContent = `${pinnedCount} ghim`;
+            }
+            try {
+                localStorage.setItem(storageKey, JSON.stringify(state));
+            } catch (_) {}
+        }
+
+        function renderPopover() {
+            list.replaceChildren();
+            ths.forEach(th => {
+                const key = th.getAttribute('data-col');
+                const label = th.getAttribute('data-col-label') || th.textContent.trim();
+                const noHide = th.getAttribute('data-no-hide') === 'true';
+                const conf = state[key] || { visible: true, pinned: false };
+
+                const item = document.createElement('div');
+                item.className = 'dv-col-item';
+                item.innerHTML = `
+                    <label class="d-flex align-items-center gap-2 mb-0 cursor-pointer" style="font-size: 13px; font-weight: 600; color: #1e293b;">
+                        <input type="checkbox" class="form-check-input mt-0" ${conf.visible !== false ? 'checked' : ''} ${noHide ? 'disabled' : ''}>
+                        <span>${label}</span>
+                    </label>
+                    <button type="button" class="dv-pin-btn ${conf.pinned ? 'is-pinned' : ''}" title="Ghim cột sang trái">
+                        <i class="bi bi-pin-angle-fill"></i>
+                    </button>
+                `;
+                const cb = item.querySelector('input[type="checkbox"]');
+                const pinBtn = item.querySelector('.dv-pin-btn');
+
+                cb.addEventListener('change', () => {
+                    state[key] = { ...(state[key] || {}), visible: cb.checked };
+                    applyState();
                 });
+                pinBtn.addEventListener('click', () => {
+                    const cur = state[key] || { visible: true, pinned: false };
+                    state[key] = { ...cur, pinned: !cur.pinned };
+                    renderPopover();
+                    applyState();
+                });
+                list.appendChild(item);
+            });
+        }
+
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const open = !pop.classList.contains('show');
+            document.querySelectorAll('.dv-col-popover.show').forEach(p => p.classList.remove('show'));
+            if (open) {
+                renderPopover();
+                pop.classList.add('show');
+            }
+        });
+
+        pop.querySelector('[data-action="reset"]')?.addEventListener('click', () => {
+            state = {};
+            renderPopover();
+            applyState();
+        });
+        pop.querySelector('[data-action="close"]')?.addEventListener('click', () => {
+            pop.classList.remove('show');
+        });
+        document.addEventListener('click', () => pop.classList.remove('show'));
+        return { applyState };
+    }
+
+    /* =========================================================================
+       1. MÀN HÌNH DANH SÁCH LỊCH HẸN CHUẨN LỄ TÂN (listPage)
+       ========================================================================= */
+    async function listPage() {
+        const colCustomizer = initApptColCustomizer();
+        const options = await request('/options');
+        const quickProfileSelect = $('quickProfileSelect');
+        const advProfileSelect = $('profileFilter');
+        const advBranchSelect = $('advFilterBranch');
+        const advSessionSelect = $('advFilterSession');
+        const advTypeSelect = $('advFilterType');
+        const btnToggleAdv = $('btnTogglePortalAdvFilter');
+        const advPanel = $('portalAdvFilterPanel');
+        const advCountBadge = $('portalAdvFilterCount');
+        const btnResetAdv = $('btnResetPortalAdvFilter');
+        const searchInput = $('portalApptSearchInput');
+        const clearSearchBtn = $('btnClearApptSearch');
+
+        let currentProfileFilter = new URLSearchParams(location.search).get('profileId') || '';
+        let currentStatusFilter = '';
+        let currentPeriod = 'ALL';
+        let portalApptCurrentPage = 1;
+        let portalApptPageSize = 10;
+        let allAppointmentsCache = [];
+        const profileMap = new Map();
+
+        const pageSizeSelect = $('portalApptPageSizeSelect');
+        if (pageSizeSelect) {
+            pageSizeSelect.addEventListener('change', (e) => {
+                portalApptPageSize = Number(e.target.value) || 10;
+                portalApptCurrentPage = 1;
+                renderFilteredAppointments(true);
+            });
+        }
+
+        function renderPortalApptPagination(total) {
+            const bar = $('portalApptPaginationBar');
+            const totalEl = $('portalApptTotalCountText');
+            const fromEl = $('portalApptPageRangeFrom');
+            const toEl = $('portalApptPageRangeTo');
+            const navEl = $('portalApptPaginationNav');
+            if (!bar || !navEl) return;
+
+            if (total === 0) {
+                bar.style.display = 'none';
+                return;
+            }
+            bar.style.display = 'flex';
+            const totalPages = Math.max(1, Math.ceil(total / portalApptPageSize));
+            if (portalApptCurrentPage > totalPages) portalApptCurrentPage = totalPages;
+            const from = (portalApptCurrentPage - 1) * portalApptPageSize + 1;
+            const to = Math.min(portalApptCurrentPage * portalApptPageSize, total);
+
+            if (totalEl) totalEl.textContent = String(total);
+            if (fromEl) fromEl.textContent = String(from);
+            if (toEl) toEl.textContent = String(to);
+
+            navEl.innerHTML = `
+                <button type="button" class="cv-nav-btn" ${portalApptCurrentPage <= 1 ? 'disabled' : ''} data-p="1" title="Trang đầu"><i class="bi bi-chevron-bar-left"></i></button>
+                <button type="button" class="cv-nav-btn" ${portalApptCurrentPage <= 1 ? 'disabled' : ''} data-p="${portalApptCurrentPage - 1}" title="Trang trước"><i class="bi bi-chevron-left"></i></button>
+                <button type="button" class="cv-nav-btn" ${portalApptCurrentPage >= totalPages ? 'disabled' : ''} data-p="${portalApptCurrentPage + 1}" title="Trang sau"><i class="bi bi-chevron-right"></i></button>
+                <button type="button" class="cv-nav-btn" ${portalApptCurrentPage >= totalPages ? 'disabled' : ''} data-p="${totalPages}" title="Trang cuối"><i class="bi bi-chevron-bar-right"></i></button>
+            `;
+            navEl.querySelectorAll('button[data-p]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const p = Number(btn.dataset.p);
+                    if (p >= 1 && p <= totalPages && p !== portalApptCurrentPage) {
+                        portalApptCurrentPage = p;
+                        renderFilteredAppointments(true);
+                    }
+                });
+            });
+        }
+
+        // Populate Family Member Dropdowns (both quick dropdown and advanced filter select)
+        if (options.profiles && options.profiles.length > 0) {
+            options.profiles.forEach(p => {
+                profileMap.set(String(p.id), p);
+                const roleLabel = p.relation || (p.self ? 'Chủ hộ' : 'Người phụ thuộc');
+                const text = `${p.name} (${p.code || 'BN'} · ${roleLabel})`;
+                if (quickProfileSelect) quickProfileSelect.appendChild(option(String(p.id), text));
+                if (advProfileSelect) advProfileSelect.appendChild(option(String(p.id), text));
+            });
+            if (currentProfileFilter) {
+                if (quickProfileSelect) quickProfileSelect.value = currentProfileFilter;
+                if (advProfileSelect) advProfileSelect.value = currentProfileFilter;
             }
         }
 
-        // Handle Status Filter Buttons
+        // Populate Branch Filter in Advanced Panel
+        if (advBranchSelect && options.branches) {
+            options.branches.forEach(b => {
+                advBranchSelect.appendChild(option(String(b.id), b.name));
+            });
+        }
+
+        function syncAdvBadge() {
+            let count = 0;
+            if (currentProfileFilter) count++;
+            if (advBranchSelect?.value) count++;
+            if (advSessionSelect?.value) count++;
+            if (advTypeSelect?.value) count++;
+            if (advCountBadge) {
+                advCountBadge.textContent = String(count);
+                advCountBadge.classList.toggle('d-none', count === 0);
+            }
+        }
+
+        if (quickProfileSelect) {
+            quickProfileSelect.addEventListener('change', () => {
+                currentProfileFilter = quickProfileSelect.value || '';
+                if (advProfileSelect) advProfileSelect.value = currentProfileFilter;
+                syncAdvBadge();
+                renderFilteredAppointments();
+            });
+        }
+        if (advProfileSelect) {
+            advProfileSelect.addEventListener('change', () => {
+                currentProfileFilter = advProfileSelect.value || '';
+                if (quickProfileSelect) quickProfileSelect.value = currentProfileFilter;
+                syncAdvBadge();
+                renderFilteredAppointments();
+            });
+        }
+        [advBranchSelect, advSessionSelect, advTypeSelect].forEach(sel => {
+            if (sel) {
+                sel.addEventListener('change', () => {
+                    syncAdvBadge();
+                    renderFilteredAppointments();
+                });
+            }
+        });
+
+        if (btnToggleAdv && advPanel) {
+            btnToggleAdv.addEventListener('click', () => {
+                const isOpen = advPanel.style.display !== 'none';
+                advPanel.style.display = isOpen ? 'none' : 'block';
+                btnToggleAdv.classList.toggle('active', !isOpen);
+            });
+        }
+
+        if (btnResetAdv) {
+            btnResetAdv.addEventListener('click', () => {
+                currentProfileFilter = '';
+                if (quickProfileSelect) quickProfileSelect.value = '';
+                if (advProfileSelect) advProfileSelect.value = '';
+                if (advBranchSelect) advBranchSelect.value = '';
+                if (advSessionSelect) advSessionSelect.value = '';
+                if (advTypeSelect) advTypeSelect.value = '';
+                syncAdvBadge();
+                renderFilteredAppointments();
+            });
+        }
+
+        // Period Filter Buttons (Tất cả / Hôm nay / Tuần này / Tháng này)
+        const periodGroup = $('portalPeriodGroup');
+        if (periodGroup) {
+            periodGroup.querySelectorAll('[data-period]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    periodGroup.querySelectorAll('[data-period]').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    currentPeriod = btn.getAttribute('data-period') || 'ALL';
+                    renderFilteredAppointments();
+                });
+            });
+        }
+
+        // Status Filter Buttons
         const statusRow = $('statusFilterRow');
         if (statusRow) {
             statusRow.querySelectorAll('.status-pill-btn').forEach(btn => {
@@ -149,16 +389,50 @@
             });
         }
 
+        if (searchInput) {
+            searchInput.addEventListener('input', () => {
+                const q = searchInput.value.trim();
+                if (clearSearchBtn) clearSearchBtn.style.display = q ? 'inline-flex' : 'none';
+                renderFilteredAppointments();
+            });
+        }
+        if (clearSearchBtn) {
+            clearSearchBtn.addEventListener('click', () => {
+                if (searchInput) searchInput.value = '';
+                clearSearchBtn.style.display = 'none';
+                renderFilteredAppointments();
+            });
+        }
+
+        function matchPeriod(isoDate) {
+            if (!isoDate || currentPeriod === 'ALL') return true;
+            const todayStr = localDate(0);
+            if (currentPeriod === 'TODAY') return isoDate === todayStr;
+            const [y, m, d] = isoDate.split('-').map(Number);
+            const target = new Date(y, m - 1, d);
+            const now = new Date();
+            if (currentPeriod === 'MONTH') {
+                return target.getFullYear() === now.getFullYear() && target.getMonth() === now.getMonth();
+            }
+            if (currentPeriod === 'WEEK') {
+                const dayOfWeek = (now.getDay() + 6) % 7; // Monday = 0
+                const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOfWeek);
+                const endOfWeek = new Date(startOfWeek.getFullYear(), startOfWeek.getMonth(), startOfWeek.getDate() + 6, 23, 59, 59);
+                return target >= startOfWeek && target <= endOfWeek;
+            }
+            return true;
+        }
+
         async function fetchAppointments() {
             const rows = $('appointmentRows');
             rows.innerHTML = `<tr><td colspan="6" class="text-muted text-center py-5">
                 <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-                Đang tải danh sách lịch hẹn…
+                Đang tải dữ liệu lịch hẹn…
             </td></tr>`;
             try {
-                // Fetch all appointments for family hub
                 allAppointmentsCache = await request('');
                 if ($('allCountBadge')) $('allCountBadge').textContent = String(allAppointmentsCache.length);
+                syncAdvBadge();
                 renderFilteredAppointments();
             } catch (e) {
                 error(e.message);
@@ -168,121 +442,241 @@
             }
         }
 
-        function renderFilteredAppointments() {
+        function renderFilteredAppointments(preservePage = false) {
+            if (!preservePage) portalApptCurrentPage = 1;
             const rows = $('appointmentRows');
             rows.replaceChildren();
 
-            let filtered = allAppointmentsCache;
+            let scoped = allAppointmentsCache.filter(a => matchPeriod(a.date));
 
-            // 1. Filter by profile
             if (currentProfileFilter) {
-                filtered = filtered.filter(a => String(a.profileId) === currentProfileFilter);
+                scoped = scoped.filter(a => String(a.profileId) === currentProfileFilter);
+            }
+            if (advBranchSelect?.value) {
+                scoped = scoped.filter(a => String(a.branchId) === advBranchSelect.value);
+            }
+            if (advSessionSelect?.value) {
+                scoped = scoped.filter(a => a.session === advSessionSelect.value);
+            }
+            if (advTypeSelect?.value === 'RE_EXAM') {
+                scoped = scoped.filter(a => a.code && a.code.startsWith('TK'));
+            } else if (advTypeSelect?.value === 'NEW') {
+                scoped = scoped.filter(a => !a.code || !a.code.startsWith('TK'));
             }
 
-            // 2. Filter by status
-            if (currentStatusFilter === 'UPCOMING') {
-                filtered = filtered.filter(a => a.status === 'PENDING' || a.status === 'CONFIRMED');
-            } else if (currentStatusFilter === 'RE_EXAM') {
-                filtered = filtered.filter(a => a.code && a.code.startsWith('TK'));
+            const q = (searchInput?.value || '').trim().toLowerCase();
+            if (q) {
+                scoped = scoped.filter(a => {
+                    const hay = `${a.code || ''} ${a.patientName || ''} ${a.branchName || ''} ${a.serviceName || ''} ${a.symptoms || ''} ${a.requestedDoctorName || ''} ${a.date || ''}`.toLowerCase();
+                    return hay.includes(q);
+                });
+            }
+
+            const statusCounts = {
+                '': scoped.length,
+                PENDING: scoped.filter(a => a.status === 'PENDING').length,
+                CONFIRMED: scoped.filter(a => a.status === 'CONFIRMED').length,
+                CHECKED_IN: scoped.filter(a => a.status === 'CHECKED_IN').length,
+                COMPLETED: scoped.filter(a => a.status === 'COMPLETED').length,
+                CANCELLED: scoped.filter(a => a.status === 'CANCELLED' || a.status === 'NO_SHOW').length
+            };
+            document.querySelectorAll('[data-count-for]').forEach(el => {
+                const key = el.getAttribute('data-count-for') ?? '';
+                el.textContent = String(statusCounts[key] ?? 0);
+            });
+
+            let filtered = scoped;
+            if (currentStatusFilter === 'CANCELLED') {
+                filtered = filtered.filter(a => a.status === 'CANCELLED' || a.status === 'NO_SHOW');
             } else if (currentStatusFilter) {
                 filtered = filtered.filter(a => a.status === currentStatusFilter);
             }
 
-            if ($('showingCount')) $('showingCount').textContent = String(filtered.length);
+            if ($('showingCount')) $('showingCount').textContent = `${filtered.length} lịch hẹn`;
 
             if (!filtered || filtered.length === 0) {
+                renderPortalApptPagination(0);
                 const emptyRow = document.createElement('tr');
                 emptyRow.innerHTML = `
-                    <td colspan="6" class="text-center py-5 text-muted">
-                        <i class="bi bi-calendar-x display-6 d-block mb-3 text-secondary opacity-50"></i>
-                        <h6 class="fw-bold text-dark">Chưa có lịch hẹn nào phù hợp</h6>
-                        <p class="small text-muted mb-3">Bạn có thể tạo lịch khám nha khoa mới cho mình hoặc thành viên trong gia đình.</p>
-                        <a href="/portal/appointments/new" class="btn btn-sm btn-primary px-3 py-2 fw-semibold" style="background-color: #1e40af; border-color: #1e40af;">
-                            <i class="bi bi-calendar-plus me-1.5"></i>Đặt lịch khám mới ngay
-                        </a>
+                    <td colspan="6" class="p-0">
+                        <div class="rc-empty-state">
+                            <svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                <ellipse cx="110" cy="148" rx="76" ry="12" fill="#E2E8F0" opacity="0.7" />
+                                <rect x="48" y="24" width="96" height="118" rx="14" fill="#FFFFFF" stroke="#94A3B8" stroke-width="3" />
+                                <rect x="76" y="14" width="40" height="18" rx="6" fill="#0284C7" />
+                                <rect x="64" y="50" width="44" height="8" rx="4" fill="#BAE6FD" />
+                                <rect x="64" y="68" width="64" height="7" rx="3.5" fill="#E2E8F0" />
+                                <rect x="64" y="84" width="52" height="7" rx="3.5" fill="#E2E8F0" />
+                                <circle cx="148" cy="102" r="30" fill="#EFF6FF" stroke="#0284C7" stroke-width="3" />
+                                <line x1="170" y1="124" x2="188" y2="142" stroke="#0284C7" stroke-width="6" stroke-linecap="round" />
+                            </svg>
+                            <h5>Không có lịch hẹn phù hợp</h5>
+                            <p>Chưa có lịch hẹn nào trong khoảng thời gian hoặc bộ lọc đang chọn. Nếu bạn là khách vãng lai đã hoàn tất khám tại phòng khám, vui lòng xem lịch sử khám và bệnh án tại mục Hồ sơ của tôi.</p>
+                            <div class="d-flex align-items-center justify-content-center gap-2 flex-wrap mt-2">
+                                <a href="/portal/appointments/new" class="rc-btn-tonal">
+                                    <i class="bi bi-calendar-plus"></i>
+                                    <span>Đặt lịch khám mới</span>
+                                </a>
+                                <a href="/portal/records" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 rounded-3 px-3 py-1">
+                                    <i class="bi bi-journal-medical"></i>
+                                    <span>Xem kết quả khám &amp; Hồ sơ bệnh án</span>
+                                </a>
+                            </div>
+                        </div>
                     </td>
                 `;
                 rows.appendChild(emptyRow);
                 return;
             }
 
-            filtered.forEach(a => {
+            renderPortalApptPagination(filtered.length);
+            const startIdx = (portalApptCurrentPage - 1) * portalApptPageSize;
+            const pageSlice = filtered.slice(startIdx, startIdx + portalApptPageSize);
+
+            // Dòng nhóm theo ngày (rc-group-row) chuẩn bảng Quản lý lịch hẹn Lễ tân
+            const showDateGroupHeaders = new Set(pageSlice.map(a => a.date)).size > 1;
+            let lastDate = null;
+
+            pageSlice.forEach(a => {
+                if (showDateGroupHeaders && a.date !== lastDate) {
+                    lastDate = a.date;
+                    const dayCount = filtered.filter(item => item.date === lastDate).length;
+                    const groupTr = document.createElement('tr');
+                    groupTr.className = 'rc-group-row';
+                    groupTr.innerHTML = `
+                        <td colspan="6">
+                            <div class="rc-group-row-inner">
+                                <span><i class="bi bi-calendar3 text-primary me-2"></i>${escapeHtml(formatDayWithWeekday(lastDate))}</span>
+                                <span class="badge bg-white text-secondary border fw-semibold">${dayCount} ca hẹn</span>
+                            </div>
+                        </td>
+                    `;
+                    rows.appendChild(groupTr);
+                }
+
                 const tr = document.createElement('tr');
+                tr.className = 'dv-data-row';
 
-                // Cột 1: Mã lịch hẹn
-                const codeTd = document.createElement('td');
-                const isReExam = a.code && a.code.startsWith('TK');
-                codeTd.innerHTML = `
-                    <span class="patient-code-badge d-inline-block">${escapeHtml(a.code)}</span>
-                    ${isReExam ? `<div class="badge mt-1.5 d-inline-flex align-items-center" style="background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd; font-size: 11px;">
-                        <i class="bi bi-arrow-repeat me-1"></i>Tái khám
-                    </div>` : ''}
+                // 1. GIỜ HẸN (Chuẩn Lễ tân: Giờ font-monospace + Badge Ca + Ngày)
+                const tdTime = document.createElement('td');
+                tdTime.setAttribute('data-col', 'sessionTime');
+                const sessLabel = a.session === 'MORNING' ? 'Sáng' : (a.session === 'EVENING' ? 'Tối' : 'Chiều');
+                const timeStr = a.expectedTime ? a.expectedTime.slice(0, 5) : 'Linh động';
+                const parts = (a.date || '').split('-');
+                const dateFormatted = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : a.date;
+                tdTime.innerHTML = `
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fw-bold text-dark font-monospace" style="font-size: 13.5px;">${escapeHtml(timeStr)}</span>
+                        <span class="badge bg-light text-secondary border fw-semibold" style="font-size: 12px;">${sessLabel}</span>
+                    </div>
+                    <div class="text-muted" style="font-size: 12px; margin-top: 2px;">${escapeHtml(dateFormatted)}</div>
                 `;
-                tr.appendChild(codeTd);
+                tr.appendChild(tdTime);
 
-                // Cột 2: Người đi khám (Avatar + Tên + Tag người phụ thuộc / bản thân)
-                const patientTd = document.createElement('td');
-                const firstChar = (a.patientName || 'A').charAt(0);
-                patientTd.innerHTML = `
-                    <div class="d-flex align-items-center gap-2.5">
-                        <div class="patient-avatar-mini">${escapeHtml(firstChar)}</div>
-                        <div>
-                            <strong class="text-dark d-block" style="font-size: 14px;">${escapeHtml(a.patientName)}</strong>
-                            <small class="text-muted"><i class="bi bi-person me-1"></i>Hồ sơ bệnh nhân</small>
+                // 2. KHÁCH HÀNG (Chuẩn Lễ tân: .rc-patient-cell Tên đậm + Mã lịch .dv-code-pill · Quan hệ gia đình)
+                const tdPatient = document.createElement('td');
+                tdPatient.setAttribute('data-col', 'patientName');
+                const prof = profileMap.get(String(a.profileId));
+                const relationText = prof ? (prof.relation || (prof.self ? 'Bản thân' : 'Người phụ thuộc')) : 'Gia đình';
+                const isReExam = a.code && a.code.startsWith('TK');
+                tdPatient.innerHTML = `
+                    <div class="rc-patient-cell">
+                        <a href="/portal/appointments/${a.id}" class="rc-patient-name" title="${escapeHtml(a.patientName || '')}">
+                            ${escapeHtml(a.patientName || 'Thành viên')}
+                        </a>
+                        <div class="rc-patient-meta">
+                            <a href="/portal/appointments/${a.id}" class="dv-code-pill">${escapeHtml(a.code)}</a>
+                            <span>·</span>
+                            <span>${escapeHtml(relationText)}</span>
+                            ${isReExam ? `<span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 10.5px;">Tái khám</span>` : ''}
                         </div>
                     </div>
                 `;
-                tr.appendChild(patientTd);
+                tr.appendChild(tdPatient);
 
-                // Cột 3: Ngày & Buổi hẹn
-                const dateTd = document.createElement('td');
-                dateTd.innerHTML = `
-                    <div class="d-flex align-items-center gap-1.5 mb-1">
-                        <i class="bi bi-calendar3 text-primary me-1"></i>
-                        <strong class="text-dark">${escapeHtml(dateLabel(a.date))}</strong>
-                    </div>
-                    <div class="small text-muted">
-                        <span class="badge bg-light text-secondary border me-1.5">${escapeHtml(a.session === 'MORNING' ? 'Sáng' : a.session === 'AFTERNOON' ? 'Chiều' : 'Tối')}</span>
-                        <span><i class="bi bi-clock me-1"></i>${a.expectedTime ? a.expectedTime.slice(0, 5) : 'Chưa chốt giờ'}</span>
+                // 3. NỘI DUNG & DỊCH VỤ (Chuẩn Lễ tân: Dịch vụ đậm + Ghi chú/Triệu chứng & Cơ sở bên dưới)
+                const tdService = document.createElement('td');
+                tdService.setAttribute('data-col', 'symptoms');
+                const serviceTitle = escapeHtml(a.serviceName || 'Khám & tư vấn tổng quát');
+                const noteContent = a.symptoms || '';
+                tdService.innerHTML = `
+                    <div class="fw-medium text-dark">${serviceTitle}</div>
+                    <div class="text-muted mt-1 d-flex align-items-center gap-2 flex-wrap" style="font-size: 12px;">
+                        <span><i class="bi bi-hospital text-primary me-1"></i>${escapeHtml(a.branchName || 'Phòng khám')}</span>
+                        ${noteContent ? `<span>· <i class="bi bi-journal-text text-secondary me-1"></i><span class="text-truncate d-inline-block align-bottom" style="max-width: 220px;" title="${escapeHtml(noteContent)}">${escapeHtml(noteContent)}</span></span>` : ''}
                     </div>
                 `;
-                tr.appendChild(dateTd);
+                tr.appendChild(tdService);
 
-                // Cột 4: Cơ sở & Bác sĩ
-                const branchTd = document.createElement('td');
-                branchTd.innerHTML = `
-                    <div class="text-dark fw-medium mb-1">
-                        <i class="bi bi-geo-alt-fill text-danger me-1"></i>${escapeHtml(a.branchName)}
-                    </div>
-                    <div class="small text-muted">
-                        ${a.requestedDoctorName
-                            ? `<i class="bi bi-person-fill text-primary me-1"></i>${escapeHtml(/^\s*BS\.?\s*/i.test(a.requestedDoctorName) ? a.requestedDoctorName : 'BS. ' + a.requestedDoctorName)}`
-                            : `<i class="bi bi-shuffle text-secondary me-1"></i>Lễ tân điều phối`}
-                    </div>
-                `;
-                tr.appendChild(branchTd);
+                // 4. BÁC SĨ PHỤ TRÁCH (Chuẩn Lễ tân)
+                const tdDoctor = document.createElement('td');
+                tdDoctor.setAttribute('data-col', 'doctor');
+                if (a.requestedDoctorName) {
+                    tdDoctor.className = 'text-dark fw-medium';
+                    tdDoctor.textContent = /^\s*BS\.?\s*/i.test(a.requestedDoctorName) ? a.requestedDoctorName : `BS. ${a.requestedDoctorName}`;
+                } else {
+                    tdDoctor.className = 'text-muted';
+                    tdDoctor.textContent = 'Chưa chỉ định';
+                }
+                tr.appendChild(tdDoctor);
 
-                // Cột 5: Trạng thái
-                const statusTd = document.createElement('td');
-                statusTd.innerHTML = `
-                    <span class="badge rounded-pill ${statusClass[a.status] || 'bg-secondary'} px-3 py-1.5 fw-semibold" style="font-size: 12px;">
+                // 5. TRẠNG THÁI (Hệ màu thống nhất .rc-status-pill)
+                const tdStatus = document.createElement('td');
+                tdStatus.setAttribute('data-col', 'status');
+                tdStatus.className = 'text-center';
+                tdStatus.innerHTML = `
+                    <span class="rc-status-pill ${statusClass[a.status] || 'st-muted'}">
                         ${escapeHtml(statusLabel[a.status] || a.status)}
                     </span>
                 `;
-                tr.appendChild(statusTd);
+                tr.appendChild(tdStatus);
 
-                // Cột 6: Thao tác
-                const actionTd = document.createElement('td');
-                actionTd.className = 'text-end pe-3';
-                actionTd.innerHTML = `
-                    <a href="/portal/appointments/${a.id}" class="btn btn-sm btn-outline-primary fw-semibold px-2 py-1 d-inline-flex align-items-center">
-                        <i class="bi bi-eye me-1"></i>Chi tiết
-                    </a>
-                `;
-                tr.appendChild(actionTd);
+                // 6. THAO TÁC (Chuẩn Lễ tân: 1 nút Chi tiết + Menu ⋯ cho Đổi lịch / Hủy lịch)
+                const tdAction = document.createElement('td');
+                tdAction.setAttribute('data-col', 'actions');
+                tdAction.className = 'text-end';
+                const isMutable = a.status === 'PENDING' || a.status === 'CONFIRMED';
+                if (!isMutable) {
+                    tdAction.innerHTML = `
+                        <div class="rc-row-actions">
+                            <a href="/portal/appointments/${a.id}" class="rc-action-btn" title="Xem chi tiết lịch hẹn">
+                                <i class="bi bi-eye text-primary"></i><span>Chi tiết</span>
+                            </a>
+                        </div>
+                    `;
+                } else {
+                    tdAction.innerHTML = `
+                        <div class="rc-row-actions">
+                            <a href="/portal/appointments/${a.id}" class="rc-action-btn is-tonal" title="Xem chi tiết lịch hẹn">
+                                <i class="bi bi-eye"></i><span>Chi tiết</span>
+                            </a>
+                            <div class="dropdown">
+                                <button type="button" class="rc-action-btn is-icon-only" data-bs-toggle="dropdown" aria-expanded="false" title="Thao tác khác">
+                                    <i class="bi bi-three-dots"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm border rounded-3 py-1" style="min-width: 155px;">
+                                    <li>
+                                        <a class="dropdown-item small fw-semibold d-flex align-items-center gap-2" href="/portal/appointments/${a.id}/change">
+                                            <i class="bi bi-pencil text-primary"></i><span>Sửa / Đổi lịch</span>
+                                        </a>
+                                    </li>
+                                    <li><hr class="dropdown-divider my-1"></li>
+                                    <li>
+                                        <a class="dropdown-item small fw-semibold text-danger d-flex align-items-center gap-2" href="/portal/appointments/${a.id}">
+                                            <i class="bi bi-trash"></i><span>Hủy lịch hẹn</span>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    `;
+                }
+                tr.appendChild(tdAction);
 
                 rows.appendChild(tr);
             });
+
+            if (colCustomizer) colCustomizer.applyState();
         }
 
         await fetchAppointments();
@@ -306,17 +700,8 @@
         const options = await request('/options');
         const serviceDurations = new Map((options.services || []).map(s => [String(s.id), Number(s.durationMinutes || 30)]));
 
-        function addMinutesToTime(hhmm, mins) {
-            const parts = String(hhmm || '').slice(0, 5).split(':');
-            if (parts.length !== 2) return '';
-            const total = Number(parts[0]) * 60 + Number(parts[1]) + Number(mins || 30);
-            const h = Math.floor(total / 60) % 24;
-            const m = total % 60;
-            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-        }
-
         setSelect($('branchId'), options.branches, 'Chọn chi nhánh khám', b => b.name);
-        setSelect($('serviceId'), options.services, 'Chưa chọn dịch vụ cụ thể · Khám tổng quát (30 phút)', s => `${s.name} · ${s.durationMinutes} phút`);
+        setSelect($('serviceId'), options.services, 'Khám & tư vấn tổng quát (30 phút)', s => `${s.name} · ${s.durationMinutes} phút`);
         $('appointmentDate').min = localDate();
         $('appointmentDate').max = localDate(90);
 
@@ -325,6 +710,36 @@
         let hasSessionConflict = false;
         let appliedInitialDoctorPreselect = false;
         let sequence = 0;
+
+        function updateStickySummary() {
+            const pSel = $('profileId');
+            const pName = editing
+                ? (current?.patientName || 'Thành viên gia đình')
+                : (pSel?.selectedOptions?.[0]?.textContent || 'Đang chọn...');
+            if ($('sumPatientName')) $('sumPatientName').textContent = pName;
+
+            const bSel = $('branchId');
+            const bName = bSel?.value ? (bSel.selectedOptions?.[0]?.textContent || 'Đã chọn') : 'Chưa chọn';
+            if ($('sumBranchName')) $('sumBranchName').textContent = bName;
+
+            const sSel = $('serviceId');
+            const sName = sSel?.value ? (sSel.selectedOptions?.[0]?.textContent || 'Khám tổng quát') : 'Khám tổng quát (30 phút)';
+            if ($('sumServiceName')) $('sumServiceName').textContent = sName;
+
+            const dVal = $('appointmentDate')?.value;
+            const sessSel = $('preferredSession');
+            const sessName = sessSel?.value ? (sessSel.selectedOptions?.[0]?.textContent || sessSel.value) : '';
+            if ($('sumDateSession')) {
+                $('sumDateSession').textContent = dVal ? `${dateLabel(dVal)}${sessName ? ' · ' + sessName : ''}` : 'Chưa chọn';
+            }
+
+            const slotVal = $('slotTime')?.value;
+            const docSel = $('doctorId');
+            const docName = docSel?.value ? (docSel.selectedOptions?.[0]?.textContent || '') : 'Lễ tân điều phối';
+            if ($('sumSlotDoctor')) {
+                $('sumSlotDoctor').textContent = slotVal ? `${slotVal} · ${docName}` : docName;
+            }
+        }
 
         // Render Profile Selection Cards (FT35)
         const cardsGrid = $('profileCardsGrid');
@@ -342,7 +757,6 @@
                 `;
                 $('submitAppointment').disabled = true;
             } else {
-                // Determine which profile to select
                 let targetId = preSelectedProfileId;
                 if (!targetId || !options.profiles.some(p => String(p.id) === String(targetId))) {
                     const selfOrFirst = options.profiles.find(p => p.self) || options.profiles[0];
@@ -364,16 +778,17 @@
                     const firstChar = (p.name || 'A').charAt(0);
                     card.innerHTML = `
                         <div class="radio-indicator"></div>
-                        <div class="patient-avatar-mini" style="width: 44px; height: 44px; font-size: 16px;">
+                        <div class="patient-avatar-mini">
                             ${p.avatarUrl ? `<img src="${escapeHtml(p.avatarUrl)}" alt="${escapeHtml(p.name)}">` : `<span>${escapeHtml(firstChar)}</span>`}
                         </div>
                         <div class="profile-card-info">
                             <h4>${escapeHtml(p.name)}</h4>
-                            <div class="d-flex align-items-center gap-2 flex-wrap">
-                                <span class="badge ${p.self ? 'bg-primary' : ''}" style="${!p.self ? 'background-color: #7c3aed;' : ''}">${escapeHtml(p.relation || (p.self ? 'Bản thân' : 'Phụ thuộc'))}</span>
-                                <span class="patient-code-badge" style="font-size: 11px; padding: 2px 6px;">${escapeHtml(p.code)}</span>
+                            <div class="d-flex align-items-center gap-1 flex-wrap">
+                                <span class="role-badge ${p.self ? 'self' : 'dependent'}" style="font-size: 10.5px; padding: 1px 7px;">
+                                    ${escapeHtml(p.relation || (p.self ? 'Chủ hộ' : 'Phụ thuộc'))}
+                                </span>
+                                <span class="dv-code-pill" style="font-size: 11px; padding: 1px 6px;">${escapeHtml(p.code)}</span>
                             </div>
-                            <small class="text-muted d-block mt-1"><i class="bi bi-telephone me-1"></i>${escapeHtml(p.phone || 'Dùng chung SĐT')}</small>
                         </div>
                     `;
 
@@ -382,6 +797,7 @@
                         card.classList.add('selected');
                         $('profileId').value = String(p.id);
                         clearError();
+                        updateStickySummary();
                         availability().catch(e => error(e.message));
                     });
 
@@ -403,7 +819,7 @@
             $('branchId').disabled = true;
             $('serviceField').hidden = true;
             $('symptomsSection').hidden = true;
-            $('submitAppointment').innerHTML = '<i class="bi bi-check2-circle me-2"></i>Lưu ngày / buổi mới';
+            $('submitAppointment').innerHTML = '<i class="bi bi-check2-circle"></i><span>Lưu thay đổi lịch hẹn</span>';
         } else {
             if (preSelectedBranchId && options.branches?.some(b => String(b.id) === String(preSelectedBranchId))) {
                 $('branchId').value = String(preSelectedBranchId);
@@ -429,6 +845,8 @@
                 else $('preferredSession').value = 'EVENING';
             }
         }
+
+        updateStickySummary();
 
         async function loadSlots(token) {
             const select = $('slotTime');
@@ -478,26 +896,30 @@
                 $('submitAppointment').disabled = false;
                 if (chosenDoctorId) {
                     const selectedDocName = $('doctorId').selectedOptions[0]?.textContent || 'bác sĩ đã chọn';
-                    $('availabilityMessage').innerHTML = `<i class="bi bi-person-check-fill fs-5 me-2 text-primary"></i><span>Đang hiển thị <strong>${list.length} mốc giờ</strong> của ${escapeHtml(selectedDocName)}.</span>`;
+                    $('availabilityMessage').innerHTML = `<i class="bi bi-person-check-fill fs-5 me-2 text-success"></i><span>Đang hiển thị <strong>${list.length} mốc giờ</strong> của ${escapeHtml(selectedDocName)}.</span>`;
                     $('availabilityMessage').className = 'appointment-availability is-success d-flex align-items-center';
                 }
+                updateStickySummary();
                 await checkOverlapForSelectedSlot(token);
             } else if (hasSessionConflict) {
                 select.appendChild(option('', 'Hồ sơ đã có lịch hẹn trong buổi này'));
                 select.disabled = true;
                 $('submitAppointment').disabled = true;
+                updateStickySummary();
             } else if (chosenDoctorId) {
                 select.appendChild(option('', `Bác sĩ không còn giờ trống ${duration} phút trong buổi này`));
                 select.disabled = true;
                 $('submitAppointment').disabled = true;
                 $('availabilityMessage').innerHTML = `<i class="bi bi-calendar-x-fill fs-5 me-2 text-warning"></i><span>Bác sĩ đã chọn không còn sức chứa cho <strong>${duration} phút</strong> trong buổi này. Vui lòng chọn bác sĩ khác hoặc bỏ chọn bác sĩ.</span>`;
                 $('availabilityMessage').className = 'appointment-availability is-error d-flex align-items-center';
+                updateStickySummary();
             } else {
                 select.appendChild(option('', 'Không còn giờ phù hợp'));
                 select.disabled = true;
                 $('submitAppointment').disabled = true;
                 $('availabilityMessage').innerHTML = '<i class="bi bi-x-circle-fill fs-5 me-2 text-danger"></i><span>Không còn giờ phù hợp trong buổi này. Vui lòng chọn buổi khám hoặc ngày khác.</span>';
                 $('availabilityMessage').className = 'appointment-availability is-error d-flex align-items-center';
+                updateStickySummary();
             }
         }
 
@@ -507,8 +929,9 @@
             const doctor = $('doctorId'), message = $('availabilityMessage'), button = $('submitAppointment');
             available = false; hasSessionConflict = false; button.disabled = true; doctor.disabled = true;
             $('slotTime').disabled = true; $('slotTime').replaceChildren(option('', 'Chọn ngày và buổi trước'));
-            doctor.replaceChildren(option('', 'Không yêu cầu bác sĩ cụ thể · Hệ thống phân bổ phù hợp'));
+            doctor.replaceChildren(option('', 'Không yêu cầu cụ thể · Lễ tân phân bổ'));
             message.className = 'appointment-availability d-flex align-items-center gap-2';
+            updateStickySummary();
 
             if (!branchId || !date || !session) {
                 message.innerHTML = '<i class="bi bi-info-circle-fill fs-5 me-2 text-primary"></i><span>Vui lòng chọn cơ sở, ngày và buổi khám để kiểm tra khả năng tiếp nhận.</span>';
@@ -569,6 +992,7 @@
         if ($('slotTime')) {
             $('slotTime').addEventListener('change', () => {
                 originalOverlapSlot = null;
+                updateStickySummary();
                 checkOverlapForSelectedSlot(sequence).catch(() => {});
             });
         }
@@ -648,6 +1072,7 @@
                             originalOverlapSlot = null;
                             if ($('slotTime') && back) {
                                 $('slotTime').value = back;
+                                updateStickySummary();
                                 checkOverlapForSelectedSlot(sequence).catch(() => {});
                             }
                         });
@@ -744,40 +1169,51 @@
                     }
                 });
             }
+
+            const showMoreBtn = panel.querySelector('.js-show-more-slots');
+            if (showMoreBtn) {
+                showMoreBtn.addEventListener('click', () => {
+                    panel.querySelectorAll('.js-extra-suggest-chip').forEach(el => el.classList.remove('d-none'));
+                    showMoreBtn.remove();
+                });
+            }
+
             panel.querySelectorAll('.js-overlap-suggest-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
-                    const targetSlot = btn.getAttribute('data-slot');
-                    if (targetSlot && $('slotTime')) {
-                        if (!originalOverlapSlot) {
-                            originalOverlapSlot = slotVal;
-                        }
-                        $('slotTime').value = targetSlot;
-                        checkOverlapForSelectedSlot(sequence).catch(() => {});
+                    const targetSlot = btn.dataset.slot;
+                    const select = $('slotTime');
+                    if (!select || !targetSlot) return;
+                    if (!originalOverlapSlot) {
+                        originalOverlapSlot = select.value;
                     }
+                    if (!Array.from(select.options).some(o => o.value === targetSlot)) {
+                        select.appendChild(option(targetSlot, targetSlot));
+                    }
+                    select.value = targetSlot;
+                    clearError();
+                    updateStickySummary();
+                    checkOverlapForSelectedSlot(sequence).catch(() => {});
                 });
             });
+
             panel.querySelectorAll('.js-alt-session-btn').forEach(btn => {
                 btn.addEventListener('click', async () => {
-                    const targetDate = btn.getAttribute('data-date');
-                    const targetSession = btn.getAttribute('data-session');
-                    const targetSlot = btn.getAttribute('data-slot');
-                    if (targetDate && $('appointmentDate')) $('appointmentDate').value = targetDate;
-                    if (targetSession && $('preferredSession')) $('preferredSession').value = targetSession;
-                    originalOverlapSlot = null;
-                    await checkAvailability();
-                    if (targetSlot && $('slotTime')) {
-                        $('slotTime').value = targetSlot;
+                    const altDate = btn.dataset.date;
+                    const altSess = btn.dataset.session;
+                    const altSlot = btn.dataset.slot;
+                    if (altDate && $('appointmentDate')) $('appointmentDate').value = altDate;
+                    if (altSess && $('preferredSession')) $('preferredSession').value = altSess;
+                    clearError();
+                    await availability().catch(e => error(e.message));
+                    const select = $('slotTime');
+                    if (select && altSlot) {
+                        if (!Array.from(select.options).some(o => o.value === altSlot)) {
+                            select.appendChild(option(altSlot, altSlot));
+                        }
+                        select.value = altSlot;
+                        updateStickySummary();
                         await checkOverlapForSelectedSlot(sequence).catch(() => {});
                     }
-                });
-            });
-            panel.querySelectorAll('.js-show-more-slots').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const group = btn.closest('.js-suggest-group');
-                    if (group) {
-                        group.querySelectorAll('.js-extra-suggest-chip').forEach(el => el.classList.remove('d-none'));
-                    }
-                    btn.remove();
                 });
             });
         }
@@ -818,6 +1254,7 @@
 
         $('branchId').addEventListener('change', async () => {
             await loadPortalSessions($('branchId').value);
+            updateStickySummary();
             availability().catch(e => error(e.message));
         });
         ['appointmentDate', 'preferredSession'].forEach(field =>
@@ -826,9 +1263,11 @@
                     alert('Không thể chọn ngày trong quá khứ. Hệ thống đã tự động chuyển về ngày hôm nay.');
                     $('appointmentDate').value = localDate();
                 }
+                updateStickySummary();
                 availability().catch(e => error(e.message));
             }));
         ['doctorId', 'serviceId'].forEach(field => $(field).addEventListener('change', () => {
+            updateStickySummary();
             if (available) loadSlots(sequence).catch(e => error(e.message));
         }));
 
@@ -907,10 +1346,16 @@
         const id = $('appointmentDetail').dataset.appointmentId;
         const detail = await request(`/${id}`), a = detail.appointment;
         $('appointmentCode').textContent = a.code;
+        const statusBadge = $('appointmentStatusBadge');
+        if (statusBadge) {
+            statusBadge.className = `rc-status-pill ${statusClass[a.status] || 'st-muted'}`;
+            statusBadge.textContent = statusLabel[a.status] || a.status;
+        }
+
         const saved = new URLSearchParams(location.search).get('saved');
         if (saved) {
-            $('successMessage').innerHTML = `<i class="bi bi-check-circle-fill me-2 fs-5"></i><span>${saved === 'cancelled' ? 'Đã hủy lịch hẹn thành công.'
-                : saved === 'changed' ? 'Đã gửi yêu cầu đổi lịch hẹn. Lễ tân sẽ xác nhận lại.'
+            $('successMessage').innerHTML = `<i class="bi bi-check-circle-fill me-2 fs-5 text-success"></i><span>${saved === 'cancelled' ? 'Đã hủy phiếu lịch hẹn thành công.'
+                : saved === 'changed' ? 'Đã gửi yêu cầu thay đổi lịch hẹn. Lễ tân sẽ xác nhận lại.'
                     : 'Đã gửi yêu cầu đặt lịch khám thành công. Lễ tân phòng khám sẽ sớm xác nhận.'}</span>`;
             $('successMessage').hidden = false;
         }
@@ -937,46 +1382,52 @@
 
         const facts = $('appointmentFacts');
         const items = [
-            ['Mã lịch hẹn', a.code + (a.code.startsWith('TK') ? ' (Lịch tái khám)' : '')],
-            ['Người đi khám', a.patientName],
-            ['Cơ sở khám', a.branchName],
-            ['Ngày khám', dateLabel(a.date)],
-            ['Buổi khám', dynamicSessionLabel],
-            ['Giờ hẹn dự kiến', a.expectedTime ? a.expectedTime.slice(0, 5) : 'Linh hoạt trong buổi'],
-            ['Bác sĩ phụ trách', a.requestedDoctorName || (a.code.startsWith('TK') ? 'Bác sĩ điều trị' : 'Không yêu cầu đích danh · Lễ tân điều phối')],
-            ['Dịch vụ quan tâm', a.serviceName || 'Khám & tư vấn tổng quát'],
-            ['Tình trạng ban đầu / Lời dặn', a.symptoms || 'Chưa ghi chú'],
-            ['Trạng thái', statusLabel[a.status] || a.status],
-            ['Số lần đổi lịch', `${a.rescheduleCount} / 3 lần tối đa`],
-            ['Lý do hủy', a.cancelReason || '—']
+            ['bi-upc-scan', 'Mã lịch hẹn', a.code + (a.code.startsWith('TK') ? ' (Lịch tái khám)' : '')],
+            ['bi-person-vcard', 'Người đi khám', a.patientName],
+            ['bi-hospital', 'Cơ sở phòng khám', a.branchName],
+            ['bi-calendar-event', 'Ngày hẹn khám', dateLabel(a.date)],
+            ['bi-sun', 'Buổi / Ca khám', dynamicSessionLabel],
+            ['bi-clock', 'Giờ hẹn dự kiến', a.expectedTime ? a.expectedTime.slice(0, 5) : 'Linh hoạt trong buổi'],
+            ['bi-person-badge', 'Bác sĩ phụ trách', a.requestedDoctorName || (a.code.startsWith('TK') ? 'Bác sĩ điều trị' : 'Lễ tân điều phối bác sĩ')],
+            ['bi-stars', 'Dịch vụ quan tâm', a.serviceName || 'Khám & tư vấn tổng quát'],
+            ['bi-arrow-repeat', 'Số lần đổi lịch', `${a.rescheduleCount} / 3 lần tối đa`],
+            ['bi-chat-left-text', 'Triệu chứng / Lời dặn', a.symptoms || 'Chưa ghi chú'],
+            ...(a.cancelReason ? [['bi-x-octagon', 'Lý do hủy lịch', a.cancelReason]] : [])
         ];
         facts.replaceChildren();
-        items.forEach(([label, value]) => {
-            const box = document.createElement('div'), heading = document.createElement('span'), content = document.createElement('strong');
-            heading.textContent = label; content.textContent = value; box.append(heading, content); facts.appendChild(box);
+        items.forEach(([icon, label, value]) => {
+            const box = document.createElement('div');
+            box.className = 'portal-info-box';
+            if (label.includes('Triệu chứng') || label.includes('Lý do hủy')) {
+                box.style.gridColumn = '1 / -1';
+            }
+            box.innerHTML = `
+                <span class="info-label"><i class="bi ${icon} text-primary"></i>${escapeHtml(label)}</span>
+                <span class="info-val">${escapeHtml(value)}</span>
+            `;
+            facts.appendChild(box);
         });
 
-        // Timeline History
         const history = $('appointmentHistory');
         if (history) {
             history.replaceChildren();
             if (!detail.history || !detail.history.length) {
                 const empty = document.createElement('li');
-                empty.className = 'text-muted small py-2';
+                empty.className = 'portal-micro-empty';
                 empty.textContent = 'Chưa có lịch sử thay đổi.';
                 history.appendChild(empty);
             } else {
                 detail.history.forEach((h, idx) => {
                     const item = document.createElement('li');
-                    item.className = 'timeline-entry mb-3';
+                    item.className = 'timeline-entry';
                     item.innerHTML = `
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="badge bg-primary-subtle text-primary border py-1 px-2 fw-semibold">
-                                <i class="bi bi-clock-history me-1"></i>${escapeHtml(h.action)}
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                            <span class="badge bg-info-subtle text-primary border border-info-subtle py-1 px-2 fw-bold">
+                                <i class="bi bi-check2-circle me-1"></i>${escapeHtml(h.action)}
                             </span>
-                            <span class="text-muted small">${h.createdAt ? escapeHtml(h.createdAt.replace('T', ' ').slice(0, 16)) : `#${idx + 1}`}</span>
+                            <span class="text-muted small fw-semibold">${h.createdAt ? escapeHtml(h.createdAt.replace('T', ' ').slice(0, 16)) : `#${idx + 1}`}</span>
                         </div>
-                        ${h.reason ? `<div class="small text-muted fst-italic mt-1 ps-2 border-start border-2 border-primary-subtle">${escapeHtml(h.reason)}</div>` : ''}
+                        ${h.reason ? `<div class="small text-secondary mt-1.5 ps-2 border-start border-2 border-info">${escapeHtml(h.reason)}</div>` : ''}
                     `;
                     history.appendChild(item);
                 });

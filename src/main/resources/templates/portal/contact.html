@@ -1,130 +1,532 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
+
 <head th:replace="~{fragments/head :: head('Hệ thống Cơ sở & Liên hệ')}"></head>
-<body class="cp-body">
 
-<header th:replace="~{fragments/header :: siteHeader}"></header>
+<body class="cp-body"
+    th:with="effectivePhone=${effectiveContactPhone != null and !#strings.isEmpty(effectiveContactPhone) ? effectiveContactPhone : '0987654321'},
+             activeBr=${currentPortalBranch != null ? currentPortalBranch : primaryBranch}">
 
-<!-- PAGE BANNER -->
-<section class="cp-page-banner">
-    <div class="container-xl">
-        <ol class="cp-page-banner__breadcrumb">
-            <li><a th:href="@{/}">Trang chủ</a></li>
-            <li><i class="bi bi-chevron-right small"></i></li>
-            <li>Hệ thống Cơ sở &amp; Liên hệ</li>
-        </ol>
-        <h1 class="cp-page-banner__title">Hệ thống Cơ sở &amp; Thông tin Liên hệ</h1>
-        <p class="cp-page-banner__desc">
-            Tra cứu địa chỉ, số điện thoại hotline, email và khung giờ hoạt động của các cơ sở thuộc
-            Hệ thống Nha khoa Cường Việt.
-        </p>
-    </div>
-</section>
+    <header th:replace="~{fragments/header :: siteHeader}"></header>
 
-<main class="cp-section cp-section--soft">
-    <div class="container-xl">
+    <style>
+        /* =====================================================================
+           MODERN CLINICAL CONTACT PAGE (ĐỒNG BỘ VỚI /home MỚI)
+           ===================================================================== */
+        body.cp-body:has(.ct-v2) {
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
 
-        <!-- DANH SÁCH CƠ SỞ ĐANG HOẠT ĐỘNG TỪ DB -->
-        <div class="cp-card-grid-2" th:if="${branches != null and !#lists.isEmpty(branches)}">
-            <div class="cp-branch-card" th:each="br : ${branches}">
-                <div class="cp-branch-card__head">
-                    <span class="cp-branch-card__icon">
-                        <i class="bi bi-hospital-fill"></i>
-                    </span>
-                    <div>
-                        <div class="d-flex align-items-center gap-2 mb-1">
-                            <span class="badge bg-primary-subtle text-primary fw-bold font-monospace"
-                                  th:text="${br.branchCode}">CN01</span>
-                            <span class="badge bg-success-subtle text-success">Đang hoạt động</span>
+        .ct-v2 {
+            font-family: 'Roboto', -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+            color: #0f172a;
+        }
+
+        .ct-hero {
+            background:
+                radial-gradient(circle at 86% 18%, rgba(56, 189, 248, 0.12) 0%, rgba(56, 189, 248, 0) 44%),
+                linear-gradient(180deg, #f0f6fe 0%, #ffffff 100%);
+            border-bottom: 1px solid #e2e8f0;
+            padding: 48px 0 40px;
+        }
+
+        .ct-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #1f56c4;
+            background: #eff6ff;
+            border: 1px solid #dbeafe;
+            padding: 5px 13px;
+            border-radius: 999px;
+            margin-bottom: 14px;
+        }
+
+        .ct-hero__title {
+            font-size: clamp(28px, 3.4vw, 40px);
+            font-weight: 800;
+            letter-spacing: -0.025em;
+            color: #0f172a;
+            margin-bottom: 10px;
+        }
+
+        .ct-hero__desc {
+            font-size: 15.5px;
+            line-height: 1.68;
+            color: #475569;
+            max-width: 640px;
+            margin-bottom: 0;
+        }
+
+        .ct-quick-bar {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px;
+            margin-top: 28px;
+        }
+
+        @media (max-width: 991.98px) {
+            .ct-quick-bar {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .ct-quick-card {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 16px 18px;
+            box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.07);
+        }
+
+        .ct-quick-card__icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: #eff6ff;
+            color: #1f56c4;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 19px;
+            flex-shrink: 0;
+        }
+
+        .ct-quick-card__label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .ct-quick-card__val {
+            font-size: 15px;
+            font-weight: 700;
+            color: #0f172a;
+            text-decoration: none;
+        }
+
+        a.ct-quick-card__val:hover {
+            color: #1f56c4;
+        }
+
+        /* Branch Grid & Cards */
+        .ct-main {
+            padding: 44px 0 60px;
+        }
+
+        .ct-branch-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 24px;
+        }
+
+        @media (max-width: 991.98px) {
+            .ct-branch-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .ct-branch-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 20px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 6px 22px -12px rgba(15, 23, 42, 0.08);
+            transition: transform 0.24s ease, box-shadow 0.24s ease, border-color 0.24s ease;
+        }
+
+        .ct-branch-card:hover {
+            transform: translateY(-3px);
+            border-color: #93c5fd;
+            box-shadow: 0 18px 34px -14px rgba(31, 86, 196, 0.16);
+        }
+
+        .ct-branch-card.is-current {
+            border-color: #60a5fa;
+            box-shadow: 0 10px 28px -12px rgba(31, 86, 196, 0.2);
+        }
+
+        .ct-branch-card__media {
+            position: relative;
+            height: 196px;
+            background: #e2e8f0;
+            overflow: hidden;
+        }
+
+        .ct-branch-card__media img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.4s ease;
+        }
+
+        .ct-branch-card:hover .ct-branch-card__media img {
+            transform: scale(1.03);
+        }
+
+        .ct-branch-card__badges {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            right: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .ct-pill-code {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(8px);
+            color: #ffffff;
+            font-family: "JetBrains Mono", monospace;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 8px;
+        }
+
+        .ct-pill-status {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(8px);
+            color: #15803d;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 4px 11px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+        }
+
+        .ct-pill-status.is-selected {
+            background: #1f56c4;
+            color: #ffffff;
+        }
+
+        .ct-branch-card__body {
+            padding: 22px 24px 24px;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        .ct-branch-card__title {
+            font-size: 19px;
+            font-weight: 800;
+            color: #0f172a;
+            margin: 0 0 6px;
+            line-height: 1.3;
+        }
+
+        .ct-branch-card__addr {
+            font-size: 14px;
+            color: #475569;
+            line-height: 1.55;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: flex-start;
+            gap: 7px;
+        }
+
+        .ct-branch-card__addr i {
+            color: #1f56c4;
+            margin-top: 2px;
+            flex-shrink: 0;
+        }
+
+        .ct-info-box {
+            background: #f8fafc;
+            border: 1px solid #eef2f6;
+            border-radius: 14px;
+            padding: 12px 14px;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px 14px;
+            margin-bottom: 18px;
+        }
+
+        @media (max-width: 575.98px) {
+            .ct-info-box {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .ct-info-item__label {
+            display: block;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: #64748b;
+            margin-bottom: 2px;
+        }
+
+        .ct-info-item__val {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #0f172a;
+            text-decoration: none;
+            word-break: break-word;
+        }
+
+        a.ct-info-item__val {
+            color: #1f56c4;
+        }
+
+        a.ct-info-item__val:hover {
+            text-decoration: underline;
+        }
+
+        .ct-branch-card__foot {
+            margin-top: auto;
+            padding-top: 16px;
+            border-top: 1px solid #f1f5f9;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .ct-btn-ghost {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 13px;
+            border-radius: 10px;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            color: #334155;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .ct-btn-ghost:hover {
+            background: #eff6ff;
+            border-color: #93c5fd;
+            color: #1f56c4;
+        }
+
+        .ct-btn-primary {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 9px 16px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #1f56c4 0%, #1643a2 100%);
+            border: 1px solid #1a4bb0;
+            color: #ffffff;
+            font-size: 13.5px;
+            font-weight: 600;
+            text-decoration: none;
+            box-shadow: 0 6px 16px -6px rgba(31, 86, 196, 0.4);
+            transition: all 0.2s ease;
+        }
+
+        .ct-btn-primary:hover {
+            background: linear-gradient(135deg, #1847a8 0%, #103482 100%);
+            color: #ffffff;
+            transform: translateY(-1px);
+        }
+
+        .ct-support-strip {
+            margin-top: 28px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 18px;
+            padding: 22px 26px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+    </style>
+
+    <div class="ct-v2">
+        <!-- HERO ĐẦU TRANG GỌN SẠCH -->
+        <section class="ct-hero">
+            <div class="container-xl">
+                <nav aria-label="breadcrumb" class="mb-2">
+                    <ol class="breadcrumb small mb-2">
+                        <li class="breadcrumb-item"><a th:href="@{/home}" class="text-decoration-none text-secondary">Trang chủ</a></li>
+                        <li class="breadcrumb-item active fw-semibold text-primary" aria-current="page">Chi nhánh &amp; Liên hệ</li>
+                    </ol>
+                </nav>
+
+                <span class="ct-eyebrow">
+                    <i class="bi bi-geo-alt-fill"></i> Hệ thống chi nhánh &amp; Hỗ trợ
+                </span>
+                <h1 class="ct-hero__title">Hệ thống Cơ sở Nha khoa Cường Việt</h1>
+                <p class="ct-hero__desc">
+                    Tra cứu địa chỉ, số điện thoại tiếp nhận, khung giờ mở cửa của từng chi nhánh và chọn cơ sở thuận tiện nhất để đặt lịch thăm khám.
+                </p>
+
+                <!-- 3 THẺ TÓM TẮT KẾT NỐI NHANH -->
+                <div class="ct-quick-bar">
+                    <div class="ct-quick-card">
+                        <span class="ct-quick-card__icon"><i class="bi bi-telephone-outbound-fill"></i></span>
+                        <div>
+                            <span class="ct-quick-card__label">Hotline tư vấn &amp; đặt hẹn</span>
+                            <a th:href="'tel:' + ${effectivePhone}" class="ct-quick-card__val" th:text="${effectivePhone}">0987654321</a>
                         </div>
-                        <h2 class="h5 fw-bold text-dark mb-0" th:text="${br.branchName}">Tên cơ sở</h2>
+                    </div>
+                    <div class="ct-quick-card">
+                        <span class="ct-quick-card__icon"><i class="bi bi-clock-history"></i></span>
+                        <div>
+                            <span class="ct-quick-card__label">Khung giờ phục vụ chung</span>
+                            <span class="ct-quick-card__val"
+                                  th:text="${activeBr != null and activeBr.openingTime != null and activeBr.closingTime != null
+                                      ? #temporals.format(activeBr.openingTime, 'HH:mm') + ' – ' + #temporals.format(activeBr.closingTime, 'HH:mm') + ' · Cả tuần'
+                                      : '08:00 – 20:00 · Thứ 2 – Chủ nhật'}">08:00 – 20:00 · Cả tuần</span>
+                        </div>
+                    </div>
+                    <div class="ct-quick-card">
+                        <span class="ct-quick-card__icon"><i class="bi bi-chat-dots-fill"></i></span>
+                        <div>
+                            <span class="ct-quick-card__label">Hỗ trợ trực tuyến</span>
+                            <span class="ct-quick-card__val">Chat góc phải màn hình</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- DANH SÁCH CHI NHÁNH -->
+        <main class="ct-main">
+            <div class="container-xl">
+
+                <div class="ct-branch-grid" th:if="${branches != null and !#lists.isEmpty(branches)}">
+                    <article class="ct-branch-card" th:each="br : ${branches}"
+                             th:with="isCurrent=${currentPortalBranch != null and currentPortalBranch.branchId == br.branchId}"
+                             th:classappend="${isCurrent} ? 'is-current' : ''">
+
+                        <div class="ct-branch-card__media">
+                            <img th:src="${br.imageUrl != null and !#strings.isEmpty(br.imageUrl) ? br.imageUrl : '/uploads/images/storefont.png'}"
+                                 src="/uploads/images/storefont.png"
+                                 th:alt="'Cơ sở ' + ${br.branchName}"
+                                 loading="lazy" />
+                            <div class="ct-branch-card__badges">
+                                <span class="ct-pill-code" th:text="${br.branchCode}">CN01</span>
+                                <span class="ct-pill-status is-selected" th:if="${isCurrent}">
+                                    <i class="bi bi-check-circle-fill"></i> Cơ sở đang xem
+                                </span>
+                                <span class="ct-pill-status" th:if="${!isCurrent}">
+                                    <i class="bi bi-circle-fill" style="font-size: 7px;"></i> Đang hoạt động
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="ct-branch-card__body">
+                            <h2 class="ct-branch-card__title" th:text="${br.branchName}">Tên cơ sở</h2>
+
+                            <p class="ct-branch-card__addr">
+                                <i class="bi bi-geo-alt-fill"></i>
+                                <span th:text="${br.address}">Địa chỉ chi nhánh</span>
+                            </p>
+
+                            <div class="ct-info-box">
+                                <div>
+                                    <span class="ct-info-item__label">Điện thoại cơ sở</span>
+                                    <a th:if="${br.phone != null and !#strings.isEmpty(br.phone)}"
+                                       th:href="'tel:' + ${br.phone}" class="ct-info-item__val"
+                                       th:text="${br.phone}">0900 000 000</a>
+                                    <span th:if="${br.phone == null or #strings.isEmpty(br.phone)}"
+                                          class="ct-info-item__val text-muted">Đang cập nhật</span>
+                                </div>
+                                <div>
+                                    <span class="ct-info-item__label">Giờ đón khách</span>
+                                    <span class="ct-info-item__val"
+                                          th:text="${br.openingTime != null and br.closingTime != null
+                                              ? #temporals.format(br.openingTime, 'HH:mm') + ' – ' + #temporals.format(br.closingTime, 'HH:mm')
+                                              : '08:00 – 20:00'}">08:00 – 20:00</span>
+                                </div>
+                                <div>
+                                    <span class="ct-info-item__label">Ngày làm việc</span>
+                                    <span class="ct-info-item__val"
+                                          th:text="${br.workingDays != null and !#strings.isEmpty(br.workingDays)
+                                              ? 'Thứ ' + br.workingDays
+                                              : 'Thứ 2 – Chủ nhật'}">Thứ 2 – Chủ nhật</span>
+                                </div>
+                                <div th:if="${br.email != null and !#strings.isEmpty(br.email)}">
+                                    <span class="ct-info-item__label">Email tiếp nhận</span>
+                                    <a th:href="'mailto:' + ${br.email}" class="ct-info-item__val"
+                                       th:text="${br.email}">contact@cuongvietdental.vn</a>
+                                </div>
+                            </div>
+
+                            <div class="ct-branch-card__foot">
+                                <div class="d-flex flex-wrap gap-2">
+                                    <a th:href="@{/doctors(branchId=${br.branchId})}" class="ct-btn-ghost">
+                                        <i class="bi bi-person-badge"></i> Bác sĩ tại cơ sở
+                                    </a>
+                                    <a th:href="'https://www.google.com/maps/search/?api=1&query=' + ${#uris.escapeQueryParam(br.branchName + ' ' + br.address)}"
+                                       target="_blank" rel="noopener" class="ct-btn-ghost">
+                                        <i class="bi bi-map"></i> Bản đồ
+                                    </a>
+                                </div>
+
+                                <a th:href="@{/home(openBooking='true',branchId=${br.branchId})}" class="ct-btn-primary">
+                                    <i class="bi bi-calendar2-check"></i> Đặt lịch khám
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+
+                <!-- EMPTY STATE -->
+                <div class="empty-state-box bg-white rounded-4 border p-5 text-center"
+                     th:if="${branches == null or #lists.isEmpty(branches)}">
+                    <i class="bi bi-building-exclamation fs-1 text-muted mb-2 d-block"></i>
+                    <h6 class="fw-bold">Chưa có cơ sở hoạt động</h6>
+                    <p class="text-muted mb-3">Thông tin các chi nhánh đang được cập nhật. Quý khách vui lòng liên hệ hotline để được hỗ trợ.</p>
+                    <a th:href="'tel:' + ${effectivePhone}" class="ct-btn-primary">
+                        <i class="bi bi-telephone-fill"></i> Gọi tư vấn ngay
+                    </a>
+                </div>
+
+                <!-- DẢI KẾT NỐI TRỰC TUYẾN NHẸ NHÀNG (KHÔNG LẶP CTA XANH ĐẬM) -->
+                <div class="ct-support-strip">
+                    <div class="d-flex align-items-start gap-3" style="max-width: 680px;">
+                        <span class="ct-quick-card__icon"><i class="bi bi-headset"></i></span>
+                        <div>
+                            <h3 class="h6 fw-bold text-dark mb-1">Cần tư vấn trước khi đến phòng khám?</h3>
+                            <p class="small text-secondary mb-0" style="line-height: 1.6;">
+                                Bấm vào nút <strong>Chat trực tuyến</strong> ở góc dưới bên phải màn hình để trao đổi trực tiếp với Lễ tân cơ sở, hoặc tham khảo trước bảng giá dịch vụ niêm yết.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a th:href="@{/services}" class="ct-btn-ghost">
+                            <i class="bi bi-card-list"></i> Xem bảng giá dịch vụ
+                        </a>
+                        <a th:href="@{/doctors}" class="ct-btn-ghost">
+                            <i class="bi bi-people"></i> Đội ngũ bác sĩ
+                        </a>
                     </div>
                 </div>
 
-                <ul class="cp-branch-card__list">
-                    <li>
-                        <i class="bi bi-geo-alt-fill"></i>
-                        <div>
-                            <span class="text-muted d-block small">Địa chỉ cơ sở:</span>
-                            <strong class="text-dark" th:text="${br.address}">Địa chỉ chi nhánh</strong>
-                        </div>
-                    </li>
-                    <li th:if="${br.phone != null and !#strings.isEmpty(br.phone)}">
-                        <i class="bi bi-telephone-fill"></i>
-                        <div>
-                            <span class="text-muted d-block small">Điện thoại / Hotline:</span>
-                            <a th:href="'tel:' + ${br.phone}" class="fw-bold text-primary" th:text="${br.phone}">0900 000 000</a>
-                        </div>
-                    </li>
-                    <li th:if="${br.email != null and !#strings.isEmpty(br.email)}">
-                        <i class="bi bi-envelope-fill"></i>
-                        <div>
-                            <span class="text-muted d-block small">Email liên hệ:</span>
-                            <a th:href="'mailto:' + ${br.email}" class="fw-semibold text-dark" th:text="${br.email}">contact@cuongvietdental.vn</a>
-                        </div>
-                    </li>
-                    <li th:if="${br.openingTime != null and br.closingTime != null}">
-                        <i class="bi bi-clock-fill"></i>
-                        <div>
-                            <span class="text-muted d-block small">Giờ mở cửa đón khách:</span>
-                            <strong class="text-dark"
-                                    th:text="${#temporals.format(br.openingTime, 'HH:mm')} + ' - ' + ${#temporals.format(br.closingTime, 'HH:mm')}">08:00 - 20:00</strong>
-                        </div>
-                    </li>
-                </ul>
-
-                <div class="d-flex flex-wrap gap-2 mt-auto pt-3 border-top">
-                    <a th:href="@{/doctors(branchId=${br.branchId})}" class="btn-outline-brand flex-grow-1">
-                        <i class="bi bi-people"></i> Xem bác sĩ tại cơ sở
-                    </a>
-                    <a th:href="@{/news(branchId=${br.branchId})}" class="btn-light-soft">
-                        <i class="bi bi-newspaper"></i> Tin tức cơ sở
-                    </a>
-                    <a th:if="${session.loggedInUser != null and isPatientUser}"
-                       th:href="@{/portal/appointments/new}" class="btn-brand">
-                        <i class="bi bi-calendar2-plus"></i> Đặt lịch khám
-                    </a>
-                    <a th:if="${session.loggedInUser == null}"
-                       th:href="@{/login}" class="btn-brand">
-                        <i class="bi bi-calendar2-check"></i> Đặt lịch khám
-                    </a>
-                </div>
             </div>
-        </div>
-
-        <!-- EMPTY STATE -->
-        <div class="empty-state-box bg-white rounded-4 border p-5"
-             th:if="${branches == null or #lists.isEmpty(branches)}">
-            <i class="bi bi-building-exclamation empty-icon"></i>
-            <h6>Chưa có cơ sở hoạt động</h6>
-            <p class="mb-0">Thông tin các chi nhánh phòng khám hiện đang được cập nhật trên hệ thống.</p>
-        </div>
-
-        <!-- HƯỚNG DẪN KẾT NỐI TRỰC TUYẾN -->
-        <div class="bg-white rounded-4 border p-4 shadow-sm mt-4">
-            <div class="row align-items-center g-4">
-                <div class="col-lg-8">
-                    <h3 class="h5 fw-bold text-dark mb-2">
-                        <i class="bi bi-chat-dots-fill text-primary me-2"></i>Kênh hỗ trợ trực tuyến trên CV-DCMS
-                    </h3>
-                    <p class="text-secondary mb-0" style="line-height:1.65;">
-                        Bên cạnh tổng đài điện thoại tại từng chi nhánh, quý khách có thể sử dụng biểu tượng
-                        <strong>Chat trực tuyến</strong> ở góc dưới bên phải màn hình để nhắn tin trực tiếp với
-                        đội ngũ Lễ tân và Bác sĩ thuộc cơ sở đăng ký khám.
-                    </p>
-                </div>
-                <div class="col-lg-4 text-lg-end">
-                    <a th:href="@{/services}" class="btn-outline-brand me-2">Bảng giá dịch vụ</a>
-                    <a th:href="@{/doctors}" class="btn-brand">Đội ngũ bác sĩ</a>
-                </div>
-            </div>
-        </div>
-
+        </main>
     </div>
-</main>
 
-<section th:replace="~{fragments/footer :: ctaBanner}"></section>
-<footer th:replace="~{fragments/footer :: siteFooter}"></footer>
+    <footer th:replace="~{fragments/footer :: siteFooter}"></footer>
 
 </body>
+
 </html>

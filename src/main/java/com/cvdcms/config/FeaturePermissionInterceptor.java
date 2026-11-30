@@ -214,6 +214,9 @@ public class FeaturePermissionInterceptor implements HandlerInterceptor {
             }
             return List.of("TREATMENT_PLAN_MANAGE");
         }
+        if (uri.startsWith("/admin/notifications") || uri.startsWith("/api/admin/notifications")) {
+            return List.of("SYSTEM_AUDIT");
+        }
         if (uri.startsWith("/doctor/notifications") || uri.startsWith("/api/doctor/notifications")) {
             return List.of("MEDICAL_RECORD_VIEW", "CLINICAL_DAILY_VISITS", "CLINICAL_WORKFLOWS", "CUSTOMER_CARE_MANAGE");
         }

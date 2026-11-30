@@ -147,8 +147,8 @@
     margin: 0;
 }
 
-/* VTTech-style Filtered Summary Strip */
-.fin-vt-summary-grid {
+/* Filtered Summary Strip */
+.fin-sum-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
@@ -156,12 +156,12 @@
 }
 
 @media (max-width: 900px) {
-    .fin-vt-summary-grid {
+    .fin-sum-grid {
         grid-template-columns: 1fr;
     }
 }
 
-.fin-vt-summary-card {
+.fin-sum-card {
     background: #f1f5f9;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
@@ -172,12 +172,12 @@
     transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.fin-vt-summary-card:hover {
+.fin-sum-card:hover {
     border-color: #cbd5e1;
     box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
 }
 
-.fin-vt-summary-head {
+.fin-sum-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -185,14 +185,14 @@
     margin-bottom: 6px;
 }
 
-.fin-vt-summary-label {
+.fin-sum-label {
     font-size: 13px;
     font-weight: 700;
     color: #334155;
     margin: 0;
 }
 
-.fin-vt-summary-value {
+.fin-sum-value {
     font-size: 23px;
     font-weight: 700;
     line-height: 1.25;
@@ -201,19 +201,19 @@
     margin: 0;
 }
 
-.fin-vt-summary-value.is-danger {
+.fin-sum-value.is-danger {
     color: #dc2626;
 }
 
-.fin-vt-summary-value.is-dark {
+.fin-sum-value.is-dark {
     color: #0f172a;
 }
 
-.fin-vt-summary-value.is-success {
+.fin-sum-value.is-success {
     color: #059669;
 }
 
-.fin-vt-summary-sub {
+.fin-sum-sub {
     margin-top: 6px;
     font-size: 12px;
     color: #64748b;
@@ -223,7 +223,7 @@
     gap: 6px;
 }
 
-.fin-vt-quick-btn {
+.fin-sum-quick-btn {
     width: 26px;
     height: 26px;
     border-radius: 6px;
@@ -236,35 +236,35 @@
     transition: background-color 0.15s, transform 0.15s;
 }
 
-.fin-vt-quick-btn:hover {
+.fin-sum-quick-btn:hover {
     transform: scale(1.06);
 }
 
-.fin-vt-quick-btn.is-income {
+.fin-sum-quick-btn.is-income {
     color: #16a34a;
     background: #dcfce7;
 }
 
-.fin-vt-quick-btn.is-income:hover {
+.fin-sum-quick-btn.is-income:hover {
     background: #bbf7d0;
     color: #15803d;
 }
 
-.fin-vt-quick-btn.is-expense {
+.fin-sum-quick-btn.is-expense {
     color: #dc2626;
     background: #fee2e2;
 }
 
-.fin-vt-quick-btn.is-expense:hover {
+.fin-sum-quick-btn.is-expense:hover {
     background: #fecaca;
     color: #b91c1c;
 }
 
-.fin-vt-summary-value.is-amber {
+.fin-sum-value.is-amber {
     color: #d97706;
 }
 
-.fin-vt-icon-chip {
+.fin-sum-icon-chip {
     width: 26px;
     height: 26px;
     border-radius: 6px;
@@ -274,43 +274,43 @@
     font-size: 13px;
 }
 
-.fin-vt-icon-chip.is-blue {
+.fin-sum-icon-chip.is-blue {
     background: #e0f2fe;
     color: #0284c7;
 }
 
-.fin-vt-icon-chip.is-amber {
+.fin-sum-icon-chip.is-amber {
     background: #fef3c7;
     color: #d97706;
 }
 
-.fin-vt-icon-chip.is-slate {
+.fin-sum-icon-chip.is-slate {
     background: #e2e8f0;
     color: #475569;
 }
 
-.fin-vt-summary-grid.is-overview-4 {
+.fin-sum-grid.is-overview-4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 14px;
 }
 
-.fin-vt-summary-grid.is-overview-4 .fin-vt-summary-card {
+.fin-sum-grid.is-overview-4 .fin-sum-card {
     padding: 15px 18px;
 }
 
-.fin-vt-summary-grid.is-overview-4 .fin-vt-summary-value {
+.fin-sum-grid.is-overview-4 .fin-sum-value {
     font-size: clamp(18px, 1.45vw, 22px);
     white-space: nowrap;
 }
 
 @media (max-width: 1180px) {
-    .fin-vt-summary-grid.is-overview-4 {
+    .fin-sum-grid.is-overview-4 {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 600px) {
-    .fin-vt-summary-grid.is-overview-4 {
+    .fin-sum-grid.is-overview-4 {
         grid-template-columns: 1fr;
     }
 }
@@ -1785,7 +1785,7 @@
 
 
 /* ==========================================================================
-   Fin Table Actions: Cụm nút thao tác hàng bảng chuẩn MISA AMIS / Clean UI
+   Fin Table Actions: Cụm nút thao tác hàng bảng chuẩn CV-DCMS / Clean UI
    ========================================================================== */
 .fin-table-actions {
     display: inline-flex;
@@ -2528,9 +2528,9 @@
     color: #d97706 !important;
 }
 
-/* 0D. THANH TỔNG HỢP VTTECH (.fin-vt-summary-grid) -> GỘP THÀNH 1 THANH TRẮNG LIỀN MẠCH */
-.finance-page .fin-vt-summary-grid,
-.cashier-page .fin-vt-summary-grid {
+/* 0D. THANH TỔNG HỢP TÀI CHÍNH (.fin-sum-grid) -> GỘP THÀNH 1 THANH TRẮNG LIỀN MẠCH */
+.finance-page .fin-sum-grid,
+.cashier-page .fin-sum-grid {
     gap: 0 !important;
     background: #ffffff !important;
     border: 1.5px solid #e2e8f0 !important;
@@ -2540,8 +2540,8 @@
     margin-bottom: 10px !important;
 }
 
-.finance-page .fin-vt-summary-card,
-.cashier-page .fin-vt-summary-card {
+.finance-page .fin-sum-card,
+.cashier-page .fin-sum-card {
     background: transparent !important;
     border: none !important;
     border-right: 1px solid #e2e8f0 !important;
@@ -2551,75 +2551,75 @@
     transition: background-color 0.15s ease !important;
 }
 
-.finance-page .fin-vt-summary-card:last-child,
-.cashier-page .fin-vt-summary-card:last-child {
+.finance-page .fin-sum-card:last-child,
+.cashier-page .fin-sum-card:last-child {
     border-right: none !important;
 }
 
-.finance-page .fin-vt-summary-card:hover,
-.cashier-page .fin-vt-summary-card:hover {
+.finance-page .fin-sum-card:hover,
+.cashier-page .fin-sum-card:hover {
     background: #f8fafc !important;
     transform: none !important;
     box-shadow: none !important;
 }
 
-.finance-page .fin-vt-summary-head {
+.finance-page .fin-sum-head {
     margin-bottom: 4px !important;
 }
 
-.finance-page .fin-vt-summary-label {
+.finance-page .fin-sum-label {
     font-size: 12.5px !important;
     font-weight: 700 !important;
     color: #475569 !important;
 }
 
-.finance-page .fin-vt-summary-value {
+.finance-page .fin-sum-value {
     font-size: clamp(1.12rem, 1.4vw, 1.38rem) !important;
     font-weight: 800 !important;
     font-variant-numeric: tabular-nums !important;
     margin-bottom: 2px !important;
 }
 
-.finance-page .fin-vt-summary-sub {
+.finance-page .fin-sum-sub {
     font-size: 11.5px !important;
     color: #64748b !important;
 }
 
 @media (max-width: 1199.98px) {
 
-    .finance-page .fin-vt-summary-grid.is-overview-4,
-    .cashier-page .fin-vt-summary-grid.is-overview-4 {
+    .finance-page .fin-sum-grid.is-overview-4,
+    .cashier-page .fin-sum-grid.is-overview-4 {
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     }
 
-    .finance-page .fin-vt-summary-grid.is-overview-4 .fin-vt-summary-card:nth-child(2n),
-    .cashier-page .fin-vt-summary-grid.is-overview-4 .fin-vt-summary-card:nth-child(2n) {
+    .finance-page .fin-sum-grid.is-overview-4 .fin-sum-card:nth-child(2n),
+    .cashier-page .fin-sum-grid.is-overview-4 .fin-sum-card:nth-child(2n) {
         border-right: none !important;
     }
 
-    .finance-page .fin-vt-summary-grid.is-overview-4 .fin-vt-summary-card:nth-child(-n+2),
-    .cashier-page .fin-vt-summary-grid.is-overview-4 .fin-vt-summary-card:nth-child(-n+2) {
+    .finance-page .fin-sum-grid.is-overview-4 .fin-sum-card:nth-child(-n+2),
+    .cashier-page .fin-sum-grid.is-overview-4 .fin-sum-card:nth-child(-n+2) {
         border-bottom: 1px solid #e2e8f0 !important;
     }
 }
 
 @media (max-width: 900px) {
 
-    .finance-page .fin-vt-summary-grid,
-    .cashier-page .fin-vt-summary-grid,
-    .finance-page .fin-vt-summary-grid.is-overview-4,
-    .cashier-page .fin-vt-summary-grid.is-overview-4 {
+    .finance-page .fin-sum-grid,
+    .cashier-page .fin-sum-grid,
+    .finance-page .fin-sum-grid.is-overview-4,
+    .cashier-page .fin-sum-grid.is-overview-4 {
         grid-template-columns: 1fr !important;
     }
 
-    .finance-page .fin-vt-summary-grid .fin-vt-summary-card,
-    .cashier-page .fin-vt-summary-grid .fin-vt-summary-card {
+    .finance-page .fin-sum-grid .fin-sum-card,
+    .cashier-page .fin-sum-grid .fin-sum-card {
         border-right: none !important;
         border-bottom: 1px solid #e2e8f0 !important;
     }
 
-    .finance-page .fin-vt-summary-grid .fin-vt-summary-card:last-child,
-    .cashier-page .fin-vt-summary-grid .fin-vt-summary-card:last-child {
+    .finance-page .fin-sum-grid .fin-sum-card:last-child,
+    .cashier-page .fin-sum-grid .fin-sum-card:last-child {
         border-bottom: none !important;
     }
 }
@@ -3237,9 +3237,9 @@ table[data-enhanced-table] thead th .enhanced-th-content {
     overflow-x: auto !important;
 }
 
-/* Thanh phân trang MISA đồng bộ */
-.finance-page .misa-pagination-footer,
-.cashier-page .misa-pagination-footer {
+/* Thanh phân trang CV-DCMS đồng bộ */
+.finance-page .cv-pagination-footer,
+.cashier-page .cv-pagination-footer {
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;

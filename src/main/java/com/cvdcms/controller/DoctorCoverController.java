@@ -32,6 +32,7 @@ public class DoctorCoverController {
 
     public record GrantRequest(Long coveringDoctorId, String reason, Integer hours) {}
 
+    /** Cấp quyền khám thay tạm thời (1–8 giờ) cho bác sĩ khác trên ca đang khám. */
     @PostMapping
     @Transactional
     public Map<String, Long> grant(@PathVariable Long visitId, @RequestBody GrantRequest request, HttpSession session) {
@@ -59,6 +60,7 @@ public class DoctorCoverController {
         return Map.of("grantId", grant.getId());
     }
 
+    /** Thu hồi quyền khám thay của một ca khám. */
     @DeleteMapping("/{grantId}")
     @Transactional
     public void revoke(@PathVariable Long visitId, @PathVariable Long grantId, HttpSession session) {

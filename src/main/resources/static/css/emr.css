@@ -1,6 +1,6 @@
 /* =========================================================================
-   EMR (BỆNH ÁN ĐIỆN TỬ) - DENTALFLOW / DENTALSOFT / BỘ Y TẾ MS: BA-18
-   Thiết kế chuẩn hóa: AMIS Design System, 100% Sans-serif (Inter/Segoe UI)
+   EMR (BỆNH ÁN ĐIỆN TỬ) - CV-DCMS / BỘ Y TẾ MS: BA-18
+   Thiết kế chuẩn hóa: CV-DCMS Design System, 100% Sans-serif (Inter/Segoe UI)
    ========================================================================= */
 
 @charset "UTF-8";
@@ -199,7 +199,7 @@ body,
     pointer-events: none;
 }
 
-/* Bảng danh sách 9 cột chuẩn AMIS */
+/* Bảng danh sách 9 cột chuẩn CV-DCMS */
 .emr-table-card {
     background: #ffffff;
     border: 1.5px solid var(--emr-border-soft);
@@ -237,7 +237,7 @@ body,
     background-color: #f8fafc;
 }
 
-/* Badge trạng thái chuẩn AMIS */
+/* Badge trạng thái chuẩn CV-DCMS */
 .emr-badge {
     display: inline-flex;
     align-items: center;
@@ -358,7 +358,7 @@ body,
     position: relative;
 }
 
-/* Thẻ bệnh nhân màu xanh mint chuẩn DentalSoft */
+/* Thẻ bệnh nhân màu xanh mint chuẩn CV-DCMS */
 .emr-patient-summary-card.is-green {
     background: #ecfdf5 !important;
     border: 1.5px solid #a7f3d0 !important;
@@ -535,7 +535,7 @@ body,
     justify-content: space-between;
 }
 
-/* Category Accordion Header chuẩn DentalSoft */
+/* Category Accordion Header chuẩn CV-DCMS */
 .emr-accordion-header {
     width: 100%;
     display: flex;

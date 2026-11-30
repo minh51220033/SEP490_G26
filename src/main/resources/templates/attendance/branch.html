@@ -21,40 +21,39 @@
 
 
 
-                <!-- TIÊU ĐỀ TRANG ĐỒNG BỘ CHUẨN GỌN GÀNG -->
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="dv-header-icon" style="width: 38px; height: 38px; font-size: 18px; border-radius: 10px; background: linear-gradient(135deg, #0284c7, #1d4ed8); color: white;">
+                <!-- TIÊU ĐỀ TRANG ĐỒNG BỘ CHUẨN PHÂN HỆ NHÂN SỰ -->
+                <div class="hr-page-header">
+                    <div class="hr-page-header-left">
+                        <div class="dv-header-icon">
                             <i class="bi bi-calendar2-check-fill"></i>
                         </div>
                         <div>
-                            <h1 class="dv-page-title mb-0" style="font-size: 20px;">Bảng chấm công toàn chi nhánh</h1>
-                            <p class="dv-page-subtitle" style="font-size: 12.5px;">
+                            <h1 class="dv-page-title">Bảng chấm công toàn chi nhánh</h1>
+                            <p class="dv-page-subtitle">
                                 Tháng <strong class="text-primary" th:text="${#temporals.format(month.atDay(1), 'MM/yyyy')}">01/2026</strong>
                                 · Đối chiếu tự động với lịch phân ca để tính lương &amp; đối soát nhân sự
                             </p>
                         </div>
                     </div>
-                    <div class="d-flex align-items-center gap-2">
+                    <div class="hr-page-header-actions">
                         <div th:replace="~{fragments/header :: branchSelectInline}"></div>
                         <a th:href="@{/admin/schedules(branchId=${selectedBranchId})}"
-                           class="btn btn-outline-primary fw-semibold px-3 py-1 rounded-3 shadow-xs d-inline-flex align-items-center gap-2"
-                           style="height: 36px; font-size: 13px;">
+                           class="btn btn-outline-primary fw-semibold shadow-xs">
                             <i class="bi bi-calendar-week"></i> Bảng phân ca tuần
                         </a>
                         <button th:if="${!#lists.isEmpty(records)}" type="button"
-                                class="btn btn-primary fw-bold px-3 py-1 rounded-3 shadow-xs d-inline-flex align-items-center gap-2 btn-view-all-att"
-                                style="height: 36px; font-size: 13px; background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
+                                class="btn btn-primary fw-bold shadow-xs btn-view-all-att"
+                                style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
                             <i class="bi bi-clock-history"></i>
                             <span>Nhật ký <span th:text="${selectedBranchId == null ? 'toàn hệ thống' : 'toàn cơ sở'}">toàn cơ sở</span> (<span th:text="${#lists.size(records)}">0</span> lượt)</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- THANH TAB NGANG PHÂN HỆ NHÂN SỰ (Chuẩn DentalSoft) -->
+                <!-- THANH TAB NGANG PHÂN HỆ NHÂN SỰ (Chuẩn CV-DCMS) -->
                 <nav th:replace="~{fragments/hr_tabs :: hrTabs('attendance')}"></nav>
 
-                <!-- 4 THẺ KPI TỔNG QUAN (KÍCH THƯỚC CHUẨN GỌN MISA AMIS) -->
+                <!-- 4 THẺ KPI TỔNG QUAN (KÍCH THƯỚC CHUẨN GỌN CV-DCMS) -->
                 <div th:if="${summary != null}" class="row g-3 mb-3">
                     <div class="col-xl-3 col-sm-6">
                         <div class="dv-kpi-card active-kpi" style="--kpi-accent: #0284c7; padding: 12px 16px;">
@@ -261,7 +260,7 @@
                     </div>
 
                     <div class="dv-table-scroll-container">
-                        <table class="dv-amis-table" id="attSummaryTable">
+                        <table class="dv-data-table" id="attSummaryTable">
                             <thead>
                             <tr>
                                 <th data-col="stt" style="width: 50px; min-width: 50px;" class="text-center">
@@ -440,12 +439,12 @@
                         </table>
                     </div>
 
-                    <!-- FOOTER CHUẨN MISA -->
-                    <div class="misa-pagination-footer">
-                        <div class="misa-pagination-left">
+                    <!-- FOOTER chuẩn CV-DCMS -->
+                    <div class="cv-pagination-footer">
+                        <div class="cv-pagination-left">
                             Tổng số: <strong th:text="${#lists.size(staffSummary)}">0</strong> nhân sự
                         </div>
-                        <div class="misa-pagination-right text-muted small">
+                        <div class="cv-pagination-right text-muted small">
                             Tổng cộng <strong class="text-dark mx-1" th:text="${#lists.size(records)}">0</strong> lượt chấm công ghi nhận trong tháng
                         </div>
                     </div>

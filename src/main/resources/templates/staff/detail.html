@@ -62,8 +62,8 @@
                     </div>
 
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                        <span class="misa-status-badge"
-                              th:classappend="${staff.status.name() == 'ACTIVE' ? 'misa-status-badge--active' : 'misa-status-badge--ended'}"
+                        <span class="cv-status-badge"
+                              th:classappend="${staff.status.name() == 'ACTIVE' ? 'cv-status-badge--active' : 'cv-status-badge--ended'}"
                               th:text="${staff.status.name() == 'ACTIVE' ? 'Đang làm việc' : 'Đã nghỉ việc'}">
                             Trạng thái
                         </span>
@@ -290,8 +290,8 @@
                                     <td th:text="${a.startDate}">2024-01-01</td>
                                     <td th:text="${a.endDate != null ? a.endDate : '-'}">-</td>
                                     <td>
-                                        <span class="misa-status-badge"
-                                              th:classappend="${a.status.name() == 'ACTIVE'} ? 'misa-status-badge--active' : 'misa-status-badge--ended'"
+                                        <span class="cv-status-badge"
+                                              th:classappend="${a.status.name() == 'ACTIVE'} ? 'cv-status-badge--active' : 'cv-status-badge--ended'"
                                               th:text="${a.status.name() == 'ACTIVE' ? 'Đang hiệu lực' : 'Đã kết thúc'}">Trạng thái</span>
                                     </td>
                                     <td class="text-center text-nowrap">

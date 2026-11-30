@@ -130,7 +130,7 @@
             </div>
 
             <!-- ========================================================================= -->
-            <!-- THANH TABS NGANG CHUẨN DENTALSOFT (COMPACT PILLS + DROPDOWN "THÊM ▾")      -->
+            <!-- THANH TABS NGANG CHUẨN CV-DCMS (COMPACT PILLS + DROPDOWN "THÊM ▾")      -->
             <!-- ========================================================================= -->
             <ul class="nav patient-tabs-nav align-items-center" id="patientMasterTabs" role="tablist">
                 <li class="nav-item">
@@ -199,7 +199,7 @@
                               th:text="${invoices.size()}">0</span>
                     </button>
                 </li>
-                <!-- TAB DROPDOWN "THÊM ▾" CHUẨN DENTALSOFT -->
+                <!-- TAB DROPDOWN "THÊM ▾" CHUẨN CV-DCMS -->
                 <li class="nav-item dropdown">
                     <button class="nav-link dropdown-toggle" id="tab-more-btn" data-bs-toggle="dropdown" type="button" aria-expanded="false">
                         Thêm
@@ -248,7 +248,7 @@
                         </li>
                     </ul>
                 </li>
-                <!-- NÚT IN DROPDOWN CHUẨN DENTALSOFT -->
+                <!-- NÚT IN DROPDOWN CHUẨN CV-DCMS -->
                 <li class="nav-item ms-auto">
                     <button class="nav-link px-2" type="button" onclick="window.print()" title="In hồ sơ">
                         <i class="bi bi-printer"></i> <i class="bi bi-chevron-down small" style="font-size: 10px;"></i>
@@ -256,14 +256,14 @@
                 </li>
             </ul>
 
-            <!-- SUB-HEADER CHUẨN DENTALSOFT: Breadcrumb + Tiêu đề section + Nút hành động nhanh -->
-            <div class="dentalsoft-subhead d-flex flex-wrap justify-content-between align-items-center mb-3 pt-2 border-top">
+            <!-- SUB-HEADER CHUẨN CV-DCMS: Breadcrumb + Tiêu đề section + Nút hành động nhanh -->
+            <div class="cv-patient-subhead d-flex flex-wrap justify-content-between align-items-center mb-3 pt-2 border-top">
                 <div class="d-flex align-items-center gap-2">
                     <span class="text-primary fw-semibold small">Hồ sơ khách hàng</span>
                     <span class="text-muted small">&gt;</span>
                     <span class="text-secondary fw-semibold small" th:text="${patient.code}">DEMO0006</span>
                     <span class="text-muted small">&gt;</span>
-                    <span class="fw-bold text-dark small" id="dentalsoftSubTitle">Thông tin bệnh nhân</span>
+                    <span class="fw-bold text-dark small" id="patientSubTitle">Thông tin bệnh nhân</span>
                 </div>
                 <div class="d-flex align-items-center gap-2" id="subheadActionContainer">
                     <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5" onclick="window.print()">
@@ -1070,7 +1070,7 @@
     </div>
 </div>
 
-<!-- MODAL TẢI ẢNH / PHIM LÂM SÀNG MỚI (CHUẨN DENTALSOFT) -->
+<!-- MODAL TẢI ẢNH / PHIM LÂM SÀNG MỚI (CHUẨN CV-DCMS) -->
 <div class="modal fade" id="uploadPhotoModal" tabindex="-1" aria-labelledby="uploadPhotoModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
@@ -1470,8 +1470,8 @@
         targetBtn.setAttribute('aria-selected', 'true');
         targetPane.classList.add('show', 'active');
 
-        // Đồng bộ tiêu đề thanh subhead chuẩn DentalSoft
-        var subTitleEl = document.getElementById('dentalsoftSubTitle');
+        // Đồng bộ tiêu đề thanh subhead chuẩn CV-DCMS
+        var subTitleEl = document.getElementById('patientSubTitle');
         if (subTitleEl && targetBtn) {
             var rawText = targetBtn.innerText || targetBtn.textContent || '';
             subTitleEl.textContent = rawText.split('\n')[0].trim();

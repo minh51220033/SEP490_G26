@@ -143,7 +143,7 @@
         modalElement.innerHTML = `
             <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
                 <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-                    <div class="modal-header modal-header-dentalsoft">
+                    <div class="modal-header cv-modal-header">
                         <div><h6 class="modal-title fw-bold mb-0" id="calendarDayAppointmentsTitle">Lịch hẹn trong ngày</h6>
                             <small class="opacity-75" id="calendarDayAppointmentsSubtitle"></small></div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
@@ -198,7 +198,7 @@
         detail.tabIndex = -1;
         detail.setAttribute('aria-hidden', 'true');
         detail.innerHTML = `<div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-            <div class="modal-header modal-header-dentalsoft"><h6 class="modal-title fw-bold">Chi tiết lịch hẹn</h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+            <div class="modal-header cv-modal-header"><h6 class="modal-title fw-bold">Chi tiết lịch hẹn</h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
             <div class="modal-body p-4"><dl class="row mb-0 g-2"></dl></div></div></div>`;
         const values = [['Khách hàng', appointment.patientName], ['Mã BN', appointment.patientCode], ['Số điện thoại', appointment.patientPhone],
             ['Ngày hẹn', dateLabel(appointment.date)], ['Khung giờ', timeRange(appointment)], ['Bác sĩ', appointment.doctorName],
@@ -982,59 +982,155 @@
             }
         }
 
-        // Render Table Rows (Clean DentalSoft Style)
-        function renderTableRows(appointments) {
+        // Pagination state for Appointments table
+        let aptCurrentPage = 1;
+        let aptPageSize = 10;
+        let lastRenderedAppointments = [];
+
+        $('aptPageSizeSelect')?.addEventListener('change', (e) => {
+            aptPageSize = Number(e.target.value) || 10;
+            aptCurrentPage = 1;
+            renderTableRows(lastRenderedAppointments, true);
+        });
+
+        function renderAptPagination(total) {
+            const bar = $('aptPaginationBar');
+            const totalEl = $('aptTotalCountText');
+            const fromEl = $('aptPageRangeFrom');
+            const toEl = $('aptPageRangeTo');
+            const navEl = $('aptPaginationNav');
+            if (!bar || !navEl) return;
+
+            if (total === 0) {
+                bar.style.display = 'none';
+                return;
+            }
+            bar.style.display = 'flex';
+            const totalPages = Math.max(1, Math.ceil(total / aptPageSize));
+            if (aptCurrentPage > totalPages) aptCurrentPage = totalPages;
+            const from = (aptCurrentPage - 1) * aptPageSize + 1;
+            const to = Math.min(aptCurrentPage * aptPageSize, total);
+
+            if (totalEl) totalEl.textContent = String(total);
+            if (fromEl) fromEl.textContent = String(from);
+            if (toEl) toEl.textContent = String(to);
+
+            navEl.innerHTML = `
+                <button type="button" class="cv-nav-btn" ${aptCurrentPage <= 1 ? 'disabled' : ''} data-p="1" title="Trang đầu"><i class="bi bi-chevron-bar-left"></i></button>
+                <button type="button" class="cv-nav-btn" ${aptCurrentPage <= 1 ? 'disabled' : ''} data-p="${aptCurrentPage - 1}" title="Trang trước"><i class="bi bi-chevron-left"></i></button>
+                <button type="button" class="cv-nav-btn" ${aptCurrentPage >= totalPages ? 'disabled' : ''} data-p="${aptCurrentPage + 1}" title="Trang sau"><i class="bi bi-chevron-right"></i></button>
+                <button type="button" class="cv-nav-btn" ${aptCurrentPage >= totalPages ? 'disabled' : ''} data-p="${totalPages}" title="Trang cuối"><i class="bi bi-chevron-bar-right"></i></button>
+            `;
+            navEl.querySelectorAll('button[data-p]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const p = Number(btn.dataset.p);
+                    if (p >= 1 && p <= totalPages && p !== aptCurrentPage) {
+                        aptCurrentPage = p;
+                        renderTableRows(lastRenderedAppointments, true);
+                    }
+                });
+            });
+        }
+
+        // Render Table Rows (Compact 6-column Enterprise Table — No Horizontal Scroll)
+        function renderTableRows(appointments, preservePage = false) {
             const rows = $('appointmentRows');
             rows.replaceChildren();
+            lastRenderedAppointments = Array.isArray(appointments) ? appointments : [];
+            if (!preservePage) aptCurrentPage = 1;
 
             if ($('listSummaryCount')) {
-                $('listSummaryCount').textContent = `${appointments.length} lịch hẹn`;
+                $('listSummaryCount').textContent = `${lastRenderedAppointments.length} lịch hẹn`;
             }
 
-            if (!appointments.length) {
+            if (!lastRenderedAppointments.length) {
+                renderAptPagination(0);
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td colspan="10" class="text-center py-5 text-muted">
-                        <i class="bi bi-calendar-x display-6 d-block mb-2 text-secondary opacity-50"></i>
-                        Không có lịch hẹn nào phù hợp với điều kiện lọc hiện tại.
+                    <td colspan="6" class="p-0">
+                        <div class="rc-empty-state">
+                            <svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                <ellipse cx="110" cy="148" rx="76" ry="12" fill="#E2E8F0" opacity="0.7" />
+                                <rect x="48" y="24" width="96" height="118" rx="14" fill="#FFFFFF" stroke="#94A3B8" stroke-width="3" />
+                                <rect x="76" y="14" width="40" height="18" rx="6" fill="#0284C7" />
+                                <rect x="64" y="50" width="44" height="8" rx="4" fill="#BAE6FD" />
+                                <rect x="64" y="68" width="64" height="7" rx="3.5" fill="#E2E8F0" />
+                                <rect x="64" y="84" width="52" height="7" rx="3.5" fill="#E2E8F0" />
+                                <circle cx="148" cy="102" r="30" fill="#EFF6FF" stroke="#0284C7" stroke-width="3" />
+                                <line x1="170" y1="124" x2="188" y2="142" stroke="#0284C7" stroke-width="6" stroke-linecap="round" />
+                            </svg>
+                            <h5>Không có lịch hẹn phù hợp</h5>
+                            <p>Chưa có lịch hẹn nào trong khoảng thời gian hoặc bộ lọc đang chọn.</p>
+                        </div>
                     </td>
                 `;
                 rows.appendChild(tr);
                 return;
             }
 
-            const showDateGroupHeaders = currentPeriod !== 'day' || new Set(appointments.map(a => a.date)).size > 1;
+            renderAptPagination(lastRenderedAppointments.length);
+            const startIdx = (aptCurrentPage - 1) * aptPageSize;
+            const pageSlice = lastRenderedAppointments.slice(startIdx, startIdx + aptPageSize);
+
+            const showDateGroupHeaders = currentPeriod !== 'day' || new Set(pageSlice.map(a => a.date)).size > 1;
             let lastDate = null;
 
-            const sessionBadgeInfo = {
-                MORNING: { label: 'Ca Sáng', icon: 'bi-sunrise-fill', cls: 'morning' },
-                AFTERNOON: { label: 'Ca Chiều', icon: 'bi-sun-fill', cls: 'afternoon' },
-                EVENING: { label: 'Ca Tối', icon: 'bi-moon-stars-fill', cls: 'evening' }
+            const buildActionButtonsHtml = (a, isMutable) => {
+                if (!isMutable) {
+                    return `
+                        <div class="rc-row-actions">
+                            <button type="button" class="rc-action-btn btn-details" data-appointment-id="${a.id}" title="Xem chi tiết lịch hẹn">
+                                <i class="bi bi-eye text-primary"></i><span>Chi tiết</span>
+                            </button>
+                        </div>
+                    `;
+                }
+                return `
+                    <div class="rc-row-actions">
+                        <button type="button" class="rc-action-btn is-tonal btn-details" data-appointment-id="${a.id}" title="Xem chi tiết lịch hẹn">
+                            <i class="bi bi-eye"></i><span>Chi tiết</span>
+                        </button>
+                        <div class="dropdown">
+                            <button type="button" class="rc-action-btn is-icon-only" data-bs-toggle="dropdown" aria-expanded="false" title="Thao tác khác">
+                                <i class="bi bi-three-dots"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow-sm border rounded-3 py-1" style="min-width: 150px;">
+                                <li>
+                                    <button type="button" class="dropdown-item small fw-semibold d-flex align-items-center gap-2 btn-edit" data-appointment-id="${a.id}">
+                                        <i class="bi bi-pencil text-primary"></i><span>Sửa / Đổi lịch</span>
+                                    </button>
+                                </li>
+                                <li><hr class="dropdown-divider my-1"></li>
+                                <li>
+                                    <button type="button" class="dropdown-item small fw-semibold text-danger d-flex align-items-center gap-2 btn-delete">
+                                        <i class="bi bi-trash"></i><span>Hủy lịch hẹn</span>
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                `;
             };
-
-            const buildActionButtonsHtml = (a, isMutable, statusMeta) => `
-                <button type="button" class="dv-equal-btn-secondary btn-details" data-appointment-id="${a.id}" title="Xem chi tiết lịch hẹn">
-                    <i class="bi bi-eye text-primary"></i><span>Chi tiết</span>
-                </button>
-                ${isMutable
-                    ? `<button type="button" class="dv-equal-btn-secondary btn-edit" data-appointment-id="${a.id}" title="Sửa / Đổi lịch hẹn"><i class="bi bi-pencil text-secondary"></i><span>Sửa</span></button>`
-                    : `<button type="button" class="dv-equal-btn-secondary text-muted opacity-50" disabled title="Chỉ có thể sửa lịch hẹn khi đang Chờ xác nhận hoặc Đã xác nhận"><i class="bi bi-pencil"></i><span>Sửa</span></button>`
-                }
-                ${isMutable
-                    ? `<button type="button" class="dv-equal-btn-secondary text-danger btn-delete" title="Hủy lịch hẹn"><i class="bi bi-trash"></i><span>Hủy</span></button>`
-                    : `<button type="button" class="dv-equal-btn-secondary text-muted opacity-50" disabled title="Không thể hủy lịch hẹn ở trạng thái ${escapeHtml(statusMeta.label)}"><i class="bi bi-trash"></i><span>Hủy</span></button>`
-                }
-            `;
 
             const bindActionHandlers = (container, a) => {
                 container.querySelector('.btn-details')?.addEventListener('click', () => openQuickStatusModal(a));
                 container.querySelector('.btn-edit')?.addEventListener('click', () => openEditAppointmentModal(a));
                 container.querySelector('.btn-delete')?.addEventListener('click', async () => {
-                    if (confirm(`Bạn có chắc chắn muốn hủy lịch hẹn của khách hàng "${a.patientName}"?`)) {
+                    const res = window.ReceptionUI
+                        ? await window.ReceptionUI.confirm({
+                            title: 'Hủy lịch hẹn',
+                            message: `Bạn có chắc chắn muốn hủy lịch hẹn của khách hàng "${a.patientName}"?`,
+                            variant: 'danger',
+                            confirmText: 'Hủy lịch hẹn',
+                            withReason: true,
+                            defaultReason: 'Lễ tân hủy lịch hẹn trên danh sách'
+                        })
+                        : { confirmed: confirm(`Bạn có chắc chắn muốn hủy lịch hẹn của khách hàng "${a.patientName}"?`), reason: 'Lễ tân hủy lịch hẹn trên danh sách' };
+                    if (res && res.confirmed) {
                         try {
                             await request(`/${a.id}/quick-status`, {
                                 method: 'POST',
-                                body: JSON.stringify({ status: 'CANCELLED', note: 'Lễ tân hủy lịch hẹn trên danh sách' })
+                                body: JSON.stringify({ status: 'CANCELLED', note: res.reason || 'Lễ tân hủy lịch hẹn trên danh sách' })
                             });
                             await load();
                         } catch (err) {
@@ -1044,15 +1140,15 @@
                 });
             };
 
-            appointments.forEach((a, index) => {
+            pageSlice.forEach((a) => {
                 if (showDateGroupHeaders && a.date !== lastDate) {
                     lastDate = a.date;
-                    const dayCount = appointments.filter(item => item.date === lastDate).length;
+                    const dayCount = lastRenderedAppointments.filter(item => item.date === lastDate).length;
                     const groupTr = document.createElement('tr');
-                    groupTr.className = 'apt-date-group-row';
+                    groupTr.className = 'rc-group-row';
                     groupTr.innerHTML = `
-                        <td colspan="10">
-                            <div class="d-flex align-items-center justify-content-between">
+                        <td colspan="6">
+                            <div class="rc-group-row-inner">
                                 <span><i class="bi bi-calendar3 text-primary me-2"></i>${escapeHtml(formatDayWithWeekday(lastDate))}</span>
                                 <span class="badge bg-white text-secondary border fw-semibold">${dayCount} ca hẹn</span>
                             </div>
@@ -1068,104 +1164,64 @@
                 tr.dataset.doctorName = a.doctorName || '';
                 tr.dataset.search = [a.code, a.patientCode, a.patientName, a.patientPhone, a.serviceName, a.symptoms, a.doctorName].filter(Boolean).join(' ');
 
-                // 1. #
-                const tdIndex = document.createElement('td');
-                tdIndex.className = 'text-center text-muted fw-medium';
-                tdIndex.textContent = index + 1;
-                tr.appendChild(tdIndex);
-
-                // 2. Ca & Giờ hẹn (Sắp xếp 2 dòng rõ ràng, không icon, không đè chữ)
+                // 1. Giờ hẹn (Ca + Giờ + Ngày)
                 const tdTime = document.createElement('td');
-                tdTime.className = 'dentalsoft-time-col';
+                tdTime.setAttribute('data-col', 'sessionTime');
                 const sessKey = resolveAppointmentSession(a);
-                const sessLabel = sessKey === 'MORNING' ? 'Ca Sáng' : (sessKey === 'EVENING' ? 'Ca Tối' : 'Ca Chiều');
+                const sessLabel = sessKey === 'MORNING' ? 'Sáng' : (sessKey === 'EVENING' ? 'Tối' : 'Chiều');
                 const timeStr = a.expectedTime ? a.expectedTime.slice(0, 5) : 'Linh động';
                 const parts = (a.date || '').split('-');
-                const dateFormatted = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : a.date;
+                const dateFormatted = parts.length === 3 ? `${parts[2]}/${parts[1]}` : a.date;
                 tdTime.innerHTML = `
-                    <div class="mb-1">
-                        <span class="apt-session-tag">
-                            ${sessLabel}
-                        </span>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fw-bold text-dark font-monospace" style="font-size: 13.5px;">${escapeHtml(timeStr)}</span>
+                        <span class="badge bg-light text-secondary border fw-semibold" style="font-size: 12px;">${sessLabel}</span>
                     </div>
-                    <div class="fw-bold text-dark font-monospace" style="font-size: 13.5px; line-height: 1.2;">${escapeHtml(timeStr)}</div>
-                    <div class="small text-muted" style="font-size: 11px; margin-top: 2px;">${escapeHtml(dateFormatted)}</div>
+                    <div class="text-muted" style="font-size: 12px; margin-top: 2px;">${escapeHtml(dateFormatted)}</div>
                 `;
                 tr.appendChild(tdTime);
 
-                // 3. Mã KH
-                const tdCode = document.createElement('td');
-                const patientRef = a.patientToken || a.profileId;
-                if (a.profileId) {
-                    const codeLink = document.createElement('a');
-                    codeLink.setAttribute('href', `/reception/patients/${patientRef}`);
-                    codeLink.className = 'customer-code-badge';
-                    codeLink.textContent = a.patientCode || `BN#${a.profileId}`;
-                    tdCode.appendChild(codeLink);
-                } else {
-                    const codeSpan = document.createElement('span');
-                    codeSpan.className = 'customer-code-badge';
-                    codeSpan.textContent = a.patientCode || 'Khách mới';
-                    tdCode.appendChild(codeSpan);
-                }
-                tr.appendChild(tdCode);
-
-                // 4. Khách hàng
+                // 2. Khách hàng (Gộp Tên + Mã KH + SĐT)
                 const tdPatient = document.createElement('td');
-                if (a.profileId) {
-                    const nameLink = document.createElement('a');
-                    nameLink.setAttribute('href', `/reception/patients/${patientRef}`);
-                    nameLink.className = 'customer-name-link';
-                    nameLink.textContent = a.patientName || 'Khách hàng';
-                    tdPatient.appendChild(nameLink);
-                } else {
-                    const nameSpan = document.createElement('span');
-                    nameSpan.className = 'customer-name-link';
-                    nameSpan.textContent = a.patientName || 'Khách hàng';
-                    tdPatient.appendChild(nameSpan);
-                }
-                tr.appendChild(tdPatient);
-
-                // 5. Số điện thoại
-                const tdPhone = document.createElement('td');
+                tdPatient.setAttribute('data-col', 'patientName');
+                const patientRef = a.patientToken || a.profileId;
                 const rawPhone = a.patientPhone ? String(a.patientPhone).trim() : '';
                 const cleanPhone = rawPhone.replace(/[^\d+]/g, '');
-                if (/^\+?0?\d{9,11}$/.test(cleanPhone)) {
-                    const phoneLink = document.createElement('a');
-                    phoneLink.setAttribute('href', `tel:${cleanPhone}`);
-                    phoneLink.className = 'phone-link';
-                    phoneLink.textContent = rawPhone;
-                    tdPhone.appendChild(phoneLink);
-                } else if (rawPhone) {
-                    const phoneSpan = document.createElement('span');
-                    phoneSpan.className = 'text-dark';
-                    phoneSpan.textContent = rawPhone;
-                    tdPhone.appendChild(phoneSpan);
-                } else {
-                    const emptySpan = document.createElement('span');
-                    emptySpan.className = 'text-muted';
-                    emptySpan.textContent = '—';
-                    tdPhone.appendChild(emptySpan);
-                }
-                tr.appendChild(tdPhone);
+                const nameHtml = a.profileId
+                    ? `<a href="/reception/patients/${patientRef}" class="rc-patient-name" title="${escapeHtml(a.patientName || '')}">${escapeHtml(a.patientName || 'Khách hàng')}</a>`
+                    : `<span class="rc-patient-name" title="${escapeHtml(a.patientName || '')}">${escapeHtml(a.patientName || 'Khách hàng')}</span>`;
+                const codeHtml = a.profileId
+                    ? `<a href="/reception/patients/${patientRef}" class="dv-code-pill">${escapeHtml(a.patientCode || `BN#${a.profileId}`)}</a>`
+                    : `<span class="dv-code-pill">${escapeHtml(a.patientCode || 'Khách mới')}</span>`;
+                const phoneHtml = /^\+?0?\d{9,11}$/.test(cleanPhone)
+                    ? `<a href="tel:${cleanPhone}" class="text-decoration-none text-secondary fw-medium"><i class="bi bi-telephone me-1"></i>${escapeHtml(rawPhone)}</a>`
+                    : (rawPhone ? `<span>${escapeHtml(rawPhone)}</span>` : '');
+                tdPatient.innerHTML = `
+                    <div class="rc-patient-cell">
+                        ${nameHtml}
+                        <div class="rc-patient-meta">${codeHtml}${phoneHtml ? `<span>·</span>${phoneHtml}` : ''}</div>
+                    </div>
+                `;
+                tr.appendChild(tdPatient);
 
-                // 6. Nội dung / Dịch vụ & Ghi chú nội bộ (Hiển thị xuyên suốt)
+                // 3. Nội dung / Dịch vụ & Ghi chú nội bộ
                 const tdService = document.createElement('td');
-                tdService.className = 'text-dark';
+                tdService.setAttribute('data-col', 'symptoms');
                 const serviceTitle = escapeHtml(a.serviceName || a.symptoms || 'Khám tổng quát');
                 const noteContent = a.internalNote || a.note || a.notes || '';
                 let noteHtml = '';
                 if (noteContent && noteContent.trim()) {
-                    noteHtml = `<div class="small text-muted mt-1 d-flex align-items-center gap-1.5" style="font-size: 11.5px; background: #f8fafc; padding: 2px 6px; border-radius: 4px; border: 1px solid #e2e8f0;">
-                        <i class="bi bi-journal-text text-primary"></i>
-                        <span class="text-truncate" title="${escapeHtml(noteContent)}">${escapeHtml(noteContent)}</span>
+                    noteHtml = `<div class="text-muted mt-1 d-flex align-items-center gap-1" style="font-size: 12px;">
+                        <i class="bi bi-journal-text text-primary flex-shrink-0"></i>
+                        <span class="text-truncate" style="max-width: 260px;" title="${escapeHtml(noteContent)}">${escapeHtml(noteContent)}</span>
                     </div>`;
                 }
-                tdService.innerHTML = `<div class="fw-medium">${serviceTitle}</div>${noteHtml}`;
+                tdService.innerHTML = `<div class="fw-medium text-dark">${serviceTitle}</div>${noteHtml}`;
                 tr.appendChild(tdService);
 
-                // 7. Bác sĩ phụ trách (Bỏ hoàn toàn nhãn [Vắng] gây hiểu nhầm)
+                // 4. Bác sĩ phụ trách
                 const tdDoctor = document.createElement('td');
+                tdDoctor.setAttribute('data-col', 'doctor');
                 if (a.doctorName) {
                     tdDoctor.className = 'text-dark fw-medium';
                     tdDoctor.textContent = a.doctorName.startsWith('BS') ? a.doctorName : `BS. ${a.doctorName}`;
@@ -1175,51 +1231,50 @@
                 }
                 tr.appendChild(tdDoctor);
 
-                // 8. Trạng thái (Chỉ hiển thị badge tĩnh rõ ràng, khớp 100% với bộ lọc, KHÔNG phải nút bấm)
+                // 5. Trạng thái (Hệ màu thống nhất rc-status-pill)
                 const tdStatus = document.createElement('td');
+                tdStatus.setAttribute('data-col', 'status');
                 tdStatus.className = 'text-center';
                 const statusMeta = getStatusMeta(a.status);
                 const statusBadge = document.createElement('span');
-                statusBadge.className = `apt-status-badge ${statusMeta.cssClass}`;
-                statusBadge.innerHTML = `<span class="status-dot"></span><span>${escapeHtml(statusMeta.label)}</span>`;
+                statusBadge.className = `rc-status-pill ${statusMeta.rcClass}`;
+                statusBadge.textContent = statusMeta.label;
                 tdStatus.appendChild(statusBadge);
                 tr.appendChild(tdStatus);
 
-                // 9. Thao tác (Đồng bộ dv-amis-table: nút icon kèm chữ + thanh nổi khi hover)
+                // 6. Thao tác (1 nút ngữ cảnh + overflow "⋯", ẩn nút disabled)
                 const tdAction = document.createElement('td');
-                tdAction.className = 'text-center';
+                tdAction.setAttribute('data-col', 'actions');
+                tdAction.className = 'text-end';
                 const isMutable = a.status === 'PENDING' || a.status === 'CONFIRMED';
-                const buttonsHtml = buildActionButtonsHtml(a, isMutable, statusMeta);
-                tdAction.innerHTML = `<div class="dv-actions-cell-always">${buttonsHtml}</div>`;
+                tdAction.innerHTML = buildActionButtonsHtml(a, isMutable);
                 bindActionHandlers(tdAction, a);
                 tr.appendChild(tdAction);
 
-                const tdTrack = document.createElement('td');
-                tdTrack.className = 'dv-floating-actions-track';
-                tdTrack.innerHTML = `<div class="dv-floating-actions-bar">${buttonsHtml}</div>`;
-                bindActionHandlers(tdTrack, a);
-                tr.appendChild(tdTrack);
-
                 rows.appendChild(tr);
             });
+
+            if (window.refreshApptColCustomizer) {
+                window.refreshApptColCustomizer();
+            }
         }
 
-        // Status metadata mapping (Khớp 100% với tên trên thanh Status Filter Pills)
+        // Status metadata mapping (Khớp 100% hệ màu thống nhất 4 màn)
         function getStatusMeta(status) {
             switch (status) {
                 case 'CONFIRMED':
-                    return { label: 'Đã xác nhận', cssClass: 'status-confirmed' };
+                    return { label: 'Đã xác nhận', cssClass: 'status-confirmed', rcClass: 'st-confirmed' };
                 case 'CHECKED_IN':
-                    return { label: 'Đã đến', cssClass: 'status-checkedin' };
+                    return { label: 'Đã đến', cssClass: 'status-checkedin', rcClass: 'st-active' };
                 case 'COMPLETED':
-                    return { label: 'Hoàn thành', cssClass: 'status-completed' };
+                    return { label: 'Hoàn thành', cssClass: 'status-completed', rcClass: 'st-done' };
                 case 'NO_SHOW':
-                    return { label: 'Không đến', cssClass: 'status-noshow' };
+                    return { label: 'Không đến', cssClass: 'status-noshow', rcClass: 'st-muted' };
                 case 'CANCELLED':
-                    return { label: 'Đã hủy', cssClass: 'status-cancelled' };
+                    return { label: 'Đã hủy', cssClass: 'status-cancelled', rcClass: 'st-muted' };
                 case 'PENDING':
                 default:
-                    return { label: 'Chờ xác nhận', cssClass: 'status-pending' };
+                    return { label: 'Chờ xác nhận', cssClass: 'status-pending', rcClass: 'st-pending' };
             }
         }
 
@@ -1794,7 +1849,7 @@
         });
         $('modalAppointmentDate')?.addEventListener('change', (e) => {
             if (e.target.value && e.target.value < today()) {
-                alert('Không thể chọn ngày trong quá khứ. Hệ thống đã tự động chuyển về ngày hôm nay.');
+                (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Không thể chọn ngày trong quá khứ. Hệ thống đã tự động chuyển về ngày hôm nay.');
                 e.target.value = today();
             }
             updateCreateModalSubtitle();
@@ -1880,16 +1935,16 @@
             const isTentative = $('modalIsTentative')?.checked || false;
 
             if (!modalBranchId) {
-                alert('Vui lòng chọn chi nhánh cho lịch hẹn.');
+                (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Vui lòng chọn chi nhánh cho lịch hẹn.');
                 $('modalBranchId').focus();
                 return;
             }
             if (!date) {
-                alert('Vui lòng chọn ngày hẹn.');
+                (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Vui lòng chọn ngày hẹn.');
                 return;
             }
             if (!symptoms) {
-                alert('Vui lòng nhập nội dung hẹn khám.');
+                (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Vui lòng nhập nội dung hẹn khám.');
                 $('modalSymptoms').focus();
                 return;
             }
@@ -1907,22 +1962,22 @@
                 const phoneVal = $('modalPatientPhone')?.value.trim();
 
                 if (!patientName) {
-                    alert('Vui lòng nhập họ tên khách hàng.');
+                    (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Vui lòng nhập họ tên khách hàng.');
                     $('modalPatientName').focus();
                     return;
                 }
                 if (!dobVal) {
-                    alert('Vui lòng chọn ngày sinh cho bệnh nhân mới.');
+                    (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Vui lòng chọn ngày sinh cho bệnh nhân mới.');
                     $('modalPatientDob').focus();
                     return;
                 }
                 if (!genderVal) {
-                    alert('Vui lòng chọn giới tính cho bệnh nhân mới.');
+                    (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Vui lòng chọn giới tính cho bệnh nhân mới.');
                     $('modalPatientGender').focus();
                     return;
                 }
                 if (!phoneVal || !/^0\d{9,10}$/.test(phoneVal)) {
-                    alert('Số điện thoại bệnh nhân phải gồm 10 hoặc 11 chữ số và bắt đầu bằng 0.');
+                    (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Số điện thoại bệnh nhân phải gồm 10 hoặc 11 chữ số và bắt đầu bằng 0.');
                     $('modalPatientPhone').focus();
                     return;
                 }
@@ -1943,12 +1998,12 @@
                     guardianPhone = $('modalGuardianPhone')?.value.trim();
                     guardianRelationship = $('modalGuardianRelationship')?.value.trim();
                     if (!guardianName || !guardianPhone || !guardianRelationship) {
-                        alert('Bệnh nhân dưới 18 tuổi bắt buộc nhập họ tên, số điện thoại và quan hệ của người giám hộ (BR-PAT-09).');
+                        (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Bệnh nhân dưới 18 tuổi bắt buộc nhập họ tên, số điện thoại và quan hệ của người giám hộ (BR-PAT-09).');
                         $('modalGuardianName')?.focus();
                         return;
                     }
                     if (!/^0\d{9,10}$/.test(guardianPhone)) {
-                        alert('Số điện thoại người giám hộ phải gồm 10 hoặc 11 chữ số và bắt đầu bằng 0.');
+                        (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Số điện thoại người giám hộ phải gồm 10 hoặc 11 chữ số và bắt đầu bằng 0.');
                         $('modalGuardianPhone')?.focus();
                         return;
                     }
@@ -2009,12 +2064,12 @@
                             await load();
                             return;
                         } catch (retryErr) {
-                            alert('Không thể tạo lịch hẹn: ' + retryErr.message);
+                            (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Không thể tạo lịch hẹn: ' + retryErr.message);
                             return;
                         }
                     }
                 }
-                alert('Không thể tạo lịch hẹn: ' + err.message);
+                (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Không thể tạo lịch hẹn: ' + err.message);
             } finally {
                 saveBtn.disabled = false;
                 saveBtn.textContent = originalText;
@@ -2128,7 +2183,7 @@
 
         $('editAppointmentDate')?.addEventListener('change', async (e) => {
             if (e.target.value && e.target.value < today()) {
-                alert('Không thể chọn ngày trong quá khứ. Hệ thống đã tự động chuyển về ngày hôm nay.');
+                (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Không thể chọn ngày trong quá khứ. Hệ thống đã tự động chuyển về ngày hôm nay.');
                 e.target.value = today();
             }
             const branchId = $('editBranchId')?.value || branch.value;
@@ -2219,17 +2274,17 @@
             const reason = $('editReason')?.value.trim();
 
             if (!date) {
-                alert('Vui lòng chọn ngày hẹn.');
+                (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Vui lòng chọn ngày hẹn.');
                 $('editAppointmentDate')?.focus();
                 return;
             }
             if (!symptoms) {
-                alert('Vui lòng nhập nội dung hẹn.');
+                (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Vui lòng nhập nội dung hẹn.');
                 $('editSymptoms')?.focus();
                 return;
             }
             if (!reason) {
-                alert('Vui lòng nhập lý do thay đổi lịch hẹn.');
+                (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Vui lòng nhập lý do thay đổi lịch hẹn.');
                 $('editReason')?.focus();
                 return;
             }
@@ -2261,7 +2316,7 @@
                 editModal.hide();
                 await load();
             } catch (err) {
-                alert('Không thể cập nhật lịch hẹn: ' + err.message);
+                (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Không thể cập nhật lịch hẹn: ' + err.message);
             } finally {
                 btn.disabled = false;
                 btn.textContent = originalText;
@@ -2332,7 +2387,29 @@
                 EVENING: { text: 'Tối', cls: 'evening', full: 'Ca Tối', hours: formatSessionHours('EVENING', '17:30 – 20:30'), icon: 'bi-moon-stars-fill' }
             };
 
+            const buildCompactCalendarCard = (a) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const statusMeta = getStatusMeta(a.status);
+                btn.className = `rc-cal-card ${statusMeta.rcClass}`;
+                btn.dataset.status = a.status;
+                const sessKey = resolveAppointmentSession(a);
+                const badgeInfo = sessBadgeMap[sessKey] || sessBadgeMap.MORNING;
+                const timeText = a.expectedTime ? a.expectedTime.slice(0, 5) : '--:--';
+                const doctorText = a.doctorName ? (a.doctorName.startsWith('BS') ? a.doctorName : `BS. ${a.doctorName}`) : 'Chưa chỉ định BS';
+                const serviceText = a.serviceName || a.symptoms || 'Khám tổng quát';
+
+                btn.innerHTML = `
+                    <span class="rc-cal-time">${escapeHtml(timeText)}</span>
+                    <span class="rc-cal-name">${escapeHtml(a.patientName || a.patientCode)}</span>
+                `;
+                btn.title = `${a.patientName || a.patientCode} · ${statusMeta.label} · ${badgeInfo.full} (${timeText}) · ${doctorText} · ${serviceText}`;
+                btn.addEventListener('click', () => openQuickStatusModal(a));
+                return btn;
+            };
+
             const buildRichCalendarCard = (a, showSessionBadge) => {
+                if (!isDay) return buildCompactCalendarCard(a);
                 const event = document.createElement('div');
                 event.className = 'calendar-event';
                 event.dataset.status = a.status;
@@ -2347,9 +2424,9 @@
                     <div class="cal-card-top">
                         <div class="d-flex align-items-center gap-1 min-w-0">
                             ${showSessionBadge ? `<span class="cal-session-badge ${badgeInfo.cls} m-0">${badgeInfo.text}</span>` : ''}
-                            <span class="fw-bold font-monospace" style="font-size: 11.5px;">${escapeHtml(timeText)}</span>
+                            <span class="fw-bold font-monospace" style="font-size: 12px;">${escapeHtml(timeText)}</span>
                         </div>
-                        <span class="badge" style="font-size: 10px; padding: 2px 6px; border-radius: 999px; background: rgba(15,23,42,0.08); color: inherit; font-weight: 700;">${escapeHtml(statusMeta.label)}</span>
+                        <span class="rc-status-pill ${statusMeta.rcClass}" style="padding: 1px 7px; font-size: 11px;">${escapeHtml(statusMeta.label)}</span>
                     </div>
                     <div class="cal-card-patient text-truncate">${escapeHtml(a.patientName || a.patientCode)}</div>
                     <div class="cal-card-meta">
@@ -2469,26 +2546,64 @@
                 dayHeader.appendChild(quickAddDayBtn);
                 dayCell.appendChild(dayHeader);
 
-                if (!events.length && !isMonth) {
-                    const empty = document.createElement('div');
-                    empty.className = 'text-center text-muted my-auto py-4 small opacity-75';
-                    empty.textContent = 'Trống lịch';
-                    dayCell.appendChild(empty);
+                if (!isMonth) {
+                    // Chế độ Tuần: chia 3 dải ca (Sáng / Chiều / Tối), thẻ chip gọn không lặp nhãn ca
+                    if (!events.length) {
+                        const empty = document.createElement('div');
+                        empty.className = 'text-center text-muted my-auto py-4 small opacity-75';
+                        empty.textContent = 'Trống lịch';
+                        dayCell.appendChild(empty);
+                    } else {
+                        ['MORNING', 'AFTERNOON', 'EVENING'].forEach((sessKey) => {
+                            const sessEvents = events.filter(a => resolveAppointmentSession(a) === sessKey);
+                            if (!sessEvents.length) return;
+                            const band = document.createElement('div');
+                            band.className = 'rc-cal-session-band';
+                            const bandHead = document.createElement('div');
+                            bandHead.className = 'rc-cal-session-head';
+                            bandHead.innerHTML = `<span>${sessBadgeMap[sessKey].text} (${sessEvents.length})</span>`;
+                            const addSessBtn = document.createElement('button');
+                            addSessBtn.type = 'button';
+                            addSessBtn.className = 'btn btn-link p-0 text-primary text-decoration-none';
+                            addSessBtn.style.fontSize = '12px';
+                            addSessBtn.title = `Đặt lịch ${sessBadgeMap[sessKey].full} ngày ${dateLabel(dayIso)}`;
+                            addSessBtn.innerHTML = '<i class="bi bi-plus-circle"></i>';
+                            addSessBtn.addEventListener('click', (e) => {
+                                e.stopPropagation();
+                                openCreateModalWith(dayIso, sessKey);
+                            });
+                            bandHead.appendChild(addSessBtn);
+                            band.appendChild(bandHead);
+                            sessEvents.slice(0, 4).forEach(a => band.appendChild(buildCompactCalendarCard(a)));
+                            if (sessEvents.length > 4) {
+                                const more = document.createElement('button');
+                                more.type = 'button';
+                                more.className = 'calendar-more text-primary small cursor-pointer border-0 bg-transparent p-0 mt-1 fw-semibold text-start';
+                                more.textContent = `+${sessEvents.length - 4} ca khác`;
+                                more.addEventListener('click', (ev) => {
+                                    ev.preventDefault();
+                                    ev.stopPropagation();
+                                    openDayAppointmentsModal(dayIso, events, openQuickStatusModal);
+                                });
+                                band.appendChild(more);
+                            }
+                            dayCell.appendChild(band);
+                        });
+                    }
                 } else {
-                    events.slice(0, maxVisible).forEach(a => dayCell.appendChild(buildRichCalendarCard(a, true)));
-                }
-
-                if (events.length > maxVisible) {
-                    const more = document.createElement('button');
-                    more.type = 'button';
-                    more.className = 'calendar-more text-primary small cursor-pointer border-0 bg-transparent p-0 mt-1 fw-semibold text-start';
-                    more.textContent = `+${events.length - maxVisible} ca khác`;
-                    more.addEventListener('click', (ev) => {
-                        ev.preventDefault();
-                        ev.stopPropagation();
-                        openDayAppointmentsModal(dayIso, events, openQuickStatusModal);
-                    });
-                    dayCell.appendChild(more);
+                    events.slice(0, maxVisible).forEach(a => dayCell.appendChild(buildCompactCalendarCard(a)));
+                    if (events.length > maxVisible) {
+                        const more = document.createElement('button');
+                        more.type = 'button';
+                        more.className = 'calendar-more text-primary small cursor-pointer border-0 bg-transparent p-0 mt-1 fw-semibold text-start';
+                        more.textContent = `+${events.length - maxVisible} ca khác`;
+                        more.addEventListener('click', (ev) => {
+                            ev.preventDefault();
+                            ev.stopPropagation();
+                            openDayAppointmentsModal(dayIso, events, openQuickStatusModal);
+                        });
+                        dayCell.appendChild(more);
+                    }
                 }
 
                 grid.appendChild(dayCell);

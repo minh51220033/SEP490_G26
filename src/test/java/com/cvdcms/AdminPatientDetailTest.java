@@ -196,7 +196,7 @@ public class AdminPatientDetailTest {
     }
 
     @Test
-    @DisplayName("Kiểm tra mở danh sách khách hàng Admin, phân trang 10/trang, bộ đếm DentalSoft và không còn 3 thẻ KPI")
+    @DisplayName("Kiểm tra mở danh sách khách hàng Admin, phân trang 10/trang, bộ đếm kết quả và không còn 3 thẻ KPI")
     void testOpenPatientList() throws Exception {
         User adminUser = getAdminUser();
 

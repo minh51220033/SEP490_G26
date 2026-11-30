@@ -1334,7 +1334,7 @@ a {
 
 
 /* =====================================================================
-   09. TOPBAR (ĐÃ GỠ BỎ HOÀN TOÀN THEO CHUẨN DENTALSOFT - KHÔNG DÙNG TOPBAR XANH)
+   09. TOPBAR (ĐÃ GỠ BỎ HOÀN TOÀN THEO CHUẨN CV-DCMS - KHÔNG DÙNG TOPBAR XANH)
    ===================================================================== */
 .app-topbar {
     display: none !important;
@@ -1352,7 +1352,7 @@ a {
 }
 
 /* =====================================================================
-   BỘ CHỌN CHI NHÁNH INLINE CHUẨN DENTALSOFT (TÍCH HỢP THANH TÌM KIẾM/ACTION BAR)
+   BỘ CHỌN CHI NHÁNH INLINE CHUẨN CV-DCMS (TÍCH HỢP THANH TÌM KIẾM/ACTION BAR)
    ===================================================================== */
 .df-tb-branch-wrapper {
     display: inline-flex;
@@ -2964,7 +2964,7 @@ a.feature-card:hover {
 
 
 /* =========================================================================
-   UNIFIED MODERN MISA AMIS FRONTEND STYLES (Đồng bộ theo /doctor/daily-visits)
+   UNIFIED MODERN CV-DCMS FRONTEND STYLES (Đồng bộ theo /doctor/daily-visits)
    ========================================================================= */
 
 .dv-breadcrumb {
@@ -3011,6 +3011,42 @@ a.feature-card:hover {
     font-size: 13.5px;
     color: #64748b;
     margin-bottom: 0;
+}
+
+/* Chống nháy layout (FOUC / fade-up / scrollbar shift) ngay từ <head> cho các màn có thanh tab con Quản trị */
+body.staff-page-body .app-content,
+body.account-page-body .app-content {
+    animation: none !important;
+    padding: 16px 24px !important;
+    gap: 12px !important;
+    scrollbar-gutter: stable;
+}
+.hr-page-header,
+.admin-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    margin: 0;
+    padding: 0;
+    min-height: 48px;
+    flex-shrink: 0;
+}
+.hr-page-header-left,
+.admin-page-header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+.hr-page-header-actions,
+.admin-page-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
 }
 
 /* --- 4 THẺ KPI TỔNG QUAN --- */
@@ -3211,9 +3247,9 @@ a.feature-card:hover {
 }
 
 /* =========================================================================
-   FOOTER PHÂN TRANG CHUẨN MISA AMIS (Áp dụng toàn hệ thống CV-DCMS)
+   FOOTER PHÂN TRANG chuẩn CV-DCMS (Áp dụng toàn hệ thống CV-DCMS)
    ========================================================================= */
-.misa-pagination-footer {
+.cv-pagination-footer {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -3225,23 +3261,23 @@ a.feature-card:hover {
     font-family: 'Be Vietnam Pro', 'Inter', sans-serif !important;
 }
 
-.misa-pagination-left {
+.cv-pagination-left {
     font-size: 0.85rem;
     color: #475569;
 }
 
-.misa-pagination-left strong {
+.cv-pagination-left strong {
     color: #0f172a;
     font-weight: 700;
 }
 
-.misa-pagination-right {
+.cv-pagination-right {
     display: flex;
     align-items: center;
     gap: 12px;
 }
 
-.misa-page-size-wrapper {
+.cv-page-size-wrapper {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -3250,7 +3286,7 @@ a.feature-card:hover {
     white-space: nowrap;
 }
 
-.misa-page-size-select {
+.cv-page-size-select {
     height: 30px;
     width: 68px !important;
     padding: 2px 20px 2px 8px;
@@ -3262,14 +3298,14 @@ a.feature-card:hover {
     font-weight: 600;
 }
 
-.misa-page-range {
+.cv-page-range {
     font-size: 0.85rem;
     color: #334155;
     font-weight: 600;
     white-space: nowrap;
 }
 
-.misa-nav-btn {
+.cv-nav-btn {
     width: 28px;
     height: 28px;
     border-radius: 6px;
@@ -3284,13 +3320,13 @@ a.feature-card:hover {
     transition: all 0.15s ease;
 }
 
-.misa-nav-btn:hover:not(.disabled) {
+.cv-nav-btn:hover:not(.disabled) {
     background: #f1f5f9;
     color: #0284c7;
     border-color: #cbd5e1;
 }
 
-.misa-nav-btn.disabled {
+.cv-nav-btn.disabled {
     color: #cbd5e1 !important;
     cursor: not-allowed !important;
     pointer-events: none !important;

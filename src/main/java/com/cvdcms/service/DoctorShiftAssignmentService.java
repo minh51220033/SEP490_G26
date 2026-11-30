@@ -231,9 +231,9 @@ public class DoctorShiftAssignmentService {
         }
 
         User actor = actorUserId != null ? userRepository.findById(actorUserId).orElse(null) : null;
-        DoctorShiftAssignmentRole effectiveRole = (role != null && role != DoctorShiftAssignmentRole.REPLACEMENT)
-                ? role : DoctorShiftAssignmentRole.CO_ATTENDING;
-        if (effectiveRole == DoctorShiftAssignmentRole.PRIMARY && sortedStaffIds.size() > 1) {
+        DoctorShiftAssignmentRole requestedRole = (role != null && role != DoctorShiftAssignmentRole.REPLACEMENT)
+                ? role : null;
+        if (requestedRole == DoctorShiftAssignmentRole.PRIMARY && sortedStaffIds.size() > 1) {
             throw new IllegalArgumentException("Mỗi phòng trong một ca chỉ có tối đa 1 Bác sĩ chính. Vui lòng chọn 1 bác sĩ hoặc đổi sang vai trò 'Bác sĩ cùng trực'.");
         }
 
@@ -253,14 +253,22 @@ public class DoctorShiftAssignmentService {
             if (alreadyInRoom) {
                 throw new IllegalArgumentException("Bác sĩ " + doctor.getFullName() + " đã được phân công vào phòng " + room.getRoomCode() + " trong ca này.");
             }
-            if (effectiveRole == DoctorShiftAssignmentRole.PRIMARY) {
-                Optional<DoctorShiftAssignment> existingPrimary = existingAtSameRoom.stream()
-                        .filter(d -> d.getAssignmentRole() == DoctorShiftAssignmentRole.PRIMARY)
-                        .findFirst();
-                if (existingPrimary.isPresent()) {
-                    String primaryName = existingPrimary.get().getStaff() != null ? existingPrimary.get().getStaff().getFullName() : "bác sĩ khác";
-                    throw new IllegalArgumentException("Phòng " + room.getRoomCode() + " trong ca này đã có Bác sĩ chính (" + primaryName + "). Vui lòng chọn vai trò 'Bác sĩ cùng trực'.");
-                }
+            Optional<DoctorShiftAssignment> existingPrimary = existingAtSameRoom.stream()
+                    .filter(d -> d.getAssignmentRole() == DoctorShiftAssignmentRole.PRIMARY)
+                    .findFirst();
+            DoctorShiftAssignmentRole effectiveRole;
+            if (requestedRole != null) {
+                effectiveRole = requestedRole;
+            } else if (assignedChair != null && existingPrimary.isEmpty()) {
+                // Tự động gán Bác sĩ chính (PRIMARY) cho bác sĩ đầu tiên phụ trách ghế cố định trong phòng/ca
+                effectiveRole = DoctorShiftAssignmentRole.PRIMARY;
+            } else {
+                // Bác sĩ linh hoạt (không gắn ghế) hoặc bác sĩ phụ trách ghế riêng thứ 2+ trong phòng nhiều ghế
+                effectiveRole = DoctorShiftAssignmentRole.CO_ATTENDING;
+            }
+            if (effectiveRole == DoctorShiftAssignmentRole.PRIMARY && existingPrimary.isPresent()) {
+                String primaryName = existingPrimary.get().getStaff() != null ? existingPrimary.get().getStaff().getFullName() : "bác sĩ khác";
+                throw new IllegalArgumentException("Phòng " + room.getRoomCode() + " trong ca này đã có Bác sĩ chính (" + primaryName + "). Vui lòng chọn vai trò 'Bác sĩ cùng trực'.");
             }
             if (assignedChair != null) {
                 Long targetChairId = assignedChair.getChairId();
@@ -426,6 +434,16 @@ public class DoctorShiftAssignmentService {
             throw new IllegalStateException("Bác sĩ đang có bệnh nhân CHECKED_IN trong ca trực, không thể chuyển phòng.");
         }
 
+        // Kiểm tra bác sĩ chưa có phân công ACTIVE nào ở phòng đích trong cùng ca
+        boolean alreadyInTargetRoom = shiftAssignmentRepository
+                .findByBranch_BranchIdAndWorkDateAndShift_ShiftIdAndRoom_RoomIdAndStatusOrderByShiftAssignmentIdAsc(
+                        branchId, workDate, lockedOld.getShift().getShiftId(), targetRoomId, DoctorShiftAssignmentStatus.ACTIVE)
+                .stream()
+                .anyMatch(d -> d.getStaff() != null && Objects.equals(staffId, d.getStaff().getStaffId()));
+        if (alreadyInTargetRoom) {
+            throw new IllegalArgumentException("Bác sĩ " + doctor.getFullName() + " đã được phân công tại phòng " + targetRoom.getRoomCode() + " trong ca này.");
+        }
+
         // Đóng bản ghi ở phòng cũ để nhả active_slot_key, giữ nguyên các BS khác ở phòng cũ
         lockedOld.setStatus(DoctorShiftAssignmentStatus.CANCELLED);
         lockedOld.syncActiveSlotKey();
@@ -438,20 +456,10 @@ public class DoctorShiftAssignmentService {
         moved.setWorkDate(workDate);
         moved.setShift(lockedOld.getShift());
         moved.setRoom(targetRoom);
+        moved.setChair(null);
         moved.setStaff(doctor);
-        DoctorShiftAssignmentRole movedRole = lockedOld.getAssignmentRole() == DoctorShiftAssignmentRole.REPLACEMENT
-                ? DoctorShiftAssignmentRole.CO_ATTENDING : lockedOld.getAssignmentRole();
-        if (movedRole == DoctorShiftAssignmentRole.PRIMARY) {
-            boolean targetHasPrimary = shiftAssignmentRepository
-                    .findByBranch_BranchIdAndWorkDateAndShift_ShiftIdAndRoom_RoomIdAndStatusOrderByShiftAssignmentIdAsc(
-                            branchId, workDate, lockedOld.getShift().getShiftId(), targetRoomId, DoctorShiftAssignmentStatus.ACTIVE)
-                    .stream()
-                    .anyMatch(d -> d.getAssignmentRole() == DoctorShiftAssignmentRole.PRIMARY);
-            if (targetHasPrimary) {
-                movedRole = DoctorShiftAssignmentRole.CO_ATTENDING;
-            }
-        }
-        moved.setAssignmentRole(movedRole);
+        // Chuyển sang phòng mới chưa gắn ghế cụ thể -> đặt chế độ linh hoạt (CO_ATTENDING) đồng nhất quy tắc ghế cố định
+        moved.setAssignmentRole(DoctorShiftAssignmentRole.CO_ATTENDING);
         moved.setStatus(DoctorShiftAssignmentStatus.ACTIVE);
         moved.setNote(lockedOld.getNote());
         moved.setCreatedBy(actor);
@@ -611,7 +619,7 @@ public class DoctorShiftAssignmentService {
         // Đọc danh sách ID Appointment tiềm năng của cả BS cũ và BS mới trước khi khóa (cùng ngày)
         List<Long> oldApptIds = appointmentRepository.findAffectedAppointments(
                         oldStaffId, workDate, workDate,
-                        List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED))
+                        List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED, AppointmentStatus.CHECKED_IN))
                 .stream().map(Appointment::getAppointmentId).filter(Objects::nonNull).toList();
         List<Long> newApptIds = appointmentRepository.findAffectedAppointments(
                         replacementStaffId, workDate, workDate,
@@ -657,6 +665,13 @@ public class DoctorShiftAssignmentService {
         // Kiểm tra điều kiện BS thay thế (chi nhánh, nghỉ phép, giao cắt [start, end) đa ca/đa chi nhánh, và phân công phòng)
         validateDoctorEligibleForShiftAndRoom(newDoctor, branchId, workDate, shift, room, overrideRoomPermission);
 
+        // Chặn thay thế nếu BS gốc đang có bệnh nhân đã check-in trong ca trực
+        List<Appointment> checkedInOld = findAppointmentsInShift(oldStaffId, branchId, workDate, shift,
+                List.of(AppointmentStatus.CHECKED_IN));
+        if (!checkedInOld.isEmpty()) {
+            throw new IllegalStateException("Không thể thay thế bác sĩ vì đang có bệnh nhân đã tiếp nhận (CHECKED_IN) trong ca trực.");
+        }
+
         // Re-verify sau khi lấy lock Appointment xem có lịch mới phát sinh cho oldDoctor ngoài danh sách đã lock không
         List<Appointment> currentAffectedOld = findAppointmentsInShift(oldStaffId, branchId, workDate, shift,
                 List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED));
@@ -671,6 +686,19 @@ public class DoctorShiftAssignmentService {
         original.setStatus(DoctorShiftAssignmentStatus.REPLACED);
         original.syncActiveSlotKey();
         shiftAssignmentRepository.saveAndFlush(original);
+
+        // Đóng lịch trực gốc của bác sĩ bị thay thế nếu đang ở trạng thái SCHEDULED (giữ nguyên nếu đang ON_LEAVE)
+        StaffSchedule origSched = original.getStaffSchedule();
+        if (origSched != null && origSched.getStatus() == ScheduleStatus.SCHEDULED) {
+            List<DoctorShiftAssignment> remainingActive = shiftAssignmentRepository
+                    .findByStaffSchedule_ScheduleIdAndStatusInOrderByShiftAssignmentIdAsc(
+                            origSched.getScheduleId(),
+                            List.of(DoctorShiftAssignmentStatus.ACTIVE, DoctorShiftAssignmentStatus.ON_LEAVE));
+            if (remainingActive.isEmpty()) {
+                origSched.setStatus(ScheduleStatus.CANCELLED);
+                staffScheduleRepository.save(origSched);
+            }
+        }
 
         StaffSchedule newDoctorSchedule = findOrCreateDoctorScheduleForShift(newDoctor, branch, shift, workDate,
                 "Thay thế BS " + oldDoctor.getFullName() + " tại phòng " + room.getRoomCode());

@@ -117,7 +117,7 @@ class TreatmentPlanLogicUnitTest {
 
         mockBranch = new Branch();
         mockBranch.setBranchId(1L);
-        mockBranch.setBranchName("Cơ sở DentalFlow");
+        mockBranch.setBranchName("Cơ sở Cường Việt");
 
         mockDoctor = new StaffProfile();
         mockDoctor.setStaffId(2L);
@@ -339,7 +339,7 @@ class TreatmentPlanLogicUnitTest {
     }
 
     @Test
-    @DisplayName("DentalSoft - Lập kế hoạch điều trị niềng răng 25 triệu với lộ trình chia đợt")
+    @DisplayName("CV-DCMS - Lập kế hoạch điều trị niềng răng 25 triệu với lộ trình chia đợt")
     void testCreateTreatmentPlanWithInstallments() {
         when(patientProfileRepository.findById(1L)).thenReturn(Optional.of(mockPatient));
         when(branchRepository.findById(10L)).thenReturn(Optional.of(mockBranch));
@@ -393,7 +393,7 @@ class TreatmentPlanLogicUnitTest {
     }
 
     @Test
-    @DisplayName("DentalSoft - Thanh toán đợt linh hoạt (không fix cứng), tự động bù trừ lũy kế các đợt")
+    @DisplayName("CV-DCMS - Thanh toán đợt linh hoạt (không fix cứng), tự động bù trừ lũy kế các đợt")
     void testRecordInstallmentPaymentFlexibleCascade() {
         TreatmentPlan plan = new TreatmentPlan();
         plan.setPlanId(200L);
@@ -470,7 +470,7 @@ class TreatmentPlanLogicUnitTest {
     }
 
     @Test
-    @DisplayName("DentalSoft - Lễ tân đánh dấu đã nhắc bệnh nhân trước lịch hẹn")
+    @DisplayName("CV-DCMS - Lễ tân đánh dấu đã nhắc bệnh nhân trước lịch hẹn")
     void testMarkReminderSent() {
         TreatmentPlan plan = new TreatmentPlan();
         plan.setPlanId(300L);

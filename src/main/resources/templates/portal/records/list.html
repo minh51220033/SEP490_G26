@@ -6,223 +6,329 @@
     <aside th:replace="~{fragments/sidebar :: sidebar('portal-records')}"></aside>
     <div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
     <div class="app-main">
-        <header th:replace="~{fragments/header :: appTopbar('Hồ sơ sức khỏe')}"></header>
-        <main class="app-content">
+        <header th:replace="~{fragments/header :: appTopbar('Hồ sơ của tôi')}"></header>
+        <main class="app-content p-3">
             <link rel="stylesheet" th:href="@{/css/patients.css}">
+            <link rel="stylesheet" th:href="@{/css/reception-ui.css}">
             <link rel="stylesheet" th:href="@{/css/portal-records-ui.css}">
 
             <!-- THÔNG BÁO TÁCH HỒ SƠ THÀNH CÔNG -->
-            <div class="alert alert-success d-flex align-items-center mb-4 py-3 px-4 rounded-3 shadow-sm" th:if="${param.transferred != null}">
-                <i class="bi bi-check-circle-fill me-3 fs-5 text-success"></i>
-                <div>
-                    <strong>Tách hồ sơ thành công!</strong> Tài khoản nhận đã được bàn giao quyền quản lý. Toàn bộ lịch sử khám, đơn thuốc và phim X-quang được bảo toàn nguyên vẹn.
+            <div class="alert alert-success alert-dismissible fade show d-flex align-items-center justify-content-between gap-3 shadow-sm rounded-4 p-3 mb-3 border-0 bg-success-subtle text-success-emphasis"
+                 th:if="${param.transferred != null}" role="alert">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="bg-success text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 38px; height: 38px;">
+                        <i class="bi bi-check2-circle fs-5"></i>
+                    </div>
+                    <div>
+                        <strong class="d-block">Chuyển giao quyền quản lý hồ sơ thành công!</strong>
+                        <span class="small">Tài khoản nhận đã được bàn giao hồ sơ. Toàn bộ lịch sử khám, đơn thuốc và phim X-quang được bảo toàn 100%.</span>
+                    </div>
                 </div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
             </div>
 
-            <!-- TIÊU ĐỀ TRANG VÀ NÚT TẠO NGƯỜI PHỤ THUỘC (FT35) -->
-            <div class="patient-page-heading portal-heading">
-                <div>
-                    <h1 class="mb-1"><i class="bi bi-people-fill text-primary me-2"></i>Hồ sơ sức khỏe gia đình</h1>
-                    <p class="mb-0 text-muted">Quản lý thông tin hồ sơ y tế cho bản thân và theo dõi quá trình điều trị của các thành viên phụ thuộc.</p>
+            <!-- 1. TIÊU ĐỀ TRANG ĐỒNG BỘ CHUẨN LỄ TÂN (.dv-header-icon + .dv-page-title) -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="dv-header-icon">
+                        <i class="bi bi-people-fill"></i>
+                    </div>
+                    <div>
+                        <h1 class="dv-page-title mb-0">Hồ sơ sức khỏe gia đình</h1>
+                        <p class="dv-page-subtitle">Quản lý hồ sơ y tế chính chủ và theo dõi lịch sử điều trị của các thành viên phụ thuộc trong gia đình</p>
+                    </div>
                 </div>
-                <div>
-                    <a class="btn btn-primary px-3 py-2 fw-semibold shadow-sm d-inline-flex align-items-center"
-                       th:href="@{/portal/records/new}"
-                       style="background-color: #1e40af; border-color: #1e40af;">
-                        <i class="bi bi-person-plus-fill me-2"></i> Thêm người phụ thuộc
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <a class="rc-btn-tonal" style="height: 40px;" th:href="@{/portal/appointments}">
+                        <i class="bi bi-calendar2-week"></i>
+                        <span>Lịch hẹn gia đình</span>
+                    </a>
+                    <a th:href="@{/portal/records}" class="rc-toolbar-btn">
+                        <i class="bi bi-arrow-clockwise"></i>
+                        <span>Làm mới</span>
+                    </a>
+                    <a class="rc-btn-primary" th:href="@{/portal/records/new}">
+                        <i class="bi bi-person-plus-fill"></i>
+                        <span>Thêm người phụ thuộc</span>
                     </a>
                 </div>
             </div>
 
-            <!-- STATS ROW TỔNG QUAN -->
-            <div class="portal-stats-row">
-                <div class="portal-stat-card">
-                    <div class="portal-stat-icon primary">
-                        <i class="bi bi-person-badge-fill"></i>
-                    </div>
-                    <div class="portal-stat-info">
-                        <h4 th:text="${#lists.size(records)}">1</h4>
-                        <span>Hồ sơ đang quản lý</span>
-                    </div>
+            <!-- THANH DẪN HƯỚNG CHUYỂN MÀN THỐNG NHẤT CHUẨN LỄ TÂN (ẢNH 5) -->
+            <nav class="portal-stepper-card" data-reception-stepper aria-label="Quy trình quản lý hồ sơ gia đình">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="reception-step-pill is-active" aria-current="step">
+                        <span class="badge">1</span>
+                        <span>Hồ sơ sức khỏe gia đình</span>
+                        <span class="rc-step-count" th:text="${#lists.size(records)}">1</span>
+                    </span>
+                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
+                    <a th:href="@{/portal/records/new}" class="reception-step-pill">
+                        <span class="badge">2</span>
+                        <span>Thêm người phụ thuộc</span>
+                    </a>
+                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
+                    <a th:href="@{/portal/appointments}" class="reception-step-pill">
+                        <span class="badge">3</span>
+                        <span>Quản lý lịch hẹn khám</span>
+                    </a>
                 </div>
-                <div class="portal-stat-card">
-                    <div class="portal-stat-icon success">
-                        <i class="bi bi-shield-check"></i>
+            </nav>
+
+            <!-- 2. TOOLBAR CHUẨN LỄ TÂN (.dv-toolbar-card: Ô TÌM KIẾM + LỌC VAI TRÒ + CHUYỂN ĐỔI THẺ/BẢNG) -->
+            <div class="dv-toolbar-card">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                    <!-- Ô tìm kiếm nhanh -->
+                    <div class="dv-search-box">
+                        <i class="bi bi-search search-lead-icon"></i>
+                        <input id="portalRecordsSearch" type="search"
+                               placeholder="Tìm nhanh theo họ tên, mã hồ sơ BN, số điện thoại, quan hệ..."
+                               autocomplete="off">
+                        <button type="button" class="search-clear-btn" id="btnClearRecordsSearch" title="Xóa từ khóa">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
                     </div>
-                    <div class="portal-stat-info">
-                        <h4>1</h4>
-                        <span>Hồ sơ chính chủ (Mặc định)</span>
-                    </div>
-                </div>
-                <div class="portal-stat-card">
-                    <div class="portal-stat-icon purple">
-                        <i class="bi bi-heart-pulse-fill"></i>
-                    </div>
-                    <div class="portal-stat-info">
-                        <h4 th:text="${#lists.size(records) - 1 >= 0 ? #lists.size(records) - 1 : 0}">0</h4>
-                        <span>Người thân phụ thuộc</span>
+
+                    <!-- Bộ lọc nhanh theo phân loại thành viên -->
+                    <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+                        <div class="dv-quick-segment" id="recordsRoleFilterGroup" role="group" aria-label="Lọc theo vai trò">
+                            <button type="button" class="dv-seg-btn active" data-role-filter="ALL">
+                                <span>Tất cả</span>
+                                <span class="dv-seg-count" th:text="${#lists.size(records)}">1</span>
+                            </button>
+                            <button type="button" class="dv-seg-btn" data-role-filter="SELF">
+                                <i class="bi bi-star-fill text-warning" style="font-size: 11px;"></i>
+                                <span>Chính chủ</span>
+                                <span class="dv-seg-count">1</span>
+                            </button>
+                            <button type="button" class="dv-seg-btn" data-role-filter="DEPENDENT">
+                                <i class="bi bi-person-heart text-primary" style="font-size: 11px;"></i>
+                                <span>Người phụ thuộc</span>
+                                <span class="dv-seg-count" th:text="${#lists.size(records) > 1 ? #lists.size(records) - 1 : 0}">0</span>
+                            </button>
+                        </div>
+
+                        <!-- Bộ chuyển đổi chế độ xem Thẻ / Bảng -->
+                        <div class="dv-quick-segment" role="group" aria-label="Chế độ hiển thị hồ sơ">
+                            <button type="button" class="dv-seg-btn active" id="btnViewCards" onclick="setPortalRecordsView('CARDS')">
+                                <i class="bi bi-grid-fill"></i>
+                                <span>Dạng thẻ</span>
+                            </button>
+                            <button type="button" class="dv-seg-btn" id="btnViewTable" onclick="setPortalRecordsView('TABLE')">
+                                <i class="bi bi-table"></i>
+                                <span>Dạng bảng</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <!-- DANH SÁCH HỒ SƠ DẠNG THẺ THÀNH VIÊN GIA ĐÌNH (FAMILY CARDS) -->
-            <h2 class="h5 fw-bold text-dark mb-3 d-flex align-items-center">
-                <i class="bi bi-grid-fill text-primary me-2"></i>Các thành viên trong gia đình
-            </h2>
-
-            <div class="family-cards-grid">
-                <div th:each="record : ${records}"
-                     class="family-member-card"
-                     th:classappend="${record.self ? 'is-self' : ''}">
-                    <div>
-                        <div class="family-card-header">
-                            <div class="family-card-avatar">
-                                <img th:if="${record.avatarUrl != null and !record.avatarUrl.isBlank()}"
-                                     th:src="${record.avatarUrl}" th:alt="${record.fullName}">
-                                <span th:unless="${record.avatarUrl != null and !record.avatarUrl.isBlank()}"
-                                      th:text="${#strings.substring(record.fullName, 0, 1)}">A</span>
+            <!-- 3. CHẾ ĐỘ XEM 1: LƯỚI THẺ THÀNH VIÊN GIA ĐÌNH CHUẨN ENTERPRISE -->
+            <div id="portalRecordsCardsWrapper">
+                <div class="family-cards-grid" id="portalRecordsCardsView">
+                    <div th:each="record : ${records}"
+                         class="family-member-card js-portal-record-item"
+                         th:classappend="${record.self ? 'is-self' : ''}"
+                         th:attr="data-role=${record.self ? 'SELF' : 'DEPENDENT'},
+                                  data-search=${(record.fullName ?: '') + ' ' + (record.code ?: '') + ' ' + (record.phoneNumber ?: '') + ' ' + (record.guardianRelationship ?: '')}">
+                        <div>
+                            <div class="family-card-header">
+                                <div class="family-card-avatar">
+                                    <img th:if="${record.avatarUrl != null and !record.avatarUrl.isBlank()}"
+                                         th:src="${record.avatarUrl}" th:alt="${record.fullName}">
+                                    <span th:unless="${record.avatarUrl != null and !record.avatarUrl.isBlank()}"
+                                          th:text="${#strings.substring(record.fullName, 0, 1)}">A</span>
+                                </div>
+                                <div class="family-card-meta">
+                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                        <h3 class="mb-1">
+                                            <a th:href="@{/portal/records/{id}(id=${record.id})}"
+                                               class="text-decoration-none text-dark"
+                                               th:text="${record.fullName}">Nguyễn Văn A</a>
+                                        </h3>
+                                        <span class="dv-code-pill" th:text="${record.code}">BN000001</span>
+                                    </div>
+                                    <div class="family-card-badges">
+                                        <span class="role-badge self" th:if="${record.self}">
+                                            <i class="bi bi-star-fill text-warning"></i>Bản thân (Chủ hộ)
+                                        </span>
+                                        <span class="role-badge dependent" th:unless="${record.self}">
+                                            <i class="bi bi-person-heart"></i>
+                                            <span th:text="${record.guardianRelationship != null and !record.guardianRelationship.isBlank() ? record.guardianRelationship : 'Người phụ thuộc'}">Người phụ thuộc</span>
+                                        </span>
+                                        <span class="rc-status-pill st-active" style="padding: 2px 8px; font-size: 11px;">Đang hoạt động</span>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="family-card-meta">
-                                <h3 th:text="${record.fullName}">Nguyễn Văn A</h3>
-                                <div class="family-card-badges">
-                                    <span class="role-badge self" th:if="${record.self}">
-                                        <i class="bi bi-star-fill me-1 text-warning"></i>Bản thân (Chủ hộ)
+
+                            <!-- Lưới thông tin 2 cột gọn gàng -->
+                            <div class="family-card-info-grid">
+                                <div class="family-info-item">
+                                    <span class="info-label"><i class="bi bi-calendar3"></i>Ngày sinh</span>
+                                    <span class="info-value" th:text="${record.dob != null ? #temporals.format(record.dob, 'dd/MM/yyyy') : 'Chưa cập nhật'}">—</span>
+                                </div>
+                                <div class="family-info-item">
+                                    <span class="info-label"><i class="bi bi-gender-ambiguous"></i>Giới tính</span>
+                                    <span class="info-value">
+                                        <i th:if="${record.gender == 'Nữ' or record.gender == 'Female'}" class="bi bi-gender-female text-danger me-1"></i>
+                                        <i th:unless="${record.gender == 'Nữ' or record.gender == 'Female'}" class="bi bi-gender-male text-primary me-1"></i>
+                                        <span th:text="${record.gender != null ? record.gender : 'Chưa cập nhật'}">Nam</span>
                                     </span>
-                                    <span class="role-badge dependent" th:unless="${record.self}">
-                                        <i class="bi bi-person-heart me-1"></i>
-                                        <span th:text="${record.guardianRelationship != null and !record.guardianRelationship.isBlank() ? record.guardianRelationship : 'Người phụ thuộc'}">Người phụ thuộc</span>
-                                    </span>
-                                    <span class="patient-code-badge" th:text="${record.code}">BN000001</span>
+                                </div>
+                                <div class="family-info-item">
+                                    <span class="info-label"><i class="bi bi-telephone"></i>Điện thoại</span>
+                                    <span class="info-value" th:text="${record.phoneNumber != null and !record.phoneNumber.isBlank() ? record.phoneNumber : 'Dùng chung SĐT'}">—</span>
+                                </div>
+                                <div class="family-info-item">
+                                    <span class="info-label"><i class="bi bi-hospital"></i>Cơ sở ưu tiên</span>
+                                    <span class="info-value" th:title="${record.branchName}" th:text="${record.branchName != null ? record.branchName : 'Chưa chọn'}">—</span>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="family-card-details">
-                            <div>
-                                <span class="label"><i class="bi bi-calendar3 me-1.5 text-muted"></i>Ngày sinh</span>
-                                <span class="value" th:text="${record.dob != null ? #temporals.format(record.dob, 'dd/MM/yyyy') : '—'}">—</span>
-                            </div>
-                            <div>
-                                <span class="label"><i class="bi bi-gender-ambiguous me-1.5 text-muted"></i>Giới tính</span>
-                                <span class="value">
-                                    <span th:if="${record.gender == 'Nữ' or record.gender == 'Female'}" class="gender-pill female me-1" title="Nữ">N</span>
-                                    <span th:unless="${record.gender == 'Nữ' or record.gender == 'Female'}" class="gender-pill male me-1" title="Nam">M</span>
-                                    <span th:text="${record.gender != null ? record.gender : 'Chưa cập nhật'}">Nam</span>
-                                </span>
-                            </div>
-                            <div>
-                                <span class="label"><i class="bi bi-telephone me-1.5 text-muted"></i>Điện thoại</span>
-                                <span class="value" th:text="${record.phoneNumber != null ? record.phoneNumber : 'Dùng chung SĐT'}">—</span>
-                            </div>
-                            <div>
-                                <span class="label"><i class="bi bi-geo-alt me-1.5 text-muted"></i>Cơ sở khám</span>
-                                <span class="value text-truncate" style="max-width: 170px;" th:text="${record.branchName != null ? record.branchName : 'Chưa chọn'}">—</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- HÀNH ĐỘNG TRÊN TỪNG CARD -->
-                    <div>
+                        <!-- Thanh hành động đáy thẻ: Secondary trái - Tonal Primary phải + Nút phụ tinh tế -->
                         <div class="family-card-actions">
-                            <!-- Nút đặt lịch trực tiếp gắn với profileId -->
-                            <a class="btn btn-primary"
-                               th:href="@{/portal/appointments/new(profileId=${record.id})}"
-                               style="background-color: #1e40af; border-color: #1e40af;">
-                                <i class="bi bi-calendar-plus me-1.5"></i> Đặt lịch khám
-                            </a>
-                            <a class="btn btn-outline-secondary"
+                            <a class="rc-action-btn btn-action-main justify-content-center"
+                               style="height: 36px; font-size: 13px;"
                                th:href="@{/portal/records/{id}(id=${record.id})}">
-                                <i class="bi bi-folder2-open me-1.5"></i> Chi tiết
+                                <i class="bi bi-folder2-open text-primary"></i>
+                                <span>Hồ sơ &amp; Bệnh án</span>
                             </a>
-                        </div>
-                        <div th:unless="${record.self}" class="mt-2 text-center">
-                            <a class="small text-muted text-decoration-none d-inline-flex align-items-center"
-                               th:href="@{/portal/records/{id}/transfer(id=${record.id})}">
-                                <i class="bi bi-arrow-left-right me-1 text-primary"></i> Tách tài khoản riêng cho người này (FT36)
+                            <a class="rc-btn-tonal btn-action-main"
+                               th:href="@{/portal/appointments/new(profileId=${record.id})}">
+                                <i class="bi bi-calendar-plus"></i>
+                                <span>Đặt lịch khám</span>
+                            </a>
+                            <a th:unless="${record.self}"
+                               class="rc-action-btn is-icon-only"
+                               style="width: 36px; height: 36px;"
+                               th:href="@{/portal/records/{id}/transfer(id=${record.id})}"
+                               title="Tách thành tài khoản độc lập">
+                                <i class="bi bi-arrow-left-right text-secondary"></i>
                             </a>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- BẢNG TRA CỨU DỮ LIỆU ĐỒNG BỘ THEO CHUẨN LỄ TÂN (DENTALSOFT PATIENT TABLE) -->
-            <section class="panel portal-record-list mt-4">
-                <div class="portal-record-list-head">
-                    <div>
-                        <h2 class="mb-1"><i class="bi bi-table me-2 text-secondary"></i>Bảng danh sách chi tiết</h2>
-                        <p class="mb-0 text-muted">Đối chiếu thông tin hành chính đồng bộ với dữ liệu tại bàn tiếp đón lễ tân.</p>
+            <!-- 4. CHẾ ĐỘ XEM 2: BẢNG KẺ LINE chuẩn CV-DCMS (.dv-grid-card + .rc-compact-table) -->
+            <div class="dv-grid-card d-none" id="portalRecordsTableView">
+                <div class="dv-grid-topbar">
+                    <div class="d-flex align-items-center gap-2">
+                        <h2 class="dv-grid-topbar-title">
+                            <i class="bi bi-table text-primary"></i>
+                            <span>Danh sách thành viên gia đình</span>
+                        </h2>
+                        <span class="badge bg-primary-subtle text-primary rounded-pill fw-bold px-2.5 py-1"
+                              id="recordsVisibleCountBadge"
+                              th:text="|${#lists.size(records)} hồ sơ|">1 hồ sơ</span>
                     </div>
-                    <span class="badge bg-light text-secondary border px-3 py-2 rounded-3 fw-semibold"
-                          th:text="|Tổng số: ${#lists.size(records)} hồ sơ|">1 hồ sơ</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <div th:replace="~{fragments/reception-ui :: columnCustomizer('portalRecordsColWrap', 'btnPortalRecordsCols', 'popPortalRecordsCols', 'badgePortalRecordsCols', 'listPortalRecordsCols')}"></div>
+                    </div>
                 </div>
 
-                <div class="table-responsive">
-                    <table class="portal-table align-middle">
+                <div class="rc-table-wrap">
+                    <table class="rc-compact-table align-middle" id="portalRecordsDataTable">
                         <thead>
                             <tr>
-                                <th class="text-center" style="width: 50px;">TT</th>
-                                <th style="width: 140px;">MÃ HỒ SƠ</th>
-                                <th style="min-width: 200px;">HỌ VÀ TÊN</th>
-                                <th class="text-center" style="width: 70px;">G.T</th>
-                                <th class="text-center" style="width: 110px;">NĂM SINH</th>
-                                <th style="width: 140px;">ĐIỆN THOẠI</th>
-                                <th style="width: 170px;">VAI TRÒ / QUAN HỆ</th>
-                                <th class="text-end pe-4" style="width: 190px;">THAO TÁC</th>
+                                <th class="text-center" style="width: 56px;" data-col="stt" data-col-label="STT">STT</th>
+                                <th style="width: 140px;" data-col="code" data-col-label="Mã hồ sơ">MÃ HỒ SƠ</th>
+                                <th style="min-width: 220px;" data-col="patient" data-col-label="Họ và tên thành viên">HỌ VÀ TÊN THÀNH VIÊN</th>
+                                <th style="width: 165px;" data-col="role" data-col-label="Vai trò / Quan hệ">VAI TRÒ / QUAN HỆ</th>
+                                <th class="text-center" style="width: 120px;" data-col="dob" data-col-label="Ngày sinh">NGÀY SINH</th>
+                                <th class="text-center" style="width: 100px;" data-col="gender" data-col-label="Giới tính">GIỚI TÍNH</th>
+                                <th style="width: 135px;" data-col="phone" data-col-label="Điện thoại">ĐIỆN THOẠI</th>
+                                <th style="width: 175px;" data-col="branch" data-col-label="Cơ sở khám">CƠ SỞ KHÁM</th>
+                                <th class="text-end" style="width: 210px;" data-col="actions" data-col-label="Thao tác" data-no-hide="true">THAO TÁC</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr th:each="record, stat : ${records}">
-                                <td class="text-center text-muted" th:text="${stat.count}">1</td>
-                                <td>
-                                    <span class="patient-code-badge" th:text="${record.code}">BN000001</span>
+                            <tr th:each="record, stat : ${records}"
+                                class="dv-data-row js-portal-record-row"
+                                th:attr="data-role=${record.self ? 'SELF' : 'DEPENDENT'},
+                                         data-search=${(record.fullName ?: '') + ' ' + (record.code ?: '') + ' ' + (record.phoneNumber ?: '') + ' ' + (record.guardianRelationship ?: '')}">
+                                <td class="text-center text-muted fw-semibold" data-col="stt" th:text="${stat.count}">1</td>
+                                <td data-col="code">
+                                    <span class="dv-code-pill" th:text="${record.code}">BN000001</span>
                                 </td>
-                                <td>
-                                    <strong class="text-dark d-block" style="font-size: 14px;" th:text="${record.fullName}">Nguyễn Văn A</strong>
-                                    <small class="text-muted text-truncate d-block" style="max-width: 250px;"
-                                           th:text="${record.address != null and !record.address.isBlank() ? record.address : 'Chưa cập nhật địa chỉ'}">Hà Nội</small>
+                                <td data-col="patient">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="patient-avatar-mini">
+                                            <img th:if="${record.avatarUrl != null and !record.avatarUrl.isBlank()}"
+                                                 th:src="${record.avatarUrl}" th:alt="${record.fullName}">
+                                            <span th:unless="${record.avatarUrl != null and !record.avatarUrl.isBlank()}"
+                                                  th:text="${#strings.substring(record.fullName, 0, 1)}">A</span>
+                                        </div>
+                                        <div class="rc-patient-cell">
+                                            <a th:href="@{/portal/records/{id}(id=${record.id})}"
+                                               class="rc-patient-name"
+                                               th:text="${record.fullName}">Nguyễn Văn A</a>
+                                            <div class="rc-patient-meta text-truncate" style="max-width: 220px;"
+                                                 th:text="${record.address != null and !record.address.isBlank() ? record.address : 'Chưa cập nhật địa chỉ'}">Hà Nội</div>
+                                        </div>
+                                    </div>
                                 </td>
-                                <td class="text-center">
-                                    <span th:if="${record.gender == 'Nữ' or record.gender == 'Female'}" class="gender-pill female" title="Nữ">N</span>
-                                    <span th:unless="${record.gender == 'Nữ' or record.gender == 'Female'}" class="gender-pill male" title="Nam">M</span>
-                                </td>
-                                <td class="text-center fw-medium text-dark"
-                                    th:text="${record.dob != null ? record.dob.year : '—'}">1990</td>
-                                <td>
-                                    <span class="text-dark fw-medium" th:text="${record.phoneNumber}">0900000000</span>
-                                </td>
-                                <td>
+                                <td data-col="role">
                                     <span class="role-badge self" th:if="${record.self}">
-                                        <i class="bi bi-star-fill me-1 text-warning"></i>Bản thân
+                                        <i class="bi bi-star-fill text-warning"></i>Bản thân (Chủ hộ)
                                     </span>
                                     <span class="role-badge dependent" th:unless="${record.self}">
-                                        <i class="bi bi-person-heart me-1"></i>
-                                        <span th:text="${record.guardianRelationship != null and !record.guardianRelationship.isBlank() ? record.guardianRelationship : 'Phụ thuộc'}">Phụ thuộc</span>
+                                        <i class="bi bi-person-heart"></i>
+                                        <span th:text="${record.guardianRelationship != null and !record.guardianRelationship.isBlank() ? record.guardianRelationship : 'Người phụ thuộc'}">Người phụ thuộc</span>
                                     </span>
-                                    <span class="badge bg-primary ms-1" th:if="${record.defaultProfile}">Mặc định</span>
                                 </td>
-                                <td class="text-end pe-4">
-                                    <a class="btn btn-sm btn-outline-primary me-2 fw-semibold"
-                                       th:href="@{/portal/records/{id}(id=${record.id})}">
-                                        <i class="bi bi-eye me-1"></i>Xem
-                                    </a>
-                                    <a class="btn btn-sm btn-primary fw-semibold"
-                                       th:href="@{/portal/appointments/new(profileId=${record.id})}"
-                                       title="Đặt lịch cho người này"
-                                       style="background-color: #1e40af; border-color: #1e40af;">
-                                        <i class="bi bi-calendar-plus me-1"></i>Đặt lịch
-                                    </a>
+                                <td class="text-center fw-semibold text-dark" data-col="dob"
+                                    th:text="${record.dob != null ? #temporals.format(record.dob, 'dd/MM/yyyy') : '—'}">20/05/1995</td>
+                                <td class="text-center" data-col="gender">
+                                    <span class="d-inline-flex align-items-center gap-1 fw-semibold">
+                                        <i th:if="${record.gender == 'Nữ' or record.gender == 'Female'}" class="bi bi-gender-female text-danger"></i>
+                                        <i th:unless="${record.gender == 'Nữ' or record.gender == 'Female'}" class="bi bi-gender-male text-primary"></i>
+                                        <span th:text="${record.gender != null ? record.gender : '—'}">Nam</span>
+                                    </span>
                                 </td>
-                            </tr>
-                            <tr th:if="${#lists.isEmpty(records)}">
-                                <td colspan="8" class="text-center text-muted py-5">
-                                    <i class="bi bi-people display-6 d-block mb-2 text-secondary opacity-50"></i>
-                                    Chưa có hồ sơ bệnh nhân. Bạn có thể thêm hồ sơ cá nhân hoặc người phụ thuộc.
+                                <td class="fw-semibold text-dark" data-col="phone"
+                                    th:text="${record.phoneNumber != null ? record.phoneNumber : '—'}">0987654321</td>
+                                <td class="text-secondary fw-medium" data-col="branch"
+                                    th:text="${record.branchName != null ? record.branchName : '—'}">Cơ sở Quận 1</td>
+                                <td class="text-end" data-col="actions">
+                                    <div class="rc-row-actions">
+                                        <a class="rc-action-btn"
+                                           th:href="@{/portal/records/{id}(id=${record.id})}">
+                                            <i class="bi bi-folder2-open text-primary"></i>
+                                            <span>Chi tiết</span>
+                                        </a>
+                                        <a class="rc-action-btn is-tonal"
+                                           th:href="@{/portal/appointments/new(profileId=${record.id})}">
+                                            <i class="bi bi-calendar-plus"></i>
+                                            <span>Đặt lịch</span>
+                                        </a>
+                                        <a th:unless="${record.self}"
+                                           class="rc-action-btn is-icon-only"
+                                           th:href="@{/portal/records/{id}/transfer(id=${record.id})}"
+                                           title="Tách tài khoản độc lập">
+                                            <i class="bi bi-arrow-left-right"></i>
+                                        </a>
+                                    </div>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-            </section>
+            </div>
+
+            <!-- EMPTY STATE KHI LỌC KHÔNG CÓ KẾT QUẢ -->
+            <div id="portalRecordsEmptyFilter" class="dv-grid-card d-none">
+                <div class="rc-empty-state">
+                    <i class="bi bi-people display-5 text-secondary opacity-50 d-block mb-2"></i>
+                    <h5>Không tìm thấy hồ sơ thành viên phù hợp</h5>
+                    <p>Hãy thử từ khóa khác hoặc thêm hồ sơ người thân phụ thuộc mới vào sổ sức khỏe gia đình.</p>
+                    <a th:href="@{/portal/records/new}" class="rc-btn-tonal">
+                        <i class="bi bi-person-plus"></i>
+                        <span>Thêm người phụ thuộc</span>
+                    </a>
+                </div>
+            </div>
         </main>
     </div>
 </div>

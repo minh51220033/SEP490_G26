@@ -55,6 +55,10 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.DoctorNotificationService doctorNotificationService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    private com.cvdcms.service.ClinicQueueCoordinatorService clinicQueueCoordinatorService;
+
     public void setServiceCommissionService(com.cvdcms.service.ServiceCommissionService serviceCommissionService) {
         this.serviceCommissionService = serviceCommissionService;
     }
@@ -625,6 +629,10 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
                         v.setStatus(hasInServiceTicket ? VisitStatus.IN_EXAM : VisitStatus.WAITING);
                     }
                     visitRepository.save(v);
+                    if (allCompleted && !hasInServiceTicket && clinicQueueCoordinatorService != null) {
+                        clinicQueueCoordinatorService.promoteReturningParaclinicalPatient(
+                                v.getVisitId(), parentOrder.getDoctor());
+                    }
                 }
             }
         }

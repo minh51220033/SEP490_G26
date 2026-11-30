@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 
-<head th:replace="~{fragments/head :: head('Chi tiết hồ sơ bệnh nhân - DentalFlow')}"></head>
+<head th:replace="~{fragments/head :: head('Chi tiết hồ sơ bệnh nhân')}"></head>
 
 <body class="app-body">
     <div class="app-shell">
@@ -564,14 +564,14 @@
                         scroll-behavior: smooth;
                     }
 
-                    .dv-amis-table {
+                    .dv-data-table {
                         width: 100%;
                         border-collapse: separate;
                         border-spacing: 0;
                         margin-bottom: 0;
                     }
 
-                    .dv-amis-table thead th {
+                    .dv-data-table thead th {
                         background: #f1f5f9 !important;
                         color: #334155 !important;
                         font-weight: 800 !important;
@@ -587,15 +587,15 @@
                         transition: background 0.15s ease;
                     }
 
-                    .dv-amis-table thead th:hover {
+                    .dv-data-table thead th:hover {
                         background: #e2e8f0 !important;
                     }
 
-                    .dv-amis-table thead th:last-child {
+                    .dv-data-table thead th:last-child {
                         border-right: none;
                     }
 
-                    .dv-amis-table tbody td {
+                    .dv-data-table tbody td {
                         padding: 14px 16px !important;
                         vertical-align: middle;
                         border-bottom: 1px solid #e2e8f0;
@@ -606,16 +606,16 @@
                         transition: background-color 0.12s ease;
                     }
 
-                    .dv-amis-table tbody td:last-child {
+                    .dv-data-table tbody td:last-child {
                         border-right: none;
                     }
 
-                    .dv-amis-table tbody tr:hover td {
+                    .dv-data-table tbody tr:hover td {
                         background-color: #f0f9ff !important;
                     }
 
-                    .dv-amis-table th.dv-col-pinned-right,
-                    .dv-amis-table td.dv-col-pinned-right {
+                    .dv-data-table th.dv-col-pinned-right,
+                    .dv-data-table td.dv-col-pinned-right {
                         position: sticky !important;
                         right: 0 !important;
                         z-index: 18 !important;
@@ -625,19 +625,19 @@
                         white-space: nowrap;
                     }
 
-                    .dv-amis-table thead th.dv-col-pinned-right {
+                    .dv-data-table thead th.dv-col-pinned-right {
                         z-index: 28 !important;
                         background: #f1f5f9 !important;
                         color: #0369a1 !important;
                     }
 
-                    .dv-amis-table tbody tr:hover td.dv-col-pinned-right {
+                    .dv-data-table tbody tr:hover td.dv-col-pinned-right {
                         background: #f0f9ff !important;
                     }
 
                     /* Thanh nút nổi bám mép phải khi di chuột qua dòng & cuộn ngang giống /doctor/daily-visits */
-                    .dv-amis-table thead th.dv-floating-actions-track,
-                    .dv-amis-table tbody td.dv-floating-actions-track {
+                    .dv-data-table thead th.dv-floating-actions-track,
+                    .dv-data-table tbody td.dv-floating-actions-track {
                         position: sticky !important;
                         right: 0 !important;
                         width: 0 !important;
@@ -670,7 +670,7 @@
                         z-index: 30;
                     }
 
-                    .dv-amis-table tbody tr.dv-data-row:hover .dv-floating-actions-bar {
+                    .dv-data-table tbody tr.dv-data-row:hover .dv-floating-actions-bar {
                         opacity: 1;
                         visibility: visible;
                         transform: translateY(-50%) translateX(0);
@@ -848,7 +848,7 @@
                 </div>
 
                 <!-- =========================================================================
-                 1. DENTALSOFT PATIENT HEADER (Mở rộng toàn màn hình, thông thoáng 2 bên)
+                 1. CV-DCMS PATIENT HEADER (Mở rộng toàn màn hình, thông thoáng 2 bên)
                  ========================================================================= -->
                 <div class="ds-header-card">
                     <!-- Phần thân Header tách rõ 2 bên Trái (Thông tin BN) & Phải (3 thẻ Tài chính) -->
@@ -1033,7 +1033,7 @@
                             toán</button>
                     </li>
 
-                    <!-- TAB DROPDOWN "THÊM ▾" CHUẨN DENTALSOFT -->
+                    <!-- TAB DROPDOWN "THÊM ▾" CHUẨN CV-DCMS -->
                     <li class="nav-item dropdown">
                         <button class="nav-link dropdown-toggle" id="tab-more-btn" data-bs-toggle="dropdown"
                             type="button" aria-expanded="false">Thêm</button>
@@ -1368,7 +1368,7 @@
                             </div>
                         </div>
 
-                        <!-- CHẾ ĐỘ 1: BẢNG DANH SÁCH ĐỢT KHÁM & ĐIỀU TRỊ (ĐỒNG BỘ KIỂU DÁNG BẢNG AMIS VỚI AUDIT LOG) -->
+                        <!-- CHẾ ĐỘ 1: BẢNG DANH SÁCH ĐỢT KHÁM & ĐIỀU TRỊ (ĐỒNG BỘ KIỂU DÁNG BẢNG DỮ LIỆU VỚI AUDIT LOG) -->
                         <div id="treatmentTimelineView">
                             <!-- Thanh điều phối tìm kiếm & phân loại Đợt khám -->
                             <div class="dv-toolbar-card mb-3">
@@ -1480,7 +1480,7 @@
                                         khám" để xem toàn bộ hồ sơ khám lâm sàng ở chế độ Chỉ xem</small>
                                 </div>
                                 <div class="dv-table-scroll-container">
-                                    <table class="dv-amis-table" id="treatmentTable">
+                                    <table class="dv-data-table" id="treatmentTable">
                                         <thead>
                                             <tr>
                                                 <th style="width: 54px;" class="text-center">STT</th>
@@ -1676,7 +1676,7 @@
                                         &amp; Đợt TT" để kiểm tra chi tiết từng giai đoạn và lịch trả theo đợt</small>
                                 </div>
                                 <div class="dv-table-scroll-container">
-                                    <table class="dv-amis-table" id="patientPlansTable">
+                                    <table class="dv-data-table" id="patientPlansTable">
                                         <thead>
                                             <tr>
                                                 <th style="width: 54px;" class="text-center">STT</th>
@@ -2026,7 +2026,7 @@
                                         thao tác trên hồ sơ và lượt khám</small>
                                 </div>
                                 <div class="dv-table-scroll-container">
-                                    <table class="dv-amis-table" id="auditTable">
+                                    <table class="dv-data-table" id="auditTable">
                                         <thead>
                                             <tr>
                                                 <th style="width: 54px;" class="text-center">STT</th>
@@ -2087,7 +2087,7 @@
                     </div>
 
                     <!-- -----------------------------------------------------------------
-                     TAB 3: HỒ SƠ BỆNH ÁN (BAĐT) (4 THẺ KPI CHUẨN DAILY-VISITS, BỘ LỌC & BẢNG AMIS)
+                     TAB 3: HỒ SƠ BỆNH ÁN (BAĐT) (4 THẺ KPI CHUẨN DAILY-VISITS, BỘ LỌC & BẢNG DỮ LIỆU)
                      ----------------------------------------------------------------- -->
                     <div class="tab-pane fade" id="tab-emr" role="tabpanel" aria-labelledby="tab-emr-btn">
                         <!-- Toolbar Lọc & Phân loại Bệnh án chuẩn /doctor/daily-visits -->
@@ -2189,7 +2189,7 @@
                             </div>
                         </div>
 
-                        <!-- Bảng danh sách Bệnh án chuẩn .dv-grid-card + .dv-amis-table -->
+                        <!-- Bảng danh sách Bệnh án chuẩn .dv-grid-card + .dv-data-table -->
                         <div class="dv-grid-card">
                             <div class="dv-grid-topbar">
                                 <span
@@ -2201,7 +2201,7 @@
                                     khám</small>
                             </div>
                             <div class="dv-table-scroll-container">
-                                <table class="dv-amis-table" id="emrTable">
+                                <table class="dv-data-table" id="emrTable">
                                     <thead>
                                         <tr>
                                             <th style="width: 54px;" class="text-center">STT</th>
@@ -3229,7 +3229,7 @@
                                         </div>
                                     </div>
 
-                                    <!-- Bảng danh sách hóa đơn chuẩn AMIS & Bootstrap 5 -->
+                                    <!-- Bảng danh sách hóa đơn chuẩn CV-DCMS & Bootstrap 5 -->
                                     <div class="dv-grid-card">
                                         <div class="dv-grid-topbar">
                                             <div class="d-flex align-items-center gap-2">
@@ -3242,7 +3242,7 @@
                                                 để mở chi tiết hóa đơn trong cùng tab</small>
                                         </div>
                                         <div class="dv-table-scroll-container">
-                                            <table class="dv-amis-table" id="invoiceTable"
+                                            <table class="dv-data-table" id="invoiceTable"
                                                 data-enhanced-table="patient-invoices">
                                                 <thead>
                                                     <tr>
@@ -3362,17 +3362,17 @@
                                         </div>
 
                                         <!-- Phân trang 10 dòng/trang -->
-                                        <div class="misa-pagination-footer" id="invoicePaginationFooter">
-                                            <div class="misa-pagination-left">
+                                        <div class="cv-pagination-footer" id="invoicePaginationFooter">
+                                            <div class="cv-pagination-left">
                                                 Tổng số: <strong id="invoiceTotalCount"
                                                     th:text="${invoices != null ? invoices.size() : 0}">0</strong> hóa
                                                 đơn
                                             </div>
-                                            <div class="misa-pagination-right d-flex align-items-center gap-2">
-                                                <div class="misa-page-size-wrapper d-flex align-items-center gap-1">
+                                            <div class="cv-pagination-right d-flex align-items-center gap-2">
+                                                <div class="cv-page-size-wrapper d-flex align-items-center gap-1">
                                                     <span class="small text-muted">Số dòng/trang</span>
                                                     <select id="invoicePageSizeSelect"
-                                                        class="form-select form-select-sm misa-page-size-select"
+                                                        class="form-select form-select-sm cv-page-size-select"
                                                         style="width: 70px;"
                                                         onchange="changeInvoicePageSize(this.value)">
                                                         <option value="10" selected>10</option>
@@ -4650,7 +4650,7 @@
                 style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0284c7; padding-bottom: 12px; margin-bottom: 18px;">
                 <div>
                     <h2 style="margin: 0; color: #0284c7; font-size: 20px; font-weight: bold;">HỆ THỐNG NHA KHOA
-                        DENTALFLOW</h2>
+                        CƯỜNG VIỆT</h2>
                     <div style="font-size: 12px; color: #64748b; margin-top: 4px;">Cơ sở: <span
                             th:text="${patient.branchName ?: 'Phòng khám Chuyên khoa Răng Hàm Mặt'}">Chi nhánh</span>
                         &bull; Hotline: 1900 6868</div>
@@ -5241,7 +5241,7 @@
                 tabTrigger.show();
 
                 // Đồng bộ tiêu đề subhead
-                var subTitleEl = document.getElementById('dentalsoftSubTitle');
+                var subTitleEl = document.getElementById('patientSubTitle');
                 if (subTitleEl) {
                     var rawText = targetBtn.innerText || targetBtn.textContent || '';
                     subTitleEl.textContent = rawText.split('\n')[0].trim();
@@ -5288,7 +5288,7 @@
                     const cleanKey = fullTabId.replace('tab-', '');
 
                     // Đồng bộ tiêu đề subhead
-                    const subTitleEl = document.getElementById('dentalsoftSubTitle');
+                    const subTitleEl = document.getElementById('patientSubTitle');
                     if (subTitleEl) {
                         const rawText = btn.innerText || btn.textContent || '';
                         subTitleEl.textContent = rawText.split('\n')[0].trim();
@@ -6658,7 +6658,7 @@
             printWindow.document.write(`
                 <html>
                 <head>
-                    <title>Phiếu dặn dò sau điều trị - DentalFlow</title>
+                    <title>Phiếu dặn dò sau điều trị - CV-DCMS</title>
                     <style>
                         body { margin: 0; font-family: Arial, sans-serif; }
                         @media print { @page { margin: 15mm; size: A4; } }

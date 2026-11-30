@@ -562,6 +562,8 @@
                     domLocked: false,
                     adhocManualFrame: false,
                     reloadSeq: 0,
+                    expandedPlans: {},
+                    expandedCombos: {},
                     expandedGroups: {}
                 };
 
@@ -794,75 +796,126 @@
                     });
                 }
 
+                function parseComboMeta(desc) {
+                    if (!desc) return null;
+                    var m = String(desc).match(/\[COMBO:([^|\]]+)\|([^|\]]*)\|([^\]]*)\]/);
+                    if (!m) return null;
+                    return { groupId: m[1].trim(), code: m[2].trim(), name: m[3].trim() };
+                }
+
+                function togglePlan(planKey) {
+                    if (!planKey) return;
+                    state.expandedPlans[planKey] = !state.expandedPlans[planKey];
+                    renderListView();
+                }
+
+                function toggleCombo(comboKey) {
+                    if (!comboKey) return;
+                    state.expandedCombos[comboKey] = !state.expandedCombos[comboKey];
+                    renderListView();
+                }
+
                 function toggleGroup(groupKey) {
                     if (!groupKey) return;
                     state.expandedGroups[groupKey] = !state.expandedGroups[groupKey];
                     renderListView();
                 }
 
-                function buildServiceGroups(pending) {
-                    var planServiceSet = {};
-                    function countPlanKey(raw) {
-                        if (!raw || !raw.planCode) return;
-                        var pCode = String(raw.planCode);
-                        var tKey = raw.toothNumbers ? String(raw.toothNumbers).trim().toLowerCase() : '';
-                        var sPart = raw.serviceId || raw.templateCode || raw.serviceCode || '';
-                        if (!planServiceSet[pCode]) planServiceSet[pCode] = {};
-                        planServiceSet[pCode]['svc:' + sPart + '|tooth:' + tKey] = true;
-                    }
-                    state.executions.forEach(countPlanKey);
-                    pending.forEach(countPlanKey);
+                function buildPlanTree(pending) {
+                    var plans = [];
+                    var planMap = {};
+                    var serviceGroupCount = 0;
 
-                    var groups = [];
-                    var groupMap = {};
+                    function ensurePlanNode(raw) {
+                        var pCode = raw.planCode ? String(raw.planCode) : null;
+                        var pKey = pCode || 'STANDALONE';
+                        if (!planMap[pKey]) {
+                            planMap[pKey] = {
+                                key: pKey,
+                                planCode: pCode,
+                                planName: pCode ? (raw.planName || ('Kế hoạch ' + pCode)) : 'Dịch vụ lẻ ngoài Kế hoạch điều trị',
+                                children: [],
+                                childMap: {}
+                            };
+                            plans.push(planMap[pKey]);
+                        } else if (pCode && raw.planName && planMap[pKey].planName === ('Kế hoạch ' + pCode)) {
+                            planMap[pKey].planName = raw.planName;
+                        }
+                        return planMap[pKey];
+                    }
+
+                    function extractServiceKey(raw) {
+                        var stageName = raw.planStageName ? String(raw.planStageName).trim() : '';
+                        var svMatch = stageName.match(/^\[((?:CĐ|SV)\s*#?\d+)\]/i);
+                        if (svMatch) {
+                            return 'sv:' + svMatch[1].toUpperCase().replace(/\s+/g, '');
+                        }
+                        var toothKey = raw.toothNumbers ? String(raw.toothNumbers).trim().toLowerCase() : '';
+                        var svcPart = raw.serviceId || raw.templateCode || raw.serviceCode || '';
+                        return 'svc:' + svcPart + '|tooth:' + toothKey;
+                    }
 
                     function addItem(kind, raw) {
+                        var planNode = ensurePlanNode(raw);
+                        var comboMeta = parseComboMeta(raw.planStageDescription);
+                        var svcBaseKey = extractServiceKey(raw);
                         var toothRaw = raw.toothNumbers ? String(raw.toothNumbers).trim() : '';
-                        var toothKey = toothRaw.toLowerCase();
-                        var svcPart = raw.serviceId || raw.templateCode || raw.serviceCode || '';
-                        var planCode = raw.planCode ? String(raw.planCode) : null;
-                        var isComboPlan = Boolean(planCode && planServiceSet[planCode] && Object.keys(planServiceSet[planCode]).length >= 2);
-                        var key = isComboPlan
-                            ? ('combo:' + planCode)
-                            : ((planCode || raw.planStageId || raw.planItemId)
-                                ? ('plan:' + (planCode || 'P') + '|svc:' + svcPart + '|tooth:' + toothKey)
-                                : ('standalone|svc:' + svcPart + '|tooth:' + toothKey));
 
-                        var g = groupMap[key];
-                        if (!g) {
-                            g = {
-                                key: key,
-                                isCombo: isComboPlan,
-                                code: isComboPlan ? planCode : (raw.templateCode || raw.serviceCode || 'QT'),
-                                serviceId: isComboPlan ? null : (raw.serviceId || null),
-                                serviceName: isComboPlan
-                                    ? (raw.planName || ('Combo ' + planCode))
-                                    : (raw.serviceName || raw.templateName || raw.stepName || 'Dịch vụ điều trị'),
-                                planCode: planCode,
-                                planName: raw.planName || null,
+                        var parentCollection = planNode.children;
+                        var parentMap = planNode.childMap;
+                        var serviceKeyPrefix = planNode.key + '|';
+
+                        if (comboMeta && comboMeta.groupId) {
+                            var comboChildKey = 'combo:' + comboMeta.groupId;
+                            var comboNode = parentMap[comboChildKey];
+                            if (!comboNode) {
+                                comboNode = {
+                                    type: 'COMBO',
+                                    key: planNode.key + '|' + comboChildKey,
+                                    comboGroupId: comboMeta.groupId,
+                                    code: comboMeta.code || 'COMBO',
+                                    comboName: comboMeta.name || comboMeta.code || 'Combo dịch vụ',
+                                    services: [],
+                                    serviceMap: {}
+                                };
+                                parentMap[comboChildKey] = comboNode;
+                                parentCollection.push(comboNode);
+                            }
+                            parentCollection = comboNode.services;
+                            parentMap = comboNode.serviceMap;
+                            serviceKeyPrefix = comboNode.key + '|';
+                        }
+
+                        var svcNode = parentMap[svcBaseKey];
+                        if (!svcNode) {
+                            svcNode = {
+                                type: 'SERVICE',
+                                key: serviceKeyPrefix + svcBaseKey,
+                                isCombo: false,
+                                code: raw.templateCode || raw.serviceCode || 'QT',
+                                serviceId: raw.serviceId || null,
+                                serviceName: raw.serviceName || raw.templateName || raw.stepName || 'Dịch vụ điều trị',
+                                planCode: planNode.planCode,
+                                planName: planNode.planName,
                                 toothNumbers: toothRaw || null,
                                 toothList: toothRaw ? [toothRaw] : [],
                                 items: []
                             };
-                            groupMap[key] = g;
-                            groups.push(g);
-                        } else if (toothRaw && g.toothList.indexOf(toothRaw) === -1) {
-                            g.toothList.push(toothRaw);
-                            g.toothNumbers = g.toothList.join(', ');
+                            parentMap[svcBaseKey] = svcNode;
+                            parentCollection.push(svcNode);
+                            serviceGroupCount++;
+                        } else if (toothRaw && svcNode.toothList.indexOf(toothRaw) === -1) {
+                            svcNode.toothList.push(toothRaw);
+                            svcNode.toothNumbers = svcNode.toothList.join(', ');
                         }
-                        if (!g.planCode && planCode) g.planCode = planCode;
-                        if (!g.planName && raw.planName) g.planName = raw.planName;
-                        if (isComboPlan && g.planName && g.serviceName !== g.planName) {
-                            g.serviceName = g.planName;
-                        }
-                        g.items.push({ kind: kind, data: raw });
+                        svcNode.items.push({ kind: kind, data: raw });
                     }
 
                     state.executions.forEach(function (ex) { addItem('EXEC', ex); });
                     pending.forEach(function (s) { addItem('PENDING', s); });
 
-                    groups.forEach(function (g) {
-                        g.items.sort(function (a, b) {
+                    function sortItems(items) {
+                        items.sort(function (a, b) {
                             var oa = a.data.planStageOrder != null ? Number(a.data.planStageOrder) : 999999;
                             var ob = b.data.planStageOrder != null ? Number(b.data.planStageOrder) : 999999;
                             if (oa !== ob) return oa - ob;
@@ -872,12 +925,22 @@
                             if (a.kind !== b.kind) return a.kind === 'EXEC' ? -1 : 1;
                             return Number(a.data.executionId || 0) - Number(b.data.executionId || 0);
                         });
+                    }
+
+                    plans.forEach(function (p) {
+                        p.children.forEach(function (ch) {
+                            if (ch.type === 'COMBO') {
+                                ch.services.forEach(function (sv) { sortItems(sv.items); });
+                            } else {
+                                sortItems(ch.items);
+                            }
+                        });
                     });
 
-                    return groups;
+                    return { plans: plans, serviceGroupCount: serviceGroupCount };
                 }
 
-                function renderStageItemHtml(item, idx, bookedId, waitingCount, isComboGroup) {
+                function renderStageItemHtml(item, idx, bookedId, waitingCount, isComboGroup, comboTotalMinutes) {
                     var kind = item.kind;
                     var d = item.data;
                     var stageNum = d.planStageOrder != null ? d.planStageOrder : (idx + 1);
@@ -971,7 +1034,9 @@
 
                     var pTotal = d.stepCount || 0;
                     var isBooked = Boolean(bookedId && d.serviceId && Number(d.serviceId) === bookedId);
-                    var isDeferred = Boolean(!isBooked && !d.isParaclinical && (d.allowSameVisit === false || (waitingCount > 0 && Number(d.estimatedDurationMinutes || 30) > 45)));
+                    var itemMinutes = Number(d.estimatedDurationMinutes || 30);
+                    var effectiveMinutes = Math.max(itemMinutes, Number(comboTotalMinutes || 0));
+                    var isDeferred = Boolean(!isBooked && !d.isParaclinical && (d.allowSameVisit === false || (waitingCount > 0 && effectiveMinutes > 45)));
                     var needsHandover = (d.canPerform === false);
                     var pBadges = '';
                     if (needsHandover) {
@@ -979,7 +1044,9 @@
                     } else if (isDeferred) {
                         var deferredHintTitle = d.allowSameVisit === false
                             ? 'Dịch vụ cấu hình không làm gộp trong ca — hẹn buổi sau'
-                            : 'Đang có bệnh nhân chờ — dịch vụ làm thêm > 45 phút, hẹn buổi sau';
+                            : (Number(comboTotalMinutes || 0) > 45
+                                ? ('Đang có bệnh nhân chờ — tổng thời gian Combo (~' + Number(comboTotalMinutes) + ' phút) > 45 phút, hẹn buổi sau')
+                                : 'Đang có bệnh nhân chờ — dịch vụ làm thêm > 45 phút, hẹn buổi sau');
                         pBadges += '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1" style="font-size:11px;" title="' + deferredHintTitle + '"><i class="bi bi-calendar2-week me-1"></i>Hẹn ca sau</span>';
                     }
 
@@ -1051,12 +1118,11 @@
                         return { pending: pending, groupCount: 0, stageCount: 0 };
                     }
 
-                    var groups = buildServiceGroups(pending);
+                    var tree = buildPlanTree(pending);
                     var html = '';
 
-                    groups.forEach(function (g) {
-                        var isExpanded = !!state.expandedGroups[g.key];
-                        var totalStages = g.items.length;
+                    function summarizeItems(items) {
+                        var totalStages = items.length;
                         var completedStages = 0;
                         var inProgressCount = 0;
                         var pausedCount = 0;
@@ -1064,9 +1130,16 @@
                         var doneSteps = 0;
                         var hasHandoverNeeded = false;
                         var allPendingHandover = totalStages > 0;
+                        var hasBooked = false;
+                        var teeth = [];
 
-                        g.items.forEach(function (item) {
+                        items.forEach(function (item) {
                             var d = item.data;
+                            if (bookedId && d.serviceId && Number(d.serviceId) === bookedId) hasBooked = true;
+                            if (d.toothNumbers && String(d.toothNumbers).trim()) {
+                                var tn = String(d.toothNumbers).trim();
+                                if (teeth.indexOf(tn) === -1) teeth.push(tn);
+                            }
                             if (item.kind === 'EXEC') {
                                 allPendingHandover = false;
                                 totalSteps += (d.totalSteps || 0);
@@ -1105,70 +1178,201 @@
                             aggStatusClass = 'bg-danger-subtle text-danger border-danger-subtle';
                         }
 
-                        var isBooked = Boolean(bookedId && (
-                            (g.serviceId && Number(g.serviceId) === bookedId) ||
-                            g.items.some(function (it) { return it.data && it.data.serviceId && Number(it.data.serviceId) === bookedId; })
-                        ));
-                        var groupBadges = '';
-                        if (g.isCombo) {
-                            groupBadges += '<span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1" style="font-size:11px;">Combo</span>';
-                        }
-                        if (isBooked) {
-                            groupBadges += '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1" style="font-size:11px;"><i class="bi bi-lock-fill me-1"></i>Đã đặt lịch</span>';
-                        }
-                        if (hasHandoverNeeded) {
-                            groupBadges += '<span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1" style="font-size:11px;"><i class="bi bi-shield-lock me-1"></i>Cần BS chuyên môn</span>';
-                        }
+                        return {
+                            totalStages: totalStages,
+                            completedStages: completedStages,
+                            overallPct: overallPct,
+                            aggStatusLabel: aggStatusLabel,
+                            aggStatusClass: aggStatusClass,
+                            hasHandoverNeeded: hasHandoverNeeded,
+                            hasBooked: hasBooked,
+                            toothNumbers: teeth.join(', ')
+                        };
+                    }
 
+                    function renderServiceRowAndDrawer(g, indentLevel, treePrefix, comboTotalMinutes) {
+                        var isExpanded = !!state.expandedGroups[g.key];
+                        var sum = summarizeItems(g.items);
+                        var badges = '';
+                        if (sum.hasBooked) {
+                            badges += '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1" style="font-size:11px;"><i class="bi bi-lock-fill me-1"></i>Đã đặt lịch</span>';
+                        }
+                        if (sum.hasHandoverNeeded) {
+                            badges += '<span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1" style="font-size:11px;"><i class="bi bi-shield-lock me-1"></i>Cần BS chuyên môn</span>';
+                        }
                         var toothHtml = g.toothNumbers
                             ? '<span class="badge bg-light text-dark border df-num">R-' + esc(g.toothNumbers) + '</span>'
                             : '<span class="text-muted small">Toàn hàm</span>';
+                        var padPx = indentLevel === 2 ? 40 : 20;
+                        var rowBg = indentLevel === 2 ? '#fafcff' : '#ffffff';
 
-                        var unitLabel = g.isCombo ? 'dịch vụ' : 'giai đoạn';
-                        var subtitle = g.isCombo
-                            ? ('Combo ' + totalStages + ' dịch vụ · ' + completedStages + '/' + totalStages + ' hoàn tất')
-                            : ((g.planCode ? ('Phác đồ: ' + g.planCode) : 'Quy trình ngoài KHDT')
-                                + ' · ' + totalStages + ' giai đoạn (' + completedStages + '/' + totalStages + ' hoàn tất)');
-
-                        html += '<tr class="wf-service-group-row' + (isExpanded ? ' is-expanded' : '') + '" '
+                        var out = '<tr class="wf-service-group-row' + (isExpanded ? ' is-expanded' : '') + '" '
+                            + 'style="background: ' + rowBg + ';" '
                             + 'data-group-key="' + esc(g.key) + '" '
                             + 'onclick="window.FT43.toggleGroup(this.getAttribute(\'data-group-key\'))">'
-                            + '<td class="df-num">'
+                            + '<td class="df-num" style="padding-left: ' + padPx + 'px; border-left: 3px solid ' + (indentLevel === 2 ? '#93c5fd' : '#cbd5e1') + ';">'
                             + '  <div class="d-inline-flex align-items-center gap-2">'
+                            + (treePrefix ? '    <span class="text-primary fw-bold font-monospace small">' + treePrefix + '</span>' : '')
                             + '    <i class="bi bi-chevron-right wf-group-chevron"></i>'
                             + '    <span class="badge bg-light text-primary border font-monospace fw-bold px-2 py-1">' + esc(g.code) + '</span>'
                             + '  </div>'
                             + '</td>'
                             + '<td>'
-                            + '  <div class="fw-bold text-dark">' + esc(g.serviceName) + groupBadges + '</div>'
-                            + '  <div class="df-meta-tertiary mt-1">' + esc(subtitle) + '</div>'
+                            + '  <div class="fw-bold text-dark">' + esc(g.serviceName) + badges + '</div>'
+                            + '  <div class="df-meta-tertiary mt-1">' + sum.totalStages + ' giai đoạn (' + sum.completedStages + '/' + sum.totalStages + ' hoàn tất)</div>'
                             + '</td>'
                             + '<td class="text-center df-num">' + toothHtml + '</td>'
                             + '<td class="df-num">'
                             + '  <div class="d-flex align-items-center justify-content-between small mb-1">'
-                            + '    <span class="text-secondary fw-semibold">' + completedStages + '/' + totalStages + ' ' + unitLabel + '</span>'
-                            + '    <strong class="text-primary">' + overallPct + '%</strong>'
+                            + '    <span class="text-secondary fw-semibold">' + sum.completedStages + '/' + sum.totalStages + ' giai đoạn</span>'
+                            + '    <strong class="text-primary">' + sum.overallPct + '%</strong>'
                             + '  </div>'
                             + '  <div class="progress" style="height: 6px;">'
-                            + '    <div class="progress-bar bg-success" role="progressbar" style="width: ' + overallPct + '%;"></div>'
+                            + '    <div class="progress-bar bg-success" role="progressbar" style="width: ' + sum.overallPct + '%;"></div>'
                             + '  </div>'
                             + '</td>'
-                            + '<td class="text-center"><span class="badge rounded-pill px-2 py-1 border fw-semibold ' + aggStatusClass + '">' + esc(aggStatusLabel) + '</span></td>'
+                            + '<td class="text-center"><span class="badge rounded-pill px-2 py-1 border fw-semibold ' + sum.aggStatusClass + '">' + esc(sum.aggStatusLabel) + '</span></td>'
                             + '</tr>';
 
                         if (isExpanded) {
                             var childrenHtml = '';
                             g.items.forEach(function (item, idx) {
-                                childrenHtml += renderStageItemHtml(item, idx, bookedId, waitingCount, g.isCombo);
+                                childrenHtml += renderStageItemHtml(item, idx, bookedId, waitingCount, false, comboTotalMinutes);
                             });
-                            html += '<tr class="wf-stage-drawer-row">'
-                                + '<td colspan="5"><div class="wf-stage-list-wrap">' + childrenHtml + '</div></td>'
+                            out += '<tr class="wf-stage-drawer-row">'
+                                + '<td colspan="5" style="padding-left: ' + (padPx + 12) + 'px;"><div class="wf-stage-list-wrap">' + childrenHtml + '</div></td>'
                                 + '</tr>';
+                        }
+                        return out;
+                    }
+
+                    tree.plans.forEach(function (planNode) {
+                        var isPlanExpanded = !!state.expandedPlans[planNode.key];
+                        var planItems = [];
+                        var planServiceCnt = 0;
+                        var planComboCnt = 0;
+                        planNode.children.forEach(function (ch) {
+                            if (ch.type === 'COMBO') {
+                                planComboCnt++;
+                                ch.services.forEach(function (sv) {
+                                    planServiceCnt++;
+                                    Array.prototype.push.apply(planItems, sv.items);
+                                });
+                            } else {
+                                planServiceCnt++;
+                                Array.prototype.push.apply(planItems, ch.items);
+                            }
+                        });
+                        var pSum = summarizeItems(planItems);
+                        var pSub = planServiceCnt + ' dịch vụ'
+                            + (planComboCnt > 0 ? (' (gồm ' + planComboCnt + ' combo)') : '')
+                            + ' · ' + pSum.totalStages + ' giai đoạn';
+                        var pToothHtml = pSum.toothNumbers
+                            ? '<span class="badge bg-light text-dark border df-num">R-' + esc(pSum.toothNumbers) + '</span>'
+                            : '<span class="text-muted small">Toàn hàm</span>';
+
+                        html += '<tr class="wf-service-group-row' + (isPlanExpanded ? ' is-expanded' : '') + '" '
+                            + 'style="background: #f8fafc; border-top: 1.5px solid #cbd5e1;" '
+                            + 'data-plan-key="' + esc(planNode.key) + '" '
+                            + 'onclick="window.FT43.togglePlan(this.getAttribute(\'data-plan-key\'))">'
+                            + '<td class="df-num">'
+                            + '  <div class="d-inline-flex align-items-center gap-2">'
+                            + '    <i class="bi bi-chevron-right wf-group-chevron"></i>'
+                            + '    <span class="badge bg-primary text-white font-monospace fw-bold px-2 py-1">' + esc(planNode.planCode || 'LẺ') + '</span>'
+                            + '  </div>'
+                            + '</td>'
+                            + '<td>'
+                            + '  <div class="fw-bold text-dark">' + esc(planNode.planName) + '</div>'
+                            + '  <div class="df-meta-tertiary mt-1">' + esc(pSub) + '</div>'
+                            + '</td>'
+                            + '<td class="text-center df-num">' + pToothHtml + '</td>'
+                            + '<td class="df-num">'
+                            + '  <div class="d-flex align-items-center justify-content-between small mb-1">'
+                            + '    <span class="text-secondary fw-semibold">' + pSum.completedStages + '/' + pSum.totalStages + ' giai đoạn</span>'
+                            + '    <strong class="text-primary">' + pSum.overallPct + '%</strong>'
+                            + '  </div>'
+                            + '  <div class="progress" style="height: 6px;">'
+                            + '    <div class="progress-bar bg-success" role="progressbar" style="width: ' + pSum.overallPct + '%;"></div>'
+                            + '  </div>'
+                            + '</td>'
+                            + '<td class="text-center"><span class="badge rounded-pill px-2 py-1 border fw-semibold ' + pSum.aggStatusClass + '">' + esc(pSum.aggStatusLabel) + '</span></td>'
+                            + '</tr>';
+
+                        if (isPlanExpanded) {
+                            planNode.children.forEach(function (ch, cIdx) {
+                                var prefix = (cIdx === planNode.children.length - 1) ? '└─' : '├─';
+                                if (ch.type === 'SERVICE') {
+                                    html += renderServiceRowAndDrawer(ch, 1, prefix);
+                                } else if (ch.type === 'COMBO') {
+                                    var isComboExpanded = !!state.expandedCombos[ch.key];
+                                    var cItems = [];
+                                    ch.services.forEach(function (sv) { Array.prototype.push.apply(cItems, sv.items); });
+                                    var cSum = summarizeItems(cItems);
+                                    var comboTotalMinutes = 0;
+                                    var hasComboActiveWork = false;
+                                    cItems.forEach(function (ci) {
+                                        var cd = ci.data || {};
+                                        if (ci.kind === 'EXEC') {
+                                            hasComboActiveWork = true;
+                                            return;
+                                        }
+                                        var ciIsBooked = Boolean(bookedId && cd.serviceId && Number(cd.serviceId) === bookedId);
+                                        if (!ciIsBooked && !cd.isParaclinical) {
+                                            comboTotalMinutes += Number(cd.estimatedDurationMinutes || 30);
+                                        }
+                                    });
+                                    var isComboDeferred = Boolean(waitingCount > 0 && !hasComboActiveWork && comboTotalMinutes > 45);
+                                    var comboDeferredBadge = isComboDeferred
+                                        ? (' <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1" style="font-size:11px;" title="Đang có bệnh nhân chờ — tổng thời gian Combo (~' + comboTotalMinutes + ' phút) &gt; 45 phút, hẹn buổi sau"><i class="bi bi-calendar2-week me-1"></i>Hẹn ca sau (~' + comboTotalMinutes + 'p)</span>')
+                                        : '';
+                                    var cToothHtml = cSum.toothNumbers
+                                        ? '<span class="badge bg-light text-dark border df-num">R-' + esc(cSum.toothNumbers) + '</span>'
+                                        : '<span class="text-muted small">Toàn hàm</span>';
+
+                                    html += '<tr class="wf-service-group-row' + (isComboExpanded ? ' is-expanded' : '') + '" '
+                                        + 'style="background: #eff6ff;" '
+                                        + 'data-combo-key="' + esc(ch.key) + '" '
+                                        + 'onclick="window.FT43.toggleCombo(this.getAttribute(\'data-combo-key\'))">'
+                                        + '<td class="df-num" style="padding-left: 20px; border-left: 3px solid #2563eb;">'
+                                        + '  <div class="d-inline-flex align-items-center gap-2">'
+                                        + '    <span class="text-primary fw-bold font-monospace small">' + prefix + '</span>'
+                                        + '    <i class="bi bi-chevron-right wf-group-chevron"></i>'
+                                        + '    <span class="badge bg-primary text-white font-monospace fw-bold px-2 py-1">COMBO</span>'
+                                        + '  </div>'
+                                        + '</td>'
+                                        + '<td>'
+                                        + '  <div class="fw-bold text-dark">' + esc(ch.comboName)
+                                        + (ch.code ? (' <span class="badge bg-white text-primary border font-monospace ms-1" style="font-size:11px;">' + esc(ch.code) + '</span>') : '')
+                                        + comboDeferredBadge
+                                        + '  </div>'
+                                        + '  <div class="df-meta-tertiary mt-1">Combo ' + ch.services.length + ' dịch vụ · ' + cSum.completedStages + '/' + cSum.totalStages + ' giai đoạn hoàn tất</div>'
+                                        + '</td>'
+                                        + '<td class="text-center df-num">' + cToothHtml + '</td>'
+                                        + '<td class="df-num">'
+                                        + '  <div class="d-flex align-items-center justify-content-between small mb-1">'
+                                        + '    <span class="text-secondary fw-semibold">' + cSum.completedStages + '/' + cSum.totalStages + ' giai đoạn</span>'
+                                        + '    <strong class="text-primary">' + cSum.overallPct + '%</strong>'
+                                        + '  </div>'
+                                        + '  <div class="progress" style="height: 6px;">'
+                                        + '    <div class="progress-bar bg-success" role="progressbar" style="width: ' + cSum.overallPct + '%;"></div>'
+                                        + '  </div>'
+                                        + '</td>'
+                                        + '<td class="text-center"><span class="badge rounded-pill px-2 py-1 border fw-semibold ' + cSum.aggStatusClass + '">' + esc(cSum.aggStatusLabel) + '</span></td>'
+                                        + '</tr>';
+
+                                    if (isComboExpanded) {
+                                        ch.services.forEach(function (subSvc, sIdx) {
+                                            var subPrefix = (sIdx === ch.services.length - 1) ? '└─' : '├─';
+                                            html += renderServiceRowAndDrawer(subSvc, 2, subPrefix, comboTotalMinutes);
+                                        });
+                                    }
+                                }
+                            });
                         }
                     });
 
                     tbody.innerHTML = html;
-                    return { pending: pending, groupCount: groups.length, stageCount: state.executions.length + pending.length };
+                    return { pending: pending, groupCount: tree.serviceGroupCount, stageCount: state.executions.length + pending.length };
                 }
 
                 function renderAll() {
@@ -2583,6 +2787,8 @@
 
                 window.FT43 = {
                     reload: reload,
+                    togglePlan: togglePlan,
+                    toggleCombo: toggleCombo,
                     toggleGroup: toggleGroup,
                     backToList: function () {
                         state.viewMode = 'LIST';

@@ -24,6 +24,7 @@ public class ClinicalPhotoRestController {
     private final ClinicalPhotoService clinicalPhotoService;
     private final com.cvdcms.security.DoctorVisitAccess doctorVisitAccess;
 
+    /** Lấy danh sách ảnh lâm sàng và thống kê ảnh theo hồ sơ bệnh nhân. */
     @GetMapping("/patient/{profileId}")
     public ResponseEntity<Map<String, Object>> getPhotosByPatient(@PathVariable Long profileId, jakarta.servlet.http.HttpSession session) {
         doctorVisitAccess.requirePatient(session, profileId);
@@ -37,6 +38,7 @@ public class ClinicalPhotoRestController {
         return ResponseEntity.ok(response);
     }
 
+    /** Lấy danh sách ảnh lâm sàng thuộc một lượt khám cụ thể. */
     @GetMapping("/visit/{visitId}")
     public ResponseEntity<Map<String, Object>> getPhotosByVisit(@PathVariable Long visitId, jakarta.servlet.http.HttpSession session) {
         doctorVisitAccess.require(session, visitId);
@@ -47,6 +49,7 @@ public class ClinicalPhotoRestController {
         return ResponseEntity.ok(response);
     }
 
+    /** Tải lên ảnh lâm sàng mới (trước/trong/sau điều trị) gắn với lượt khám. */
     @PostMapping("/upload")
     public ResponseEntity<Map<String, Object>> uploadPhoto(
             @RequestParam("profileId") Long profileId,
@@ -81,6 +84,7 @@ public class ClinicalPhotoRestController {
         }
     }
 
+    /** Xóa một ảnh lâm sàng khỏi hồ sơ khám. */
     @DeleteMapping("/{photoId}")
     public ResponseEntity<Map<String, Object>> deletePhoto(@PathVariable Long photoId, jakarta.servlet.http.HttpSession session) {
         doctorVisitAccess.requirePhoto(session, photoId);
@@ -98,6 +102,7 @@ public class ClinicalPhotoRestController {
         }
     }
 
+    /** Cập nhật chú thích, giai đoạn hoặc phân loại của ảnh lâm sàng. */
     @PutMapping("/{photoId}")
     public ResponseEntity<Map<String, Object>> updatePhoto(
             @PathVariable Long photoId,

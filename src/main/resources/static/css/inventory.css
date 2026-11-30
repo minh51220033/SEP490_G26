@@ -1,7 +1,7 @@
-@import url('misa-pagination.css');
+@import url('cv-pagination.css');
 /* =========================================================================
    CV-DCMS INVENTORY MANAGEMENT (QUẢN LÝ KHO VẬT TƯ) - ENTERPRISE STANDARD
-   Theo chuẩn thiết kế DentalFlow / CV-DCMS:
+   Theo chuẩn thiết kế CV-DCMS:
    - Viewport Scroll Lock 100vh (Không 2 thanh cuộn song song)
    - Cố định Topbar Navy 56px & Thanh phân trang 52px chân trang
    - Cuộn ngang tự nhiên, không ghim cột

@@ -22,7 +22,68 @@
       --tv-primary-bg: #eff6ff;
       --tv-highlight-row: #e0f2fe;
       --tv-highlight-border: #0284c7;
-      --tv-success: #16a34a;
+      --tv-success: #10b981;
+      --tv-warning: #f59e0b;
+      --tv-danger: #ef4444;
+    }
+
+    /* HERO BANNER SỐ ĐANG GỌI (Tối ưu quan sát từ xa trên TV phòng chờ) */
+    .tv-hero-calling {
+      background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%);
+      color: #ffffff;
+      border-radius: 18px;
+      padding: clamp(16px, 1.8vw, 26px) clamp(20px, 2.4vw, 34px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      box-shadow: 0 8px 24px rgba(2, 132, 199, 0.28);
+    }
+
+    .tv-hero-calling.is-emergency {
+      background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+      box-shadow: 0 8px 24px rgba(220, 38, 38, 0.35);
+    }
+
+    .tv-hero-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: clamp(32px, 3.6vw, 56px);
+      font-weight: 900;
+      background: #ffffff;
+      color: #0369a1;
+      padding: 8px 24px;
+      border-radius: 14px;
+      line-height: 1.05;
+      letter-spacing: 1px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+      flex-shrink: 0;
+    }
+
+    .tv-hero-calling.is-emergency .tv-hero-badge {
+      color: #b91c1c;
+    }
+
+    .tv-hero-label {
+      font-size: clamp(12px, 1vw, 15px);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      opacity: 0.9;
+    }
+
+    .tv-hero-patient {
+      font-size: clamp(22px, 2.4vw, 36px);
+      font-weight: 800;
+      line-height: 1.15;
+    }
+
+    .tv-hero-location {
+      font-size: clamp(16px, 1.5vw, 24px);
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.18);
+      padding: 10px 20px;
+      border-radius: 12px;
+      white-space: nowrap;
     }
 
     * {
@@ -217,29 +278,47 @@
 
     table.tv-table {
       width: 100%;
-      border-collapse: collapse;
+      border-collapse: separate;
+      border-spacing: 0;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 14px;
+      overflow: hidden;
       text-align: left;
     }
 
     table.tv-table thead th {
       background: #f8fafc;
-      color: #475569;
+      color: #334155;
       font-size: clamp(13px, 1vw, 16px);
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.5px;
       padding: clamp(14px, 1.2vw, 20px) 18px;
-      border-bottom: 2px solid var(--tv-border);
+      border-right: 1px solid #cbd5e1;
+      border-bottom: 2px solid #cbd5e1;
       white-space: nowrap;
+    }
+
+    table.tv-table thead th:last-child {
+      border-right: none;
     }
 
     table.tv-table tbody td {
       padding: clamp(14px, 1.2vw, 22px) 18px;
-      border-bottom: 1px solid var(--tv-border);
+      border-right: 1px solid #e2e8f0;
+      border-bottom: 1px solid #e2e8f0;
       font-size: clamp(16px, 1.3vw, 22px);
       color: var(--tv-text-main);
       vertical-align: middle;
       transition: background-color 0.2s ease;
+    }
+
+    table.tv-table tbody td:last-child {
+      border-right: none;
+    }
+
+    table.tv-table tbody tr:last-child td {
+      border-bottom: none;
     }
 
     /* Row hover & alternating */
@@ -588,19 +667,30 @@
           <i class="bi bi-megaphone-fill text-primary"></i>
           <span>Đọc thử</span>
         </button>
-        <span id="tvVoiceWarning" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1" style="display:none; font-size:12px;"></span>
-
         <button id="fullscreenToggle" class="tv-btn" type="button" title="Bật toàn màn hình">
           <i class="bi bi-arrows-fullscreen"></i>
           <span>Toàn màn hình</span>
         </button>
-
-        <div id="tvLivePill" class="tv-live-pill">
-          <span class="tv-live-dot"></span>
-          <span id="tvLiveText">TRỰC TIẾP</span>
-        </div>
       </div>
     </header>
+
+    <!-- ================= HERO BANNER SỐ ĐANG GỌI ================= -->
+    <section id="tvHeroCalling" class="tv-hero-calling"
+             th:with="callingItems=${board.queueList.?[status == 'CALLED']}"
+             th:style="${#lists.isEmpty(callingItems)} ? 'display:none;' : ''"
+             aria-live="assertive">
+      <div style="display:flex; align-items:center; gap: 22px; min-width: 0;">
+        <div id="tvHeroNumber" class="tv-hero-badge"
+             th:text="${!#lists.isEmpty(callingItems) ? callingItems[0].ticketNumber : '--'}">--</div>
+        <div style="min-width: 0;">
+          <div class="tv-hero-label"><i class="bi bi-megaphone-fill"></i> Đang mời bệnh nhân vào phòng</div>
+          <div id="tvHeroPatient" class="tv-hero-patient"
+               th:text="${!#lists.isEmpty(callingItems) ? callingItems[0].patientFullName : ''}">--</div>
+        </div>
+      </div>
+      <div id="tvHeroLocation" class="tv-hero-location"
+           th:text="${!#lists.isEmpty(callingItems) ? ((callingItems[0].roomName ?: 'Phòng khám') + ' · ' + (callingItems[0].chairName ?: 'Ghế nha')) : ''}">Phòng khám</div>
+    </section>
 
     <!-- ================= BẢNG HÀNG ĐỢI THỐNG NHẤT ================= -->
     <main class="tv-main-card">
@@ -623,12 +713,12 @@
         <table class="tv-table" id="tvListTable">
           <thead>
             <tr>
-              <th class="cell-center" style="width: 160px;">Số thứ tự / Phiếu</th>
-              <th style="text-align: left; padding-left: 20px;">Họ và tên</th>
-              <th style="text-align: left; padding-left: 16px; width: 250px;">Bác sĩ phụ trách</th>
-              <th class="cell-center" style="width: 165px;">Trạng thái</th>
-              <th class="cell-center" style="width: 190px;">Phòng khám</th>
-              <th class="cell-center" style="width: 175px;">Ghế nha</th>
+              <th class="cell-center" style="width: 15%;">Số thứ tự / Phiếu</th>
+              <th style="text-align: left; padding-left: 20px; width: 26%;">Họ và tên</th>
+              <th style="text-align: left; padding-left: 16px; width: 25%;">Bác sĩ phụ trách</th>
+              <th class="cell-center" style="width: 14%;">Trạng thái</th>
+              <th class="cell-center" style="width: 10%;">Phòng khám</th>
+              <th class="cell-center" style="width: 10%;">Ghế nha</th>
             </tr>
           </thead>
           <tbody>
@@ -709,6 +799,37 @@
   </div>
 
   <script th:src="@{/js/reception-queue-tv.js}" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const tbody = document.querySelector('#tvListTable tbody');
+      const hero = document.getElementById('tvHeroCalling');
+      const numEl = document.getElementById('tvHeroNumber');
+      const patEl = document.getElementById('tvHeroPatient');
+      const locEl = document.getElementById('tvHeroLocation');
+      if (!tbody || !hero) return;
+
+      const syncHero = () => {
+        const callingRow = tbody.querySelector('tr.tv-row-calling');
+        if (!callingRow) {
+          hero.style.display = 'none';
+          return;
+        }
+        const cells = callingRow.querySelectorAll('td');
+        const ticket = cells[0]?.textContent?.trim() || '--';
+        const patient = cells[1]?.textContent?.trim() || '';
+        const room = cells[4]?.textContent?.trim() || '';
+        const chair = cells[5]?.textContent?.trim() || '';
+        if (numEl) numEl.textContent = ticket;
+        if (patEl) patEl.textContent = patient;
+        if (locEl) locEl.textContent = [room, chair].filter(Boolean).join(' · ');
+        hero.classList.toggle('is-emergency', ticket.toUpperCase().includes('CC'));
+        hero.style.display = 'flex';
+      };
+
+      syncHero();
+      new MutationObserver(syncHero).observe(tbody, { childList: true, subtree: true });
+    });
+  </script>
 </body>
 
 </html>

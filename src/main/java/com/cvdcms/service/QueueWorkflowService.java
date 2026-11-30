@@ -549,18 +549,12 @@ public class QueueWorkflowService {
                         .map(b -> Boolean.TRUE.equals(b.getResourceEngineEnabled()))
                         .orElse(false);
                 if (visit.getChairId() != null) {
-                    int turnMin = resolveTurnoverMinutes(visit);
+                    int turnMin = Math.max(5, resolveTurnoverMinutes(visit));
                     chairs.findById(visit.getChairId()).ifPresent(chair -> {
                         if (chair.getStatus() == ChairStatus.IN_USE) {
-                            if (engineEnabled || turnMin > 0) {
-                                chair.setStatus(ChairStatus.TURNOVER);
-                                chair.setTurnoverStartedAt(doneNow);
-                                chair.setTurnoverDurationMinutes(turnMin > 0 ? turnMin : 5);
-                            } else {
-                                chair.setStatus(ChairStatus.AVAILABLE);
-                                chair.setTurnoverStartedAt(null);
-                                chair.setTurnoverDurationMinutes(null);
-                            }
+                            chair.setStatus(ChairStatus.TURNOVER);
+                            chair.setTurnoverStartedAt(doneNow);
+                            chair.setTurnoverDurationMinutes(turnMin);
                             chairs.save(chair);
                         }
                     });
@@ -604,8 +598,21 @@ public class QueueWorkflowService {
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy ghế nha khoa."));
         Long branchId = chair.getBranch().getBranchId();
         require(scope.permits(branchId), "Không có quyền thao tác ghế tại chi nhánh này.");
+        LocalDateTime now = LocalDateTime.now(ZONE);
+        if (chair.getStatus() == ChairStatus.TURNOVER && chair.getTurnoverStartedAt() != null) {
+            int requiredMin = chair.getTurnoverDurationMinutes() != null && chair.getTurnoverDurationMinutes() >= 5
+                    ? chair.getTurnoverDurationMinutes() : 5;
+            LocalDateTime unlockAt = chair.getTurnoverStartedAt().plusMinutes(requiredMin);
+            if (now.isBefore(unlockAt)) {
+                long remainSec = Math.max(1, java.time.Duration.between(now, unlockAt).getSeconds());
+                long mm = remainSec / 60;
+                long ss = remainSec % 60;
+                throw error(HttpStatus.CONFLICT,
+                        String.format("Ghế đang trong thời gian sát khuẩn tối thiểu %d phút (còn %02d:%02d). Chưa thể mở khóa gọi ca tiếp theo.", requiredMin, mm, ss));
+            }
+        }
         if (resourceBookingTransactionService != null) {
-            resourceBookingTransactionService.completeChairTurnover(chairId, appointmentId, LocalDateTime.now(ZONE));
+            resourceBookingTransactionService.completeChairTurnover(chairId, appointmentId, now);
             chairs.findById(chairId).ifPresent(c -> {
                 c.setTurnoverStartedAt(null);
                 c.setTurnoverDurationMinutes(null);
@@ -613,6 +620,8 @@ public class QueueWorkflowService {
             });
         } else if (chair.getStatus() == ChairStatus.TURNOVER) {
             chair.setStatus(ChairStatus.AVAILABLE);
+            chair.setTurnoverStartedAt(null);
+            chair.setTurnoverDurationMinutes(null);
             chairs.save(chair);
         }
         if (queueCoordinator != null) {

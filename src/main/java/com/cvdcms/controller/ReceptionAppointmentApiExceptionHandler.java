@@ -30,6 +30,6 @@ public class ReceptionAppointmentApiExceptionHandler {
     @ExceptionHandler(PessimisticLockingFailureException.class)
     public ResponseEntity<Map<String, String>> lockConflict(PessimisticLockingFailureException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body(Map.of("message", "Hệ thống đang xử lý thao tác đồng thời cho lịch hẹn này. Vui lòng thử lại."));
+                .body(Map.of("message", com.cvdcms.service.AppointmentSlotService.SLOT_TAKEN_CONCURRENT_MESSAGE));
     }
 }

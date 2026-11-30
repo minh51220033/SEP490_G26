@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- =========================================================================
+     STEPPER 4 BƯỚC THỐNG NHẤT (truyền branchId đồng bộ + badge đếm tùy chọn)
+     activeStep: 'appointments' | 'checkin' | 'dispatch' | 'queue'
+     ========================================================================= -->
+<nav th:fragment="stepper(activeStep, branchId, stepCount)"
+     class="card border-0 shadow-sm rounded-4 mb-3 p-2 bg-white"
+     data-reception-stepper
+     aria-label="Quy trình tiếp đón">
+    <div class="d-flex flex-wrap align-items-center gap-2 px-2 py-1">
+        <!-- Bước 1: Lịch hẹn -->
+        <span th:if="${activeStep == 'appointments'}"
+              class="btn btn-sm reception-step-pill is-active rounded-pill"
+              aria-current="step" title="Bước 1: Quản lý lịch hẹn">
+            <span class="badge rounded-circle">1</span>
+            <span>Quản lý lịch hẹn</span>
+            <span th:if="${stepCount != null}" class="rc-step-count" id="stepperActiveCount" th:text="${stepCount}">0</span>
+        </span>
+        <a th:if="${activeStep != 'appointments'}"
+           th:href="${branchId != null} ? @{/reception/appointments(branchId=${branchId})} : @{/reception/appointments}"
+           class="btn btn-sm reception-step-pill rounded-pill text-decoration-none"
+           title="Bước 1: Quản lý lịch hẹn">
+            <span class="badge rounded-circle">1</span>
+            <span>Quản lý lịch hẹn</span>
+        </a>
+
+        <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;" aria-hidden="true"></i>
+
+        <!-- Bước 2: Tiếp đón & Check-in -->
+        <span th:if="${activeStep == 'checkin'}"
+              class="btn btn-sm reception-step-pill is-active rounded-pill"
+              aria-current="step" title="Bước 2: Tiếp đón & Check-in">
+            <span class="badge rounded-circle">2</span>
+            <span>Tiếp đón &amp; Check-in</span>
+            <span th:if="${stepCount != null}" class="rc-step-count" id="stepperActiveCount" th:text="${stepCount}">0</span>
+        </span>
+        <a th:if="${activeStep != 'checkin'}"
+           th:href="${branchId != null} ? @{/reception/check-in(branchId=${branchId})} : @{/reception/check-in}"
+           class="btn btn-sm reception-step-pill rounded-pill text-decoration-none"
+           title="Bước 2: Tiếp đón & Check-in">
+            <span class="badge rounded-circle">2</span>
+            <span>Tiếp đón &amp; Check-in</span>
+        </a>
+
+        <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;" aria-hidden="true"></i>
+
+        <!-- Bước 3: Điều phối ghế nha -->
+        <span th:if="${activeStep == 'dispatch'}"
+              class="btn btn-sm reception-step-pill is-active rounded-pill"
+              aria-current="step" title="Bước 3: Điều phối ghế nha">
+            <span class="badge rounded-circle">3</span>
+            <span>Điều phối ghế nha</span>
+            <span th:if="${stepCount != null}" class="rc-step-count" id="stepperActiveCount" th:text="${stepCount}">0</span>
+        </span>
+        <a th:if="${activeStep != 'dispatch'}"
+           th:href="${branchId != null} ? @{/reception/dispatch(branchId=${branchId})} : @{/reception/dispatch}"
+           class="btn btn-sm reception-step-pill rounded-pill text-decoration-none"
+           title="Bước 3: Điều phối ghế nha">
+            <span class="badge rounded-circle">3</span>
+            <span>Điều phối ghế nha</span>
+        </a>
+
+        <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;" aria-hidden="true"></i>
+
+        <!-- Bước 4: Hàng chờ gọi số -->
+        <span th:if="${activeStep == 'queue'}"
+              class="btn btn-sm reception-step-pill is-active rounded-pill"
+              aria-current="step" title="Bước 4: Hàng chờ gọi số">
+            <span class="badge rounded-circle">4</span>
+            <span>Hàng chờ gọi số</span>
+            <span th:if="${stepCount != null}" class="rc-step-count" id="stepperActiveCount" th:text="${stepCount}">0</span>
+        </span>
+        <a th:if="${activeStep != 'queue'}"
+           th:href="${branchId != null} ? @{/reception/queue(branchId=${branchId})} : @{/reception/queue}"
+           class="btn btn-sm reception-step-pill rounded-pill text-decoration-none"
+           title="Bước 4: Hàng chờ gọi số">
+            <span class="badge rounded-circle">4</span>
+            <span>Hàng chờ gọi số</span>
+        </a>
+    </div>
+</nav>
+
+<!-- =========================================================================
+     EMPTY STATE SVG CHUẨN HỆ THỐNG (Nguyên nhân -> Hành động tiếp theo)
+     ========================================================================= -->
+<div th:fragment="emptyState(title, description, actionLabel, actionHref)" class="rc-empty-state">
+    <svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <ellipse cx="110" cy="148" rx="76" ry="12" fill="#E2E8F0" opacity="0.7" />
+        <rect x="48" y="24" width="96" height="118" rx="14" fill="#FFFFFF" stroke="#94A3B8" stroke-width="3" />
+        <rect x="76" y="14" width="40" height="18" rx="6" fill="#0284C7" />
+        <rect x="64" y="48" width="44" height="8" rx="4" fill="#BAE6FD" />
+        <rect x="64" y="66" width="64" height="7" rx="3.5" fill="#E2E8F0" />
+        <rect x="64" y="82" width="52" height="7" rx="3.5" fill="#E2E8F0" />
+        <rect x="64" y="98" width="60" height="7" rx="3.5" fill="#E2E8F0" />
+        <circle cx="148" cy="102" r="32" fill="#EFF6FF" stroke="#0284C7" stroke-width="3" />
+        <path d="M138 95C138 89.5 142.5 85 148 85C153.5 85 158 89.5 158 95C158 101 155 105 153 112C152 115 149.5 115 148 111C146.5 115 144 115 143 112C141 105 138 101 138 95Z"
+              fill="#38BDF8" stroke="#0369A1" stroke-width="2" />
+        <line x1="171" y1="124" x2="190" y2="143" stroke="#0284C7" stroke-width="6" stroke-linecap="round" />
+    </svg>
+    <h5 th:text="${title}">Chưa có dữ liệu</h5>
+    <p th:text="${description}">Không tìm thấy bản ghi nào phù hợp với điều kiện lọc hiện tại.</p>
+    <a th:if="${actionLabel != null and actionHref != null}"
+       th:href="${actionHref}"
+       class="rc-btn-tonal">
+        <i class="bi bi-arrow-right-circle"></i>
+        <span th:text="${actionLabel}">Thao tác</span>
+    </a>
+</div>
+
+<!-- =========================================================================
+     NÚT & POPOVER TÙY BIẾN CỘT DÙNG CHUNG (chuẩn CV-DCMS Khám trong ngày)
+     ========================================================================= -->
+<div th:fragment="columnCustomizer(wrapperId, btnId, popoverId, badgeId, listId)"
+     class="dv-col-customizer-wrapper" th:id="${wrapperId}">
+    <button type="button"
+            class="btn btn-white bg-white border fw-bold px-3 py-1 rounded-3 d-inline-flex align-items-center gap-2 shadow-xs"
+            style="font-size: 13px; border-color: #cbd5e1 !important; color: #0f172a; height: 34px;"
+            th:id="${btnId}">
+        <i class="bi bi-layout-three-columns text-primary"></i>
+        <span>Tùy biến cột &amp; Ghim cột</span>
+        <span class="badge bg-primary-subtle text-primary rounded-pill"
+              th:id="${badgeId}" style="display: none;">0 ghim</span>
+    </button>
+
+    <!-- Popover Tùy biến cột chuẩn CV-DCMS -->
+    <div class="dv-col-popover" th:id="${popoverId}" onclick="event.stopPropagation()">
+        <div class="p-3 bg-light border-bottom d-flex align-items-center justify-content-between">
+            <div>
+                <div class="fw-bold text-dark" style="font-size: 14px;">
+                    <i class="bi bi-sliders text-primary me-1"></i>Tùy chỉnh cột hiển thị
+                </div>
+                <div class="text-muted" style="font-size: 11px;">Ẩn/hiện hoặc bấm 📌 để ghim cột sang trái</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-link text-primary fw-bold text-decoration-none p-0" data-action="reset">
+                Mặc định
+            </button>
+        </div>
+        <div th:id="${listId}" style="max-height: 320px; overflow-y: auto;">
+            <!-- Render động bằng JS -->
+        </div>
+        <div class="p-2 bg-light border-top text-end">
+            <button type="button" class="btn btn-primary btn-sm px-3 fw-bold rounded-pill" data-action="close">
+                Hoàn tất
+            </button>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

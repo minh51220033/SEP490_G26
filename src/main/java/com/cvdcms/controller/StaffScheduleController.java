@@ -394,7 +394,7 @@ public class StaffScheduleController {
                     .anyMatch(a -> a.getStaff() != null && Objects.equals(staffId, a.getStaff().getStaffId())
                             && a.getRole() != null && isDoctorRoleName(a.getRole().getRoleName()));
             if (isDoctorInBranch) {
-                throw new IllegalArgumentException("Bác sĩ phải được phân công trực theo phòng qua nút '+ Thêm phòng / BS' (chọn vai trò Bác sĩ chính hoặc Bác sĩ cùng trực).");
+                throw new IllegalArgumentException("Bác sĩ phải được phân công trực theo phòng qua nút '+ Phòng/BS'.");
             }
             scheduleService.assign(branchId, staffId, shiftId, workDate, note);
             ra.addFlashAttribute("successMessage", "Đã xếp ca làm việc.");
@@ -454,7 +454,7 @@ public class StaffScheduleController {
             @RequestParam(required = false) Long chairId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate workDate,
             @RequestParam(name = "staffIds", required = false) List<Long> staffIds,
-            @RequestParam(required = false, defaultValue = "CO_ATTENDING") DoctorShiftAssignmentRole role,
+            @RequestParam(required = false) DoctorShiftAssignmentRole role,
             @RequestParam(required = false) String note,
             RedirectAttributes ra,
             HttpSession session) {

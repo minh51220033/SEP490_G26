@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 
-<head th:replace="~{fragments/head :: head('Lập Kế hoạch & Lộ trình điều trị - DentalFlow')}"></head>
+<head th:replace="~{fragments/head :: head('Lập Kế hoạch & Lộ trình điều trị')}"></head>
 
 <body class="app-body">
 <div class="app-shell">
@@ -1006,7 +1006,7 @@
                                         <tr>
                                             <th style="width: 130px;">Mã KHĐT</th>
                                             <th>Tên kế hoạch điều trị</th>
-                                            <th style="width: 195px;">Thời gian dự kiến</th>
+                                            <th style="width: 195px;">Thời gian tạo kế hoạch</th>
                                             <th style="width: 155px;" class="text-end">Giá dự kiến</th>
                                             <th style="width: 140px;" class="text-center">Trạng thái</th>
                                             <th style="width: 190px;" class="text-center">Thao tác</th>
@@ -1041,10 +1041,8 @@
                                                      th:text="${#strings.abbreviate(plan.diagnosisText, 90)}">Chẩn đoán</div>
                                             </td>
                                             <td class="small text-dark fw-semibold df-num text-nowrap">
-                                                <i class="bi bi-calendar-event me-1 text-primary"></i>
-                                                <span th:text="${plan.startDate != null ? plan.startDate : '---'}">---</span>
-                                                <span class="text-muted"> &rarr; </span>
-                                                <span th:text="${plan.expectedEndDate != null ? plan.expectedEndDate : '---'}">---</span>
+                                                <i class="bi bi-clock me-1 text-primary"></i>
+                                                <span th:text="${plan.createdAt != null and !#strings.isEmpty(plan.createdAt) ? plan.createdAt : '---'}">---</span>
                                             </td>
                                             <td class="text-end df-num">
                                                 <strong class="text-primary"
@@ -1102,10 +1100,8 @@
                                                      th:text="${#strings.abbreviate(plan.diagnosisText, 90)}">Chẩn đoán</div>
                                             </td>
                                             <td class="small text-dark fw-semibold df-num text-nowrap">
-                                                <i class="bi bi-calendar-event me-1 text-primary"></i>
-                                                <span th:text="${plan.startDate != null ? plan.startDate : '---'}">---</span>
-                                                <span class="text-muted"> &rarr; </span>
-                                                <span th:text="${plan.expectedEndDate != null ? plan.expectedEndDate : '---'}">---</span>
+                                                <i class="bi bi-clock me-1 text-primary"></i>
+                                                <span th:text="${plan.createdAt != null and !#strings.isEmpty(plan.createdAt) ? plan.createdAt : '---'}">---</span>
                                             </td>
                                             <td class="text-end df-num">
                                                 <strong class="text-primary"
@@ -1253,14 +1249,6 @@
                                             <span class="fw-bold text-dark small">Dịch vụ điều trị</span>
                                             <span class="badge bg-light text-primary border rounded-pill df-num" id="servicesCountBadge">0 dịch vụ đã chọn</span>
                                         </div>
-                                        <div class="tp-mode-pills" th:if="${workflowCombos != null and !#lists.isEmpty(workflowCombos)}">
-                                            <button type="button" class="tp-mode-btn active" id="tpModeSingleBtn" onclick="switchServiceInputMode('single')">
-                                                Dịch vụ
-                                            </button>
-                                            <button type="button" class="tp-mode-btn" id="tpModeComboBtn" onclick="switchServiceInputMode('combo')">
-                                                Combo dịch vụ
-                                            </button>
-                                        </div>
                                     </div>
 
                                     <div id="tpSingleServicePanel" class="df-soft-panel">
@@ -1271,7 +1259,7 @@
                                                 </label>
                                                 <div class="combobox-box" id="servicePickerCombo">
                                                     <input type="text" class="combobox-input" id="serviceComboInput"
-                                                           placeholder="Gõ mã hoặc tên dịch vụ (VD: Răng sứ, Trám, Nhổ răng khôn)..."
+                                                           placeholder="Gõ mã hoặc tên dịch vụ hoặc Combo dịch vụ (VD: Răng sứ, Combo...)"
                                                            autocomplete="off"
                                                            onclick="openServiceCombo()"
                                                            oninput="filterServiceCombo(this.value)"
@@ -1319,27 +1307,6 @@
                                             </div>
                                         </div>
                                         <div class="mt-2 d-flex flex-wrap align-items-center gap-2" id="quickServiceSuggestionBar" style="display: none;"></div>
-                                    </div>
-
-                                    <div id="tpComboServicePanel" class="df-soft-panel"
-                                         th:if="${workflowCombos != null and !#lists.isEmpty(workflowCombos)}"
-                                         style="display: none;">
-                                        <div class="d-flex flex-wrap align-items-center gap-2">
-                                            <span class="small fw-semibold text-primary text-nowrap">
-                                                <i class="bi bi-collection-fill me-1"></i>Chọn gói Combo dịch vụ:
-                                            </span>
-                                            <select id="planComboSelect" class="form-select form-select-sm" style="max-width: 460px;">
-                                                <option value="">-- Chọn gói Combo dịch vụ --</option>
-                                                <option th:each="c : ${workflowCombos}" th:value="${c.comboId}"
-                                                        th:text="${c.comboCode + ' · ' + c.comboName + ' (' + c.serviceCount + ' dịch vụ · ' + (c.totalBasePrice != null ? #numbers.formatInteger(c.totalBasePrice, 1, 'POINT') + ' đ' : '0 đ') + ')'}">
-                                                    Combo
-                                                </option>
-                                            </select>
-                                            <button type="button" id="btnApplyPlanCombo" class="btn btn-sm df-btn-tonal-primary rounded-3 px-3 py-1 fw-semibold text-nowrap"
-                                                    onclick="applySelectedCombo()">
-                                                <i class="bi bi-lightning-charge me-1"></i>Nạp Combo vào kế hoạch
-                                            </button>
-                                        </div>
                                     </div>
 
                                     <div class="tp-selected-box mt-3" id="tpSelectedServicesBox" style="display: none;">
@@ -1397,51 +1364,19 @@
                                     <!-- Sub-tab 2: Chẩn đoán bệnh lý / Mã ICD-10 đính kèm -->
                                     <div id="tpSubTabPane-diagnosis" style="display: none;">
                                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                                            <div class="df-meta-tertiary">Tick chọn chẩn đoán từ ca khám hiện tại để đính kèm vào hồ sơ kế hoạch.</div>
-                                            <div class="d-flex align-items-center gap-2 flex-wrap">
-                                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="selectAllDiagnoses()">
-                                                    Chọn tất cả
-                                                </button>
-                                                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnToggleIcdCatalogBox"
-                                                        onclick="toggleIcdCatalogBox()">
-                                                    <i class="bi bi-plus-circle me-1"></i> Gắn thêm mã ICD-10 từ danh mục
-                                                </button>
-                                            </div>
+                                            <div class="df-meta-tertiary">Chọn dịch vụ điều trị tương ứng với từng chẩn đoán rồi bấm <strong>Thêm dịch vụ điều trị</strong> để đính kèm vào kế hoạch.</div>
                                         </div>
-
-                                        <div id="icdCatalogPanel" class="df-soft-panel mb-3" style="display: none;">
-                                            <div class="row g-3 align-items-start">
-                                                <div class="col-md-5 position-relative">
-                                                    <label class="form-label small fw-semibold text-dark mb-1" for="icdCatalogSearchInput">
-                                                        Tìm mã ICD-10 hệ thống
-                                                    </label>
-                                                    <input type="text" class="form-control form-control-sm" id="icdCatalogSearchInput"
-                                                           placeholder="Gõ mã hoặc tên bệnh lý (VD: K02, sâu răng, nha chu...)"
-                                                           oninput="searchIcd10CatalogForPlan(this.value)" autocomplete="off">
-                                                    <div id="icdCatalogDropdown" class="list-group position-absolute w-100 shadow-sm mt-1"
-                                                         style="z-index: 1050; max-height: 220px; overflow-y: auto; display: none;"></div>
-                                                </div>
-                                                <div class="col-md-7">
-                                                    <div class="form-label small fw-semibold text-muted mb-1">Gắn nhanh bệnh lý thường gặp</div>
-                                                    <div class="d-flex flex-wrap gap-1" id="commonIcdQuickChips">
-                                                        <!-- Rendered by JS from SERVER_COMMON_ICDS -->
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div class="mb-2" id="customAttachedIcdChips"></div>
 
                                         <div class="table-responsive">
                                             <table class="df-clean-table">
                                                 <thead>
                                                     <tr>
-                                                        <th style="width: 52px;" class="text-center">Chọn</th>
-                                                        <th style="width: 135px;" class="text-nowrap">Chẩn đoán</th>
-                                                        <th style="width: 200px;">Vị trí răng &amp; mặt răng</th>
-                                                        <th style="width: 95px;">Mã ICD-10</th>
+                                                        <th style="width: 125px;" class="text-nowrap">Chẩn đoán</th>
+                                                        <th style="width: 190px;">Vị trí răng &amp; mặt răng</th>
+                                                        <th style="width: 90px;">Mã ICD-10</th>
                                                         <th>Tên bệnh lý &amp; Phân loại</th>
-                                                        <th style="width: 250px;" class="text-end">Dịch vụ &amp; Lộ trình gợi ý</th>
+                                                        <th style="width: 260px;">Dịch vụ</th>
+                                                        <th style="width: 175px;" class="text-end">Thao tác</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody id="diagTableBody">
@@ -1547,18 +1482,19 @@
                 <div class="df-sticky-bottom-bar">
                     <!-- Bên trái: Chi tiết phân bổ dịch vụ -->
                     <div>
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="fw-semibold text-dark small">Tổng chi phí dự kiến:</span>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="fw-semibold text-dark small" id="footerTotalLabel">Tổng chi phí dự kiến:</span>
                             <span class="df-meta-tertiary" id="footerStatsSummary">0 dịch vụ • 0 giai đoạn</span>
+                            <span id="footerEditCostSummary" class="d-none d-inline-flex flex-wrap align-items-center gap-2 small"></span>
                         </div>
                         <div id="footerBreakdownBadges" class="d-flex flex-wrap align-items-center gap-1 mt-1"></div>
                     </div>
 
-                    <!-- Bên phải: Tổng tiền nổi bật + 1 Primary CTA duy nhất -->
+                    <!-- Bên phải: Tổng tiền nổi bật (khi tạo mới) / Ghi chú kế toán + 1 Primary CTA duy nhất -->
                     <div class="d-flex align-items-center gap-3 ms-auto">
                         <div class="text-end me-2">
                             <div class="fw-bold text-primary" style="font-size: 24px; line-height: 1.1;" id="footerGrandTotalDisplay">0 đ</div>
-                            <div class="df-meta-tertiary" style="font-size: 11.5px;">Đồng bộ trực tiếp vào hồ sơ</div>
+                            <div class="df-meta-tertiary" style="font-size: 12px;" id="footerSubNote">Đồng bộ trực tiếp vào hồ sơ</div>
                         </div>
                         <button type="button" id="btnSaveTreatmentPlan" class="btn btn-primary px-4 py-2 fw-bold d-flex align-items-center gap-2"
                                 th:disabled="${isClinicalLocked}"
@@ -1584,6 +1520,7 @@
 
 <!-- POPOVER SƠ ĐỒ RĂNG FDI (Thay window.prompt) -->
 <div id="fdiToothPopover" class="card shadow-lg border"
+     onclick="event.stopPropagation()"
      style="display: none; position: fixed; z-index: 10000; width: 420px; border-radius: 12px;">
     <div class="card-header bg-white py-2 px-3 d-flex justify-content-between align-items-center">
         <span class="fw-bold small text-dark"><i class="bi bi-grid-3x3-gap text-primary me-1"></i> Chọn vị trí răng (Chuẩn FDI)</span>
@@ -1619,7 +1556,6 @@
     const PRESELECTED_DIAG_ID = /*[[${preselectedDiagId}]]*/ null;
     const SERVER_ACTIVE_SERVICES = /*[[${activeServices}]]*/ [];
     const SERVER_DIAGNOSES = /*[[${diagnoses}]]*/ [];
-    const SERVER_COMMON_ICDS = /*[[${commonIcds}]]*/ [];
     const SERVER_WORKFLOW_TEMPLATES = /*[[${workflowTemplates}]]*/ [];
     const SERVER_WORKFLOW_COMBOS = /*[[${workflowCombos}]]*/ [];
     const SERVER_BOOKED_SERVICE = /*[[${bookedService}]]*/ null;
@@ -2016,9 +1952,57 @@
     let EDIT_PLAN_STATUS = null;
     let EDIT_IS_INSTALLMENT = false;
     let IS_INSTALLMENT_LOCKED = false;
+    let EDIT_ORIGINAL_TOTAL = 0;
+    let EDIT_PAID_AMOUNT = 0;
+    let EDIT_SENT_TO_ACCOUNTING = false;
     let userEditedPlanName = false;
     let planServiceSeq = 1;
     let icdSearchTimer = null;
+    const COLLAPSED_COMBO_GROUPS = new Set();
+    const EXPANDED_ROADMAP_SERVICES = new Set();
+
+    function toggleRoadmapServiceExpand(serviceEntryId) {
+        if (!serviceEntryId) return;
+        if (EXPANDED_ROADMAP_SERVICES.has(serviceEntryId)) {
+            EXPANDED_ROADMAP_SERVICES.delete(serviceEntryId);
+        } else {
+            EXPANDED_ROADMAP_SERVICES.add(serviceEntryId);
+        }
+        renderRoadmaps();
+    }
+
+    function toggleComboGroupCollapse(groupId) {
+        if (!groupId) return;
+        if (COLLAPSED_COMBO_GROUPS.has(groupId)) {
+            COLLAPSED_COMBO_GROUPS.delete(groupId);
+        } else {
+            COLLAPSED_COMBO_GROUPS.add(groupId);
+        }
+        renderMappingTable();
+        renderRoadmaps();
+    }
+
+    function removeComboGroup(groupId) {
+        if (!groupId) return;
+        const groupItems = PLAN_SERVICES.filter(x => x.comboGroupId === groupId);
+        if (groupItems.length === 0) return;
+        if (groupItems.some(x => x.isBookedLocked || hasServiceLockedSteps(x))) {
+            showToast('Combo có dịch vụ đã đặt lịch hoặc đã có bước thực hiện, không thể xóa cả gói.', 'warning');
+            return;
+        }
+        for (let i = PLAN_SERVICES.length - 1; i >= 0; i--) {
+            if (PLAN_SERVICES[i].comboGroupId === groupId) {
+                if (PLAN_SERVICES[i].sourceDiagId) {
+                    const diag = DIAGNOSES.find(dx => String(dx.id) === String(PLAN_SERVICES[i].sourceDiagId));
+                    if (diag) diag.selected = false;
+                }
+                PLAN_SERVICES.splice(i, 1);
+            }
+        }
+        COLLAPSED_COMBO_GROUPS.delete(groupId);
+        PLAN_SERVICES.forEach((item, idx) => { item.order = idx + 1; });
+        renderAll();
+    }
 
     // UI Feedback & Progressive Disclosure Helpers (Atlassian / Polaris / Carbon UX)
     function showInlineBanner(message, type = 'error') {
@@ -2163,22 +2147,6 @@
         if (opt) summary.innerText = opt.text.replace(/\s*\([^)]*\)\s*$/, '').trim();
     }
 
-    function toggleIcdCatalogBox(forceShow) {
-        const panel = document.getElementById('icdCatalogPanel');
-        const btn = document.getElementById('btnToggleIcdCatalogBox');
-        if (!panel) return;
-        const shouldShow = typeof forceShow === 'boolean' ? forceShow : (panel.style.display === 'none');
-        panel.style.display = shouldShow ? 'block' : 'none';
-        if (btn) {
-            btn.innerHTML = shouldShow
-                ? '<i class="bi bi-chevron-up me-1"></i> Ẩn danh mục ICD-10'
-                : '<i class="bi bi-plus-circle me-1"></i> Gắn thêm mã ICD-10 từ danh mục';
-        }
-        if (shouldShow) {
-            document.getElementById('icdCatalogSearchInput')?.focus();
-        }
-    }
-
     function toggleAllSectionsSmart() {}
     function updateToggleAllBtnLabel() {}
 
@@ -2186,16 +2154,40 @@
         const menu = document.getElementById('serviceComboMenu');
         if (!menu) return;
         const normQ = normalizeText(filterQuery);
+        const allCombos = Array.isArray(SERVER_WORKFLOW_COMBOS) ? SERVER_WORKFLOW_COMBOS : [];
+        const comboList = allCombos.filter(c => {
+            if (!normQ) return true;
+            const childNames = Array.isArray(c.items)
+                ? c.items.map(it => it?.serviceName || (it?.serviceId != null && SERVICES_DICT[it.serviceId]?.name) || '').join(' ')
+                : '';
+            return normalizeText(`combo ${c.comboCode || ''} ${c.comboName || ''} ${childNames}`).includes(normQ);
+        });
         const list = Object.values(SERVICES_DICT).filter(s =>
             !normQ || normalizeText(`${s.code} ${s.name}`).includes(normQ)
         );
 
-        if (list.length === 0) {
-            menu.innerHTML = `<div class="p-3 text-center text-muted small">Không tìm thấy dịch vụ phù hợp.</div>`;
+        if (comboList.length === 0 && list.length === 0) {
+            menu.innerHTML = `<div class="p-3 text-center text-muted small">Không tìm thấy dịch vụ hoặc combo phù hợp.</div>`;
             return;
         }
 
-        menu.innerHTML = list.map(s => `
+        const comboHtml = comboList.map(c => {
+            const count = Number(c.serviceCount || (Array.isArray(c.items) ? c.items.length : 0));
+            return `
+            <div class="combobox-item d-flex justify-content-between align-items-center gap-2"
+                 style="background: #f8fbff;"
+                 onclick="selectComboFromPicker('${escapeJsAttr(c.comboId)}')">
+                <div class="d-flex align-items-center flex-wrap gap-1">
+                    <span class="badge bg-primary text-white fw-semibold">COMBO</span>
+                    ${c.comboCode ? `<span class="badge bg-light text-primary border font-monospace">${escapeHtml(c.comboCode)}</span>` : ''}
+                    <span class="fw-semibold text-dark">${escapeHtml(c.comboName)}</span>
+                    <span class="text-muted small">(${count} dịch vụ)</span>
+                </div>
+                <span class="text-primary fw-bold small text-nowrap df-num">${formatMoney(c.totalBasePrice || 0)}</span>
+            </div>`;
+        }).join('');
+
+        const srvHtml = list.map(s => `
             <div class="combobox-item d-flex justify-content-between align-items-center gap-2"
                  onclick="selectServiceFromCombo('${escapeJsAttr(s.id)}')">
                 <div>
@@ -2205,6 +2197,19 @@
                 <span class="text-primary fw-bold small text-nowrap df-num">${formatMoney(s.price)} / ${escapeHtml(s.unit)}</span>
             </div>
         `).join('');
+
+        menu.innerHTML = comboHtml + srvHtml;
+    }
+
+    function selectComboFromPicker(comboId) {
+        const allCombos = Array.isArray(SERVER_WORKFLOW_COMBOS) ? SERVER_WORKFLOW_COMBOS : [];
+        const combo = allCombos.find(c => String(c.comboId) === String(comboId));
+        if (!combo) return;
+        const count = Number(combo.serviceCount || (Array.isArray(combo.items) ? combo.items.length : 0));
+        document.getElementById('selectedServiceIdHidden').value = 'COMBO:' + combo.comboId;
+        document.getElementById('serviceComboInput').value = `[COMBO] ${combo.comboCode ? combo.comboCode + ' · ' : ''}${combo.comboName} (${count} DV — ${formatMoney(combo.totalBasePrice || 0)})`;
+        document.getElementById('serviceComboMenu')?.classList.remove('show');
+        document.getElementById('quickAddTeethInput')?.focus();
     }
 
     function openServiceCombo() {
@@ -2268,11 +2273,16 @@
         return [{ num: text, surf: '', disp: text, isFullJaw: false }];
     }
 
-    function addServiceFromPicker(overrideSrvId, overrideTeethStr, overrideQty, skipRender) {
+    function addServiceFromPicker(overrideSrvId, overrideTeethStr, overrideQty, skipRender, sourceDiagId) {
         const comboInput = document.getElementById('serviceComboInput');
         const hiddenEl = document.getElementById('selectedServiceIdHidden');
         const teethInp = document.getElementById('quickAddTeethInput');
         const qtyInp = document.getElementById('quickAddQtyInput');
+
+        if (overrideSrvId === undefined && hiddenEl && hiddenEl.value && hiddenEl.value.startsWith('COMBO:')) {
+            addComboToPlan(hiddenEl.value.slice(6), teethInp ? teethInp.value : '', qtyInp ? qtyInp.value : 1);
+            return;
+        }
 
         const srvId = overrideSrvId || (hiddenEl ? hiddenEl.value : '');
         if (!srvId || !SERVICES_DICT[srvId]) {
@@ -2301,6 +2311,7 @@
             order: PLAN_SERVICES.length + 1,
             serviceId: String(srvId),
             serviceName: srv.name,
+            sourceDiagId: sourceDiagId ? String(sourceDiagId) : null,
             teeth: teethArr,
             qty: qty,
             presetKey: '',
@@ -2337,107 +2348,64 @@
         }
     }
 
-    function getFilteredWorkflowCombos() {
+    function renderPlanComboOptions() {}
+
+    function addComboToPlan(comboId, rawTeeth, overrideQty) {
         const allCombos = Array.isArray(SERVER_WORKFLOW_COMBOS) ? SERVER_WORKFLOW_COMBOS : [];
-        if (!SERVER_BOOKED_SERVICE || !SERVER_BOOKED_SERVICE.serviceId) {
-            return allCombos;
-        }
-        const bookedId = String(SERVER_BOOKED_SERVICE.serviceId);
-        return allCombos.filter(c =>
-            Array.isArray(c.items) && c.items.some(it => it && it.serviceId != null && String(it.serviceId) === bookedId)
-        );
-    }
-
-    function renderPlanComboOptions() {
-        const sel = document.getElementById('planComboSelect');
-        const applyBtn = document.getElementById('btnApplyPlanCombo');
-        if (!sel) return;
-        const combos = getFilteredWorkflowCombos();
-        const hasBooked = Boolean(SERVER_BOOKED_SERVICE && SERVER_BOOKED_SERVICE.serviceId);
-
-        if (combos.length === 0) {
-            sel.innerHTML = hasBooked
-                ? '<option value="">-- Chưa có gói Combo chứa dịch vụ đã đặt lịch --</option>'
-                : '<option value="">-- Chọn gói Combo dịch vụ --</option>';
-            sel.disabled = hasBooked;
-            if (applyBtn) applyBtn.disabled = hasBooked;
-            return;
-        }
-
-        sel.disabled = false;
-        if (applyBtn) applyBtn.disabled = false;
-        sel.innerHTML = [
-            '<option value="">-- Chọn gói Combo dịch vụ --</option>',
-            ...combos.map(c => `<option value="${escapeHtml(c.comboId)}">${escapeHtml(c.comboCode)} · ${escapeHtml(c.comboName)} (${Number(c.serviceCount || 0)} dịch vụ · ${formatMoney(c.totalBasePrice || 0)})</option>`)
-        ].join('');
-    }
-
-    // Tầng 1 Combo VTTech: nạp toàn bộ dịch vụ thành phần & quy trình bước theo đúng thứ tự trong Combo, tránh trùng dịch vụ đã đặt lịch
-    function applySelectedCombo() {
-        const sel = document.getElementById('planComboSelect');
-        if (!sel || !sel.value) {
-            showInlineBanner('Vui lòng chọn 1 gói Combo trước khi bấm Nạp Combo.', 'error');
-            sel?.focus();
-            return;
-        }
-        hideInlineBanner();
-        const combo = getFilteredWorkflowCombos().find(c => String(c.comboId) === String(sel.value));
+        const combo = allCombos.find(c => String(c.comboId) === String(comboId));
         if (!combo || !Array.isArray(combo.items) || combo.items.length === 0) {
-            showToast('Gói Combo chưa có dịch vụ thành phần hợp lệ.', true);
+            showToast('Gói Combo chưa có dịch vụ thành phần hợp lệ.', 'warning');
             return;
         }
 
+        hideInlineBanner();
         const orderedComboItems = [...combo.items].sort((a, b) =>
             Number(a.sequenceOrder != null ? a.sequenceOrder : 999) - Number(b.sequenceOrder != null ? b.sequenceOrder : 999)
         );
-        const usedExistingIds = new Set();
-        const comboOrderedEntries = [];
-        let newlyAddedCount = 0;
+        const comboGroupId = 'cb-' + Date.now() + '-' + (planServiceSeq++);
+        let addedCount = 0;
 
         orderedComboItems.forEach(it => {
             const sId = it && it.serviceId != null ? String(it.serviceId) : '';
             if (!sId || !SERVICES_DICT[sId]) return;
 
-            const existingBooked = PLAN_SERVICES.find(x =>
-                !usedExistingIds.has(x.id) && x.isBookedLocked && String(x.serviceId) === sId
-            );
-            const existingOther = existingBooked || PLAN_SERVICES.find(x =>
-                !usedExistingIds.has(x.id) && String(x.serviceId) === sId
-            );
+            const defaultScope = isPackageService(sId) ? 'Toàn hàm' : ((rawTeeth || '').trim());
+            const parsedQty = parseInt(overrideQty, 10);
+            const qty = (!isNaN(parsedQty) && parsedQty > 1) ? parsedQty : (it.defaultQuantity || 1);
 
-            if (existingOther) {
-                usedExistingIds.add(existingOther.id);
-                comboOrderedEntries.push(existingOther);
-            } else {
-                const defaultScope = isPackageService(sId) ? 'Toàn hàm' : '';
-                addServiceFromPicker(sId, defaultScope, it.defaultQuantity || 1, true);
-                const newlyAdded = PLAN_SERVICES[PLAN_SERVICES.length - 1];
-                if (newlyAdded) {
-                    usedExistingIds.add(newlyAdded.id);
-                    comboOrderedEntries.push(newlyAdded);
-                    newlyAddedCount++;
-                }
+            addServiceFromPicker(sId, defaultScope, qty, true);
+            const newlyAdded = PLAN_SERVICES[PLAN_SERVICES.length - 1];
+            if (newlyAdded && String(newlyAdded.serviceId) === sId) {
+                newlyAdded.comboGroupId = comboGroupId;
+                newlyAdded.comboCode = combo.comboCode || '';
+                newlyAdded.comboName = combo.comboName || '';
+                addedCount++;
             }
         });
 
-        if (comboOrderedEntries.length === 0) {
-            showToast('Các dịch vụ trong Combo chưa sẵn sàng trong Bảng giá hoạt động.', true);
+        if (addedCount === 0) {
+            showToast('Các dịch vụ trong Combo chưa sẵn sàng trong Bảng giá hoạt động.', 'warning');
             return;
         }
 
-        const remainingEntries = PLAN_SERVICES.filter(x => !usedExistingIds.has(x.id));
-        PLAN_SERVICES.length = 0;
-        PLAN_SERVICES.push(...comboOrderedEntries, ...remainingEntries);
         PLAN_SERVICES.forEach((item, idx) => { item.order = idx + 1; });
 
-        const titleEl = document.getElementById('planTitleInput');
-        if (titleEl && !titleEl.value.trim()) {
-            titleEl.value = 'Kế hoạch: ' + combo.comboName;
-        }
+        const hiddenEl = document.getElementById('selectedServiceIdHidden');
+        const comboInput = document.getElementById('serviceComboInput');
+        const teethInp = document.getElementById('quickAddTeethInput');
+        const qtyInp = document.getElementById('quickAddQtyInput');
+        if (hiddenEl) hiddenEl.value = '';
+        if (comboInput) comboInput.value = '';
+        if (teethInp) teethInp.value = '';
+        if (qtyInp) qtyInp.value = '1';
+
         recalculatePlanEndDate();
         renderAll();
-        showToast(`Đã nạp Combo "${combo.comboName}" (${comboOrderedEntries.length} dịch vụ theo đúng thứ tự${newlyAddedCount < comboOrderedEntries.length ? ', giữ nguyên dịch vụ đã chọn trước đó' : ''}).`, false);
-        sel.value = '';
+        const titleEl = document.getElementById('planNameInput');
+        if (titleEl && !EDIT_PLAN_ID && !userEditedPlanName) {
+            titleEl.value = 'Kế hoạch: ' + combo.comboName;
+        }
+        showToast(`Đã thêm Combo "${combo.comboName}" (${addedCount} dịch vụ) vào cuối bảng Dịch vụ điều trị.`, 'success');
     }
 
     function addServiceFromDiagnosis(diagId) {
@@ -2461,28 +2429,23 @@
     function renderServiceSuggestionsBar() {
         const bar = document.getElementById('quickServiceSuggestionBar');
         if (!bar) return;
-        if (!Array.isArray(DIAGNOSES) || DIAGNOSES.length === 0) {
+        const unmapped = Array.isArray(DIAGNOSES)
+            ? DIAGNOSES.filter(d => !(d.selected && PLAN_SERVICES.some(ps => ps.sourceDiagId && String(ps.sourceDiagId) === String(d.id))))
+            : [];
+        if (unmapped.length === 0) {
             bar.style.setProperty('display', 'none', 'important');
+            bar.className = 'mt-2 d-flex flex-wrap align-items-center gap-2';
             bar.innerHTML = '';
             return;
         }
 
-        const chips = DIAGNOSES.map(d => {
-            const srv = SERVICES_DICT[d.serviceId];
-            const srvLabel = srv ? srv.name : 'Dịch vụ đề xuất';
-            return `
-                <button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-1 px-2 d-inline-flex align-items-center gap-1"
-                        style="font-size: 12px;"
-                        onclick="addServiceFromDiagnosis('${escapeJsAttr(d.id)}')"
-                        title="Thêm nhanh dịch vụ theo chẩn đoán ca khám">
-                    <i class="bi bi-plus-circle-fill"></i>
-                    <span>[${escapeHtml(d.icd || 'CĐ')}] ${escapeHtml(srvLabel)}</span>
-                </button>
-            `;
-        }).join('');
+        const chips = unmapped.map(d => `
+            <span class="badge bg-light text-dark border fw-medium">[${escapeHtml(d.icd || 'CĐ')}] ${escapeHtml(d.name)}</span>
+        `).join('');
 
+        bar.className = 'mt-2 d-flex flex-wrap align-items-center gap-2 small';
         bar.style.setProperty('display', 'flex', 'important');
-        bar.innerHTML = `<span class="small fw-semibold text-muted me-1"><i class="bi bi-lightbulb text-warning me-1"></i>Gợi ý từ chẩn đoán ca khám:</span>${chips}`;
+        bar.innerHTML = `<span class="fw-semibold" style="color: #b45309;"><i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Chẩn đoán chưa có dịch vụ điều trị:</span>${chips}`;
     }
 
     function hasServiceLockedSteps(d) {
@@ -2690,6 +2653,8 @@
             keywords = ['rang khon', 'piezotome', 'nho rang', 'nho'];
         } else if (normIcd.startsWith('K05') || normText.includes('voi') || normText.includes('cao rang') || normText.includes('nuou') || normText.includes('nha chu')) {
             keywords = ['cao voi', 'lay cao', 'danh bong', 'nha chu', 'nuou'];
+        } else if (normIcd.startsWith('K00') || normText.includes('khong co rang') || normText.includes('vo rang') || normText.includes('thieu rang')) {
+            keywords = ['implant', 'tru mis', 'cay ghep', 'rang su', 'cau rang'];
         } else if (normIcd.startsWith('K08') || normText.includes('implant') || normText.includes('cay ghep') || normText.includes('mat rang')) {
             keywords = ['implant', 'tru mis', 'cay ghep'];
         } else if (normIcd.startsWith('K03') || normText.includes('mon rang') || normText.includes('tay trang')) {
@@ -2714,7 +2679,7 @@
             }
         }
 
-        return allIds[0] || null;
+        return null;
     }
 
     // DỮ LIỆU CHẨN ĐOÁN CA KHÁM (MỤC 2 - TÙY CHỌN)
@@ -2848,17 +2813,7 @@
         switchPlanSubTab(null);
     });
 
-    function switchServiceInputMode(mode) {
-        const singlePanel = document.getElementById('tpSingleServicePanel');
-        const comboPanel = document.getElementById('tpComboServicePanel');
-        const singleBtn = document.getElementById('tpModeSingleBtn');
-        const comboBtn = document.getElementById('tpModeComboBtn');
-        const useCombo = (mode === 'combo' && comboPanel);
-        if (singlePanel) singlePanel.style.display = useCombo ? 'none' : 'block';
-        if (comboPanel) comboPanel.style.display = useCombo ? 'block' : 'none';
-        if (singleBtn) singleBtn.classList.toggle('active', !useCombo);
-        if (comboBtn) comboBtn.classList.toggle('active', useCombo);
-    }
+    function switchServiceInputMode() {}
 
     function toggleSection(secId) {
         if (secId === '1') switchPlanSubTab('diagnosis', true);
@@ -2889,8 +2844,17 @@
         }
         if (selectedBox) selectedBox.style.display = 'block';
 
-        let html = '';
-        PLAN_SERVICES.forEach(d => {
+        const computeServiceRowTotal = (d) => {
+            const srv = SERVICES_DICT[d.serviceId] || { id: d.serviceId, name: d.serviceName || 'Dịch vụ điều trị', price: 0, unit: 'Lần' };
+            const unitP = Number(srv.price || 0);
+            const hasSteps = (d.stages || []).some(st => st.steps && st.steps.length > 0);
+            const stepsSum = (d.stages || []).reduce((acc, st) => {
+                return acc + (st.steps || []).reduce((sAcc, sp) => sAcc + (Number(sp.price || 0) * Number(sp.qty || 1)), 0);
+            }, 0);
+            return hasSteps ? stepsSum : (unitP * Number(d.qty || 1));
+        };
+
+        const buildServiceRowHtml = (d, treePrefix = '', isComboChild = false) => {
             const hasLocked = hasServiceLockedSteps(d);
             const isFullJaw = d.teeth.some(t => t.num === 'Toàn hàm' || t.isFullJaw);
             const teethText = isFullJaw
@@ -2914,38 +2878,26 @@
             });
 
             const currentWf = getWorkflowForService(d.serviceId);
-            let presetOpts = '';
-            if (EDIT_PLAN_ID && (!d.presetKey || d.presetKey === 'CUSTOM')) {
-                presetOpts += `<option value="CUSTOM" selected>Lộ trình hiện tại của phác đồ</option>`;
-            }
-            if (d.presetKey === 'PRESET_CUSTOM_SRV') {
-                presetOpts += `<option value="PRESET_CUSTOM_SRV" selected>Quy trình theo dịch vụ: ${escapeHtml(srv.name)}</option>`;
-            }
-            if (currentWf) {
-                const wfKey = `WF_${currentWf.templateId}`;
-                const stepCount = currentWf.steps ? currentWf.steps.length : (currentWf.stepCount || 0);
-                presetOpts += `<option value="${wfKey}" ${d.presetKey === wfKey ? 'selected' : ''}>[Chuẩn BYT] ${escapeHtml(currentWf.templateName)} (${stepCount} bước)</option>`;
-            }
-            Object.values(PRESETS_DICT).forEach(p => {
-                presetOpts += `<option value="${p.key}" ${d.presetKey === p.key ? 'selected' : ''}>${escapeHtml(p.title)}</option>`;
-            });
-            if (Array.isArray(SERVER_WORKFLOW_TEMPLATES)) {
-                SERVER_WORKFLOW_TEMPLATES.forEach(w => {
-                    const wKey = `WF_${w.templateId}`;
-                    if (!currentWf || currentWf.templateId !== w.templateId) {
-                        const stepCount = w.steps ? w.steps.length : (w.stepCount || 0);
-                        presetOpts += `<option value="${wKey}" ${d.presetKey === wKey ? 'selected' : ''}>${escapeHtml(w.templateName)} (${stepCount} bước)</option>`;
-                    }
-                });
-            }
+            const wfStepCount = currentWf ? (currentWf.steps ? currentWf.steps.length : (currentWf.stepCount || 0)) : 0;
+            const appliedWorkflowLabel = currentWf
+                ? `[Chuẩn BYT] ${currentWf.templateName} (${wfStepCount} bước)`
+                : (EDIT_PLAN_ID && (!d.presetKey || d.presetKey === 'CUSTOM')
+                    ? 'Lộ trình hiện tại của phác đồ'
+                    : `Quy trình theo dịch vụ: ${srv.name}`);
 
             const isLockedRow = hasLocked || Boolean(d.isBookedLocked);
+            const childCellStyle = isComboChild
+                ? 'padding-left: 26px; border-left: 3px solid #3b82f6; background: #fafcff;'
+                : '';
 
-            html += `
-                <tr>
-                    <td>
-                        <div class="d-flex align-items-center justify-content-between mb-1">
-                            <span class="badge bg-light text-primary border fw-semibold">DV #${d.order}</span>
+            return `
+                <tr style="${isComboChild ? 'background: #fafcff;' : ''}">
+                    <td style="${childCellStyle}">
+                        <div class="d-flex align-items-center justify-content-between gap-1 mb-1 flex-wrap">
+                            <div class="d-flex align-items-center gap-1 flex-wrap">
+                                ${treePrefix ? `<span class="text-primary fw-bold font-monospace small">${treePrefix}</span>` : ''}
+                                <span class="badge bg-light text-primary border fw-semibold">DV #${d.order}</span>
+                            </div>
                             <div class="d-flex align-items-center gap-1">
                                 ${d.isBookedLocked ? '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle fw-semibold"><i class="bi bi-lock-fill me-1"></i>Đã đặt lịch</span>' : ''}
                                 ${hasLocked ? '<span class="badge bg-success-subtle text-success border">Có bước đã làm</span>' : ''}
@@ -2965,13 +2917,14 @@
                     </td>
                     <td>
                         <div class="d-flex align-items-center justify-content-between mb-1">
-                            <span class="df-meta-tertiary">Quy trình áp dụng</span>
+                            <span class="df-meta-tertiary">Quy trình chuẩn</span>
                             ${currentWf ? '<span class="badge bg-success-subtle text-success fw-medium" style="font-size: 11px;">Theo chuẩn</span>' : ''}
                         </div>
-                        <select class="form-select form-select-sm fw-medium text-dark" style="height: 36px; font-size: 13px;"
-                                ${hasLocked ? 'disabled title="Đã có bước thực hiện, vui lòng chỉnh ở phần Lộ trình"' : `onchange="changePreset('${escapeJsAttr(d.id)}', this.value)" title="Chọn mẫu phác đồ"`}>
-                            ${presetOpts}
-                        </select>
+                        <div class="form-control form-control-sm bg-light text-dark fw-medium d-flex align-items-center text-truncate"
+                             style="height: 36px; font-size: 13px;"
+                             title="${escapeHtml(appliedWorkflowLabel)}">
+                            <span class="text-truncate">${escapeHtml(appliedWorkflowLabel)}</span>
+                        </div>
                     </td>
                     <td>
                         <div class="small">
@@ -2995,6 +2948,58 @@
                     </td>
                 </tr>
             `;
+        };
+
+        let html = '';
+        const renderedComboGroups = new Set();
+        PLAN_SERVICES.forEach(d => {
+            if (!d.comboGroupId) {
+                html += buildServiceRowHtml(d, '', false);
+                return;
+            }
+            if (renderedComboGroups.has(d.comboGroupId)) return;
+            renderedComboGroups.add(d.comboGroupId);
+
+            const groupItems = PLAN_SERVICES.filter(x => x.comboGroupId === d.comboGroupId);
+            const groupTotal = groupItems.reduce((sum, x) => sum + computeServiceRowTotal(x), 0);
+            const groupLocked = groupItems.some(x => x.isBookedLocked || hasServiceLockedSteps(x));
+            const isCollapsed = COLLAPSED_COMBO_GROUPS.has(d.comboGroupId);
+            const comboTitle = d.comboName || d.comboCode || 'Combo dịch vụ';
+
+            html += `
+                <tr style="background: #eff6ff; border-top: 1.5px solid #bfdbfe;">
+                    <td colspan="3" style="padding: 10px 12px; border-left: 3px solid #2563eb;">
+                        <div class="d-flex align-items-center flex-wrap gap-2">
+                            <button type="button" class="btn btn-sm btn-light border px-2 py-0 text-primary fw-bold"
+                                    onclick="toggleComboGroupCollapse('${escapeJsAttr(d.comboGroupId)}')"
+                                    title="${isCollapsed ? 'Mở rộng các dịch vụ trong Combo' : 'Thu gọn'}">
+                                ${isCollapsed ? '&#9656;' : '&#9662;'}
+                            </button>
+                            <span class="badge bg-primary text-white fw-semibold">COMBO</span>
+                            ${d.comboCode ? `<span class="badge bg-white text-primary border font-monospace">${escapeHtml(d.comboCode)}</span>` : ''}
+                            <strong class="text-dark">${escapeHtml(comboTitle)}</strong>
+                            <span class="badge bg-white text-secondary border">${groupItems.length} dịch vụ</span>
+                        </div>
+                    </td>
+                    <td style="padding: 10px 12px;">
+                        <div class="small text-muted">Tổng gói Combo</div>
+                        <div class="fw-bold text-primary fs-6 df-num">${formatMoney(groupTotal)}</div>
+                    </td>
+                    <td class="text-center" style="padding: 10px 12px;">
+                        <button type="button" class="df-btn-icon-muted"
+                                ${groupLocked ? 'disabled title="Combo có dịch vụ đã đặt lịch hoặc có bước đã làm"' : `onclick="removeComboGroup('${escapeJsAttr(d.comboGroupId)}')" title="Xóa cả gói Combo"`}>
+                            <i class="bi bi-trash3"></i>
+                        </button>
+                    </td>
+                </tr>
+            `;
+
+            if (!isCollapsed) {
+                groupItems.forEach((child, cIdx) => {
+                    const prefix = (cIdx === groupItems.length - 1) ? '└─' : '├─';
+                    html += buildServiceRowHtml(child, prefix, true);
+                });
+            }
         });
 
         tbody.innerHTML = html;
@@ -3145,123 +3150,50 @@
     }
 
     // =========================================================================
-    // 2. RENDER MỤC 2: CHẨN ĐOÁN ICD-10 (TÙY CHỌN & ĐỒNG BỘ DANH MỤC ICD-10)
+    // 2. RENDER MỤC 2: CHẨN ĐOÁN ICD-10
     // =========================================================================
-    function renderCommonIcdChips() {
-        const container = document.getElementById('commonIcdQuickChips');
-        if (!container) return;
-        if (!Array.isArray(SERVER_COMMON_ICDS) || SERVER_COMMON_ICDS.length === 0) {
-            container.innerHTML = '<span class="text-muted small fst-italic">Gõ tìm kiếm ở ô bên cạnh để gắn mã ICD-10</span>';
-            return;
-        }
-        container.innerHTML = SERVER_COMMON_ICDS.slice(0, 12).map(icd => {
-            const code = icd.icd10Code || '';
-            const name = icd.diseaseNameVi || icd.diseaseNameEn || code;
-            return `
-                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-1 px-2" style="font-size: 11.5px;"
-                        onclick="attachCustomIcd('${escapeJsAttr(code)}', '${escapeJsAttr(name)}')"
-                        title="${escapeHtml(name)}">
-                    <strong class="text-primary">${escapeHtml(code)}</strong> ${escapeHtml(name)}
-                </button>
-            `;
-        }).join('');
-    }
-
-    function searchIcd10CatalogForPlan(keyword) {
-        clearTimeout(icdSearchTimer);
-        const dropdown = document.getElementById('icdCatalogDropdown');
-        if (!dropdown) return;
-
-        const q = (keyword || '').trim();
-        if (!q) {
-            dropdown.style.display = 'none';
-            dropdown.innerHTML = '';
-            return;
-        }
-
-        icdSearchTimer = setTimeout(async () => {
-            try {
-                const res = await fetch(`/api/v1/icd10/search?q=${encodeURIComponent(q)}`);
-                if (!res.ok) return;
-                const data = await res.json();
-                const items = Array.isArray(data) ? data : (data.data || []);
-                if (items.length === 0) {
-                    dropdown.innerHTML = '<div class="list-group-item text-muted small text-center">Không tìm thấy mã ICD-10 phù hợp.</div>';
-                    dropdown.style.display = 'block';
-                    return;
-                }
-                dropdown.innerHTML = items.slice(0, 15).map(item => {
-                    const code = item.icd10Code || '';
-                    const name = item.diseaseNameVi || item.diseaseNameEn || code;
-                    return `
-                        <button type="button" class="list-group-item list-group-item-action py-2 px-3 small d-flex justify-content-between align-items-center"
-                                onclick="attachCustomIcd('${escapeJsAttr(code)}', '${escapeJsAttr(name)}')">
-                            <span>
-                                <span class="badge bg-primary-subtle text-primary border me-2">${escapeHtml(code)}</span>
-                                <strong class="text-dark">${escapeHtml(name)}</strong>
-                            </span>
-                            <span class="text-primary fw-bold"><i class="bi bi-plus-circle"></i> Gắn</span>
-                        </button>
-                    `;
-                }).join('');
-                dropdown.style.display = 'block';
-            } catch (e) {
-                console.warn('Lỗi tìm ICD-10:', e);
-            }
-        }, 250);
-    }
-
-    function attachCustomIcd(code, name) {
-        const normCode = (code || '').trim().toUpperCase();
-        if (!normCode) return;
-
-        const dropdown = document.getElementById('icdCatalogDropdown');
-        const inputEl = document.getElementById('icdCatalogSearchInput');
-        if (dropdown) dropdown.style.display = 'none';
-        if (inputEl) inputEl.value = '';
-
-        const existingDiag = DIAGNOSES.find(d => (d.icd || '').toUpperCase() === normCode);
-        if (existingDiag) {
-            existingDiag.selected = true;
-            renderDiagnosisTable();
-            return;
-        }
-
-        if (!CUSTOM_ICDS.some(c => c.code.toUpperCase() === normCode)) {
-            CUSTOM_ICDS.push({ code: normCode, name: name || normCode });
-        }
+    function changeDiagnosisService(diagId, serviceId) {
+        const diag = DIAGNOSES.find(x => String(x.id) === String(diagId));
+        if (!diag) return;
+        diag.serviceId = serviceId || null;
         renderDiagnosisTable();
+        renderServiceSuggestionsBar();
     }
 
-    function removeCustomIcd(code) {
-        const idx = CUSTOM_ICDS.findIndex(c => c.code === code);
-        if (idx >= 0) {
-            CUSTOM_ICDS.splice(idx, 1);
-            renderDiagnosisTable();
+    function toggleAddDiagnosisService(diagId) {
+        if (IS_CLINICAL_LOCKED) return;
+        const diag = DIAGNOSES.find(x => String(x.id) === String(diagId));
+        if (!diag) return;
+
+        const planItem = PLAN_SERVICES.find(ps => ps.sourceDiagId && String(ps.sourceDiagId) === String(diag.id)) || null;
+        const isAdded = Boolean(diag.selected && planItem);
+
+        if (isAdded) {
+            if (planItem.isBookedLocked || hasServiceLockedSteps(planItem)) {
+                showToast('Dịch vụ này đã có bước thực hiện hoặc đã đặt lịch cố định, không thể bỏ.', 'warning');
+                return;
+            }
+            diag.selected = false;
+            removePlanService(planItem.id);
+            return;
         }
+
+        if (!diag.serviceId || !SERVICES_DICT[diag.serviceId]) {
+            showToast('Vui lòng chọn dịch vụ điều trị ở cột Dịch vụ trước khi thêm!', 'warning');
+            return;
+        }
+
+        diag.selected = true;
+        const teethStr = diag.teeth.some(t => t.isFullJaw)
+            ? 'Toàn hàm'
+            : diag.teeth.map(t => t.num).join(', ');
+        const qty = isPackageService(diag.serviceId) ? 1 : (diag.teeth.length || 1);
+        addServiceFromPicker(String(diag.serviceId), teethStr, qty, false, diag.id);
     }
 
     function renderDiagnosisTable() {
-        const customContainer = document.getElementById('customAttachedIcdChips');
-        if (customContainer) {
-            if (CUSTOM_ICDS.length === 0) {
-                customContainer.innerHTML = '';
-            } else {
-                customContainer.innerHTML = `<div class="d-flex flex-wrap align-items-center gap-2 pt-2 border-top">
-                    <span class="small fw-semibold text-muted">Mã ICD-10 đã gắn thêm:</span>
-                    ${CUSTOM_ICDS.map(c => `
-                        <span class="badge bg-primary-subtle text-primary border d-inline-flex align-items-center gap-1 py-1 px-2">
-                            <span>[${escapeHtml(c.code)}] ${escapeHtml(c.name)}</span>
-                            <button type="button" class="btn-close" style="font-size: 9px;" aria-label="Xóa"
-                                    onclick="removeCustomIcd('${escapeJsAttr(c.code)}')"></button>
-                        </span>
-                    `).join('')}
-                </div>`;
-            }
-        }
-
         const tbody = document.getElementById('diagTableBody');
-        const activeCount = DIAGNOSES.filter(d => d.selected).length + CUSTOM_ICDS.length;
+        const activeCount = DIAGNOSES.filter(d => d.selected).length;
         const summaryEl = document.getElementById('diagSelectedSummary');
         if (summaryEl) {
             summaryEl.innerText = `${activeCount} đã chọn`;
@@ -3272,13 +3204,14 @@
             tbody.innerHTML = `
                 <tr>
                     <td colspan="6" class="text-center py-3 text-muted small">
-                        Ca khám hiện chưa ghi nhận chẩn đoán ICD-10. Bác sĩ có thể chọn dịch vụ ở <strong>phía trên</strong> hoặc bấm nút gắn mã ICD-10 nếu cần.
+                        Ca khám hiện chưa ghi nhận chẩn đoán ICD-10. Bác sĩ có thể chọn dịch vụ ở <strong>phía trên</strong>.
                     </td>
                 </tr>
             `;
             return;
         }
 
+        const allServices = Object.values(SERVICES_DICT);
         let html = '';
         DIAGNOSES.forEach(d => {
             const isFullJaw = d.teeth.some(t => t.num === 'Toàn hàm' || t.isFullJaw);
@@ -3294,22 +3227,38 @@
                 ? ''
                 : `<span class="text-muted small ms-1">(${d.teeth.length} răng)</span>`;
 
-            const matchedSrv = d.serviceId ? SERVICES_DICT[d.serviceId] : null;
-            const matchedWf = d.serviceId ? getWorkflowForService(d.serviceId) : null;
-            const alreadyAdded = matchedSrv && PLAN_SERVICES.some(ps => String(ps.serviceId) === String(matchedSrv.id));
-            const suggestCell = matchedSrv
-                ? `<div class="small fw-semibold text-dark mb-1">${escapeHtml(matchedSrv.name)}${matchedWf ? ' · <span class="text-success">' + escapeHtml(matchedWf.templateName) + '</span>' : ''}</div>`
-                    + `<button type="button" class="btn btn-sm ${alreadyAdded ? 'btn-outline-success' : 'df-btn-tonal-primary'} rounded-pill px-3 py-1 fw-semibold" style="font-size:12px;" onclick="applyDiagnosisAndOpenRoadmap('${escapeJsAttr(d.id)}')">`
-                    + (alreadyAdded ? '<i class="bi bi-check2 me-1"></i>Xem lộ trình' : '<i class="bi bi-diagram-3 me-1"></i>Chọn lộ trình này')
-                    + `</button>`
-                : '<span class="small text-muted">Chọn dịch vụ ở trên</span>';
+            const planItem = PLAN_SERVICES.find(ps => ps.sourceDiagId && String(ps.sourceDiagId) === String(d.id)) || null;
+            const isAdded = Boolean(d.selected && planItem);
+            const isRowLocked = Boolean(IS_CLINICAL_LOCKED || (planItem && (planItem.isBookedLocked || hasServiceLockedSteps(planItem))));
+
+            let srvOptions = '<option value="">-- Chọn dịch vụ --</option>';
+            allServices.forEach(s => {
+                const selectedAttr = (d.serviceId && String(d.serviceId) === String(s.id)) ? 'selected' : '';
+                srvOptions += `<option value="${escapeHtml(s.id)}" ${selectedAttr}>${escapeHtml(s.name)} (${formatMoney(s.price)})</option>`;
+            });
+            const serviceSelectHtml = `
+                <select class="form-select form-select-sm fw-medium text-dark" style="height: 36px; font-size: 13px;"
+                        ${(isAdded || isRowLocked) ? 'disabled' : `onchange="changeDiagnosisService('${escapeJsAttr(d.id)}', this.value)"`}
+                        title="${isRowLocked ? 'Dịch vụ đã có bước thực hiện / đã đặt lịch' : (isAdded ? 'Bấm nút Đã thêm để bỏ trước khi đổi dịch vụ' : 'Chọn dịch vụ điều trị cho chẩn đoán này')}">
+                    ${srvOptions}
+                </select>
+            `;
+
+            const actionBtnHtml = isAdded
+                ? `<button type="button" class="btn btn-sm btn-success-subtle text-success border border-success-subtle fw-semibold px-3 py-1 text-nowrap"
+                           style="height: 34px; font-size: 12.5px;"
+                           ${isRowLocked ? 'disabled title="Dịch vụ đã có bước thực hiện / đã đặt lịch, không thể bỏ"' : `onclick="toggleAddDiagnosisService('${escapeJsAttr(d.id)}')" title="Đã thêm vào kế hoạch (bấm để bỏ)"`}>
+                        <i class="bi bi-check-lg me-1"></i>Đã thêm
+                   </button>`
+                : `<button type="button" class="btn btn-sm df-btn-tonal-primary fw-semibold px-3 py-1 text-nowrap"
+                           style="height: 34px; font-size: 12.5px;"
+                           ${IS_CLINICAL_LOCKED ? 'disabled' : `onclick="toggleAddDiagnosisService('${escapeJsAttr(d.id)}')"`}
+                           title="Đính kèm chẩn đoán và thêm dịch vụ này vào kế hoạch">
+                        <i class="bi bi-plus-lg me-1"></i>Thêm dịch vụ điều trị
+                   </button>`;
 
             html += `
                 <tr>
-                    <td class="text-center">
-                        <input type="checkbox" class="form-check-input m-0" style="cursor: pointer; width: 18px; height: 18px;"
-                               ${d.selected ? 'checked' : ''} onchange="toggleDiag('${escapeJsAttr(d.id)}')">
-                    </td>
                     <td class="text-nowrap">
                         <strong class="text-dark">Chẩn đoán #${d.order}</strong>
                     </td>
@@ -3326,7 +3275,8 @@
                             ${d.type === 'Chính' ? '★ Chính' : '⊕ Kèm theo'}
                         </span>
                     </td>
-                    <td class="text-end">${suggestCell}</td>
+                    <td>${serviceSelectHtml}</td>
+                    <td class="text-end">${actionBtnHtml}</td>
                 </tr>
             `;
         });
@@ -3418,7 +3368,7 @@
                </div>`;
         let totalStages = 0;
 
-        PLAN_SERVICES.forEach(d => {
+        const buildServiceRoadmapBoxHtml = (d) => {
             const srv = SERVICES_DICT[d.serviceId];
             const srvLabel = srv ? srv.name : (d.serviceName || 'Dịch vụ điều trị');
             const isPkg = isPackageService(d.serviceId);
@@ -3596,20 +3546,69 @@
                 `;
             });
 
-            html += `
+            const isExpanded = EXPANDED_ROADMAP_SERVICES.has(d.id);
+            const stageCnt = (d.stages || []).length;
+            const stepCnt = (d.stages || []).reduce((sum, st) => sum + ((st.steps && st.steps.length) || 0), 0);
+
+            return `
                 <div class="roadmap-diag-box">
-                    <div class="roadmap-diag-header">
+                    <div class="roadmap-diag-header"
+                         style="cursor: pointer;"
+                         onclick="toggleRoadmapServiceExpand('${escapeJsAttr(d.id)}')">
                         <div class="d-flex align-items-center flex-wrap gap-2">
+                            <span class="text-primary fw-bold">${isExpanded ? '&#9662;' : '&#9656;'}</span>
                             <span class="badge bg-white text-dark border fw-semibold">DV #${d.order}</span>
                             <strong class="text-dark">${escapeHtml(srvLabel)}</strong>
-                            <span class="df-meta-tertiary">(${escapeHtml(teethStr)})</span>
+                            <span class="df-meta-tertiary">(${escapeHtml(teethStr)} &bull; ${stageCnt} giai đoạn &bull; ${stepCnt} bước)</span>
                         </div>
-                        <button type="button" class="btn btn-sm df-btn-tonal-primary py-1 px-3" onclick="addNewStage('${escapeJsAttr(d.id)}')">
+                        <button type="button" class="btn btn-sm df-btn-tonal-primary py-1 px-3"
+                                onclick="event.stopPropagation(); EXPANDED_ROADMAP_SERVICES.add('${escapeJsAttr(d.id)}'); addNewStage('${escapeJsAttr(d.id)}')">
                             <i class="bi bi-plus me-1"></i>Thêm giai đoạn
                         </button>
                     </div>
-                    <div class="pt-2">
+                    <div class="pt-2" style="display: ${isExpanded ? 'block' : 'none'};">
                         ${stagesHtml}
+                    </div>
+                </div>
+            `;
+        };
+
+        const renderedComboGroups = new Set();
+        PLAN_SERVICES.forEach(d => {
+            if (!d.comboGroupId) {
+                html += buildServiceRoadmapBoxHtml(d);
+                return;
+            }
+            if (renderedComboGroups.has(d.comboGroupId)) return;
+            renderedComboGroups.add(d.comboGroupId);
+
+            const groupItems = PLAN_SERVICES.filter(x => x.comboGroupId === d.comboGroupId);
+            const isCollapsed = COLLAPSED_COMBO_GROUPS.has(d.comboGroupId);
+            const comboTitle = d.comboName || d.comboCode || 'Combo dịch vụ';
+            let childrenHtml = '';
+            groupItems.forEach(child => {
+                childrenHtml += buildServiceRoadmapBoxHtml(child);
+            });
+            const groupStagesCount = groupItems.reduce((sum, x) => sum + ((x.stages && x.stages.length) || 0), 0);
+
+            html += `
+                <div class="border border-primary-subtle rounded-3 mb-3 overflow-hidden bg-white">
+                    <div class="px-3 py-2 d-flex align-items-center justify-content-between flex-wrap gap-2"
+                         style="background: #eff6ff; border-bottom: ${isCollapsed ? 'none' : '1px solid #bfdbfe'}; cursor: pointer;"
+                         onclick="toggleComboGroupCollapse('${escapeJsAttr(d.comboGroupId)}')">
+                        <div class="d-flex align-items-center flex-wrap gap-2">
+                            <button type="button" class="btn btn-sm btn-light border px-2 py-0 text-primary fw-bold">
+                                ${isCollapsed ? '&#9656;' : '&#9662;'}
+                            </button>
+                            <span class="badge bg-primary text-white fw-semibold">COMBO</span>
+                            ${d.comboCode ? `<span class="badge bg-white text-primary border font-monospace">${escapeHtml(d.comboCode)}</span>` : ''}
+                            <strong class="text-dark">${escapeHtml(comboTitle)}</strong>
+                            <span class="df-meta-tertiary">(${groupItems.length} dịch vụ &bull; ${groupStagesCount} giai đoạn)</span>
+                        </div>
+                        <span class="small text-primary fw-semibold">${isCollapsed ? 'Mở rộng' : 'Thu gọn'}</span>
+                    </div>
+                    <div class="p-3" style="display: ${isCollapsed ? 'none' : 'block'}; background: #fafcff;">
+                        ${childrenHtml}
                     </div>
                 </div>
             `;
@@ -3681,13 +3680,14 @@
             const active = fdiSelectedSet.has(num);
             return `<button type="button" class="btn btn-sm p-0 fw-semibold ${active ? 'btn-primary' : 'btn-outline-secondary'}"
                             style="height: 28px; font-size: 11px;"
-                            onclick="toggleFdiNum('${num}')">${num}</button>`;
+                            onclick="toggleFdiNum('${num}', event)">${num}</button>`;
         }).join('');
         document.getElementById('fdiUpperRow').innerHTML = renderRow(upper);
         document.getElementById('fdiLowerRow').innerHTML = renderRow(lower);
     }
 
-    function toggleFdiNum(num) {
+    function toggleFdiNum(num, ev) {
+        if (ev) ev.stopPropagation();
         if (fdiSelectedSet.has(num)) fdiSelectedSet.delete(num);
         else fdiSelectedSet.add(num);
         renderFdiGrid();
@@ -3960,6 +3960,7 @@
     // =========================================================================
     function renderFooter() {
         let total = 0;
+        let doneTotal = 0;
         let stagesCount = 0;
         let badges = [];
 
@@ -3968,6 +3969,7 @@
             const basePrice = srv ? Number(srv.price || 0) : 0;
             const srvName = srv ? srv.name : (d.serviceName || 'Dịch vụ');
             let srvStepsTotal = 0;
+            let srvDoneTotal = 0;
             let hasSteps = false;
 
             if (d.stages) {
@@ -3978,7 +3980,11 @@
                         st.steps.forEach(sp => {
                             const p = (sp.price !== undefined && sp.price !== null) ? Number(sp.price) : 0;
                             const q = Number(sp.qty || 1);
-                            srvStepsTotal += (p * q);
+                            const stepSub = (p * q);
+                            srvStepsTotal += stepSub;
+                            if (sp.isLocked) {
+                                srvDoneTotal += stepSub;
+                            }
                         });
                     }
                 });
@@ -3986,6 +3992,7 @@
 
             const effectiveSub = hasSteps ? srvStepsTotal : (basePrice * Number(d.qty || 1));
             total += effectiveSub;
+            doneTotal += srvDoneTotal;
 
             badges.push(`
                 <span class="badge bg-light text-dark border">
@@ -3997,14 +4004,79 @@
         const badgesEl = document.getElementById('footerBreakdownBadges');
         const grandEl = document.getElementById('footerGrandTotalDisplay');
         const statsEl = document.getElementById('footerStatsSummary');
+        const labelEl = document.getElementById('footerTotalLabel');
+        const editSummaryEl = document.getElementById('footerEditCostSummary');
+        const subNoteEl = document.getElementById('footerSubNote');
+
         if (badgesEl) badgesEl.innerHTML = badges.join(' <span class="text-muted fw-bold">+</span> ');
         if (grandEl) grandEl.innerText = formatMoney(total);
         if (statsEl) statsEl.innerText = `${PLAN_SERVICES.length} dịch vụ • ${stagesCount} giai đoạn`;
+
+        if (EDIT_PLAN_ID) {
+            if (labelEl) labelEl.innerText = 'Tổng giá trị phác đồ:';
+            if (grandEl) grandEl.classList.add('d-none');
+            if (subNoteEl) {
+                subNoteEl.innerText = EDIT_SENT_TO_ACCOUNTING
+                    ? 'Đã gửi kế toán · Chỉ thu theo dịch vụ thực tế / phần còn thiếu'
+                    : 'Tổng giá trị toàn phác đồ · Đồng bộ trực tiếp vào hồ sơ';
+            }
+            if (editSummaryEl) {
+                const delta = total - EDIT_ORIGINAL_TOTAL;
+                const pendingTotal = Math.max(0, total - doneTotal);
+                const parts = [];
+
+                if (delta !== 0) {
+                    parts.push(
+                        `<span class="badge bg-light text-secondary border fw-normal px-2 py-1" style="font-size: 13.5px;">Đã lưu trước đó: <strong class="text-dark">${formatMoney(EDIT_ORIGINAL_TOTAL)}</strong></span>`
+                    );
+                    if (delta > 0) {
+                        parts.push(`<span class="text-muted fw-bold" style="font-size: 15px;">+</span>`);
+                        parts.push(
+                            `<span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold px-2 py-1" style="font-size: 13.5px;">Phát sinh mới: <strong>${formatMoney(delta)}</strong></span>`
+                        );
+                    } else {
+                        parts.push(`<span class="text-muted fw-bold" style="font-size: 15px;">−</span>`);
+                        parts.push(
+                            `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-semibold px-2 py-1" style="font-size: 13.5px;">Giảm: <strong>${formatMoney(Math.abs(delta))}</strong></span>`
+                        );
+                    }
+                } else if (doneTotal > 0 && pendingTotal > 0) {
+                    parts.push(
+                        `<span class="badge bg-success-subtle text-success border border-success-subtle fw-normal px-2 py-1" style="font-size: 13.5px;">Đã thực hiện: <strong>${formatMoney(doneTotal)}</strong></span>`
+                    );
+                    parts.push(`<span class="text-muted fw-bold" style="font-size: 15px;">+</span>`);
+                    parts.push(
+                        `<span class="badge bg-light text-secondary border fw-normal px-2 py-1" style="font-size: 13.5px;">Chưa thực hiện: <strong class="text-dark">${formatMoney(pendingTotal)}</strong></span>`
+                    );
+                }
+
+                parts.push(`<span class="text-dark fw-bold" style="font-size: 16px;">=</span>`);
+                parts.push(
+                    `<span class="fw-bold text-primary df-num" style="font-size: 20px; line-height: 1.1;">${formatMoney(total)}</span>`
+                );
+                if (EDIT_PAID_AMOUNT > 0) {
+                    parts.push(
+                        `<span class="badge bg-success-subtle text-success border border-success-subtle fw-normal px-2 py-1 ms-1" style="font-size: 13px;">Đã thu: <strong>${formatMoney(EDIT_PAID_AMOUNT)}</strong></span>`
+                    );
+                }
+                editSummaryEl.innerHTML = parts.join(' ');
+                editSummaryEl.classList.remove('d-none');
+            }
+        } else {
+            if (labelEl) labelEl.innerText = 'Tổng chi phí dự kiến:';
+            if (grandEl) grandEl.classList.remove('d-none');
+            if (subNoteEl) subNoteEl.innerText = 'Đồng bộ trực tiếp vào hồ sơ';
+            if (editSummaryEl) {
+                editSummaryEl.innerHTML = '';
+                editSummaryEl.classList.add('d-none');
+            }
+        }
     }
 
     function renderAll() {
         renderMappingTable();
         renderDiagnosisTable();
+        renderServiceSuggestionsBar();
         syncPlanTitle();
         recalculatePlanEndDate();
         renderRoadmaps();
@@ -4019,6 +4091,9 @@
         EDIT_PLAN_STATUS = null;
         EDIT_IS_INSTALLMENT = false;
         IS_INSTALLMENT_LOCKED = false;
+        EDIT_ORIGINAL_TOTAL = 0;
+        EDIT_PAID_AMOUNT = 0;
+        EDIT_SENT_TO_ACCOUNTING = false;
         userEditedPlanName = false;
         PLAN_SERVICES.length = 0;
         CUSTOM_ICDS.length = 0;
@@ -4133,6 +4208,9 @@
                     EDIT_IS_INSTALLMENT = Boolean(plan.isInstallment);
                     IS_INSTALLMENT_LOCKED = Number(plan.totalPaidAmount || 0) > 0
                         || (Number(plan.finalEstimatedCost || 0) > 0 && Number(plan.remainingCost || 0) <= 0);
+                    EDIT_ORIGINAL_TOTAL = Number(plan.finalEstimatedCost ?? plan.totalEstimatedCost ?? 0);
+                    EDIT_PAID_AMOUNT = Number(plan.totalPaidAmount || 0);
+                    EDIT_SENT_TO_ACCOUNTING = Boolean(plan.sentToAccounting);
 
                     const nameInp = document.getElementById('planNameInput');
                     if (nameInp && plan.planName) nameInp.value = plan.planName;
@@ -4202,6 +4280,11 @@
                             const rawSrvId = firstItem && firstItem.serviceId ? String(firstItem.serviceId) : (Object.keys(SERVICES_DICT)[0] || '');
                             const srvObj = SERVICES_DICT[rawSrvId];
 
+                            const comboMatch = (st.description || '').match(new RegExp('\\[COMBO:([^|\\]]+)\\|([^|\\]]*)\\|([^\\]]*)\\]'));
+                            const parsedComboGroupId = comboMatch ? comboMatch[1].trim() : null;
+                            const parsedComboCode = comboMatch ? comboMatch[2].trim() : '';
+                            const parsedComboName = comboMatch ? comboMatch[3].trim() : '';
+
                             if (!groupMap.has(groupKey)) {
                                 let descName = srvObj ? srvObj.name : ((firstItem && firstItem.serviceName) || plan.planName || 'Dịch vụ điều trị');
                                 const teethRaw = firstItem && firstItem.toothNumbers ? firstItem.toothNumbers : 'Toàn hàm';
@@ -4210,6 +4293,9 @@
                                     order: groupMap.size + 1,
                                     serviceId: rawSrvId,
                                     serviceName: descName,
+                                    comboGroupId: parsedComboGroupId,
+                                    comboCode: parsedComboCode,
+                                    comboName: parsedComboName,
                                     teeth: parseTeethInput(teethRaw, rawSrvId),
                                     qty: Number(firstItem?.quantity || 1),
                                     presetKey: 'CUSTOM',
@@ -4296,7 +4382,7 @@
                         PLAN_SERVICES.push(...groupMap.values());
                     }
 
-                    // Nạp lại danh sách đợt thanh toán (Chuẩn DentalSoft)
+                    // Nạp lại danh sách đợt thanh toán (Chuẩn CV-DCMS)
                     if (plan.isInstallment || (plan.installments && plan.installments.length > 0)) {
                         window.CURRENT_INSTALLMENTS = (plan.installments || []).map((inst, idx) => {
                             let dt = inst.expectedDateRaw || inst.expectedDate || '';
@@ -4480,7 +4566,6 @@
         updateTpCreatePagination();
         renderServiceComboItems('');
         renderPlanComboOptions();
-        renderCommonIcdChips();
         renderServiceSuggestionsBar();
 
         const urlParams = new URLSearchParams(window.location.search);
@@ -4509,7 +4594,7 @@
     });
 
     // =========================================================================
-    // 5.5. QUẢN LÝ LỘ TRÌNH THANH TOÁN THEO ĐỢT (Chuẩn DentalSoft)
+    // 5.5. QUẢN LÝ LỘ TRÌNH THANH TOÁN THEO ĐỢT (Chuẩn CV-DCMS)
     // =========================================================================
     window.CURRENT_INSTALLMENTS = [];
 
@@ -4917,6 +5002,7 @@
                     itemDTOs.push({
                         planItemId: sp.planItemId || null,
                         serviceId: numericSrvId,
+                        workflowTemplateId: d.workflowTemplateId || null,
                         customServiceName: sp.name || srvLabel || 'Thủ thuật',
                         stepName: sp.name || srvLabel || 'Thủ thuật',
                         toothNumbers: (sp.activeTeeth && sp.activeTeeth.length > 0) ? sp.activeTeeth.join(', ') : null,
@@ -4932,7 +5018,9 @@
                     stageOrder: stageGlobalOrder++,
                     stageName: `[SV #${d.order}] ${st.name}`,
                     estimatedDaysFromStart: Number(st.days || 0),
-                    description: `Dịch vụ: ${srvLabel}`,
+                    description: d.comboGroupId
+                        ? `Dịch vụ: ${srvLabel} [COMBO:${d.comboGroupId}|${d.comboCode || ''}|${d.comboName || ''}]`
+                        : `Dịch vụ: ${srvLabel}`,
                     status: st.status || 'PENDING',
                     items: itemDTOs
                 });
@@ -5104,6 +5192,7 @@
     })();
 </script>
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <div th:if="${visit != null}" th:replace="~{doctor/fragments/doctor-handover-modal :: doctorHandoverModal}"></div>
 </body>
 </html>

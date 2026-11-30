@@ -3,102 +3,121 @@
 <body>
 <div th:fragment="rows" id="queueRows">
 
-    <!-- Empty state -->
-    <div class="queue-empty py-5 text-center bg-white rounded-4 border shadow-sm my-3" th:if="${#lists.isEmpty(board.tickets)}">
-        <i class="bi bi-people display-4 text-primary opacity-50 d-block mb-2"></i>
-        <h5 class="fw-bold text-dark mb-1">Chưa có số khám trong ngày</h5>
-        <p class="text-muted small mb-3">Bệnh nhân sau khi được tiếp đón, phân ghế và cấp số sẽ tự động xuất hiện trong hàng chờ này.</p>
-        <a class="btn btn-primary btn-sm px-3 py-2 shadow-sm d-inline-flex align-items-center gap-2" th:href="@{/reception/dispatch(branchId=${board.branchId})}">
-            <i class="bi bi-diagram-3"></i><span>Sang Bàn điều phối ghế nha</span>
-        </a>
+    <!-- Empty state SVG chuẩn -->
+    <div class="dv-grid-card my-3" th:if="${#lists.isEmpty(board.tickets)}">
+        <div th:replace="~{fragments/reception-ui :: emptyState('Chưa có số khám trong ngày', 'Bệnh nhân sau khi được tiếp đón, phân ghế và cấp số sẽ tự động xuất hiện trong hàng chờ này.', 'Sang Điều phối ghế nha', @{/reception/dispatch(branchId=${board.branchId})})}"></div>
     </div>
 
-    <!-- 1. KANBAN RIÊNG CHO TỪNG BÁC SĨ (Mỗi bác sĩ 1 khối Kanban riêng biệt) -->
-    <div class="queue-doctor-section mb-4" th:each="db : ${board.doctorBoards}" th:attr="data-doctor=${db.doctorId}">
-        <!-- Header Bác sĩ (Hệ thống tự gọi số) -->
-        <div class="d-flex align-items-center justify-content-between p-3 bg-white rounded-3 border mb-3 shadow-sm flex-wrap gap-2">
+    <!-- 1. KANBAN RIÊNG CHO TỪNG BÁC SĨ -->
+    <div class="queue-doctor-section mb-4" th:each="db : ${board.doctorBoards}"
+         th:attr="data-doctor=${db.doctorId}"
+         role="region" th:aria-label="|Hàng chờ của ${db.doctorName}|">
+        <!-- Header Bác sĩ gọn -->
+        <div class="d-flex align-items-center justify-content-between p-3 bg-white rounded-4 border mb-3 shadow-sm flex-wrap gap-2">
             <div class="d-flex align-items-center gap-2">
                 <span class="queue-avatar" th:classappend="${db.doctorId == null ? ' bg-warning-subtle text-warning' : ''}">
-                    <i class="bi" th:classappend="${db.doctorId == null ? 'bi-question-circle-fill' : 'bi-person-badge-fill'}"></i>
+                    <i class="bi" th:classappend="${db.doctorId == null ? 'bi-question-circle-fill' : 'bi-person-badge-fill'}" aria-hidden="true"></i>
                 </span>
                 <div>
                     <h5 class="fw-bold mb-0 text-dark" th:text="${db.doctorName}">BS. Lê Hoàng Nam</h5>
-                    <small class="text-muted" th:if="${db.doctorId != null}" th:text="|${db.waiting} đang chờ · ${db.called} đã gọi|">0 đang chờ · 0 đã gọi</small>
+                    <small class="text-muted" th:if="${db.doctorId != null}" th:text="|${db.waiting} đang chờ · ${db.called} đang gọi|">0 đang chờ · 0 đang gọi</small>
                     <small class="text-muted" th:if="${db.doctorId == null}">Các ca chưa gán bác sĩ phụ trách</small>
                 </div>
             </div>
-            <span th:if="${db.doctorId != null}" class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-3 py-2 d-inline-flex align-items-center gap-2">
-                <i class="bi bi-robot"></i><span>Hệ thống tự gọi số theo thứ tự</span>
-            </span>
         </div>
 
-        <!-- 4 Làn Kanban của Bác sĩ này (Dàn đều 100% chiều ngang) -->
+        <!-- 4 Làn Kanban (Làn rỗng tự thu gọn thành Micro-State ~52px) -->
         <div class="queue-kanban">
-            <section class="queue-lane" th:each="lane : ${lanes}" th:classappend="|lane-${lane.name().toLowerCase()}|">
+            <section class="queue-lane"
+                     th:each="lane : ${lanes}"
+                     th:with="laneItems=${db.lanes.get(lane)}, isEmptyLane=${laneItems == null or #lists.isEmpty(laneItems)}"
+                     th:classappend="|lane-${lane.name().toLowerCase()}${isEmptyLane ? ' is-empty-lane' : ''}|"
+                     th:aria-label="${lane.name() == 'WAITING' ? 'Đang chờ' : lane.name() == 'CALLED' ? 'Đang gọi' : lane.name() == 'IN_SERVICE' ? 'Đang khám' : 'Hoàn tất'}">
                 <div class="queue-lane-head">
                     <div class="d-flex align-items-center gap-2">
-                        <i class="bi" th:classappend="${lane.name() == 'WAITING' ? 'bi-hourglass-split text-warning' : (lane.name() == 'CALLED' ? 'bi-megaphone-fill text-primary' : (lane.name() == 'IN_SERVICE' ? 'bi-heart-pulse-fill text-success' : 'bi-check-circle-fill text-success'))}"></i>
+                        <i class="bi" aria-hidden="true"
+                           th:classappend="${lane.name() == 'WAITING' ? 'bi-hourglass-split text-warning' : (lane.name() == 'CALLED' ? 'bi-megaphone-fill text-primary' : (lane.name() == 'IN_SERVICE' ? 'bi-heart-pulse-fill text-success' : 'bi-check-circle-fill text-secondary'))}"></i>
                         <h2 class="h6 fw-bold mb-0" th:text="${lane.name() == 'WAITING' ? 'Đang chờ' : lane.name() == 'CALLED' ? 'Đang gọi' : lane.name() == 'IN_SERVICE' ? 'Đang khám' : 'Hoàn tất'}">Đang chờ</h2>
                     </div>
-                    <span class="badge rounded-pill bg-white text-dark border fw-bold"
-                          th:text="${db.lanes.get(lane) != null ? #lists.size(db.lanes.get(lane)) : 0}">0</span>
+                    <span th:if="${!isEmptyLane}" class="badge rounded-pill bg-white text-dark border fw-bold"
+                          th:text="${#lists.size(laneItems)}">0</span>
+                </div>
+
+                <!-- Micro-State 1 dòng khi làn rỗng -->
+                <div class="queue-lane-body" th:if="${isEmptyLane}">
+                    <div class="rc-lane-micro-empty">
+                        <i class="bi bi-dash-circle opacity-50" aria-hidden="true"></i>
+                        <span>Chưa có ca nào</span>
+                    </div>
                 </div>
 
                 <!-- Thẻ vé của Bác sĩ trong làn này -->
-                <div class="queue-lane-body">
-                    <article class="queue-card" th:each="t : ${db.lanes.get(lane)}"
-                             th:attr="data-doctor=${db.doctorId}"
+                <div class="queue-lane-body" th:if="${!isEmptyLane}">
+                    <article class="queue-card" th:each="t : ${laneItems}"
+                             th:attr="data-doctor=${db.doctorId},
+                                      data-priority=${t.isEmergency or (t.priorityScore != null and t.priorityScore >= 50) ? 'true' : 'false'},
+                                      data-search=|${t.displayNumber} ${t.visit?.patientProfile?.fullName} ${t.visit?.patientProfile?.patientCode}|"
                              th:classappend="${t.isEmergency ? ' is-emergency-card' : ''}">
                         <div class="queue-card-main">
-                            <!-- Card Top: Number & Badges -->
-                            <div class="queue-card-top d-flex align-items-center justify-content-between mb-2">
-                                <div class="ticket-token-wrapper justify-content-start">
-                                    <span th:if="${t.isEmergency}" class="ticket-badge-pill is-emergency">
-                                        <span class="ticket-num" th:text="${t.displayNumber}">P-01</span>
-                                        <span class="ticket-tag">Cấp cứu</span>
-                                    </span>
-                                    <span th:if="${!t.isEmergency and t.priorityScore != null and t.priorityScore >= 50}" class="ticket-badge-pill is-priority">
-                                        <span class="ticket-num" th:text="${t.displayNumber}">P-xx</span>
-                                        <span class="ticket-tag">Ưu tiên</span>
-                                    </span>
-                                    <span th:if="${!t.isEmergency and (t.priorityScore == null or t.priorityScore < 50)}" class="ticket-badge-pill is-normal">
-                                        <span class="ticket-num" th:text="${t.displayNumber}">01</span>
-                                    </span>
-                                </div>
-                                <div class="d-flex flex-wrap gap-1 align-items-center">
-                                    <span class="badge bg-secondary-subtle text-secondary" th:if="${t.visit?.patientProfile?.dob != null and T(java.time.Period).between(t.visit.patientProfile.dob, T(java.time.LocalDate).now()).getYears() >= 65}">65+ tuổi</span>
-                                    <span class="badge bg-secondary-subtle text-secondary" th:if="${t.visit?.patientProfile?.dob != null and T(java.time.Period).between(t.visit.patientProfile.dob, T(java.time.LocalDate).now()).getYears() <= 6}">Trẻ nhỏ</span>
-                                </div>
+                            <!-- Card Top: Chip vé + Đồng hồ chờ SLA -->
+                            <div class="queue-card-top d-flex align-items-center justify-content-between gap-2 mb-2">
+                                <span class="rc-ticket-chip"
+                                      th:classappend="${t.isEmergency ? 'is-emergency' : ((t.priorityScore != null and t.priorityScore >= 50) ? 'is-priority' : 'is-normal')}">
+                                    <span class="rc-ticket-no" th:text="${t.displayNumber}">P-01</span>
+                                    <span class="rc-ticket-kind" th:if="${t.isEmergency}">Cấp cứu</span>
+                                    <span class="rc-ticket-kind" th:if="${!t.isEmergency and t.priorityScore != null and t.priorityScore >= 50}">Ưu tiên</span>
+                                </span>
+
+                                <!-- SLA Wait Timer cho WAITING / CALLED -->
+                                <span th:if="${(t.status.name() == 'WAITING' or t.status.name() == 'CALLED') and t.issuedAt != null}"
+                                      class="rc-sla-chip is-ok"
+                                      th:attr="data-wait-since=${t.issuedAt}"
+                                      title="Thời gian chờ từ lúc cấp số">
+                                    <i class="bi bi-clock" aria-hidden="true"></i>
+                                    <span class="rc-sla-text">Chờ 0′</span>
+                                </span>
                             </div>
 
                             <!-- Patient identity -->
                             <strong class="queue-patient text-dark fw-bold d-block text-truncate" th:text="${t.visit?.patientProfile?.fullName != null ? t.visit.patientProfile.fullName : 'Bệnh nhân'}">Nguyễn Văn A</strong>
-                            <div class="d-flex align-items-center gap-2 small text-muted mb-2">
-                                <span class="badge bg-light text-dark border font-monospace" th:text="${t.visit?.patientProfile?.patientCode != null ? t.visit.patientProfile.patientCode : 'BN--'}">BN001</span>
+                            <div class="d-flex flex-wrap align-items-center gap-2 small text-muted mb-2 mt-1">
+                                <span class="dv-code-pill" th:text="${t.visit?.patientProfile?.patientCode != null ? t.visit.patientProfile.patientCode : 'BN--'}">BN001</span>
+                                <span class="badge bg-light text-secondary border" th:if="${t.visit?.patientProfile?.dob != null and T(java.time.Period).between(t.visit.patientProfile.dob, T(java.time.LocalDate).now()).getYears() >= 65}">65+ tuổi</span>
+                                <span class="badge bg-light text-secondary border" th:if="${t.visit?.patientProfile?.dob != null and T(java.time.Period).between(t.visit.patientProfile.dob, T(java.time.LocalDate).now()).getYears() <= 6}">Trẻ nhỏ</span>
                             </div>
 
-                            <!-- Notes -->
+                            <!-- Lý do ưu tiên (Đã map tiếng Việt, tuyệt đối không lộ enum WAITING_RESULT / ON_TIME_APPOINTMENT) -->
                             <div class="queue-state-note p-2 rounded-2 small mb-2 bg-light border text-secondary" th:if="${t.status.name() == 'PAUSED' and t.pauseReason != null}">
-                                <i class="bi bi-pause-circle text-warning"></i><strong class="text-dark">Lý do:</strong> <span th:text="${t.pauseReason}"></span>
+                                <i class="bi bi-pause-circle text-warning me-1" aria-hidden="true"></i>
+                                <strong class="text-dark">Tạm dừng:</strong> <span th:text="${t.pauseReason}"></span>
                             </div>
-                            <div class="queue-state-note p-2 rounded-2 small mb-2 bg-warning-subtle text-warning-emphasis border border-warning-subtle" th:if="${t.priorityScore != null and t.priorityScore >= 50 and t.priorityReason != null}">
-                                <i class="bi bi-star-fill text-warning"></i><strong class="text-dark">Lý do ưu tiên:</strong> <span th:text="${t.priorityReason}"></span>
+                            <div class="queue-state-note p-2 rounded-2 small mb-2 bg-warning-subtle text-warning-emphasis border border-warning-subtle"
+                                 th:if="${t.priorityScore != null and t.priorityScore >= 50 and t.priorityReason != null}">
+                                <i class="bi bi-star-fill text-warning me-1" aria-hidden="true"></i>
+                                <strong class="text-dark">Ưu tiên:</strong>
+                                <span th:attr="data-priority-reason-raw=${t.priorityReason}"
+                                      th:text="${t.priorityReason == 'WAITING_RESULT' ? 'Quay lại sau cận lâm sàng'
+                                              : (t.priorityReason == 'ON_TIME_APPOINTMENT' ? 'Đúng giờ lịch hẹn'
+                                              : (t.priorityReason == 'EMERGENCY' ? 'Ca cấp cứu ưu tiên'
+                                              : (t.priorityReason == 'ELDERLY' ? 'Người cao tuổi (≥ 65 tuổi)'
+                                              : (t.priorityReason == 'PREGNANT' ? 'Phụ nữ có thai'
+                                              : (t.priorityReason == 'CHILD' ? 'Trẻ nhỏ (≤ 6 tuổi)' : t.priorityReason)))))}">Đúng giờ lịch hẹn</span>
                             </div>
 
                             <!-- Location Info -->
                             <div class="queue-card-info small p-2 rounded-2 bg-light border mb-2">
                                 <div class="text-muted d-flex align-items-center gap-2">
-                                    <i class="bi bi-geo-alt text-primary"></i>
-                                    <span th:text="|${board.roomNames != null and board.roomNames[t.visit.visitId] != null ? board.roomNames[t.visit.visitId] : (t.visit.roomId != null ? 'Phòng ' + t.visit.roomId : '—')} · ${board.chairNames != null and board.chairNames[t.visit.visitId] != null ? board.chairNames[t.visit.visitId] : (t.visit.chairId != null ? 'Ghế ' + t.visit.chairId : '—')}|">Phòng 101 · Ghế 01</span>
+                                    <i class="bi bi-geo-alt text-primary" aria-hidden="true"></i>
+                                    <span th:text="|${board.roomNames != null and board.roomNames[t.visit.visitId] != null ? board.roomNames[t.visit.visitId] : (t.visit.roomId != null ? 'Phòng ' + t.visit.roomId : 'Chưa xếp phòng')} · ${board.chairNames != null and board.chairNames[t.visit.visitId] != null ? board.chairNames[t.visit.visitId] : (t.visit.chairId != null ? 'Ghế ' + t.visit.chairId : 'Chưa xếp ghế')}|">Phòng 101 · Ghế 01</span>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Card Actions -->
-                        <div class="queue-card-actions">
+                        <div class="queue-card-actions d-flex flex-wrap align-items-center gap-2">
                             <!-- WAITING ACTIONS -->
                             <th:block th:if="${t.status.name() == 'WAITING'}">
-                                <button th:if="${!t.isEmergency}" type="button" class="btn btn-outline-danger btn-sm btn-queue-action fw-semibold d-inline-flex align-items-center gap-1"
+                                <button th:if="${!t.isEmergency}" type="button" class="rc-action-btn text-danger btn-queue-action"
                                         data-action="EMERGENCY" data-title="Báo cấp cứu"
                                         th:attr="data-ticket-id=${t.ticketId},data-patient-name=${t.visit?.patientProfile?.fullName},data-display-number=${t.displayNumber},data-visit-code=${t.visit?.visitCode}"
                                         title="Báo cấp cứu khẩn cấp tới bàn bác sĩ">
@@ -108,13 +127,9 @@
 
                             <!-- CALLED ACTIONS -->
                             <th:block th:if="${t.status.name() == 'CALLED'}">
-                                <span th:if="${t.isEmergency}" class="badge bg-danger text-white py-1 px-3 rounded-pill d-inline-flex align-items-center gap-2 shadow-sm">
-                                    <i class="bi bi-lightning-fill"></i><span>Đang gọi cấp cứu</span>
-                                </span>
-                                <span th:if="${!t.isEmergency}" class="badge bg-primary-subtle text-primary border border-primary-subtle py-1 px-3 rounded-pill d-inline-flex align-items-center gap-2">
-                                    <i class="bi bi-megaphone-fill"></i><span>Đã gọi · Chờ bác sĩ nhận ca</span>
-                                </span>
-                                <button th:if="${!t.isEmergency}" type="button" class="btn btn-outline-danger btn-sm btn-queue-action fw-semibold d-inline-flex align-items-center gap-1"
+                                <span th:if="${t.isEmergency}" class="rc-status-pill st-emergency">Đang gọi cấp cứu</span>
+                                <span th:if="${!t.isEmergency}" class="rc-status-pill st-confirmed">Đã gọi · Chờ vào phòng</span>
+                                <button th:if="${!t.isEmergency}" type="button" class="rc-action-btn text-danger btn-queue-action"
                                         data-action="EMERGENCY" data-title="Báo cấp cứu"
                                         th:attr="data-ticket-id=${t.ticketId},data-patient-name=${t.visit?.patientProfile?.fullName},data-display-number=${t.displayNumber},data-visit-code=${t.visit?.visitCode}"
                                         title="Báo cấp cứu khẩn cấp tới bàn bác sĩ">
@@ -124,19 +139,16 @@
 
                             <!-- IN_SERVICE ACTIONS -->
                             <th:block th:if="${t.status.name() == 'IN_SERVICE'}">
-                                <span class="badge bg-success-subtle text-success border border-success-subtle py-1 px-2 rounded-pill d-inline-flex align-items-center gap-2">
-                                    <i class="bi bi-heart-pulse-fill"></i><span>Bác sĩ đang khám</span>
-                                </span>
-                                <a th:href="@{/doctor/examination/{id}/diagnoses(id=${idCodec.encodeVisit(t.visit.visitId)},readOnly='true',fromQueue='true')}" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-2" target="_blank" title="Xem / Mở ca khám">
+                                <span class="rc-status-pill st-active">Bác sĩ đang khám</span>
+                                <a th:href="@{/doctor/examination/{id}/diagnoses(id=${idCodec.encodeVisit(t.visit.visitId)},readOnly='true',fromQueue='true')}"
+                                   class="rc-action-btn is-tonal" target="_blank" title="Xem ca khám">
                                     <i class="bi bi-box-arrow-up-right"></i><span>Xem ca khám</span>
                                 </a>
                             </th:block>
 
                             <!-- DONE STATE -->
                             <th:block th:if="${t.status.name() == 'DONE'}">
-                                <span class="badge bg-success-subtle text-success border border-success-subtle py-1 px-2 small d-inline-flex align-items-center gap-2">
-                                    <i class="bi bi-check2"></i><span>Đã hoàn tất</span>
-                                </span>
+                                <span class="rc-status-pill st-done">Đã hoàn tất</span>
                             </th:block>
                         </div>
                     </article>
@@ -147,28 +159,28 @@
         <!-- Vắng mặt / Tạm dừng (nếu có) -->
         <div th:with="pausedList=${db.lanes.get(pausedStatus)}"
              th:if="${pausedList != null and !#lists.isEmpty(pausedList)}"
-             class="mt-3 p-3 bg-warning-subtle border border-warning rounded-3">
+             class="mt-3 p-3 bg-warning-subtle border border-warning rounded-4">
             <div class="d-flex align-items-center justify-content-between mb-2">
                 <span class="fw-bold text-dark small d-inline-flex align-items-center gap-2">
-                    <i class="bi bi-person-x-fill text-warning"></i>
+                    <i class="bi bi-person-x-fill text-warning" aria-hidden="true"></i>
                     <span th:text="|Tạm dừng / Vắng mặt (${#lists.size(pausedList)})|">Vắng mặt (0)</span>
                 </span>
             </div>
             <div class="d-flex flex-wrap gap-2">
                 <div th:each="pt : ${pausedList}" class="bg-white border rounded-3 px-3 py-2 d-flex align-items-center gap-3 shadow-sm">
                     <div>
-                        <span class="badge bg-warning text-dark fw-bold me-1" th:text="${pt.displayNumber}">P-01</span>
+                        <span class="rc-ticket-chip is-waiting me-1"><span class="rc-ticket-no" th:text="${pt.displayNumber}">P-01</span></span>
                         <strong class="small text-dark" th:text="${pt.visit?.patientProfile?.fullName}">Bệnh nhân</strong>
-                        <div class="text-muted" style="font-size: 11.5px;" th:text="${pt.pauseReason ?: 'Vắng mặt / Tạm dừng'}">Lý do</div>
+                        <div class="text-muted" style="font-size: 12px;" th:text="${pt.pauseReason ?: 'Vắng mặt / Tạm dừng'}">Lý do</div>
                     </div>
                     <form th:action="@{/reception/queue/{id}/RESUME(id=${pt.ticketId})}" method="post" class="m-0">
                         <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" th:if="${_csrf != null}"/>
                         <input type="hidden" name="branchId" th:value="${board.branchId}">
-                        <button type="submit" class="btn btn-sm btn-outline-primary fw-semibold">
-                            <i class="bi bi-play-fill"></i> Đưa lại hàng chờ
+                        <button type="submit" class="rc-action-btn is-tonal">
+                            <i class="bi bi-play-fill"></i><span>Đưa lại hàng chờ</span>
                         </button>
                     </form>
-                    <button th:if="${!pt.isEmergency}" type="button" class="btn btn-outline-danger btn-sm btn-queue-action fw-semibold d-inline-flex align-items-center gap-1"
+                    <button th:if="${!pt.isEmergency}" type="button" class="rc-action-btn text-danger btn-queue-action"
                             data-action="EMERGENCY" data-title="Báo cấp cứu"
                             th:attr="data-ticket-id=${pt.ticketId},data-patient-name=${pt.visit?.patientProfile?.fullName},data-display-number=${pt.displayNumber},data-visit-code=${pt.visit?.visitCode}">
                         <i class="bi bi-lightning-fill"></i><span>Báo cấp cứu</span>

@@ -2,14 +2,14 @@
  * ============================================================================
  * TÀI LIỆU QUY CHUẨN KỸ THUẬT FRONTEND: UI/UX & FOOTER PHÂN TRANG
  * Dự án: Hệ thống Quản lý Phòng khám Nha khoa CV-DCMS
- * Định dạng chuẩn: Enterprise Data Grid & MISA AMIS Standard
+ * Định dạng chuẩn: Enterprise Data Grid & CV-DCMS Standard
  * ============================================================================
  */
 
 /* --------------------------------------------------------------------------
-   PHẦN 2: QUY CHUẨN KỸ THUẬT FOOTER PHÂN TRANG CHUẨN MISA AMIS
+   PHẦN 2: QUY CHUẨN KỸ THUẬT FOOTER PHÂN TRANG chuẩn CV-DCMS
    -------------------------------------------------------------------------- */
-.misa-pagination-footer {
+.cv-pagination-footer {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -24,23 +24,23 @@
     width: 100%;
 }
 
-.misa-pagination-left {
+.cv-pagination-left {
     font-size: 0.85rem;
     color: #475569;
 }
 
-.misa-pagination-left strong {
+.cv-pagination-left strong {
     color: #0f172a;
     font-weight: 700;
 }
 
-.misa-pagination-right {
+.cv-pagination-right {
     display: flex;
     align-items: center;
     gap: 12px;
 }
 
-.misa-page-size-wrapper {
+.cv-page-size-wrapper {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -49,7 +49,7 @@
     white-space: nowrap;
 }
 
-.misa-page-size-select {
+.cv-page-size-select {
     height: 30px;
     width: 68px !important;
     padding: 2px 20px 2px 8px;
@@ -61,14 +61,14 @@
     font-weight: 600;
 }
 
-.misa-page-range {
+.cv-page-range {
     font-size: 0.85rem;
     color: #334155;
     font-weight: 600;
     white-space: nowrap;
 }
 
-.misa-nav-btn {
+.cv-nav-btn {
     width: 28px;
     height: 28px;
     border-radius: 6px;
@@ -86,14 +86,14 @@
     line-height: 1;
 }
 
-.misa-nav-btn:hover:not(.disabled):not(:disabled) {
+.cv-nav-btn:hover:not(.disabled):not(:disabled) {
     background: #f1f5f9;
     color: #0284c7;
     border-color: #cbd5e1;
 }
 
-.misa-nav-btn.disabled,
-.misa-nav-btn:disabled {
+.cv-nav-btn.disabled,
+.cv-nav-btn:disabled {
     color: #cbd5e1 !important;
     cursor: not-allowed !important;
     pointer-events: none !important;
@@ -208,7 +208,7 @@
     }
 
     /* Tối ưu thanh phân trang trên Mobile */
-    .misa-pagination-footer {
+    .cv-pagination-footer {
         flex-direction: column;
         gap: 8px;
         align-items: center;
@@ -216,13 +216,13 @@
         position: static !important;
     }
 
-    .misa-pagination-right {
+    .cv-pagination-right {
         gap: 8px;
         width: 100%;
         justify-content: space-between;
     }
 
-    .misa-page-size-wrapper {
+    .cv-page-size-wrapper {
         display: none !important;
         /* Mobile ẩn bớt dropdown chọn size để tiết kiệm diện tích */
     }

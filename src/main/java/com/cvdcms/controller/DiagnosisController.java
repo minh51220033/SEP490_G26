@@ -1136,17 +1136,6 @@ public class DiagnosisController {
         }
         model.addAttribute("diagnosesJson", diagnosesJson);
 
-        List<Icd10DiseaseDTO> commonIcds = (icd10DiseaseService != null)
-                ? icd10DiseaseService.getCommonDentalDiseases()
-                : List.of();
-        model.addAttribute("commonIcds", commonIcds);
-        String commonIcdsJson = "[]";
-        try {
-            commonIcdsJson = new ObjectMapper().writeValueAsString(commonIcds);
-        } catch (Exception ignored) {
-        }
-        model.addAttribute("commonIcdsJson", commonIcdsJson);
-
         boolean isClinicalLocked = visit.getStatus() != null &&
                 (visit.getStatus() == VisitStatus.WAITING_PAYMENT || visit.getStatus() == VisitStatus.COMPLETED);
         model.addAttribute("isClinicalLocked", isClinicalLocked);
@@ -1271,7 +1260,7 @@ public class DiagnosisController {
                                 : selectedBranch.getBranchName())
                         : (assignedBranch != null ? assignedBranch.getBranchName() : ""));
 
-        model.addAttribute("pageTitle", "Lập Kế hoạch & Lộ trình điều trị - DentalFlow");
+        model.addAttribute("pageTitle", "Lập Kế hoạch & Lộ trình điều trị");
         model.addAttribute("activeMenu", "examination");
 
         return "doctor/treatment-plan-create";
@@ -1352,7 +1341,7 @@ public class DiagnosisController {
         model.addAttribute("careTasks", Collections.emptyList());
         model.addAttribute("isClinicalLocked", false);
         model.addAttribute("clinicalCheck", null);
-        model.addAttribute("pageTitle", "Bàn khám bệnh - DentalFlow");
+        model.addAttribute("pageTitle", "Bàn khám bệnh");
         model.addAttribute("activeMenu", "examination");
         branches = filterAccessibleBranches(branches, isDoctorRestricted, assignedBranch);
         model.addAttribute("branches", branches);

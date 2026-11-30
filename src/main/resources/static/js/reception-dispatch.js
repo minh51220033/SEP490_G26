@@ -113,6 +113,7 @@
         const modalChairSelect = document.getElementById('modalChairSelect');
         const modalReasonInput = document.getElementById('modalReasonInput');
         const modalNoteInput = document.getElementById('modalNoteInput');
+        const modalPriorityInput = document.getElementById('modalPriorityInput');
         const modalPriorityCheckbox = document.getElementById('modalPriorityCheckbox');
         const modalIssueTicketCheckbox = document.getElementById('modalIssueTicketCheckbox');
 
@@ -133,11 +134,12 @@
         if (modalPatientCode) modalPatientCode.textContent = `Mã BN: ${patientCode || '—'}`;
         if (modalVisitCode) modalVisitCode.textContent = visitCode || '';
         if (modalSymptoms) modalSymptoms.textContent = `Triệu chứng ban đầu: ${symptoms || '—'}`;
-        if (modalReasonInput) modalReasonInput.value = '';
+        if (modalReasonInput) modalReasonInput.value = isEmergency ? (symptoms || 'Ca cấp cứu ưu tiên xử lý khẩn cấp') : '';
+        if (modalPriorityInput) modalPriorityInput.value = isEmergency ? 'true' : 'false';
         if (modalNoteInput) modalNoteInput.value = '';
         if (modalRoomSelect) modalRoomSelect.value = currentRoom || '';
         if (modalChairSelect) modalChairSelect.value = currentChair || '';
-        if (modalPriorityCheckbox) modalPriorityCheckbox.checked = false;
+        if (modalPriorityCheckbox) modalPriorityCheckbox.checked = isEmergency;
         if (modalIssueTicketCheckbox) modalIssueTicketCheckbox.checked = true;
 
         const allowManualDoctor = canManualDoctorAssign();
@@ -171,6 +173,12 @@
                     modalDoctorAdvice.classList.remove('d-none');
                     modalDoctorAdvice.className = 'dispatch-modal-advice bg-danger-subtle text-danger-emphasis border-danger-subtle';
                     modalDoctorAdvice.innerHTML = `<i class="bi bi-lightning-charge-fill text-danger me-1"></i> <strong>Ca cấp cứu:</strong> Hệ thống tự động gợi ý Bác sĩ trực khả dụng để ưu tiên cấp cứu ngay.`;
+                }
+                if (modalChairSelect && !modalChairSelect.value) {
+                    const availChair = Array.from(modalChairSelect.options).find(o => o.value && !o.disabled && !o.hidden);
+                    if (availChair) {
+                        modalChairSelect.value = availChair.value;
+                    }
                 }
             } else if (requestedDoctor) {
                 modalDoctorSelect.value = requestedDoctor;
@@ -222,55 +230,6 @@
         }
 
         openModalSafe(assignModalEl);
-    }
-
-    function handleOpenTransfer(btn) {
-        if (!canManualDoctorAssign()) return;
-        const transferModalEl = document.getElementById('dispatchTransferModal');
-        const modalTransferForm = document.getElementById('modalTransferForm');
-        const modalTransferPatientName = document.getElementById('modalTransferPatientName');
-        const modalTransferVisitCode = document.getElementById('modalTransferVisitCode');
-        const modalTransferCurrentDoctor = document.getElementById('modalTransferCurrentDoctor');
-        const modalTransferDoctorSelect = document.getElementById('modalTransferDoctorSelect');
-        const modalTransferReasonInput = document.getElementById('modalTransferReasonInput');
-        if (!transferModalEl || !modalTransferDoctorSelect) return;
-
-        const visitId = btn.dataset.visitId;
-        const visitCode = btn.dataset.visitCode;
-        const patientName = btn.dataset.patientName;
-        const currentDoctor = btn.dataset.currentDoctor;
-        const currentDoctorName = btn.dataset.currentDoctorName;
-
-        if (modalTransferForm) modalTransferForm.action = `/reception/dispatch/${visitId}/assign`;
-        if (modalTransferPatientName) modalTransferPatientName.textContent = patientName || '';
-        if (modalTransferVisitCode) modalTransferVisitCode.textContent = visitCode || '';
-        if (modalTransferCurrentDoctor) {
-            modalTransferCurrentDoctor.innerHTML = `Bác sĩ hiện tại: <strong class="text-dark">${currentDoctorName || 'Chưa rõ'}</strong>`;
-        }
-
-        if (modalTransferDoctorSelect) {
-            modalTransferDoctorSelect.value = '';
-            Array.from(modalTransferDoctorSelect.options).forEach(opt => {
-                if (opt.value && opt.value === currentDoctor) {
-                    opt.disabled = true;
-                    opt.hidden = true;
-                } else if (opt.value) {
-                    const waiting = parseInt(opt.dataset.waiting || '0', 10);
-                    if (waiting >= 8) {
-                        opt.disabled = true;
-                    } else {
-                        opt.disabled = false;
-                        opt.hidden = false;
-                    }
-                }
-            });
-        }
-
-        if (modalTransferReasonInput) {
-            modalTransferReasonInput.value = '';
-        }
-
-        openModalSafe(transferModalEl);
     }
 
     function populateTicketData(btn) {
@@ -607,20 +566,7 @@
             });
         }
 
-        const modalTransferForm = document.getElementById('modalTransferForm');
-        const modalTransferReasonInput = document.getElementById('modalTransferReasonInput');
-        if (modalTransferForm && modalTransferReasonInput) {
-            modalTransferForm.addEventListener('submit', (e) => {
-                const reason = modalTransferReasonInput.value.trim();
-                if (reason.length < 10) {
-                    e.preventDefault();
-                    alert('Vui lòng ghi rõ lý do chuyển bác sĩ (ít nhất 10 ký tự) để phục vụ kiểm toán hệ thống.');
-                    modalTransferReasonInput.focus();
-                }
-            });
-        }
-
-        // MISA AMIS Pagination handler
+        // CV-DCMS Pagination handler
         const pageSizeSelect = document.getElementById('pageSizeSelect');
         const filterForm = document.getElementById('filterForm');
         const pageSizeInput = document.getElementById('pageSizeInput');
@@ -648,12 +594,6 @@
         const btnAssign = e.target.closest('.btn-open-assign');
         if (btnAssign) {
             handleOpenAssign(btnAssign);
-            return;
-        }
-
-        const btnTransfer = e.target.closest('.btn-open-transfer');
-        if (btnTransfer) {
-            handleOpenTransfer(btnTransfer);
             return;
         }
 
@@ -702,10 +642,60 @@
         }
     });
 
+    function updateTurnoverCountdowns() {
+        const timers = document.querySelectorAll('.js-turnover-timer');
+        if (!timers.length) return;
+        const nowMs = Date.now();
+        timers.forEach(el => {
+            const startStr = el.dataset.turnoverStart;
+            const durationMin = Math.max(5, parseInt(el.dataset.turnoverMinutes || '5', 10) || 5);
+            const chairId = el.dataset.chairId;
+            const countdownSpan = el.querySelector('.js-turnover-countdown');
+            const completeBtn = chairId
+                ? document.querySelector(`.js-turnover-complete-btn[data-chair-id="${chairId}"]`)
+                : null;
+            if (!startStr) {
+                if (countdownSpan) countdownSpan.textContent = 'Sẵn sàng';
+                if (completeBtn) completeBtn.disabled = false;
+                return;
+            }
+            const startMs = new Date(startStr).getTime();
+            if (isNaN(startMs)) return;
+            const endMs = startMs + durationMin * 60 * 1000;
+            const remainSec = Math.ceil((endMs - nowMs) / 1000);
+            if (remainSec > 0) {
+                const mm = String(Math.floor(remainSec / 60)).padStart(2, '0');
+                const ss = String(remainSec % 60).padStart(2, '0');
+                if (countdownSpan) countdownSpan.textContent = `Khóa ${mm}:${ss}`;
+                el.className = 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace js-turnover-timer';
+                if (completeBtn) {
+                    completeBtn.disabled = true;
+                    completeBtn.title = `Đang sát khuẩn tối thiểu ${durationMin} phút (còn ${mm}:${ss})`;
+                }
+            } else {
+                if (countdownSpan) countdownSpan.textContent = 'Đủ giờ · Sẵn sàng';
+                el.className = 'badge bg-success-subtle text-success border border-success-subtle font-monospace js-turnover-timer';
+                if (completeBtn) {
+                    completeBtn.disabled = false;
+                    completeBtn.title = 'Xác nhận hoàn tất vệ sinh và mở khóa ghế';
+                }
+            }
+        });
+    }
+
+    setInterval(updateTurnoverCountdowns, 1000);
+
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initialiseDispatch);
+        document.addEventListener('DOMContentLoaded', () => {
+            initialiseDispatch();
+            updateTurnoverCountdowns();
+        });
     } else {
         initialiseDispatch();
+        updateTurnoverCountdowns();
     }
-    document.addEventListener('reception:content-loaded', initialiseDispatch);
+    document.addEventListener('reception:content-loaded', () => {
+        initialiseDispatch();
+        updateTurnoverCountdowns();
+    });
 })();

@@ -1,50 +1,158 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/head :: head('Chi tiết lịch hẹn')}"></head>
-<body class="app-body"><div class="app-shell">
+<body class="app-body">
+<div class="app-shell">
     <aside th:replace="~{fragments/sidebar :: sidebar('portal-appointments')}"></aside>
     <div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
     <div class="app-main">
         <header th:replace="~{fragments/header :: appTopbar('Chi tiết lịch hẹn')}"></header>
-        <main class="app-content">
+        <main class="app-content p-3">
             <link rel="stylesheet" th:href="@{/css/patients.css}">
+            <link rel="stylesheet" th:href="@{/css/reception-ui.css}">
             <link rel="stylesheet" th:href="@{/css/portal-appointments.css}">
-            <div class="patient-page-heading">
-                <div>
-                    <a th:href="@{/portal/appointments}" class="text-decoration-none small text-muted"><i class="bi bi-arrow-left me-1"></i> Quay lại Lịch hẹn của tôi</a>
-                    <h1 class="h3 fw-bold text-dark mt-1">Chi tiết lịch hẹn</h1>
-                    <p id="appointmentCode" class="font-monospace text-primary fw-bold mb-0">Đang tải mã lịch…</p>
+
+            <!-- 1. HEADER PHIẾU HẸN ĐỒNG BỘ 100% CHUẨN LỄ TÂN (ẢNH 5) -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="dv-header-icon">
+                        <i class="bi bi-calendar2-event-fill"></i>
+                    </div>
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <h1 class="dv-page-title mb-0">Chi tiết phiếu lịch hẹn</h1>
+                            <span id="appointmentCode" class="dv-code-pill">Đang tải...</span>
+                            <span id="appointmentStatusBadge" class="rc-status-pill st-confirmed">Đang kiểm tra</span>
+                        </div>
+                        <p class="dv-page-subtitle">Thông tin phiếu hẹn khám và nhật ký xử lý tại bàn tiếp đón lễ tân</p>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <a th:href="@{/portal/appointments}" class="rc-toolbar-btn">
+                        <i class="bi bi-arrow-left"></i>
+                        <span>Danh sách lịch hẹn</span>
+                    </a>
+                    <a th:href="@{/portal/appointments/new}" class="rc-btn-primary">
+                        <i class="bi bi-plus-lg"></i>
+                        <span>Đặt lịch mới</span>
+                    </a>
                 </div>
             </div>
-            <div id="pageError" class="alert alert-danger" hidden role="alert"></div>
-            <div id="successMessage" class="alert alert-success" hidden role="status"></div>
-            <section class="panel appointment-panel" id="appointmentDetail" th:attr="data-appointment-id=${appointmentId}">
-                <div class="patient-facts" id="appointmentFacts"></div>
-                <div id="appointmentActions" class="patient-form-actions mt-3 pt-3 border-top d-flex gap-2" hidden>
-                    <a id="changeLink" class="btn btn-outline-primary" href="#"><i class="bi bi-calendar2-range me-1"></i> Đổi lịch khám</a>
-                    <button id="cancelButton" class="btn btn-outline-danger" type="button"><i class="bi bi-x-circle me-1"></i> Hủy lịch</button>
+
+            <!-- 2. THANH DẪN HƯỚNG CHUYỂN MÀN THỐNG NHẤT (CHUẨN TIẾP ĐÓN BỆNH NHÂN LỄ TÂN) -->
+            <nav class="portal-stepper-card" data-reception-stepper aria-label="Quy trình đặt lịch và theo dõi">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <a th:href="@{/portal/appointments}" class="reception-step-pill">
+                        <span class="badge">1</span>
+                        <span>Quản lý lịch hẹn</span>
+                    </a>
+                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
+                    <a th:href="@{/portal/appointments/new}" class="reception-step-pill">
+                        <span class="badge">2</span>
+                        <span>Đăng ký lịch khám mới</span>
+                    </a>
+                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
+                    <span class="reception-step-pill is-active" aria-current="step">
+                        <span class="badge">3</span>
+                        <span>Chi tiết phiếu lịch hẹn</span>
+                    </span>
                 </div>
-                <form id="cancelForm" class="appointment-availability is-error mt-3" hidden>
-                    <h6 class="fw-bold text-danger mb-2"><i class="bi bi-exclamation-triangle-fill me-1"></i> Xác nhận yêu cầu hủy lịch</h6>
-                    <label for="cancelReason" class="form-label small fw-semibold text-dark">Lý do hủy lịch *</label>
-                    <select id="cancelReason" class="form-select form-select-sm" required>
-                        <option value="">-- Chọn lý do --</option>
-                        <option value="Bệnh nhân bận hoặc đổi kế hoạch">Bận hoặc đổi kế hoạch</option>
-                        <option value="Không còn nhu cầu khám">Không còn nhu cầu khám</option>
-                        <option value="Sức khỏe không phù hợp">Sức khỏe không phù hợp</option>
-                        <option value="Đã đặt trùng lịch">Đã đặt trùng lịch</option>
-                        <option value="Khác">Khác</option>
-                    </select>
-                    <label for="cancelNote" class="form-label small fw-semibold text-dark mt-2">Ghi chú thêm</label>
-                    <input id="cancelNote" class="form-control form-control-sm" maxlength="180" placeholder="Chi tiết lý do (nếu chọn khác)...">
-                    <button class="btn btn-danger btn-sm mt-3 px-3 fw-semibold" type="submit"><i class="bi bi-trash3 me-1"></i> Xác nhận hủy lịch hẹn</button>
-                </form>
-            </section>
-            <section class="panel appointment-panel mt-3">
-                <h2 class="h5 fw-bold text-dark mb-1"><i class="bi bi-clock-history text-primary me-1.5"></i> Lịch sử thay đổi &amp; tiến trình</h2>
-                <p class="text-muted small mb-3">Toàn bộ diễn biến từ lúc đặt lịch, cập nhật hoặc tiếp nhận tại phòng khám.</p>
-                <ul id="appointmentHistory" class="appointment-history p-0"></ul>
-            </section>
+            </nav>
+
+            <div id="pageError" class="alert alert-danger border-0 shadow-sm rounded-4 mb-3 p-3" hidden role="alert"></div>
+            <div id="successMessage" class="alert alert-success border-0 shadow-sm rounded-4 mb-3 p-3 bg-success-subtle text-success-emphasis" hidden role="status"></div>
+
+            <!-- 3. BỐ CỤC 2 CỘT: CHI TIẾT PHIẾU HẸN (TRÁI) & NHẬT KÝ TIẾN TRÌNH (PHẢI) -->
+            <div class="portal-form-layout">
+                <!-- Cột trái: Thông tin phiếu hẹn & Thao tác Đổi/Hủy -->
+                <section class="portal-section-card mb-0" id="appointmentDetail" th:attr="data-appointment-id=${appointmentId}">
+                    <div class="portal-section-head">
+                        <div class="sec-icon"><i class="bi bi-card-checklist"></i></div>
+                        <div>
+                            <h2>Thông tin chi tiết phiếu hẹn</h2>
+                            <p>Vui lòng xuất trình mã lịch hẹn này cho lễ tân khi đến phòng khám</p>
+                        </div>
+                    </div>
+
+                    <div class="portal-info-grid" id="appointmentFacts">
+                        <div class="text-muted small py-3">
+                            <div class="spinner-border spinner-border-sm text-primary me-2"></div>Đang tải thông tin lịch hẹn…
+                        </div>
+                    </div>
+
+                    <!-- Cụm nút hành động chuẩn IBM Carbon: Secondary (Hủy) trái — Tonal Primary (Đổi lịch) phải -->
+                    <div id="appointmentActions" class="d-flex flex-wrap align-items-center justify-content-end gap-2 mt-4 pt-3 border-top" hidden>
+                        <button id="cancelButton" class="rc-toolbar-btn text-danger" type="button">
+                            <i class="bi bi-x-circle"></i>
+                            <span>Yêu cầu hủy lịch</span>
+                        </button>
+                        <a id="changeLink" class="rc-btn-tonal px-3" style="height: 40px;" href="#">
+                            <i class="bi bi-calendar2-range"></i>
+                            <span>Thay đổi ngày / buổi hẹn</span>
+                        </a>
+                    </div>
+
+                    <!-- Khối xác nhận hủy lịch chuẩn Atlassian Inline Form -->
+                    <form id="cancelForm" class="p-3 rounded-4 border mt-3" style="background: #fef2f2; border-color: #fecaca !important;" hidden>
+                        <div class="d-flex align-items-center gap-2 fw-bold text-danger mb-2" style="font-size: 14px;">
+                            <i class="bi bi-exclamation-triangle-fill"></i>
+                            <span>Xác nhận yêu cầu hủy phiếu lịch hẹn</span>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label for="cancelReason" class="form-label small fw-bold text-dark mb-1">Lý do hủy lịch <span class="text-danger">*</span></label>
+                                <select id="cancelReason" class="form-select form-select-sm" style="border-radius: 8px; height: 38px;" required>
+                                    <option value="">-- Chọn lý do hủy --</option>
+                                    <option value="Bệnh nhân bận hoặc đổi kế hoạch">Bận đột xuất hoặc đổi kế hoạch</option>
+                                    <option value="Không còn nhu cầu khám">Không còn nhu cầu khám</option>
+                                    <option value="Sức khỏe không phù hợp">Tình trạng sức khỏe chưa phù hợp</option>
+                                    <option value="Đã đặt trùng lịch">Đặt nhầm hoặc trùng lịch khác</option>
+                                    <option value="Khác">Lý do khác</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="cancelNote" class="form-label small fw-bold text-dark mb-1">Ghi chú cụ thể</label>
+                                <input id="cancelNote" class="form-control form-control-sm" style="border-radius: 8px; height: 38px;" maxlength="180" placeholder="Nhập thêm chi tiết (nếu chọn Khác)...">
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 mt-3">
+                            <button type="button" class="rc-toolbar-btn" style="height: 34px !important; font-size: 12.5px !important;" onclick="document.getElementById('cancelForm').hidden = true;">
+                                Đóng
+                            </button>
+                            <button class="btn btn-danger btn-sm px-3 fw-bold rounded-3" style="height: 34px;" type="submit">
+                                <i class="bi bi-trash3 me-1"></i>Xác nhận hủy lịch hẹn
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Cột phải: Tiến trình xử lý phiếu hẹn -->
+                <aside class="portal-sticky-panel">
+                    <section class="portal-section-card mb-0">
+                        <div class="portal-section-head">
+                            <div class="sec-icon"><i class="bi bi-clock-history"></i></div>
+                            <div>
+                                <h2>Nhật ký &amp; Tiến trình xử lý</h2>
+                                <p>Diễn biến từ lúc đặt lịch đến khi tiếp nhận tại quầy</p>
+                            </div>
+                        </div>
+                        <ul id="appointmentHistory" class="appointment-history p-0"></ul>
+
+                        <div class="portal-booking-tip mt-3">
+                            <div class="fw-bold text-dark d-flex align-items-center gap-1 mb-1">
+                                <i class="bi bi-info-circle-fill text-primary"></i>
+                                <span>Hướng dẫn khi đến phòng khám</span>
+                            </div>
+                            <p class="mb-0 text-secondary">
+                                Khi đến chi nhánh đã đặt, quý khách vui lòng đọc <strong>Mã lịch hẹn</strong> hoặc <strong>Số điện thoại</strong> tại bàn Lễ tân để được check-in vào ghế khám ngay.
+                            </p>
+                        </div>
+                    </section>
+                </aside>
+            </div>
         </main>
     </div>
-</div><script th:src="@{/js/portal-appointments.js}" defer></script></body></html>
+</div>
+<script th:src="@{/js/portal-appointments.js}" defer></script>
+</body>
+</html>

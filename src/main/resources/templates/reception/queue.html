@@ -1,16 +1,17 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head('Hàng chờ khám')}"></head>
+<head th:replace="~{fragments/head :: head('Hàng chờ gọi số')}"></head>
 <body class="app-body">
 <div class="app-shell">
     <aside th:replace="~{fragments/sidebar :: sidebar('queue')}"></aside>
     <div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
     <div class="app-main">
-        <header th:replace="~{fragments/header :: appTopbar('Hàng chờ khám')}"></header>
+        <header th:replace="~{fragments/header :: appTopbar('Hàng chờ gọi số')}"></header>
         <main id="reception-content-area" class="app-content queue-page p-3">
             <link rel="stylesheet" th:href="@{/css/patients.css}">
             <link rel="stylesheet" th:href="@{/css/reception-queue.css}">
             <link rel="stylesheet" th:href="@{/css/reception-workflow-navigation.css}">
+            <link rel="stylesheet" th:href="@{/css/reception-ui.css}">
 
             <!-- TIÊU ĐỀ TRANG ĐỒNG BỘ CHUẨN HỆ THỐNG -->
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
@@ -24,40 +25,72 @@
                             <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 fw-bold"
                                   th:text="|${#lists.size(board.tickets)} số khám|">0 số khám</span>
                         </div>
-                        <p class="dv-page-subtitle">Theo dõi hàng chờ gọi số, tiến độ tiếp nhận ca khám và đồng bộ hiển thị màn hình TV</p>
+                        <p class="dv-page-subtitle">Theo dõi hàng chờ gọi số, thời gian chờ SLA và đồng bộ hiển thị màn hình TV</p>
                     </div>
                 </div>
-                <div class="d-flex align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
                     <div th:replace="~{fragments/header :: branchSelectInline}"></div>
-                    <a th:href="@{/reception/queue(branchId=${board.branchId})}" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2">
+                    <a th:href="@{/reception/queue(branchId=${board.branchId})}" class="rc-toolbar-btn">
                         <i class="bi bi-arrow-clockwise"></i> Làm mới
                     </a>
-                    <a th:href="@{/reception/queue/tv/{id}(id=${board.branchId})}" target="_blank" class="btn btn-primary fw-bold px-4 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2" style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
+                    <a th:href="@{/reception/queue/tv/{id}(id=${board.branchId})}" target="_blank" class="rc-btn-primary">
                         <i class="bi bi-tv"></i> Mở TV phòng chờ
                     </a>
                 </div>
             </div>
 
             <!-- 1. Thanh dẫn hướng quy trình tiếp đón thống nhất -->
-            <nav class="card border-0 shadow-sm rounded-4 mb-3 p-2 bg-white" data-reception-stepper aria-label="Quy trình tiếp đón">
-                <div class="d-flex flex-wrap align-items-center gap-2 px-2 py-1">
-                    <a th:href="@{/reception/appointments}" class="btn btn-sm reception-step-pill rounded-pill text-decoration-none" title="Bước 1: Quản lý lịch hẹn">
-                        <span class="badge rounded-circle">1</span><span>Lịch hẹn</span>
-                    </a>
-                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 11px;"></i>
-                    <a th:href="@{/reception/check-in}" class="btn btn-sm reception-step-pill rounded-pill text-decoration-none" title="Bước 2: Tiếp đón &amp; Check-in">
-                        <span class="badge rounded-circle">2</span><span>Tiếp đón &amp; Check-in</span>
-                    </a>
-                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 11px;"></i>
-                    <a th:href="@{/reception/dispatch(branchId=${board.branchId})}" class="btn btn-sm reception-step-pill rounded-pill text-decoration-none" title="Bước 3: Điều phối ghế &amp; gán bác sĩ">
-                        <span class="badge rounded-circle">3</span><span>Điều phối ghế nha</span>
-                    </a>
-                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 11px;"></i>
-                    <span class="btn btn-sm reception-step-pill is-active rounded-pill" title="Bước 4: Đang ở màn hình Hàng chờ gọi số">
-                        <span class="badge rounded-circle">4</span><span>Hàng chờ gọi số</span>
-                    </span>
+            <nav th:replace="~{fragments/reception-ui :: stepper('queue', ${board.branchId}, ${#lists.size(board.tickets)})}"></nav>
+
+            <!-- 1B. Toolbar tìm kiếm & lọc hàng chờ + Chú thích gọi số tự động (1 lần duy nhất) -->
+            <div class="dv-toolbar-card mb-3">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div class="dv-search-box" style="max-width: 360px;">
+                        <i class="bi bi-search search-lead-icon"></i>
+                        <input id="queueSearchInput" type="search" placeholder="Tìm theo số phiếu, họ tên, mã BN..." autocomplete="off">
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+                        <div class="dv-quick-segment" role="group" aria-label="Lọc mức ưu tiên">
+                            <button type="button" class="dv-seg-btn active" data-queue-priority="ALL">Tất cả</button>
+                            <button type="button" class="dv-seg-btn" data-queue-priority="PRIORITY">
+                                <span class="rounded-circle d-inline-block" style="width:7px;height:7px;background:#ef4444;"></span>
+                                Ưu tiên / Cấp cứu
+                            </button>
+                        </div>
+
+                        <select id="doctorFilter" class="form-select dv-adv-control" style="width: 210px;" aria-label="Lọc theo bác sĩ">
+                            <option value="">Tất cả bác sĩ</option>
+                            <option th:each="doc : ${board.doctors}" th:value="${doc.id}"
+                                    th:text="|${doc.name} (${doc.waiting} chờ)|">BS. Lê Hoàng Nam</option>
+                        </select>
+
+                        <span class="rc-status-pill st-confirmed" title="Hệ thống tự động gọi số theo thứ tự ưu tiên">
+                            Hệ thống tự gọi số
+                        </span>
+                    </div>
                 </div>
-            </nav>
+            </div>
+
+            <!-- 1C. KPI Strip tóm tắt hàng chờ -->
+            <div class="rc-kpi-strip" aria-label="Tổng quan hàng chờ">
+                <div class="rc-kpi-chip">
+                    <span class="rc-status-pill st-pending">Đang chờ</span>
+                    <strong th:text="${laneCounts[T(com.cvdcms.entity.enums.QueueStatus).WAITING] ?: 0}">0</strong>
+                </div>
+                <div class="rc-kpi-chip">
+                    <span class="rc-status-pill st-confirmed">Đang gọi</span>
+                    <strong th:text="${laneCounts[T(com.cvdcms.entity.enums.QueueStatus).CALLED] ?: 0}">0</strong>
+                </div>
+                <div class="rc-kpi-chip">
+                    <span class="rc-status-pill st-active">Đang khám</span>
+                    <strong th:text="${laneCounts[T(com.cvdcms.entity.enums.QueueStatus).IN_SERVICE] ?: 0}">0</strong>
+                </div>
+                <div class="rc-kpi-chip">
+                    <span class="rc-status-pill st-done">Hoàn tất</span>
+                    <strong th:text="${laneCounts[T(com.cvdcms.entity.enums.QueueStatus).DONE] ?: 0}">0</strong>
+                </div>
+            </div>
 
             <!-- 2. Flash Notifications -->
             <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm rounded-4 mb-3 p-3 bg-success-subtle text-success-emphasis" role="status" th:if="${notice}">
@@ -151,6 +184,7 @@
 
 <script id="queueConfig" type="application/json" th:text="${board.branchId}"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+<script th:src="@{/js/reception-ui.js}" defer></script>
 <script th:src="@{/js/reception-queue.js}" defer></script>
 <script th:src="@{/js/reception-workflow-navigation.js}" defer></script>
 </body>

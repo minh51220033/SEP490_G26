@@ -501,7 +501,7 @@ public class ClinicQueueCoordinatorService {
         } else if (earlyWaiting) {
             priorityReason = "EARLY_WAITING: Bệnh nhân đặt lịch đến sớm chờ tới giờ hẹn";
         } else if (bookedVisit) {
-            priorityReason = "LATE_BOOKING: Bệnh nhân đặt lịch hẹn check-in trễ giờ";
+            priorityReason = "LATE_BOOKING: Chờ lấp chỗ trống (Standby / Walk-in - trễ 16-45 phút)";
         }
 
         QueueTicket reusableCancelled = tickets.findByVisitIdAndTypeOrderByDesc(visitId, QueueType.EXAM).stream()
@@ -925,6 +925,15 @@ public class ClinicQueueCoordinatorService {
         DeskTicketSummary inServiceSummary = toDeskSummary(inServiceTicket);
         DeskTicketSummary calledSummary = toDeskSummary(calledTicket);
 
+        boolean eligibleNow = isDoctorEligibleToCallToday(branchId, doctor, today);
+        boolean hasCallableWaiting = eligibleNow && waitingList.stream()
+                .anyMatch(t -> canDoctorServeVisit(branchId, doctorId, t.getVisit(), today));
+        String waitingBlockReason = waitingList.stream()
+                .map(QueueTicket::getPauseReason)
+                .filter(r -> r != null && !r.isBlank())
+                .findFirst()
+                .orElse(null);
+
         String bannerText;
         if (reopenedActiveVisit != null) {
             String baseReopen = "Đang mở lại ca " + reopenedActiveVisit.getVisitCode()
@@ -945,10 +954,13 @@ public class ClinicQueueCoordinatorService {
                         : "Không có bệnh nhân đang chờ";
             }
         } else {
-            boolean eligibleNow = isDoctorEligibleToCallToday(branchId, doctor, today);
-            bannerText = eligibleNow
-                    ? "Chưa có lượt đang gọi (" + waitingList.size() + " lượt chờ)"
-                    : "Chưa tới ca trực hoặc ca đã kết thúc (" + waitingList.size() + " lượt chờ)";
+            if (!eligibleNow) {
+                bannerText = "Chưa tới ca trực hoặc ca đã kết thúc (" + waitingList.size() + " lượt chờ)";
+            } else if (waitingBlockReason != null) {
+                bannerText = waitingBlockReason + " (" + waitingList.size() + " lượt chờ)";
+            } else {
+                bannerText = "Chưa có lượt đang gọi (" + waitingList.size() + " lượt chờ)";
+            }
         }
 
         List<EmergencyAlertDTO> emergencyAlerts = findActiveEmergencyAlerts(branchId, doctorId, today, doctorTickets);
@@ -960,7 +972,7 @@ public class ClinicQueueCoordinatorService {
                 inServiceSummary,
                 calledSummary,
                 waitingList.size(),
-                reopenedActiveVisit == null && (calledSummary != null || inServiceSummary != null),
+                reopenedActiveVisit == null && (calledSummary != null || inServiceSummary != null || hasCallableWaiting),
                 calledSummary != null && inServiceSummary == null && reopenedActiveVisit == null,
                 bannerText,
                 emergencyAlerts);
@@ -1023,14 +1035,25 @@ public class ClinicQueueCoordinatorService {
         }
 
         if (calledSnapshot == null) {
-            long waitingCount = doctorTickets.stream()
+            List<QueueTicket> latestWaiting = tickets.findForDoctorOnDay(branchId, today, QueueType.EXAM, doctorId)
+                    .stream()
                     .filter(t -> t.getStatus() == QueueStatus.WAITING
                             && t.getVisit() != null
                             && WAITING_VISIT_STATUSES.contains(t.getVisit().getStatus()))
-                    .count();
-            String msg = waitingCount == 0
-                    ? "Không có bệnh nhân đang chờ tại bàn khám."
-                    : "Hiện chưa có bệnh nhân ở trạng thái Đang gọi để vào khám.";
+                    .toList();
+            String pauseReason = latestWaiting.stream()
+                    .map(QueueTicket::getPauseReason)
+                    .filter(r -> r != null && !r.isBlank())
+                    .findFirst()
+                    .orElse(null);
+            String msg;
+            if (pauseReason != null) {
+                msg = pauseReason;
+            } else {
+                msg = latestWaiting.isEmpty()
+                        ? "Không có bệnh nhân đang chờ tại bàn khám."
+                        : "Hiện chưa có bệnh nhân ở trạng thái Đang gọi để vào khám.";
+            }
             throw new ResponseStatusException(HttpStatus.CONFLICT, msg);
         }
 
@@ -1168,19 +1191,12 @@ public class ClinicQueueCoordinatorService {
         visits.saveAndFlush(visit);
 
         if (visit.getChairId() != null) {
-            boolean engineEnabled = Boolean.TRUE.equals(branch.getResourceEngineEnabled());
-            int turnMin = resolveTurnoverMinutes(visit);
+            int turnMin = Math.max(5, resolveTurnoverMinutes(visit));
             chairs.findById(visit.getChairId()).ifPresent(chair -> {
                 if (chair.getStatus() == ChairStatus.IN_USE) {
-                    if (engineEnabled || turnMin > 0) {
-                        chair.setStatus(ChairStatus.TURNOVER);
-                        chair.setTurnoverStartedAt(now);
-                        chair.setTurnoverDurationMinutes(turnMin > 0 ? turnMin : 5);
-                    } else {
-                        chair.setStatus(ChairStatus.AVAILABLE);
-                        chair.setTurnoverStartedAt(null);
-                        chair.setTurnoverDurationMinutes(null);
-                    }
+                    chair.setStatus(ChairStatus.TURNOVER);
+                    chair.setTurnoverStartedAt(now);
+                    chair.setTurnoverDurationMinutes(turnMin);
                     chairs.saveAndFlush(chair);
                 }
             });
@@ -1216,14 +1232,120 @@ public class ClinicQueueCoordinatorService {
             if (apptOpt.isPresent()) {
                 Appointment appt = apptOpt.get();
                 if (appt.getTurnoverDurationMinutes() != null) {
-                    return Math.max(0, appt.getTurnoverDurationMinutes());
+                    return Math.max(5, appt.getTurnoverDurationMinutes());
                 }
                 if (appt.getService() != null && appt.getService().getTurnoverDurationMinutes() != null) {
-                    return Math.max(0, appt.getService().getTurnoverDurationMinutes());
+                    return Math.max(5, appt.getService().getTurnoverDurationMinutes());
                 }
             }
         }
-        return 0;
+        return 5;
+    }
+
+    /**
+     * Bộ đếm vệ sinh ghế (Turnover Countdown Timer): tự động mở khóa ghế TURNOVER -> AVAILABLE
+     * sau khi đủ tối thiểu 5 phút (hoặc turnoverDurationMinutes) và tự động gọi ca tiếp theo.
+     */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 30000)
+    @Transactional
+    public int releaseExpiredTurnoverChairs() {
+        LocalDateTime now = LocalDateTime.now(CLINIC_ZONE);
+        List<DentalChair> turnoverChairs = chairs.findByStatus(ChairStatus.TURNOVER);
+        if (turnoverChairs == null || turnoverChairs.isEmpty()) {
+            return 0;
+        }
+        int released = 0;
+        Set<Long> affectedBranches = new LinkedHashSet<>();
+        for (DentalChair chair : turnoverChairs) {
+            if (chair == null || chair.getTurnoverStartedAt() == null) {
+                continue;
+            }
+            int durationMin = chair.getTurnoverDurationMinutes() != null && chair.getTurnoverDurationMinutes() >= 5
+                    ? chair.getTurnoverDurationMinutes() : 5;
+            if (!now.isBefore(chair.getTurnoverStartedAt().plusMinutes(durationMin))) {
+                chair.setStatus(ChairStatus.AVAILABLE);
+                chair.setTurnoverStartedAt(null);
+                chair.setTurnoverDurationMinutes(null);
+                chairs.saveAndFlush(chair);
+                released++;
+                if (chair.getBranch() != null && chair.getBranch().getBranchId() != null) {
+                    affectedBranches.add(chair.getBranch().getBranchId());
+                }
+            }
+        }
+        for (Long branchId : affectedBranches) {
+            autoCallNextForAnyIdleDoctor(branchId, null);
+        }
+        return released;
+    }
+
+    /**
+     * Ưu tiên tự động khi bệnh nhân quay lại từ Cận lâm sàng (X-quang / CT ConeBeam):
+     * Đưa bệnh nhân vào vị trí kế tiếp ngay sau ca đang khám trên ghế của bác sĩ chỉ định.
+     */
+    @Transactional
+    public void promoteReturningParaclinicalPatient(Long visitId, StaffProfile orderingDoctor) {
+        if (visitId == null) return;
+        Visit visit = visits.findById(visitId).orElse(null);
+        if (visit == null || visit.getBranch() == null) return;
+        if (visit.getPrimaryDoctor() == null && orderingDoctor != null) {
+            visit.setPrimaryDoctor(orderingDoctor);
+        }
+        if (visit.getStatus() != VisitStatus.IN_EXAM) {
+            visit.setStatus(VisitStatus.WAITING_RESULT);
+        }
+        visits.saveAndFlush(visit);
+
+        Long branchId = visit.getBranch().getBranchId();
+        LocalDate today = LocalDate.now(CLINIC_ZONE);
+        LocalDateTime now = LocalDateTime.now(CLINIC_ZONE);
+        List<QueueTicket> existingList = tickets.findByVisitIdAndTypeOrderByDesc(visitId, QueueType.EXAM);
+        QueueTicket target = existingList.stream()
+                .filter(t -> t.getStatus() == QueueStatus.WAITING
+                        || t.getStatus() == QueueStatus.PAUSED
+                        || t.getStatus() == QueueStatus.CALLED)
+                .findFirst()
+                .orElse(null);
+
+        String reason = "Quay lại sau Cận lâm sàng (X-quang/CT ConeBeam) – ưu tiên đọc kết quả kế tiếp";
+        if (target != null) {
+            if (target.getStatus() == QueueStatus.PAUSED) {
+                target.setStatus(QueueStatus.WAITING);
+                target.setPausedAt(null);
+                target.setResumedAt(null);
+            }
+            target.setIsPriority(true);
+            int curScore = target.getPriorityScore() != null ? target.getPriorityScore() : 0;
+            target.setPriorityScore(Math.max(90, curScore));
+            target.setPriorityReason(reason);
+            tickets.saveAndFlush(target);
+        } else {
+            boolean alreadyInService = existingList.stream().anyMatch(t -> t.getStatus() == QueueStatus.IN_SERVICE);
+            if (!alreadyInService) {
+                QueueTicket ticket = new QueueTicket();
+                int nextNum = tickets.maxTicketNumber(branchId, today, QueueType.EXAM, true) + 1;
+                ticket.setVisit(visit);
+                ticket.setBranch(visit.getBranch());
+                ticket.setQueueDate(today);
+                ticket.setQueueType(QueueType.EXAM);
+                ticket.setTicketNumber(nextNum);
+                ticket.setDisplayNumber("P-" + String.format("%02d", nextNum));
+                ticket.setStatus(QueueStatus.WAITING);
+                ticket.setIsPriority(true);
+                ticket.setIsEmergency(Boolean.TRUE.equals(visit.getIsEmergency()));
+                ticket.setPriorityScore(90);
+                ticket.setPriorityReason(reason);
+                ticket.setIssuedAt(now);
+                tickets.saveAndFlush(ticket);
+            }
+        }
+
+        Long doctorId = visit.getPrimaryDoctor() != null ? visit.getPrimaryDoctor().getStaffId() : null;
+        publishEvent("PARACLINICAL_RETURN_PROMOTED", branchId, doctorId, visitId, visit.getAppointmentId(),
+                "WAITING_RESULT", "Bệnh nhân quay lại từ Cận lâm sàng – tự động xếp vị trí kế tiếp", now);
+        if (doctorId != null) {
+            autoCallNextForDoctorIfIdle(branchId, doctorId, null);
+        }
     }
 
     /**
@@ -1329,10 +1451,21 @@ public class ClinicQueueCoordinatorService {
         Long visitDocId = doctorId != null
                 ? doctorId
                 : (visit.getPrimaryDoctor() != null ? visit.getPrimaryDoctor().getStaffId() : null);
-        Long svcIdForRoom = resolvePrimaryServiceIdForVisit(visit);
+        QueueTicket activeTicketForCall = visit.getVisitId() != null ? findLatestActiveOrPausedTicket(visit.getVisitId()) : null;
+        boolean isHandover = isHandoverTicket(activeTicketForCall);
+        Long svcIdForRoom = isHandover ? null : resolvePrimaryServiceIdForVisit(visit);
         Set<Long> restrictedRoomIds = capabilityService != null
                 ? capabilityService.resolveRestrictedRoomIds(branchId, visitDocId, svcIdForRoom)
                 : null;
+        if (isHandover && visit.getRoomId() != null && restrictedRoomIds != null && !restrictedRoomIds.contains(visit.getRoomId())) {
+            Room targetHandoverRoom = rooms.findById(visit.getRoomId()).orElse(null);
+            if (targetHandoverRoom != null && targetHandoverRoom.getBranch() != null
+                    && Objects.equals(branchId, targetHandoverRoom.getBranch().getBranchId())
+                    && targetHandoverRoom.getStatus() == RoomStatus.ACTIVE) {
+                restrictedRoomIds = new LinkedHashSet<>(restrictedRoomIds);
+                restrictedRoomIds.add(visit.getRoomId());
+            }
+        }
         boolean blockedByEmptyRoomIntersection = restrictedRoomIds != null && restrictedRoomIds.isEmpty();
 
         if (!blockedByEmptyRoomIntersection) {
@@ -1377,6 +1510,18 @@ public class ClinicQueueCoordinatorService {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+                if (chosen == null && isHandover && visit.getRoomId() != null) {
+                    Long handoverRoomId = visit.getRoomId();
+                    for (DentalChair c : branchChairs) {
+                        DentalChair locked = lockedById.getOrDefault(c.getChairId(), c);
+                        if (locked.getRoom() != null && Objects.equals(handoverRoomId, locked.getRoom().getRoomId())
+                                && !chairsPinnedToOtherDoctors.contains(locked.getChairId())
+                                && isChairFreeForCall(branchId, locked, visit, today, startOfDay, endOfDay)) {
+                            chosen = locked;
+                            break;
                         }
                     }
                 }
@@ -1485,7 +1630,12 @@ public class ClinicQueueCoordinatorService {
         if (visit.getAppointmentId() != null && appointmentRepository != null) {
             appt = appointmentRepository.findById(visit.getAppointmentId()).orElse(null);
             if (appt != null && Boolean.TRUE.equals(appt.getIsDoctorRequested()) && appt.getDoctor() != null) {
-                if (!Objects.equals(candidateDoctorId, appt.getDoctor().getStaffId())) {
+                Long assignedDocId = visit.getPrimaryDoctor() != null ? visit.getPrimaryDoctor().getStaffId() : null;
+                if (assignedDocId == null || Objects.equals(assignedDocId, appt.getDoctor().getStaffId())) {
+                    if (!Objects.equals(candidateDoctorId, appt.getDoctor().getStaffId())) {
+                        return false;
+                    }
+                } else if (!Objects.equals(candidateDoctorId, assignedDocId)) {
                     return false;
                 }
             }
@@ -2278,6 +2428,7 @@ public class ClinicQueueCoordinatorService {
         }
 
         List<DoctorClinicalCapabilityService.EligibleDoctorDTO> doctorDTOs = new ArrayList<>();
+        Map<Long, Boolean> primaryOrPinnedByDocId = new HashMap<>();
         String suggestedReturnName = null;
         for (StaffProfile doc : branchDoctors.values()) {
             if (Objects.equals(doc.getStaffId(), currentDoctorId)) {
@@ -2286,6 +2437,11 @@ public class ClinicQueueCoordinatorService {
             if (!isDoctorEligibleToCallToday(branchId, doc, today)) {
                 continue;
             }
+            DoctorShiftAssignment docShift = resolveActiveDoctorShift(branchId, doc.getStaffId(), today);
+            boolean isPrimaryOrPinned = docShift != null
+                    && (docShift.getAssignmentRole() == com.cvdcms.entity.enums.DoctorShiftAssignmentRole.PRIMARY
+                    || docShift.getChair() != null);
+            primaryOrPinnedByDocId.put(doc.getStaffId(), isPrimaryOrPinned);
             boolean eligibleForService = capabilityService == null
                     || serviceId == null
                     || capabilityService.checkDoctorServicePermission(branchId, doc.getStaffId(), serviceId).allowed();
@@ -2354,6 +2510,7 @@ public class ClinicQueueCoordinatorService {
                 .comparing((DoctorClinicalCapabilityService.EligibleDoctorDTO d) -> !d.suggestedReturn())
                 .thenComparing(d -> !d.eligibleForService())
                 .thenComparing(DoctorClinicalCapabilityService.EligibleDoctorDTO::busy)
+                .thenComparing(d -> !Boolean.TRUE.equals(primaryOrPinnedByDocId.get(d.staffId())))
                 .thenComparingInt(DoctorClinicalCapabilityService.EligibleDoctorDTO::waitingCount)
                 .thenComparing(d -> d.fullName() != null ? d.fullName() : ""));
 
@@ -2545,6 +2702,7 @@ public class ClinicQueueCoordinatorService {
         }
         ticket.setStatus(QueueStatus.WAITING);
         ticket.setCalledAt(null);
+        ticket.setPauseReason(null);
         ticket.setResumedAt(now);
         ticket.setPriorityScore(85);
         String reasonSummary = "HANDOVER: BS " + fromName + " chuyển → BS " + toName

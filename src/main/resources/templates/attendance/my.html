@@ -63,7 +63,7 @@
                     font-weight: 700 !important;
                 }
 
-                /* 2. 4 Thẻ KPI tỉ lệ chuẩn Enterprise MISA */
+                /* 2. 4 Thẻ KPI tỉ lệ chuẩn Enterprise CV-DCMS */
                 .dv-kpi-card {
                     background: #ffffff;
                     border: 1.5px solid #e2e8f0;
@@ -237,12 +237,12 @@
                 .staff-table-card .dv-grid-topbar {
                     padding: 8px 14px !important;
                 }
-                .staff-table-card .dv-amis-table thead th,
+                .staff-table-card .dv-data-table thead th,
                 .staff-table-card .staff-modern-table thead th {
                     padding: 8px 12px !important;
                     font-size: 12px !important;
                 }
-                .staff-table-card .dv-amis-table tbody tr.dv-data-row td:not(.dv-floating-actions-track),
+                .staff-table-card .dv-data-table tbody tr.dv-data-row td:not(.dv-floating-actions-track),
                 .staff-table-card .staff-modern-table tbody tr.dv-data-row td:not(.dv-floating-actions-track) {
                     padding: 8px 12px !important;
                     font-size: 12.5px !important;
@@ -598,7 +598,7 @@
                 <!-- TOOLBAR / BỘ LỌC ĐỒNG BỘ CHUẨN DOCTOR/DAILY-VISITS (GỌN GÀNG) -->
                 <div class="dv-toolbar-card mb-2">
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                        <!-- Ô tìm kiếm chuẩn ProTable -->
+                        <!-- Ô tìm kiếm nhanh -->
                         <div class="dv-search-box">
                             <i class="bi bi-search search-lead-icon"></i>
                             <input type="text" id="myAttKeyword" placeholder="Tìm theo ngày, ca trực, cơ sở..." autocomplete="off">
@@ -743,7 +743,7 @@
                     </div>
 
                     <div class="dv-table-scroll-container">
-                        <table class="dv-amis-table" id="myAttendanceTable">
+                        <table class="dv-data-table" id="myAttendanceTable">
                             <thead>
                             <tr>
                                 <th data-col="stt" style="width: 60px; min-width: 60px;" class="text-center">
@@ -846,21 +846,21 @@
                         </table>
                     </div>
 
-                    <!-- FOOTER PHÂN TRANG CHUẨN ENTERPRISE MISA AMIS -->
-                    <div class="misa-pagination-footer">
+                    <!-- FOOTER PHÂN TRANG CHUẨN ENTERPRISE CV-DCMS -->
+                    <div class="cv-pagination-footer">
                         <!-- Bên trái: Tổng số & Tổng thời gian làm việc -->
-                        <div class="misa-pagination-left d-flex align-items-center gap-2 flex-wrap">
+                        <div class="cv-pagination-left d-flex align-items-center gap-2 flex-wrap">
                             <span>Tổng số: <strong class="text-dark" id="footerRecordCount" th:text="${#lists.size(history)}">0</strong> lượt chấm công</span>
                             <span class="text-muted">•</span>
                             <span class="text-secondary">Tổng thời gian: <strong class="text-primary" th:text="${(summary.workedMinutes / 60 > 0 ? (summary.workedMinutes / 60) + ' giờ ' : '') + (summary.workedMinutes % 60) + ' phút'}">0 phút</strong></span>
                         </div>
 
                         <!-- Bên phải: Số dòng/trang + Range + 4 Nút điều hướng -->
-                        <div class="misa-pagination-right">
+                        <div class="cv-pagination-right">
                             <!-- Dropdown chọn số dòng/trang -->
-                            <div class="misa-page-size-wrapper">
+                            <div class="cv-page-size-wrapper">
                                 <span>Số dòng/trang</span>
-                                <select id="pageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang">
+                                <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang">
                                     <option value="10" selected>10</option>
                                     <option value="25">25</option>
                                     <option value="50">50</option>
@@ -869,22 +869,22 @@
                             </div>
 
                             <!-- Khoảng hiển thị bản ghi (Ví dụ: 1 - 10) -->
-                            <div class="misa-page-range">
+                            <div class="cv-page-range">
                                 <span id="paginationFrom">0</span> - <span id="paginationTo">0</span>
                             </div>
 
                             <!-- Cụm 4 nút phân trang (|< < > >|) -->
                             <div class="d-flex align-items-center gap-1">
-                                <button type="button" class="misa-nav-btn disabled" id="btnFirstPage" title="Trang đầu">
+                                <button type="button" class="cv-nav-btn disabled" id="btnFirstPage" title="Trang đầu">
                                     <i class="bi bi-chevron-bar-left"></i>
                                 </button>
-                                <button type="button" class="misa-nav-btn disabled" id="btnPrevPage" title="Trang trước">
+                                <button type="button" class="cv-nav-btn disabled" id="btnPrevPage" title="Trang trước">
                                     <i class="bi bi-chevron-left"></i>
                                 </button>
-                                <button type="button" class="misa-nav-btn disabled" id="btnNextPage" title="Trang sau">
+                                <button type="button" class="cv-nav-btn disabled" id="btnNextPage" title="Trang sau">
                                     <i class="bi bi-chevron-right"></i>
                                 </button>
-                                <button type="button" class="misa-nav-btn disabled" id="btnLastPage" title="Trang cuối">
+                                <button type="button" class="cv-nav-btn disabled" id="btnLastPage" title="Trang cuối">
                                     <i class="bi bi-chevron-bar-right"></i>
                                 </button>
                             </div>
@@ -1054,7 +1054,7 @@
         var activeStatus = '';
         var activeWifi = '';
 
-        // 2.5. PHÂN TRANG CHUẨN ENTERPRISE MISA AMIS (CLIENT-SIDE)
+        // 2.5. PHÂN TRANG CHUẨN ENTERPRISE CV-DCMS (CLIENT-SIDE)
         var currentPage = 0;
         var pageSize = 10;
         var pageSizeSelect = document.getElementById('pageSizeSelect');
@@ -1187,7 +1187,7 @@
             });
         }
 
-        // Sự kiện chuyển trang MISA AMIS
+        // Sự kiện chuyển trang CV-DCMS
         if (pageSizeSelect) {
             pageSizeSelect.addEventListener('change', function () {
                 pageSize = parseInt(this.value, 10) || 10;

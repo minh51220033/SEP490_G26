@@ -48,6 +48,8 @@ public interface DentalChairRepository extends JpaRepository<DentalChair, Long> 
 
     List<DentalChair> findByBranchBranchIdAndStatusOrderByChairCodeAsc(Long branchId, ChairStatus status);
 
+    List<DentalChair> findByStatus(ChairStatus status);
+
     boolean existsByBranchBranchIdAndChairCode(Long branchId, String chairCode);
 
     boolean existsByBranchBranchIdAndChairCodeAndChairIdNot(Long branchId, String chairCode, Long chairId);

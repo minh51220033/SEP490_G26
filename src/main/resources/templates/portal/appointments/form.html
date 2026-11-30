@@ -7,145 +7,231 @@
     <div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
     <div class="app-main">
         <header th:replace="~{fragments/header :: appTopbar(${appointmentId == null ? 'Đặt lịch khám' : 'Đổi lịch hẹn'})}"></header>
-        <main class="app-content">
+        <main class="app-content p-3">
             <link rel="stylesheet" th:href="@{/css/patients.css}">
+            <link rel="stylesheet" th:href="@{/css/reception-ui.css}">
             <link rel="stylesheet" th:href="@{/css/portal-appointments.css}">
 
-            <div class="patient-page-heading portal-heading mb-4">
-                <div>
-                    <a class="text-decoration-none fw-semibold text-primary mb-2 d-inline-flex align-items-center" th:href="@{/portal/appointments}">
-                        <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách lịch hẹn
+            <!-- 1. TIÊU ĐỀ TRANG ĐỒNG BỘ 100% CHUẨN LỄ TÂN (KHÔNG ĐẶT NÚT BACK TRÊN H1 LÀM LỆCH HEADER) -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="dv-header-icon">
+                        <i class="bi" th:classappend="${appointmentId == null ? 'bi-calendar-plus-fill' : 'bi-calendar2-range-fill'}"></i>
+                    </div>
+                    <div>
+                        <h1 class="dv-page-title mb-0" th:text="${appointmentId == null ? 'Đăng ký lịch khám nha khoa' : 'Thay đổi ngày / buổi hẹn khám'}">Đăng ký lịch khám nha khoa</h1>
+                        <p class="dv-page-subtitle">Đặt lịch trực tuyến cho bản thân hoặc thành viên gia đình — phiếu hẹn sẽ được chuyển thẳng tới bàn tiếp đón lễ tân</p>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <a th:href="@{/portal/appointments}" class="rc-toolbar-btn">
+                        <i class="bi bi-arrow-left"></i>
+                        <span>Danh sách lịch hẹn</span>
                     </a>
-                    <h1 class="mb-1" th:text="${appointmentId == null ? 'Đăng ký lịch khám nha khoa' : 'Thay đổi ngày / buổi hẹn'}">Đăng ký lịch khám nha khoa</h1>
-                    <p class="mb-0 text-muted">Đặt lịch trực tuyến nhanh chóng cho bản thân hoặc người phụ thuộc. Lịch khám sẽ được chuyển về lễ tân tiếp đón.</p>
+                    <a th:href="@{/portal/records}" class="rc-btn-tonal" style="height: 40px;">
+                        <i class="bi bi-people-fill"></i>
+                        <span>Hồ sơ gia đình</span>
+                    </a>
                 </div>
             </div>
 
-            <div id="pageError" class="alert alert-danger py-3 px-4 rounded-3 mb-4 shadow-sm" hidden role="alert"></div>
-
-            <form id="appointmentForm" class="panel patient-form appointment-panel" th:attr="data-appointment-id=${appointmentId},data-selected-profile-id=${selectedProfileId},data-default-branch-id=${defaultBranchId}">
-
-                <!-- BƯỚC 1: CƠ SỞ, DỊCH VỤ & NGƯỜI ĐI KHÁM -->
-                <div class="booking-step-header">
-                    <div class="booking-step-badge">1</div>
-                    <div>
-                        <h2>Cơ sở khám &amp; Dịch vụ quan tâm</h2>
-                        <small>Chọn chi nhánh phòng khám và dịch vụ dự kiến để tính thời lượng phù hợp.</small>
-                    </div>
-                </div>
-
-                <div class="patient-form-grid mb-3">
-                    <div>
-                        <label for="branchId" class="form-label fw-bold mb-1">Cơ sở / Chi nhánh khám *</label>
-                        <select id="branchId" class="form-select py-2" required></select>
-                        <small class="text-muted mt-1 d-block"><i class="bi bi-geo-alt me-1"></i>Chọn chi nhánh phòng khám gần bạn nhất.</small>
-                    </div>
-
-                    <div id="serviceField">
-                        <label for="serviceId" class="form-label fw-bold mb-1">Dịch vụ dự kiến quan tâm</label>
-                        <select id="serviceId" class="form-select py-2"></select>
-                        <small id="slotDurationNote" class="text-primary fw-semibold mt-1 d-block"></small>
-                        <small class="text-muted mt-1 d-block"><i class="bi bi-tag me-1"></i>Mỗi lượt đặt lịch chỉ chọn 1 dịch vụ; nếu cần đặt thêm dịch vụ khác, vui lòng tạo lượt đặt lịch mới.</small>
-                    </div>
-                </div>
-
-                <div id="step1Container" class="mt-4">
-                    <div class="booking-step-header">
-                        <div class="booking-step-badge">2</div>
-                        <div>
-                            <h2>Người đi khám trong gia đình *</h2>
-                            <small>Thông tin họ tên &amp; số điện thoại lấy trực tiếp từ hồ sơ bệnh nhân bạn chọn.</small>
-                        </div>
-                    </div>
-
-                    <!-- Lưới thẻ chọn hồ sơ trực quan (Rendered by JS) -->
-                    <div id="profileCardsGrid" class="profile-selection-grid">
-                        <div class="text-muted small py-3"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Đang tải danh sách thành viên gia đình…</div>
-                    </div>
-                    <!-- Hidden select lưu ID hồ sơ được chọn (populated by JS) -->
-                    <select id="profileId" class="visually-hidden" tabindex="-1" aria-hidden="true" required></select>
-                </div>
-
-                <!-- BƯỚC 3: NGÀY, BUỔI, BÁC SĨ & GIỜ HẸN DỰ KIẾN -->
-                <div class="booking-step-header mt-4">
-                    <div class="booking-step-badge">3</div>
-                    <div>
-                        <h2>Thời gian &amp; Bác sĩ phụ trách</h2>
-                        <small>Chọn ngày mong muốn, buổi khám, bác sĩ (tùy chọn) và giờ dự kiến đến phòng khám.</small>
-                    </div>
-                </div>
-
-                <div class="patient-form-grid mb-3">
-                    <div>
-                        <label for="appointmentDate" class="form-label fw-bold mb-1">Ngày khám mong muốn *</label>
-                        <input type="date" id="appointmentDate" class="form-control py-2" required>
-                        <small class="text-muted mt-1 d-block"><i class="bi bi-calendar-event me-1"></i>Có thể đặt lịch trước tối đa 90 ngày.</small>
-                    </div>
-
-                    <div>
-                        <label for="preferredSession" class="form-label fw-bold mb-1">Buổi khám *</label>
-                        <select id="preferredSession" class="form-select py-2" required>
-                            <option value="">Chọn buổi khám</option>
-                            <option value="MORNING">Ca sáng</option>
-                            <option value="AFTERNOON">Ca chiều</option>
-                            <option value="EVENING">Ca tối</option>
-                        </select>
-                        <small class="text-muted mt-1 d-block"><i class="bi bi-clock me-1"></i>Mỗi hồ sơ được đặt tối đa 1 lịch hẹn chưa hoàn thành trong cùng ngày trên toàn bộ chi nhánh.</small>
-                    </div>
-
-                    <div>
-                        <label for="doctorId" class="form-label fw-bold mb-1">Bác sĩ chỉ định (Không bắt buộc)</label>
-                        <select id="doctorId" class="form-select py-2" disabled>
-                            <option value="">Không yêu cầu bác sĩ cụ thể · Hệ thống phân bổ phù hợp</option>
-                        </select>
-                        <small class="text-muted mt-1 d-block"><i class="bi bi-person-badge me-1"></i>Chọn bác sĩ cụ thể hoặc bỏ trống để hệ thống tự cân bằng tải.</small>
-                    </div>
-
-                    <div>
-                        <label for="slotTime" class="form-label fw-bold mb-1">Giờ hẹn dự kiến *</label>
-                        <select id="slotTime" class="form-select py-2" disabled>
-                            <option value="">Chọn ngày và buổi trước</option>
-                        </select>
-                        <small class="text-muted mt-1 d-block"><i class="bi bi-info-circle me-1"></i>Đúng giờ trong khoảng ±15 phút quanh giờ hẹn dự kiến.</small>
-                    </div>
-                </div>
-
-                <!-- THÔNG BÁO TÌNH TRẠNG CHỖ TRỐNG VÀ KHẢ DỤNG -->
-                <div id="availabilityMessage" class="appointment-availability d-flex align-items-center gap-2" role="status">
-                    <i class="bi bi-info-circle-fill fs-5 me-1 text-primary"></i>
-                    <span>Vui lòng chọn cơ sở, ngày và buổi khám để kiểm tra khả năng tiếp nhận.</span>
-                </div>
-
-                <!-- CẢNH BÁO OVERLAP MỀM & GỢI Ý KHUNG GIỜ THAY THẾ -->
-                <div id="overlapWarningPanel" class="mt-3" hidden></div>
-
-                <!-- BƯỚC 4: MÔ TẢ TRIỆU CHỨNG BAN ĐẦU -->
-                <section id="symptomsSection">
-                    <div class="booking-step-header mt-4">
-                        <div class="booking-step-badge">4</div>
-                        <div>
-                            <h2>Lý do đến khám &amp; Triệu chứng ban đầu</h2>
-                            <small>Mô tả ngắn gọn giúp phòng khám chuẩn bị tốt nhất trước khi bạn đến.</small>
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="symptoms" class="form-label fw-bold mb-1">Lý do đến khám / Triệu chứng nhận thấy</label>
-                        <textarea id="symptoms" class="form-control" rows="3" maxlength="500"
-                                  placeholder="Ví dụ: Đau nhức răng hàm dưới khi nhai, muốn kiểm tra niềng răng, sâu răng sữa ở trẻ nhỏ…"></textarea>
-                        <small class="text-muted mt-1 d-block"><i class="bi bi-chat-left-dots me-1"></i>Thông tin này được chuyển cho bác sĩ và lễ tân xem trước.</small>
-                    </div>
-                </section>
-
-                <!-- NÚT THAO TÁC SUBMIT -->
-                <div class="patient-form-actions d-flex align-items-center justify-content-end gap-3 mt-4 pt-3">
-                    <a class="btn btn-outline-secondary px-4 py-2 fw-semibold" th:href="@{/portal/appointments}">
-                        <i class="bi bi-x-circle me-1"></i> Quay lại
+            <!-- 2. THANH DẪN HƯỚNG CHUYỂN MÀN THỐNG NHẤT (CHUẨN TIẾP ĐÓN BỆNH NHÂN LỄ TÂN) -->
+            <nav class="portal-stepper-card" data-reception-stepper aria-label="Quy trình đặt lịch và theo dõi">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <a th:href="@{/portal/appointments}" class="reception-step-pill">
+                        <span class="badge">1</span>
+                        <span>Quản lý lịch hẹn</span>
                     </a>
-                    <button id="submitAppointment" type="submit" class="btn btn-primary px-4 py-2 fw-semibold shadow-sm"
-                            style="background-color: #1e40af; border-color: #1e40af;" disabled>
-                        <i class="bi bi-check2-circle me-2"></i> Xác nhận đặt lịch khám
-                    </button>
+                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
+                    <span class="reception-step-pill is-active" aria-current="step">
+                        <span class="badge">2</span>
+                        <span th:text="${appointmentId == null ? 'Đăng ký lịch khám mới' : 'Đổi ngày / buổi hẹn'}">Đăng ký lịch khám mới</span>
+                    </span>
+                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
+                    <a th:href="@{/portal/records}" class="reception-step-pill">
+                        <span class="badge">3</span>
+                        <span>Hồ sơ sức khỏe gia đình</span>
+                    </a>
+                </div>
+            </nav>
+
+            <!-- Banner báo lỗi (Ẩn hoàn toàn khi không có lỗi) -->
+            <div id="pageError" class="alert alert-danger border-0 shadow-sm rounded-4 mb-3 p-3" hidden role="alert"></div>
+
+            <!-- 3. BỐ CỤC 2 CỘT CHUẨN ENTERPRISE: CỘT TRÁI ĐIỀN FORM - CỘT PHẢI STICKY SUMMARY -->
+            <form id="appointmentForm"
+                  th:attr="data-appointment-id=${appointmentId},data-selected-profile-id=${selectedProfileId},data-default-branch-id=${defaultBranchId}"
+                  novalidate>
+                <div class="portal-form-layout">
+                    <!-- CỘT TRÁI (8 PHẦN): CÁC KHỐI CHỌN THÔNG TIN ĐẶT LỊCH -->
+                    <div>
+                        <!-- KHỐI 1: CHỌN THÀNH VIÊN ĐI KHÁM -->
+                        <div class="portal-section-card" id="step1Container">
+                            <div class="portal-section-head">
+                                <div class="sec-icon"><i class="bi bi-person-check-fill"></i></div>
+                                <div>
+                                    <h2>Người đi khám trong gia đình <span class="text-danger">*</span></h2>
+                                    <p>Chọn hồ sơ thành viên cần đặt lịch — thông tin cá nhân &amp; SĐT được tự động đồng bộ</p>
+                                </div>
+                            </div>
+
+                            <div id="profileCardsGrid" class="profile-selection-grid">
+                                <div class="text-muted small py-3">
+                                    <div class="spinner-border spinner-border-sm text-primary me-2"></div>Đang tải danh sách thành viên gia đình…
+                                </div>
+                            </div>
+                            <select id="profileId" class="visually-hidden" tabindex="-1" aria-hidden="true" required></select>
+                        </div>
+
+                        <!-- KHỐI 2: CƠ SỞ KHÁM & DỊCH VỤ QUAN TÂM -->
+                        <div class="portal-section-card">
+                            <div class="portal-section-head">
+                                <div class="sec-icon"><i class="bi bi-hospital-fill"></i></div>
+                                <div>
+                                    <h2>Cơ sở nha khoa &amp; Dịch vụ dự kiến</h2>
+                                    <p>Chọn chi nhánh phòng khám thuận tiện và dịch vụ để hệ thống ước tính thời lượng ghế nha</p>
+                                </div>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="branchId" class="form-label fw-bold small text-dark mb-1">Cơ sở / Chi nhánh khám <span class="text-danger">*</span></label>
+                                    <select id="branchId" class="form-select dv-adv-control" required></select>
+                                </div>
+
+                                <div class="col-md-6" id="serviceField">
+                                    <label for="serviceId" class="form-label fw-bold small text-dark mb-1">Dịch vụ dự kiến quan tâm</label>
+                                    <select id="serviceId" class="form-select dv-adv-control"></select>
+                                    <small id="slotDurationNote" class="text-primary fw-semibold mt-1 d-block"></small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- KHỐI 3: NGÀY KHÁM, CA KHÁM, BÁC SĨ & KHUNG GIỜ -->
+                        <div class="portal-section-card">
+                            <div class="portal-section-head">
+                                <div class="sec-icon"><i class="bi bi-clock-fill"></i></div>
+                                <div>
+                                    <h2>Thời gian hẹn &amp; Bác sĩ phụ trách</h2>
+                                    <p>Chọn ngày khám (tối đa trước 90 ngày), ca khám, bác sĩ mong muốn và giờ dự kiến đến</p>
+                                </div>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="appointmentDate" class="form-label fw-bold small text-dark mb-1">Ngày khám mong muốn <span class="text-danger">*</span></label>
+                                    <input type="date" id="appointmentDate" class="form-control dv-adv-control" required>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label for="preferredSession" class="form-label fw-bold small text-dark mb-1">Buổi / Ca khám <span class="text-danger">*</span></label>
+                                    <select id="preferredSession" class="form-select dv-adv-control" required>
+                                        <option value="">Chọn buổi khám</option>
+                                        <option value="MORNING">Ca sáng</option>
+                                        <option value="AFTERNOON">Ca chiều</option>
+                                        <option value="EVENING">Ca tối</option>
+                                    </select>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label for="doctorId" class="form-label fw-bold small text-dark mb-1">Bác sĩ chỉ định (Tùy chọn)</label>
+                                    <select id="doctorId" class="form-select dv-adv-control" disabled>
+                                        <option value="">Không yêu cầu cụ thể · Lễ tân phân bổ</option>
+                                    </select>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label for="slotTime" class="form-label fw-bold small text-dark mb-1">Giờ hẹn dự kiến <span class="text-danger">*</span></label>
+                                    <select id="slotTime" class="form-select dv-adv-control" disabled>
+                                        <option value="">Chọn ngày và buổi trước</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Thông báo khả dụng & gợi ý khung giờ thay thế -->
+                            <div id="availabilityMessage" class="appointment-availability d-flex align-items-center gap-2" role="status">
+                                <i class="bi bi-info-circle-fill fs-5 text-primary"></i>
+                                <span>Vui lòng chọn cơ sở, ngày và buổi khám để kiểm tra khung giờ trống.</span>
+                            </div>
+
+                            <div id="overlapWarningPanel" class="mt-3" hidden></div>
+                        </div>
+
+                        <!-- KHỐI 4: MÔ TẢ TRIỆU CHỨNG & LÝ DO KHÁM -->
+                        <div class="portal-section-card mb-0" id="symptomsSection">
+                            <div class="portal-section-head">
+                                <div class="sec-icon"><i class="bi bi-chat-left-text-fill"></i></div>
+                                <div>
+                                    <h2>Triệu chứng ban đầu &amp; Ghi chú cho bác sĩ</h2>
+                                    <p>Mô tả ngắn gọn tình trạng răng miệng để bác sĩ và điều dưỡng chuẩn bị dụng cụ phù hợp</p>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="symptoms" class="form-label fw-bold small text-dark mb-1">Mô tả triệu chứng / Nhu cầu thăm khám</label>
+                                <textarea id="symptoms" class="form-control" rows="3" maxlength="500" style="border-radius: 10px; border: 1.5px solid #cbd5e1;"
+                                          placeholder="Ví dụ: Đau buốt răng hàm dưới bên phải khi uống nước lạnh, muốn lấy cao răng hoặc tư vấn chỉnh nha..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CỘT PHẢI (4 PHẦN): STICKY BOOKING SUMMARY CARD -->
+                    <aside class="portal-sticky-panel">
+                        <div class="portal-section-card">
+                            <div class="d-flex align-items-center justify-content-between pb-2 mb-2 border-bottom">
+                                <span class="fw-bold text-dark" style="font-size: 14px;">
+                                    <i class="bi bi-journal-check text-primary me-1"></i>Tóm tắt phiếu đặt lịch
+                                </span>
+                                <span class="rc-status-pill st-confirmed" style="font-size: 11px; padding: 2px 8px;">Trực tuyến</span>
+                            </div>
+
+                            <div class="booking-summary-list">
+                                <div class="booking-summary-item">
+                                    <span class="sum-label"><i class="bi bi-person text-primary"></i>Người khám</span>
+                                    <span class="sum-val" id="sumPatientName">Đang chọn...</span>
+                                </div>
+                                <div class="booking-summary-item">
+                                    <span class="sum-label"><i class="bi bi-hospital text-primary"></i>Cơ sở khám</span>
+                                    <span class="sum-val" id="sumBranchName">Chưa chọn</span>
+                                </div>
+                                <div class="booking-summary-item">
+                                    <span class="sum-label"><i class="bi bi-stars text-primary"></i>Dịch vụ</span>
+                                    <span class="sum-val" id="sumServiceName">Khám tổng quát</span>
+                                </div>
+                                <div class="booking-summary-item">
+                                    <span class="sum-label"><i class="bi bi-calendar3 text-primary"></i>Ngày &amp; Ca</span>
+                                    <span class="sum-val" id="sumDateSession">Chưa chọn</span>
+                                </div>
+                                <div class="booking-summary-item">
+                                    <span class="sum-label"><i class="bi bi-clock text-primary"></i>Giờ hẹn &amp; BS</span>
+                                    <span class="sum-val" id="sumSlotDoctor">Chưa chốt giờ</span>
+                                </div>
+                            </div>
+
+                            <div class="portal-booking-tip mb-3">
+                                <div class="fw-bold text-dark d-flex align-items-center gap-1 mb-1">
+                                    <i class="bi bi-shield-check text-primary"></i>
+                                    <span>Quy định tiếp đón ưu tiên</span>
+                                </div>
+                                <ul class="mb-0 text-secondary">
+                                    <li>Mỗi hồ sơ đặt tối đa <strong>01 lịch hẹn/ngày</strong> (đặt trước tối đa 90 ngày).</li>
+                                    <li>Đến quầy lễ tân trong khoảng <strong>±15 phút</strong> quanh giờ hẹn để được ưu tiên vào ghế khám đúng giờ.</li>
+                                </ul>
+                            </div>
+
+                            <!-- Duy nhất 1 Primary CTA ở cột Summary + Nút Hủy Secondary -->
+                            <div class="d-grid gap-2">
+                                <button id="submitAppointment" type="submit" class="rc-btn-primary w-100 justify-content-center" disabled>
+                                    <i class="bi bi-check2-circle"></i>
+                                    <span>Xác nhận gửi yêu cầu đặt lịch</span>
+                                </button>
+                                <a class="rc-toolbar-btn w-100 justify-content-center" th:href="@{/portal/appointments}">
+                                    <i class="bi bi-arrow-left"></i>
+                                    <span>Hủy &amp; Quay lại danh sách</span>
+                                </a>
+                            </div>
+                        </div>
+                    </aside>
                 </div>
             </form>
         </main>

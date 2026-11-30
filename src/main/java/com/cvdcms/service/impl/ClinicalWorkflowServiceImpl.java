@@ -860,6 +860,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                                         .planStageId(stage.getStageId())
                                         .planStageOrder(stage.getStageOrder())
                                         .planStageName(stage.getStageName())
+                                        .planStageDescription(stage.getDescription())
                                         .planCode(plan.getPlanCode())
                                         .planName(plan.getPlanName())
                                         .stepName(displayStep)
@@ -3328,6 +3329,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 .planStageId(planStage != null ? planStage.getStageId() : null)
                 .planStageOrder(planStage != null ? planStage.getStageOrder() : null)
                 .planStageName(planStage != null ? planStage.getStageName() : null)
+                .planStageDescription(planStage != null ? planStage.getDescription() : null)
                 .planCode(parentPlan != null ? parentPlan.getPlanCode() : null)
                 .planName(parentPlan != null ? parentPlan.getPlanName() : null)
                 .toothNumbers(toothNumbers)
@@ -3363,7 +3365,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
     }
 
     // =========================================================================
-    // Tầng 1 · Combo dịch vụ mẫu (Tham khảo VTTech Dental)
+    // Tầng 1 · Combo dịch vụ mẫu
     // =========================================================================
 
     /**

@@ -58,6 +58,7 @@ public class LaboRestController {
         }
     }
 
+    /** Lấy danh sách phiếu đặt làm răng Labo và thống kê theo lượt khám. */
     @GetMapping("/visit/{visitId}")
     public ResponseEntity<Map<String, Object>> getOrdersByVisit(@PathVariable Long visitId) {
         if (doctorVisitAccess != null && isHttpRequestActive()) {
@@ -73,6 +74,7 @@ public class LaboRestController {
         return ResponseEntity.ok(res);
     }
 
+    /** Lấy danh sách phiếu đặt làm răng Labo và thống kê theo hồ sơ bệnh nhân. */
     @GetMapping("/patient/{profileId}")
     public ResponseEntity<Map<String, Object>> getOrdersByPatient(@PathVariable Long profileId) {
         if (doctorVisitAccess != null && isHttpRequestActive()) {
@@ -88,6 +90,7 @@ public class LaboRestController {
         return ResponseEntity.ok(res);
     }
 
+    /** Tìm kiếm và lọc danh sách tất cả phiếu Labo theo từ khóa, trạng thái và nhà cung cấp. */
     @GetMapping
     public ResponseEntity<Map<String, Object>> getAllOrders(
             @RequestParam(value = "keyword", required = false) String keyword,
@@ -123,6 +126,7 @@ public class LaboRestController {
         return ResponseEntity.ok(res);
     }
 
+    /** Xem chi tiết một phiếu đặt làm răng Labo theo mã phiếu. */
     @GetMapping("/{laboId}")
     public ResponseEntity<Map<String, Object>> getOrderById(@PathVariable Long laboId) {
         if (doctorVisitAccess != null && isHttpRequestActive()) {
@@ -141,6 +145,7 @@ public class LaboRestController {
         return ResponseEntity.ok(res);
     }
 
+    /** Tạo mới phiếu đặt làm răng Labo bằng dữ liệu JSON. */
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> createOrderJson(@RequestBody LaboOrderRequestDTO request) {
         authorizeLaboCreate(request);
@@ -159,6 +164,7 @@ public class LaboRestController {
         }
     }
 
+    /** Tạo mới phiếu đặt làm răng Labo kèm tệp ảnh mẫu đính kèm (multipart). */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> createOrderMultipart(
             @ModelAttribute LaboOrderRequestDTO request,
@@ -180,6 +186,7 @@ public class LaboRestController {
         }
     }
 
+    /** Cập nhật thông tin phiếu đặt làm răng Labo. */
     @PutMapping(value = "/{laboId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> updateOrderJson(
             @PathVariable Long laboId,
@@ -203,6 +210,7 @@ public class LaboRestController {
         }
     }
 
+    /** Chuyển trạng thái xử lý của phiếu Labo (đã gửi xưởng, đã nhận, bảo hành...). */
     @PatchMapping("/{laboId}/status")
     public ResponseEntity<Map<String, Object>> updateStatus(
             @PathVariable Long laboId,
@@ -229,6 +237,7 @@ public class LaboRestController {
         }
     }
 
+    /** Tải lên hoặc gắn đường dẫn ảnh cho phiếu Labo. */
     @PostMapping("/{laboId}/upload-image")
     public ResponseEntity<Map<String, Object>> uploadImage(
             @PathVariable Long laboId,
@@ -253,6 +262,7 @@ public class LaboRestController {
         }
     }
 
+    /** Xóa một phiếu đặt làm răng Labo. */
     @DeleteMapping("/{laboId}")
     public ResponseEntity<Map<String, Object>> deleteOrder(@PathVariable Long laboId) {
         if (doctorVisitAccess != null && isHttpRequestActive()) {
@@ -272,6 +282,7 @@ public class LaboRestController {
         }
     }
 
+    /** Lấy danh sách nhà cung cấp / xưởng Labo phục vụ chọn khi tạo phiếu. */
     @GetMapping("/suppliers")
     public ResponseEntity<Map<String, Object>> getSuppliers() {
         if (doctorVisitAccess != null && isHttpRequestActive()) {

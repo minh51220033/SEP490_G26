@@ -26,6 +26,7 @@ public class Icd10RestController {
     private final DiagnosisService diagnosisService;
     private final com.cvdcms.security.DoctorVisitAccess doctorVisitAccess;
 
+    /** Tìm kiếm danh mục bệnh lý nha khoa theo chuẩn ICD-10 theo từ khóa. */
     @GetMapping("/icd10/search")
     public ResponseEntity<List<Icd10DiseaseDTO>> searchIcd10(
             @RequestParam(value = "q", required = false, defaultValue = "") String query,
@@ -35,17 +36,20 @@ public class Icd10RestController {
         return ResponseEntity.ok(results);
     }
 
+    /** Lấy danh sách các bệnh lý nha khoa ICD-10 thường gặp. */
     @GetMapping("/icd10/common")
     public ResponseEntity<List<Icd10DiseaseDTO>> getCommonDiseases() {
         return ResponseEntity.ok(icd10DiseaseService.getCommonDentalDiseases());
     }
 
+    /** Lấy danh sách chẩn đoán đã ghi nhận của một lượt khám. */
     @GetMapping("/diagnoses/visit/{visitId}")
     public ResponseEntity<List<DiagnosisResponseDTO>> getDiagnosesByVisit(@PathVariable Long visitId, jakarta.servlet.http.HttpSession session) {
         doctorVisitAccess.require(session, visitId);
         return ResponseEntity.ok(diagnosisService.getDiagnosesByVisitId(visitId));
     }
 
+    /** Thêm mới một chẩn đoán bệnh lý cho lượt khám đang hoạt động. */
     @PostMapping("/diagnoses")
     public ResponseEntity<?> addDiagnosis(@Valid @RequestBody DiagnosisRequestDTO request, jakarta.servlet.http.HttpSession session) {
         doctorVisitAccess.requireActiveClinicalExam(session, request.getVisitId());
@@ -64,6 +68,7 @@ public class Icd10RestController {
         }
     }
 
+    /** Xóa một chẩn đoán khỏi lượt khám. */
     @DeleteMapping("/diagnoses/{diagnosisId}")
     public ResponseEntity<?> deleteDiagnosis(@PathVariable Long diagnosisId, jakarta.servlet.http.HttpSession session) {
         doctorVisitAccess.requireDiagnosis(session, diagnosisId);

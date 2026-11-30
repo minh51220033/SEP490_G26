@@ -3,7 +3,7 @@
 
 <head th:replace="~{fragments/head :: head('Phân ca làm việc')}"></head>
 
-<body class="app-body">
+<body class="app-body staff-page-body">
 
 <div class="app-shell">
 
@@ -15,6 +15,7 @@
         <header th:replace="~{fragments/header :: appTopbar('Phân ca làm việc')}"></header>
 
         <main class="app-content">
+            <th:block th:replace="~{fragments/table_style :: tableStyle}"></th:block>
             <link rel="stylesheet" th:href="@{/css/staff.css}">
             <link rel="stylesheet" th:href="@{/css/schedule.css}">
 
@@ -27,24 +28,24 @@
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
             </div>
 
-            <!-- TIÊU ĐỀ TRANG -->
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="dv-header-icon" style="background: linear-gradient(135deg, #0284c7, #1d4ed8); color: white;">
+            <!-- TIÊU ĐỀ TRANG ĐỒNG BỘ CHUẨN PHÂN HỆ NHÂN SỰ -->
+            <div class="hr-page-header">
+                <div class="hr-page-header-left">
+                    <div class="dv-header-icon">
                         <i class="bi bi-calendar-range"></i>
                     </div>
                     <div>
-                        <h1 class="dv-page-title mb-0">Bảng phân ca &amp; Phòng trực bác sĩ theo tuần</h1>
-                        <p class="dv-page-subtitle">Chi nhánh &rarr; Ngày &rarr; Ca &rarr; Phòng &rarr; Danh sách bác sĩ trực (hỗ trợ nhiều bác sĩ cùng phòng/ca)</p>
+                        <h1 class="dv-page-title">Phân ca &amp; phòng trực bác sĩ</h1>
+                        <p class="dv-page-subtitle">Chi nhánh &rarr; Ngày &rarr; Ca &rarr; Phòng &rarr; Danh sách bác sĩ trực theo tuần</p>
                     </div>
                 </div>
 
-                <div class="d-flex flex-wrap align-items-center gap-2">
+                <div class="hr-page-header-actions">
                     <div th:replace="~{fragments/header :: branchSelectInline}"></div>
-                    <button type="button" class="btn btn-outline-secondary btn-vua"
+                    <button type="button" class="btn btn-outline-secondary fw-semibold"
                             th:if="${selectedBranchId != null}"
                             data-bs-toggle="modal" data-bs-target="#replacementHistoryModal">
-                        <i class="bi bi-clock-history me-1"></i>Lịch sử thay thế
+                        <i class="bi bi-clock-history"></i> Lịch sử thay thế
                         <span class="badge bg-secondary-subtle text-dark ms-1"
                               th:text="${replacementLogs != null ? #lists.size(replacementLogs) : 0}">0</span>
                     </button>
@@ -53,8 +54,8 @@
                           onsubmit="return confirm('Sao chép lịch trực và phân công phòng bác sĩ từ tuần trước sang tuần này?');">
                         <input type="hidden" name="branchId" th:value="${selectedBranchId}">
                         <input type="hidden" name="week" th:value="${monday}">
-                        <button type="submit" class="btn btn-secondary-custom btn-vua shadow-sm">
-                            <i class="bi bi-copy me-1"></i>Sao chép tuần trước
+                        <button type="submit" class="btn btn-secondary-custom shadow-sm">
+                            <i class="bi bi-copy"></i> Sao chép tuần trước
                         </button>
                     </form>
                 </div>
@@ -388,12 +389,12 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="misa-pagination-footer">
-                    <div class="misa-pagination-left">
+                <div class="cv-pagination-footer">
+                    <div class="cv-pagination-left">
                         Tổng số: <strong th:text="${displayedShifts != null ? #lists.size(displayedShifts) : 0}">3</strong> ca làm việc &middot;
                         <strong th:text="${activeRooms != null ? #lists.size(activeRooms) : 0}">0</strong> phòng ACTIVE
                     </div>
-                    <div class="misa-pagination-right">
+                    <div class="cv-pagination-right">
                         <span class="text-muted small"><i class="bi bi-shield-check me-1 text-primary"></i>Quản lý ca trực đa bác sĩ theo phòng CV-DCMS</span>
                     </div>
                 </div>
@@ -910,6 +911,8 @@
                     cb.checked = false;
                 });
                 renderDoctorsForSelectedRoom(roomVal, workDateVal);
+                var noteEl = document.getElementById('docAssignNote');
+                if (noteEl) noteEl.value = '';
             });
         }
 
@@ -965,6 +968,10 @@
                 affectedBox.textContent = '-';
                 selectEl.innerHTML = '<option value="">-- Đang tải --</option>';
                 noteEl.textContent = '';
+                var overrideChk = document.getElementById('overrideRoomPermissionChk');
+                if (overrideChk) overrideChk.checked = false;
+                var reasonInput = document.getElementById('replacementReasonInput');
+                if (reasonInput) reasonInput.value = '';
 
                 fetch('/admin/schedules/doctor-shifts/' + dsaId + '/replacement-preview')
                     .then(function (resp) { return resp.json(); })

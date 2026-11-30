@@ -1,22 +1,225 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head('Chi tiết lượt khám')}"></head>
-<body class="app-body"><div class="app-shell">
-    <aside th:replace="~{fragments/sidebar :: sidebar('portal-records')}"></aside><div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
-    <div class="app-main"><header th:replace="~{fragments/header :: appTopbar('Chi tiết lượt khám')}"></header>
-        <main class="app-content"><link rel="stylesheet" th:href="@{/css/patients.css}"><link rel="stylesheet" th:href="@{/css/portal-records-ui.css}">
-            <a th:href="@{/portal/records/{id}(id=${record.id})}">← Hồ sơ bệnh nhân</a>
-            <h1 class="mt-3" th:text="${record.fullName}">Bệnh nhân</h1>
-            <section class="panel patient-detail"><div class="patient-facts">
-                <div><span>Mã lượt khám</span><strong th:text="${detail.visit.code}">—</strong></div>
-                <div><span>Ngày khám</span><strong th:text="${#temporals.format(detail.visit.checkInAt, 'dd/MM/yyyy HH:mm')}">—</strong></div>
-                <div><span>Chi nhánh</span><strong th:text="${detail.visit.branchName}">—</strong></div>
-                <div><span>Bác sĩ</span><strong th:text="${detail.visit.doctorName != null ? detail.visit.doctorName : 'Chưa phân'}">—</strong></div>
-                <div><span>Trạng thái</span><strong th:text="${detail.visit.status}">—</strong></div>
-                <div><span>Triệu chứng</span><strong th:text="${detail.visit.initialSymptoms != null ? detail.visit.initialSymptoms : 'Chưa ghi nhận'}">—</strong></div>
-                <div><span>Đánh giá</span><strong th:text="${detail.assessment != null ? detail.assessment : 'Chưa ghi nhận'}">—</strong></div>
-            </div><h2 class="h5 mt-4">Chẩn đoán</h2><ul><li th:each="item : ${detail.diagnoses}" th:text="${item}"></li><li th:if="${#lists.isEmpty(detail.diagnoses)}">Chưa ghi nhận</li></ul>
-                <h2 class="h5 mt-4">Dịch vụ</h2><ul><li th:each="item : ${detail.services}" th:text="${item}"></li><li th:if="${#lists.isEmpty(detail.services)}">Chưa ghi nhận</li></ul>
-                <h2 class="h5 mt-4">Đơn thuốc</h2><ul><li th:each="item : ${detail.prescriptions}" th:text="${item}"></li><li th:if="${#lists.isEmpty(detail.prescriptions)}">Chưa ghi nhận</li></ul>
-            </section>
-        </main></div></div></body></html>
+<head th:replace="~{fragments/head :: head('Chi tiết lượt khám & Điều trị')}"></head>
+<body class="app-body">
+<div class="app-shell">
+    <aside th:replace="~{fragments/sidebar :: sidebar('portal-records')}"></aside>
+    <div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
+    <div class="app-main">
+        <header th:replace="~{fragments/header :: appTopbar('Chi tiết lượt khám')}"></header>
+        <main class="app-content p-3">
+            <link rel="stylesheet" th:href="@{/css/patients.css}">
+            <link rel="stylesheet" th:href="@{/css/reception-ui.css}">
+            <link rel="stylesheet" th:href="@{/css/portal-records-ui.css}">
+
+            <!-- 1. HEADER CA KHÁM ĐỒNG BỘ 100% CHUẨN LỄ TÂN (ẢNH 5) -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="dv-header-icon">
+                        <i class="bi bi-clipboard2-pulse-fill"></i>
+                    </div>
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <h1 class="dv-page-title mb-0">Chi tiết ca khám lâm sàng</h1>
+                            <span class="dv-code-pill" th:text="${detail.visit.code}">VIS-0001</span>
+                            <span class="rc-status-pill"
+                                  th:classappend="${detail.visit.completed ? 'st-done' : (detail.visit.inProgress ? 'st-active' : 'st-confirmed')}"
+                                  th:text="${detail.visit.completed ? 'Đã hoàn thành' : (detail.visit.inProgress ? 'Đang điều trị' : detail.visit.status)}">Đã hoàn thành</span>
+                        </div>
+                        <p class="dv-page-subtitle">
+                            Bệnh nhân: <strong class="text-dark" th:text="${record.fullName}">Nguyễn Văn An</strong>
+                            <span class="mx-2">·</span>
+                            Ngày tiếp đón: <strong class="text-dark" th:text="${#temporals.format(detail.visit.checkInAt, 'dd/MM/yyyy HH:mm')}">28/11/2026 09:30</strong>
+                        </p>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <a class="rc-toolbar-btn" th:href="@{/portal/records/{id}(id=${record.id})}">
+                        <i class="bi bi-arrow-left"></i>
+                        <span>Chi tiết hồ sơ</span>
+                    </a>
+                    <a class="rc-btn-primary" th:href="@{/portal/appointments/new(profileId=${record.id})}">
+                        <i class="bi bi-calendar-plus-fill"></i>
+                        <span>Đặt lịch tái khám</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- THANH DẪN HƯỚNG CHUYỂN MÀN THỐNG NHẤT CHUẨN LỄ TÂN -->
+            <nav class="portal-stepper-card" data-reception-stepper aria-label="Quy trình quản lý hồ sơ gia đình">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <a th:href="@{/portal/records}" class="reception-step-pill">
+                        <span class="badge">1</span>
+                        <span>Hồ sơ sức khỏe gia đình</span>
+                    </a>
+                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
+                    <a th:href="@{/portal/records/{id}(id=${record.id})}" class="reception-step-pill">
+                        <span class="badge">2</span>
+                        <span th:text="|Hồ sơ ${record.fullName}|">Chi tiết hồ sơ</span>
+                    </a>
+                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
+                    <span class="reception-step-pill is-active" aria-current="step">
+                        <span class="badge">3</span>
+                        <span th:text="|Ca khám ${detail.visit.code}|">Chi tiết ca khám</span>
+                    </span>
+                </div>
+            </nav>
+
+            <!-- 2. TÓM TẮT HÀNH CHÍNH & ĐÁNH GIÁ LÂM SÀNG -->
+            <div class="portal-section-card">
+                <div class="portal-section-head">
+                    <div class="sec-icon"><i class="bi bi-info-circle-fill"></i></div>
+                    <div>
+                        <h2>Thông tin tiếp nhận &amp; Đánh giá tổng quát</h2>
+                        <p>Ghi nhận tại thời điểm bệnh nhân check-in và kết luận khám của bác sĩ</p>
+                    </div>
+                </div>
+
+                <div class="portal-info-grid">
+                    <div class="portal-info-box">
+                        <span class="info-label"><i class="bi bi-upc-scan text-primary"></i>Mã ca khám</span>
+                        <span class="info-val"><span class="dv-code-pill" th:text="${detail.visit.code}">VIS-0001</span></span>
+                    </div>
+                    <div class="portal-info-box">
+                        <span class="info-label"><i class="bi bi-clock text-primary"></i>Thời gian tiếp đón</span>
+                        <span class="info-val" th:text="${#temporals.format(detail.visit.checkInAt, 'dd/MM/yyyy · HH:mm')}">—</span>
+                    </div>
+                    <div class="portal-info-box">
+                        <span class="info-label"><i class="bi bi-hospital text-primary"></i>Cơ sở điều trị</span>
+                        <span class="info-val" th:text="${detail.visit.branchName}">—</span>
+                    </div>
+                    <div class="portal-info-box">
+                        <span class="info-label"><i class="bi bi-person-badge text-primary"></i>Bác sĩ phụ trách</span>
+                        <span class="info-val" th:text="${detail.visit.doctorName != null ? detail.visit.doctorName : 'Chưa phân bổ bác sĩ'}">—</span>
+                    </div>
+                    <div class="portal-info-box" style="grid-column: span 2;">
+                        <span class="info-label"><i class="bi bi-chat-left-dots text-primary"></i>Lý do khám / Triệu chứng ban đầu</span>
+                        <span class="info-val" th:text="${detail.visit.initialSymptoms != null and !detail.visit.initialSymptoms.isBlank() ? detail.visit.initialSymptoms : 'Chưa ghi nhận triệu chứng ban đầu'}">—</span>
+                    </div>
+                    <div class="portal-info-box" style="grid-column: 1 / -1; background: #f0f9ff; border-color: #bae6fd;">
+                        <span class="info-label text-primary"><i class="bi bi-file-earmark-medical-fill"></i>Kết luận &amp; Đánh giá lâm sàng của bác sĩ</span>
+                        <span class="info-val text-dark" th:text="${detail.assessment != null and !detail.assessment.isBlank() ? detail.assessment : 'Bác sĩ chưa nhập nhận xét tổng quát cho lượt khám này.'}">—</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. LUỒNG NGHIỆP VỤ LÂM SÀNG: CHẨN ĐOÁN -> THỦ THUẬT / DỊCH VỤ -> ĐƠN THUỐC -->
+            <div class="row g-3">
+                <!-- KHỐI CHẨN ĐOÁN -->
+                <div class="col-md-6">
+                    <div class="portal-section-card h-100 mb-0">
+                        <div class="portal-section-head">
+                            <div class="sec-icon"><i class="bi bi-search-heart"></i></div>
+                            <div>
+                                <h2>Chẩn đoán chuyên khoa</h2>
+                                <p>Kết luận bệnh lý răng hàm mặt trong ca khám</p>
+                            </div>
+                        </div>
+
+                        <div th:if="${#lists.isEmpty(detail.diagnoses)}" class="portal-micro-empty">
+                            <span><i class="bi bi-dash-circle me-2"></i>Chưa có dữ liệu chẩn đoán trong lượt khám này.</span>
+                        </div>
+
+                        <div class="rc-table-wrap" th:unless="${#lists.isEmpty(detail.diagnoses)}">
+                            <table class="rc-compact-table align-middle">
+                                <thead>
+                                    <tr>
+                                        <th class="text-center" style="width: 60px;">STT</th>
+                                        <th>NỘI DUNG CHẨN ĐOÁN LÂM SÀNG</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="item, stat : ${detail.diagnoses}">
+                                        <td class="text-center text-muted fw-bold" th:text="${stat.count}">1</td>
+                                        <td class="fw-semibold text-dark">
+                                            <i class="bi bi-check2-circle text-primary me-2"></i>
+                                            <span th:text="${item}">Chẩn đoán</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KHỐI DỊCH VỤ & THỦ THUẬT ĐÃ THỰC HIỆN -->
+                <div class="col-md-6">
+                    <div class="portal-section-card h-100 mb-0">
+                        <div class="portal-section-head">
+                            <div class="sec-icon"><i class="bi bi-tools"></i></div>
+                            <div>
+                                <h2>Dịch vụ &amp; Thủ thuật điều trị</h2>
+                                <p>Các can thiệp nha khoa đã thực hiện trong buổi khám</p>
+                            </div>
+                        </div>
+
+                        <div th:if="${#lists.isEmpty(detail.services)}" class="portal-micro-empty">
+                            <span><i class="bi bi-dash-circle me-2"></i>Chưa ghi nhận dịch vụ hoặc thủ thuật thực hiện.</span>
+                        </div>
+
+                        <div class="rc-table-wrap" th:unless="${#lists.isEmpty(detail.services)}">
+                            <table class="rc-compact-table align-middle">
+                                <thead>
+                                    <tr>
+                                        <th class="text-center" style="width: 60px;">STT</th>
+                                        <th>TÊN DỊCH VỤ / THỦ THUẬT NHA KHOA</th>
+                                        <th class="text-center" style="width: 130px;">TRẠNG THÁI</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="item, stat : ${detail.services}">
+                                        <td class="text-center text-muted fw-bold" th:text="${stat.count}">1</td>
+                                        <td class="fw-bold text-dark" th:text="${item}">Dịch vụ</td>
+                                        <td class="text-center">
+                                            <span class="rc-status-pill st-active">Đã thực hiện</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KHỐI ĐƠN THUỐC ĐIỆN TỬ -->
+                <div class="col-12">
+                    <div class="portal-section-card mb-0">
+                        <div class="portal-section-head">
+                            <div class="sec-icon"><i class="bi bi-capsule-pill"></i></div>
+                            <div>
+                                <h2>Đơn thuốc &amp; Chỉ định điều trị tại nhà</h2>
+                                <p>Danh sách mã đơn thuốc được bác sĩ kê trong lượt khám</p>
+                            </div>
+                        </div>
+
+                        <div th:if="${#lists.isEmpty(detail.prescriptions)}" class="portal-micro-empty">
+                            <span><i class="bi bi-capsule me-2"></i>Lượt khám này không phát sinh đơn thuốc kê ngoài.</span>
+                        </div>
+
+                        <div class="rc-table-wrap" th:unless="${#lists.isEmpty(detail.prescriptions)}">
+                            <table class="rc-compact-table align-middle">
+                                <thead>
+                                    <tr>
+                                        <th class="text-center" style="width: 60px;">STT</th>
+                                        <th style="width: 220px;">MÃ ĐƠN THUỐC</th>
+                                        <th>HƯỚNG DẪN SỬ DỤNG</th>
+                                        <th class="text-center" style="width: 150px;">TRẠNG THÁI</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="item, stat : ${detail.prescriptions}">
+                                        <td class="text-center text-muted fw-bold" th:text="${stat.count}">1</td>
+                                        <td><span class="dv-code-pill" th:text="${item}">RX-0001</span></td>
+                                        <td class="text-secondary">Sử dụng theo đúng liều lượng và hướng dẫn trên phiếu in đơn thuốc tại quầy dược.</td>
+                                        <td class="text-center"><span class="rc-status-pill st-confirmed">Đã cấp đơn</span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+</body>
+</html>

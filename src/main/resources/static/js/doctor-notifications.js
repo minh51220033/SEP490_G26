@@ -25,8 +25,17 @@
         });
     }
 
+    function resolveNotifConfig() {
+        const badge = document.querySelector('[data-doctor-notif-badge]');
+        return {
+            endpoint: (badge && badge.dataset && badge.dataset.notifEndpoint) || '/api/notifications',
+            fallbackPage: (badge && badge.dataset && badge.dataset.notifPage) || '/notifications'
+        };
+    }
+
     function showDesktopToast(notif) {
         if (!notif || !notif.title) return;
+        const cfg = resolveNotifConfig();
         let wrap = document.getElementById('dfDoctorNotifToastWrap');
         if (!wrap) {
             wrap = document.createElement('div');
@@ -45,7 +54,7 @@
         card.appendChild(titleEl);
         card.appendChild(msgEl);
         card.addEventListener('click', function () {
-            window.location.href = notif.actionUrl || '/doctor/notifications';
+            window.location.href = notif.actionUrl || cfg.fallbackPage;
         });
         wrap.appendChild(card);
         setTimeout(function () {
@@ -56,8 +65,9 @@
     async function pollUnreadCount() {
         const badges = document.querySelectorAll('[data-doctor-notif-badge]');
         if (!badges || badges.length === 0) return;
+        const cfg = resolveNotifConfig();
         try {
-            const res = await fetch('/api/doctor/notifications?limit=5', {
+            const res = await fetch(`${cfg.endpoint}?limit=5`, {
                 headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
             });
             if (!res.ok) return;

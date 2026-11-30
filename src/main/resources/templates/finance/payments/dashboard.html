@@ -126,17 +126,17 @@
                         </div>
 
                         <!-- Dải 4 thẻ tổng hợp Tài chính Khách hàng theo bộ lọc (không trùng lặp) -->
-                        <div class="fin-vt-summary-grid is-overview-4">
-                            <div class="fin-vt-summary-card">
-                                <div class="fin-vt-summary-head">
-                                    <span class="fin-vt-summary-label">Doanh số hóa đơn</span>
-                                    <span class="fin-vt-icon-chip is-blue" title="Tổng giá trị hóa đơn theo bộ lọc"><i
+                        <div class="fin-sum-grid is-overview-4">
+                            <div class="fin-sum-card">
+                                <div class="fin-sum-head">
+                                    <span class="fin-sum-label">Doanh số hóa đơn</span>
+                                    <span class="fin-sum-icon-chip is-blue" title="Tổng giá trị hóa đơn theo bộ lọc"><i
                                             class="bi bi-receipt-cutoff"></i></span>
                                 </div>
-                                <p class="fin-vt-summary-value"
+                                <p class="fin-sum-value"
                                     th:text="${#numbers.formatDecimal(metrics != null ? (metrics.todayTotalBilled ?: 0) : 0, 1, 'COMMA', 0, 'POINT')} + ' đ'">
                                     0 đ</p>
-                                <div class="fin-vt-summary-sub">
+                                <div class="fin-sum-sub">
                                     <span class="fw-semibold text-dark"
                                         th:text="${(metrics != null ? metrics.todayTotalInvoices : 0)} + ' đơn'">0
                                         đơn</span>
@@ -144,48 +144,48 @@
                                     <span th:text="${filterPeriodLabel ?: 'Toàn thời gian'}">Toàn thời gian</span>
                                 </div>
                             </div>
-                            <div class="fin-vt-summary-card">
-                                <div class="fin-vt-summary-head">
-                                    <span class="fin-vt-summary-label">Tổng thu</span>
+                            <div class="fin-sum-card">
+                                <div class="fin-sum-head">
+                                    <span class="fin-sum-label">Tổng thu</span>
                                     <a th:href="@{/invoices/create(branchId=${pendingBranchId}, returnUrl='/payments/dashboard')}"
-                                        class="fin-vt-quick-btn is-income" title="Lập hóa đơn mới">+</a>
+                                        class="fin-sum-quick-btn is-income" title="Lập hóa đơn mới">+</a>
                                 </div>
-                                <p class="fin-vt-summary-value"
+                                <p class="fin-sum-value"
                                     th:text="${#numbers.formatDecimal(filteredTotalIncome ?: 0, 1, 'COMMA', 0, 'POINT')} + ' đ'">
                                     0 đ</p>
-                                <div class="fin-vt-summary-sub">
+                                <div class="fin-sum-sub">
                                     <span th:text="${filterBranchLabel ?: 'Tất cả cơ sở'}">Tất cả cơ sở</span>
                                     <span>•</span>
                                     <span th:text="${filterPeriodLabel ?: 'Toàn thời gian'}">Toàn thời gian</span>
                                 </div>
                             </div>
-                            <div class="fin-vt-summary-card">
-                                <div class="fin-vt-summary-head">
-                                    <span class="fin-vt-summary-label">Công nợ phát sinh</span>
-                                    <span class="fin-vt-icon-chip is-amber" title="Số tiền hóa đơn còn phải thu"><i
+                            <div class="fin-sum-card">
+                                <div class="fin-sum-head">
+                                    <span class="fin-sum-label">Công nợ phát sinh</span>
+                                    <span class="fin-sum-icon-chip is-amber" title="Số tiền hóa đơn còn phải thu"><i
                                             class="bi bi-exclamation-circle"></i></span>
                                 </div>
-                                <p class="fin-vt-summary-value"
+                                <p class="fin-sum-value"
                                     th:classappend="${metrics != null and metrics.todayTotalDebt != null and metrics.todayTotalDebt.signum() > 0} ? ' is-amber' : ' is-dark'"
                                     th:text="${#numbers.formatDecimal(metrics != null ? (metrics.todayTotalDebt ?: 0) : 0, 1, 'COMMA', 0, 'POINT')} + ' đ'">
                                     0 đ</p>
-                                <div class="fin-vt-summary-sub">
+                                <div class="fin-sum-sub">
                                     <span>Chưa thu</span>
                                     <span>•</span>
                                     <span th:text="${filterBranchLabel ?: 'Tất cả cơ sở'}">Tất cả cơ sở</span>
                                 </div>
                             </div>
-                            <div class="fin-vt-summary-card">
-                                <div class="fin-vt-summary-head">
-                                    <span class="fin-vt-summary-label">Còn lại (Thực thu khách)</span>
-                                    <span class="fin-vt-icon-chip is-slate" title="Tổng thu trừ Hoàn tiền khách hàng"><i
+                            <div class="fin-sum-card">
+                                <div class="fin-sum-head">
+                                    <span class="fin-sum-label">Còn lại (Thực thu khách)</span>
+                                    <span class="fin-sum-icon-chip is-slate" title="Tổng thu trừ Hoàn tiền khách hàng"><i
                                             class="bi bi-calculator"></i></span>
                                 </div>
-                                <p class="fin-vt-summary-value"
+                                <p class="fin-sum-value"
                                     th:classappend="${filteredCustomerNetIncome != null and filteredCustomerNetIncome.signum() < 0} ? ' is-danger' : ' is-success'"
                                     th:text="${#numbers.formatDecimal(filteredCustomerNetIncome ?: 0, 1, 'COMMA', 0, 'POINT')} + ' đ'">
                                     0 đ</p>
-                                <div class="fin-vt-summary-sub">
+                                <div class="fin-sum-sub">
                                     <span
                                         th:text="'Đã trừ hoàn tiền: ' + ${#numbers.formatDecimal(filteredRefundExpense ?: 0, 1, 'COMMA', 0, 'POINT')} + ' đ'">Đã
                                         trừ hoàn tiền: 0 đ</span>
@@ -342,38 +342,38 @@
                                 </table>
                             </div>
 
-                            <!-- Pagination MISA đồng bộ các bảng Tài chính -->
-                            <div class="misa-pagination-footer">
-                                <div class="misa-pagination-left">
+                            <!-- Pagination CV-DCMS đồng bộ các bảng Tài chính -->
+                            <div class="cv-pagination-footer">
+                                <div class="cv-pagination-left">
                                     Tổng số: <strong th:text="${pendingPatientsPage != null ? pendingPatientsPage.totalElements : 0}">0</strong>
                                 </div>
-                                <div class="misa-pagination-right">
-                                    <div class="misa-page-size-wrapper">
+                                <div class="cv-pagination-right">
+                                    <div class="cv-page-size-wrapper">
                                         <span>Số dòng/trang</span>
-                                        <select id="pageSizeSelect" class="form-select form-select-sm misa-page-size-select" onchange="changePageSize(this.value)" aria-label="Số dòng trên mỗi trang">
+                                        <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" onchange="changePageSize(this.value)" aria-label="Số dòng trên mỗi trang">
                                             <option value="10" th:selected="${(pageSize ?: 10) == 10}">10</option>
                                             <option value="25" th:selected="${(pageSize ?: 10) == 25}">25</option>
                                             <option value="50" th:selected="${(pageSize ?: 10) == 50}">50</option>
                                             <option value="100" th:selected="${(pageSize ?: 10) == 100}">100</option>
                                         </select>
                                     </div>
-                                    <div class="misa-page-range">
+                                    <div class="cv-page-range">
                                         <span th:text="${pendingPatientsPage != null and pendingPatientsPage.totalElements > 0 ? (pendingPatientsPage.number * (pageSize ?: 10) + 1) : 0}">0</span> - <span th:text="${pendingPatientsPage != null and pendingPatientsPage.totalElements > 0 ? (pendingPatientsPage.number * (pageSize ?: 10) + pendingPatients.size()) : 0}">0</span>
                                     </div>
                                     <div class="d-flex align-items-center gap-1">
-                                        <a class="misa-nav-btn" th:classappend="${pendingPatientsPage == null or pendingPatientsPage.first} ? 'disabled' : ''"
+                                        <a class="cv-nav-btn" th:classappend="${pendingPatientsPage == null or pendingPatientsPage.first} ? 'disabled' : ''"
                                            th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=0, size=${pageSize ?: 10}, patientId=${patient != null ? patient.profileId : null})}" title="Trang đầu">
                                             <i class="bi bi-chevron-bar-left"></i>
                                         </a>
-                                        <a class="misa-nav-btn" th:classappend="${pendingPatientsPage == null or pendingPatientsPage.first} ? 'disabled' : ''"
+                                        <a class="cv-nav-btn" th:classappend="${pendingPatientsPage == null or pendingPatientsPage.first} ? 'disabled' : ''"
                                            th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=${pendingPatientsPage != null and pendingPatientsPage.number > 0 ? pendingPatientsPage.number - 1 : 0}, size=${pageSize ?: 10}, patientId=${patient != null ? patient.profileId : null})}" title="Trang trước">
                                             <i class="bi bi-chevron-left"></i>
                                         </a>
-                                        <a class="misa-nav-btn" th:classappend="${pendingPatientsPage == null or pendingPatientsPage.last or pendingPatientsPage.totalPages == 0} ? 'disabled' : ''"
+                                        <a class="cv-nav-btn" th:classappend="${pendingPatientsPage == null or pendingPatientsPage.last or pendingPatientsPage.totalPages == 0} ? 'disabled' : ''"
                                            th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=${pendingPatientsPage != null and !pendingPatientsPage.last ? pendingPatientsPage.number + 1 : 0}, size=${pageSize ?: 10}, patientId=${patient != null ? patient.profileId : null})}" title="Trang sau">
                                             <i class="bi bi-chevron-right"></i>
                                         </a>
-                                        <a class="misa-nav-btn" th:classappend="${pendingPatientsPage == null or pendingPatientsPage.last or pendingPatientsPage.totalPages == 0} ? 'disabled' : ''"
+                                        <a class="cv-nav-btn" th:classappend="${pendingPatientsPage == null or pendingPatientsPage.last or pendingPatientsPage.totalPages == 0} ? 'disabled' : ''"
                                            th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=${pendingPatientsPage != null and pendingPatientsPage.totalPages > 0 ? pendingPatientsPage.totalPages - 1 : 0}, size=${pageSize ?: 10}, patientId=${patient != null ? patient.profileId : null})}" title="Trang cuối">
                                             <i class="bi bi-chevron-bar-right"></i>
                                         </a>
@@ -1111,7 +1111,7 @@
                                 </div>
                             </div>
                         </div>
-                        <!-- Kế hoạch điều trị & Quản lý Trả theo đợt (Chuẩn DentalSoft) -->
+                        <!-- Kế hoạch điều trị & Quản lý Trả theo đợt (Chuẩn CV-DCMS) -->
                         <div th:if="${treatmentPlans != null and !#lists.isEmpty(treatmentPlans)}"
                             class="fin-card mt-4">
                             <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -1424,7 +1424,7 @@
                         </div>
                     </div>
 
-                    <!-- MODAL THU TIỀN TRẢ THEO ĐỢT (Chuẩn DentalSoft) -->
+                    <!-- MODAL THU TIỀN TRẢ THEO ĐỢT (Chuẩn CV-DCMS) -->
                     <div class="modal fade" id="installmentPayModal" tabindex="-1"
                         aria-labelledby="installmentPayModalLabel" aria-hidden="true">
                         <div id="installmentPayDialog" class="modal-dialog modal-dialog-centered modal-lg">
@@ -1539,7 +1539,7 @@
                         </div>
                     </div>
 
-                    <!-- MODAL NHẮC LỊCH THANH TOÁN (Lễ tân CSKH - Chuẩn DentalSoft) -->
+                    <!-- MODAL NHẮC LỊCH THANH TOÁN (Lễ tân CSKH - Chuẩn CV-DCMS) -->
                     <div class="modal fade" id="installmentReminderModal" tabindex="-1"
                         aria-labelledby="installmentReminderModalLabel" aria-hidden="true">
                         <div class="modal-dialog modal-dialog-centered">
@@ -1601,7 +1601,7 @@
                         </div>
                     </div>
 
-                    <!-- MODAL CẤU HÌNH PHÂN BỔ ĐỢT (DentalSoft Auto-Split) -->
+                    <!-- MODAL CẤU HÌNH PHÂN BỔ ĐỢT (CV-DCMS Auto-Split) -->
                     <div class="modal fade" id="installmentSplitModal" tabindex="-1"
                         aria-labelledby="installmentSplitModalLabel" aria-hidden="true">
                         <div class="modal-dialog modal-dialog-centered modal-lg">
@@ -2730,7 +2730,7 @@
                         });
 
                         // =========================================================================
-                        // DENTALSOFT INSTALLMENT & REMINDER CLIENT LOGIC
+                        // CV-DCMS INSTALLMENT & REMINDER CLIENT LOGIC
                         // =========================================================================
                         var CURRENT_SUGGESTED_AMOUNT = window.CURRENT_SUGGESTED_AMOUNT || 0;
                         var CURRENT_REMAINING_DEBT = window.CURRENT_REMAINING_DEBT || 0;

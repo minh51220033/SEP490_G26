@@ -612,7 +612,7 @@ public class ReceptionAppointmentService {
             }
             LocalDateTime now = LocalDateTime.now(ReceptionAppointmentRules.ZONE);
             if (!isNoShowCutoffPassed(a, now))
-                throw conflict("Chỉ đánh dấu không đến sau khi quá 30 phút kể từ giờ hẹn hoặc buổi khám đã kết thúc.");
+                throw conflict("Chỉ đánh dấu không đến sau khi quá 45 phút kể từ giờ hẹn hoặc buổi khám đã kết thúc.");
             applyNoShow(a, now, scope.user().getUserId(), !note.isEmpty() ? note : "Đánh dấu khách không đến");
             return view(a);
         }
@@ -835,6 +835,7 @@ public class ReceptionAppointmentService {
         lifecycle.transition(a, AppointmentStatus.CONFIRMED, AppointmentLifecycleAction.CONFIRM);
         appointments.saveAndFlush(a);
         history(a, scope.user().getUserId(), "CONFIRM", old, snapshot(a), null);
+        notifyAppointmentConfirmed(a);
         if (careEventPublisher != null && a.getAppointmentId() != null) {
             careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.AppointmentUpsertedCareEvent(a.getAppointmentId()));
         }
@@ -861,6 +862,7 @@ public class ReceptionAppointmentService {
         a.setCancelledAt(LocalDateTime.now(ReceptionAppointmentRules.ZONE));
         appointments.saveAndFlush(a);
         history(a, scope.user().getUserId(), "CANCEL", old, snapshot(a), reason);
+        notifyAppointmentCancelled(a, reason);
         for (CustomerCareTask task : careTasks.findByAppointment_AppointmentId(id))
             if (task.getTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER
                     && task.getStatus() != CustomerCareTaskStatus.COMPLETED)
@@ -897,9 +899,9 @@ public class ReceptionAppointmentService {
         if (a.getStatus() == AppointmentStatus.PENDING) {
             String pendingSnap = snapshot(a);
             lifecycle.transition(a, AppointmentStatus.CONFIRMED, AppointmentLifecycleAction.CONFIRM);
-            history(a, null, "CONFIRM", pendingSnap, snapshot(a), "Hệ thống tự động xác nhận trước khi chuyển NO_SHOW do quá 30 phút");
+            history(a, null, "CONFIRM", pendingSnap, snapshot(a), "Hệ thống tự động xác nhận trước khi chuyển NO_SHOW do quá 45 phút");
         }
-        applyNoShow(a, now, null, "Tự động đánh dấu không đến sau quá 30 phút kể từ giờ hẹn");
+        applyNoShow(a, now, null, "Tự động đánh dấu không đến và giải phóng ghế sau quá 45 phút kể từ giờ hẹn");
     }
 
     private boolean isNoShowCutoffPassed(Appointment a, LocalDateTime now) {
@@ -933,7 +935,7 @@ public class ReceptionAppointmentService {
                     a.getBranch() != null ? a.getBranch().getBranchId() : null,
                     a.getDoctor() != null ? a.getDoctor().getStaffId() : null,
                     null, id, AppointmentStatus.NO_SHOW.name(),
-                    "Lịch hẹn #" + a.getAppointmentCode() + " chuyển NO_SHOW (quá 30 phút)", now));
+                    "Lịch hẹn #" + a.getAppointmentCode() + " chuyển NO_SHOW và giải phóng ghế (trễ quá 45 phút)", now));
         } else if (!careTasks.existsByAppointment_AppointmentIdAndTaskType(id, CustomerCareTaskType.NO_SHOW_RECALL)) {
             CustomerCareTask task = new CustomerCareTask();
             task.setTaskCode("NS" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase());
@@ -1164,16 +1166,80 @@ public class ReceptionAppointmentService {
                 || a.getPatientProfile().getUser() == null) {
             return;
         }
-        SystemNotification notif = new SystemNotification();
-        notif.setUser(a.getPatientProfile().getUser());
-        notif.setTitle("Cập nhật điều phối lịch hẹn #" + a.getAppointmentCode());
-        String docLabel = newDoctor != null ? "Bác sĩ " + newDoctor.getFullName() : "bác sĩ phụ trách phù hợp";
-        String timeStr = a.getExpectedTime() != null ? " lúc " + a.getExpectedTime() : "";
-        notif.setMessage("Lịch hẹn #" + a.getAppointmentCode()
-                + (moved ? " đã được đề xuất/dời sang ngày " + a.getAppointmentDate() + timeStr + " với " + docLabel + "."
-                        : " ngày " + a.getAppointmentDate() + timeStr + " đã được điều phối sang " + docLabel + "."));
-        notif.setNotificationType(NotificationType.APPOINTMENT);
-        notifications.save(notif);
+        try {
+            SystemNotification notif = new SystemNotification();
+            notif.setUser(a.getPatientProfile().getUser());
+            notif.setTitle("Cập nhật điều phối lịch hẹn #" + a.getAppointmentCode());
+            String docLabel = newDoctor != null ? "Bác sĩ " + newDoctor.getFullName() : "bác sĩ phụ trách phù hợp";
+            String timeStr = a.getExpectedTime() != null ? " lúc " + a.getExpectedTime() : "";
+            notif.setMessage("Lịch hẹn #" + a.getAppointmentCode()
+                    + (moved ? " đã được đề xuất/dời sang ngày " + a.getAppointmentDate() + timeStr + " với " + docLabel + "."
+                            : " ngày " + a.getAppointmentDate() + timeStr + " đã được điều phối sang " + docLabel + "."));
+            notif.setNotificationType(NotificationType.APPOINTMENT);
+            notif.setActionUrl("/portal/appointments");
+            if (a.getBranch() != null) {
+                notif.setBranchId(a.getBranch().getBranchId());
+            }
+            notifications.save(notif);
+        } catch (Exception ignored) {}
+    }
+
+    private void notifyAppointmentConfirmed(Appointment a) {
+        if (notifications == null || a == null) {
+            return;
+        }
+        try {
+            String timeStr = a.getExpectedTime() != null ? " lúc " + a.getExpectedTime() : "";
+            String docLabel = a.getDoctor() != null ? " với Bác sĩ " + a.getDoctor().getFullName() : "";
+            Long branchId = a.getBranch() != null ? a.getBranch().getBranchId() : null;
+
+            if (a.getPatientProfile() != null && a.getPatientProfile().getUser() != null) {
+                SystemNotification patientNotif = new SystemNotification();
+                patientNotif.setUser(a.getPatientProfile().getUser());
+                patientNotif.setTitle("Lịch hẹn #" + a.getAppointmentCode() + " đã được xác nhận");
+                patientNotif.setMessage("Lịch hẹn khám ngày " + a.getAppointmentDate() + timeStr + docLabel
+                        + " của quý khách đã được phòng khám xác nhận.");
+                patientNotif.setNotificationType(NotificationType.APPOINTMENT);
+                patientNotif.setActionUrl("/portal/appointments");
+                patientNotif.setBranchId(branchId);
+                notifications.save(patientNotif);
+            }
+
+            if (a.getDoctor() != null && a.getDoctor().getUser() != null) {
+                String patientName = a.getPatientProfile() != null && a.getPatientProfile().getFullName() != null
+                        ? a.getPatientProfile().getFullName() : "Bệnh nhân";
+                SystemNotification docNotif = new SystemNotification();
+                docNotif.setUser(a.getDoctor().getUser());
+                docNotif.setTitle("Lịch hẹn mới đã xác nhận #" + a.getAppointmentCode());
+                docNotif.setMessage("Bệnh nhân " + patientName + " đã được xác nhận lịch khám ngày "
+                        + a.getAppointmentDate() + timeStr + ".");
+                docNotif.setNotificationType(NotificationType.APPOINTMENT);
+                docNotif.setActionUrl("/doctor/daily-visits");
+                docNotif.setBranchId(branchId);
+                notifications.save(docNotif);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void notifyAppointmentCancelled(Appointment a, String reason) {
+        if (notifications == null || a == null || a.getPatientProfile() == null
+                || a.getPatientProfile().getUser() == null) {
+            return;
+        }
+        try {
+            String timeStr = a.getExpectedTime() != null ? " lúc " + a.getExpectedTime() : "";
+            SystemNotification patientNotif = new SystemNotification();
+            patientNotif.setUser(a.getPatientProfile().getUser());
+            patientNotif.setTitle("Lịch hẹn #" + a.getAppointmentCode() + " đã bị hủy");
+            patientNotif.setMessage("Lịch hẹn ngày " + a.getAppointmentDate() + timeStr
+                    + " đã bị hủy." + (reason != null && !reason.isBlank() ? " Lý do: " + reason : ""));
+            patientNotif.setNotificationType(NotificationType.APPOINTMENT);
+            patientNotif.setActionUrl("/portal/appointments");
+            if (a.getBranch() != null) {
+                patientNotif.setBranchId(a.getBranch().getBranchId());
+            }
+            notifications.save(patientNotif);
+        } catch (Exception ignored) {}
     }
 
     private AppointmentView view(Appointment a) {

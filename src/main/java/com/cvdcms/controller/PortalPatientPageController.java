@@ -64,6 +64,8 @@ public class PortalPatientPageController {
 
     @GetMapping("/{id}")
     public String detail(HttpSession session, @PathVariable Long id, Model model) {
+        var overview = patients.overview(session, id);
+        model.addAttribute("overview", overview);
         model.addAttribute("record", patients.get(session, id));
         model.addAttribute("visits", patients.visits(session, id));
         model.addAttribute("photos", patients.photos(session, id));

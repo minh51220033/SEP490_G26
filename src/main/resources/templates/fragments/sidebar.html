@@ -12,7 +12,7 @@
     <aside th:fragment="sidebar(activeMenu)" class="app-sidebar" id="appSidebar" aria-label="Menu hệ thống" data-sidebar
         th:with="roleNames=${(session != null and session.roleNames != null and !#lists.isEmpty(session.roleNames)) ? session.roleNames : (roleNames != null ? roleNames : T(java.util.Collections).emptyList())},
 
-                displayName=${(displayName != null and !#strings.isEmpty(displayName)) ? displayName : (session != null and session.loggedInUser != null ? (session.loggedInUser.fullName != null and !#strings.isEmpty(session.loggedInUser.fullName) ? session.loggedInUser.fullName : session.loggedInUser.username) : '')},
+                displayName=${(session != null and session.displayName != null and !#strings.isEmpty(session.displayName)) ? session.displayName : ((displayName != null and !#strings.isEmpty(displayName)) ? displayName : (session != null and session.loggedInUser != null ? session.loggedInUser.username : ''))},
                 membershipAdminEntry=${isAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_MEMBERSHIP_TIERS') or #lists.contains(permissionCodes, 'CATALOG_PROMOTIONS')))}">
         <style>
             .side-icon-labo {
@@ -47,8 +47,14 @@
                 <i class="bi bi-grid" aria-hidden="true"></i><span class="side-link__label">Trang chủ</span>
             </a>
 
-            <a th:href="@{/news}" class="side-link" th:classappend="${activeMenu == 'news'} ? 'is-active' : ''">
+            <a th:if="${roleNames == null or !#lists.contains(roleNames, 'BENH_NHAN')}"
+               th:href="@{/news}" class="side-link" th:classappend="${activeMenu == 'news'} ? 'is-active' : ''">
                 <i class="bi bi-newspaper" aria-hidden="true"></i><span class="side-link__label">Tin tức</span>
+            </a>
+
+            <a th:if="${roleNames != null and #lists.contains(roleNames, 'BENH_NHAN')}" th:href="@{/profile}"
+                class="side-link" th:classappend="${activeMenu == 'profile'} ? 'is-active' : ''">
+                <i class="bi bi-person-circle" aria-hidden="true"></i><span class="side-link__label">Thông tin cá nhân</span>
             </a>
 
             <a th:if="${roleNames != null and #lists.contains(roleNames, 'BENH_NHAN')}" th:href="@{/portal/records}"
@@ -70,11 +76,18 @@
             <i class="bi bi-chat-dots" aria-hidden="true"></i><span class="side-link__label">Tin nhắn trực tuyến</span><span id="sidebarChatUnreadBadge" data-chat-unread-badge class="side-link__badge" th:hidden="${chatUnreadCount == null or chatUnreadCount <= 0}" th:text="${chatUnreadCount != null and chatUnreadCount > 99 ? '99+' : (chatUnreadCount ?: 0)}">0</span>
         </a>
 
-        <a th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'BAC_SI') or #lists.contains(roleNames, 'ROLE_BAC_SI'))) or (permissionCodes != null and (#lists.contains(permissionCodes, 'CLINICAL_DAILY_VISITS') or #lists.contains(permissionCodes, 'CLINICAL_WORKFLOWS') or #lists.contains(permissionCodes, 'MEDICAL_RECORD_VIEW')))}"
-           th:href="@{/doctor/notifications}" class="side-link"
-           th:classappend="${activeMenu == 'doctor-notifications'} ? 'is-active' : ''"
-           title="Trung tâm thông báo chuyển BS, kết quả CLS &amp; hỗ trợ chuyên môn">
-            <i class="bi bi-bell" aria-hidden="true"></i><span class="side-link__label">Thông báo</span><span id="sidebarDoctorNotifBadge" data-doctor-notif-badge class="side-link__badge" hidden>0</span>
+        <a th:if="${isAdmin}"
+           th:href="@{/admin/notifications}" class="side-link"
+           th:classappend="${activeMenu == 'admin-notifications'} ? 'is-active' : ''"
+           title="Trung tâm thông báo quản trị hệ thống, nghỉ phép, lịch hẹn &amp; CSKH">
+            <i class="bi bi-bell" aria-hidden="true"></i><span class="side-link__label">Thông báo</span><span id="sidebarAdminNotifBadge" data-doctor-notif-badge data-notif-endpoint="/api/admin/notifications" data-notif-page="/admin/notifications" class="side-link__badge" hidden>0</span>
+        </a>
+
+        <a th:if="${!isAdmin and session != null and session.loggedInUser != null}"
+           th:href="@{/notifications}" class="side-link"
+           th:classappend="${activeMenu == 'notifications' or activeMenu == 'doctor-notifications'} ? 'is-active' : ''"
+           title="Trung tâm thông báo cá nhân">
+            <i class="bi bi-bell" aria-hidden="true"></i><span class="side-link__label">Thông báo</span><span id="sidebarDoctorNotifBadge" data-doctor-notif-badge data-notif-endpoint="/api/notifications" data-notif-page="/notifications" class="side-link__badge" hidden>0</span>
         </a>
 
             <!-- ============ NGHIỆP VỤ (accordion) ============ -->
@@ -384,7 +397,7 @@
                     </form>
                 </div>
 
-                <!-- POPUP DROPUP MENU (Mở ngược lên trên, hiển thị đủ các chức năng chuẩn DentalSoft/DentalFlow) -->
+                <!-- POPUP DROPUP MENU (Mở ngược lên trên, hiển thị đủ các chức năng chuẩn CV-DCMS) -->
                 <div class="user-dropup-panel">
                     <div class="user-dropdown__header">
                         <div class="user-dropdown__name" th:text="${displayName != null and !#strings.isEmpty(displayName)

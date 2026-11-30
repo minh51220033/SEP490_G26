@@ -1,6 +1,6 @@
 /* ==========================================================================
    CV-DCMS FT08 Điều phối lượt khám & Ghế nha Stylesheet
-   Chuẩn Enterprise DentalSoft & MISA AMIS Hospital Design System
+   Chuẩn CV-DCMS Enterprise Clinical Design System
    ========================================================================== */
 
 .dispatch-page {
@@ -489,7 +489,7 @@
     line-height: 1.2;
 }
 
-/* 8. BẢNG PHÂN TRANG & DATA TABLE CHUẨN AMIS */
+/* 8. BẢNG PHÂN TRANG & DATA TABLE chuẩn CV-DCMS */
 .dispatch-data-table {
     width: 100%;
     margin-bottom: 0;

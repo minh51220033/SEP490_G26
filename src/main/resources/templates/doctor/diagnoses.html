@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 
-<head th:replace="~{fragments/head :: head('Chẩn đoán bệnh lý ICD-10 - DentalFlow')}"></head>
+<head th:replace="~{fragments/head :: head('Chẩn đoán bệnh lý ICD-10')}"></head>
 
 <body class="app-body" th:classappend="${isReadOnlyView == true ? 'is-readonly-exam-view' : ''}">
     <div class="app-shell">
@@ -432,7 +432,7 @@
                             <!-- THANH CÔNG CỤ -->
                             <div class="df-clinic-toolbar d-flex align-items-center flex-wrap gap-2"
                                 th:unless="${isReadOnlyView == true}">
-                                <!-- Dropdown Cơ sở chuẩn DentalSoft -->
+                                <!-- Dropdown Cơ sở chuẩn CV-DCMS -->
                                 <div th:replace="~{fragments/header :: branchSelectInline}"></div>
                             </div>
                         </div>
@@ -1424,7 +1424,7 @@
         });
 
         // =========================================================================
-        // ACCORDION FOLDABLE BARS (GẬP GỌN THEO CHUẨN DENTALFLOW)
+        // ACCORDION FOLDABLE BARS (GẬP GỌN THEO CHUẨN CV-DCMS)
         // =========================================================================
         function toggleMainBar(barKey) {
             const contentEl = document.getElementById(`content-${barKey}`);

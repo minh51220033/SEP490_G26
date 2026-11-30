@@ -2,6 +2,7 @@ package com.cvdcms.controller;
 
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.stereotype.Controller;
 import org.springframework.http.ResponseEntity;
@@ -12,10 +13,21 @@ import java.util.Map;
 
 @Controller
 public class FriendlyErrorController implements ErrorController {
-    @RequestMapping("/error")
     public Object error(HttpServletRequest request) {
+        return error(request, null);
+    }
+
+    @RequestMapping("/error")
+    public Object error(HttpServletRequest request, HttpServletResponse response) {
         Object value = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
         int status = value instanceof Number number ? number.intValue() : 500;
+        String path = String.valueOf(request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI));
+        if (response != null && response.isCommitted()) {
+            return null;
+        }
+        if (path != null && (path.startsWith("/ws") || path.contains("/ws/"))) {
+            return ResponseEntity.status(status).build();
+        }
         String title = switch (status) {
             case 400 -> "Thông tin chưa hợp lệ";
             case 401 -> "Cần đăng nhập";
@@ -32,7 +44,6 @@ public class FriendlyErrorController implements ErrorController {
             case 409 -> "Vui lòng tải lại trang và kiểm tra dữ liệu trước khi thao tác tiếp.";
             default -> "Hệ thống gặp sự cố. Vui lòng thử lại hoặc liên hệ quản trị viên.";
         };
-        String path = String.valueOf(request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI));
         String accept = request.getHeader("Accept");
         String requestedWith = request.getHeader("X-Requested-With");
         boolean isApi = path.startsWith("/api/") || path.contains("/api/")

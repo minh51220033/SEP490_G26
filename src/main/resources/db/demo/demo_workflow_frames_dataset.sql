@@ -1,7 +1,7 @@
 ﻿-- ====================================================================================================
 -- FLYWAY MIGRATION V119: BO DU LIEU DEMO DAY DU GIONG DEMO_WORKFLOW_FRAMES.HTML
 -- Muc dich: Tao san tai khoan, bac si, benh nhan, luot kham hom nay, phim X-quang (SVG), phieu Labo,
---           quy trinh 5 khung (co truong tuy chinh Do khit), Combo VTTech va 4 ca kham mau de demo ngay.
+--           quy trinh 5 khung (co truong tuy chinh Do khit), Combo dich vu mau va 4 ca kham mau de demo ngay.
 -- An toan tuyet doi: Khong ghi de du lieu cu, moi buoc deu kiem tra ton tai (Idempotent).
 -- ====================================================================================================
 
@@ -189,7 +189,7 @@ INSERT INTO patient_profiles (
 )
 SELECT u.user_id, src.pcode, src.fname, src.dob, src.gender, u.phone_number, src.addr,
        0, 'Không dị ứng thuốc', 0, 'Không bệnh nền',
-       1, b.branch_id, 1, 0.00, 'Demo VTTech / BYT', 'ACTIVE', NOW(), NOW()
+       1, b.branch_id, 1, 0.00, 'Giới thiệu', 'ACTIVE', NOW(), NOW()
 FROM (
     SELECT 'bn_tuan16' AS uname, 'BN-2026-016' AS pcode, 'Nguyễn Minh Tuấn' AS fname, '1993-05-12' AS dob, 'Nam' AS gender, '120 Nguyễn Trãi, Quận 1, TP.HCM' AS addr UNION ALL
     SELECT 'bn_ha36',            'BN-2026-036',          'Trần Thu Hà',              '1996-08-24',        'Nữ',            '45 Võ Văn Tần, Quận 3, TP.HCM'            UNION ALL

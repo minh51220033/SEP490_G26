@@ -3,7 +3,7 @@
 
 <head th:replace="~{fragments/head :: head('Vai trò & Phân quyền hệ thống')}"></head>
 
-<body class="app-body">
+<body class="app-body account-page-body staff-page-body">
 
 <div class="app-shell">
 
@@ -45,92 +45,92 @@
                 }
 
                 /* Bảng ma trận phân quyền liền khối */
-                .misa-unified-matrix {
+                .cv-unified-matrix {
                     border: 1px solid #cbd5e1;
                     border-radius: 12px;
                     overflow: hidden;
                     background: #ffffff;
                     box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
                 }
-                .misa-matrix-row-item {
+                .cv-matrix-row-item {
                     border-bottom: 1px solid #e2e8f0;
                     background: #ffffff;
                 }
-                .misa-matrix-row-item:last-child {
+                .cv-matrix-row-item:last-child {
                     border-bottom: none;
                 }
 
                 /* Cấp bậc cha - con rõ ràng */
-                .misa-feature-tree-header {
+                .cv-feature-tree-header {
                     background: #f8fafc !important;
                     transition: background-color 0.15s ease;
                     min-height: 54px;
                 }
-                .misa-feature-tree-header:hover {
+                .cv-feature-tree-header:hover {
                     background: #eff6ff !important;
                 }
-                .misa-feature-tree-group:not(.is-collapsed) .misa-feature-tree-header {
+                .cv-feature-tree-group:not(.is-collapsed) .cv-feature-tree-header {
                     background: #f1f5f9 !important;
                     border-bottom: 1px solid #cbd5e1;
                 }
-                .misa-single-menu-row {
+                .cv-single-menu-row {
                     background: #ffffff !important;
                     transition: background-color 0.15s ease;
                     min-height: 54px;
                 }
-                .misa-single-menu-row:hover {
+                .cv-single-menu-row:hover {
                     background: #eff6ff !important;
                 }
-                .misa-single-menu-row.is-granted {
+                .cv-single-menu-row.is-granted {
                     background: #f8fafc !important;
                 }
 
-                .misa-feature-tree-group.is-collapsed .misa-subtabs-body {
+                .cv-feature-tree-group.is-collapsed .cv-subtabs-body {
                     display: none !important;
                 }
-                .misa-feature-tree-group.is-collapsed .misa-tree-chevron i {
+                .cv-feature-tree-group.is-collapsed .cv-tree-chevron i {
                     transform: rotate(-90deg);
                 }
-                .misa-tree-chevron i {
+                .cv-tree-chevron i {
                     display: inline-block;
                     transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
                 }
 
-                .misa-subtabs-body {
+                .cv-subtabs-body {
                     background: #f8fafc;
                 }
-                .misa-subtab-row {
+                .cv-subtab-row {
                     background: #ffffff;
                     transition: all 0.15s ease;
                     min-height: 44px;
                     position: relative;
                 }
-                .misa-subtab-row:hover {
+                .cv-subtab-row:hover {
                     background-color: #eff6ff !important;
                     border-color: #93c5fd !important;
                 }
-                .misa-subtab-row.is-granted {
+                .cv-subtab-row.is-granted {
                     background-color: #ffffff !important;
                     border-color: #bfdbfe !important;
                 }
 
                 /* Đường dẫn ngang nhẹ nối từ tên quyền tới toggle để dò dòng dễ hơn */
-                .misa-row-guide {
+                .cv-row-guide {
                     flex: 1 1 auto;
                     height: 1px;
                     border-bottom: 1px dashed #e2e8f0;
                     margin: 0 12px;
                     min-width: 16px;
                 }
-                .misa-feature-tree-header:hover .misa-row-guide,
-                .misa-single-menu-row:hover .misa-row-guide,
-                .misa-subtab-row:hover .misa-row-guide {
+                .cv-feature-tree-header:hover .cv-row-guide,
+                .cv-single-menu-row:hover .cv-row-guide,
+                .cv-subtab-row:hover .cv-row-guide {
                     border-bottom-color: #93c5fd;
                 }
 
                 /* Toggle Switch tương phản rõ rệt */
-                .misa-menu-switch,
-                .misa-group-master-switch {
+                .cv-menu-switch,
+                .cv-group-master-switch {
                     width: 2.65em !important;
                     height: 1.38em !important;
                     cursor: pointer;
@@ -139,23 +139,23 @@
                     background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23ffffff'/%3e%3c/svg%3e") !important;
                     transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
                 }
-                .misa-menu-switch:checked,
-                .misa-group-master-switch:checked {
+                .cv-menu-switch:checked,
+                .cv-group-master-switch:checked {
                     background-color: #2563eb !important;
                     border-color: #1d4ed8 !important;
                 }
-                .misa-group-master-switch:indeterminate {
+                .cv-group-master-switch:indeterminate {
                     background-color: #60a5fa !important;
                     border-color: #3b82f6 !important;
                 }
-                .misa-menu-switch:disabled,
-                .misa-group-master-switch:disabled {
+                .cv-menu-switch:disabled,
+                .cv-group-master-switch:disabled {
                     opacity: 0.6;
                     cursor: not-allowed;
                 }
 
                 /* Chỉ hiện badge khi ĐÃ CẤP hoặc MỘT PHẦN, ẩn hoàn toàn chữ 'Chưa cấp' gây nhiễu */
-                .misa-switch-badge {
+                .cv-switch-badge {
                     min-width: 78px;
                     text-align: center;
                     font-size: 0.72rem;
@@ -163,22 +163,22 @@
                     padding: 2px 8px;
                     border-radius: 999px;
                 }
-                .misa-switch-badge.state-denied {
+                .cv-switch-badge.state-denied {
                     display: none !important;
                 }
-                .misa-switch-badge.state-granted {
+                .cv-switch-badge.state-granted {
                     background-color: #dcfce7;
                     color: #15803d;
                     border: 1px solid #bbf7d0;
                 }
-                .misa-switch-badge.state-partial {
+                .cv-switch-badge.state-partial {
                     background-color: #dbeafe;
                     color: #1d4ed8;
                     border: 1px solid #bfdbfe;
                 }
 
                 /* Mini progress bar tiến độ nhóm cha */
-                .misa-mini-progress {
+                .cv-mini-progress {
                     width: 48px;
                     height: 6px;
                     background: #e2e8f0;
@@ -187,7 +187,7 @@
                     display: inline-block;
                     vertical-align: middle;
                 }
-                .misa-mini-progress-bar {
+                .cv-mini-progress-bar {
                     height: 100%;
                     border-radius: 999px;
                     background: #94a3b8;
@@ -195,13 +195,13 @@
                 }
 
                 /* Filter bar */
-                .misa-filter-chips {
+                .cv-filter-chips {
                     display: inline-flex;
                     align-items: center;
                     gap: 8px;
                     flex-wrap: wrap;
                 }
-                .misa-filter-chip {
+                .cv-filter-chip {
                     border: 1px solid #cbd5e1;
                     background: #ffffff;
                     color: #475569;
@@ -212,16 +212,16 @@
                     cursor: pointer;
                     transition: all 0.15s ease;
                 }
-                .misa-filter-chip:hover {
+                .cv-filter-chip:hover {
                     background: #f1f5f9;
                     color: #0f172a;
                 }
-                .misa-filter-chip.is-active {
+                .cv-filter-chip.is-active {
                     background: #2563eb;
                     border-color: #2563eb;
                     color: #ffffff;
                 }
-                .misa-filtered-hidden {
+                .cv-filtered-hidden {
                     display: none !important;
                 }
             </style>
@@ -240,23 +240,23 @@
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
 
-            <!-- TIÊU ĐỀ TRANG ĐỒNG BỘ CHUẨN DANH SÁCH TÀI KHOẢN -->
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="dv-header-icon" style="background: linear-gradient(135deg, #0284c7, #1d4ed8); color: white;">
+            <!-- TIÊU ĐỀ TRANG ĐỒNG BỘ CHUẨN PHÂN HỆ TÀI KHOẢN -->
+            <div class="admin-page-header">
+                <div class="admin-page-header-left">
+                    <div class="dv-header-icon">
                         <i class="bi bi-shield-check"></i>
                     </div>
                     <div>
-                        <h1 class="dv-page-title mb-0">Quản lý Vai trò &amp; Phân quyền</h1>
+                        <h1 class="dv-page-title">Vai trò &amp; Phân quyền</h1>
                         <p class="dv-page-subtitle">
-                            Phân quyền đồng bộ trực tiếp 1:1 với từng mục trên thanh điều hướng (Sidebar)
+                            Phân quyền đồng bộ trực tiếp 1:1 với từng mục trên thanh điều hướng
                             (<strong th:text="${totalPermissionsCount}">61</strong> quyền nghiệp vụ độc lập)
                         </p>
                     </div>
                 </div>
-                <div class="d-flex align-items-center gap-2">
+                <div class="admin-page-header-actions">
                     <div th:replace="~{fragments/header :: branchSelectInline}"></div>
-                    <button type="button" class="btn btn-primary fw-bold px-4 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2"
+                    <button type="button" class="btn btn-primary fw-bold shadow-sm"
                             style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;"
                             data-bs-toggle="modal" data-bs-target="#createRoleModal">
                         <i class="bi bi-plus-lg"></i> Thêm vai trò mới
@@ -364,7 +364,7 @@
                     </section>
                 </div>
 
-                <!-- CỘT PHẢI: PHÂN QUYỀN PHÂN HỆ PHONG CÁCH MISA -->
+                <!-- CỘT PHẢI: PHÂN QUYỀN PHÂN HỆ PHONG CÁCH CV-DCMS -->
                 <div class="col-lg-8">
                     <section class="panel h-100" th:if="${selectedRole != null}" id="mainRoleMatrixContainer">
                         <div class="panel__head pb-2 mb-3 border-bottom">
@@ -417,15 +417,15 @@
                             <div class="position-relative flex-grow-1" style="max-width: 340px;">
                                 <i class="bi bi-search position-absolute text-muted" style="left: 11px; top: 50%; transform: translateY(-50%); font-size: 0.85rem;"></i>
                                 <input type="search"
-                                       class="form-control form-control-sm ps-4 misa-perm-search"
+                                       class="form-control form-control-sm ps-4 cv-perm-search"
                                        style="padding-left: 32px !important; border-radius: 8px;"
                                        placeholder="Tìm menu hoặc tên quyền..."
                                        oninput="filterRoleMatrix('mainRoleMatrixContainer')">
                             </div>
-                            <div class="misa-filter-chips" role="group" aria-label="Lọc trạng thái quyền">
-                                <button type="button" class="misa-filter-chip is-active" data-filter="ALL" onclick="setMatrixFilterChip('mainRoleMatrixContainer', 'ALL', this)">Tất cả</button>
-                                <button type="button" class="misa-filter-chip" data-filter="GRANTED" onclick="setMatrixFilterChip('mainRoleMatrixContainer', 'GRANTED', this)">Đã cấp</button>
-                                <button type="button" class="misa-filter-chip" data-filter="DENIED" onclick="setMatrixFilterChip('mainRoleMatrixContainer', 'DENIED', this)">Chưa cấp</button>
+                            <div class="cv-filter-chips" role="group" aria-label="Lọc trạng thái quyền">
+                                <button type="button" class="cv-filter-chip is-active" data-filter="ALL" onclick="setMatrixFilterChip('mainRoleMatrixContainer', 'ALL', this)">Tất cả</button>
+                                <button type="button" class="cv-filter-chip" data-filter="GRANTED" onclick="setMatrixFilterChip('mainRoleMatrixContainer', 'GRANTED', this)">Đã cấp</button>
+                                <button type="button" class="cv-filter-chip" data-filter="DENIED" onclick="setMatrixFilterChip('mainRoleMatrixContainer', 'DENIED', this)">Chưa cấp</button>
                             </div>
                         </div>
 
@@ -472,19 +472,19 @@
 
 
                             <!-- DANH SÁCH MENU SIDEBAR & TAB NGHIỆP VỤ (ĐỒNG BỘ PHẲNG MỊN) -->
-                            <div class="misa-unified-matrix mb-4" id="mainSidebarList">
+                            <div class="cv-unified-matrix mb-4" id="mainSidebarList">
                                 <th:block th:each="grp : ${sidebarGroups}">
 
                                     <!-- 1. MENU CÓ TAB NGANG CON -->
                                     <div th:if="${grp.hasSubTabs}"
-                                         class="misa-feature-tree-group misa-matrix-row-item is-collapsed"
+                                         class="cv-feature-tree-group cv-matrix-row-item is-collapsed"
                                          th:attr="data-group-key=${grp.groupKey},data-search-text=${#strings.toLowerCase(grp.groupTitle)}">
-                                        <div class="misa-feature-tree-header py-2 px-3 d-flex align-items-center justify-content-between"
+                                        <div class="cv-feature-tree-header py-2 px-3 d-flex align-items-center justify-content-between"
                                              style="cursor: pointer; user-select: none;"
-                                             onclick="toggleSubTabsDropdown(this.closest('.misa-feature-tree-group'))"
+                                             onclick="toggleSubTabsDropdown(this.closest('.cv-feature-tree-group'))"
                                              th:title="${grp.groupDescription}">
                                             <div class="d-flex align-items-center gap-2 flex-shrink-0 min-w-0">
-                                                <span class="misa-tree-chevron text-muted d-flex align-items-center justify-content-center flex-shrink-0" style="width: 20px; height: 20px;">
+                                                <span class="cv-tree-chevron text-muted d-flex align-items-center justify-content-center flex-shrink-0" style="width: 20px; height: 20px;">
                                                     <i class="bi bi-chevron-down fs-6"></i>
                                                 </span>
                                                 <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
@@ -493,20 +493,20 @@
                                                 </div>
                                                 <div class="d-flex align-items-center gap-2 flex-wrap">
                                                     <span class="fw-bold text-dark text-nowrap" style="font-size: 0.94rem;" th:text="${grp.groupTitle}">Tên Menu</span>
-                                                    <span class="misa-mini-progress" title="Tỷ lệ tab được cấp">
-                                                        <span class="misa-mini-progress-bar d-block" style="width: 0%;"></span>
+                                                    <span class="cv-mini-progress" title="Tỷ lệ tab được cấp">
+                                                        <span class="cv-mini-progress-bar d-block" style="width: 0%;"></span>
                                                     </span>
-                                                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2 py-1 misa-subtabs-counter"
+                                                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2 py-1 cv-subtabs-counter"
                                                           style="font-size: 0.75rem;"
                                                           th:text="|0 / ${grp.subTabs.size()}|">0 / 3</span>
                                                 </div>
                                             </div>
-                                            <span class="misa-row-guide d-none d-sm-block"></span>
+                                            <span class="cv-row-guide d-none d-sm-block"></span>
                                             <div class="d-flex align-items-center gap-2 flex-shrink-0" onclick="event.stopPropagation()">
-                                                <span class="misa-switch-badge state-denied misa-group-status-badge">Chưa cấp</span>
+                                                <span class="cv-switch-badge state-denied cv-group-status-badge">Chưa cấp</span>
                                                 <div class="form-check form-switch m-0 p-0 d-flex align-items-center" title="Bật / tắt toàn bộ tab trong menu này">
                                                     <input type="checkbox"
-                                                           class="form-check-input misa-group-master-switch m-0"
+                                                           class="form-check-input cv-group-master-switch m-0"
                                                            role="switch"
                                                            th:disabled="${!selectedRoleEditable}"
                                                            onchange="toggleGroupMasterSwitch(this)">
@@ -515,10 +515,10 @@
                                         </div>
 
                                         <!-- THÂN DROPDOWN TAB CON (CÂY PHÂN CẤP) -->
-                                        <div class="misa-subtabs-body ps-4 pe-3 py-2">
+                                        <div class="cv-subtabs-body ps-4 pe-3 py-2">
                                             <div class="d-flex flex-column gap-2 ps-3 border-start border-2 border-primary-subtle">
                                                 <div th:each="tab : ${grp.subTabs}"
-                                                     class="misa-subtab-row misa-feature-row p-2 px-3 rounded-2 border d-flex align-items-center justify-content-between bg-white"
+                                                     class="cv-subtab-row cv-feature-row p-2 px-3 rounded-2 border d-flex align-items-center justify-content-between bg-white"
                                                      th:with="isTabChecked=${(!#lists.isEmpty(tab.actions) and selectedPermissionIds.contains(tab.actions[0].permissionId)) or (#lists.size(tab.actions) > 1 and selectedPermissionIds.contains(tab.actions[1].permissionId))}"
                                                      th:classappend="${isTabChecked ? 'is-granted' : ''}"
                                                      th:attr="data-search-text=${#strings.toLowerCase(tab.tabTitle)}">
@@ -527,22 +527,22 @@
                                                         <span class="fw-semibold text-dark text-nowrap" style="font-size: 0.88rem;" th:text="${tab.tabTitle}">Tên Tab</span>
                                                         <i class="bi bi-info-circle text-muted opacity-50" style="font-size: 0.8rem;" th:title="${tab.tabDescription}"></i>
                                                     </div>
-                                                    <span class="misa-row-guide d-none d-sm-block"></span>
-                                                    <div class="misa-feature-toggle d-flex align-items-center gap-2 flex-shrink-0">
+                                                    <span class="cv-row-guide d-none d-sm-block"></span>
+                                                    <div class="cv-feature-toggle d-flex align-items-center gap-2 flex-shrink-0">
                                                         <input type="checkbox"
                                                                th:each="act : ${tab.actions}"
-                                                               class="d-none misa-action-check"
+                                                               class="d-none cv-action-check"
                                                                name="permissionIds"
                                                                th:value="${act.permissionId}"
                                                                th:attr="data-code=${act.permissionCode}"
                                                                th:checked="${selectedPermissionIds.contains(act.permissionId)}"
                                                                th:disabled="${!selectedRoleEditable}">
-                                                        <span class="misa-switch-badge"
+                                                        <span class="cv-switch-badge"
                                                               th:classappend="${isTabChecked ? 'state-granted' : 'state-denied'}"
                                                               th:text="${isTabChecked ? 'Được phép' : 'Chưa cấp'}">Chưa cấp</span>
                                                         <div class="form-check form-switch m-0 p-0 d-flex align-items-center">
                                                             <input type="checkbox"
-                                                                   class="form-check-input misa-menu-switch m-0"
+                                                                   class="form-check-input cv-menu-switch m-0"
                                                                    role="switch"
                                                                    th:checked="${isTabChecked}"
                                                                    th:disabled="${!selectedRoleEditable}">
@@ -555,7 +555,7 @@
 
                                     <!-- 2. MENU ĐƠN LẺ (KHÔNG CÓ TAB CON) -->
                                     <div th:unless="${grp.hasSubTabs}"
-                                         class="misa-feature-row misa-single-menu-row misa-matrix-row-item py-2 px-3 d-flex align-items-center justify-content-between"
+                                         class="cv-feature-row cv-single-menu-row cv-matrix-row-item py-2 px-3 d-flex align-items-center justify-content-between"
                                          th:with="isRowChecked=${!grp.actions.isEmpty() and selectedPermissionIds.contains(grp.actions[0].permissionId)}"
                                          th:classappend="${isRowChecked ? 'is-granted' : ''}"
                                          th:attr="data-search-text=${#strings.toLowerCase(grp.groupTitle)}"
@@ -574,22 +574,22 @@
                                                 <i class="bi bi-info-circle text-muted opacity-50" style="font-size: 0.8rem;" th:title="${grp.groupDescription}"></i>
                                             </div>
                                         </div>
-                                        <span class="misa-row-guide d-none d-sm-block"></span>
-                                        <div class="misa-feature-toggle d-flex align-items-center gap-2 flex-shrink-0">
+                                        <span class="cv-row-guide d-none d-sm-block"></span>
+                                        <div class="cv-feature-toggle d-flex align-items-center gap-2 flex-shrink-0">
                                             <input type="checkbox"
                                                    th:each="act : ${grp.actions}"
-                                                   class="d-none misa-action-check"
+                                                   class="d-none cv-action-check"
                                                    name="permissionIds"
                                                    th:value="${act.permissionId}"
                                                    th:attr="data-code=${act.permissionCode}"
                                                    th:checked="${selectedPermissionIds.contains(act.permissionId)}"
                                                    th:disabled="${!selectedRoleEditable}">
-                                            <span class="misa-switch-badge"
+                                            <span class="cv-switch-badge"
                                                   th:classappend="${isRowChecked ? 'state-granted' : 'state-denied'}"
                                                   th:text="${isRowChecked ? 'Được phép' : 'Chưa cấp'}">Chưa cấp</span>
                                             <div class="form-check form-switch m-0 p-0 d-flex align-items-center">
                                                 <input type="checkbox"
-                                                       class="form-check-input misa-menu-switch m-0"
+                                                       class="form-check-input cv-menu-switch m-0"
                                                        role="switch"
                                                        th:checked="${isRowChecked}"
                                                        th:disabled="${!selectedRoleEditable}">
@@ -625,7 +625,7 @@
     </div>
 </div>
 
-<!-- MODAL THÊM VAI TRÒ MỚI (PHONG CÁCH MISA) -->
+<!-- MODAL THÊM VAI TRÒ MỚI (PHONG CÁCH CV-DCMS) -->
 <div class="modal fade" id="createRoleModal" tabindex="-1" aria-labelledby="createRoleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <form th:action="@{/accounts/roles/create}" method="post" class="modal-content" id="modalRoleMatrixContainer">
@@ -678,32 +678,32 @@
                         <div class="position-relative flex-grow-1" style="max-width: 340px;">
                             <i class="bi bi-search position-absolute text-muted" style="left: 11px; top: 50%; transform: translateY(-50%); font-size: 0.85rem;"></i>
                             <input type="search"
-                                   class="form-control form-control-sm ps-4 misa-perm-search"
+                                   class="form-control form-control-sm ps-4 cv-perm-search"
                                    style="padding-left: 32px !important; border-radius: 8px;"
                                    placeholder="Tìm menu hoặc tên quyền..."
                                    oninput="filterRoleMatrix('modalRoleMatrixContainer')">
                         </div>
-                        <div class="misa-filter-chips" role="group" aria-label="Lọc trạng thái quyền">
-                            <button type="button" class="misa-filter-chip is-active" data-filter="ALL" onclick="setMatrixFilterChip('modalRoleMatrixContainer', 'ALL', this)">Tất cả</button>
-                            <button type="button" class="misa-filter-chip" data-filter="GRANTED" onclick="setMatrixFilterChip('modalRoleMatrixContainer', 'GRANTED', this)">Đã cấp</button>
-                            <button type="button" class="misa-filter-chip" data-filter="DENIED" onclick="setMatrixFilterChip('modalRoleMatrixContainer', 'DENIED', this)">Chưa cấp</button>
+                        <div class="cv-filter-chips" role="group" aria-label="Lọc trạng thái quyền">
+                            <button type="button" class="cv-filter-chip is-active" data-filter="ALL" onclick="setMatrixFilterChip('modalRoleMatrixContainer', 'ALL', this)">Tất cả</button>
+                            <button type="button" class="cv-filter-chip" data-filter="GRANTED" onclick="setMatrixFilterChip('modalRoleMatrixContainer', 'GRANTED', this)">Đã cấp</button>
+                            <button type="button" class="cv-filter-chip" data-filter="DENIED" onclick="setMatrixFilterChip('modalRoleMatrixContainer', 'DENIED', this)">Chưa cấp</button>
                         </div>
                     </div>
 
                     <!-- DANH SÁCH MENU SIDEBAR & TAB CON TRONG MODAL (ĐỒNG BỘ PHẲNG MỊN) -->
-                    <div class="misa-unified-matrix mb-3" id="modalSidebarList">
+                    <div class="cv-unified-matrix mb-3" id="modalSidebarList">
                         <th:block th:each="grp : ${sidebarGroups}">
 
                             <!-- 1. MENU CÓ TAB NGANG CON -->
                             <div th:if="${grp.hasSubTabs}"
-                                 class="misa-feature-tree-group misa-matrix-row-item is-collapsed"
+                                 class="cv-feature-tree-group cv-matrix-row-item is-collapsed"
                                  th:attr="data-group-key=${grp.groupKey},data-search-text=${#strings.toLowerCase(grp.groupTitle)}">
-                                <div class="misa-feature-tree-header py-2 px-3 d-flex align-items-center justify-content-between"
+                                <div class="cv-feature-tree-header py-2 px-3 d-flex align-items-center justify-content-between"
                                      style="cursor: pointer; user-select: none;"
-                                     onclick="toggleSubTabsDropdown(this.closest('.misa-feature-tree-group'))"
+                                     onclick="toggleSubTabsDropdown(this.closest('.cv-feature-tree-group'))"
                                      th:title="${grp.groupDescription}">
                                     <div class="d-flex align-items-center gap-2 flex-shrink-0 min-w-0">
-                                        <span class="misa-tree-chevron text-muted d-flex align-items-center justify-content-center flex-shrink-0" style="width: 20px; height: 20px;">
+                                        <span class="cv-tree-chevron text-muted d-flex align-items-center justify-content-center flex-shrink-0" style="width: 20px; height: 20px;">
                                             <i class="bi bi-chevron-down fs-6"></i>
                                         </span>
                                         <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
@@ -712,30 +712,30 @@
                                         </div>
                                         <div class="d-flex align-items-center gap-2 flex-wrap">
                                             <span class="fw-bold text-dark text-nowrap" style="font-size: 0.94rem;" th:text="${grp.groupTitle}">Tên Menu</span>
-                                            <span class="misa-mini-progress" title="Tỷ lệ tab được cấp">
-                                                <span class="misa-mini-progress-bar d-block" style="width: 0%;"></span>
+                                            <span class="cv-mini-progress" title="Tỷ lệ tab được cấp">
+                                                <span class="cv-mini-progress-bar d-block" style="width: 0%;"></span>
                                             </span>
-                                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2 py-1 misa-subtabs-counter"
+                                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2 py-1 cv-subtabs-counter"
                                                   style="font-size: 0.75rem;"
                                                   th:text="|0 / ${grp.subTabs.size()}|">0 / 3</span>
                                         </div>
                                     </div>
-                                    <span class="misa-row-guide d-none d-sm-block"></span>
+                                    <span class="cv-row-guide d-none d-sm-block"></span>
                                     <div class="d-flex align-items-center gap-2 flex-shrink-0" onclick="event.stopPropagation()">
-                                        <span class="misa-switch-badge state-denied misa-group-status-badge">Chưa cấp</span>
+                                        <span class="cv-switch-badge state-denied cv-group-status-badge">Chưa cấp</span>
                                         <div class="form-check form-switch m-0 p-0 d-flex align-items-center" title="Bật / tắt toàn bộ tab trong menu này">
                                             <input type="checkbox"
-                                                   class="form-check-input misa-group-master-switch m-0"
+                                                   class="form-check-input cv-group-master-switch m-0"
                                                    role="switch"
                                                    onchange="toggleGroupMasterSwitch(this)">
                                         </div>
                                     </div>
                                 </div>
 
-                                <div class="misa-subtabs-body ps-4 pe-3 py-2">
+                                <div class="cv-subtabs-body ps-4 pe-3 py-2">
                                     <div class="d-flex flex-column gap-2 ps-3 border-start border-2 border-primary-subtle">
                                         <div th:each="tab : ${grp.subTabs}"
-                                             class="misa-subtab-row misa-feature-row p-2 px-3 rounded-2 border d-flex align-items-center justify-content-between bg-white"
+                                             class="cv-subtab-row cv-feature-row p-2 px-3 rounded-2 border d-flex align-items-center justify-content-between bg-white"
                                              th:with="isTabChecked=${!tab.actions.isEmpty() and (tab.actions[0].permissionCode == 'HR_MY_ATTENDANCE' or tab.actions[0].permissionCode == 'SCHEDULE_MY')}"
                                              th:classappend="${isTabChecked ? 'is-granted' : ''}"
                                              th:attr="data-search-text=${#strings.toLowerCase(tab.tabTitle)}">
@@ -744,21 +744,21 @@
                                                 <span class="fw-semibold text-dark text-nowrap" style="font-size: 0.88rem;" th:text="${tab.tabTitle}">Tên Tab</span>
                                                 <i class="bi bi-info-circle text-muted opacity-50" style="font-size: 0.8rem;" th:title="${tab.tabDescription}"></i>
                                             </div>
-                                            <span class="misa-row-guide d-none d-sm-block"></span>
-                                            <div class="misa-feature-toggle d-flex align-items-center gap-2 flex-shrink-0">
+                                            <span class="cv-row-guide d-none d-sm-block"></span>
+                                            <div class="cv-feature-toggle d-flex align-items-center gap-2 flex-shrink-0">
                                                 <input type="checkbox"
                                                        th:each="act : ${tab.actions}"
-                                                       class="d-none misa-action-check"
+                                                       class="d-none cv-action-check"
                                                        name="permissionIds"
                                                        th:value="${act.permissionId}"
                                                        th:attr="data-code=${act.permissionCode}"
                                                        th:checked="${act.permissionCode == 'HR_MY_ATTENDANCE' or act.permissionCode == 'SCHEDULE_MY'}">
-                                                <span class="misa-switch-badge"
+                                                <span class="cv-switch-badge"
                                                       th:classappend="${isTabChecked ? 'state-granted' : 'state-denied'}"
                                                       th:text="${isTabChecked ? 'Được phép' : 'Chưa cấp'}">Chưa cấp</span>
                                                 <div class="form-check form-switch m-0 p-0 d-flex align-items-center">
                                                     <input type="checkbox"
-                                                           class="form-check-input misa-menu-switch m-0"
+                                                           class="form-check-input cv-menu-switch m-0"
                                                            role="switch"
                                                            th:checked="${isTabChecked}">
                                                 </div>
@@ -770,7 +770,7 @@
 
                             <!-- 2. MENU ĐƠN LẺ (KHÔNG CÓ TAB CON) -->
                             <div th:unless="${grp.hasSubTabs}"
-                                 class="misa-feature-row misa-single-menu-row misa-matrix-row-item py-2 px-3 d-flex align-items-center justify-content-between"
+                                 class="cv-feature-row cv-single-menu-row cv-matrix-row-item py-2 px-3 d-flex align-items-center justify-content-between"
                                  th:with="isRowChecked=${!grp.actions.isEmpty() and grp.actions[0].permissionCode == 'SCHEDULE_MY'}"
                                  th:classappend="${isRowChecked ? 'is-granted' : ''}"
                                  th:attr="data-search-text=${#strings.toLowerCase(grp.groupTitle)}"
@@ -789,21 +789,21 @@
                                         <i class="bi bi-info-circle text-muted opacity-50" style="font-size: 0.8rem;" th:title="${grp.groupDescription}"></i>
                                     </div>
                                 </div>
-                                <span class="misa-row-guide d-none d-sm-block"></span>
-                                <div class="misa-feature-toggle d-flex align-items-center gap-2 flex-shrink-0">
+                                <span class="cv-row-guide d-none d-sm-block"></span>
+                                <div class="cv-feature-toggle d-flex align-items-center gap-2 flex-shrink-0">
                                     <input type="checkbox"
                                            th:each="act : ${grp.actions}"
-                                           class="d-none misa-action-check"
+                                           class="d-none cv-action-check"
                                            name="permissionIds"
                                            th:value="${act.permissionId}"
                                            th:attr="data-code=${act.permissionCode}"
                                            th:checked="${act.permissionCode == 'SCHEDULE_MY'}">
-                                    <span class="misa-switch-badge"
+                                    <span class="cv-switch-badge"
                                           th:classappend="${isRowChecked ? 'state-granted' : 'state-denied'}"
                                           th:text="${isRowChecked ? 'Được phép' : 'Chưa cấp'}">Chưa cấp</span>
                                     <div class="form-check form-switch m-0 p-0 d-flex align-items-center">
                                         <input type="checkbox"
-                                               class="form-check-input misa-menu-switch m-0"
+                                               class="form-check-input cv-menu-switch m-0"
                                                role="switch"
                                                th:checked="${isRowChecked}">
                                     </div>
@@ -825,7 +825,7 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
     /**
-     * Bộ điều khiển Ma trận Phân quyền phong cách MISA AMIS:
+     * Bộ điều khiển Ma trận Phân quyền Phong cách CV-DCMS:
      * 1. Xử lý đóng/mở Popover chọn quyền từng dòng chức năng.
      * 2. Tự động đồng bộ trạng thái 3 cấp: Toàn bộ phân hệ <-> Từng dòng chức năng <-> Các hành động con.
      * 3. Tự động áp dụng quy tắc "Thao tác/Quản lý bao hàm quyền Xem" (Write implies Read).
@@ -841,17 +841,17 @@
     }
 
     function toggleGroupMasterSwitch(masterSwitch) {
-        var groupEl = masterSwitch.closest('.misa-feature-tree-group');
+        var groupEl = masterSwitch.closest('.cv-feature-tree-group');
         var container = masterSwitch.closest('#mainRoleMatrixContainer, #modalRoleMatrixContainer');
         if (!groupEl) return;
         var isChecked = masterSwitch.checked;
 
-        groupEl.querySelectorAll('.misa-action-check:not(:disabled)').forEach(function (cb) {
+        groupEl.querySelectorAll('.cv-action-check:not(:disabled)').forEach(function (cb) {
             cb.checked = isChecked;
         });
 
-        groupEl.querySelectorAll('.misa-feature-row').forEach(function (r) {
-            syncMisaRowState(r, false);
+        groupEl.querySelectorAll('.cv-feature-row').forEach(function (r) {
+            syncPermissionRowState(r, false);
         });
 
         syncGroupMasterState(groupEl);
@@ -860,15 +860,15 @@
 
     function syncGroupMasterState(groupEl) {
         if (!groupEl) return;
-        var masterSwitch = groupEl.querySelector('.misa-group-master-switch');
-        var statusBadge = groupEl.querySelector('.misa-group-status-badge');
-        var counterBadge = groupEl.querySelector('.misa-subtabs-counter');
-        var progressBar = groupEl.querySelector('.misa-mini-progress-bar');
-        var rows = groupEl.querySelectorAll('.misa-subtab-row');
+        var masterSwitch = groupEl.querySelector('.cv-group-master-switch');
+        var statusBadge = groupEl.querySelector('.cv-group-status-badge');
+        var counterBadge = groupEl.querySelector('.cv-subtabs-counter');
+        var progressBar = groupEl.querySelector('.cv-mini-progress-bar');
+        var rows = groupEl.querySelectorAll('.cv-subtab-row');
         if (!rows.length) return;
 
         var activeRows = Array.from(rows).filter(function (r) {
-            var sw = r.querySelector('.misa-menu-switch');
+            var sw = r.querySelector('.cv-menu-switch');
             return sw && sw.checked;
         });
 
@@ -897,24 +897,24 @@
         if (statusBadge) {
             if (activeRows.length === rows.length) {
                 statusBadge.textContent = 'Được phép';
-                statusBadge.className = 'misa-switch-badge state-granted misa-group-status-badge';
+                statusBadge.className = 'cv-switch-badge state-granted cv-group-status-badge';
             } else if (activeRows.length > 0) {
                 statusBadge.textContent = 'Một phần';
-                statusBadge.className = 'misa-switch-badge state-partial misa-group-status-badge';
+                statusBadge.className = 'cv-switch-badge state-partial cv-group-status-badge';
             } else {
                 statusBadge.textContent = 'Chưa cấp';
-                statusBadge.className = 'misa-switch-badge state-denied misa-group-status-badge';
+                statusBadge.className = 'cv-switch-badge state-denied cv-group-status-badge';
             }
         }
 
         if (counterBadge) {
             counterBadge.innerHTML = '<strong>' + activeRows.length + '</strong> / ' + rows.length;
             if (activeRows.length === rows.length) {
-                counterBadge.className = 'badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 misa-subtabs-counter';
+                counterBadge.className = 'badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1 cv-subtabs-counter';
             } else if (activeRows.length > 0) {
-                counterBadge.className = 'badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 misa-subtabs-counter';
+                counterBadge.className = 'badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1 cv-subtabs-counter';
             } else {
-                counterBadge.className = 'badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2 py-1 misa-subtabs-counter';
+                counterBadge.className = 'badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2 py-1 cv-subtabs-counter';
             }
         }
     }
@@ -932,7 +932,7 @@
     function setMatrixFilterChip(containerId, filterMode, chipBtn) {
         var container = document.getElementById(containerId);
         if (!container) return;
-        container.querySelectorAll('.misa-filter-chip').forEach(function (c) {
+        container.querySelectorAll('.cv-filter-chip').forEach(function (c) {
             c.classList.remove('is-active');
         });
         if (chipBtn) chipBtn.classList.add('is-active');
@@ -943,19 +943,19 @@
     function filterRoleMatrix(containerId) {
         var container = document.getElementById(containerId);
         if (!container) return;
-        var searchInput = container.querySelector('.misa-perm-search');
+        var searchInput = container.querySelector('.cv-perm-search');
         var q = searchInput ? searchInput.value.trim().toLowerCase() : '';
         var mode = container.getAttribute('data-status-filter') || 'ALL';
 
-        container.querySelectorAll('.misa-matrix-row-item').forEach(function (item) {
-            if (item.classList.contains('misa-feature-tree-group')) {
+        container.querySelectorAll('.cv-matrix-row-item').forEach(function (item) {
+            if (item.classList.contains('cv-feature-tree-group')) {
                 var groupText = (item.getAttribute('data-search-text') || '').toLowerCase();
-                var subRows = item.querySelectorAll('.misa-subtab-row');
+                var subRows = item.querySelectorAll('.cv-subtab-row');
                 var visibleSubs = 0;
 
                 subRows.forEach(function (sub) {
                     var subText = (sub.getAttribute('data-search-text') || '').toLowerCase();
-                    var sw = sub.querySelector('.misa-menu-switch');
+                    var sw = sub.querySelector('.cv-menu-switch');
                     var isGranted = sw && sw.checked;
 
                     var matchText = !q || groupText.indexOf(q) !== -1 || subText.indexOf(q) !== -1;
@@ -964,42 +964,42 @@
                         || (mode === 'DENIED' && !isGranted);
 
                     if (matchText && matchMode) {
-                        sub.classList.remove('misa-filtered-hidden');
+                        sub.classList.remove('cv-filtered-hidden');
                         visibleSubs++;
                     } else {
-                        sub.classList.add('misa-filtered-hidden');
+                        sub.classList.add('cv-filtered-hidden');
                     }
                 });
 
                 if (visibleSubs > 0) {
-                    item.classList.remove('misa-filtered-hidden');
+                    item.classList.remove('cv-filtered-hidden');
                     if (q || mode !== 'ALL') {
                         item.classList.remove('is-collapsed');
                     }
                 } else {
-                    item.classList.add('misa-filtered-hidden');
+                    item.classList.add('cv-filtered-hidden');
                 }
             } else {
                 var rowText = (item.getAttribute('data-search-text') || '').toLowerCase();
-                var rowSw = item.querySelector('.misa-menu-switch');
+                var rowSw = item.querySelector('.cv-menu-switch');
                 var rowGranted = rowSw && rowSw.checked;
                 var rowMatchText = !q || rowText.indexOf(q) !== -1;
                 var rowMatchMode = mode === 'ALL'
                     || (mode === 'GRANTED' && rowGranted)
                     || (mode === 'DENIED' && !rowGranted);
                 if (rowMatchText && rowMatchMode) {
-                    item.classList.remove('misa-filtered-hidden');
+                    item.classList.remove('cv-filtered-hidden');
                 } else {
-                    item.classList.add('misa-filtered-hidden');
+                    item.classList.add('cv-filtered-hidden');
                 }
             }
         });
     }
 
-    function syncMisaRowState(row) {
-        var actions = Array.from(row.querySelectorAll('.misa-action-check'));
-        var menuSwitch = row.querySelector('.misa-menu-switch');
-        var badge = row.querySelector('.misa-switch-badge');
+    function syncPermissionRowState(row) {
+        var actions = Array.from(row.querySelectorAll('.cv-action-check'));
+        var menuSwitch = row.querySelector('.cv-menu-switch');
+        var badge = row.querySelector('.cv-switch-badge');
         if (!menuSwitch || !actions.length) return;
 
         var checkedCount = actions.filter(function (cb) { return cb.checked; }).length;
@@ -1010,13 +1010,13 @@
             row.classList.add('is-granted');
             if (badge) {
                 badge.textContent = 'Được phép';
-                badge.className = 'misa-switch-badge state-granted';
+                badge.className = 'cv-switch-badge state-granted';
             }
         } else {
             row.classList.remove('is-granted');
             if (badge) {
                 badge.textContent = 'Chưa cấp';
-                badge.className = 'misa-switch-badge state-denied';
+                badge.className = 'cv-switch-badge state-denied';
             }
         }
     }
@@ -1050,7 +1050,7 @@
     function toggleAllModules(containerId, expand) {
         var container = document.getElementById(containerId);
         if (!container) return;
-        container.querySelectorAll('.misa-feature-tree-group').forEach(function (grp) {
+        container.querySelectorAll('.cv-feature-tree-group').forEach(function (grp) {
             if (expand) {
                 grp.classList.remove('is-collapsed');
             } else {
@@ -1062,10 +1062,10 @@
     /**
      * Đồng bộ checkbox master & bộ đếm quyền của từng Phân hệ
      */
-    function syncMisaModuleState(moduleSection) {
-        var switches = Array.from(moduleSection.querySelectorAll('.misa-menu-switch'));
-        var modMaster = moduleSection.querySelector('.misa-module-master-check');
-        var counterBadge = moduleSection.querySelector('.misa-module-counter');
+    function syncModulePermissionState(moduleSection) {
+        var switches = Array.from(moduleSection.querySelectorAll('.cv-menu-switch'));
+        var modMaster = moduleSection.querySelector('.cv-module-master-check');
+        var counterBadge = moduleSection.querySelector('.cv-module-counter');
         if (!switches.length) return;
 
         var checkedCount = switches.filter(function (s) { return s.checked; }).length;
@@ -1087,11 +1087,11 @@
         if (counterBadge) {
             counterBadge.textContent = checkedCount + ' / ' + totalCount;
             if (checkedCount === totalCount) {
-                counterBadge.className = 'badge bg-success-subtle text-success border border-success-subtle px-2 py-0 ms-2 misa-module-counter';
+                counterBadge.className = 'badge bg-success-subtle text-success border border-success-subtle px-2 py-0 ms-2 cv-module-counter';
             } else if (checkedCount > 0) {
-                counterBadge.className = 'badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-0 ms-2 misa-module-counter';
+                counterBadge.className = 'badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-0 ms-2 cv-module-counter';
             } else {
-                counterBadge.className = 'badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-0 ms-2 misa-module-counter';
+                counterBadge.className = 'badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-0 ms-2 cv-module-counter';
             }
         }
     }
@@ -1104,13 +1104,13 @@
         var badge = container.querySelector('#mainSelectedCountBadge, #modalSelectedCountBadge');
         if (!badge) return;
 
-        var allRows = container.querySelectorAll('.misa-feature-row');
+        var allRows = container.querySelectorAll('.cv-feature-row');
         var activeRows = Array.from(allRows).filter(function (r) {
-            var sw = r.querySelector('.misa-menu-switch');
+            var sw = r.querySelector('.cv-menu-switch');
             return sw && sw.checked;
         });
 
-        var allActions = container.querySelectorAll('.misa-action-check');
+        var allActions = container.querySelectorAll('.cv-action-check');
         var uniqueCodes = new Set();
         allActions.forEach(function (cb) {
             var c = cb.getAttribute('data-code');
@@ -1118,7 +1118,7 @@
         });
 
         var checkedCodes = new Set();
-        container.querySelectorAll('.misa-action-check:checked').forEach(function (cb) {
+        container.querySelectorAll('.cv-action-check:checked').forEach(function (cb) {
             var c = cb.getAttribute('data-code');
             if (c) checkedCodes.add(c);
         });
@@ -1127,10 +1127,10 @@
         badge.textContent = activeRows.length + ' / ' + totalPerms + ' quyền';
     }
 
-    function refreshAllMisaStates(container) {
+    function refreshAllPermissionStates(container) {
         if (!container) return;
-        container.querySelectorAll('.misa-feature-row').forEach(syncMisaRowState);
-        container.querySelectorAll('.misa-feature-tree-group').forEach(syncGroupMasterState);
+        container.querySelectorAll('.cv-feature-row').forEach(syncPermissionRowState);
+        container.querySelectorAll('.cv-feature-tree-group').forEach(syncGroupMasterState);
         syncContainerCounter(container);
         if (container.id) {
             filterRoleMatrix(container.id);
@@ -1140,29 +1140,29 @@
     function toggleContainerPermissions(containerId, checked) {
         var container = document.getElementById(containerId);
         if (!container) return;
-        container.querySelectorAll('.misa-action-check:not(:disabled)').forEach(function (cb) {
+        container.querySelectorAll('.cv-action-check:not(:disabled)').forEach(function (cb) {
             cb.checked = checked;
         });
         // Tự động đưa bộ lọc về "Tất cả" để không bị ẩn nhóm sau khi Cho phép tất cả / Bỏ chọn
-        var allChip = container.querySelector('.misa-filter-chip[data-filter="ALL"]');
+        var allChip = container.querySelector('.cv-filter-chip[data-filter="ALL"]');
         if (allChip) {
-            container.querySelectorAll('.misa-filter-chip').forEach(function (c) { c.classList.remove('is-active'); });
+            container.querySelectorAll('.cv-filter-chip').forEach(function (c) { c.classList.remove('is-active'); });
             allChip.classList.add('is-active');
             container.setAttribute('data-status-filter', 'ALL');
         }
-        refreshAllMisaStates(container);
+        refreshAllPermissionStates(container);
     }
 
-    function filterMisaModule(containerId, moduleKey, tabBtn) {
+    function filterPermissionModule(containerId, moduleKey, tabBtn) {
         var container = document.getElementById(containerId);
         if (!container) return;
 
-        container.querySelectorAll('.misa-module-tab').forEach(function (btn) {
+        container.querySelectorAll('.cv-module-tab').forEach(function (btn) {
             btn.classList.remove('is-active');
         });
         if (tabBtn) tabBtn.classList.add('is-active');
 
-        container.querySelectorAll('.misa-module-section').forEach(function (sec) {
+        container.querySelectorAll('.cv-module-section').forEach(function (sec) {
             var key = sec.getAttribute('data-module-key');
             if (moduleKey === 'ALL' || key === moduleKey) {
                 sec.style.display = 'block';
@@ -1177,43 +1177,43 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         // Xử lý bật / tắt switch chức năng (41 quyền độc lập 1:1)
-        document.querySelectorAll('.misa-menu-switch').forEach(function (sw) {
+        document.querySelectorAll('.cv-menu-switch').forEach(function (sw) {
             sw.addEventListener('change', function () {
-                var row = sw.closest('.misa-feature-row');
-                var groupEl = sw.closest('.misa-feature-tree-group');
+                var row = sw.closest('.cv-feature-row');
+                var groupEl = sw.closest('.cv-feature-tree-group');
                 var container = sw.closest('#mainRoleMatrixContainer, #modalRoleMatrixContainer');
                 if (!row) return;
 
                 var isChecked = sw.checked;
-                row.querySelectorAll('.misa-action-check:not(:disabled)').forEach(function (cb) {
+                row.querySelectorAll('.cv-action-check:not(:disabled)').forEach(function (cb) {
                     cb.checked = isChecked;
                 });
 
-                syncMisaRowState(row);
+                syncPermissionRowState(row);
                 if (groupEl) syncGroupMasterState(groupEl);
                 if (container) syncContainerCounter(container);
             });
         });
 
         // Xử lý checkbox Chọn cả phân hệ
-        document.querySelectorAll('.misa-module-master-check').forEach(function (modCb) {
+        document.querySelectorAll('.cv-module-master-check').forEach(function (modCb) {
             modCb.addEventListener('change', function () {
-                var modSec = modCb.closest('.misa-module-section');
+                var modSec = modCb.closest('.cv-module-section');
                 var container = modCb.closest('#mainRoleMatrixContainer, #modalRoleMatrixContainer');
                 if (!modSec) return;
 
                 var isChecked = modCb.checked;
-                modSec.querySelectorAll('.misa-action-check:not(:disabled)').forEach(function (cb) {
+                modSec.querySelectorAll('.cv-action-check:not(:disabled)').forEach(function (cb) {
                     cb.checked = isChecked;
                 });
-                modSec.querySelectorAll('.misa-feature-row').forEach(syncMisaRowState);
-                syncMisaModuleState(modSec);
+                modSec.querySelectorAll('.cv-feature-row').forEach(syncPermissionRowState);
+                syncModulePermissionState(modSec);
                 if (container) syncContainerCounter(container);
             });
         });
 
-        refreshAllMisaStates(document.getElementById('mainRoleMatrixContainer'));
-        refreshAllMisaStates(document.getElementById('modalRoleMatrixContainer'));
+        refreshAllPermissionStates(document.getElementById('mainRoleMatrixContainer'));
+        refreshAllPermissionStates(document.getElementById('modalRoleMatrixContainer'));
 
         // Tự động sinh mã vai trò từ Tên hiển thị vai trò
         var newRoleDisplayName = document.getElementById('newRoleDisplayName');

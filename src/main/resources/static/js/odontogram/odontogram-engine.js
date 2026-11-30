@@ -233,17 +233,19 @@
   }
 
   function updateEraseUI() {
-    const btn = document.getElementById('btnCornerClear');
-    const icon = document.getElementById('btnCornerClearIcon');
-    const txt = document.getElementById('btnCornerClearText');
+    const btnDeselect = document.getElementById('btnCornerDeselect');
+    const txtDeselect = document.getElementById('btnCornerDeselectText');
+    const btnErase = document.getElementById('btnCornerErase');
     const upDown = document.getElementById('Canteeth_UpDown');
     const selTeethCount = new Set(Object.values(TeethSelected).map(v => String(v.Teeth))).size;
-    const isDeselect = !EraseMode && selTeethCount > 0;
+
     if (upDown) upDown.classList.toggle('eraser-cursor', EraseMode && !ReadOnlyMode);
-    if (btn) btn.classList.toggle('eraser-active', EraseMode && !ReadOnlyMode);
-    if (icon) icon.className = isDeselect ? 'bi bi-x-lg' : 'bi bi-eraser';
-    if (txt) {
-      txt.textContent = isDeselect ? `Bỏ chọn (${selTeethCount})` : 'Xóa nhanh';
+    if (btnErase) btnErase.classList.toggle('eraser-active', EraseMode && !ReadOnlyMode);
+    if (btnDeselect) {
+      btnDeselect.classList.toggle('d-none', ReadOnlyMode || selTeethCount === 0);
+    }
+    if (txtDeselect) {
+      txtDeselect.textContent = selTeethCount > 0 ? `Bỏ chọn (${selTeethCount})` : 'Bỏ chọn';
     }
   }
 
@@ -1703,16 +1705,19 @@
       });
     }
 
-    document.getElementById('btnCornerClear')?.addEventListener('click', () => {
+    document.getElementById('btnCornerDeselect')?.addEventListener('click', () => {
       if (ReadOnlyMode) return;
       const selIds = Array.from(new Set(Object.values(TeethSelected).map(v => v.Teeth)));
-      if (selIds.length > 0 && !EraseMode) {
+      if (selIds.length > 0) {
         TeethSelected = {};
         selIds.forEach(id => Dencan_Draw1Teeth(id));
         refreshSelectionChip();
-      } else {
-        toggleEraseMode();
       }
+    });
+
+    document.getElementById('btnCornerErase')?.addEventListener('click', () => {
+      if (ReadOnlyMode) return;
+      toggleEraseMode();
     });
 
     document.getElementById('btnUndo')?.addEventListener('click', performUndo);

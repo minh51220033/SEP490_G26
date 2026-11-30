@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 public class TreatmentPlanItemRequestDTO {
     private Long planItemId;
     private Long serviceId;
+    private Long workflowTemplateId;
     private String customServiceName;
     private String stepName;
     private String toothNumbers;

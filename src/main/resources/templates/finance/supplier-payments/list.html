@@ -5,7 +5,7 @@
     <th:block th:replace="~{fragments/head :: head('Thanh toán Nhà cung cấp')}"></th:block>
     <link rel="stylesheet" th:href="@{/css/finance.css}">
     <link rel="stylesheet" th:href="@{/css/expense-income.css}">
-    <link rel="stylesheet" th:href="@{/css/misa-pagination.css}">
+    <link rel="stylesheet" th:href="@{/css/cv-pagination.css}">
 </head>
 
 <body class="app-body fin-brand-theme">
@@ -61,7 +61,7 @@
                     </div>
                 </div>
 
-                <!-- Bộ lọc chuẩn MISA -->
+                <!-- Bộ lọc chuẩn CV-DCMS -->
                 <div class="fin-card fin-filter-container">
                     <form th:action="@{/supplier-payments}" method="get" id="spFilterForm" class="fin-filter-bar">
                         <input type="hidden" name="size" th:value="${pageSize}">
@@ -297,15 +297,15 @@
                         </table>
                     </div>
 
-                    <!-- Phân trang chuẩn MISA -->
-                    <div class="misa-pagination-footer" th:if="${paymentPage.totalElements > 0}">
-                        <div class="misa-pagination-left">
+                    <!-- Phân trang chuẩn CV-DCMS -->
+                    <div class="cv-pagination-footer" th:if="${paymentPage.totalElements > 0}">
+                        <div class="cv-pagination-left">
                             Tổng số: <strong th:text="${paymentPage.totalElements}">0</strong>
                         </div>
-                        <div class="misa-pagination-right">
-                            <div class="misa-page-size-wrapper">
+                        <div class="cv-pagination-right">
+                            <div class="cv-page-size-wrapper">
                                 <span>Số dòng/trang</span>
-                                <select class="form-select form-select-sm misa-page-size-select"
+                                <select class="form-select form-select-sm cv-page-size-select"
                                         onchange="changeSpPageSize(this.value)" aria-label="Số dòng trên mỗi trang">
                                     <option value="10" th:selected="${pageSize == 10}">10</option>
                                     <option value="25" th:selected="${pageSize == 25}">25</option>
@@ -313,25 +313,25 @@
                                     <option value="100" th:selected="${pageSize == 100}">100</option>
                                 </select>
                             </div>
-                            <div class="misa-page-range">
+                            <div class="cv-page-range">
                                 <span th:text="${(paymentPage.number * paymentPage.size) + 1}">1</span> -
                                 <span th:text="${(paymentPage.number + 1) * paymentPage.size > paymentPage.totalElements ? paymentPage.totalElements : (paymentPage.number + 1) * paymentPage.size}">10</span>
                             </div>
                             <div class="d-flex align-items-center gap-1" th:if="${paymentPage.totalPages > 1}">
                                 <a th:href="@{/supplier-payments(branchId=${selectedBranchId}, supplierId=${selectedSupplierId}, debtStatus=${selectedDebtStatus}, keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=0)}"
-                                   class="misa-nav-btn" th:classappend="${paymentPage.first} ? 'disabled'" title="Trang đầu">
+                                   class="cv-nav-btn" th:classappend="${paymentPage.first} ? 'disabled'" title="Trang đầu">
                                     <i class="bi bi-chevron-bar-left"></i>
                                 </a>
                                 <a th:href="@{/supplier-payments(branchId=${selectedBranchId}, supplierId=${selectedSupplierId}, debtStatus=${selectedDebtStatus}, keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${paymentPage.number - 1})}"
-                                   class="misa-nav-btn" th:classappend="${paymentPage.first} ? 'disabled'" title="Trang trước">
+                                   class="cv-nav-btn" th:classappend="${paymentPage.first} ? 'disabled'" title="Trang trước">
                                     <i class="bi bi-chevron-left"></i>
                                 </a>
                                 <a th:href="@{/supplier-payments(branchId=${selectedBranchId}, supplierId=${selectedSupplierId}, debtStatus=${selectedDebtStatus}, keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${paymentPage.number + 1})}"
-                                   class="misa-nav-btn" th:classappend="${paymentPage.last} ? 'disabled'" title="Trang sau">
+                                   class="cv-nav-btn" th:classappend="${paymentPage.last} ? 'disabled'" title="Trang sau">
                                     <i class="bi bi-chevron-right"></i>
                                 </a>
                                 <a th:href="@{/supplier-payments(branchId=${selectedBranchId}, supplierId=${selectedSupplierId}, debtStatus=${selectedDebtStatus}, keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${paymentPage.totalPages - 1})}"
-                                   class="misa-nav-btn" th:classappend="${paymentPage.last} ? 'disabled'" title="Trang cuối">
+                                   class="cv-nav-btn" th:classappend="${paymentPage.last} ? 'disabled'" title="Trang cuối">
                                     <i class="bi bi-chevron-bar-right"></i>
                                 </a>
                             </div>
