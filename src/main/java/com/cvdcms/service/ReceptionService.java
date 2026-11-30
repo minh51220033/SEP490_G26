@@ -944,11 +944,11 @@ public class ReceptionService {
     }
 
     /**
-     * Đối chiếu thời gian check-in của server với expected_time trong cửa sổ đúng giờ [-15p, +15p]:
-     * - [expected_time - 15 phút, expected_time + 15 phút] (tính cả 2 biên) -> đúng giờ (Priority 2).
-     * - Đến sớm hơn 15 phút (< expected_time - 15 phút) -> không thuộc nhóm đúng giờ (Priority 4).
-     * - 16..30 phút sau expected_time -> trễ giờ (Priority 4, is_booked_and_on_time = false).
-     * - > 30 phút sau expected_time -> quá hạn NO_SHOW, không cho check-in bằng lịch hẹn cũ.
+     * Đối chiếu thời gian check-in của server với expected_time theo cơ chế Grace Period:
+     * - [expected_time - 15 phút, expected_time + 15 phút] -> đúng giờ (giữ nguyên slot khám, Priority 2).
+     * - Đến sớm hơn 15 phút (< expected_time - 15 phút) -> chờ tới giờ hẹn (EARLY_WAITING).
+     * - Trễ 16..45 phút sau expected_time -> tự động hạ trạng thái "Chờ lấp chỗ trống" (Standby / Walk-in, is_booked_and_on_time = false).
+     * - Trễ > 45 phút sau expected_time -> quá hạn NO_SHOW, không cho check-in bằng lịch hẹn cũ (giải phóng ghế).
      */
     private boolean evaluateGracePeriodAndRejectExpired(Appointment appointment, LocalDateTime checkInTime) {
         if (appointment.getExpectedTime() == null || appointment.getAppointmentDate() == null) {
@@ -957,7 +957,7 @@ public class ReceptionService {
         LocalDateTime expectedDateTime = LocalDateTime.of(appointment.getAppointmentDate(), appointment.getExpectedTime());
         if (checkInTime.isAfter(expectedDateTime.plusMinutes(com.cvdcms.service.AppointmentSlotService.NO_SHOW_CUTOFF_MINUTES))) {
             throw error(HttpStatus.CONFLICT,
-                    "Lịch hẹn đã quá 30 phút so với giờ hẹn dự kiến (đủ điều kiện NO_SHOW). Vui lòng tiếp nhận theo luồng Walk-in mới nếu bệnh nhân vẫn muốn khám.");
+                    "Lịch hẹn đã trễ quá 45 phút so với giờ hẹn dự kiến (NO_SHOW – đã giải phóng ghế). Vui lòng chuyển ca tiếp theo hoặc tiếp nhận theo luồng Khám sơ bộ / Walk-in mới.");
         }
         LocalDateTime earliestOnTime = expectedDateTime.minusMinutes(com.cvdcms.service.AppointmentSlotService.GRACE_PERIOD_MINUTES);
         LocalDateTime latestOnTime = expectedDateTime.plusMinutes(com.cvdcms.service.AppointmentSlotService.GRACE_PERIOD_MINUTES);
@@ -1201,10 +1201,142 @@ public class ReceptionService {
                 canRevert = canRevertVisit(v);
             }
         }
+        int requiredDurationMin = a.getDurationMinutes() != null && a.getDurationMinutes() > 0
+                ? a.getDurationMinutes()
+                : (a.getService() != null && a.getService().getEstimatedDurationMinutes() != null && a.getService().getEstimatedDurationMinutes() > 0
+                        ? a.getService().getEstimatedDurationMinutes() : 30);
+        LocalTime sessionEnd = resolveSessionEndTime(a.getPreferredSession());
+        long remainingSessionMin = 999L;
+        if (a.getAppointmentDate() != null && a.getAppointmentDate().isEqual(today) && sessionEnd != null) {
+            remainingSessionMin = Duration.between(LocalTime.now(CLINIC_ZONE), sessionEnd).toMinutes();
+        }
+        boolean nearEndOfShiftOverflow = a.getStatus() != AppointmentStatus.CHECKED_IN
+                && remainingSessionMin < requiredDurationMin
+                && remainingSessionMin > -120;
+        String serviceName = a.getService() != null ? a.getService().getServiceName() : "Khám & tư vấn tổng quát";
         return new AppointmentRow(a.getAppointmentId(), a.getAppointmentCode(), patientRow(a.getPatientProfile()),
                 a.getExpectedTime(), a.getInitialSymptoms(),
                 a.getDoctor() == null ? "Chưa chỉ định" : a.getDoctor().getFullName(),
-                a.getStatus(), UUID.randomUUID().toString(), lateMinutes, canRevert);
+                a.getStatus(), UUID.randomUUID().toString(), lateMinutes, canRevert,
+                serviceName, requiredDurationMin, Math.max(0, remainingSessionMin), nearEndOfShiftOverflow);
+    }
+
+    private LocalTime resolveSessionEndTime(com.cvdcms.entity.enums.PreferredSession session) {
+        if (session == null) return LocalTime.of(17, 30);
+        return switch (session) {
+            case MORNING -> LocalTime.of(12, 0);
+            case AFTERNOON -> LocalTime.of(17, 30);
+            case EVENING -> LocalTime.of(21, 30);
+            default -> LocalTime.of(17, 30);
+        };
+    }
+
+    /**
+     * TC-EDGE-02 Phương án 1: Chuyển lịch hẹn sang ca tiếp theo (Sáng -> Chiều, Chiều -> Tối, Tối -> Sáng hôm sau)
+     * khi khách đến trễ gần hết ca trực và không đủ thời lượng làm thủ thuật chính.
+     */
+    @Transactional
+    public String rescheduleToNextSession(HttpSession session, Long appointmentId) {
+        ReceptionAccess.Scope scope = access.require(session);
+        Appointment appointment = appointments.findById(appointmentId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy lịch hẹn."));
+        Long branchId = appointment.getBranch().getBranchId();
+        if (!scope.permits(branchId)) {
+            throw error(HttpStatus.FORBIDDEN, "Không có quyền thao tác tại chi nhánh này.");
+        }
+        if (appointment.getStatus() == AppointmentStatus.CHECKED_IN
+                || appointment.getStatus() == AppointmentStatus.COMPLETED
+                || appointment.getStatus() == AppointmentStatus.CANCELLED) {
+            throw error(HttpStatus.CONFLICT, "Không thể chuyển ca cho lịch hẹn ở trạng thái " + appointment.getStatus() + ".");
+        }
+
+        String oldSnap = snapshot(appointment);
+        com.cvdcms.entity.enums.PreferredSession currentSession = appointment.getPreferredSession() != null
+                ? appointment.getPreferredSession()
+                : com.cvdcms.entity.enums.PreferredSession.MORNING;
+        LocalDate newDate = appointment.getAppointmentDate() != null ? appointment.getAppointmentDate() : LocalDate.now(CLINIC_ZONE);
+        com.cvdcms.entity.enums.PreferredSession nextSession;
+        LocalTime nextTime;
+        String nextLabel;
+        switch (currentSession) {
+            case MORNING -> {
+                nextSession = com.cvdcms.entity.enums.PreferredSession.AFTERNOON;
+                nextTime = LocalTime.of(13, 30);
+                nextLabel = "Ca Chiều (13:30) hôm nay";
+            }
+            case AFTERNOON -> {
+                nextSession = com.cvdcms.entity.enums.PreferredSession.EVENING;
+                nextTime = LocalTime.of(18, 0);
+                nextLabel = "Ca Tối (18:00) hôm nay";
+            }
+            case EVENING -> {
+                newDate = newDate.plusDays(1);
+                nextSession = com.cvdcms.entity.enums.PreferredSession.MORNING;
+                nextTime = LocalTime.of(8, 30);
+                nextLabel = "Ca Sáng (08:30) ngày mai";
+            }
+            default -> {
+                nextSession = com.cvdcms.entity.enums.PreferredSession.AFTERNOON;
+                nextTime = LocalTime.of(13, 30);
+                nextLabel = "Ca Chiều (13:30) hôm nay";
+            }
+        }
+        appointment.setAppointmentDate(newDate);
+        appointment.setPreferredSession(nextSession);
+        appointment.setExpectedTime(nextTime);
+        appointment.syncExpectedEndTime();
+        if (appointment.getStatus() == AppointmentStatus.PENDING || appointment.getStatus() == AppointmentStatus.NO_SHOW) {
+            appointment.setStatus(AppointmentStatus.CONFIRMED);
+        }
+        appointments.saveAndFlush(appointment);
+        recordHistory(appointment, scope.user().getUserId(), "RESCHEDULE_NEXT_SESSION",
+                oldSnap, snapshot(appointment), "Chuyển sang " + nextLabel + " do khách đến gần hết ca trực");
+        return "Đã chuyển lịch hẹn " + appointment.getAppointmentCode() + " sang " + nextLabel + ".";
+    }
+
+    /**
+     * TC-EDGE-02 Phương án 2: Chỉ khám tổng quát / tư vấn sơ bộ (~20 phút) trong thời gian còn lại của ca
+     * và ghi chú hẹn thủ thuật chính (mài răng / bọc sứ...) vào hôm sau.
+     */
+    @Transactional
+    public VisitResult checkInQuickConsultation(HttpSession session, Long appointmentId, String symptoms, String requestKey) {
+        ReceptionAccess.Scope scope = access.require(session);
+        Appointment appointment = appointments.findById(appointmentId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy lịch hẹn."));
+        Long branchId = appointment.getBranch().getBranchId();
+        if (!scope.permits(branchId)) {
+            throw error(HttpStatus.FORBIDDEN, "Không có quyền thao tác tại chi nhánh này.");
+        }
+        Branch branch = lockedBranches != null
+                ? lockedBranches.findByIdForBooking(branchId).orElse(appointment.getBranch())
+                : appointment.getBranch();
+
+        LocalDateTime nowDateTime = LocalDateTime.now(CLINIC_ZONE);
+        String baseSymptoms = symptoms != null && !symptoms.isBlank()
+                ? symptoms.trim()
+                : (appointment.getInitialSymptoms() != null ? appointment.getInitialSymptoms().trim() : "Khám tổng quát / tư vấn sơ bộ");
+        String resolvedSymptoms = "[Tư vấn sơ bộ ~20p - Hẹn thủ thuật hôm sau] " + baseSymptoms;
+        if (resolvedSymptoms.length() > 500) {
+            resolvedSymptoms = resolvedSymptoms.substring(0, 500);
+        }
+
+        Visit visit = newVisit(appointment.getPatientProfile(), branch, VisitType.WALK_IN,
+                appointment.getAppointmentId(), resolvedSymptoms, nowDateTime, false, false);
+        visit.setPrimaryDoctor(appointment.getDoctor());
+        visit.setNotes("[TC-EDGE-02] Bệnh nhân đến gần hết ca trực – chỉ khám tổng quát/tư vấn sơ bộ ~20 phút, hẹn thực hiện thủ thuật chính vào hôm sau.");
+        autoAssignDoctorOnCheckIn(branch, visit, nowDateTime);
+        visits.saveAndFlush(visit);
+
+        if (appointment.getStatus() == AppointmentStatus.PENDING || appointment.getStatus() == AppointmentStatus.CONFIRMED) {
+            appointment.setStatus(AppointmentStatus.CHECKED_IN);
+            appointments.saveAndFlush(appointment);
+        }
+        if (queueCoordinator != null) {
+            queueCoordinator.issueTicketForVisitIfEligible(visit.getVisitId(), scope.user().getUserId());
+        }
+        audit(session, branch, "QUICK_CONSULT_CHECK_IN", visit,
+                Map.of("appointmentId", appointmentId, "visitCode", visit.getVisitCode(), "mode", "QUICK_CONSULT_20M"));
+        return result(visit);
     }
 
     private VisitRow visitRow(Visit v, Map<Long, QueueTicket> ticketMap) {
@@ -1271,11 +1403,20 @@ public class ReceptionService {
     }
     public record AppointmentRow(Long id, String code, PatientRow patient, LocalTime expectedTime,
                                  String symptoms, String doctorName, AppointmentStatus status, String requestKey,
-                                 long lateMinutes, boolean canRevert) {
+                                 long lateMinutes, boolean canRevert,
+                                 String serviceName, int requiredDurationMinutes, long remainingSessionMinutes,
+                                 boolean nearEndOfShiftOverflow) {
+        public AppointmentRow(Long id, String code, PatientRow patient, LocalTime expectedTime,
+                              String symptoms, String doctorName, AppointmentStatus status, String requestKey,
+                              long lateMinutes, boolean canRevert) {
+            this(id, code, patient, expectedTime, symptoms, doctorName, status, requestKey, lateMinutes, canRevert,
+                    "Khám & tư vấn tổng quát", 30, 999L, false);
+        }
         public AppointmentRow(Long id, String code, PatientRow patient, LocalTime expectedTime,
                               String symptoms, String doctorName, AppointmentStatus status, String requestKey,
                               long lateMinutes) {
-            this(id, code, patient, expectedTime, symptoms, doctorName, status, requestKey, lateMinutes, status == AppointmentStatus.CHECKED_IN);
+            this(id, code, patient, expectedTime, symptoms, doctorName, status, requestKey, lateMinutes,
+                    status == AppointmentStatus.CHECKED_IN, "Khám & tư vấn tổng quát", 30, 999L, false);
         }
     }
     public record VisitRow(Long id, String code, PatientRow patient, VisitType type,

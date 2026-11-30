@@ -110,6 +110,36 @@ public class ReceptionCheckInController {
         return "redirect:/reception/check-in?branchId=" + branchId;
     }
 
+    @PostMapping("/appointments/{id}/reschedule-next-session")
+    public String rescheduleNextSession(@PathVariable Long id, @RequestParam Long branchId,
+                                        HttpSession session, RedirectAttributes redirect) {
+        try {
+            String msg = service.rescheduleToNextSession(session, id);
+            redirect.addFlashAttribute("notice", msg);
+        } catch (ResponseStatusException e) {
+            redirect.addFlashAttribute("error", e.getReason());
+        }
+        return "redirect:/reception/check-in?branchId=" + branchId;
+    }
+
+    @PostMapping("/appointments/{id}/quick-consult-check-in")
+    public String quickConsultCheckIn(@PathVariable Long id, @RequestParam Long branchId,
+                                      @RequestParam(required = false) String symptoms,
+                                      @RequestParam(required = false) String requestKey,
+                                      HttpSession session, RedirectAttributes redirect) {
+        try {
+            var r = service.checkInQuickConsultation(session, id, symptoms, requestKey);
+            redirect.addFlashAttribute("notice",
+                    "Đã tiếp đón Khám tổng quát / Tư vấn sơ bộ (~20 phút) cho " + r.patientName() + " – Lượt khám " + r.code() + ". Hẹn thủ thuật chính vào hôm sau.");
+            redirect.addFlashAttribute("checkedInVisitId", r.id());
+            redirect.addFlashAttribute("checkedInPatientName", r.patientName());
+            redirect.addFlashAttribute("checkedInCode", r.code());
+        } catch (ResponseStatusException e) {
+            redirect.addFlashAttribute("error", e.getReason());
+        }
+        return "redirect:/reception/check-in?branchId=" + branchId;
+    }
+
     @PostMapping("/appointments/{id}/revert")
     public String revertCheckIn(@PathVariable Long id, @RequestParam(required = false) Long branchId,
                                 @RequestParam(required = false) String returnUrl,

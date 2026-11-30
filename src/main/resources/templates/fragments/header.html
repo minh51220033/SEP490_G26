@@ -1,117 +1,108 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
+
 <body>
 
-<!-- ===================================================================== -->
-<!-- 1. HEADER TRANG CUSTOMER PORTAL CÔNG KHAI: sticky + menu động + phân quyền -->
-<!--    Cách dùng: <header th:replace="~{fragments/header :: siteHeader}"></header> -->
-<!-- ===================================================================== -->
+    <!-- ===================================================================== -->
+    <!-- 1. HEADER TRANG CUSTOMER PORTAL CÔNG KHAI: sticky + menu động + phân quyền -->
+    <!--    Cách dùng: <header th:replace="~{fragments/header :: siteHeader}"></header> -->
+    <!-- ===================================================================== -->
 
-<header th:fragment="siteHeader" class="site-header"
+    <header th:fragment="siteHeader" class="site-header"
         th:with="roleNames=${(session != null and session.roleNames != null and !#lists.isEmpty(session.roleNames)) ? session.roleNames : (roleNames != null ? roleNames : {})},
                  displayName=${(displayName != null and !#strings.isEmpty(displayName)) ? displayName : (session != null and session.loggedInUser != null ? session.loggedInUser.username : '')}">
 
-    <!-- Thanh thông báo trên cùng: lấy dữ liệu cơ sở động từ DB nếu có -->
-    <div class="announcement-bar">
-        <div class="container-xl announcement-bar__inner">
-            <i class="bi bi-shield-check" aria-hidden="true"></i>
-            <p class="mb-0" th:if="${primaryBranch != null}">
-                Hệ thống Nha khoa Cường Việt ·
-                <strong th:text="${primaryBranch.branchName}">Cơ sở chính</strong>
-                <span th:if="${primaryBranch.openingTime != null and primaryBranch.closingTime != null}">
-                    (<span th:text="${#temporals.format(primaryBranch.openingTime, 'HH:mm')} + ' - ' + ${#temporals.format(primaryBranch.closingTime, 'HH:mm')}">08:00 - 20:00</span>)
-                </span>
-            </p>
-            <p class="mb-0" th:if="${primaryBranch == null}">
-                Hệ thống Nha khoa Cường Việt — Chăm sóc nụ cười toàn diện, chuẩn y khoa.
-            </p>
+        <!-- Thanh thông báo trên cùng: lấy dữ liệu cơ sở động từ DB nếu có -->
+        <div class="announcement-bar">
+            <div class="container-xl announcement-bar__inner">
+                <i class="bi bi-shield-check" aria-hidden="true"></i>
+                <p class="mb-0" th:if="${primaryBranch != null}">
+                    Hệ thống Nha khoa Cường Việt ·
+                    <strong th:text="${primaryBranch.branchName}">Cơ sở chính</strong>
+                    <span th:if="${primaryBranch.openingTime != null and primaryBranch.closingTime != null}">
+                        (<span
+                            th:text="${#temporals.format(primaryBranch.openingTime, 'HH:mm')} + ' - ' + ${#temporals.format(primaryBranch.closingTime, 'HH:mm')}">08:00
+                            - 20:00</span>)
+                    </span>
+                </p>
+                <p class="mb-0" th:if="${primaryBranch == null}">
+                    Hệ thống Nha khoa Cường Việt — Chăm sóc nụ cười toàn diện, chuẩn y khoa.
+                </p>
 
+            </div>
         </div>
-    </div>
 
-    <div class="site-header__bar">
-        <div class="container-xl site-header__inner">
+        <div class="site-header__bar">
+            <div class="container-xl site-header__inner">
 
-            <a th:replace="~{fragments/logo :: logo('dark')}"></a>
+                <a th:replace="~{fragments/logo :: logo('dark')}"></a>
 
-            <!-- Nút hamburger: hiển thị trên mobile/tablet -->
-            <button type="button" class="site-header__toggle" data-nav-toggle
-                    aria-controls="siteNav" aria-expanded="false" aria-label="Mở menu">
-                <i class="bi bi-list" aria-hidden="true"></i>
-            </button>
+                <!-- Nút hamburger: hiển thị trên mobile/tablet -->
+                <button type="button" class="site-header__toggle" data-nav-toggle aria-controls="siteNav"
+                    aria-expanded="false" aria-label="Mở menu">
+                    <i class="bi bi-list" aria-hidden="true"></i>
+                </button>
 
-            <nav class="site-nav" id="siteNav" aria-label="Điều hướng chính">
-                <ul class="site-nav__list">
+                <nav class="site-nav" id="siteNav" aria-label="Điều hướng chính">
+                    <ul class="site-nav__list">
 
-                    <li class="site-nav__item">
-                        <a th:href="@{/}"
-                           class="site-nav__link"
-                           th:classappend="${activeNav == 'home'} ? 'is-active' : ''">
-                            Trang chủ
-                        </a>
-                    </li>
-
-                    <li class="site-nav__item">
-                        <a th:href="@{/about}"
-                           class="site-nav__link"
-                           th:classappend="${activeNav == 'about'} ? 'is-active' : ''">
-                            Giới thiệu
-                        </a>
-                    </li>
-
-                    <!-- DROPDOWN: DỊCH VỤ ĐỘNG TỪ DB -->
-                    <li class="site-nav__item" data-dropdown>
-                        <button type="button"
-                                class="site-nav__link"
-                                th:classappend="${activeNav == 'services'} ? 'is-active' : ''"
-                                data-dropdown-toggle aria-expanded="false">
-                            Dịch vụ <i class="bi bi-chevron-down" aria-hidden="true"></i>
-                        </button>
-                        <div class="simple-menu">
-                            <a th:href="@{/services}" class="fw-semibold text-primary">
-                                <i class="bi bi-grid-fill me-1"></i> Tất cả dịch vụ &amp; bảng giá
+                        <li class="site-nav__item">
+                            <a th:href="@{/}" class="site-nav__link"
+                                th:classappend="${activeNav == 'home'} ? 'is-active' : ''">
+                                Trang chủ
                             </a>
-                            <th:block th:if="${headerServiceCategories != null and !#lists.isEmpty(headerServiceCategories)}">
-                                <a th:each="cat : ${headerServiceCategories}"
-                                   th:href="@{/services(categoryId=${cat.categoryId})}"
-                                   th:text="${cat.categoryName}">Nhóm dịch vụ</a>
-                            </th:block>
-                        </div>
-                    </li>
+                        </li>
 
-                    <li class="site-nav__item">
-                        <a th:href="@{/doctors}"
-                           class="site-nav__link"
-                           th:classappend="${activeNav == 'doctors'} ? 'is-active' : ''">
-                            Đội ngũ bác sĩ
-                        </a>
-                    </li>
+                        <li class="site-nav__item">
+                            <a th:href="@{/about}" class="site-nav__link"
+                                th:classappend="${activeNav == 'about'} ? 'is-active' : ''">
+                                Giới thiệu
+                            </a>
+                        </li>
 
-                    <li class="site-nav__item">
-                        <a th:href="@{/news}"
-                           class="site-nav__link"
-                           th:classappend="${activeNav == 'news'} ? 'is-active' : ''">
-                            Tin tức
-                        </a>
-                    </li>
+                        <!-- DROPDOWN: DỊCH VỤ ĐỘNG TỪ DB -->
+                        <li class="site-nav__item" data-dropdown>
+                            <button type="button" class="site-nav__link"
+                                th:classappend="${activeNav == 'services'} ? 'is-active' : ''" data-dropdown-toggle
+                                aria-expanded="false">
+                                Dịch vụ <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                            </button>
+                            <div class="simple-menu">
+                                <a th:href="@{/services}" class="fw-semibold text-primary">
+                                    <i class="bi bi-grid-fill me-1"></i> Tất cả dịch vụ &amp; bảng giá
+                                </a>
+                                <th:block
+                                    th:if="${headerServiceCategories != null and !#lists.isEmpty(headerServiceCategories)}">
+                                    <a th:each="cat : ${headerServiceCategories}"
+                                        th:href="@{/services(categoryId=${cat.categoryId})}"
+                                        th:text="${cat.categoryName}">Nhóm dịch vụ</a>
+                                </th:block>
+                            </div>
+                        </li>
 
-                    <li class="site-nav__item">
-                        <a th:href="@{/contact}"
-                           class="site-nav__link"
-                           th:classappend="${activeNav == 'contact'} ? 'is-active' : ''">
-                            Chi nhánh &amp; Liên hệ
-                        </a>
-                    </li>
-                </ul>
+                        <li class="site-nav__item">
+                            <a th:href="@{/doctors}" class="site-nav__link"
+                                th:classappend="${activeNav == 'doctors'} ? 'is-active' : ''">
+                                Đội ngũ bác sĩ
+                            </a>
+                        </li>
 
-                <div class="site-nav__actions">
-                    <!-- Hotline động theo cơ sở người dùng đang chọn (hoặc 0987654321 khi chưa đăng nhập) -->
-                    <a th:with="phone=${effectiveContactPhone != null and !#strings.isEmpty(effectiveContactPhone) ? effectiveContactPhone : '0987654321'}"
-                       th:href="'tel:' + ${phone}"
-                       class="site-nav__phone">
-                        <i class="bi bi-telephone-fill text-primary" aria-hidden="true"></i>
-                        <span th:text="${phone}">0987654321</span>
-                    </a>
+                        <li class="site-nav__item">
+                            <a th:href="@{/news}" class="site-nav__link"
+                                th:classappend="${activeNav == 'news'} ? 'is-active' : ''">
+                                Tin tức
+                            </a>
+                        </li>
+
+                        <li class="site-nav__item">
+                            <a th:href="@{/contact}" class="site-nav__link"
+                                th:classappend="${activeNav == 'contact'} ? 'is-active' : ''">
+                                Chi nhánh &amp; Liên hệ
+                            </a>
+                        </li>
+                    </ul>
+
+
 
                     <!-- TRƯỜNG HỢP 1: KHÁCH CHƯA ĐĂNG NHẬP (GUEST) -->
                     <th:block th:if="${session.loggedInUser == null}">
@@ -133,31 +124,31 @@
                         </a>
 
                         <div class="site-nav__item position-relative" data-dropdown>
-                            <button type="button" class="cp-user-pill" data-dropdown-toggle
-                                    aria-expanded="false" aria-haspopup="true">
+                            <button type="button" class="cp-user-pill" data-dropdown-toggle aria-expanded="false"
+                                aria-haspopup="true">
                                 <img th:if="${defaultPatientProfile != null
                                           and defaultPatientProfile.avatarUrl != null
                                           and !#strings.isEmpty(defaultPatientProfile.avatarUrl)}"
-                                     th:src="${defaultPatientProfile.avatarUrl}"
-                                     alt="Ảnh đại diện" class="cp-user-pill__avatar">
+                                    th:src="${defaultPatientProfile.avatarUrl}" alt="Ảnh đại diện"
+                                    class="cp-user-pill__avatar">
                                 <span th:if="${defaultPatientProfile == null
                                            or defaultPatientProfile.avatarUrl == null
                                            or #strings.isEmpty(defaultPatientProfile.avatarUrl)}"
-                                      class="cp-user-pill__avatar"
-                                      th:text="${displayName != null and !#strings.isEmpty(displayName)
+                                    class="cp-user-pill__avatar" th:text="${displayName != null and !#strings.isEmpty(displayName)
                                               ? #strings.substring(displayName, 0, 1).toUpperCase()
                                               : 'B'}">B</span>
-                                <span class="cp-user-pill__name"
-                                      th:text="${displayName != null and !#strings.isEmpty(displayName)
+                                <span class="cp-user-pill__name" th:text="${displayName != null and !#strings.isEmpty(displayName)
                                               ? displayName : session.loggedInUser.username}">Bệnh nhân</span>
-                                <span data-chat-unread-badge class="cp-user-unread-badge" th:hidden="${chatUnreadCount == null or chatUnreadCount <= 0}" th:text="${chatUnreadCount != null and chatUnreadCount > 99 ? '99+' : (chatUnreadCount ?: 0)}" title="Tin nhắn chưa đọc">0</span>
+                                <span data-chat-unread-badge class="cp-user-unread-badge"
+                                    th:hidden="${chatUnreadCount == null or chatUnreadCount <= 0}"
+                                    th:text="${chatUnreadCount != null and chatUnreadCount > 99 ? '99+' : (chatUnreadCount ?: 0)}"
+                                    title="Tin nhắn chưa đọc">0</span>
                                 <i class="bi bi-chevron-down small text-muted" aria-hidden="true"></i>
                             </button>
 
                             <div class="cp-user-dropdown">
                                 <div class="user-dropdown__header">
-                                    <div class="user-dropdown__name"
-                                         th:text="${displayName != null and !#strings.isEmpty(displayName)
+                                    <div class="user-dropdown__name" th:text="${displayName != null and !#strings.isEmpty(displayName)
                                                  ? displayName : session.loggedInUser.username}">Bệnh nhân</div>
                                     <div class="user-dropdown__role">Khách hàng / Bệnh nhân</div>
                                 </div>
@@ -166,16 +157,15 @@
                                     <i class="bi bi-person-circle" aria-hidden="true"></i> Thông tin cá nhân
                                 </a>
                                 <a th:href="@{/portal/records}" class="dropdown-item-link">
-                                    <i class="bi bi-folder2-open" aria-hidden="true"></i> Hồ sơ bệnh nhân &amp; Kết quả khám
+                                    <i class="bi bi-folder2-open" aria-hidden="true"></i> Hồ sơ bệnh nhân &amp; Kết quả
+                                    khám
                                 </a>
                                 <a th:href="@{/portal/appointments}" class="dropdown-item-link">
                                     <i class="bi bi-calendar2-week" aria-hidden="true"></i> Lịch hẹn của tôi
                                 </a>
-                                <a th:href="@{/profile/change-password}" class="dropdown-item-link">
-                                    <i class="bi bi-shield-lock" aria-hidden="true"></i> Đổi mật khẩu
-                                </a>
                                 <form th:action="@{/logout}" method="post" class="m-0">
-                                    <button type="submit" class="dropdown-item-link dropdown-item-link--danger w-100 border-0 bg-transparent text-start">
+                                    <button type="submit"
+                                        class="dropdown-item-link dropdown-item-link--danger w-100 border-0 bg-transparent text-start">
                                         <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Đăng xuất
                                     </button>
                                 </form>
@@ -190,27 +180,27 @@
                         </a>
 
                         <div class="site-nav__item position-relative" data-dropdown>
-                            <button type="button" class="cp-user-pill" data-dropdown-toggle
-                                    aria-expanded="false" aria-haspopup="true">
-                                <span class="cp-user-pill__avatar"
-                                      th:text="${displayName != null and !#strings.isEmpty(displayName)
+                            <button type="button" class="cp-user-pill" data-dropdown-toggle aria-expanded="false"
+                                aria-haspopup="true">
+                                <span class="cp-user-pill__avatar" th:text="${displayName != null and !#strings.isEmpty(displayName)
                                               ? #strings.substring(displayName, 0, 1).toUpperCase()
                                               : 'N'}">N</span>
-                                <span class="cp-user-pill__name"
-                                      th:text="${displayName != null and !#strings.isEmpty(displayName)
+                                <span class="cp-user-pill__name" th:text="${displayName != null and !#strings.isEmpty(displayName)
                                               ? displayName : session.loggedInUser.username}">Nhân viên</span>
-                                <span data-chat-unread-badge class="cp-user-unread-badge" th:hidden="${chatUnreadCount == null or chatUnreadCount <= 0}" th:text="${chatUnreadCount != null and chatUnreadCount > 99 ? '99+' : (chatUnreadCount ?: 0)}" title="Tin nhắn chưa đọc">0</span>
+                                <span data-chat-unread-badge class="cp-user-unread-badge"
+                                    th:hidden="${chatUnreadCount == null or chatUnreadCount <= 0}"
+                                    th:text="${chatUnreadCount != null and chatUnreadCount > 99 ? '99+' : (chatUnreadCount ?: 0)}"
+                                    title="Tin nhắn chưa đọc">0</span>
                                 <i class="bi bi-chevron-down small text-muted" aria-hidden="true"></i>
                             </button>
 
                             <div class="cp-user-dropdown">
                                 <div class="user-dropdown__header">
-                                    <div class="user-dropdown__name"
-                                         th:text="${displayName != null and !#strings.isEmpty(displayName)
+                                    <div class="user-dropdown__name" th:text="${displayName != null and !#strings.isEmpty(displayName)
                                                  ? displayName : session.loggedInUser.username}">Nhân viên</div>
-                                    <div class="user-dropdown__role"
-                                         th:text="${roleNames != null and !#lists.isEmpty(roleNames)
-                                                 ? #strings.listJoin(roleNames, ', ') : 'Nhân sự nội bộ'}">Vai trò</div>
+                                    <div class="user-dropdown__role" th:text="${roleNames != null and !#lists.isEmpty(roleNames)
+                                                 ? #strings.listJoin(roleNames, ', ') : 'Nhân sự nội bộ'}">Vai trò
+                                    </div>
                                 </div>
 
                                 <a th:href="@{/home}" class="dropdown-item-link">
@@ -223,33 +213,61 @@
                                     <i class="bi bi-shield-lock" aria-hidden="true"></i> Đổi mật khẩu
                                 </a>
                                 <form th:action="@{/logout}" method="post" class="m-0">
-                                    <button type="submit" class="dropdown-item-link dropdown-item-link--danger w-100 border-0 bg-transparent text-start">
+                                    <button type="submit"
+                                        class="dropdown-item-link dropdown-item-link--danger w-100 border-0 bg-transparent text-start">
                                         <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Đăng xuất
                                     </button>
                                 </form>
                             </div>
                         </div>
                     </th:block>
-                </div>
+            </div>
             </nav>
 
         </div>
-    </div>
-</header>
+        </div>
+        <script>
+            (function () {
+                if (window.__cvGlobalBookingRedirectBound) return;
+                window.__cvGlobalBookingRedirectBound = true;
+                document.addEventListener('click', function (ev) {
+                    const btn = ev.target && ev.target.closest ? ev.target.closest('[data-open-booking]') : null;
+                    if (!btn) return;
+                    if (document.getElementById('bookingDrawer')) return;
+                    ev.preventDefault();
+                    const params = new URLSearchParams();
+                    params.set('openBooking', 'true');
+                    const branchId = btn.getAttribute('data-branch-id');
+                    const serviceId = btn.getAttribute('data-service-id');
+                    const doctorId = btn.getAttribute('data-doctor-id');
+                    if (branchId) params.set('branchId', branchId);
+                    if (serviceId) params.set('serviceId', serviceId);
+                    if (doctorId) params.set('doctorId', doctorId);
+                    window.location.href = '/home?' + params.toString();
+                });
+            })();
+        </script>
+    </header>
 
 
-<!-- ===================================================================== -->
+
 <!-- 2. TOPBAR TRONG HỆ THỐNG (Đã gỡ bỏ toàn hệ thống theo giao diện CV-DCMS, -->
 <!--    các chức năng tài khoản và cấu hình đã chuyển xuống góc trái dưới sidebar) -->
 <!-- ===================================================================== -->
 
-<th:block th:fragment="appTopbar(pageTitle)">
-    <div th:if="${inactiveBranchWarning != null}" class="alert alert-warning border-0 rounded-0 shadow-sm px-4 py-2 mb-3 d-flex align-items-center gap-2" role="alert" style="background-color: #fff3cd; color: #856404; font-size: 0.9rem; z-index: 1020; border-left: 4px solid #ffc107 !important;">
-        <i class="bi bi-exclamation-triangle-fill fs-5 text-warning flex-shrink-0"></i>
-        <div class="flex-grow-1">
-            <strong class="me-1">Cảnh báo:</strong>
-            <span th:text="${inactiveBranchWarning}">Cơ sở trực thuộc hiện đang tạm ngừng hoạt động.</span>
+
+    <th:block th:fragment="appTopbar(pageTitle)">
+        <div th:if="${inactiveBranchWarning != null}"
+            class="alert alert-warning border-0 rounded-0 shadow-sm px-4 py-2 mb-3 d-flex align-items-center gap-2"
+            role="alert"
+            style="background-color: #fff3cd; color: #856404; font-size: 0.9rem; z-index: 1020; border-left: 4px solid #ffc107 !important;">
+            <i class="bi bi-exclamation-triangle-fill fs-5 text-warning flex-shrink-0"></i>
+            <div class="flex-grow-1">
+                <strong class="me-1">Cảnh báo:</strong>
+                <span th:text="${inactiveBranchWarning}">Cơ sở trực thuộc hiện đang tạm ngừng hoạt động.</span>
+            </div>
         </div>
+
     </div>
 </th:block>
 
@@ -259,44 +277,53 @@
 <div th:fragment="branchSelectInline" class="df-tb-branch-wrapper position-relative d-inline-block">
     <div class="dropdown d-inline-block">
         <button type="button"
+
                 class="btn btn-sm df-branch-btn d-inline-flex align-items-center gap-2 bg-white border fw-bold shadow-xs dropdown-toggle"
-                data-bs-toggle="dropdown"
-                aria-expanded="false"
+                data-bs-toggle="dropdown" aria-expanded="false"
                 style="height: 36px; padding: 4px 12px; border-radius: 8px; border-color: #cbd5e1 !important; color: #1e293b; font-size: 13.5px; user-select: none; background-color: #ffffff;"
                 th:title="'Cơ sở làm việc: ' + (${(currentBranchId == null or currentBranchId == 0) ? 'Toàn hệ thống' : (currentBranch != null ? currentBranch.branchName : (currentBranchName != null ? currentBranchName : 'Toàn hệ thống'))})">
-            <i class="bi bi-building text-primary" style="font-size: 13px;"></i>
-            <span th:text="${(currentBranchId == null or currentBranchId == 0) ? 'Toàn hệ thống' : ((currentBranch != null and currentBranch.branchCode != null and !#strings.isEmpty(currentBranch.branchCode)) ? currentBranch.branchCode : (currentBranch != null ? currentBranch.branchName : (selectedBranch != null ? (selectedBranch.branchCode != null ? selectedBranch.branchCode : selectedBranch.branchName) : (currentBranchCode != null and !#strings.isEmpty(currentBranchCode) ? currentBranchCode : (currentBranchName != null and !#strings.isEmpty(currentBranchName) ? currentBranchName : 'Toàn hệ thống')))))}">Toàn hệ thống</span>
-            <i class="bi bi-chevron-down ms-1" style="font-size: 11px; color: #64748b;"></i>
-        </button>
-        <ul class="dropdown-menu dropdown-menu-end shadow-sm border py-1" style="border-radius: 10px; min-width: 210px; z-index: 1060; border-color: #e2e8f0;">
-            <li class="px-3 py-2 border-bottom bg-light">
-                <span class="small fw-bold text-secondary text-uppercase" style="font-size: 11px;">
-                    <i class="bi bi-geo-alt-fill text-primary me-1"></i>Chọn cơ sở làm việc
-                </span>
-            </li>
-            <li th:if="${isAdmin and activeMenu != 'work-shifts' and activeMenu != 'schedules'}">
-                <a class="dropdown-item py-2 fw-semibold small d-flex align-items-center justify-content-between"
-                   href="javascript:void(0)"
-                   onclick="window.switchAppBranchContext ? window.switchAppBranchContext('') : (location.href = location.pathname)">
-                    <span>🌐 Toàn hệ thống</span>
-                    <i th:if="${currentBranchId == null or currentBranchId == 0}" class="bi bi-check2 text-primary fw-bold"></i>
-                </a>
-            </li>
-            <li th:each="b : ${accessibleBranches != null and !#lists.isEmpty(accessibleBranches) ? accessibleBranches : (dashboard != null and dashboard.branches != null ? dashboard.branches : (board != null and board.branches != null ? board.branches : (branches != null ? branches : (allActiveBranches != null ? allActiveBranches : {}))))}">
-                <a class="dropdown-item py-2 fw-semibold small d-flex align-items-center justify-content-between"
-                   href="javascript:void(0)"
-                   th:onclick="'window.switchAppBranchContext ? window.switchAppBranchContext(' + ${b.branchId} + ') : (location.href = \'?branchId=' + ${b.branchId} + '\')'"
-                   th:classappend="${currentBranchId != null and currentBranchId == b.branchId} ? 'active' : ''">
-                    <div>
-                        <span class="fw-bold" th:text="${b.branchCode != null and !#strings.isEmpty(b.branchCode) ? b.branchCode : b.branchName}">CN</span>
-                        <span class="text-muted small d-block" style="font-size: 11px;" th:text="${b.branchName}">Cơ sở chính</span>
-                    </div>
-                    <i th:if="${currentBranchId != null and currentBranchId == b.branchId}" class="bi bi-check2 text-primary fw-bold ms-2"></i>
-                </a>
-            </li>
-        </ul>
+                <i class="bi bi-building text-primary" style="font-size: 13px;"></i>
+                <span
+                    th:text="${(currentBranchId == null or currentBranchId == 0) ? 'Toàn hệ thống' : ((currentBranch != null and currentBranch.branchCode != null and !#strings.isEmpty(currentBranch.branchCode)) ? currentBranch.branchCode : (currentBranch != null ? currentBranch.branchName : (selectedBranch != null ? (selectedBranch.branchCode != null ? selectedBranch.branchCode : selectedBranch.branchName) : (currentBranchCode != null and !#strings.isEmpty(currentBranchCode) ? currentBranchCode : (currentBranchName != null and !#strings.isEmpty(currentBranchName) ? currentBranchName : 'Toàn hệ thống')))))}">Toàn
+                    hệ thống</span>
+                <i class="bi bi-chevron-down ms-1" style="font-size: 11px; color: #64748b;"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm border py-1"
+                style="border-radius: 10px; min-width: 210px; z-index: 1060; border-color: #e2e8f0;">
+                <li class="px-3 py-2 border-bottom bg-light">
+                    <span class="small fw-bold text-secondary text-uppercase" style="font-size: 11px;">
+                        <i class="bi bi-geo-alt-fill text-primary me-1"></i>Chọn cơ sở làm việc
+                    </span>
+                </li>
+                <li th:if="${isAdmin and activeMenu != 'work-shifts' and activeMenu != 'schedules'}">
+                    <a class="dropdown-item py-2 fw-semibold small d-flex align-items-center justify-content-between"
+                        href="javascript:void(0)"
+                        onclick="window.switchAppBranchContext ? window.switchAppBranchContext('') : (location.href = location.pathname)">
+                        <span>🌐 Toàn hệ thống</span>
+                        <i th:if="${currentBranchId == null or currentBranchId == 0}"
+                            class="bi bi-check2 text-primary fw-bold"></i>
+                    </a>
+                </li>
+                <li
+                    th:each="b : ${accessibleBranches != null and !#lists.isEmpty(accessibleBranches) ? accessibleBranches : (dashboard != null and dashboard.branches != null ? dashboard.branches : (board != null and board.branches != null ? board.branches : (branches != null ? branches : (allActiveBranches != null ? allActiveBranches : {}))))}">
+                    <a class="dropdown-item py-2 fw-semibold small d-flex align-items-center justify-content-between"
+                        href="javascript:void(0)"
+                        th:onclick="'window.switchAppBranchContext ? window.switchAppBranchContext(' + ${b.branchId} + ') : (location.href = \'?branchId=' + ${b.branchId} + '\')'"
+                        th:classappend="${currentBranchId != null and currentBranchId == b.branchId} ? 'active' : ''">
+                        <div>
+                            <span class="fw-bold"
+                                th:text="${b.branchCode != null and !#strings.isEmpty(b.branchCode) ? b.branchCode : b.branchName}">CN</span>
+                            <span class="text-muted small d-block" style="font-size: 11px;" th:text="${b.branchName}">Cơ
+                                sở chính</span>
+                        </div>
+                        <i th:if="${currentBranchId != null and currentBranchId == b.branchId}"
+                            class="bi bi-check2 text-primary fw-bold ms-2"></i>
+                    </a>
+                </li>
+            </ul>
+        </div>
     </div>
-</div>
 
 </body>
+
 </html>

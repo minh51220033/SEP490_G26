@@ -612,7 +612,7 @@ public class ReceptionAppointmentService {
             }
             LocalDateTime now = LocalDateTime.now(ReceptionAppointmentRules.ZONE);
             if (!isNoShowCutoffPassed(a, now))
-                throw conflict("Chỉ đánh dấu không đến sau khi quá 30 phút kể từ giờ hẹn hoặc buổi khám đã kết thúc.");
+                throw conflict("Chỉ đánh dấu không đến sau khi quá 45 phút kể từ giờ hẹn hoặc buổi khám đã kết thúc.");
             applyNoShow(a, now, scope.user().getUserId(), !note.isEmpty() ? note : "Đánh dấu khách không đến");
             return view(a);
         }
@@ -897,9 +897,9 @@ public class ReceptionAppointmentService {
         if (a.getStatus() == AppointmentStatus.PENDING) {
             String pendingSnap = snapshot(a);
             lifecycle.transition(a, AppointmentStatus.CONFIRMED, AppointmentLifecycleAction.CONFIRM);
-            history(a, null, "CONFIRM", pendingSnap, snapshot(a), "Hệ thống tự động xác nhận trước khi chuyển NO_SHOW do quá 30 phút");
+            history(a, null, "CONFIRM", pendingSnap, snapshot(a), "Hệ thống tự động xác nhận trước khi chuyển NO_SHOW do quá 45 phút");
         }
-        applyNoShow(a, now, null, "Tự động đánh dấu không đến sau quá 30 phút kể từ giờ hẹn");
+        applyNoShow(a, now, null, "Tự động đánh dấu không đến và giải phóng ghế sau quá 45 phút kể từ giờ hẹn");
     }
 
     private boolean isNoShowCutoffPassed(Appointment a, LocalDateTime now) {
@@ -933,7 +933,7 @@ public class ReceptionAppointmentService {
                     a.getBranch() != null ? a.getBranch().getBranchId() : null,
                     a.getDoctor() != null ? a.getDoctor().getStaffId() : null,
                     null, id, AppointmentStatus.NO_SHOW.name(),
-                    "Lịch hẹn #" + a.getAppointmentCode() + " chuyển NO_SHOW (quá 30 phút)", now));
+                    "Lịch hẹn #" + a.getAppointmentCode() + " chuyển NO_SHOW và giải phóng ghế (trễ quá 45 phút)", now));
         } else if (!careTasks.existsByAppointment_AppointmentIdAndTaskType(id, CustomerCareTaskType.NO_SHOW_RECALL)) {
             CustomerCareTask task = new CustomerCareTask();
             task.setTaskCode("NS" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase());

@@ -207,7 +207,7 @@ public class DispatchController {
                          HttpSession session, RedirectAttributes flash) {
         try {
             if (issueTicket) {
-                var ticket = service.completeDispatchAndIssueTicket(session, branchId, visitId, doctorId, roomId, chairId, false, reason, note);
+                var ticket = service.completeDispatchAndIssueTicket(session, branchId, visitId, doctorId, roomId, chairId, priority, reason, note);
                 populateTicketFlash(flash, session, ticket, "Đã phân công bác sĩ và cấp số ");
             } else {
                 if (note != null && !note.isBlank()) {

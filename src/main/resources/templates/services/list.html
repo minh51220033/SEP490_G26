@@ -5,263 +5,206 @@
 
 <header th:replace="~{fragments/header :: siteHeader}"></header>
 
-<!-- PAGE BANNER -->
-<section class="cp-page-banner">
-    <div class="container-xl">
-        <ol class="cp-page-banner__breadcrumb">
-            <li><a th:href="@{/}">Trang chủ</a></li>
-            <li><i class="bi bi-chevron-right small"></i></li>
-            <li>Dịch vụ &amp; Bảng giá</li>
-        </ol>
-        <h1 class="cp-page-banner__title">Danh mục Dịch vụ &amp; Bảng giá Nha khoa</h1>
-        <p class="cp-page-banner__desc">
-            Tra cứu chi phí niêm yết công khai, chương trình ưu đãi hiện hành và chế độ bảo hành chính hãng
-            cho từng dịch vụ tại Hệ thống Nha khoa Cường Việt.
-        </p>
-    </div>
-</section>
+<div class="cp-v2-page">
+    <!-- HERO GỌN SẠCH (Gộp luôn chip cơ sở đang xem, bỏ hộp alert lặp) -->
+    <section class="cp-v2-hero">
+        <div class="container-xl">
+            <nav aria-label="breadcrumb" class="mb-2">
+                <ol class="breadcrumb small mb-2">
+                    <li class="breadcrumb-item"><a th:href="@{/home}" class="text-decoration-none text-secondary">Trang chủ</a></li>
+                    <li class="breadcrumb-item active fw-semibold text-primary" aria-current="page">Dịch vụ &amp; Bảng giá</li>
+                </ol>
+            </nav>
 
-<main class="cp-section cp-section--soft">
-    <div class="container-xl">
-
-        <!-- THÔNG BÁO CƠ SỞ ĐANG XEM (KHI NGƯỜI DÙNG ĐÃ CHỌN CƠ SỞ) -->
-        <div class="alert border-0 shadow-sm d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4"
-             style="background: #eef4ff; color: #164ec8; border-radius: 14px; padding: 14px 20px;"
-             th:if="${currentPortalBranch != null}">
-            <div class="d-flex align-items-center gap-2">
-                <i class="bi bi-hospital-fill fs-5"></i>
-                <div>
-                    <span class="small fw-semibold text-uppercase d-block" style="letter-spacing: 0.05em; opacity: 0.85;">Bảng giá &amp; Ưu đãi theo cơ sở đang chọn</span>
-                    <strong th:text="${currentPortalBranch.branchName}">Cơ sở Cường Việt</strong>
-                    <span class="text-muted small ms-1" th:if="${currentPortalBranch.address != null}"
-                          th:text="'· ' + ${currentPortalBranch.address}">Địa chỉ</span>
+            <div class="cp-v2-hero__top">
+                <span class="cp-v2-eyebrow">
+                    <i class="bi bi-card-checklist"></i> Bảng giá niêm yết
+                </span>
+                <div class="cp-v2-branch-chip" th:if="${currentPortalBranch != null}">
+                    <span class="cp-v2-branch-chip__dot"></span>
+                    <span th:text="${currentPortalBranch.branchName}">Cơ sở Cường Việt</span>
+                    <a th:href="@{/home#lien-he}" class="cp-v2-branch-chip__change">Đổi cơ sở</a>
                 </div>
             </div>
-            <a th:href="@{/#lien-he}" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
-                <i class="bi bi-arrow-left-right me-1"></i>Đổi cơ sở
-            </a>
+
+            <h1 class="cp-v2-hero__title">Danh mục Dịch vụ &amp; Bảng giá Nha khoa</h1>
+            <p class="cp-v2-hero__desc">
+                Tra cứu đơn giá công khai, chương trình ưu đãi và thời hạn bảo hành chính hãng cho từng dịch vụ lâm sàng.
+            </p>
         </div>
+    </section>
 
-        <!-- THANH TÌM KIẾM & BỘ LỌC -->
-        <div class="cp-filter-box">
-            <form method="get" th:action="@{/services}" class="row g-3 align-items-end">
-                <div class="col-12 col-md-5">
-                    <label for="keywordInput" class="form-label small fw-bold text-secondary mb-1">
-                        <i class="bi bi-search me-1 text-primary"></i>Tìm theo tên hoặc mã dịch vụ
-                    </label>
-                    <input id="keywordInput"
-                           type="text"
-                           name="keyword"
-                           class="form-control"
-                           placeholder="Nhập tên dịch vụ (VD: Cạo vôi, Implant, Răng sứ...)"
-                           th:value="${selectedKeyword}">
-                </div>
+    <main class="cp-v2-main">
+        <div class="container-xl">
 
-                <div class="col-12 col-sm-6 col-md-3">
-                    <label for="categorySelect" class="form-label small fw-bold text-secondary mb-1">
-                        <i class="bi bi-folder2-open me-1 text-primary"></i>Nhóm danh mục
-                    </label>
-                    <select id="categorySelect" name="categoryId" class="form-select">
-                        <option value="">Tất cả nhóm dịch vụ</option>
-                        <option th:each="cat : ${categories}"
-                                th:value="${cat.categoryId}"
-                                th:text="${cat.categoryName}"
-                                th:selected="${selectedCategoryId != null and selectedCategoryId == cat.categoryId}">
-                        </option>
-                    </select>
-                </div>
+            <!-- THANH TÌM KIẾM & LỌC 1 HÀNG GỌN GÀNG (Đã xóa dải pill lặp chức năng) -->
+            <div class="cp-v2-toolbar">
+                <form method="get" th:action="@{/services}" class="row g-2 align-items-center">
+                    <div class="col-12 col-lg-5">
+                        <div class="cp-v2-search-wrap">
+                            <i class="bi bi-search"></i>
+                            <input id="keywordInput"
+                                   type="text"
+                                   name="keyword"
+                                   class="form-control"
+                                   placeholder="Tìm tên hoặc mã dịch vụ (VD: Cạo vôi, Implant, Răng sứ...)"
+                                   th:value="${selectedKeyword}">
+                        </div>
+                    </div>
 
-                <div class="col-12 col-sm-6 col-md-2">
-                    <label for="typeSelect" class="form-label small fw-bold text-secondary mb-1">
-                        <i class="bi bi-layers me-1 text-primary"></i>Loại dịch vụ
-                    </label>
-                    <select id="typeSelect" name="serviceType" class="form-select">
-                        <option value="">Tất cả loại</option>
-                        <option value="CONSULTATION" th:selected="${selectedServiceType != null and selectedServiceType.name() == 'CONSULTATION'}">Khám &amp; Tư vấn</option>
-                        <option value="PROCEDURE" th:selected="${selectedServiceType != null and selectedServiceType.name() == 'PROCEDURE'}">Thủ thuật điều trị</option>
-                        <option value="LAB" th:selected="${selectedServiceType != null and selectedServiceType.name() == 'LAB'}">Cận lâm sàng Labo</option>
-                        <option value="XRAY" th:selected="${selectedServiceType != null and selectedServiceType.name() == 'XRAY'}">Chẩn đoán hình ảnh X-quang</option>
-                        <option value="PRODUCT" th:selected="${selectedServiceType != null and selectedServiceType.name() == 'PRODUCT'}">Sản phẩm chăm sóc</option>
-                    </select>
-                </div>
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <select id="categorySelect" name="categoryId" class="form-select" aria-label="Nhóm danh mục">
+                            <option value="">Tất cả nhóm chuyên khoa</option>
+                            <option th:each="cat : ${categories}"
+                                    th:value="${cat.categoryId}"
+                                    th:text="${cat.categoryName}"
+                                    th:selected="${selectedCategoryId != null and selectedCategoryId == cat.categoryId}">
+                            </option>
+                        </select>
+                    </div>
 
-                <div class="col-12 col-md-2 d-flex gap-2">
-                    <button type="submit" class="btn-brand flex-grow-1" style="height:38px;">
-                        <i class="bi bi-funnel-fill"></i> Lọc
-                    </button>
-                    <a th:href="@{/services}" class="btn-light-soft" style="height:38px;" title="Đặt lại bộ lọc">
-                        <i class="bi bi-arrow-counterclockwise"></i>
+                    <div class="col-12 col-sm-6 col-lg-2">
+                        <select id="typeSelect" name="serviceType" class="form-select" aria-label="Loại dịch vụ">
+                            <option value="">Tất cả phân loại</option>
+                            <option value="CONSULTATION" th:selected="${selectedServiceType != null and selectedServiceType.name() == 'CONSULTATION'}">Khám &amp; Tư vấn</option>
+                            <option value="PROCEDURE" th:selected="${selectedServiceType != null and selectedServiceType.name() == 'PROCEDURE'}">Thủ thuật điều trị</option>
+                            <option value="LAB" th:selected="${selectedServiceType != null and selectedServiceType.name() == 'LAB'}">Cận lâm sàng Labo</option>
+                            <option value="XRAY" th:selected="${selectedServiceType != null and selectedServiceType.name() == 'XRAY'}">Chẩn đoán X-quang</option>
+                            <option value="PRODUCT" th:selected="${selectedServiceType != null and selectedServiceType.name() == 'PRODUCT'}">Sản phẩm chăm sóc</option>
+                        </select>
+                    </div>
+
+                    <div class="col-12 col-lg-2 d-flex gap-2">
+                        <button type="submit" class="cp-v2-btn-primary flex-grow-1">
+                            <i class="bi bi-funnel"></i> Lọc
+                        </button>
+                        <a th:href="@{/services}" class="cp-v2-btn-ghost px-3" title="Đặt lại bộ lọc">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                        </a>
+                    </div>
+                </form>
+            </div>
+
+            <!-- DANH SÁCH DỊCH VỤ DẠNG CARD HIỆN ĐẠI -->
+            <div class="cp-v2-grid-3" th:if="${services != null and !#lists.isEmpty(services)}">
+                <article class="cp-v2-card" th:each="svc : ${services}"
+                         th:with="promo=${servicePromotions != null ? servicePromotions[svc.serviceId] : null},
+                                  listedPrice=${(svc.basePrice != null ? svc.basePrice : T(java.math.BigDecimal).ZERO).add(svc.surchargeAmount != null ? svc.surchargeAmount : T(java.math.BigDecimal).ZERO)}">
+
+                    <a th:href="@{/services/{id}(id=${svc.serviceId})}" class="cp-v2-card__media text-decoration-none">
+                        <img th:if="${svc.imageUrl != null and !#strings.isEmpty(svc.imageUrl)}"
+                             th:src="${svc.imageUrl}"
+                             th:alt="${svc.serviceName}"
+                             loading="lazy">
+                        <div th:if="${svc.imageUrl == null or #strings.isEmpty(svc.imageUrl)}"
+                             class="cp-v2-card__placeholder">
+                            <i class="bi" th:classappend="${svc.serviceType != null and svc.serviceType.name() == 'PRODUCT'} ? 'bi-bag-heart' : 'bi-heart-pulse'"></i>
+                        </div>
+
+                        <div class="cp-v2-card__badges">
+                            <span class="cp-v2-pill-cat"
+                                  th:if="${svc.category != null}"
+                                  th:text="${svc.category.categoryName}">Nhóm dịch vụ</span>
+                            <span class="cp-v2-pill-promo"
+                                  th:if="${promo != null}"
+                                  th:text="${promo.discountBadge}">-20%</span>
+                        </div>
                     </a>
-                </div>
-            </form>
 
-            <!-- CHIP LỌC NHANH THEO NHÓM -->
-            <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top"
-                 th:if="${categories != null and !#lists.isEmpty(categories)}">
-                <span class="small fw-semibold text-muted me-1">Nhóm nhanh:</span>
-                <a th:href="@{/services}"
-                   class="chip text-decoration-none"
-                   th:classappend="${selectedCategoryId == null} ? 'chip--primary' : ''">
-                    Tất cả (<span th:text="${totalServices != null ? totalServices : #lists.size(services)}">0</span>)
-                </a>
-                <a th:each="cat : ${categories}"
-                   th:href="@{/services(categoryId=${cat.categoryId})}"
-                   class="chip text-decoration-none"
-                   th:classappend="${selectedCategoryId != null and selectedCategoryId == cat.categoryId} ? 'chip--primary' : ''"
-                   th:text="${cat.categoryName}">
-                    Nhóm dịch vụ
-                </a>
-            </div>
-        </div>
+                    <div class="cp-v2-card__body">
+                        <h2 class="cp-v2-card__title">
+                            <a th:href="@{/services/{id}(id=${svc.serviceId})}"
+                               th:text="${svc.serviceName}">Tên dịch vụ</a>
+                        </h2>
 
-        <!-- DANH SÁCH DỊCH VỤ DẠNG GRID CARD -->
-        <div class="cp-card-grid-3" th:if="${services != null and !#lists.isEmpty(services)}">
-            <article class="cp-card" th:each="svc : ${services}"
-                     th:with="promo=${servicePromotions != null ? servicePromotions[svc.serviceId] : null},
-                              listedPrice=${(svc.basePrice != null ? svc.basePrice : T(java.math.BigDecimal).ZERO).add(svc.surchargeAmount != null ? svc.surchargeAmount : T(java.math.BigDecimal).ZERO)}">
+                        <p class="cp-v2-card__desc"
+                           th:text="${!#strings.isEmpty(@customerPortalServiceImpl.plainTextSummary(svc.description, 120))
+                                   ? @customerPortalServiceImpl.plainTextSummary(svc.description, 120)
+                                   : (svc.serviceType != null and svc.serviceType.name() == 'PRODUCT'
+                                       ? 'Sản phẩm chăm sóc răng miệng chính hãng khuyên dùng tại phòng khám.'
+                                       : 'Thăm khám và điều trị theo phác đồ chuẩn y khoa tại Nha khoa Cường Việt.')}">
+                            Mô tả ngắn dịch vụ.
+                        </p>
 
-                <a th:href="@{/services/{id}(id=${svc.serviceId})}" class="cp-service-card__media text-decoration-none">
-                    <img th:if="${svc.imageUrl != null and !#strings.isEmpty(svc.imageUrl)}"
-                         th:src="${svc.imageUrl}"
-                         th:alt="${svc.serviceName}"
-                         class="cp-service-card__img"
-                         loading="lazy">
-                    <div th:if="${svc.imageUrl == null or #strings.isEmpty(svc.imageUrl)}"
-                         class="cp-service-card__placeholder">
-                        <i class="bi" th:classappend="${svc.serviceType != null and svc.serviceType.name() == 'PRODUCT'} ? 'bi-bag-heart' : 'bi-heart-pulse'"></i>
-                        <span class="small fw-semibold" th:text="${svc.serviceCode}">DV</span>
-                    </div>
-
-                    <div class="cp-service-card__badges">
-                        <span class="cp-badge cp-badge--category"
-                              th:if="${svc.category != null}"
-                              th:text="${svc.category.categoryName}">Nhóm dịch vụ</span>
-                        <span class="cp-badge cp-badge--promo"
-                              th:if="${promo != null}"
-                              th:text="${promo.discountBadge}">-20%</span>
-                    </div>
-                </a>
-
-                <div class="cp-service-card__body">
-                    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-                        <span class="badge bg-light text-secondary border font-monospace"
-                              style="font-size:11px;"
-                              th:text="${svc.serviceCode}">DV001</span>
-                        <span class="small text-success fw-semibold" th:if="${svc.isBookableOnline == true}">
-                            <i class="bi bi-check2-circle"></i> Hỗ trợ đặt lịch online
-                        </span>
-                    </div>
-
-                    <h2 class="cp-service-card__title">
-                        <a th:href="@{/services/{id}(id=${svc.serviceId})}"
-                           th:text="${svc.serviceName}">Tên dịch vụ</a>
-                    </h2>
-
-                    <p class="cp-service-card__desc"
-                       th:text="${!#strings.isEmpty(@customerPortalServiceImpl.plainTextSummary(svc.description, 140))
-                               ? @customerPortalServiceImpl.plainTextSummary(svc.description, 140)
-                               : (svc.serviceType != null and svc.serviceType.name() == 'PRODUCT'
-                                   ? 'Sản phẩm chăm sóc răng miệng chính hãng được khuyên dùng tại Nha khoa Cường Việt.'
-                                   : 'Dịch vụ thăm khám và điều trị chuyên sâu theo tiêu chuẩn lâm sàng tại Nha khoa Cường Việt.')}">
-                        Mô tả ngắn của dịch vụ.
-                    </p>
-
-                    <div class="cp-service-card__price-box">
-                        <div th:if="${promo != null}">
-                            <div class="d-flex align-items-baseline flex-wrap gap-2">
-                                <span class="cp-price-current"
-                                      th:text="${#numbers.formatDecimal(promo.discountedPrice, 0, 'COMMA', 0, 'POINT')} + ' đ'">800,000 đ</span>
-                                <span class="cp-price-original"
-                                      th:text="${#numbers.formatDecimal(promo.originalPrice, 0, 'COMMA', 0, 'POINT')} + ' đ'">1,000,000 đ</span>
+                        <div class="cp-v2-price-strip">
+                            <div class="d-flex align-items-baseline justify-content-between flex-wrap gap-1">
+                                <div>
+                                    <span class="cp-v2-price-now"
+                                          th:text="${#numbers.formatDecimal(promo != null ? promo.discountedPrice : listedPrice, 0, 'COMMA', 0, 'POINT')} + ' đ'">800,000 đ</span>
+                                    <span class="cp-v2-price-unit"
+                                          th:text="'/ ' + (${svc.unit != null ? svc.unit : 'Lần'})">/ Răng</span>
+                                    <span class="cp-v2-price-old" th:if="${promo != null}"
+                                          th:text="${#numbers.formatDecimal(promo.originalPrice, 0, 'COMMA', 0, 'POINT')} + ' đ'">1,000,000 đ</span>
+                                </div>
+                                <span class="badge bg-success-subtle text-success fw-semibold"
+                                      th:if="${svc.warrantyMonths != null and svc.warrantyMonths > 0}"
+                                      th:text="'BH ' + ${svc.warrantyMonths} + ' tháng'">BH 12 tháng</span>
                             </div>
-                            <div class="small text-danger fw-semibold mt-1">
-                                <i class="bi bi-tag-fill me-1"></i>
-                                <span th:text="${promo.promoName}">Chương trình ưu đãi</span>
+                            <div class="small text-danger fw-semibold mt-1" th:if="${promo != null and promo.promoName != null}">
+                                <i class="bi bi-tag-fill me-1"></i><span th:text="${promo.promoName}">Ưu đãi</span>
                             </div>
                         </div>
 
-                        <div th:if="${promo == null}">
-                            <span class="cp-price-current"
-                                  th:text="${#numbers.formatDecimal(listedPrice, 0, 'COMMA', 0, 'POINT')} + ' đ'">1,000,000 đ</span>
-                        </div>
-
-                        <div class="d-flex align-items-center justify-content-between mt-2">
-                            <span class="cp-price-unit">
-                                Đơn vị tính: <strong th:text="${svc.unit}">Răng</strong>
-                            </span>
-                            <span class="cp-badge cp-badge--warranty"
-                                  th:if="${svc.warrantyMonths != null and svc.warrantyMonths > 0}"
-                                  th:text="'Bảo hành ' + ${svc.warrantyMonths} + ' tháng'">Bảo hành 12 tháng</span>
-                            <span class="small text-muted"
-                                  th:if="${svc.warrantyMonths == null or svc.warrantyMonths == 0}">Không áp dụng BH</span>
+                        <div class="cp-v2-card__foot">
+                            <a th:href="@{/services/{id}(id=${svc.serviceId})}" class="cp-v2-btn-ghost px-3" style="height: 36px; font-size: 13px;">
+                                Chi tiết
+                            </a>
+                            <a th:if="${svc.isBookableOnline == true}"
+                               th:href="@{/home(openBooking='true',serviceId=${svc.serviceId})}"
+                               class="cp-v2-btn-primary px-3" style="height: 36px; font-size: 13px;">
+                                <i class="bi bi-calendar2-check"></i> Đặt lịch
+                            </a>
                         </div>
                     </div>
-
-                    <div class="d-flex gap-2 mt-auto">
-                        <a th:href="@{/services/{id}(id=${svc.serviceId})}" class="btn-outline-brand flex-grow-1">
-                            Xem chi tiết <i class="bi bi-chevron-right"></i>
-                        </a>
-                        <a th:if="${session.loggedInUser != null and isPatientUser and svc.isBookableOnline == true}"
-                           th:href="@{/portal/appointments/new}"
-                           class="btn-brand">
-                            Đặt lịch
-                        </a>
-                        <a th:if="${session.loggedInUser == null and svc.isBookableOnline == true}"
-                           th:href="@{/login}"
-                           class="btn-brand">
-                            Đặt lịch
-                        </a>
-                    </div>
-                </div>
-            </article>
-        </div>
-
-        <!-- EMPTY STATE -->
-        <div class="empty-state-box bg-white rounded-4 border p-5"
-             th:if="${services == null or #lists.isEmpty(services)}">
-            <i class="bi bi-clipboard2-x empty-icon"></i>
-            <h6>Không tìm thấy dịch vụ phù hợp</h6>
-            <p>Hiện không có dịch vụ nào khớp với điều kiện tìm kiếm hoặc bộ lọc bạn đã chọn.</p>
-            <a th:href="@{/services}" class="btn-brand">
-                <i class="bi bi-arrow-counterclockwise"></i> Xem toàn bộ dịch vụ
-            </a>
-        </div>
-
-        <!-- PHÂN TRANG -->
-        <nav aria-label="Phân trang dịch vụ"
-             class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-4 pt-3 border-top"
-             th:if="${totalPages != null and totalPages > 1}">
-            <div class="small text-muted">
-                Trang <strong th:text="${currentPage + 1}">1</strong> / <strong th:text="${totalPages}">1</strong>
-                (Tổng <strong th:text="${totalServices}">0</strong> dịch vụ)
+                </article>
             </div>
-            <ul class="pagination mb-0">
-                <li class="page-item" th:classappend="${currentPage == 0} ? 'disabled'">
-                    <a class="page-link"
-                       th:href="@{/services(page=${currentPage - 1}, size=${pageSize}, categoryId=${selectedCategoryId}, serviceType=${selectedServiceType}, keyword=${selectedKeyword})}">
-                        <i class="bi bi-chevron-left"></i> Trước
-                    </a>
-                </li>
-                <li class="page-item"
-                    th:each="p : ${#numbers.sequence(0, totalPages - 1)}"
-                    th:classappend="${p == currentPage} ? 'active'">
-                    <a class="page-link"
-                       th:href="@{/services(page=${p}, size=${pageSize}, categoryId=${selectedCategoryId}, serviceType=${selectedServiceType}, keyword=${selectedKeyword})}"
-                       th:text="${p + 1}">1</a>
-                </li>
-                <li class="page-item" th:classappend="${currentPage + 1 >= totalPages} ? 'disabled'">
-                    <a class="page-link"
-                       th:href="@{/services(page=${currentPage + 1}, size=${pageSize}, categoryId=${selectedCategoryId}, serviceType=${selectedServiceType}, keyword=${selectedKeyword})}">
-                        Sau <i class="bi bi-chevron-right"></i>
-                    </a>
-                </li>
-            </ul>
-        </nav>
 
-    </div>
-</main>
+            <!-- EMPTY STATE -->
+            <div class="bg-white rounded-4 border p-5 text-center"
+                 th:if="${services == null or #lists.isEmpty(services)}">
+                <i class="bi bi-clipboard2-x fs-1 text-muted mb-2 d-block"></i>
+                <h6 class="fw-bold">Không tìm thấy dịch vụ phù hợp</h6>
+                <p class="text-muted small mb-3">Thử thay đổi từ khóa hoặc chọn lại nhóm chuyên khoa khác.</p>
+                <a th:href="@{/services}" class="cp-v2-btn-primary">
+                    <i class="bi bi-arrow-counterclockwise"></i> Xem toàn bộ dịch vụ
+                </a>
+            </div>
 
-<section th:replace="~{fragments/footer :: ctaBanner}"></section>
+            <!-- PHÂN TRANG -->
+            <nav aria-label="Phân trang dịch vụ"
+                 class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-4 pt-3 border-top cp-v2-pagination"
+                 th:if="${totalPages != null and totalPages > 1}">
+                <div class="small text-muted">
+                    Trang <strong th:text="${currentPage + 1}">1</strong> / <strong th:text="${totalPages}">1</strong>
+                    · Tổng <strong th:text="${totalServices}">0</strong> dịch vụ
+                </div>
+                <ul class="pagination mb-0">
+                    <li class="page-item" th:classappend="${currentPage == 0} ? 'disabled'">
+                        <a class="page-link"
+                           th:href="@{/services(page=${currentPage - 1}, size=${pageSize}, categoryId=${selectedCategoryId}, serviceType=${selectedServiceType}, keyword=${selectedKeyword})}">
+                            <i class="bi bi-chevron-left"></i> Trước
+                        </a>
+                    </li>
+                    <li class="page-item"
+                        th:each="p : ${#numbers.sequence(0, totalPages - 1)}"
+                        th:classappend="${p == currentPage} ? 'active'">
+                        <a class="page-link"
+                           th:href="@{/services(page=${p}, size=${pageSize}, categoryId=${selectedCategoryId}, serviceType=${selectedServiceType}, keyword=${selectedKeyword})}"
+                           th:text="${p + 1}">1</a>
+                    </li>
+                    <li class="page-item" th:classappend="${currentPage + 1 >= totalPages} ? 'disabled'">
+                        <a class="page-link"
+                           th:href="@{/services(page=${currentPage + 1}, size=${pageSize}, categoryId=${selectedCategoryId}, serviceType=${selectedServiceType}, keyword=${selectedKeyword})}">
+                            Sau <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+
+        </div>
+    </main>
+</div>
+
 <footer th:replace="~{fragments/footer :: siteFooter}"></footer>
 
 </body>

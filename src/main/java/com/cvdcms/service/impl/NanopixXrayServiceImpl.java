@@ -57,6 +57,9 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.DoctorNotificationService doctorNotificationService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.service.ClinicQueueCoordinatorService clinicQueueCoordinatorService;
+
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy");
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -288,6 +291,10 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
                         if (visit.getStatus() == VisitStatus.WAITING_PARACLINICAL) {
                             visit.setStatus(VisitStatus.WAITING_RESULT);
                             visitRepository.save(visit);
+                            if (clinicQueueCoordinatorService != null) {
+                                clinicQueueCoordinatorService.promoteReturningParaclinicalPatient(
+                                        visit.getVisitId(), parentOrder.getDoctor());
+                            }
                         }
                         if (doctorNotificationService != null) {
                             StaffProfile targetDoc = visit.getPrimaryDoctor() != null

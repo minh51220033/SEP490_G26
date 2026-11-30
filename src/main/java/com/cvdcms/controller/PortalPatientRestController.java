@@ -2,20 +2,28 @@ package com.cvdcms.controller;
 
 import com.cvdcms.DTO.PortalProfileForm;
 import com.cvdcms.DTO.PortalProfileView;
+import com.cvdcms.DTO.PortalRecordOverviewDTO;
 import com.cvdcms.DTO.TransferConfirmForm;
 import com.cvdcms.DTO.TransferStartForm;
+import com.cvdcms.entity.enums.DocumentType;
+import com.cvdcms.service.PatientDocumentStorageService;
 import com.cvdcms.service.PatientTransferService;
 import com.cvdcms.service.PortalPatientService;
 
 import com.cvdcms.DTO.VisitView;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import org.springframework.core.io.Resource;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -76,6 +84,48 @@ public class PortalPatientRestController {
     public PortalPatientService.VisitDetails visit(HttpSession session, @PathVariable Long id,
                                                    @PathVariable Long visitId) {
         return patients.visit(session, id, visitId);
+    }
+
+    @GetMapping("/{id}/overview")
+    public PortalRecordOverviewDTO overview(HttpSession session, @PathVariable Long id) {
+        return patients.overview(session, id);
+    }
+
+    @PatchMapping("/{id}/health-notes")
+    public PortalRecordOverviewDTO.ProfileSummary updateHealthNotes(
+            HttpSession session,
+            @PathVariable Long id,
+            @RequestBody PortalRecordOverviewDTO.HealthNotesRequest form) {
+        return patients.updateHealthNotes(session, id, form);
+    }
+
+    @PostMapping(value = "/{id}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public PortalRecordOverviewDTO.DocumentItem uploadDocument(
+            HttpSession session,
+            @PathVariable Long id,
+            @RequestParam("type") DocumentType type,
+            @RequestParam("file") MultipartFile file) {
+        return patients.uploadDocument(session, id, type, file);
+    }
+
+    @GetMapping("/{id}/documents/{docId}")
+    public ResponseEntity<Resource> downloadDocument(
+            HttpSession session,
+            @PathVariable Long id,
+            @PathVariable Long docId) {
+        PatientDocumentStorageService.PatientDocumentFile file = patients.downloadDocument(session, id, docId);
+        MediaType mediaType = MediaType.APPLICATION_OCTET_STREAM;
+        try {
+            mediaType = MediaType.parseMediaType(file.contentType());
+        } catch (Exception ignored) {
+        }
+        ContentDisposition disposition = ContentDisposition.inline()
+                .filename(file.originalName(), StandardCharsets.UTF_8)
+                .build();
+        return ResponseEntity.ok()
+                .contentType(mediaType)
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .body(file.resource());
     }
 
     @PostMapping("/{id}/transfer-requests")
