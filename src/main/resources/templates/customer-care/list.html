@@ -5,7 +5,7 @@
 <body class="app-body">
 
 <!-- CSS và Script riêng của trang CSKH -->
-<link rel="stylesheet" th:href="@{/css/misa-pagination.css}">
+<link rel="stylesheet" th:href="@{/css/cv-pagination.css}">
 <link rel="stylesheet" th:href="@{/css/customer-care.css(v='20261114-v1')}">
 <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js" defer></script>
@@ -277,7 +277,7 @@
                     outline: none;
                 }
 
-                /* GRID CARD & AMIS TABLE */
+                /* GRID CARD & CV-DCMS TABLE */
                 .dv-grid-card {
                     background: #ffffff;
                     border: 1.5px solid #cbd5e1;
@@ -302,14 +302,14 @@
                     position: relative;
                     scroll-behavior: smooth;
                 }
-                .dv-amis-table {
+                .dv-data-table {
                     width: 100%;
                     border-collapse: separate;
                     border-spacing: 0;
                     table-layout: fixed;
                     min-width: 1260px;
                 }
-                .dv-amis-table thead th {
+                .dv-data-table thead th {
                     background: #f1f5f9;
                     color: #334155;
                     font-size: 12px;
@@ -326,7 +326,7 @@
                     user-select: none;
                     transition: background 0.15s;
                 }
-                .dv-amis-table thead th:hover {
+                .dv-data-table thead th:hover {
                     background: #e2e8f0;
                 }
                 .dv-th-inner {
@@ -335,7 +335,7 @@
                     justify-content: space-between;
                     gap: 8px;
                 }
-                .dv-amis-table tbody tr.dv-data-row td {
+                .dv-data-table tbody tr.dv-data-row td {
                     padding: 10px 12px;
                     border-bottom: 1px solid #e2e8f0;
                     border-right: 1px solid #f1f5f9;
@@ -346,27 +346,27 @@
                     transition: background-color 0.12s ease;
                     overflow: hidden;
                 }
-                .dv-amis-table tbody tr.dv-data-row:hover td {
+                .dv-data-table tbody tr.dv-data-row:hover td {
                     background: #f0f9ff !important;
                 }
 
-                .dv-amis-table th.cc-col-sticky-taskcode,
-                .dv-amis-table td.cc-col-sticky-taskcode {
+                .dv-data-table th.cc-col-sticky-taskcode,
+                .dv-data-table td.cc-col-sticky-taskcode {
                     position: sticky !important;
                     left: 0;
                     z-index: 12;
                     background: #ffffff;
                 }
-                .dv-amis-table th.cc-col-sticky-patient,
-                .dv-amis-table td.cc-col-sticky-patient {
+                .dv-data-table th.cc-col-sticky-patient,
+                .dv-data-table td.cc-col-sticky-patient {
                     position: sticky !important;
                     left: 110px;
                     z-index: 12;
                     background: #ffffff;
                     box-shadow: 4px 0 8px -2px rgba(15, 23, 42, 0.06);
                 }
-                .dv-amis-table th.cc-col-sticky-actions,
-                .dv-amis-table td.cc-col-sticky-actions {
+                .dv-data-table th.cc-col-sticky-actions,
+                .dv-data-table td.cc-col-sticky-actions {
                     position: sticky !important;
                     right: 0;
                     z-index: 14;
@@ -374,18 +374,18 @@
                     border-left: 1.5px solid #cbd5e1;
                     box-shadow: -4px 0 8px -2px rgba(15, 23, 42, 0.06);
                 }
-                .dv-amis-table thead th.cc-col-sticky-taskcode,
-                .dv-amis-table thead th.cc-col-sticky-patient {
+                .dv-data-table thead th.cc-col-sticky-taskcode,
+                .dv-data-table thead th.cc-col-sticky-patient {
                     z-index: 22 !important;
                     background: #f1f5f9 !important;
                 }
-                .dv-amis-table thead th.cc-col-sticky-actions {
+                .dv-data-table thead th.cc-col-sticky-actions {
                     z-index: 24 !important;
                     background: #f1f5f9 !important;
                 }
-                .dv-amis-table tbody tr.dv-data-row:hover td.cc-col-sticky-taskcode,
-                .dv-amis-table tbody tr.dv-data-row:hover td.cc-col-sticky-patient,
-                .dv-amis-table tbody tr.dv-data-row:hover td.cc-col-sticky-actions {
+                .dv-data-table tbody tr.dv-data-row:hover td.cc-col-sticky-taskcode,
+                .dv-data-table tbody tr.dv-data-row:hover td.cc-col-sticky-patient,
+                .dv-data-table tbody tr.dv-data-row:hover td.cc-col-sticky-actions {
                     background: #f0f9ff !important;
                 }
 
@@ -753,7 +753,7 @@
                 </div>
             </div>
 
-            <!-- 4. BẢNG DỮ LIỆU CÔNG VIỆC CSKH (Cột cố định Mã CV/Bệnh nhân/Thao tác, tùy biến cột & phân trang MISA AMIS) -->
+            <!-- 4. BẢNG DỮ LIỆU CÔNG VIỆC CSKH (Cột cố định Mã CV/Bệnh nhân/Thao tác, tùy biến cột & phân trang CV-DCMS) -->
             <div class="dv-grid-card" id="tasksPanel">
                 <!-- Thanh công cụ phía trên bảng -->
                 <div class="dv-grid-topbar">
@@ -772,7 +772,7 @@
 
                 <!-- Bảng dữ liệu chính -->
                 <div class="dv-table-scroll-container" id="tasksTableWrapper">
-                    <table class="dv-amis-table" id="ccTasksTable">
+                    <table class="dv-data-table" id="ccTasksTable">
                         <thead>
                             <tr id="ccTasksHeaderRow"></tr>
                         </thead>
@@ -784,35 +784,35 @@
                     </table>
                 </div>
 
-                <!-- FOOTER PHÂN TRANG CHUẨN MISA AMIS -->
-                <div class="misa-pagination-footer" id="tasksPaginationFooter">
-                    <div class="misa-pagination-left">
+                <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+                <div class="cv-pagination-footer" id="tasksPaginationFooter">
+                    <div class="cv-pagination-left">
                         Tổng số: <strong id="lblTasksTotal">0</strong>
                     </div>
-                    <div class="misa-pagination-right">
-                        <div class="misa-page-size-wrapper">
+                    <div class="cv-pagination-right">
+                        <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
-                            <select id="tasksPageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="onCcPageSizeChange(this.value)">
+                            <select id="tasksPageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="onCcPageSizeChange(this.value)">
                                 <option value="10" selected>10</option>
                                 <option value="25">25</option>
                                 <option value="50">50</option>
                                 <option value="100">100</option>
                             </select>
                         </div>
-                        <div class="misa-page-range">
+                        <div class="cv-page-range">
                             <span id="lblTasksRange">0 - 0</span>
                         </div>
                         <div class="d-flex align-items-center gap-1">
-                            <button type="button" class="misa-nav-btn disabled" id="tasksFirstBtn" title="Trang đầu" onclick="goToCcPage(0)" disabled>
+                            <button type="button" class="cv-nav-btn disabled" id="tasksFirstBtn" title="Trang đầu" onclick="goToCcPage(0)" disabled>
                                 <i class="bi bi-chevron-bar-left"></i>
                             </button>
-                            <button type="button" class="misa-nav-btn disabled" id="tasksPrevBtn" title="Trang trước" onclick="goToCcPrevPage()" disabled>
+                            <button type="button" class="cv-nav-btn disabled" id="tasksPrevBtn" title="Trang trước" onclick="goToCcPrevPage()" disabled>
                                 <i class="bi bi-chevron-left"></i>
                             </button>
-                            <button type="button" class="misa-nav-btn disabled" id="tasksNextBtn" title="Trang sau" onclick="goToCcNextPage()" disabled>
+                            <button type="button" class="cv-nav-btn disabled" id="tasksNextBtn" title="Trang sau" onclick="goToCcNextPage()" disabled>
                                 <i class="bi bi-chevron-right"></i>
                             </button>
-                            <button type="button" class="misa-nav-btn disabled" id="tasksLastBtn" title="Trang cuối" onclick="goToCcLastPage()" disabled>
+                            <button type="button" class="cv-nav-btn disabled" id="tasksLastBtn" title="Trang cuối" onclick="goToCcLastPage()" disabled>
                                 <i class="bi bi-chevron-bar-right"></i>
                             </button>
                         </div>

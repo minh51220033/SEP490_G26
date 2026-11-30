@@ -2,7 +2,7 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 
 <head
-    th:replace="~{fragments/head :: head(${sidebarMenu == 'doctor-records' ? 'Quản Lý Khách Hàng - DentalFlow' : 'Hồ sơ bệnh nhân - DentalFlow'})}">
+    th:replace="~{fragments/head :: head(${sidebarMenu == 'doctor-records' ? 'Quản Lý Khách Hàng' : 'Hồ sơ bệnh nhân'})}">
 </head>
 
 <body class="app-body">
@@ -315,14 +315,14 @@
                         scroll-behavior: smooth;
                     }
 
-                    .dv-amis-table {
+                    .dv-data-table {
                         width: 100%;
                         border-collapse: separate;
                         border-spacing: 0;
                         min-width: 1280px;
                     }
 
-                    .dv-amis-table thead th {
+                    .dv-data-table thead th {
                         background: #f1f5f9;
                         color: #334155;
                         font-size: 12.5px;
@@ -348,7 +348,7 @@
                         border-right: 2px solid #93c5fd !important;
                     }
 
-                    .dv-amis-table thead th.dv-col-pinned-left {
+                    .dv-data-table thead th.dv-col-pinned-left {
                         z-index: 25 !important;
                         background: #e0f2fe !important;
                         color: #0369a1;
@@ -365,7 +365,7 @@
                         text-align: center;
                     }
 
-                    .dv-amis-table thead th.dv-col-pinned-right {
+                    .dv-data-table thead th.dv-col-pinned-right {
                         z-index: 28 !important;
                         background: #f1f5f9 !important;
                         color: #0369a1;
@@ -463,7 +463,7 @@
                     /* =========================================================================
                    CO GIÃN CHIỀU RỘNG CỘT (COLUMN RESIZER)
                    ========================================================================= */
-                    .dv-amis-table thead th {
+                    .dv-data-table thead th {
                         position: relative;
                     }
 
@@ -544,7 +544,7 @@
                     }
 
                     /* Rê chuột vào dòng: Nổi thanh thao tác nhanh ở mép phải màn hình */
-                    .dv-amis-table tbody tr.dv-data-row:hover .dv-floating-actions-bar {
+                    .dv-data-table tbody tr.dv-data-row:hover .dv-floating-actions-bar {
                         opacity: 1;
                         visibility: visible;
                         transform: translateY(-50%) translateX(0);
@@ -557,11 +557,11 @@
                         user-select: none !important;
                     }
 
-                    .dv-amis-table tbody tr.dv-data-row {
+                    .dv-data-table tbody tr.dv-data-row {
                         transition: background-color 0.12s ease;
                     }
 
-                    .dv-amis-table tbody tr.dv-data-row td {
+                    .dv-data-table tbody tr.dv-data-row td {
                         padding: 14px 16px;
                         border-bottom: 1px solid #e2e8f0;
                         border-right: 1px solid #f1f5f9;
@@ -571,7 +571,7 @@
                         background: #ffffff;
                     }
 
-                    .dv-amis-table tbody tr.dv-data-row:hover td {
+                    .dv-data-table tbody tr.dv-data-row:hover td {
                         background: #f0f9ff !important;
                     }
 
@@ -893,10 +893,10 @@
                     </div>
                 </div>
 
-                <!-- TOOLBAR CARD (CHUẨN DAILY-VISITS.HTML & AMIS) -->
+                <!-- TOOLBAR CARD (CHUẨN DAILY-VISITS.HTML) -->
                 <div class="dv-toolbar-card">
                     <form id="patientFilterForm" method="get" th:action="${recordBasePath}">
-                        <!-- Bắt buộc có 2 trường ẩn này cho phân trang chuẩn MISA AMIS -->
+                        <!-- Bắt buộc có 2 trường ẩn này cho phân trang chuẩn CV-DCMS -->
                         <input type="hidden" id="pageSizeInput" name="size" th:value="${pageSize}">
                         <input type="hidden" id="pageIndexInput" name="page" th:value="${currentPage}">
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
@@ -941,7 +941,7 @@
                             </div>
                         </div>
 
-                        <!-- QUICK SEGMENT TABS (Chuẩn AMIS ProTable) -->
+                        <!-- QUICK SEGMENT TABS (Chuẩn bảng dữ liệu CV-DCMS) -->
                         <div
                             class="mt-3 pt-2 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
                             <div class="dv-quick-segment">
@@ -1022,7 +1022,7 @@
                     </form>
                 </div>
 
-                <!-- ENTERPRISE DATA TABLE (AMIS TABLE VỚI GHIM CỘT) -->
+                <!-- ENTERPRISE DATA TABLE (BẢNG DỮ LIỆU VỚI GHIM CỘT) -->
                 <div class="dv-grid-card">
                     <div class="dv-grid-topbar">
                         <div class="d-flex align-items-center gap-2">
@@ -1047,7 +1047,7 @@
                                         id="pinnedColCountBadge">1 ghim</span>
                                 </button>
 
-                                <!-- Popover Tùy biến cột chuẩn MISA AMIS -->
+                                <!-- Popover Tùy biến cột chuẩn CV-DCMS -->
                                 <div class="dv-col-popover" id="colCustomizerPopover" onclick="event.stopPropagation()">
                                     <div
                                         class="p-3 bg-light border-bottom d-flex align-items-center justify-content-between">
@@ -1080,7 +1080,7 @@
 
 
                     <div class="dv-table-scroll-container">
-                        <table class="dv-amis-table align-middle" id="patientsTable">
+                        <table class="dv-data-table align-middle" id="patientsTable">
                             <thead>
                                 <tr id="patientsTableHeaderRow">
                                     <th class="text-center" data-col="tt" style="width: 50px;">
@@ -1356,18 +1356,18 @@
                         </table>
                     </div>
 
-                    <!-- FOOTER PHÂN TRANG CHUẨN MISA AMIS -->
-                    <div class="misa-pagination-footer">
+                    <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+                    <div class="cv-pagination-footer">
                         <!-- Bên trái: Tổng số -->
-                        <div class="misa-pagination-left">
+                        <div class="cv-pagination-left">
                             Tổng số: <strong th:text="${totalItems}">0</strong>
                         </div>
                         <!-- Bên phải: Số dòng/trang + Range + 4 Nút điều hướng -->
-                        <div class="misa-pagination-right">
+                        <div class="cv-pagination-right">
                             <!-- Dropdown chọn số dòng/trang -->
-                            <div class="misa-page-size-wrapper">
+                            <div class="cv-page-size-wrapper">
                                 <span>Số dòng/trang</span>
-                                <select id="pageSizeSelect" class="form-select form-select-sm misa-page-size-select"
+                                <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select"
                                     aria-label="Số dòng trên mỗi trang">
                                     <option value="10" th:selected="${pageSize == 10}">10</option>
                                     <option value="25" th:selected="${pageSize == 25}">25</option>
@@ -1376,33 +1376,33 @@
                                 </select>
                             </div>
                             <!-- Khoảng hiển thị bản ghi (Ví dụ: 1 - 10) -->
-                            <div class="misa-page-range">
+                            <div class="cv-page-range">
                                 <span th:text="${fromItem}">0</span> - <span th:text="${toItem}">0</span>
                             </div>
                             <!-- Cụm 4 nút phân trang (|< < > >|) -->
                             <div class="d-flex align-items-center gap-1">
                                 <!-- 1. Về trang đầu -->
                                 <a th:href="@{${recordBasePath}(page=0, size=${pageSize}, query=${query}, dob=${dob}, status=${status}, branchId=${branchId}, customerSource=${param.customerSource})}"
-                                    class="misa-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''"
+                                    class="cv-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                     title="Trang đầu">
                                     <i class="bi bi-chevron-bar-left"></i>
                                 </a>
                                 <!-- 2. Trang trước -->
                                 <a th:href="@{${recordBasePath}(page=${currentPage - 1}, size=${pageSize}, query=${query}, dob=${dob}, status=${status}, branchId=${branchId}, customerSource=${param.customerSource})}"
-                                    class="misa-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''"
+                                    class="cv-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                     title="Trang trước">
                                     <i class="bi bi-chevron-left"></i>
                                 </a>
                                 <!-- 3. Trang sau -->
                                 <a th:href="@{${recordBasePath}(page=${currentPage + 1}, size=${pageSize}, query=${query}, dob=${dob}, status=${status}, branchId=${branchId}, customerSource=${param.customerSource})}"
-                                    class="misa-nav-btn"
+                                    class="cv-nav-btn"
                                     th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
                                     title="Trang sau">
                                     <i class="bi bi-chevron-right"></i>
                                 </a>
                                 <!-- 4. Đến trang cuối -->
                                 <a th:href="@{${recordBasePath}(page=${totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, query=${query}, dob=${dob}, status=${status}, branchId=${branchId}, customerSource=${param.customerSource})}"
-                                    class="misa-nav-btn"
+                                    class="cv-nav-btn"
                                     th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
                                     title="Trang cuối">
                                     <i class="bi bi-chevron-bar-right"></i>
@@ -1680,7 +1680,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        // Xử lý phân trang chuẩn MISA AMIS
+        // Xử lý phân trang chuẩn CV-DCMS
         document.addEventListener('DOMContentLoaded', function () {
             const pageSizeSelect = document.getElementById('pageSizeSelect');
             const filterForm = document.getElementById('patientFilterForm') || document.getElementById('filterForm');

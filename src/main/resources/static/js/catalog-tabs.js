@@ -406,7 +406,7 @@
         const isHeaderRefresh = Boolean(link.closest('#catalogTabsWrapper') && link.classList.contains('catalog-refresh-btn'));
         const isKpiLink = Boolean(link.querySelector('.dv-kpi-card'));
         const isSegmentBtn = Boolean(link.closest('.dv-quick-segment') && link.classList.contains('dv-seg-btn'));
-        const isPagination = Boolean(link.closest('.misa-pagination-footer') && link.classList.contains('misa-nav-btn') && !link.classList.contains('disabled'));
+        const isPagination = Boolean(link.closest('.cv-pagination-footer') && link.classList.contains('cv-nav-btn') && !link.classList.contains('disabled'));
         const isFilterReset = Boolean(link.closest('.catalog-filter-panel') && link.classList.contains('btn-outline-secondary'));
 
         if (!isCatalogTab && !isHeaderRefresh && !isKpiLink && !isSegmentBtn && !isPagination && !isFilterReset) {

@@ -99,7 +99,7 @@ public class ClinicalWorkflowRestController {
 
     
     // =====================================================================
-    // Tầng 1 · Combo dịch vụ mẫu (VTTech Dental)
+    // Tầng 1 · Combo dịch vụ mẫu (CV-DCMS)
     // =====================================================================
 
     /**

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 
-<head th:replace="~{fragments/head :: head('Lập Kế hoạch & Lộ trình điều trị - DentalFlow')}"></head>
+<head th:replace="~{fragments/head :: head('Lập Kế hoạch & Lộ trình điều trị')}"></head>
 
 <body class="app-body">
 <div class="app-shell">
@@ -4386,7 +4386,7 @@
                         PLAN_SERVICES.push(...groupMap.values());
                     }
 
-                    // Nạp lại danh sách đợt thanh toán (Chuẩn DentalSoft)
+                    // Nạp lại danh sách đợt thanh toán (Chuẩn CV-DCMS)
                     if (plan.isInstallment || (plan.installments && plan.installments.length > 0)) {
                         window.CURRENT_INSTALLMENTS = (plan.installments || []).map((inst, idx) => {
                             let dt = inst.expectedDateRaw || inst.expectedDate || '';
@@ -4598,7 +4598,7 @@
     });
 
     // =========================================================================
-    // 5.5. QUẢN LÝ LỘ TRÌNH THANH TOÁN THEO ĐỢT (Chuẩn DentalSoft)
+    // 5.5. QUẢN LÝ LỘ TRÌNH THANH TOÁN THEO ĐỢT (Chuẩn CV-DCMS)
     // =========================================================================
     window.CURRENT_INSTALLMENTS = [];
 

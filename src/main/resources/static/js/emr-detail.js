@@ -1,6 +1,6 @@
 /**
  * emr-detail.js - Xử lý tương tác giao diện Bệnh án điện tử MS: BA-18
- * Đồng bộ với chuẩn Bộ Y Tế & DentalFlow AMIS UI
+ * Đồng bộ với chuẩn Bộ Y Tế & CV-DCMS UI
  */
 (function () {
     'use strict';

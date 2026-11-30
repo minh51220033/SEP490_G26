@@ -608,7 +608,7 @@
     }
 
     /**
-     * Cập nhật thanh phân trang chuẩn MISA AMIS (tổng số bản ghi, khoảng hiển thị {@code from - to}, dropdown pageSize
+     * Cập nhật thanh phân trang chuẩn CV-DCMS (tổng số bản ghi, khoảng hiển thị {@code from - to}, dropdown pageSize
      * và trạng thái bật/tắt 4 nút điều hướng Đầu / Trước / Sau / Cuối) cho từng bảng dữ liệu trong 8 tab.
      * @param {string} labelPrefix tiền tố ID nhãn (ví dụ {@code "Inventory"}, {@code "Batches"}, {@code "Receipts"})
      * @param {number} page chỉ số trang hiện tại (0-based)
@@ -616,7 +616,7 @@
      * @param {number} totalPages tổng số trang
      * @param {string|null} [idPrefix] tiền tố ID nút/select nếu khác {@code labelPrefix.toLowerCase()}
      */
-    function updateMisaPagination(labelPrefix, page, totalElements, totalPages, idPrefix = null) {
+    function updatePagination(labelPrefix, page, totalElements, totalPages, idPrefix = null) {
         const idPfx = idPrefix || labelPrefix.toLowerCase();
         const fromItem = totalElements === 0 ? 0 : (page * state.pageSize) + 1;
         const toItem = Math.min((page + 1) * state.pageSize, totalElements);
@@ -744,7 +744,7 @@
                 return `<tr>${cells.join("")}</tr>`;
             }).join("") : `<tr><td colspan="${visibleCols.length}" class="empty">Không có dữ liệu tồn kho phù hợp.</td></tr>`;
 
-            updateMisaPagination("Inventory", page, totalElements, state.inventoryTotalPages);
+            updatePagination("Inventory", page, totalElements, state.inventoryTotalPages);
         } catch (error) {
             if (error.name === "AbortError") return;
             $("inventoryTable").innerHTML = `<tr><td colspan="${visibleCols.length}" class="empty">${escapeHtml(error.message)}</td></tr>`;
@@ -803,7 +803,7 @@
                 </tr>`;
             }).join("") : '<tr><td colspan="9" class="empty">Không có lô vật tư phù hợp.</td></tr>';
             const totalBatches = Number(data?.totalElements || 0);
-            updateMisaPagination("Batches", page, totalBatches, state.batchesTotalPages);
+            updatePagination("Batches", page, totalBatches, state.batchesTotalPages);
         } catch (error) {
             if (error.name === "AbortError") return;
             $("batchesTable").innerHTML = `<tr><td colspan="9" class="empty">${escapeHtml(error.message)}</td></tr>`;
@@ -1253,7 +1253,7 @@
             }).join("") : '<tr><td colspan="8" class="empty">Chưa có phiếu nhập kho phù hợp.</td></tr>';
 
             const totalReceipts = Number(data?.totalElements || 0);
-            updateMisaPagination("Receipts", page, totalReceipts, state.receiptsTotalPages, "receiptHistory");
+            updatePagination("Receipts", page, totalReceipts, state.receiptsTotalPages, "receiptHistory");
         } catch (error) {
             if (error.name === "AbortError") return;
             $("receiptHistoryTable").innerHTML = `<tr><td colspan="8" class="empty">${escapeHtml(error.message)}</td></tr>`;
@@ -1698,7 +1698,7 @@
             }).join("") : '<tr><td colspan="8" class="empty">Chưa có phiếu xuất kho phù hợp.</td></tr>';
 
             const totalIssues = Number(data?.totalElements || 0);
-            updateMisaPagination("Issues", page, totalIssues, state.issuesTotalPages, "issueHistory");
+            updatePagination("Issues", page, totalIssues, state.issuesTotalPages, "issueHistory");
         } catch (error) {
             if (error.name === "AbortError") return;
             $("issueHistoryTable").innerHTML = `<tr><td colspan="8" class="empty">${escapeHtml(error.message)}</td></tr>`;
@@ -1756,7 +1756,7 @@
             }).join("") : '<tr><td colspan="9" class="empty">Chưa có giao dịch điều chuyển kho.</td></tr>';
 
             const totalTransfers = Number(data?.totalElements || 0);
-            updateMisaPagination("Transfers", page, totalTransfers, state.transfersTotalPages, "transferHistory");
+            updatePagination("Transfers", page, totalTransfers, state.transfersTotalPages, "transferHistory");
         } catch (error) {
             if (error.name === "AbortError") return;
             $("transferHistoryTable").innerHTML = `<tr><td colspan="9" class="empty">${escapeHtml(error.message)}</td></tr>`;
@@ -1893,7 +1893,7 @@
             `).join("") : '<tr><td colspan="7" class="empty">Không tìm thấy vật tư phù hợp.</td></tr>';
 
             const totalMaterials = Number(data?.totalElements || 0);
-            updateMisaPagination("Materials", page, totalMaterials, state.materialsTotalPages);
+            updatePagination("Materials", page, totalMaterials, state.materialsTotalPages);
         } catch (error) {
             if (error.name === "AbortError") return;
             $("materialsTable").innerHTML = `<tr><td colspan="7" class="empty">${escapeHtml(error.message)}</td></tr>`;
@@ -2091,7 +2091,7 @@
             `).join("") : '<tr><td colspan="9" class="empty">Chưa có giao dịch thanh toán nhà cung cấp.</td></tr>';
 
             const totalPayments = Number(data?.totalElements || 0);
-            updateMisaPagination("Payments", page, totalPayments, state.paymentsTotalPages, "paymentHistory");
+            updatePagination("Payments", page, totalPayments, state.paymentsTotalPages, "paymentHistory");
         } catch (error) {
             if (error.name === "AbortError") return;
             $("supplierPaymentHistoryTable").innerHTML = `<tr><td colspan="9" class="empty">${escapeHtml(error.message)}</td></tr>`;
@@ -2544,7 +2544,7 @@
         safeOn("matCategoryFilter", "change", () => loadMaterialsTable(0));
         safeOn("matActiveFilter", "change", () => loadMaterialsTable(0));
 
-        // Pagination buttons (Cụm 4 nút phân trang chuẩn MISA AMIS: |< < > >|)
+        // Pagination buttons (Cụm 4 nút phân trang chuẩn CV-DCMS: |< < > >|)
         safeOn("inventoryFirst", "click", () => loadInventory(0));
         safeOn("inventoryPrev", "click", () => loadInventory(Math.max(0, state.inventoryPage - 1)));
         safeOn("inventoryNext", "click", () => { if (state.inventoryPage < state.inventoryTotalPages - 1) loadInventory(state.inventoryPage + 1); });

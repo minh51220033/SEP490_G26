@@ -190,8 +190,8 @@
             gap: 12px;
         }
 
-        .dv-amis-table { width: 100%; border-collapse: separate; border-spacing: 0; }
-        .dv-amis-table thead th {
+        .dv-data-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+        .dv-data-table thead th {
             background: #f1f5f9;
             color: #334155;
             font-size: 12px;
@@ -202,7 +202,7 @@
             border-bottom: 1.5px solid var(--dv-border);
             white-space: nowrap;
         }
-        .dv-amis-table tbody tr.dv-data-row td {
+        .dv-data-table tbody tr.dv-data-row td {
             padding: 15px 16px;
             border-bottom: 1px solid var(--dv-border-soft);
             vertical-align: middle;
@@ -211,8 +211,8 @@
             background: #ffffff;
             transition: background-color 0.12s ease;
         }
-        .dv-amis-table tbody tr.dv-data-row:last-child td { border-bottom: none; }
-        .dv-amis-table tbody tr.dv-data-row:hover td { background: #f0f9ff; }
+        .dv-data-table tbody tr.dv-data-row:last-child td { border-bottom: none; }
+        .dv-data-table tbody tr.dv-data-row:hover td { background: #f0f9ff; }
 
         .dv-code-pill {
             font-family: "JetBrains Mono", Consolas, monospace;
@@ -684,11 +684,11 @@
                     <span class="df-brand-pill"><i class="bi bi-hospital"></i></span>
                     <div>
                         <div class="fw-bold text-dark" style="font-size: 15px; line-height: 1.2;">
-                            CV-DCMS · DentalFlow
+                            CV-DCMS · Quản lý Nha khoa
                             <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1" style="font-size: 11px;">Prototype 2 Tầng</span>
                         </div>
                         <div class="text-muted" style="font-size: 12px;">
-                            Combo Dịch vụ (VTTech) + Quy trình ghép từ 5 Khung thao tác + Phát sinh linh hoạt trên Bàn khám
+                            Combo Dịch vụ mẫu + Quy trình ghép từ 5 Khung thao tác + Phát sinh linh hoạt trên Bàn khám
                         </div>
                     </div>
                 </div>
@@ -732,9 +732,9 @@
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                         <div style="max-width: 820px;">
                             <div class="badge bg-info text-dark fw-bold mb-2">Tóm tắt kiến trúc đề xuất cho CV-DCMS</div>
-                            <h2 class="fw-bold mb-2" style="font-size: 23px;">Kết hợp 2 tầng: Combo gom Dịch vụ (như VTTech) + Quy trình ghép từ 5 Khung thao tác</h2>
+                            <h2 class="fw-bold mb-2" style="font-size: 23px;">Kết hợp 2 tầng: Combo gom Dịch vụ mẫu + Quy trình ghép từ 5 Khung thao tác</h2>
                             <p class="mb-0 opacity-75" style="font-size: 14px;">
-                                Giải quyết trọn vẹn 3 bài toán: <strong>(1)</strong> So sánh linh hoạt như VTTech khi gom nhiều dịch vụ thu tiền vào 1 Combo,
+                                Giải quyết trọn vẹn 3 bài toán: <strong>(1)</strong> Gom linh hoạt nhiều dịch vụ thu tiền vào 1 Combo tiêu chuẩn,
                                 <strong>(2)</strong> Bác sĩ có màn hình thao tác chuyên biệt &amp; theo dõi nhiều buổi bên trong từng dịch vụ, và
                                 <strong>(3)</strong> Không bị khóa cứng — phát sinh dịch vụ hay bước mới ngay trên Bàn khám.
                             </p>
@@ -757,7 +757,7 @@
                     <div class="col-md-4">
                         <div class="pitch-tier-card">
                             <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1">Tầng 1 · Tham khảo VTTech</span>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1">Tầng 1 · Combo dịch vụ</span>
                             </div>
                             <h5 class="fw-bold text-dark">Combo gom nhiều Dịch vụ</h5>
                             <p class="text-secondary small mb-2">
@@ -816,13 +816,13 @@
                     <div class="p-3 p-md-4">
                         <div class="pitch-timeline-step">
                             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                                <div class="fw-bold text-dark"><span class="badge bg-primary me-2">0:00 – 0:45</span>1. So sánh 2 quy trình dùng chung khung + Combo kiểu VTTech</div>
+                                <div class="fw-bold text-dark"><span class="badge bg-primary me-2">0:00 – 0:45</span>1. So sánh 2 quy trình dùng chung khung + Combo dịch vụ mẫu</div>
                                 <button type="button" class="btn btn-sm df-btn-tonal-primary rounded-3 px-3" onclick="switchAppTab('admin')">
                                     Mở màn Admin <i class="bi bi-arrow-right ms-1"></i>
                                 </button>
                             </div>
                             <div class="small text-secondary">
-                                <strong>Lời nói gợi ý:</strong> “Em chia làm 2 tầng. Ở dưới, từng dịch vụ được ghép từ 5 khung có sẵn — ví dụ <em>Điều trị tủy</em> và <em>Nhổ răng</em> dùng chung khung Khám &amp; X-quang, chỉ đổi bước cuối. Ở trên, khi cần gói nhiều dịch vụ như VTTech Dental, Admin ghép thành <em>Combo Niềng răng 1</em> và <em>Combo Niềng răng 2</em> để không làm rối phần tính tiền từng dịch vụ.”
+                                <strong>Lời nói gợi ý:</strong> “Em chia làm 2 tầng. Ở dưới, từng dịch vụ được ghép từ 5 khung có sẵn — ví dụ <em>Điều trị tủy</em> và <em>Nhổ răng</em> dùng chung khung Khám &amp; X-quang, chỉ đổi bước cuối. Ở trên, khi cần gói nhiều dịch vụ dùng chung, Admin ghép thành <em>Combo Niềng răng 1</em> và <em>Combo Niềng răng 2</em> để không làm rối phần tính tiền từng dịch vụ.”
                             </div>
                         </div>
 
@@ -931,7 +931,7 @@
                     </div>
 
                     <div class="table-responsive">
-                        <table class="dv-amis-table">
+                        <table class="dv-data-table">
                             <thead>
                                 <tr>
                                     <th style="width: 28%;" class="ps-4">Dịch vụ / Quy trình</th>
@@ -945,12 +945,12 @@
                     </div>
                 </div>
 
-                <!-- Bảng 2: Combo dịch vụ kiểu VTTech -->
+                <!-- Bảng 2: Combo dịch vụ mẫu -->
                 <div class="dv-grid-card">
                     <div class="dv-grid-topbar">
                         <div>
                             <div class="fw-bold text-dark" style="font-size: 14.5px;">
-                                Tầng 1 · Combo dịch vụ mẫu (Tham khảo VTTech Dental)
+                                Tầng 1 · Combo dịch vụ mẫu
                             </div>
                             <div class="small text-muted">Gom nhiều dịch vụ thu tiền vào 1 gói; áp dụng vào Bàn khám sẽ nạp toàn bộ dịch vụ con trong Combo</div>
                         </div>
@@ -959,7 +959,7 @@
                         </button>
                     </div>
                     <div class="table-responsive">
-                        <table class="dv-amis-table">
+                        <table class="dv-data-table">
                             <thead>
                                 <tr>
                                     <th style="width: 28%;" class="ps-4">Tên Combo</th>
@@ -2053,7 +2053,7 @@
                             <td class="ps-4">
                                 <div class="d-flex align-items-center gap-2 mb-1">
                                     <span class="dv-code-pill">${escapeHtml(cb.code)}</span>
-                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size: 11px;">Combo VTTech</span>
+                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size: 11px;">Combo dịch vụ</span>
                                 </div>
                                 <div class="fw-bold text-dark">${escapeHtml(cb.name)}</div>
                                 <div class="small text-muted">${escapeHtml(cb.description || '')}</div>
@@ -2507,7 +2507,7 @@
                     `<option value="combo:${escapeHtml(cb.id)}" ${selectedVal === 'combo:' + cb.id ? 'selected' : ''}>[Combo] ${escapeHtml(cb.name)} (${(cb.workflowIds || []).length} dịch vụ)</option>`
                 ).join('');
 
-                sel.innerHTML = `<optgroup label="Quy trình từng dịch vụ">${wfOpts}</optgroup><optgroup label="Combo nhiều dịch vụ (VTTech)">${cbOpts}</optgroup>`;
+                sel.innerHTML = `<optgroup label="Quy trình từng dịch vụ">${wfOpts}</optgroup><optgroup label="Combo nhiều dịch vụ">${cbOpts}</optgroup>`;
                 document.getElementById('applyPatientCode').value = `BN-2026-${String(90 + appState.cases.length + 1).padStart(3, '0')}`;
                 openModalSafe('applyWorkflowModal');
             };

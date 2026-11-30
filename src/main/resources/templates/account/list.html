@@ -58,7 +58,7 @@
                 </div>
             </div>
 
-            <!-- THANH TAB NGANG PHÂN HỆ TÀI KHOẢN & BẢO MẬT (Chuẩn DentalSoft) -->
+            <!-- THANH TAB NGANG PHÂN HỆ TÀI KHOẢN & BẢO MẬT (Chuẩn CV-DCMS) -->
             <nav th:replace="~{fragments/account_tabs :: accountTabs('accounts')}"></nav>
 
             <!-- 4 THẺ KPI TỔNG QUAN (Đồng bộ chuẩn /doctor/daily-visits) -->
@@ -293,7 +293,7 @@
                 </div>
 
                 <div class="dv-table-scroll-container">
-                    <table class="dv-amis-table" id="accountTable">
+                    <table class="dv-data-table" id="accountTable">
                         <thead>
                         <tr>
                             <th data-col="stt" style="width: 60px; min-width: 60px;" class="text-center">
@@ -493,19 +493,19 @@
                     </table>
                 </div>
 
-                <!-- FOOTER PHÂN TRANG CHUẨN MISA (Đồng bộ Quản lý nhân sự) -->
-                <div class="misa-pagination-footer">
+                <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS (Đồng bộ Quản lý nhân sự) -->
+                <div class="cv-pagination-footer">
                     <!-- Bên trái: Tổng số -->
-                    <div class="misa-pagination-left">
+                    <div class="cv-pagination-left">
                         Tổng số: <strong th:text="${totalItems}">0</strong>
                     </div>
 
                     <!-- Bên phải: Số dòng/trang + Range + Navigation -->
-                    <div class="misa-pagination-right">
+                    <div class="cv-pagination-right">
                         <!-- Chọn số dòng/trang -->
-                        <div class="misa-page-size-wrapper">
+                        <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
-                            <select id="pageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang">
+                            <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang">
                                 <option value="10" th:selected="${pageSize == 10}">10</option>
                                 <option value="25" th:selected="${pageSize == 25}">25</option>
                                 <option value="50" th:selected="${pageSize == 50}">50</option>
@@ -514,7 +514,7 @@
                         </div>
 
                         <!-- Khoảng hiển thị (1 - 10) -->
-                        <div class="misa-page-range">
+                        <div class="cv-page-range">
                             <span th:text="${fromItem}">0</span> - <span th:text="${toItem}">0</span>
                         </div>
 
@@ -522,7 +522,7 @@
                         <div class="d-flex align-items-center gap-1">
                             <!-- Về trang đầu -->
                             <a th:href="@{/accounts(page=0, size=${pageSize}, keyword=${keyword}, roleId=${selectedRole}, branchId=${selectedBranch}, userType=${selectedUserType}, active=${selectedActive}, sort=${sort}, direction=${direction})}"
-                               class="misa-nav-btn"
+                               class="cv-nav-btn"
                                th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                title="Trang đầu">
                                 <i class="bi bi-chevron-bar-left"></i>
@@ -530,7 +530,7 @@
 
                             <!-- Trang trước -->
                             <a th:href="@{/accounts(page=${currentPage - 1}, size=${pageSize}, keyword=${keyword}, roleId=${selectedRole}, branchId=${selectedBranch}, userType=${selectedUserType}, active=${selectedActive}, sort=${sort}, direction=${direction})}"
-                               class="misa-nav-btn"
+                               class="cv-nav-btn"
                                th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                title="Trang trước">
                                 <i class="bi bi-chevron-left"></i>
@@ -538,7 +538,7 @@
 
                             <!-- Trang kế tiếp -->
                             <a th:href="@{/accounts(page=${currentPage + 1}, size=${pageSize}, keyword=${keyword}, roleId=${selectedRole}, branchId=${selectedBranch}, userType=${selectedUserType}, active=${selectedActive}, sort=${sort}, direction=${direction})}"
-                               class="misa-nav-btn"
+                               class="cv-nav-btn"
                                th:classappend="${currentPage >= totalPages - 1} ? 'disabled' : ''"
                                title="Trang sau">
                                 <i class="bi bi-chevron-right"></i>
@@ -546,7 +546,7 @@
 
                             <!-- Đến trang cuối -->
                             <a th:href="@{/accounts(page=${totalPages - 1}, size=${pageSize}, keyword=${keyword}, roleId=${selectedRole}, branchId=${selectedBranch}, userType=${selectedUserType}, active=${selectedActive}, sort=${sort}, direction=${direction})}"
-                               class="misa-nav-btn"
+                               class="cv-nav-btn"
                                th:classappend="${currentPage >= totalPages - 1} ? 'disabled' : ''"
                                title="Trang cuối">
                                 <i class="bi bi-chevron-bar-right"></i>
@@ -709,7 +709,7 @@
             });
         }
 
-        // 4. Kéo dãn kích thước cột (Column Resizer chuẩn MISA)
+        // 4. Kéo dãn kích thước cột (Column Resizer chuẩn CV-DCMS)
         const table = document.getElementById('accountTable');
         // Dọn sạch các key cũ bị lưu sai trước đó trong quá trình test
         ['cv_account_cols_v1', 'cv_account_cols_v2', 'cv_account_cols_v3', 'cv_account_table_widths_v1', 'cv_account_table_widths_v2', 'cv_account_table_widths_v3'].forEach(k => {

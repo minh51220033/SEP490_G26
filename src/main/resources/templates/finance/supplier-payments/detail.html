@@ -5,7 +5,7 @@
     <th:block th:replace="~{fragments/head :: head('Chi tiết Công nợ Nhà cung cấp')}"></th:block>
     <link rel="stylesheet" th:href="@{/css/finance.css}">
     <link rel="stylesheet" th:href="@{/css/expense-income.css}">
-    <link rel="stylesheet" th:href="@{/css/misa-pagination.css}">
+    <link rel="stylesheet" th:href="@{/css/cv-pagination.css}">
     <style>
         .sp-detail-shell {
             display: flex;
@@ -480,33 +480,33 @@
                             </table>
                         </div>
 
-                        <div class="misa-pagination-footer" th:if="${paymentPage.totalElements > 0}">
-                            <div class="misa-pagination-left">
+                        <div class="cv-pagination-footer" th:if="${paymentPage.totalElements > 0}">
+                            <div class="cv-pagination-left">
                                 Tổng số: <strong th:text="${paymentPage.totalElements}">0</strong>
                             </div>
-                            <div class="misa-pagination-right">
-                                <div class="misa-page-size-wrapper">
+                            <div class="cv-pagination-right">
+                                <div class="cv-page-size-wrapper">
                                     <span>Số dòng/trang</span>
-                                    <select class="form-select form-select-sm misa-page-size-select" onchange="changeDetailPageSize(this.value)">
+                                    <select class="form-select form-select-sm cv-page-size-select" onchange="changeDetailPageSize(this.value)">
                                         <option value="10" th:selected="${pageSize == 10}">10</option>
                                         <option value="25" th:selected="${pageSize == 25}">25</option>
                                         <option value="50" th:selected="${pageSize == 50}">50</option>
                                         <option value="100" th:selected="${pageSize == 100}">100</option>
                                     </select>
                                 </div>
-                                <div class="misa-page-range">
+                                <div class="cv-page-range">
                                     <span th:text="${(paymentPage.number * paymentPage.size) + 1}">1</span> -
                                     <span th:text="${(paymentPage.number + 1) * paymentPage.size > paymentPage.totalElements ? paymentPage.totalElements : (paymentPage.number + 1) * paymentPage.size}">10</span>
                                 </div>
                                 <div class="d-flex align-items-center gap-1" th:if="${paymentPage.totalPages > 1}">
                                     <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='payments', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=0)}"
-                                       class="misa-nav-btn" th:classappend="${paymentPage.first} ? 'disabled'"><i class="bi bi-chevron-bar-left"></i></a>
+                                       class="cv-nav-btn" th:classappend="${paymentPage.first} ? 'disabled'"><i class="bi bi-chevron-bar-left"></i></a>
                                     <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='payments', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${paymentPage.number - 1})}"
-                                       class="misa-nav-btn" th:classappend="${paymentPage.first} ? 'disabled'"><i class="bi bi-chevron-left"></i></a>
+                                       class="cv-nav-btn" th:classappend="${paymentPage.first} ? 'disabled'"><i class="bi bi-chevron-left"></i></a>
                                     <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='payments', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${paymentPage.number + 1})}"
-                                       class="misa-nav-btn" th:classappend="${paymentPage.last} ? 'disabled'"><i class="bi bi-chevron-right"></i></a>
+                                       class="cv-nav-btn" th:classappend="${paymentPage.last} ? 'disabled'"><i class="bi bi-chevron-right"></i></a>
                                     <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='payments', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${paymentPage.totalPages - 1})}"
-                                       class="misa-nav-btn" th:classappend="${paymentPage.last} ? 'disabled'"><i class="bi bi-chevron-bar-right"></i></a>
+                                       class="cv-nav-btn" th:classappend="${paymentPage.last} ? 'disabled'"><i class="bi bi-chevron-bar-right"></i></a>
                                 </div>
                             </div>
                         </div>
@@ -565,33 +565,33 @@
                             </table>
                         </div>
 
-                        <div class="misa-pagination-footer" th:if="${receiptPage.totalElements > 0}">
-                            <div class="misa-pagination-left">
+                        <div class="cv-pagination-footer" th:if="${receiptPage.totalElements > 0}">
+                            <div class="cv-pagination-left">
                                 Tổng số: <strong th:text="${receiptPage.totalElements}">0</strong>
                             </div>
-                            <div class="misa-pagination-right">
-                                <div class="misa-page-size-wrapper">
+                            <div class="cv-pagination-right">
+                                <div class="cv-page-size-wrapper">
                                     <span>Số dòng/trang</span>
-                                    <select class="form-select form-select-sm misa-page-size-select" onchange="changeDetailPageSize(this.value)">
+                                    <select class="form-select form-select-sm cv-page-size-select" onchange="changeDetailPageSize(this.value)">
                                         <option value="10" th:selected="${pageSize == 10}">10</option>
                                         <option value="25" th:selected="${pageSize == 25}">25</option>
                                         <option value="50" th:selected="${pageSize == 50}">50</option>
                                         <option value="100" th:selected="${pageSize == 100}">100</option>
                                     </select>
                                 </div>
-                                <div class="misa-page-range">
+                                <div class="cv-page-range">
                                     <span th:text="${(receiptPage.number * receiptPage.size) + 1}">1</span> -
                                     <span th:text="${(receiptPage.number + 1) * receiptPage.size > receiptPage.totalElements ? receiptPage.totalElements : (receiptPage.number + 1) * receiptPage.size}">10</span>
                                 </div>
                                 <div class="d-flex align-items-center gap-1" th:if="${receiptPage.totalPages > 1}">
                                     <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='receipts', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=0)}"
-                                       class="misa-nav-btn" th:classappend="${receiptPage.first} ? 'disabled'"><i class="bi bi-chevron-bar-left"></i></a>
+                                       class="cv-nav-btn" th:classappend="${receiptPage.first} ? 'disabled'"><i class="bi bi-chevron-bar-left"></i></a>
                                     <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='receipts', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${receiptPage.number - 1})}"
-                                       class="misa-nav-btn" th:classappend="${receiptPage.first} ? 'disabled'"><i class="bi bi-chevron-left"></i></a>
+                                       class="cv-nav-btn" th:classappend="${receiptPage.first} ? 'disabled'"><i class="bi bi-chevron-left"></i></a>
                                     <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='receipts', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${receiptPage.number + 1})}"
-                                       class="misa-nav-btn" th:classappend="${receiptPage.last} ? 'disabled'"><i class="bi bi-chevron-right"></i></a>
+                                       class="cv-nav-btn" th:classappend="${receiptPage.last} ? 'disabled'"><i class="bi bi-chevron-right"></i></a>
                                     <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='receipts', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${receiptPage.totalPages - 1})}"
-                                       class="misa-nav-btn" th:classappend="${receiptPage.last} ? 'disabled'"><i class="bi bi-chevron-bar-right"></i></a>
+                                       class="cv-nav-btn" th:classappend="${receiptPage.last} ? 'disabled'"><i class="bi bi-chevron-bar-right"></i></a>
                                 </div>
                             </div>
                         </div>

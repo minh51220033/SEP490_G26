@@ -167,7 +167,7 @@
 .portal-status-pill.st-muted::before { background: var(--st-muted-dot); }
 
 /* =========================================================================
-   3. BẢNG LỊCH HẸN KẺ LINE CHUẨN AMIS (.portal-appt-table)
+   3. BẢNG LỊCH HẸN KẺ LINE chuẩn CV-DCMS (.portal-appt-table)
    ========================================================================= */
 .portal-appt-table {
     width: 100%;

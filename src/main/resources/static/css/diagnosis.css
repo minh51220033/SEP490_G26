@@ -1,5 +1,5 @@
 /* =====================================================================
-   CV-DCMS - Phân hệ Khám & Điều trị (Theo chuẩn DentalFlow)
+   CV-DCMS - Phân hệ Khám & Điều trị (Theo chuẩn CV-DCMS)
    FT14: Chẩn đoán bệnh lý theo ICD-10 (SCR-14.1)
 ===================================================================== */
 
@@ -472,7 +472,7 @@ html,
 }
 
 /* =====================================================================
-   DENTALFLOW ACCORDION BARS (GẬP GỌN NHƯ HÌNH CHỤP)
+   CV-DCMS ACCORDION BARS
    ===================================================================== */
 .df-foldable-bar {
     background: #ffffff;
@@ -640,7 +640,7 @@ html,
     color: #1e293b;
 }
 
-/* 7. DENTALFLOW TABLE (DARK HEADER) */
+/* 7. CV-DCMS TABLE (DARK HEADER) */
 .df-table {
     width: 100%;
     margin-bottom: 0;
@@ -693,7 +693,7 @@ html,
     margin-bottom: 8px;
 }
 
-/* Status badge (matching DentalFlow 'Đang điều trị') */
+/* Status badge (matching CV-DCMS 'Đang điều trị') */
 .badge-status-treating {
     display: inline-block;
     padding: 4px 10px;
@@ -1033,7 +1033,7 @@ html,
 
 /* =====================================================================
    FT16: DỊCH VỤ THỰC HIỆN THỰC TẾ (SCR-16.1 & SCR-16.2)
-   Chuẩn bảng điều trị DentalFlow (image7.png, image121.png)
+   Chuẩn bảng điều trị CV-DCMS
 ===================================================================== */
 .df-treatment-card {
     background: #ffffff;
@@ -1265,7 +1265,7 @@ html,
 
 /* =====================================================================
    FT18: KÊ ĐƠN THUỐC & DẶN DÒ (SCR-18.3, SCR-18.4, SCR-18.5)
-   Theo chuẩn DentalSoft (image10.png)
+   Theo chuẩn CV-DCMS
 ===================================================================== */
 .df-presc-card {
     background: #ffffff;
@@ -1770,7 +1770,7 @@ html {
     color: #334155;
 }
 
-/* Treatment Plan Modal Editor & Stage Builder Styles (Enterprise MISA AMIS / VTTech Dental UI) */
+/* Treatment Plan Modal Editor & Stage Builder Styles (Enterprise Clinical UI) */
 .df-plan-stage-card {
     background: #ffffff;
     border: 1.5px solid #cbd5e1;
@@ -3061,7 +3061,7 @@ body.modal-open .modal-backdrop {
 }
 
 /* =========================================================================
-   CUSTOM CARE TABLE & CRM TIMELINE STYLING (FT44 - BENCHMARK DENTALFLOW / VTTECH)
+   CUSTOM CARE TABLE & CRM TIMELINE STYLING (FT44 - CRM TIMELINE)
    ========================================================================= */
 .custom-care-table {
     border-collapse: separate;

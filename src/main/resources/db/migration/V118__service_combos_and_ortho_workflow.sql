@@ -1,5 +1,5 @@
 -- ====================================================================================================
--- FLYWAY MIGRATION V118: TANG 1 COMBO DICH VU MAU (VTTECH) & DONG BO GIAI DOAN KE HOACH DIEU TRI
+-- FLYWAY MIGRATION V118: TANG 1 COMBO DICH VU MAU & DONG BO GIAI DOAN KE HOACH DIEU TRI
 -- ====================================================================================================
 
 CREATE TABLE IF NOT EXISTS service_combos (
@@ -138,7 +138,7 @@ WHERE NOT EXISTS (
 );
 
 -- ====================================================================================================
--- Seed 3 Combo dich vu mau kieu VTTech Dental
+-- Seed 3 Combo dich vu mau tieu chuan
 -- ====================================================================================================
 INSERT IGNORE INTO service_combos (combo_code, combo_name, description, status, created_at) VALUES
 ('CB-NR-01', 'Combo Niềng răng 1 (Tiêu chuẩn)', 'Gói chỉnh nha cơ bản: Khám tổng quát + Chụp Panorama + Lấy cao răng + Niềng răng mắc cài', 'ACTIVE', NOW()),

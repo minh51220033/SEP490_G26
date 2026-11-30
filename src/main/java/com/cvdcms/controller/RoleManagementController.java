@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Quản lý Vai trò & Phân quyền tĩnh mở rộng (Extensible Static RBAC - Phong cách MISA AMIS).
+ * Quản lý Vai trò & Phân quyền tĩnh mở rộng (Extensible Static RBAC - Phong cách CV-DCMS).
  * - Tập quyền (Permissions) được định nghĩa tĩnh theo các chức năng trên thanh điều hướng (Sidebar).
  * - Giao diện phân cấp theo Phân hệ -> Màn hình chức năng Sidebar -> Dropdown Chọn quyền (Toàn quyền / Xem / Thao tác).
  * - Quản trị viên (ADMIN) có thể mở rộng thêm Vai trò (Roles) mới và cấu hình tập quyền cho từng vai trò.
@@ -167,9 +167,9 @@ public class RoleManagementController {
         }
         permissionsByModule.entrySet().removeIf(e -> e.getValue().isEmpty());
 
-        // Xây dựng cấu trúc phân quyền MISA (Phân hệ -> Chức năng Sidebar -> Dropdown hành động)
+        // Xây dựng cấu trúc phân quyền chi tiết (Phân hệ -> Chức năng Sidebar -> Dropdown hành động)
         List<FeaturePermissionGroup> sidebarGroups = buildSidebarGroups(allPermissions);
-        List<ModulePermissionSection> misaModules = buildMisaModuleSections(allPermissions);
+        List<ModulePermissionSection> permissionModules = buildModulePermissionSections(allPermissions);
 
         // Đếm số lượng tài khoản đang gắn với từng vai trò
         Map<Long, Integer> userCountByRoleId = new HashMap<>();
@@ -230,7 +230,7 @@ public class RoleManagementController {
 
         model.addAttribute("roles", roles);
         model.addAttribute("permissionsByModule", permissionsByModule);
-        model.addAttribute("misaModules", misaModules);
+        model.addAttribute("permissionModules", permissionModules);
         model.addAttribute("sidebarGroups", sidebarGroups);
         model.addAttribute("moduleLabels", moduleLabels);
         model.addAttribute("userCountByRoleId", userCountByRoleId);
@@ -1249,7 +1249,7 @@ public class RoleManagementController {
         return builtGroups;
     }
 
-    private List<ModulePermissionSection> buildMisaModuleSections(List<Permission> allPermissions) {
+    private List<ModulePermissionSection> buildModulePermissionSections(List<Permission> allPermissions) {
         List<FeaturePermissionGroup> groups = buildSidebarGroups(allPermissions);
         return List.of(new ModulePermissionSection(
                 "SIDEBAR",

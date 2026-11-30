@@ -54,7 +54,7 @@
                 </div>
             </div>
 
-            <!-- THANH TAB NGANG PHÂN HỆ NHÂN SỰ (Chuẩn DentalSoft) -->
+            <!-- THANH TAB NGANG PHÂN HỆ NHÂN SỰ (Chuẩn CV-DCMS) -->
             <nav th:replace="~{fragments/hr_tabs :: hrTabs('staffs')}"></nav>
 
             <!-- 4 THẺ KPI TỔNG QUAN (Đồng bộ chuẩn /doctor/daily-visits) -->
@@ -284,7 +284,7 @@
                 </div>
 
                 <div class="dv-table-scroll-container">
-                    <table class="dv-amis-table" id="staffTable">
+                    <table class="dv-data-table" id="staffTable">
                         <thead>
                         <tr>
                             <th data-col="code" style="min-width: 140px;">
@@ -376,7 +376,7 @@
                                 <span th:unless="${staff.practiceLicenseNo != null and staff.practiceLicenseNo != ''}" class="text-muted">-</span>
                             </td>
 
-                            <!-- Chi nhánh (Chuẩn MISA: Chi nhánh chính + badge +N kiêm nhiệm) -->
+                            <!-- Chi nhánh (Chuẩn CV-DCMS: Chi nhánh chính + badge +N kiêm nhiệm) -->
                             <td data-col="branch" style="min-width: 220px;">
                                 <th:block th:with="assignList=${assignmentsByStaff[staff.staffId]}">
                                     <div th:if="${assignList != null and !#lists.isEmpty(assignList)}" class="d-inline-flex align-items-center gap-1 text-nowrap">
@@ -470,19 +470,19 @@
                     </table>
                 </div>
 
-                <!-- FOOTER PHÂN TRANG CHUẨN MISA (Ảnh 2 bottom) -->
-                <div class="misa-pagination-footer">
+                <!-- FOOTER PHÂN TRANG CHUẨN CV-DCMS -->
+                <div class="cv-pagination-footer">
                     <!-- Bên trái: Tổng số -->
-                    <div class="misa-pagination-left">
+                    <div class="cv-pagination-left">
                         Tổng số: <strong th:text="${totalItems}">24</strong>
                     </div>
 
                     <!-- Bên phải: Số dòng/trang + Range + Navigation -->
-                    <div class="misa-pagination-right">
+                    <div class="cv-pagination-right">
                         <!-- Chọn số dòng/trang -->
-                        <div class="misa-page-size-wrapper">
+                        <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
-                            <select id="pageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang">
+                            <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang">
                                 <option value="10" th:selected="${pageSize == 10}">10</option>
                                 <option value="25" th:selected="${pageSize == 25}">25</option>
                                 <option value="50" th:selected="${pageSize == 50}">50</option>
@@ -491,7 +491,7 @@
                         </div>
 
                         <!-- Khoảng hiển thị (1 - 24) -->
-                        <div class="misa-page-range">
+                        <div class="cv-page-range">
                             <span th:text="${fromItem}">1</span> - <span th:text="${toItem}">24</span>
                         </div>
 
@@ -499,7 +499,7 @@
                         <div class="d-flex align-items-center gap-1">
                             <!-- Về trang đầu -->
                             <a th:href="@{/admin/staffs(page=0, size=${pageSize}, keyword=${keyword}, specialty=${selectedSpecialty}, status=${selectedStatus}, branchId=${selectedBranchId})}"
-                               class="misa-nav-btn"
+                               class="cv-nav-btn"
                                th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                title="Trang đầu">
                                 <i class="bi bi-chevron-bar-left"></i>
@@ -507,7 +507,7 @@
 
                             <!-- Trang trước -->
                             <a th:href="@{/admin/staffs(page=${currentPage - 1}, size=${pageSize}, keyword=${keyword}, specialty=${selectedSpecialty}, status=${selectedStatus}, branchId=${selectedBranchId})}"
-                               class="misa-nav-btn"
+                               class="cv-nav-btn"
                                th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                title="Trang trước">
                                 <i class="bi bi-chevron-left"></i>
@@ -515,7 +515,7 @@
 
                             <!-- Trang kế tiếp -->
                             <a th:href="@{/admin/staffs(page=${currentPage + 1}, size=${pageSize}, keyword=${keyword}, specialty=${selectedSpecialty}, status=${selectedStatus}, branchId=${selectedBranchId})}"
-                               class="misa-nav-btn"
+                               class="cv-nav-btn"
                                th:classappend="${currentPage >= totalPages - 1} ? 'disabled' : ''"
                                title="Trang sau">
                                 <i class="bi bi-chevron-right"></i>
@@ -523,7 +523,7 @@
 
                             <!-- Đến trang cuối -->
                             <a th:href="@{/admin/staffs(page=${totalPages - 1}, size=${pageSize}, keyword=${keyword}, specialty=${selectedSpecialty}, status=${selectedStatus}, branchId=${selectedBranchId})}"
-                               class="misa-nav-btn"
+                               class="cv-nav-btn"
                                th:classappend="${currentPage >= totalPages - 1} ? 'disabled' : ''"
                                title="Trang cuối">
                                 <i class="bi bi-chevron-bar-right"></i>
@@ -647,7 +647,7 @@
                     <div class="flex-grow-1">
                         <div class="d-flex align-items-center gap-2">
                             <h5 class="mb-0 fw-bold" id="qvFullName">Họ và tên</h5>
-                            <span class="misa-status-badge" id="qvStatus">Trạng thái</span>
+                            <span class="cv-status-badge" id="qvStatus">Trạng thái</span>
                         </div>
                         <div class="text-muted small mt-1">
                             <span id="qvStaffCode" class="fw-semibold">NV0001</span> &middot;
@@ -730,7 +730,7 @@
             try { localStorage.removeItem(k); } catch (e) {}
         });
 
-        // 4. KÉO CHỈNH ĐỘ DÀI / KÍCH CỠ VÀ THỨ TỰ CÁC CỘT (CHUẨN 100% MISA AMIS)
+        // 4. KÉO CHỈNH ĐỘ DÀI / KÍCH CỠ VÀ THỨ TỰ CÁC CỘT (chuẩn CV-DCMS)
         const defaultColOrder = ['code', 'name', 'specialty', 'position', 'cchn', 'branch', 'status'];
         const defaultColWidths = {
             code: 130,
@@ -1125,7 +1125,7 @@
             });
         }
 
-        // 6. Lọc nâng cao (Đồng bộ chuẩn AMIS)
+        // 6. Lọc nâng cao (Đồng bộ chuẩn CV-DCMS)
         const advBranch = document.getElementById('advBranch');
         const hiddenBranch = document.getElementById('branchIdInput');
         const advSpecialty = document.getElementById('advSpecialty');
@@ -1209,7 +1209,7 @@
 
                 const statusEl = document.getElementById('qvStatus');
                 statusEl.textContent = statusLabel;
-                statusEl.className = 'misa-status-badge misa-status-badge--' + statusName.toLowerCase();
+                statusEl.className = 'cv-status-badge cv-status-badge--' + statusName.toLowerCase();
 
                 document.getElementById('qvDetailLink').href = '/admin/staffs/' + id;
                 document.getElementById('qvEditLink').href = '/admin/staffs/' + id + '/edit';

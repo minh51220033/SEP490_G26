@@ -285,39 +285,39 @@
                             </table>
                         </div>
 
-                        <!-- Phân trang MISA đồng bộ form Khách hàng -->
-                        <div class="misa-pagination-footer" th:if="${expenses.totalElements > 0}">
-                            <div class="misa-pagination-left">
+                        <!-- Phân trang CV-DCMS đồng bộ form Khách hàng -->
+                        <div class="cv-pagination-footer" th:if="${expenses.totalElements > 0}">
+                            <div class="cv-pagination-left">
                                 Tổng số: <strong th:text="${expenses.totalElements}">0</strong>
                             </div>
-                            <div class="misa-pagination-right" th:if="${expenses.totalPages > 0}">
-                                <div class="misa-page-size-wrapper">
+                            <div class="cv-pagination-right" th:if="${expenses.totalPages > 0}">
+                                <div class="cv-page-size-wrapper">
                                     <span>Số dòng/trang</span>
                                     <span class="fw-semibold text-dark" th:text="${expenses.size}">10</span>
                                 </div>
-                                <div class="misa-page-range">
+                                <div class="cv-page-range">
                                     <span th:text="${(expenses.number * expenses.size) + 1}">1</span> -
                                     <span
                                         th:text="${(expenses.number + 1) * expenses.size > expenses.totalElements ? expenses.totalElements : (expenses.number + 1) * expenses.size}">10</span>
                                 </div>
                                 <div class="d-flex align-items-center gap-1" th:if="${expenses.totalPages > 1}">
                                     <a th:href="@{/expenses(branchId=${selectedBranchId}, category=${selectedCategory}, sourceType=${selectedSourceType}, paymentMethod=${selectedPaymentMethod}, startDate=${startDate}, endDate=${endDate}, isCancelled=${isCancelled}, keyword=${keyword}, page=0)}"
-                                        class="misa-nav-btn" th:classappend="${expenses.first} ? 'disabled'"
+                                        class="cv-nav-btn" th:classappend="${expenses.first} ? 'disabled'"
                                         title="Trang đầu">
                                         <i class="bi bi-chevron-bar-left"></i>
                                     </a>
                                     <a th:href="@{/expenses(branchId=${selectedBranchId}, category=${selectedCategory}, sourceType=${selectedSourceType}, paymentMethod=${selectedPaymentMethod}, startDate=${startDate}, endDate=${endDate}, isCancelled=${isCancelled}, keyword=${keyword}, page=${expenses.number - 1})}"
-                                        class="misa-nav-btn" th:classappend="${expenses.first} ? 'disabled'"
+                                        class="cv-nav-btn" th:classappend="${expenses.first} ? 'disabled'"
                                         title="Trang trước">
                                         <i class="bi bi-chevron-left"></i>
                                     </a>
                                     <a th:href="@{/expenses(branchId=${selectedBranchId}, category=${selectedCategory}, sourceType=${selectedSourceType}, paymentMethod=${selectedPaymentMethod}, startDate=${startDate}, endDate=${endDate}, isCancelled=${isCancelled}, keyword=${keyword}, page=${expenses.number + 1})}"
-                                        class="misa-nav-btn" th:classappend="${expenses.last} ? 'disabled'"
+                                        class="cv-nav-btn" th:classappend="${expenses.last} ? 'disabled'"
                                         title="Trang sau">
                                         <i class="bi bi-chevron-right"></i>
                                     </a>
                                     <a th:href="@{/expenses(branchId=${selectedBranchId}, category=${selectedCategory}, sourceType=${selectedSourceType}, paymentMethod=${selectedPaymentMethod}, startDate=${startDate}, endDate=${endDate}, isCancelled=${isCancelled}, keyword=${keyword}, page=${expenses.totalPages - 1})}"
-                                        class="misa-nav-btn" th:classappend="${expenses.last} ? 'disabled'"
+                                        class="cv-nav-btn" th:classappend="${expenses.last} ? 'disabled'"
                                         title="Trang cuối">
                                         <i class="bi bi-chevron-bar-right"></i>
                                     </a>

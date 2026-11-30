@@ -102,7 +102,7 @@ public class LaboPageController {
         model.addAttribute("patients", patientList);
         model.addAttribute("branches", branchList);
         model.addAttribute("allStatuses", LaboOrderStatus.values());
-        model.addAttribute("pageTitle", "Quản lý Labo & Xét nghiệm - DentalSoft");
+        model.addAttribute("pageTitle", "Quản lý Labo & Xét nghiệm");
 
         return "doctor/labo-management";
     }

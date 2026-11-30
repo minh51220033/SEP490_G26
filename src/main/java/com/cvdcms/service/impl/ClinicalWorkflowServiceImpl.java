@@ -3365,7 +3365,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
     }
 
     // =========================================================================
-    // Tầng 1 · Combo dịch vụ mẫu (Tham khảo VTTech Dental)
+    // Tầng 1 · Combo dịch vụ mẫu
     // =========================================================================
 
     /**

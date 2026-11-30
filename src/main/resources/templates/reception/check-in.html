@@ -509,7 +509,7 @@
                               id="badgeUnifiedCount">0 lượt tiếp đón</span>
                     </div>
 
-                    <!-- Nút Tùy biến cột & Ghim cột chuẩn MISA AMIS -->
+                    <!-- Nút Tùy biến cột & Ghim cột chuẩn CV-DCMS -->
                     <div th:replace="~{fragments/reception-ui :: columnCustomizer('checkInColCustomizerWrapper', 'btnCheckInColCustomizer', 'checkInColPopover', 'checkInPinnedBadge', 'checkInColList')}"></div>
                 </div>
 
@@ -757,23 +757,23 @@
                     </table>
                 </div>
 
-                <!-- Footer phân trang chuẩn MISA AMIS cho bảng Tiếp đón & Check-in -->
-                <div id="checkInPaginationBar" class="misa-pagination-footer"
+                <!-- Footer phân trang chuẩn CV-DCMS cho bảng Tiếp đón & Check-in -->
+                <div id="checkInPaginationBar" class="cv-pagination-footer"
                      th:if="${!#lists.isEmpty(dashboard.appointments) or !#lists.isEmpty(dashboard.visits)}">
-                    <div class="misa-pagination-left">
+                    <div class="cv-pagination-left">
                         Tổng số: <strong id="checkInTotalCountText">0</strong> lượt tiếp đón
                     </div>
-                    <div class="misa-pagination-right">
-                        <div class="misa-page-size-wrapper">
+                    <div class="cv-pagination-right">
+                        <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
-                            <select id="checkInPageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang">
+                            <select id="checkInPageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang">
                                 <option value="10" selected>10</option>
                                 <option value="25">25</option>
                                 <option value="50">50</option>
                                 <option value="100">100</option>
                             </select>
                         </div>
-                        <div class="misa-page-range">
+                        <div class="cv-page-range">
                             <span id="checkInPageRangeFrom">0</span> - <span id="checkInPageRangeTo">0</span>
                         </div>
                         <div id="checkInPaginationNav" class="d-flex align-items-center gap-1"></div>
@@ -1514,10 +1514,10 @@
                 if (toEl) toEl.textContent = String(to);
 
                 navEl.innerHTML = `
-                    <button type="button" class="misa-nav-btn" ${checkInCurrentPage <= 1 ? 'disabled' : ''} data-p="1" title="Trang đầu"><i class="bi bi-chevron-bar-left"></i></button>
-                    <button type="button" class="misa-nav-btn" ${checkInCurrentPage <= 1 ? 'disabled' : ''} data-p="${checkInCurrentPage - 1}" title="Trang trước"><i class="bi bi-chevron-left"></i></button>
-                    <button type="button" class="misa-nav-btn" ${checkInCurrentPage >= totalPages ? 'disabled' : ''} data-p="${checkInCurrentPage + 1}" title="Trang sau"><i class="bi bi-chevron-right"></i></button>
-                    <button type="button" class="misa-nav-btn" ${checkInCurrentPage >= totalPages ? 'disabled' : ''} data-p="${totalPages}" title="Trang cuối"><i class="bi bi-chevron-bar-right"></i></button>
+                    <button type="button" class="cv-nav-btn" ${checkInCurrentPage <= 1 ? 'disabled' : ''} data-p="1" title="Trang đầu"><i class="bi bi-chevron-bar-left"></i></button>
+                    <button type="button" class="cv-nav-btn" ${checkInCurrentPage <= 1 ? 'disabled' : ''} data-p="${checkInCurrentPage - 1}" title="Trang trước"><i class="bi bi-chevron-left"></i></button>
+                    <button type="button" class="cv-nav-btn" ${checkInCurrentPage >= totalPages ? 'disabled' : ''} data-p="${checkInCurrentPage + 1}" title="Trang sau"><i class="bi bi-chevron-right"></i></button>
+                    <button type="button" class="cv-nav-btn" ${checkInCurrentPage >= totalPages ? 'disabled' : ''} data-p="${totalPages}" title="Trang cuối"><i class="bi bi-chevron-bar-right"></i></button>
                 `;
                 navEl.querySelectorAll('button[data-p]').forEach(btn => {
                     btn.addEventListener('click', () => {

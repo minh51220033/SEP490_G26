@@ -1,6 +1,6 @@
 -- =============================================================================
 -- DATA SEED SẠCH: LUỒNG TOÀN TRÌNH & NGOẠI LỆ (E2E PATIENT JOURNEY & EXCEPTIONS)
--- Hệ thống Quản lý Phòng khám Nha khoa DentalFlow (SEP490_G26)
+-- Hệ thống Quản lý Phòng khám Nha khoa CV-DCMS (SEP490_G26)
 -- Chi nhánh demo: CN01 (Cơ sở Quận 1, branch_id = 1)
 -- Mật khẩu mặc định toàn bộ tài khoản: Hieu1811
 -- =============================================================================

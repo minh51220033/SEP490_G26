@@ -155,7 +155,7 @@
           </div>
 
           <div class="dv-table-scroll-container">
-            <table class="dv-amis-table align-middle mb-0" data-enhanced-table="ft02-services">
+            <table class="dv-data-table align-middle mb-0" data-enhanced-table="ft02-services">
 
               <thead>
                 <tr>
@@ -347,18 +347,18 @@
             </table>
           </div>
 
-          <!-- FOOTER PHÂN TRANG CHUẨN MISA AMIS -->
-          <div class="misa-pagination-footer">
+          <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+          <div class="cv-pagination-footer">
             <!-- Bên trái: Tổng số -->
-            <div class="misa-pagination-left">
+            <div class="cv-pagination-left">
               Tổng số: <strong th:text="${totalItems}">0</strong>
             </div>
             <!-- Bên phải: Số dòng/trang + Range + 4 Nút điều hướng -->
-            <div class="misa-pagination-right">
+            <div class="cv-pagination-right">
               <!-- Dropdown chọn số dòng/trang -->
-              <div class="misa-page-size-wrapper">
+              <div class="cv-page-size-wrapper">
                 <span>Số dòng/trang</span>
-                <select id="pageSizeSelect" class="form-select form-select-sm misa-page-size-select"
+                <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select"
                   aria-label="Số dòng trên mỗi trang">
                   <option value="10" th:selected="${pageSize == 10}">10</option>
                   <option value="25" th:selected="${pageSize == 25}">25</option>
@@ -367,31 +367,31 @@
                 </select>
               </div>
               <!-- Khoảng hiển thị bản ghi (Ví dụ: 1 - 10) -->
-              <div class="misa-page-range">
+              <div class="cv-page-range">
                 <span th:text="${fromItem}">0</span> - <span th:text="${toItem}">0</span>
               </div>
               <!-- Cụm 4 nút phân trang (|< < > >|) -->
               <div class="d-flex align-items-center gap-1">
                 <!-- 1. Về trang đầu -->
                 <a th:href="@{/admin/services(page=0, size=${pageSize}, q=${keyword}, categoryId=${selectedCategoryId}, status=${selectedStatus}, kind=${selectedKind}, type=${selectedServiceType})}"
-                  class="misa-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''" title="Trang đầu">
+                  class="cv-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''" title="Trang đầu">
                   <i class="bi bi-chevron-bar-left"></i>
                 </a>
                 <!-- 2. Trang trước -->
                 <a th:href="@{/admin/services(page=${currentPage - 1}, size=${pageSize}, q=${keyword}, categoryId=${selectedCategoryId}, status=${selectedStatus}, kind=${selectedKind}, type=${selectedServiceType})}"
-                  class="misa-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''" title="Trang trước">
+                  class="cv-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''" title="Trang trước">
                   <i class="bi bi-chevron-left"></i>
                 </a>
                 <!-- 3. Trang sau -->
                 <a th:href="@{/admin/services(page=${currentPage + 1}, size=${pageSize}, q=${keyword}, categoryId=${selectedCategoryId}, status=${selectedStatus}, kind=${selectedKind}, type=${selectedServiceType})}"
-                  class="misa-nav-btn"
+                  class="cv-nav-btn"
                   th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
                   title="Trang sau">
                   <i class="bi bi-chevron-right"></i>
                 </a>
                 <!-- 4. Đến trang cuối -->
                 <a th:href="@{/admin/services(page=${totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, q=${keyword}, categoryId=${selectedCategoryId}, status=${selectedStatus}, kind=${selectedKind}, type=${selectedServiceType})}"
-                  class="misa-nav-btn"
+                  class="cv-nav-btn"
                   th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
                   title="Trang cuối">
                   <i class="bi bi-chevron-bar-right"></i>

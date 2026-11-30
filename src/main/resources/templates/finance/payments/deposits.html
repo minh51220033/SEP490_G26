@@ -127,38 +127,38 @@
                     </form>
                 </div>
 
-                <!-- Thanh tóm tắt tạm ứng theo bộ lọc (kiểu VTTech) -->
-                <div class="fin-vt-summary-grid">
-                    <div class="fin-vt-summary-card">
-                        <div class="fin-vt-summary-head">
-                            <span class="fin-vt-summary-label">Tổng tiền tạm ứng theo bộ lọc</span>
-                            <button type="button" class="fin-vt-quick-btn is-income border-0" onclick="toggleDepositSearchBox()" title="Thu tiền tạm ứng">+</button>
+                <!-- Thanh tóm tắt tạm ứng theo bộ lọc (theo bộ lọc) -->
+                <div class="fin-sum-grid">
+                    <div class="fin-sum-card">
+                        <div class="fin-sum-head">
+                            <span class="fin-sum-label">Tổng tiền tạm ứng theo bộ lọc</span>
+                            <button type="button" class="fin-sum-quick-btn is-income border-0" onclick="toggleDepositSearchBox()" title="Thu tiền tạm ứng">+</button>
                         </div>
-                        <p class="fin-vt-summary-value"
+                        <p class="fin-sum-value"
                            th:text="${#numbers.formatDecimal(filteredTotalAmount ?: 0, 1, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</p>
-                        <div class="fin-vt-summary-sub">
+                        <div class="fin-sum-sub">
                             <span th:text="${filterBranchLabel ?: 'Tất cả cơ sở'}">Tất cả cơ sở</span>
                             <span>•</span>
                             <span th:text="${filterPeriodLabel ?: 'Toàn thời gian'}">Toàn thời gian</span>
                         </div>
                     </div>
-                    <div class="fin-vt-summary-card">
-                        <div class="fin-vt-summary-head">
-                            <span class="fin-vt-summary-label">Số lượt nộp tạm ứng</span>
+                    <div class="fin-sum-card">
+                        <div class="fin-sum-head">
+                            <span class="fin-sum-label">Số lượt nộp tạm ứng</span>
                             <i class="bi bi-wallet2 text-secondary"></i>
                         </div>
-                        <p class="fin-vt-summary-value is-dark" th:text="${totalElements ?: 0} + ' lượt'">0 lượt</p>
-                        <div class="fin-vt-summary-sub">
+                        <p class="fin-sum-value is-dark" th:text="${totalElements ?: 0} + ' lượt'">0 lượt</p>
+                        <div class="fin-sum-sub">
                             <span>Tổng giao dịch đóng tiền cọc khớp bộ lọc</span>
                         </div>
                     </div>
-                    <div class="fin-vt-summary-card">
-                        <div class="fin-vt-summary-head">
-                            <span class="fin-vt-summary-label">Phạm vi lọc hiện tại</span>
+                    <div class="fin-sum-card">
+                        <div class="fin-sum-head">
+                            <span class="fin-sum-label">Phạm vi lọc hiện tại</span>
                             <i class="bi bi-funnel text-primary"></i>
                         </div>
-                        <p class="fin-vt-summary-value" style="font-size: 16px;" th:text="${filterPeriodLabel ?: 'Toàn thời gian'}">Toàn thời gian</p>
-                        <div class="fin-vt-summary-sub">
+                        <p class="fin-sum-value" style="font-size: 16px;" th:text="${filterPeriodLabel ?: 'Toàn thời gian'}">Toàn thời gian</p>
+                        <div class="fin-sum-sub">
                             <span th:text="${keyword != null and !keyword.isEmpty() ? 'Từ khóa: ' + keyword : 'Tất cả bệnh nhân'}">Tất cả bệnh nhân</span>
                         </div>
                     </div>
@@ -211,7 +211,7 @@
 
                     <!-- BẢNG CUỘN DỮ LIỆU -->
                     <div class="dv-table-scroll-container">
-                        <table class="dv-amis-table fin-table table mb-0 align-middle" data-enhanced-table="ft22-deposits">
+                        <table class="dv-data-table fin-table table mb-0 align-middle" data-enhanced-table="ft22-deposits">
                             <thead>
                                 <tr>
                                     <th data-column-key="stt" data-column-required="true" data-column-pinned="true" style="width: 55px; text-align: center;">#</th>
@@ -327,19 +327,19 @@
                         </table>
                     </div>
 
-                    <!-- FOOTER PHÂN TRANG CHUẨN MISA (ẢNH 2) -->
-                    <div class="misa-pagination-footer">
+                    <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS (ẢNH 2) -->
+                    <div class="cv-pagination-footer">
                         <!-- Bên trái: Tổng số -->
-                        <div class="misa-pagination-left">
+                        <div class="cv-pagination-left">
                             Tổng số: <strong th:text="${totalItems != null ? totalItems : 0}">0</strong>
                         </div>
 
                         <!-- Bên phải: Số dòng/trang + Range + Navigation -->
-                        <div class="misa-pagination-right">
+                        <div class="cv-pagination-right">
                             <!-- Chọn số dòng/trang -->
-                            <div class="misa-page-size-wrapper">
+                            <div class="cv-page-size-wrapper">
                                 <span>Số dòng/trang</span>
-                                <select id="pageSizeSelect" class="form-select form-select-sm misa-page-size-select" onchange="changePageSize(this.value)">
+                                <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" onchange="changePageSize(this.value)">
                                     <option value="10" th:selected="${pageSize == 10}">10</option>
                                     <option value="25" th:selected="${pageSize == 25}">25</option>
                                     <option value="50" th:selected="${pageSize == 50}">50</option>
@@ -348,7 +348,7 @@
                             </div>
 
                             <!-- Khoảng hiển thị (1 - 10) -->
-                            <div class="misa-page-range">
+                            <div class="cv-page-range">
                                 <span th:text="${fromItem != null ? fromItem : 0}">0</span> - <span th:text="${toItem != null ? toItem : 0}">0</span>
                             </div>
 
@@ -356,7 +356,7 @@
                             <div class="d-flex align-items-center gap-1">
                                 <!-- Về trang đầu -->
                                 <a th:href="@{/payments/deposits(page=0, size=${pageSize}, keyword=${keyword}, branchId=${selectedBranchId}, startDate=${startDate}, endDate=${endDate})}"
-                                   class="misa-nav-btn"
+                                   class="cv-nav-btn"
                                    th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                    title="Trang đầu">
                                     <i class="bi bi-chevron-bar-left"></i>
@@ -364,7 +364,7 @@
 
                                 <!-- Trang trước -->
                                 <a th:href="@{/payments/deposits(page=${currentPage - 1}, size=${pageSize}, keyword=${keyword}, branchId=${selectedBranchId}, startDate=${startDate}, endDate=${endDate})}"
-                                   class="misa-nav-btn"
+                                   class="cv-nav-btn"
                                    th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                    title="Trang trước">
                                     <i class="bi bi-chevron-left"></i>
@@ -372,7 +372,7 @@
 
                                 <!-- Trang sau -->
                                 <a th:href="@{/payments/deposits(page=${currentPage + 1}, size=${pageSize}, keyword=${keyword}, branchId=${selectedBranchId}, startDate=${startDate}, endDate=${endDate})}"
-                                   class="misa-nav-btn"
+                                   class="cv-nav-btn"
                                    th:classappend="${currentPage >= (totalPages != null and totalPages > 0 ? totalPages - 1 : 0)} ? 'disabled' : ''"
                                    title="Trang sau">
                                     <i class="bi bi-chevron-right"></i>
@@ -380,7 +380,7 @@
 
                                 <!-- Trang cuối -->
                                 <a th:href="@{/payments/deposits(page=${totalPages != null and totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, keyword=${keyword}, branchId=${selectedBranchId}, startDate=${startDate}, endDate=${endDate})}"
-                                   class="misa-nav-btn"
+                                   class="cv-nav-btn"
                                    th:classappend="${currentPage >= (totalPages != null and totalPages > 0 ? totalPages - 1 : 0)} ? 'disabled' : ''"
                                    title="Trang cuối">
                                     <i class="bi bi-chevron-bar-right"></i>

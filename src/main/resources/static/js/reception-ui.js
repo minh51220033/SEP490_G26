@@ -165,7 +165,7 @@
     }
 
     /**
-     * Quản lý tùy biến cột hiển thị & ghim cột chuẩn MISA AMIS cho các bảng tiếp đón
+     * Quản lý tùy biến cột hiển thị & ghim cột chuẩn CV-DCMS cho các bảng tiếp đón
      */
     function createColCustomizer(options) {
         const {

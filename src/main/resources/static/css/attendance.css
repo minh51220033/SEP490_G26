@@ -71,14 +71,14 @@
 }
 
 /* =========================================================================
-   CHI TIẾT CHẤM CÔNG TOÀN CHI NHÁNH (branch.html) - CHUẨN GỌN GÀNG MISA AMIS
+   CHI TIẾT CHẤM CÔNG TOÀN CHI NHÁNH (branch.html) - CHUẨN GỌN GÀNG CV-DCMS
    ========================================================================= */
-.branch-attendance-content .dv-amis-table thead th {
+.branch-attendance-content .dv-data-table thead th {
     padding: 10px 14px !important;
     font-size: 12.5px !important;
 }
 
-.branch-attendance-content .dv-amis-table tbody tr.dv-data-row td:not(.dv-floating-actions-track) {
+.branch-attendance-content .dv-data-table tbody tr.dv-data-row td:not(.dv-floating-actions-track) {
     padding: 10px 14px !important;
     font-size: 13.5px !important;
 }

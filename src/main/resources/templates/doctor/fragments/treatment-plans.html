@@ -4,7 +4,7 @@
 
 <!-- ===================================================================== -->
 <!-- FRAGMENT 1: SECTION KẾ HOẠCH & LỘ TRÌNH ĐIỀU TRỊ (SCR-15.1, 15.3)    -->
-<!-- Chuẩn MISA AMIS Data Grid đồng bộ /doctor/daily-visits + Kéo dãn cột  -->
+<!-- chuẩn CV-DCMS Data Grid đồng bộ /doctor/daily-visits + Kéo dãn cột  -->
 <!-- ===================================================================== -->
 <div th:fragment="treatmentPlanSection">
     <style>
@@ -248,7 +248,7 @@
             outline: none;
         }
 
-        /* Grid Card & Table chuẩn MISA AMIS (/doctor/daily-visits) */
+        /* Grid Card & Table chuẩn CV-DCMS (/doctor/daily-visits) */
         .tp-grid-card {
             background: #ffffff;
             border: none;
@@ -290,14 +290,14 @@
             }
         }
 
-        .tp-amis-table {
+        .tp-data-table {
             width: 100%;
             border-collapse: separate;
             border-spacing: 0;
             table-layout: fixed;
         }
 
-        .tp-amis-table thead th {
+        .tp-data-table thead th {
             background: #f8fafc;
             color: #475569;
             font-size: 12.5px;
@@ -316,7 +316,7 @@
             overflow: hidden;
         }
 
-        .tp-amis-table thead th:hover {
+        .tp-data-table thead th:hover {
             background: #f1f5f9;
         }
 
@@ -385,7 +385,7 @@
             transition: background-color 0.15s ease;
         }
 
-        .tp-amis-table thead th:hover .tp-col-resizer::after {
+        .tp-data-table thead th:hover .tp-col-resizer::after {
             background: #94a3b8;
         }
 
@@ -402,13 +402,13 @@
             user-select: none !important;
         }
 
-        .tp-amis-table tbody tr.tp-data-row {
+        .tp-data-table tbody tr.tp-data-row {
             position: relative;
             cursor: pointer;
             transition: background-color 0.12s ease;
         }
 
-        .tp-amis-table tbody tr.tp-data-row td {
+        .tp-data-table tbody tr.tp-data-row td {
             padding: 8px 10px;
             border-bottom: 1px solid #f1f5f9;
             border-right: none;
@@ -421,32 +421,32 @@
             word-break: break-word;
         }
 
-        .tp-amis-table tbody tr.tp-data-row:hover td {
+        .tp-data-table tbody tr.tp-data-row:hover td {
             background: #f0f9ff !important;
         }
 
         /* Ghim cột trái */
-        .tp-amis-table th.tp-col-pinned,
-        .tp-amis-table td.tp-col-pinned {
+        .tp-data-table th.tp-col-pinned,
+        .tp-data-table td.tp-col-pinned {
             position: sticky !important;
             z-index: 15 !important;
         }
 
-        .tp-amis-table thead th.tp-col-pinned {
+        .tp-data-table thead th.tp-col-pinned {
             z-index: 25 !important;
             background: #e0f2fe !important;
             color: #0369a1;
         }
 
-        .tp-amis-table th.tp-col-pinned-last,
-        .tp-amis-table td.tp-col-pinned-last {
+        .tp-data-table th.tp-col-pinned-last,
+        .tp-data-table td.tp-col-pinned-last {
             border-right: 2px solid #93c5fd !important;
             box-shadow: 6px 0 14px -4px rgba(15, 23, 42, 0.12);
         }
 
         /* Ghim cột phải (Thao tác) */
-        .tp-amis-table th.tp-col-pinned-right,
-        .tp-amis-table td.tp-col-pinned-right {
+        .tp-data-table th.tp-col-pinned-right,
+        .tp-data-table td.tp-col-pinned-right {
             position: sticky !important;
             right: 0 !important;
             z-index: 18 !important;
@@ -456,13 +456,13 @@
             text-align: center;
         }
 
-        .tp-amis-table thead th.tp-col-pinned-right {
+        .tp-data-table thead th.tp-col-pinned-right {
             z-index: 28 !important;
             background: #f1f5f9 !important;
             color: #0369a1;
         }
 
-        .tp-amis-table tbody tr.tp-data-row:hover td.tp-col-pinned-right {
+        .tp-data-table tbody tr.tp-data-row:hover td.tp-col-pinned-right {
             background: #f0f9ff !important;
         }
 
@@ -735,7 +735,7 @@
             color: #0369a1 !important;
         }
 
-        /* Footer phân trang chuẩn MISA AMIS */
+        /* Footer phân trang chuẩn CV-DCMS */
         .tp-pagination-footer {
             display: flex;
             align-items: center;
@@ -855,7 +855,7 @@
             <div class="tp-grid-card">
                 <!-- Bảng chính -->
                 <div class="tp-table-scroll-container" id="tpTableContainer">
-                    <table class="tp-amis-table df-clean-table" id="tpMainDataTable" data-disable-floating-actions="true">
+                    <table class="tp-data-table df-clean-table" id="tpMainDataTable" data-disable-floating-actions="true">
                         <thead>
                         <tr id="tpTableHeadRow">
                             <th data-col-id="planCode" data-default-width="130" data-min-width="105" style="width: 130px;">
@@ -1007,7 +1007,7 @@
                     </button>
                 </div>
 
-                <!-- Footer phân trang chuẩn MISA AMIS -->
+                <!-- Footer phân trang chuẩn CV-DCMS -->
                 <div id="tpPaginationBar" class="tp-pagination-footer">
                     <div>
                         Tổng số: <strong class="df-num" id="tpTotalCountText" th:text="${treatmentPlans != null ? treatmentPlans.size() : 0}">0</strong>

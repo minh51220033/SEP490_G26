@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 
-<head th:replace="~{fragments/head :: head('Quản lý Quy trình Điều trị - DentalFlow')}"></head>
+<head th:replace="~{fragments/head :: head('Quản lý Quy trình Điều trị')}"></head>
 
 <body class="app-body">
 <div class="app-shell">
@@ -268,7 +268,7 @@
                 }
 
                 /* =========================================================================
-                   3. DATA GRID & AMIS TABLE (Fixed width 100%, không tràn scroll)
+                   3. DATA GRID & CV-DCMS TABLE (Fixed width 100%, không tràn scroll)
                    ========================================================================= */
                 .dv-grid-card {
                     background: #ffffff;
@@ -295,14 +295,14 @@
                     overflow: hidden;
                 }
 
-                .dv-amis-table {
+                .dv-data-table {
                     width: 100%;
                     table-layout: fixed;
                     border-collapse: separate;
                     border-spacing: 0;
                 }
 
-                .dv-amis-table thead th {
+                .dv-data-table thead th {
                     background: #f1f5f9;
                     color: #334155;
                     font-size: 12px;
@@ -315,7 +315,7 @@
                     user-select: none;
                 }
 
-                .dv-amis-table tbody tr.dv-data-row td {
+                .dv-data-table tbody tr.dv-data-row td {
                     padding: 16px;
                     border-bottom: 1px solid #e2e8f0;
                     vertical-align: middle;
@@ -325,7 +325,7 @@
                     transition: background-color 0.12s ease;
                 }
 
-                .dv-amis-table tbody tr.dv-data-row:hover td {
+                .dv-data-table tbody tr.dv-data-row:hover td {
                     background: #f0f9ff !important;
                 }
 
@@ -607,7 +607,7 @@
             </div>
 
             <!-- ========================================================================= -->
-            <!-- 3. BỘ LỌC TỐI GIẢN & TÌM KIẾM CỠ LỚN (FORM GET CHUẨN MISA AMIS)            -->
+            <!-- 3. BỘ LỌC TỐI GIẢN & TÌM KIẾM CỠ LỚN (FORM GET chuẩn CV-DCMS)            -->
             <!-- ========================================================================= -->
             <div class="dv-toolbar-card">
                 <form id="filterForm" method="get" th:action="@{/doctor/workflows}">
@@ -729,7 +729,7 @@
             </div>
 
             <!-- ========================================================================= -->
-            <!-- 4. KHỐI BẢNG DỮ LIỆU THÔNG MINH (Chuẩn AMIS GRID - CẤM TRÙNG LẶP THÔNG TIN) -->
+            <!-- 4. KHỐI BẢNG DỮ LIỆU THÔNG MINH (chuẩn CV-DCMS GRID - CẤM TRÙNG LẶP THÔNG TIN) -->
             <!-- ========================================================================= -->
             <div class="dv-grid-card">
                 <!-- Grid Topbar -->
@@ -747,7 +747,7 @@
 
                 <!-- Table Container -->
                 <div class="dv-table-container" id="tableContainer">
-                    <table class="dv-amis-table" id="workflowTable">
+                    <table class="dv-data-table" id="workflowTable">
                         <thead>
                         <tr>
                             <th style="width: 36%;" class="ps-4">Quy trình Kỹ thuật</th>
@@ -852,18 +852,18 @@
                     </table>
                 </div>
 
-                <!-- FOOTER PHÂN TRANG CHUẨN MISA AMIS -->
-                <div class="misa-pagination-footer">
+                <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+                <div class="cv-pagination-footer">
                     <!-- Bên trái: Tổng số -->
-                    <div class="misa-pagination-left">
+                    <div class="cv-pagination-left">
                         Tổng số: <strong id="footerTotalItems" th:text="${totalItems}">0</strong>
                     </div>
                     <!-- Bên phải: Số dòng/trang + Range + 4 Nút điều hướng -->
-                    <div class="misa-pagination-right">
+                    <div class="cv-pagination-right">
                         <!-- Dropdown chọn số dòng/trang -->
-                        <div class="misa-page-size-wrapper">
+                        <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
-                            <select id="pageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang">
+                            <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang">
                                 <option value="10" th:selected="${pageSize == 10}">10</option>
                                 <option value="25" th:selected="${pageSize == 25}">25</option>
                                 <option value="50" th:selected="${pageSize == 50}">50</option>
@@ -871,35 +871,35 @@
                             </select>
                         </div>
                         <!-- Khoảng hiển thị bản ghi (Ví dụ: 1 - 10) -->
-                        <div class="misa-page-range">
+                        <div class="cv-page-range">
                             <span th:text="${fromItem}">0</span> - <span th:text="${toItem}">0</span>
                         </div>
                         <!-- Cụm 4 nút phân trang (|< < > >|) -->
                         <div class="d-flex align-items-center gap-1">
                             <!-- 1. Về trang đầu -->
                             <a th:href="@{/doctor/workflows(page=0, size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId}, status=${selectedStatus})}"
-                               class="misa-nav-btn"
+                               class="cv-nav-btn"
                                th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                title="Trang đầu">
                                 <i class="bi bi-chevron-bar-left"></i>
                             </a>
                             <!-- 2. Trang trước -->
                             <a th:href="@{/doctor/workflows(page=${currentPage - 1}, size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId}, status=${selectedStatus})}"
-                               class="misa-nav-btn"
+                               class="cv-nav-btn"
                                th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                title="Trang trước">
                                 <i class="bi bi-chevron-left"></i>
                             </a>
                             <!-- 3. Trang sau -->
                             <a th:href="@{/doctor/workflows(page=${currentPage + 1}, size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId}, status=${selectedStatus})}"
-                               class="misa-nav-btn"
+                               class="cv-nav-btn"
                                th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
                                title="Trang sau">
                                 <i class="bi bi-chevron-right"></i>
                             </a>
                             <!-- 4. Đến trang cuối -->
                             <a th:href="@{/doctor/workflows(page=${totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId}, status=${selectedStatus})}"
-                               class="misa-nav-btn"
+                               class="cv-nav-btn"
                                th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
                                title="Trang cuối">
                                 <i class="bi bi-chevron-bar-right"></i>
@@ -946,7 +946,7 @@
             </div>
 
             <!-- ========================================================================= -->
-            <!-- TẦNG 1 · COMBO DỊCH VỤ MẪU (THAM KHẢO VTTECH DENTAL)                     -->
+            <!-- TẦNG 1 · COMBO DỊCH VỤ MẪU (CHUẨN CV-DCMS)                     -->
             <!-- ========================================================================= -->
             <div class="dv-grid-card mt-0" id="comboSectionCard">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-bottom" style="background: #f8fafc;">
@@ -1023,15 +1023,15 @@
                     </table>
                 </div>
 
-                <!-- FOOTER PHÂN TRANG CHUẨN MISA AMIS CHO COMBO DỊCH VỤ MẪU -->
-                <div class="misa-pagination-footer">
-                    <div class="misa-pagination-left">
+                <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS CHO COMBO DỊCH VỤ MẪU -->
+                <div class="cv-pagination-footer">
+                    <div class="cv-pagination-left">
                         Tổng số: <strong id="comboFooterTotalItems" th:text="${combos != null ? combos.size() : 0}">0</strong>
                     </div>
-                    <div class="misa-pagination-right">
-                        <div class="misa-page-size-wrapper">
+                    <div class="cv-pagination-right">
+                        <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
-                            <select id="comboPageSizeSelect" class="form-select form-select-sm misa-page-size-select"
+                            <select id="comboPageSizeSelect" class="form-select form-select-sm cv-page-size-select"
                                     aria-label="Số dòng Combo trên mỗi trang" onchange="changeComboPageSize(this.value)">
                                 <option value="10" selected>10</option>
                                 <option value="25">25</option>
@@ -1039,24 +1039,24 @@
                                 <option value="100">100</option>
                             </select>
                         </div>
-                        <div class="misa-page-range">
+                        <div class="cv-page-range">
                             <span id="comboFromItem" th:text="${combos != null and !#lists.isEmpty(combos) ? 1 : 0}">0</span> - <span id="comboToItem" th:text="${combos != null ? (combos.size() > 10 ? 10 : combos.size()) : 0}">0</span>
                         </div>
                         <div class="d-flex align-items-center gap-1">
-                            <a href="javascript:void(0)" id="comboNavFirst" class="misa-nav-btn disabled"
+                            <a href="javascript:void(0)" id="comboNavFirst" class="cv-nav-btn disabled"
                                onclick="goToComboPage(0)" title="Trang đầu">
                                 <i class="bi bi-chevron-bar-left"></i>
                             </a>
-                            <a href="javascript:void(0)" id="comboNavPrev" class="misa-nav-btn disabled"
+                            <a href="javascript:void(0)" id="comboNavPrev" class="cv-nav-btn disabled"
                                onclick="goToComboPage(comboCurrentPage - 1)" title="Trang trước">
                                 <i class="bi bi-chevron-left"></i>
                             </a>
-                            <a href="javascript:void(0)" id="comboNavNext" class="misa-nav-btn"
+                            <a href="javascript:void(0)" id="comboNavNext" class="cv-nav-btn"
                                th:classappend="${combos == null or combos.size() <= 10} ? 'disabled' : ''"
                                onclick="goToComboPage(comboCurrentPage + 1)" title="Trang sau">
                                 <i class="bi bi-chevron-right"></i>
                             </a>
-                            <a href="javascript:void(0)" id="comboNavLast" class="misa-nav-btn"
+                            <a href="javascript:void(0)" id="comboNavLast" class="cv-nav-btn"
                                th:classappend="${combos == null or combos.size() <= 10} ? 'disabled' : ''"
                                onclick="goToComboPage(comboTotalPages - 1)" title="Trang cuối">
                                 <i class="bi bi-chevron-bar-right"></i>
@@ -1124,7 +1124,7 @@
 </div>
 
 <!-- ===================================================================== -->
-<!-- MODAL 3: TẠO / CHỈNH SỬA COMBO DỊCH VỤ MẪU (TẦNG 1 VTTECH)            -->
+<!-- MODAL 3: TẠO / CHỈNH SỬA COMBO DỊCH VỤ MẪU (TẦNG 1 COMBO)            -->
 <!-- ===================================================================== -->
 <div class="modal fade" id="comboEditorModal" tabindex="-1" aria-labelledby="comboEditorModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -1768,7 +1768,7 @@
     }
 
     // =========================================================================
-    // TẦNG 1 · COMBO DỊCH VỤ MẪU (VTTECH DENTAL) - CRUD JS & PHÂN TRANG AMIS
+    // TẦNG 1 · COMBO DỊCH VỤ MẪU (CV-DCMS) - CRUD JS & PHÂN TRANG CV-DCMS
     // =========================================================================
     let comboCurrentPage = 0;
     let comboPageSize = 10;

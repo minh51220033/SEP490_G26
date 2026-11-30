@@ -529,7 +529,7 @@
         const isGroupTab = Boolean(link.closest('#financeTabsWrapper') && link.classList.contains('finance-group-btn'));
         const isSubTab = Boolean(link.closest('#financeTabsWrapper') && link.classList.contains('finance-subtab-btn'));
         const isHeaderRefresh = Boolean(link.closest('#financeTabsWrapper') && (link.classList.contains('fin-refresh-btn') || link.classList.contains('btn-outline-secondary')));
-        const isPagination = Boolean(link.closest('.finance-page .misa-pagination-footer') && link.classList.contains('misa-nav-btn') && !link.classList.contains('disabled'));
+        const isPagination = Boolean(link.closest('.finance-page .cv-pagination-footer') && link.classList.contains('cv-nav-btn') && !link.classList.contains('disabled'));
         const isFilterReset = Boolean(link.closest('.finance-page .fin-filter-container') && link.classList.contains('fin-btn-outline'));
 
         if (!isGroupTab && !isSubTab && !isHeaderRefresh && !isPagination && !isFilterReset) {
