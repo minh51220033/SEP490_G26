@@ -530,14 +530,6 @@ public class ReceptionAppointmentService {
             slots.lockAndValidateDoctorSession(branch.getBranchId(), request.doctorId(),
                     request.date(), targetSession, null);
         }
-        if (a.getDoctor() == null && expectedTime != null) {
-            Long svcId = a.getService() != null ? a.getService().getServiceId() : null;
-            StaffProfile autoAssigned = slots.autoAssignDoctorForSlot(
-                    branch, request.date(), targetSession, expectedTime, a.getDurationMinutes(), null, svcId);
-            if (autoAssigned != null) {
-                a.setDoctor(autoAssigned);
-            }
-        }
         if (expectedTime != null) {
             slots.validateBranchResourceCapacity(branch, a.getService(), request.date(),
                     expectedTime, expectedTime.plusMinutes(a.getDurationMinutes()), null);
@@ -724,14 +716,6 @@ public class ReceptionAppointmentService {
             slots.lockAndValidateDoctorSession(a.getBranch().getBranchId(), effectiveTargetDoctorId,
                     request.date(), request.session(), id);
         }
-        if (targetDoctor == null && expectedTime != null) {
-            StaffProfile autoAssigned = slots.autoAssignDoctorForSlot(
-                    a.getBranch(), request.date(), request.session(), expectedTime, targetDuration, id);
-            if (autoAssigned != null) {
-                targetDoctor = autoAssigned;
-                doctorChanged = !Objects.equals(lockedCurrentDoctorId, autoAssigned.getStaffId());
-            }
-        }
         if (expectedTime != null) {
             slots.validateBranchResourceCapacity(a.getBranch(), targetService, request.date(),
                     expectedTime, expectedTime.plusMinutes(targetDuration), id);
@@ -815,14 +799,6 @@ public class ReceptionAppointmentService {
         if (a.getExpectedTime() != null) {
             slots.resolveFlexibly(a.getBranch(), a.getAppointmentDate(), a.getPreferredSession(), effectiveDoctorId,
                     a.getDurationMinutes(), id, a.getExpectedTime(), AppointmentActorType.RECEPTIONIST);
-            if (resolvedDoctor == null) {
-                StaffProfile autoAssigned = slots.autoAssignDoctorForSlot(
-                        a.getBranch(), a.getAppointmentDate(), a.getPreferredSession(),
-                        a.getExpectedTime(), a.getDurationMinutes(), id);
-                if (autoAssigned != null) {
-                    resolvedDoctor = autoAssigned;
-                }
-            }
         } else if (effectiveDoctorId != null) {
             slots.lockAndValidateDoctorSession(a.getBranch().getBranchId(), effectiveDoctorId,
                     a.getAppointmentDate(), a.getPreferredSession(), id);

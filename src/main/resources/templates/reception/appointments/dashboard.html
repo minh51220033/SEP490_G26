@@ -911,18 +911,16 @@
                                                 </div>
                                             </div>
 
-                                            <!-- Bác sĩ trực ca -->
+                                            <!-- Điều phối bác sĩ tự động (Thác nước) -->
                                             <div class="mb-3">
-                                                <label for="modalDoctorId"
-                                                    class="form-label small fw-semibold text-dark mb-1 text-uppercase">BÁC
-                                                    SĨ PHỤ TRÁCH</label>
-                                                <select id="modalDoctorId"
-                                                    th:attr="data-can-assign-doctor=${canAssignDoctor}"
-                                                    class="form-select form-select-sm py-2 rounded-3">
-                                                    <option value="">Tự động phân bổ bác sĩ</option>
-                                                </select>
+                                                <label class="form-label small fw-semibold text-dark mb-1 text-uppercase">ĐIỀU PHỐI BÁC SĨ</label>
+                                                <div class="rounded-3 border px-3 py-2 bg-light-subtle d-flex align-items-center gap-2"
+                                                     style="border-color: #cbd5e1 !important; background-color: #f8fafc;">
+                                                    <i class="bi bi-diagram-3-fill text-primary"></i>
+                                                    <div class="small text-dark fw-medium">Tự động điều phối theo mô hình thác nước (bác sĩ trống ghế gọi lượt kế tiếp khi check-in)</div>
+                                                </div>
                                                 <small id="modalDoctorHelp" class="form-text text-muted d-block mt-1"
-                                                    style="font-size: 11.5px;">Hệ thống tự động phân bổ bác sĩ phù hợp nếu không chỉ định đích danh.</small>
+                                                    style="font-size: 11.5px;">Đang kiểm tra ca khám và bác sĩ trực...</small>
                                             </div>
 
                                             <!-- Giờ dự kiến (Linh động) - Bỏ thời lượng dự kiến theo yêu cầu -->
@@ -1228,19 +1226,16 @@
                                                 </div>
                                             </div>
 
-                                            <!-- Bác sĩ trực ca -->
+                                            <!-- Điều phối bác sĩ tự động (Thác nước) -->
                                             <div class="mb-3">
-                                                <label for="editDoctorId"
-                                                    class="form-label small fw-semibold text-dark mb-1 text-uppercase">BÁC
-                                                    SĨ TRỰC CA</label>
-                                                <select id="editDoctorId"
-                                                    th:attr="data-can-assign-doctor=${canAssignDoctor}"
-                                                    class="form-select form-select-sm py-2 rounded-3">
-                                                    <option value="">-- Tự động phân bổ / Chưa chỉ định --</option>
-                                                </select>
+                                                <label class="form-label small fw-semibold text-dark mb-1 text-uppercase">ĐIỀU PHỐI BÁC SĨ</label>
+                                                <div class="rounded-3 border px-3 py-2 d-flex align-items-center gap-2"
+                                                     style="border-color: #cbd5e1 !important; background-color: #f8fafc;">
+                                                    <i class="bi bi-diagram-3-fill text-primary"></i>
+                                                    <div id="editDoctorDisplay" class="small text-dark fw-medium">Tự động phân bổ bác sĩ theo mô hình thác nước</div>
+                                                </div>
                                                 <small id="editDoctorHelp" class="form-text text-muted d-block mt-1"
-                                                    style="font-size: 11.5px;">Bác sĩ phụ trách khám và tư vấn cho ca
-                                                    này.</small>
+                                                    style="font-size: 11.5px;">Hệ thống tự động đưa vào hàng chờ thác nước khi khách check-in.</small>
                                             </div>
 
                                             <!-- Giờ dự kiến (Linh động) -->

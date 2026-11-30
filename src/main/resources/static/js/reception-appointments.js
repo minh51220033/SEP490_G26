@@ -1226,8 +1226,8 @@
                     tdDoctor.className = 'text-dark fw-medium';
                     tdDoctor.textContent = a.doctorName.startsWith('BS') ? a.doctorName : `BS. ${a.doctorName}`;
                 } else {
-                    tdDoctor.className = 'text-muted';
-                    tdDoctor.textContent = 'Chưa chỉ định';
+                    tdDoctor.className = 'text-muted fst-italic';
+                    tdDoctor.textContent = 'Tự động phân bổ';
                 }
                 tr.appendChild(tdDoctor);
 
@@ -1384,7 +1384,7 @@
             if ($('modalStatusDoctorName')) {
                 const docVal = appointment.doctorName
                     ? (appointment.doctorName.startsWith('BS') ? appointment.doctorName : `BS. ${appointment.doctorName}`)
-                    : 'Chưa chỉ định';
+                    : 'Tự động phân bổ (Thác nước)';
                 $('modalStatusDoctorName').value = docVal;
                 $('modalStatusDoctorName').textContent = docVal;
             }
@@ -1564,16 +1564,32 @@
             }
         }
 
-        function setModalSession(sessionKey) {
-            let validSession = ['MORNING', 'AFTERNOON', 'EVENING'].includes(sessionKey) ? sessionKey : 'MORNING';
-            if (dynamicSessionWindows[validSession] && dynamicSessionWindows[validSession].active === false) {
-                const firstActive = ['MORNING', 'AFTERNOON', 'EVENING'].find(
-                    s => !dynamicSessionWindows[s] || dynamicSessionWindows[s].active !== false
-                );
-                if (firstActive) {
-                    validSession = firstActive;
-                }
+        function isSessionOpenForDate(sessionKey, dateVal) {
+            const win = dynamicSessionWindows[sessionKey];
+            if (win && win.active === false) return false;
+            if (dateVal === today()) {
+                const now = new Date();
+                const nowHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                const endRaw = (win?.endTime || defaultSessionMeta[sessionKey]?.end || '20:30').slice(0, 5);
+                if (nowHHMM >= endRaw) return false;
             }
+            return true;
+        }
+
+        function pickBestSessionForDate(dateVal, requestedSession) {
+            const candidates = ['MORNING', 'AFTERNOON', 'EVENING'];
+            if (requestedSession && candidates.includes(requestedSession) && isSessionOpenForDate(requestedSession, dateVal)) {
+                return requestedSession;
+            }
+            const firstOpen = candidates.find(s => isSessionOpenForDate(s, dateVal));
+            if (firstOpen) return firstOpen;
+            if (requestedSession && candidates.includes(requestedSession)) return requestedSession;
+            return 'MORNING';
+        }
+
+        function setModalSession(sessionKey) {
+            const dateVal = $('modalAppointmentDate')?.value || today();
+            const validSession = pickBestSessionForDate(dateVal, sessionKey);
             if ($('modalSession')) {
                 $('modalSession').value = validSession;
             }
@@ -1687,50 +1703,35 @@
         }
 
         async function loadModalDoctors() {
-            const select = $('modalDoctorId');
             const modalBranch = $('modalBranchId');
             const appointmentDate = $('modalAppointmentDate');
             const help = $('modalDoctorHelp');
             const submitBtn = $('saveAppointmentBtn');
-            if (!select) return;
-            const canAssign = select.dataset.canAssignDoctor === 'true';
-            select.disabled = true;
-            select.replaceChildren(option('', 'Đang tải bác sĩ trực…'));
+            if (!help) return;
+            help.textContent = 'Đang kiểm tra ca khám và bác sĩ trực...';
             const branchId = modalBranch?.value;
             const date = appointmentDate?.value;
             const session = $('modalSession')?.value || 'MORNING';
             if (!branchId || !date) {
-                select.replaceChildren(option('', 'Chọn chi nhánh và ngày hẹn trước'));
-                if (help) help.textContent = 'Chọn chi nhánh và ngày hẹn để xem danh sách bác sĩ trực.';
+                help.textContent = 'Chọn chi nhánh và ngày hẹn để kiểm tra ca tiếp nhận.';
                 return;
             }
             try {
                 // Kiểm tra đồng bộ tính khả dụng theo ca làm việc thực tế và giờ đóng cửa
                 const res = await request(`/availability?branchId=${encodeURIComponent(branchId)}&date=${encodeURIComponent(date)}&sessionPeriod=${encodeURIComponent(session)}`);
                 if (!res || !res.available) {
-                    select.replaceChildren(option('', '-- Ca khám không khả dụng --'));
-                    if (help) help.innerHTML = `<span class="text-danger fw-semibold"><i class="bi bi-exclamation-triangle-fill me-1"></i>${res?.reason || 'Ca khám không khả dụng hoặc đã hết giờ làm việc.'}</span>`;
+                    help.innerHTML = `<span class="text-danger fw-semibold"><i class="bi bi-exclamation-triangle-fill me-1"></i>${escapeHtml(res?.reason || 'Ca khám không khả dụng hoặc đã hết giờ làm việc.')}</span>`;
                     if (submitBtn) submitBtn.disabled = true;
                     return;
                 }
                 const list = Array.isArray(res.doctors) ? res.doctors : [];
-                if (!canAssign) {
-                    select.replaceChildren(option('', 'Tự động phân bổ bác sĩ theo lịch trống'));
-                    select.value = '';
-                    select.disabled = true;
-                } else {
-                    select.replaceChildren(option('', list.length ? '-- Tự động phân bổ bác sĩ --' : '-- Không có bác sĩ trực ca này --'));
-                    list.forEach(d => select.appendChild(option(d.id, `BS. ${d.name}${d.specialty ? ` · ${d.specialty}` : ''}`)));
-                    select.disabled = false;
-                }
                 if (submitBtn) submitBtn.disabled = false;
                 const sessNames = { MORNING: 'Ca Sáng', AFTERNOON: 'Ca Chiều', EVENING: 'Ca Tối' };
-                if (help) help.innerHTML = list.length
-                    ? `<span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Có ${list.length} bác sĩ trực (${sessNames[session] || 'Ca Sáng'}) ngày ${dateLabel(date)}. Còn ${res.remainingBranch} ca tiếp nhận.${!canAssign ? ' Hệ thống sẽ tự phân bổ bác sĩ.' : ''}</span>`
+                help.innerHTML = list.length
+                    ? `<span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Có ${list.length} bác sĩ trực (${sessNames[session] || 'Ca Sáng'}) ngày ${dateLabel(date)}. Còn ${res.remainingBranch} lượt tiếp nhận.</span>`
                     : `<span class="text-warning fw-semibold">Chưa có bác sĩ phân ca trực ngày ${dateLabel(date)}.</span>`;
             } catch (err) {
-                select.replaceChildren(option('', '-- Chưa có bác sĩ trực --'));
-                if (help) help.innerHTML = `<span class="text-danger fw-semibold">${err?.message || 'Chưa có bác sĩ phân ca trực hoặc ca khám không khả dụng.'}</span>`;
+                help.innerHTML = `<span class="text-danger fw-semibold">${escapeHtml(err?.message || 'Chưa có bác sĩ phân ca trực hoặc ca khám không khả dụng.')}</span>`;
                 if (submitBtn) submitBtn.disabled = true;
             }
         }
@@ -1837,13 +1838,13 @@
         }
 
         $('openCreateModalBtn')?.addEventListener('click', () => {
-            openCreateModalWith(dateInput.value || today(), $('advFilterSession')?.value || 'MORNING');
+            openCreateModalWith(dateInput.value || today(), $('advFilterSession')?.value || '');
         });
 
         $('modalBranchId')?.addEventListener('change', async () => {
             const bId = $('modalBranchId')?.value;
             if (bId) await loadModalSessionWindows(bId);
-            setModalSession($('modalSession')?.value || 'MORNING');
+            setModalSession($('modalSession')?.value || '');
             loadModalDoctors();
             loadModalPatients($('modalPatientSearch')?.value || '');
         });
@@ -1852,7 +1853,7 @@
                 (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Không thể chọn ngày trong quá khứ. Hệ thống đã tự động chuyển về ngày hôm nay.');
                 e.target.value = today();
             }
-            updateCreateModalSubtitle();
+            setModalSession($('modalSession')?.value || '');
             loadModalDoctors();
         });
 
@@ -1927,8 +1928,7 @@
             const patientName = $('modalPatientName').value.trim();
             const date = $('modalAppointmentDate').value;
             const symptoms = $('modalSymptoms').value.trim();
-            const canAssign = $('modalDoctorId')?.dataset.canAssignDoctor === 'true';
-            const doctorId = (canAssign && $('modalDoctorId')?.value) ? Number($('modalDoctorId').value) : null;
+            const doctorId = null;
             const serviceId = $('modalServiceId').value ? Number($('modalServiceId').value) : null;
             const profileId = $('modalProfileId').value ? Number($('modalProfileId').value) : null;
             const modalBranchId = $('modalBranchId').value ? Number($('modalBranchId').value) : null;
@@ -2082,7 +2082,9 @@
         const editModalEl = $('editAppointmentModal');
         const editModal = editModalEl ? new bootstrap.Modal(editModalEl) : null;
         let activeAppointmentIdForEdit = null;
-        let activeAllowReassignForEdit = false;
+        let activeRequestedDoctorIdForEdit = null;
+        let activeRequestedDoctorNameForEdit = '';
+        let activeEffectiveEditDoctorId = null;
 
         function setEditModalSession(sessionKey) {
             const validSession = ['MORNING', 'AFTERNOON', 'EVENING'].includes(sessionKey) ? sessionKey : 'MORNING';
@@ -2107,25 +2109,21 @@
                 const branchId = $('editBranchId')?.value || branch.value;
                 const date = $('editAppointmentDate')?.value;
                 if (branchId && date) {
-                    await loadEditModalDoctors(branchId, date, $('editDoctorId')?.value, sessionKey, activeAppointmentIdForEdit);
+                    await loadEditModalDoctors(branchId, date, activeRequestedDoctorIdForEdit, sessionKey, activeAppointmentIdForEdit);
                 }
             });
         });
 
-        async function loadEditModalDoctors(branchId, date, selectedDoctorId, sessionPeriod, excludeAppointmentId) {
-            const select = $('editDoctorId');
+        async function loadEditModalDoctors(branchId, date, requestedDoctorId, sessionPeriod, excludeAppointmentId) {
+            const display = $('editDoctorDisplay');
             const help = $('editDoctorHelp');
             const submitBtn = $('saveEditAppointmentBtn');
-            if (!select) return;
-            const canAssign = select.dataset.canAssignDoctor === 'true';
             const curSess = sessionPeriod || $('editSession')?.value || 'MORNING';
-            select.disabled = true;
+            activeEffectiveEditDoctorId = null;
             if (submitBtn) submitBtn.disabled = false;
-            select.replaceChildren(option('', 'Đang tải bác sĩ trực…'));
             if (!branchId || !date) {
-                select.replaceChildren(option('', '-- Chưa chỉ định bác sĩ --'));
-                if (help) help.textContent = 'Chọn ngày hẹn để xem danh sách bác sĩ trực.';
-                select.disabled = false;
+                if (display) display.textContent = 'Tự động phân bổ bác sĩ theo mô hình thác nước';
+                if (help) help.textContent = 'Chọn ngày hẹn để kiểm tra ca tiếp nhận.';
                 return;
             }
             try {
@@ -2135,37 +2133,34 @@
                 }
                 const res = await request(url);
                 if (!res || !res.available) {
-                    select.replaceChildren(option('', '-- Ca khám không khả dụng --'));
-                    select.disabled = false;
+                    if (display) display.textContent = 'Ca khám không khả dụng';
                     if (help) help.innerHTML = `<span class="text-danger fw-semibold"><i class="bi bi-exclamation-triangle-fill me-1"></i>${escapeHtml(res?.reason || 'Ca khám không khả dụng hoặc đã tắt nhận lịch.')}</span>`;
                     if (submitBtn) submitBtn.disabled = true;
                     return;
                 }
                 const list = Array.isArray(res.doctors) ? res.doctors : [];
-                select.replaceChildren(option('', list.length ? '-- Chưa chỉ định bác sĩ --' : '-- Không có bác sĩ trực ca này --'));
-                list.forEach(d => select.appendChild(option(d.id, `BS. ${d.name}${d.specialty ? ` · ${d.specialty}` : ''}`)));
-                const hadPrevDoctor = Boolean(selectedDoctorId);
-                let prevMissing = false;
-                if (selectedDoctorId && [...select.options].some(o => o.value === String(selectedDoctorId))) {
-                    select.value = String(selectedDoctorId);
-                } else {
-                    select.value = '';
-                    prevMissing = hadPrevDoctor;
+                const keepsRequested = requestedDoctorId && list.some(d => d.id === requestedDoctorId);
+                activeEffectiveEditDoctorId = keepsRequested ? requestedDoctorId : null;
+                if (display) {
+                    if (keepsRequested) {
+                        const matched = list.find(d => d.id === requestedDoctorId);
+                        const nameText = matched?.name || activeRequestedDoctorNameForEdit || 'Bác sĩ yêu cầu';
+                        display.textContent = `${nameText.startsWith('BS') ? nameText : `BS. ${nameText}`} (Khách đặt đích danh)`;
+                    } else {
+                        display.textContent = 'Tự động phân bổ bác sĩ theo mô hình thác nước';
+                    }
                 }
-                select.disabled = !(canAssign || activeAllowReassignForEdit || prevMissing);
                 if (submitBtn) submitBtn.disabled = false;
                 const sessLabel = defaultSessionMeta[curSess]?.label || 'Ca Sáng';
                 if (help) {
-                    if (list.length) {
-                        help.innerHTML = `<span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Có ${list.length} bác sĩ trực (${sessLabel}) ngày ${dateLabel(date)}. Còn ${res.remainingBranch} chỗ.</span>`
-                            + (prevMissing ? ' <span class="text-warning-emphasis">Bác sĩ cũ không trực ca này.</span>' : '');
-                    } else {
-                        help.innerHTML = `<span class="text-warning-emphasis fw-semibold">Chưa có bác sĩ phân ca trực (${sessLabel}) ngày ${dateLabel(date)}.</span>`;
-                    }
+                    const prevNotice = (requestedDoctorId && !keepsRequested)
+                        ? ' <span class="text-warning-emphasis">Bác sĩ yêu cầu cũ không trực ca này — tự động chuyển về phân bổ thác nước.</span>'
+                        : '';
+                    help.innerHTML = list.length
+                        ? `<span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Có ${list.length} bác sĩ trực (${sessLabel}) ngày ${dateLabel(date)}. Còn ${res.remainingBranch} lượt tiếp nhận.</span>${prevNotice}`
+                        : `<span class="text-warning-emphasis fw-semibold">Chưa có bác sĩ phân ca trực (${sessLabel}) ngày ${dateLabel(date)}.</span>`;
                 }
             } catch (err) {
-                select.replaceChildren(option('', '-- Chưa chỉ định bác sĩ --'));
-                select.disabled = false;
                 if (submitBtn) submitBtn.disabled = true;
                 if (help) help.innerHTML = `<span class="text-danger fw-semibold">${escapeHtml(err?.message || 'Chưa có bác sĩ phân ca trực hoặc không tải được khả dụng.')}</span>`;
             }
@@ -2190,14 +2185,16 @@
             const date = e.target.value;
             const sessionKey = $('editSession')?.value || 'MORNING';
             if (branchId && date) {
-                await loadEditModalDoctors(branchId, date, $('editDoctorId')?.value, sessionKey, activeAppointmentIdForEdit);
+                await loadEditModalDoctors(branchId, date, activeRequestedDoctorIdForEdit, sessionKey, activeAppointmentIdForEdit);
             }
         });
 
         async function openEditAppointmentModal(appointment) {
             if (!editModal) return;
             activeAppointmentIdForEdit = appointment.id;
-            activeAllowReassignForEdit = Boolean(appointment.needsReassignment || appointment.doctorUnavailable);
+            const keepsPatientRequest = Boolean(appointment.isDoctorRequested && appointment.doctorId);
+            activeRequestedDoctorIdForEdit = keepsPatientRequest ? appointment.doctorId : null;
+            activeRequestedDoctorNameForEdit = keepsPatientRequest ? (appointment.doctorName || '') : '';
 
             if ($('editModalCode')) {
                 $('editModalCode').textContent = appointment.code || ('LH' + appointment.id);
@@ -2252,7 +2249,7 @@
             }
 
             loadEditModalServices(appointment.serviceId);
-            await loadEditModalDoctors(branchIdVal, aptDate, appointment.doctorId, sessKey, appointment.id);
+            await loadEditModalDoctors(branchIdVal, aptDate, activeRequestedDoctorIdForEdit, sessKey, appointment.id);
 
             const rawNotes = appointment.symptoms || '';
             const noteMatch = rawNotes.match(/(?:\s*-\s*)?\[Ghi chú: ([\s\S]*?)\]$/);
@@ -2268,7 +2265,7 @@
             if (!id) return;
             const date = $('editAppointmentDate')?.value;
             const session = $('editSession')?.value || 'MORNING';
-            const doctorId = $('editDoctorId')?.value ? Number($('editDoctorId').value) : null;
+            const doctorId = activeEffectiveEditDoctorId;
             const serviceId = $('editServiceId')?.value ? Number($('editServiceId').value) : null;
             const symptoms = $('editSymptoms')?.value.trim();
             const reason = $('editReason')?.value.trim();
@@ -2923,7 +2920,7 @@
             select.disabled = true; select.replaceChildren(option('', 'Đang tải gợi ý giờ…'));
             const params = new URLSearchParams({branchId: $('branchId').value, date: $('appointmentDate').value,
                 sessionPeriod: $('preferredSession').value});
-            if ($('doctorId').value) params.set('doctorId', $('doctorId').value);
+            if (editing && current?.isDoctorRequested && current?.doctorId) params.set('doctorId', current.doctorId);
             if ($('serviceId').value) params.set('serviceId', $('serviceId').value);
             if (editing) params.set('excludeAppointmentId', id);
             let list = [];
@@ -2979,10 +2976,9 @@
         async function availability() {
             const token = ++availabilitySeq, branchId = $('branchId').value,
                 date = $('appointmentDate').value, session = $('preferredSession').value;
-            const doctor = $('doctorId'), message = $('availabilityMessage'), button = $('submitAppointment');
-            available = false; button.disabled = true; doctor.disabled = true;
+            const notice = $('doctorAutoNotice'), message = $('availabilityMessage'), button = $('submitAppointment');
+            available = false; button.disabled = true;
             $('slotTime').disabled = true; $('slotTime').replaceChildren(option('', 'Linh động trong ca (Chưa chốt giờ)'));
-            doctor.replaceChildren(option('', 'Không yêu cầu đích danh'));
             message.className = 'appointment-availability';
             if (!branchId || !date || !session) { message.textContent = 'Chọn chi nhánh, ngày và buổi để xem khả năng tiếp nhận.'; return; }
             message.textContent = 'Đang kiểm tra khả năng tiếp nhận…';
@@ -2990,24 +2986,19 @@
             const result = await request(`/availability?branchId=${encodeURIComponent(branchId)}&date=${date}&sessionPeriod=${session}${exclude}`);
             if (token !== availabilitySeq) return;
             if (!result.available) { message.textContent = result.reason || 'Buổi khám không còn chỗ.'; message.classList.add('is-error'); return; }
-            const allowReassignDoctor = canAssignDoctor || Boolean(editing && (current?.needsReassignment || current?.doctorUnavailable));
-            if (!allowReassignDoctor) {
-                doctor.replaceChildren(option('', 'Tự động phân bổ bác sĩ theo lịch trống'));
-                if (current?.doctorId && result.doctors.some(d => d.id === current.doctorId)) {
-                    const matched = result.doctors.find(d => d.id === current.doctorId);
-                    doctor.appendChild(option(matched.id, `${matched.name} (Giữ bác sĩ đã hẹn)`));
-                    doctor.value = String(matched.id);
+            const preservesRequested = Boolean(editing && current?.isDoctorRequested && current?.doctorId && result.doctors.some(d => d.id === current.doctorId));
+            if (notice) {
+                const span = notice.querySelector('span');
+                if (span) {
+                    span.textContent = preservesRequested
+                        ? `BS. ${current.doctorName || 'Bác sĩ yêu cầu'} (Khách đặt đích danh)`
+                        : 'Tự động phân bổ bác sĩ (Mô hình thác nước)';
                 }
-                doctor.disabled = true;
-            } else {
-                result.doctors.forEach(d => doctor.appendChild(option(d.id, `${d.name}${d.specialty ? ' · ' + d.specialty : ''} (${d.remaining} chỗ)`)));
-                if (current?.doctorId && result.doctors.some(d => d.id === current.doctorId)) doctor.value = String(current.doctorId);
-                doctor.disabled = false;
             }
             available = true; button.disabled = false;
-            message.textContent = `Buổi khám còn ${result.remainingBranch} chỗ.${allowReassignDoctor ? '' : ' Bác sĩ được hệ thống tự động phân bổ theo lịch trống.'}`;
-            if (current?.doctorId && !result.doctors.some(d => d.id === current.doctorId))
-                message.textContent += ' Bác sĩ cũ không khả dụng, vui lòng chọn lại.';
+            message.textContent = `Buổi khám còn ${result.remainingBranch} chỗ. Hệ thống tự động điều phối bác sĩ theo mô hình thác nước.`;
+            if (editing && current?.isDoctorRequested && current?.doctorId && !preservesRequested)
+                message.textContent += ' Bác sĩ yêu cầu cũ không trực ca này, sẽ chuyển sang tự động phân bổ.';
             message.classList.add('is-success');
             updateRecommendation();
             await loadSlots(token);
@@ -3027,9 +3018,9 @@
         $('preferredSession').addEventListener('change', () => {
             availability().catch(e => error(e.message));
         });
-        ['doctorId', 'serviceId'].forEach(field => $(field).addEventListener('change', () => {
+        $('serviceId').addEventListener('change', () => {
             if (available) loadSlots(availabilitySeq).catch(e => error(e.message));
-        }));
+        });
 
         await loadFormSessionWindows();
         if (!editing && !new URLSearchParams(location.search).get('query') && $('branchId').value) {
@@ -3047,7 +3038,7 @@
             const button = $('submitAppointment'); button.disabled = true;
             const payload = {date: $('appointmentDate').value, session: $('preferredSession').value,
                 expectedTime: $('slotTime').value || null,
-                doctorId: $('doctorId').value ? Number($('doctorId').value) : null,
+                doctorId: (editing && current?.isDoctorRequested && current?.doctorId && $('doctorAutoNotice')?.textContent.includes('đích danh')) ? current.doctorId : null,
                 serviceId: $('serviceId').value ? Number($('serviceId').value) : null,
                 symptoms: $('symptoms').value.trim() || null};
             try {
@@ -3206,15 +3197,24 @@
             $('confirmBox').hidden = !$('confirmBox').hidden; $('cancelForm').hidden = true;
             if ($('confirmBox').hidden) return;
             $('confirmSubmit').disabled = true;
-            const select = $('confirmDoctor'); select.replaceChildren(option('', 'Không yêu cầu đích danh'));
-            try { const result = await request(`/availability?branchId=${a.branchId}&date=${a.date}&sessionPeriod=${a.session}&excludeAppointmentId=${id}`);
-                result.doctors.forEach(d => select.appendChild(option(d.id, d.name)));
-                if (a.doctorId && result.doctors.some(d => d.id === a.doctorId)) select.value = String(a.doctorId);
-                if (!result.available) error(result.reason || 'Buổi đã đầy.');
-                else $('confirmSubmit').disabled = false;
-            } catch (e) { error(e.message); } });
+            const note = $('confirmWaterfallNote');
+            try {
+                const result = await request(`/availability?branchId=${a.branchId}&date=${a.date}&sessionPeriod=${a.session}&excludeAppointmentId=${id}`);
+                if (!result.available) {
+                    error(result.reason || 'Buổi đã đầy.');
+                } else {
+                    if (note) {
+                        const keepsRequested = Boolean(a.isDoctorRequested && a.doctorId && result.doctors.some(d => d.id === a.doctorId));
+                        note.textContent = keepsRequested
+                            ? `Xác nhận giữ bác sĩ khách yêu cầu (${a.doctorName || ''}). Buổi khám còn ${result.remainingBranch} lượt tiếp nhận.`
+                            : `Xác nhận lịch hẹn vào luồng điều phối tự động (Mô hình thác nước). Buổi khám còn ${result.remainingBranch} lượt tiếp nhận.`;
+                    }
+                    $('confirmSubmit').disabled = false;
+                }
+            } catch (e) { error(e.message); }
+        });
         $('confirmSubmit').addEventListener('click', async () => { clearError(); try {
-            await request(`/${id}/confirm`, {method: 'POST', body: JSON.stringify({doctorId: $('confirmDoctor').value ? Number($('confirmDoctor').value) : null})});
+            await request(`/${id}/confirm`, {method: 'POST', body: JSON.stringify({doctorId: (a.isDoctorRequested && a.doctorId) ? a.doctorId : null})});
             location.href = `/reception/appointments/${id}?saved=confirmed`;
         } catch (e) { error(e.message); } });
         $('cancelButton').addEventListener('click', () => { $('cancelForm').hidden = !$('cancelForm').hidden; $('confirmBox').hidden = true; });
