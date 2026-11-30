@@ -61,6 +61,10 @@ public class CustomerCareServiceImpl implements CustomerCareService {
     @Autowired(required = false)
     private TreatmentPlanInstallmentRepository installmentRepository;
 
+    @Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    private com.cvdcms.service.ReceptionAppointmentService receptionAppointmentService;
+
     private final CustomerCareTaskRepository taskRepository;
     private final CustomerCareInteractionRepository interactionRepository;
     private final PatientProfileRepository patientRepository;
@@ -890,7 +894,9 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         assertCanAccessTask(task, userId);
 
         List<CustomerCareInteraction> interactions = interactionRepository.findByTaskIdWithDetails(taskId);
-        return toTaskDTO(task, interactions, true);
+        CustomerCareTaskDTO resultDto = toTaskDTO(task, interactions, true);
+        enrichAppointmentCapabilities(resultDto, task, userId);
+        return resultDto;
     }
 
     // =========================================================================
@@ -1094,66 +1100,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         int createdAppointment = 0;
         int createdNoShow = 0;
 
-        // 1. Quét các ca khám đã COMPLETED hợp lệ tại cơ sở nhưng chưa có task POST_TREATMENT_FOLLOWUP
-        List<Visit> completedVisits = taskRepository.findCompletedVisitsByBranchForCare(effectiveBranchId);
-        for (Visit v : completedVisits) {
-            if (v.getPatientProfile() == null || v.getPatientProfile().getProfileId() == null) {
-                continue;
-            }
-            if (!taskRepository.existsByVisit_VisitIdAndTaskType(v.getVisitId(), CustomerCareTaskType.POST_TREATMENT_FOLLOWUP)) {
-                CustomerCareTask t = new CustomerCareTask();
-                t.setTaskCode(generateUniqueTaskCode());
-                t.setBranch(branch);
-                t.setPatientProfile(v.getPatientProfile());
-                t.setTaskType(CustomerCareTaskType.POST_TREATMENT_FOLLOWUP);
-                t.setVisit(v);
-                t.setAssignedStaff(defaultStaff);
-                LocalDate visitDate = v.getCheckInAt() != null ? v.getCheckInAt().toLocalDate() : today;
-                t.setDueDate(visitDate.plusDays(1).isBefore(today) ? today : visitDate.plusDays(1));
-                t.setStatus(CustomerCareTaskStatus.PENDING);
-
-                StringBuilder noteBuilder = new StringBuilder("Hỏi thăm sức khỏe bệnh nhân sau ca khám ")
-                        .append(v.getVisitCode());
-                if (v.getInitialSymptoms() != null && !v.getInitialSymptoms().isBlank()) {
-                    noteBuilder.append(" (").append(v.getInitialSymptoms().trim()).append(")");
-                }
-                if (v.getNotes() != null && !v.getNotes().isBlank()) {
-                    noteBuilder.append(" — Ghi chú điều trị: ").append(v.getNotes().trim());
-                }
-                t.setNotes(noteBuilder.toString());
-                taskRepository.save(t);
-                createdPostTreatment++;
-            }
-        }
-
-        // 2. Quét các đơn thuốc hợp lệ tại cơ sở nhưng chưa có task MEDICATION_REMINDER
-        List<Prescription> prescriptions = taskRepository.findValidPrescriptionsByBranchForCare(effectiveBranchId);
-        for (Prescription pr : prescriptions) {
-            if (pr.getPatientProfile() == null || pr.getPatientProfile().getProfileId() == null) {
-                continue;
-            }
-            if (!taskRepository.existsByPrescription_PrescriptionIdAndTaskType(pr.getPrescriptionId(), CustomerCareTaskType.MEDICATION_REMINDER)) {
-                CustomerCareTask t = new CustomerCareTask();
-                t.setTaskCode(generateUniqueTaskCode());
-                t.setBranch(branch);
-                t.setPatientProfile(pr.getPatientProfile());
-                t.setTaskType(CustomerCareTaskType.MEDICATION_REMINDER);
-                t.setPrescription(pr);
-                t.setVisit(pr.getVisit());
-                t.setAssignedStaff(defaultStaff);
-                t.setDueDate(pr.getFollowupDate() != null ? pr.getFollowupDate() : today);
-                t.setStatus(CustomerCareTaskStatus.PENDING);
-                String note = "Nhắc bệnh nhân dùng thuốc theo đơn " + pr.getPrescriptionCode()
-                        + " — Chẩn đoán: " + pr.getDiagnosisText();
-                if (pr.getAdviceNotes() != null && !pr.getAdviceNotes().isBlank()) {
-                    note += " — Lời dặn: " + pr.getAdviceNotes().trim();
-                }
-                t.setNotes(note);
-                taskRepository.save(t);
-                createdMedication++;
-            }
-        }
-
+        // Không tự động sinh POST_TREATMENT_FOLLOWUP / MEDICATION_REMINDER khi bác sĩ không chủ động chọn chăm sóc.
         // 3. Quét các lịch hẹn hợp lệ tại cơ sở để tạo nhắc hẹn (APPOINTMENT_REMINDER) hoặc gọi lại lịch hẹn lỡ (NO_SHOW_RECALL)
         List<Appointment> appointments = appointmentRepository.findByBranchWithDetails(effectiveBranchId);
         for (Appointment a : appointments) {
@@ -1340,6 +1287,9 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy công việc CSKH."));
         assertCanAccessTask(task, userId);
         assertTaskOpenForProcessing(task, "chuyển Bác sĩ");
+        if (!canEscalateToDoctor(task)) {
+            bad("Loại công việc CSKH này không hỗ trợ chuyển Bác sĩ hỗ trợ chuyên môn.");
+        }
 
         StaffProfile doctor = staffRepository.findById(dto.getEscalatedToDoctorId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ Bác sĩ được chọn."));
@@ -1377,7 +1327,9 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         }
 
         List<CustomerCareInteraction> interactions = interactionRepository.findByTaskIdWithDetails(taskId);
-        return toTaskDTO(task, interactions, true);
+        CustomerCareTaskDTO resultDto = toTaskDTO(task, interactions, true);
+        enrichAppointmentCapabilities(resultDto, task, userId);
+        return resultDto;
     }
 
     /**
@@ -1457,7 +1409,9 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         }
 
         List<CustomerCareInteraction> interactions = interactionRepository.findByTaskIdWithDetails(taskId);
-        return toTaskDTO(task, interactions, true);
+        CustomerCareTaskDTO resultDto = toTaskDTO(task, interactions, true);
+        enrichAppointmentCapabilities(resultDto, task, userId);
+        return resultDto;
     }
 
     /**
@@ -1553,7 +1507,9 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         }
 
         List<CustomerCareInteraction> interactions = interactionRepository.findByTaskIdWithDetails(taskId);
-        return toTaskDTO(task, interactions, true);
+        CustomerCareTaskDTO resultDto = toTaskDTO(task, interactions, true);
+        enrichAppointmentCapabilities(resultDto, task, userId);
+        return resultDto;
     }
 
     // =========================================================================
@@ -2430,11 +2386,17 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             Appointment a = t.getAppointment();
             dto.setAppointmentExpectedTime(a.getExpectedTime() != null ? a.getExpectedTime().toString() : null);
             dto.setAppointmentStatus(a.getStatus() != null ? a.getStatus().name() : null);
+            if (a.getBranch() != null) {
+                dto.setAppointmentBranchId(a.getBranch().getBranchId());
+                dto.setAppointmentBranchName(a.getBranch().getBranchName());
+            }
             if (dto.getDoctorName() == null && a.getDoctor() != null) {
                 dto.setDoctorId(a.getDoctor().getStaffId());
                 dto.setDoctorName(a.getDoctor().getFullName());
             }
         }
+        boolean closed = t.getStatus() == CustomerCareTaskStatus.COMPLETED || t.getStatus() == CustomerCareTaskStatus.CANCELLED;
+        dto.setCanEscalateToDoctor(!closed && canEscalateToDoctor(t));
         if (t.getLeaveRequestId() != null && leaveRequestRepository != null) {
             leaveRequestRepository.findByIdWithDetails(t.getLeaveRequestId()).ifPresent(lr -> {
                 dto.setLeaveStartDate(lr.getStartDate());
@@ -2710,6 +2672,210 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         return staffRepository.findByUser_UserId(userId)
                 .map(StaffProfile::getFullName)
                 .orElseGet(() -> userRepository.findById(userId).map(User::getUsername).orElse("Nhân viên #" + userId));
+    }
+
+    /**
+     * Chỉ cho phép chuyển Bác sĩ hỗ trợ chuyên môn đối với các nhóm chăm sóc lâm sàng / phản ánh
+     * (POST_TREATMENT_FOLLOWUP, MEDICATION_REMINDER, FEEDBACK_COMPLAINT).
+     * Cấm chuyển bác sĩ với Nhắc lịch hẹn, Nhắc trả góp / thanh toán, Lịch lỡ hẹn, Bác sĩ nghỉ phép.
+     */
+    private boolean canEscalateToDoctor(CustomerCareTask task) {
+        if (task == null) {
+            return false;
+        }
+        String group = resolveCareGroup(task);
+        return "POST_TREATMENT_FOLLOWUP".equals(group)
+                || "MEDICATION_REMINDER".equals(group)
+                || "FEEDBACK_COMPLAINT".equals(group);
+    }
+
+    private boolean userCanManageAppointment(Long userId) {
+        if (userId == null) {
+            return false;
+        }
+        return userRepository.hasActiveAdminRole(userId)
+                || userRepository.hasActivePermission(userId, "APPOINTMENT_MANAGE");
+    }
+
+    private boolean isAppointmentActionCareGroup(CustomerCareTask task) {
+        if (task == null) {
+            return false;
+        }
+        String group = resolveCareGroup(task);
+        return "APPOINTMENT_REMINDER".equals(group)
+                || "NO_SHOW_RECALL".equals(group)
+                || "DOCTOR_LEAVE_RESCHEDULE".equals(group);
+    }
+
+    private boolean hasNewerActiveAppointment(CustomerCareTask task) {
+        if (task == null || task.getPatientProfile() == null || task.getBranch() == null) {
+            return false;
+        }
+        Long profileId = task.getPatientProfile().getProfileId();
+        Long branchId = task.getBranch().getBranchId();
+        Long currentApptId = task.getAppointment() != null ? task.getAppointment().getAppointmentId() : null;
+        LocalDate today = LocalDate.now(CLINIC_ZONE);
+        return appointmentRepository.findByBranchWithDetails(branchId).stream()
+                .anyMatch(a -> a.getPatientProfile() != null
+                        && profileId.equals(a.getPatientProfile().getProfileId())
+                        && (currentApptId == null || !currentApptId.equals(a.getAppointmentId()))
+                        && (a.getStatus() == AppointmentStatus.PENDING || a.getStatus() == AppointmentStatus.CONFIRMED)
+                        && (a.getAppointmentDate() == null || !a.getAppointmentDate().isBefore(today)));
+    }
+
+    private void enrichAppointmentCapabilities(CustomerCareTaskDTO dto, CustomerCareTask task, Long userId) {
+        if (dto == null || task == null) {
+            return;
+        }
+        boolean canManage = userCanManageAppointment(userId);
+        dto.setCanManageAppointment(canManage);
+        dto.setCanRescheduleAppointment(false);
+        dto.setCanRebookMissedAppointment(false);
+        dto.setCanCancelAppointment(false);
+        dto.setAppointmentActionNote(null);
+
+        if (!isAppointmentActionCareGroup(task)) {
+            return;
+        }
+
+        boolean taskClosed = task.getStatus() == CustomerCareTaskStatus.COMPLETED
+                || task.getStatus() == CustomerCareTaskStatus.CANCELLED;
+        Appointment appt = task.getAppointment();
+        if (appt == null) {
+            dto.setAppointmentActionNote("Công việc này chưa gắn lịch hẹn cụ thể.");
+            return;
+        }
+
+        Long taskBranchId = task.getBranch() != null ? task.getBranch().getBranchId() : null;
+        Long apptBranchId = appt.getBranch() != null ? appt.getBranch().getBranchId() : null;
+        if (taskBranchId != null && apptBranchId != null && !taskBranchId.equals(apptBranchId)) {
+            dto.setAppointmentActionNote("Lịch hẹn thuộc chi nhánh khác — không được phép thao tác từ công việc này.");
+            return;
+        }
+
+        if (taskClosed) {
+            dto.setAppointmentActionNote("Công việc CSKH đã đóng (" + task.getStatus().name() + ") — chỉ xem lịch sử.");
+            return;
+        }
+
+        if (!canManage) {
+            dto.setAppointmentActionNote("Tài khoản chưa được cấp quyền Quản lý lịch hẹn (APPOINTMENT_MANAGE) để đổi hoặc hủy lịch.");
+            return;
+        }
+
+        AppointmentStatus st = appt.getStatus();
+        if (st == AppointmentStatus.PENDING || st == AppointmentStatus.CONFIRMED) {
+            dto.setCanRescheduleAppointment(true);
+            dto.setCanCancelAppointment(true);
+            return;
+        }
+
+        if (st == AppointmentStatus.NO_SHOW) {
+            if (hasNewerActiveAppointment(task)) {
+                dto.setAppointmentActionNote("Bệnh nhân đã có lịch hẹn mới đang hoạt động — không cần đặt lịch trùng.");
+            } else {
+                dto.setCanRebookMissedAppointment(true);
+                dto.setAppointmentActionNote("Lịch hẹn đã lỡ (NO_SHOW) — nhân viên CSKH có thể hỗ trợ đặt lại lịch mới theo đúng quy trình đặt lịch.");
+            }
+            return;
+        }
+
+        if (st == AppointmentStatus.CHECKED_IN) {
+            dto.setAppointmentActionNote("Lịch hẹn đã check-in (CHECKED_IN) — không thể đổi hoặc hủy trực tiếp từ CSKH.");
+        } else if (st == AppointmentStatus.COMPLETED) {
+            dto.setAppointmentActionNote("Lịch hẹn đã hoàn tất (COMPLETED) — không thể thay đổi.");
+        } else if (st == AppointmentStatus.CANCELLED) {
+            dto.setAppointmentActionNote("Lịch hẹn này đã bị hủy (CANCELLED).");
+        }
+    }
+
+    @Override
+    @Transactional
+    public CustomerCareTaskDTO cancelLinkedAppointment(
+            Long taskId,
+            String reasonCode,
+            String note,
+            jakarta.servlet.http.HttpSession session,
+            Long userId) {
+        if (taskId == null || taskId <= 0) {
+            bad("Mã công việc CSKH không hợp lệ.");
+        }
+        CustomerCareTask task = taskRepository.findByIdWithDetails(taskId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy công việc CSKH."));
+        assertCanAccessTask(task, userId);
+
+        if (!userCanManageAppointment(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Tài khoản không có quyền Quản lý lịch hẹn (APPOINTMENT_MANAGE) để hủy lịch khám.");
+        }
+        if (!isAppointmentActionCareGroup(task)) {
+            bad("Công việc CSKH này không hỗ trợ thao tác hủy lịch khám.");
+        }
+        assertTaskOpenForProcessing(task, "hủy lịch hẹn");
+
+        Appointment appt = task.getAppointment();
+        if (appt == null) {
+            bad("Công việc CSKH này chưa liên kết với lịch hẹn nào.");
+        }
+        Long taskBranchId = task.getBranch() != null ? task.getBranch().getBranchId() : null;
+        Long apptBranchId = appt.getBranch() != null ? appt.getBranch().getBranchId() : null;
+        if (taskBranchId != null && apptBranchId != null && !taskBranchId.equals(apptBranchId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Không được phép hủy lịch hẹn thuộc chi nhánh khác.");
+        }
+        if (appt.getStatus() != AppointmentStatus.PENDING && appt.getStatus() != AppointmentStatus.CONFIRMED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Lịch hẹn đang ở trạng thái " + (appt.getStatus() != null ? appt.getStatus().name() : "N/A")
+                            + " — không thể hủy.");
+        }
+        if (receptionAppointmentService == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Dịch vụ quản lý lịch hẹn chưa sẵn sàng.");
+        }
+
+        String trimmedNote = trimToNull(note);
+        String effectiveReasonCode = trimToNull(reasonCode);
+        if (effectiveReasonCode == null) {
+            effectiveReasonCode = "Khác";
+        }
+        if ("Khác".equals(effectiveReasonCode) && trimmedNote == null) {
+            bad("Vui lòng nhập lý do hủy lịch hẹn.");
+        }
+        String effectiveNote = trimmedNote != null ? trimmedNote : effectiveReasonCode;
+
+        // Tái sử dụng toàn bộ quy trình hủy lịch hẹn chuẩn (lock, giải phóng ghế/tài nguyên, lifecycle, AppointmentHistory)
+        receptionAppointmentService.cancel(
+                session,
+                appt.getAppointmentId(),
+                new com.cvdcms.service.ReceptionAppointmentService.CancelRequest(effectiveReasonCode, effectiveNote));
+
+        // Ghi nhận tương tác CSKH & đồng bộ trạng thái công việc
+        CustomerCareTask reloaded = taskRepository.findByIdWithDetails(taskId).orElse(task);
+        StaffProfile performer = userId != null ? staffRepository.findByUser_UserId(userId).orElse(null) : null;
+        if (performer == null) {
+            performer = reloaded.getAssignedStaff() != null
+                    ? reloaded.getAssignedStaff()
+                    : resolveDefaultCareStaff(userId, reloaded.getBranch().getBranchId());
+        }
+        if (performer != null) {
+            CustomerCareInteraction logEntry = new CustomerCareInteraction();
+            logEntry.setTask(reloaded);
+            logEntry.setPatientProfile(reloaded.getPatientProfile());
+            logEntry.setStaff(performer);
+            logEntry.setChannel(InteractionChannel.PHONE_CALL);
+            logEntry.setContactResult(ContactResult.CONNECTED);
+            logEntry.setNotes("Đã hủy lịch hẹn " + appt.getAppointmentCode()
+                    + " từ màn hình CSKH. Lý do: " + effectiveNote);
+            interactionRepository.save(logEntry);
+        }
+        if (reloaded.getStatus() != CustomerCareTaskStatus.COMPLETED
+                && reloaded.getStatus() != CustomerCareTaskStatus.CANCELLED) {
+            reloaded.setStatus(CustomerCareTaskStatus.COMPLETED);
+            taskRepository.save(reloaded);
+        }
+        if (notificationService != null) {
+            notificationService.notifyTaskUpdated(reloaded, userId, resolveActorDisplayName(userId));
+        }
+        return getTaskDetail(taskId, userId);
     }
 
     private static void bad(String message) {

@@ -222,8 +222,9 @@ public class DoctorExaminationRestController {
     ) {
         doctorVisitAccess.requireActiveClinicalExam(session, visitId);
         String doctorNotes = (request != null) ? request.getDoctorNotes() : null;
+        boolean requirePostExamCare = request != null && Boolean.TRUE.equals(request.getRequirePostExamCare());
         try {
-            Visit updatedVisit = diagnosisService.completeClinicalExamination(visitId, doctorNotes);
+            Visit updatedVisit = diagnosisService.completeClinicalExamination(visitId, doctorNotes, requirePostExamCare);
 
             String message = (updatedVisit.getStatus() == com.cvdcms.entity.enums.VisitStatus.COMPLETED)
                     ? "Đã hoàn tất ca khám lâm sàng thành công (Khóa bệnh án BR-EMR-02)!"

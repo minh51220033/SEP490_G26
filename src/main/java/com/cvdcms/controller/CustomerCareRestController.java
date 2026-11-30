@@ -347,6 +347,21 @@ public class CustomerCareRestController {
     }
 
     /**
+     * Hủy lịch hẹn liên kết trực tiếp từ chi tiết công việc CSKH (có kiểm tra CSRF, quyền APPOINTMENT_MANAGE,
+     * phạm vi chi nhánh, trạng thái lịch PENDING/CONFIRMED và đồng bộ lịch sử tương tác CSKH).
+     */
+    @PostMapping("/tasks/{taskId}/cancel-appointment")
+    public CustomerCareTaskDTO cancelLinkedAppointment(
+            @PathVariable Long taskId,
+            @RequestBody(required = false) Map<String, String> body,
+            HttpSession session) {
+        User user = requireUser(session);
+        String reasonCode = body != null ? body.get("reasonCode") : null;
+        String note = body != null ? (body.get("note") != null ? body.get("note") : body.get("cancelReason")) : null;
+        return customerCareService.cancelLinkedAppointment(taskId, reasonCode, note, session, user.getUserId());
+    }
+
+    /**
      * Bác sĩ gửi phản hồi chuyên môn cho công việc CSKH đã được chuyển lên.
      *
      * <p><b>Đầu vào:</b> POST {@code /api/customer-care/tasks/{taskId}/doctor-response} với body {@link CustomerCareEscalateDTO}

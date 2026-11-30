@@ -218,13 +218,16 @@
                 <!-- Modal Tạo Đơn Tạm Ứng -->
                 <div class="modal fade" id="createAdvanceModal" tabindex="-1" aria-hidden="true">
                     <div class="modal-dialog modal-dialog-centered">
-                        <form th:action="@{/payroll/advances/request}" method="post">
+                        <form id="createAdvanceForm" th:action="@{/payroll/advances/request}" method="post" novalidate>
                             <div class="modal-content">
                                 <div class="modal-header">
                                     <h5 class="modal-title"><i class="bi bi-cash-coin text-primary me-2"></i>Tạo yêu cầu tạm ứng lương</h5>
                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                 </div>
                                 <div class="modal-body">
+                                    <div id="createAdvanceError" class="alert alert-danger py-2 px-3 small mb-3" style="display: none;">
+                                        <i class="bi bi-exclamation-circle me-1"></i><span id="createAdvanceErrorText"></span>
+                                    </div>
                                     <div class="mb-3">
                                         <label for="advBranchId" class="form-label fw-bold">Chi nhánh chi tạm ứng <span class="text-danger">*</span></label>
                                         <select id="advBranchId" name="branchId" class="form-select" required>
@@ -232,19 +235,22 @@
                                             <option th:each="b : ${branches}" th:value="${b.branchId}" th:text="${b.branchName}"
                                                     th:selected="${branches.size() == 1 or b.branchId == selectedBranchId}"></option>
                                         </select>
+                                        <div class="invalid-feedback">Vui lòng chọn chi nhánh chi tạm ứng.</div>
                                     </div>
                                     <div class="mb-3">
                                         <label for="advStaffId" class="form-label fw-bold">Nhân viên nhận tạm ứng <span class="text-danger">*</span></label>
                                         <select id="advStaffId" name="staffId" class="form-select" required>
                                             <option value="">-- Chọn chi nhánh trước --</option>
                                         </select>
+                                        <div class="invalid-feedback">Vui lòng chọn nhân viên nhận tạm ứng.</div>
                                         <div id="advStaffLoading" class="form-text text-muted d-none">
                                             <span class="spinner-border spinner-border-sm me-1"></span> Đang tải danh sách nhân viên theo chi nhánh...
                                         </div>
                                     </div>
                                     <div class="mb-3">
                                         <label for="advAmount" class="form-label fw-bold">Số tiền tạm ứng (VNĐ) <span class="text-danger">*</span></label>
-                                        <input type="number" id="advAmount" name="amount" class="form-control" min="50000" step="50000" required placeholder="Nhập số tiền...">
+                                        <input type="number" id="advAmount" name="amount" class="form-control" min="50000" max="500000000" step="50000" required placeholder="Nhập số tiền (tối thiểu 50.000 đ)...">
+                                        <div class="invalid-feedback">Số tiền tạm ứng phải từ 50.000 đ đến 500.000.000 đ.</div>
                                     </div>
                                     <div class="mb-3">
                                         <label for="advMethod" class="form-label fw-bold">Phương thức chi <span class="text-danger">*</span></label>
@@ -255,11 +261,13 @@
                                     </div>
                                     <div class="mb-3">
                                         <label for="advReason" class="form-label fw-bold">Lý do tạm ứng <span class="text-danger">*</span></label>
-                                        <textarea id="advReason" name="reason" class="form-control" rows="3" required placeholder="Nêu rõ lý do cần tạm ứng lương..."></textarea>
+                                        <textarea id="advReason" name="reason" class="form-control" rows="3" required maxlength="500" placeholder="Nêu rõ lý do cần tạm ứng lương..."></textarea>
+                                        <div class="invalid-feedback">Vui lòng nhập lý do tạm ứng (không để trống, tối đa 500 ký tự).</div>
                                     </div>
                                     <div class="mb-3">
                                         <label for="advNotes" class="form-label">Ghi chú thêm</label>
-                                        <input type="text" id="advNotes" name="notes" class="form-control" placeholder="Ghi chú kế toán...">
+                                        <input type="text" id="advNotes" name="notes" class="form-control" maxlength="255" placeholder="Ghi chú kế toán...">
+                                        <div class="invalid-feedback">Ghi chú tối đa 255 ký tự.</div>
                                     </div>
                                 </div>
                                 <div class="modal-footer">
@@ -310,7 +318,7 @@
                 <!-- Modal Từ Chối Tạm Ứng -->
                 <div class="modal fade" id="rejectAdvanceModal" tabindex="-1" aria-hidden="true">
                     <div class="modal-dialog modal-dialog-centered">
-                        <form id="rejectAdvanceForm" method="post">
+                        <form id="rejectAdvanceForm" method="post" novalidate>
                             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                             <div class="modal-content">
                                 <div class="modal-header bg-danger text-white">
@@ -321,7 +329,8 @@
                                     <p>Từ chối đơn tạm ứng <strong id="rejectAdvCode" class="text-danger"></strong>?</p>
                                     <div class="mb-3">
                                         <label for="rejectReason" class="form-label fw-bold">Lý do từ chối <span class="text-danger">*</span></label>
-                                        <textarea id="rejectReason" name="reason" class="form-control" rows="3" required placeholder="Lý do không duyệt đơn tạm ứng..."></textarea>
+                                        <textarea id="rejectReason" name="reason" class="form-control" rows="3" required maxlength="500" placeholder="Lý do không duyệt đơn tạm ứng..."></textarea>
+                                        <div class="invalid-feedback">Vui lòng nhập lý do từ chối (không để trống, tối đa 500 ký tự).</div>
                                     </div>
                                 </div>
                                 <div class="modal-footer">
@@ -419,8 +428,99 @@
                         }
 
                         const modalEl = document.getElementById('createAdvanceModal');
+                        const createForm = document.getElementById('createAdvanceForm');
+                        const errBox = document.getElementById('createAdvanceError');
+                        const errText = document.getElementById('createAdvanceErrorText');
+
+                        if (createForm) {
+                            createForm.querySelectorAll('input, select, textarea').forEach(el => {
+                                el.addEventListener('input', () => {
+                                    el.classList.remove('is-invalid');
+                                    if (errBox) errBox.style.display = 'none';
+                                });
+                                el.addEventListener('change', () => {
+                                    el.classList.remove('is-invalid');
+                                    if (errBox) errBox.style.display = 'none';
+                                });
+                            });
+                            createForm.addEventListener('submit', function (e) {
+                                createForm.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+                                if (errBox) errBox.style.display = 'none';
+
+                                let firstInvalid = null;
+                                let firstMsg = '';
+                                function fail(el, msg) {
+                                    if (el) {
+                                        el.classList.add('is-invalid');
+                                        if (!firstInvalid) { firstInvalid = el; firstMsg = msg; }
+                                    }
+                                }
+
+                                const bEl = document.getElementById('advBranchId');
+                                const sEl = document.getElementById('advStaffId');
+                                const aEl = document.getElementById('advAmount');
+                                const rEl = document.getElementById('advReason');
+                                const nEl = document.getElementById('advNotes');
+
+                                if (bEl && !bEl.value) fail(bEl, 'Vui lòng chọn chi nhánh chi tạm ứng.');
+                                if (sEl && (!sEl.value || sEl.disabled)) fail(sEl, 'Vui lòng chọn nhân viên nhận tạm ứng.');
+
+                                const amt = parseFloat(aEl?.value);
+                                if (!Number.isFinite(amt) || amt < 50000 || amt > 500000000) {
+                                    fail(aEl, 'Số tiền tạm ứng phải từ 50.000 đ đến 500.000.000 đ.');
+                                }
+
+                                const reasonVal = (rEl?.value || '').trim();
+                                if (!reasonVal || reasonVal.length > 500) {
+                                    fail(rEl, 'Vui lòng nhập lý do tạm ứng (tối đa 500 ký tự).');
+                                } else if (rEl) {
+                                    rEl.value = reasonVal;
+                                }
+
+                                if (nEl && nEl.value.trim().length > 255) {
+                                    fail(nEl, 'Ghi chú tối đa 255 ký tự.');
+                                }
+
+                                if (firstInvalid) {
+                                    e.preventDefault();
+                                    if (errBox && errText) {
+                                        errText.textContent = firstMsg;
+                                        errBox.style.display = 'block';
+                                    }
+                                    firstInvalid.focus();
+                                }
+                            });
+                        }
+
+                        const rejectForm = document.getElementById('rejectAdvanceForm');
+                        const rejectReasonEl = document.getElementById('rejectReason');
+                        if (rejectReasonEl) {
+                            rejectReasonEl.addEventListener('input', () => rejectReasonEl.classList.remove('is-invalid'));
+                        }
+                        if (rejectForm) {
+                            rejectForm.addEventListener('submit', function (e) {
+                                const val = (rejectReasonEl?.value || '').trim();
+                                if (!val || val.length > 500) {
+                                    e.preventDefault();
+                                    rejectReasonEl?.classList.add('is-invalid');
+                                    rejectReasonEl?.focus();
+                                } else if (rejectReasonEl) {
+                                    rejectReasonEl.value = val;
+                                }
+                            });
+                        }
+                        const rejectModalEl = document.getElementById('rejectAdvanceModal');
+                        if (rejectModalEl && rejectReasonEl) {
+                            rejectModalEl.addEventListener('show.bs.modal', () => {
+                                rejectReasonEl.value = '';
+                                rejectReasonEl.classList.remove('is-invalid');
+                            });
+                        }
+
                         if (modalEl) {
                             modalEl.addEventListener('show.bs.modal', function() {
+                                if (createForm) createForm.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+                                if (errBox) errBox.style.display = 'none';
                                 const currentBranch = branchSelect ? branchSelect.value : '';
                                 if (currentBranch) {
                                     loadStaffForBranch(currentBranch);

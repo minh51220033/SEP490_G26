@@ -432,6 +432,7 @@
                                             <input type="text" id="manualDiscount" name="discountAmount"
                                                    data-cashier-money="true"
                                                    class="form-control form-control-sm" value="0" min="0"
+                                                   oninput="clearInvoiceFieldError(this)"
                                                    onchange="triggerRecalculate()">
                                         </div>
                                         <div class="col-12">
@@ -836,14 +837,35 @@
             triggerRecalculate();
         }
 
+        function showInvoiceInlineError(msg, focusEl) {
+            const errBox = document.getElementById('invoiceSubmitError');
+            const errText = document.getElementById('invoiceSubmitErrorText');
+            if (errText) errText.textContent = msg;
+            if (errBox) errBox.style.display = 'block';
+            if (focusEl) {
+                focusEl.classList.add('is-invalid');
+                focusEl.focus();
+            }
+        }
+
+        function clearInvoiceFieldError(el) {
+            if (el) el.classList.remove('is-invalid');
+            const errBox = document.getElementById('invoiceSubmitError');
+            if (errBox) errBox.style.display = 'none';
+        }
+
         function onMedQtyChange(input) {
             const row = input.closest('tr');
             const remaining = parseFloat(row.getAttribute('data-remaining')) || 0;
-            let val = parseFloat(input.value) || 1;
-            if (val < 1) val = 1;
-            if (val > remaining) {
-                alert('Số lượng mua không được vượt quá số lượng còn lại theo đơn bác sĩ (' + remaining + ')');
+            let val = parseFloat(input.value);
+            if (!Number.isFinite(val) || val < 1) {
+                val = 1;
+                showInvoiceInlineError('Số lượng thuốc mua tối thiểu là 1.', input);
+            } else if (val > remaining) {
+                showInvoiceInlineError('Số lượng mua không được vượt quá số lượng còn lại theo đơn bác sĩ (' + remaining + ').', input);
                 val = remaining;
+            } else {
+                clearInvoiceFieldError(input);
             }
             input.value = val;
             recalculateMedicineRowTotal(row);
@@ -891,10 +913,19 @@
 
         // Tính toán xem trước bằng backend Preview API (có fallback tính tạm ở client nếu API preview lỗi)
         function onPointsInputChanged(input) {
-            const val = parseInt(input.value) || 0;
-            const max = parseInt(input.max);
-            if (!isNaN(max) && val > max) {
+            clearInvoiceFieldError(input);
+            const raw = input.value.trim();
+            if (raw === '') {
+                triggerRecalculate();
+                return;
+            }
+            let val = parseInt(raw, 10);
+            const max = parseInt(input.max, 10);
+            if (!Number.isFinite(val) || val < 0) {
+                input.value = 0;
+            } else if (!isNaN(max) && val > max) {
                 input.value = max;
+                showInvoiceInlineError('Số điểm đổi không được vượt quá mức khả dụng (' + max + ' điểm).', input);
             }
             triggerRecalculate();
         }
@@ -1037,14 +1068,72 @@
 
             if (!canSubmitServiceOrMixed && !canSubmitMedicineOnly) {
                 e.preventDefault();
-                const errBox = document.getElementById('invoiceSubmitError');
-                const errText = document.getElementById('invoiceSubmitErrorText');
-                if (errText) {
-                    errText.textContent = !visitId && checkedMeds.length === 0
-                        ? 'Vui lòng chọn lượt khám chờ thanh toán hoặc chọn ít nhất 01 dòng thuốc để phát hành hóa đơn.'
-                        : 'Vui lòng chọn ít nhất 01 dịch vụ hoặc 01 dòng thuốc mua tại phòng khám để phát hành hóa đơn.';
+                showInvoiceInlineError(!visitId && checkedMeds.length === 0
+                    ? 'Vui lòng chọn lượt khám chờ thanh toán hoặc chọn ít nhất 01 dòng thuốc để phát hành hóa đơn.'
+                    : 'Vui lòng chọn ít nhất 01 dịch vụ hoặc 01 dòng thuốc mua tại phòng khám để phát hành hóa đơn.');
+                return false;
+            }
+
+            // Validate đơn giá, số lượng dịch vụ / thuốc, điểm đổi và giảm giá thủ công
+            let grossSubtotal = 0;
+            for (const cb of checkedServices) {
+                const row = cb.closest('.item-row');
+                const priceEl = row?.querySelector('.item-price');
+                const qtyEl = row?.querySelector('.item-qty');
+                const priceVal = getMoneyInputNumber(priceEl);
+                const qtyVal = parseFloat(qtyEl?.value);
+                if (!Number.isFinite(priceVal) || priceVal < 0) {
+                    e.preventDefault();
+                    showInvoiceInlineError('Đơn giá dịch vụ không được nhỏ hơn 0 đ.', priceEl);
+                    return false;
                 }
-                if (errBox) errBox.style.display = 'block';
+                if (!Number.isFinite(qtyVal) || qtyVal <= 0) {
+                    e.preventDefault();
+                    showInvoiceInlineError('Số lượng dịch vụ phải lớn hơn 0.', qtyEl);
+                    return false;
+                }
+                grossSubtotal += priceVal * qtyVal;
+            }
+            for (const cb of checkedMeds) {
+                const row = cb.closest('.med-item-row');
+                const qtyEl = row?.querySelector('.med-item-qty');
+                const remaining = parseFloat(row?.getAttribute('data-remaining')) || 0;
+                const unitPrice = parseFloat(row?.getAttribute('data-unit-price')) || 0;
+                const qtyVal = parseFloat(qtyEl?.value);
+                if (!Number.isFinite(qtyVal) || qtyVal < 1 || qtyVal > remaining) {
+                    e.preventDefault();
+                    showInvoiceInlineError('Số lượng thuốc mua phải từ 1 đến ' + remaining + '.', qtyEl);
+                    return false;
+                }
+                grossSubtotal += unitPrice * qtyVal;
+            }
+
+            const pointsEl = document.getElementById('pointsToRedeem');
+            if (pointsEl && pointsEl.value.trim() !== '') {
+                const pts = Number(pointsEl.value);
+                const maxPts = parseInt(pointsEl.max, 10);
+                if (!Number.isInteger(pts) || pts < 0) {
+                    e.preventDefault();
+                    showInvoiceInlineError('Số điểm tích lũy sử dụng phải là số nguyên không âm.', pointsEl);
+                    return false;
+                }
+                if (!isNaN(maxPts) && pts > maxPts) {
+                    e.preventDefault();
+                    showInvoiceInlineError('Số điểm đổi vượt quá giới hạn tối đa cho phép (' + maxPts + ' điểm).', pointsEl);
+                    return false;
+                }
+            }
+
+            const manualDiscEl = document.getElementById('manualDiscount');
+            const manualDisc = getMoneyInputNumber(manualDiscEl);
+            if (manualDisc < 0) {
+                e.preventDefault();
+                showInvoiceInlineError('Số tiền giảm khác không được nhỏ hơn 0 đ.', manualDiscEl);
+                return false;
+            }
+            if (grossSubtotal > 0 && manualDisc > grossSubtotal) {
+                e.preventDefault();
+                showInvoiceInlineError('Số tiền giảm khác không được vượt quá tổng giá trị hóa đơn (' + formatMoney(grossSubtotal) + ').', manualDiscEl);
                 return false;
             }
 

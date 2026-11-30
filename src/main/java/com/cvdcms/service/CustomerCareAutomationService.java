@@ -152,17 +152,16 @@ public class CustomerCareAutomationService {
             Long branchId = branch.getBranchId();
             if (branchId == null) continue;
             try {
-                for (Visit v : taskRepository.findCompletedVisitsByBranchForCare(branchId)) {
-                    if (createPostTreatmentTaskIfMissing(v.getVisitId())) totalCreated++;
-                }
-                for (Prescription pr : taskRepository.findValidPrescriptionsByBranchForCare(branchId)) {
-                    if (createMedicationReminderIfMissing(pr.getPrescriptionId())) totalCreated++;
-                }
+                // Không tự động sinh POST_TREATMENT_FOLLOWUP / MEDICATION_REMINDER khi bác sĩ không chọn chăm sóc.
+                // Chỉ rà soát bù các loại nhắc lịch hẹn, lịch lỡ hẹn, bác sĩ nghỉ phép và nhắc thanh toán trả góp.
                 for (Appointment a : appointmentRepository.findByBranchWithDetails(branchId)) {
                     if (a.getStatus() == AppointmentStatus.CONFIRMED || a.getStatus() == AppointmentStatus.PENDING) {
                         if (createAppointmentReminderIfMissing(a.getAppointmentId())) totalCreated++;
                     } else if (a.getStatus() == AppointmentStatus.NO_SHOW) {
                         if (createNoShowRecallIfMissing(a.getAppointmentId())) totalCreated++;
+                    } else if (a.getStatus() == AppointmentStatus.CHECKED_IN || a.getStatus() == AppointmentStatus.COMPLETED) {
+                        closeStaleAppointmentReminders(a.getAppointmentId(),
+                                "Tự động đóng nhắc lịch do lịch hẹn đã chuyển sang trạng thái " + a.getStatus().name() + ".");
                     }
                 }
             } catch (Exception ex) {
@@ -191,9 +190,11 @@ public class CustomerCareAutomationService {
      * @param visitId ID lượt khám
      * @return {@code true} nếu tạo mới thành công, {@code false} nếu bỏ qua/đã tồn tại
      */
+    @Transactional
     public boolean createPostTreatmentTaskIfMissing(Long visitId) {
         Visit v = visitRepository.findWithDetailsById(visitId).orElse(null);
-        if (v == null || v.getStatus() != VisitStatus.COMPLETED
+        if (v == null
+                || (v.getStatus() != VisitStatus.COMPLETED && v.getStatus() != VisitStatus.WAITING_PAYMENT)
                 || v.getPatientProfile() == null || v.getBranch() == null) {
             return false;
         }
@@ -234,9 +235,13 @@ public class CustomerCareAutomationService {
      * Tạo task nhắc dùng thuốc ({@code MEDICATION_REMINDER}) cho đơn thuốc hợp lệ nếu chưa tồn tại.
      * Hạn xử lý lấy theo {@code followupDate} của đơn thuốc (hoặc hôm nay nếu không có).
      */
+    @Transactional
     public boolean createMedicationReminderIfMissing(Long prescriptionId) {
         Prescription pr = prescriptionRepository.findByIdWithDetails(prescriptionId).orElse(null);
         if (pr == null || pr.getPatientProfile() == null || pr.getBranch() == null) {
+            return false;
+        }
+        if (pr.getStatus() == com.cvdcms.entity.enums.PrescriptionStatus.CANCELLED) {
             return false;
         }
         if (pr.getVisit() != null && pr.getVisit().getStatus() == VisitStatus.CANCELLED) {
@@ -274,6 +279,7 @@ public class CustomerCareAutomationService {
      * Tạo task nhắc lịch hẹn ({@code APPOINTMENT_REMINDER}) cho lịch hẹn {@code PENDING/CONFIRMED} nếu chưa tồn tại.
      * Hạn xử lý mặc định là 1 ngày trước ngày hẹn ({@code appointmentDate - 1}).
      */
+    @Transactional
     public boolean createAppointmentReminderIfMissing(Long appointmentId) {
         Appointment a = appointmentRepository.findById(appointmentId).orElse(null);
         if (a == null || a.getPatientProfile() == null || a.getBranch() == null || a.getStatus() == null) {
@@ -282,6 +288,8 @@ public class CustomerCareAutomationService {
         if (a.getStatus() != AppointmentStatus.PENDING && a.getStatus() != AppointmentStatus.CONFIRMED) {
             return false;
         }
+        // Khi bệnh nhân đã có lịch hẹn mới đang hoạt động cùng chi nhánh, tự động đóng task Lịch lỡ hẹn (NO_SHOW_RECALL) cũ
+        closeOpenNoShowRecallForRebookedPatient(a);
         if (taskRepository.existsByAppointment_AppointmentIdAndTaskType(appointmentId, CustomerCareTaskType.APPOINTMENT_REMINDER)) {
             return false;
         }
@@ -310,6 +318,7 @@ public class CustomerCareAutomationService {
     /**
      * Tạo task gọi lại đặt lịch mới ({@code NO_SHOW_RECALL}) cho lịch hẹn có trạng thái {@code NO_SHOW} nếu chưa tồn tại.
      */
+    @Transactional
     public boolean createNoShowRecallIfMissing(Long appointmentId) {
         Appointment a = appointmentRepository.findById(appointmentId).orElse(null);
         if (a == null || a.getPatientProfile() == null || a.getBranch() == null
@@ -335,6 +344,68 @@ public class CustomerCareAutomationService {
         log.info("[CSKH-AUTO] Tạo công việc NO_SHOW_RECALL {} từ lịch hẹn {}", saved.getTaskCode(), a.getAppointmentCode());
         notificationService.notifyTaskCreated(saved, null, "Hệ thống tự động", true);
         return true;
+    }
+
+    /**
+     * Tự động đóng các công việc nhắc lịch hẹn ({@code APPOINTMENT_REMINDER}) còn mở
+     * khi lịch hẹn liên kết đã chuyển sang trạng thái {@code CHECKED_IN} hoặc {@code COMPLETED}.
+     */
+    public int closeStaleAppointmentReminders(Long appointmentId, String systemNote) {
+        if (appointmentId == null) {
+            return 0;
+        }
+        List<CustomerCareTask> linked = taskRepository.findByAppointment_AppointmentId(appointmentId);
+        int closed = 0;
+        for (CustomerCareTask task : linked) {
+            if (task.getTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER
+                    && task.getStatus() != CustomerCareTaskStatus.COMPLETED
+                    && task.getStatus() != CustomerCareTaskStatus.CANCELLED) {
+                task.setStatus(CustomerCareTaskStatus.COMPLETED);
+                if (systemNote != null && !systemNote.isBlank()) {
+                    String existing = task.getNotes();
+                    task.setNotes(existing == null || existing.isBlank() ? systemNote : existing + " | " + systemNote);
+                }
+                taskRepository.save(task);
+                closed++;
+            }
+        }
+        return closed;
+    }
+
+    /**
+     * Tự động hoàn tất các công việc gọi lại lịch lỡ hẹn ({@code NO_SHOW_RECALL}) còn mở của cùng bệnh nhân & chi nhánh
+     * khi bệnh nhân đã đặt lại một lịch hẹn mới hợp lệ.
+     */
+    public int closeOpenNoShowRecallForRebookedPatient(Appointment newAppointment) {
+        if (newAppointment == null || newAppointment.getPatientProfile() == null || newAppointment.getBranch() == null) {
+            return 0;
+        }
+        Long profileId = newAppointment.getPatientProfile().getProfileId();
+        Long branchId = newAppointment.getBranch().getBranchId();
+        Long newApptId = newAppointment.getAppointmentId();
+        if (profileId == null || branchId == null) {
+            return 0;
+        }
+        List<CustomerCareTask> patientTasks = taskRepository.findByPatientProfileIdWithDetails(profileId);
+        int closed = 0;
+        String syncNote = "Tự động hoàn tất do bệnh nhân đã đặt lại lịch mới mã "
+                + (newAppointment.getAppointmentCode() != null ? newAppointment.getAppointmentCode() : ("#" + newApptId))
+                + (newAppointment.getAppointmentDate() != null ? " ngày " + newAppointment.getAppointmentDate() : "")
+                + ".";
+        for (CustomerCareTask task : patientTasks) {
+            if (task.getTaskType() == CustomerCareTaskType.NO_SHOW_RECALL
+                    && task.getBranch() != null && branchId.equals(task.getBranch().getBranchId())
+                    && (task.getAppointment() == null || !newApptId.equals(task.getAppointment().getAppointmentId()))
+                    && task.getStatus() != CustomerCareTaskStatus.COMPLETED
+                    && task.getStatus() != CustomerCareTaskStatus.CANCELLED) {
+                task.setStatus(CustomerCareTaskStatus.COMPLETED);
+                String existing = task.getNotes();
+                task.setNotes(existing == null || existing.isBlank() ? syncNote : existing + " | " + syncNote);
+                taskRepository.save(task);
+                closed++;
+            }
+        }
+        return closed;
     }
 
     // =========================================================================

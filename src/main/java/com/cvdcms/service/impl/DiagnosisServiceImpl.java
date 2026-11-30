@@ -470,6 +470,12 @@ public class DiagnosisServiceImpl implements DiagnosisService {
     @Override
     @Transactional
     public Visit completeClinicalExamination(Long visitId, String doctorNotes) {
+        return completeClinicalExamination(visitId, doctorNotes, false);
+    }
+
+    @Override
+    @Transactional
+    public Visit completeClinicalExamination(Long visitId, String doctorNotes, boolean requirePostExamCare) {
         ClinicalCompletionCheckDTO check = checkClinicalCompletionReadiness(visitId);
         if (!check.isReady()) {
             throw new IllegalStateException(String.join(". ", check.getMissingRequirements()));
@@ -536,9 +542,10 @@ public class DiagnosisServiceImpl implements DiagnosisService {
             if (visit.getCompletedAt() == null) {
                 visit.setCompletedAt(clinicalEndTime);
             }
-            if (careEventPublisher != null && visit.getVisitId() != null) {
-                careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.VisitCompletedCareEvent(visit.getVisitId()));
-            }
+        }
+        // Chỉ tạo công việc CSKH chăm sóc sau khám khi bác sĩ chủ động chọn "Cần chăm sóc sau khám"
+        if (requirePostExamCare && careEventPublisher != null && visit.getVisitId() != null) {
+            careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.VisitCompletedCareEvent(visit.getVisitId()));
         }
 
         if (queueCoordinator != null) {
