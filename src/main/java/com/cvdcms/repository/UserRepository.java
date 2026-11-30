@@ -85,6 +85,19 @@ public interface UserRepository extends JpaRepository<User, Long> {
             """)
     List<User> findActiveReceptionistsAndAdminsByBranch(@Param("branchId") Long branchId);
 
+    /**
+     * Lấy danh sách tài khoản Quản trị viên (ADMIN) đang hoạt động.
+     */
+    @Query("""
+            SELECT DISTINCT u
+            FROM User u
+            JOIN u.roles r
+            WHERE UPPER(TRIM(r.roleName)) IN ('ADMIN', 'ROLE_ADMIN')
+              AND (u.isActive = TRUE OR u.isActive IS NULL)
+              AND (r.isActive = TRUE OR r.isActive IS NULL)
+            """)
+    List<User> findActiveAdminUsers();
+
     // Tìm các tài khoản không được gán vai trò có ID đã chỉ định.
     // Ví dụ: tìm tài khoản không có vai trò ADMIN.
     @Query("""
