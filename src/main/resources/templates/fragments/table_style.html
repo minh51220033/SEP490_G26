@@ -9,9 +9,9 @@
                ========================================================================= */
             body,
             .app-content,
-            .dv-amis-table,
+            .dv-data-table,
             .staff-modern-table,
-            .dv-amis-table *,
+            .dv-data-table *,
             .staff-modern-table *,
             .staff-table-card,
             .dv-grid-card,
@@ -27,9 +27,9 @@
             }
 
             /* =========================================================================
-               FOOTER PHÂN TRANG CHUẨN MISA AMIS
+               FOOTER PHÂN TRANG chuẩn CV-DCMS
                ========================================================================= */
-            .misa-pagination-footer {
+            .cv-pagination-footer {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
@@ -42,23 +42,23 @@
                 font-family: 'Roboto', -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
             }
 
-            .misa-pagination-left {
+            .cv-pagination-left {
                 font-size: 0.85rem;
                 color: #475569;
             }
 
-            .misa-pagination-left strong {
+            .cv-pagination-left strong {
                 color: #0f172a;
                 font-weight: 700;
             }
 
-            .misa-pagination-right {
+            .cv-pagination-right {
                 display: flex;
                 align-items: center;
                 gap: 12px;
             }
 
-            .misa-page-size-wrapper {
+            .cv-page-size-wrapper {
                 display: inline-flex;
                 align-items: center;
                 gap: 8px;
@@ -67,7 +67,7 @@
                 white-space: nowrap;
             }
 
-            .misa-page-size-select {
+            .cv-page-size-select {
                 height: 30px;
                 width: 68px !important;
                 padding: 2px 20px 2px 8px;
@@ -79,14 +79,14 @@
                 font-weight: 600;
             }
 
-            .misa-page-range {
+            .cv-page-range {
                 font-size: 0.85rem;
                 color: #334155;
                 font-weight: 600;
                 white-space: nowrap;
             }
 
-            .misa-nav-btn {
+            .cv-nav-btn {
                 width: 28px;
                 height: 28px;
                 border-radius: 6px;
@@ -101,13 +101,13 @@
                 transition: all 0.15s ease;
             }
 
-            .misa-nav-btn:hover:not(.disabled) {
+            .cv-nav-btn:hover:not(.disabled) {
                 background: #f1f5f9;
                 color: #0284c7;
                 border-color: #cbd5e1;
             }
 
-            .misa-nav-btn.disabled {
+            .cv-nav-btn.disabled {
                 color: #cbd5e1 !important;
                 cursor: not-allowed !important;
                 pointer-events: none !important;
@@ -171,7 +171,7 @@
             }
 
             /* Cố định tiêu đề bảng khi cuộn dọc (Sticky Header) */
-            .dv-amis-table thead th,
+            .dv-data-table thead th,
             .staff-modern-table thead th {
                 position: sticky !important;
                 top: 0 !important;
@@ -187,7 +187,7 @@
             }
 
             /* Table Layout Fixed để từng cột độc lập tuyệt đối, không co ép cột khác */
-            .dv-amis-table,
+            .dv-data-table,
             .staff-modern-table {
                 table-layout: fixed !important;
                 width: max-content !important;
@@ -196,7 +196,7 @@
                 border-spacing: 0 !important;
             }
 
-            .dv-amis-table thead th,
+            .dv-data-table thead th,
             .staff-modern-table thead th {
                 background: #f1f5f9 !important;
                 color: #334155 !important;
@@ -218,7 +218,7 @@
                 text-overflow: ellipsis !important;
             }
 
-            .dv-amis-table thead th:hover,
+            .dv-data-table thead th:hover,
             .staff-modern-table thead th:hover {
                 background: #e2e8f0 !important;
             }
@@ -269,12 +269,12 @@
                 user-select: none !important;
             }
 
-            .dv-amis-table tbody tr.dv-data-row,
+            .dv-data-table tbody tr.dv-data-row,
             .staff-modern-table tbody tr.dv-data-row {
                 transition: background-color 0.12s ease !important;
             }
 
-            .dv-amis-table tbody tr.dv-data-row td:not(.dv-floating-actions-track),
+            .dv-data-table tbody tr.dv-data-row td:not(.dv-floating-actions-track),
             .staff-modern-table tbody tr.dv-data-row td:not(.dv-floating-actions-track) {
                 padding: 16px 18px !important;
                 border-bottom: 1px solid #e2e8f0 !important;
@@ -290,31 +290,31 @@
                 box-sizing: border-box !important;
             }
 
-            .dv-amis-table tbody tr.dv-data-row:hover td,
-            .dv-amis-table tbody tr.dv-data-row.is-row-hovered td,
+            .dv-data-table tbody tr.dv-data-row:hover td,
+            .dv-data-table tbody tr.dv-data-row.is-row-hovered td,
             .staff-modern-table tbody tr.dv-data-row:hover td,
             .staff-modern-table tbody tr.dv-data-row.is-row-hovered td {
                 background: #f0f9ff !important;
             }
 
             /* Cột ghim bên trái */
-            .dv-amis-table th.dv-col-pinned,
-            .dv-amis-table td.dv-col-pinned,
+            .dv-data-table th.dv-col-pinned,
+            .dv-data-table td.dv-col-pinned,
             .staff-modern-table th.dv-col-pinned,
             .staff-modern-table td.dv-col-pinned {
                 position: sticky !important;
                 z-index: 15 !important;
             }
 
-            .dv-amis-table thead th.dv-col-pinned,
+            .dv-data-table thead th.dv-col-pinned,
             .staff-modern-table thead th.dv-col-pinned {
                 z-index: 25 !important;
                 background: #e0f2fe !important;
                 color: #0369a1 !important;
             }
 
-            .dv-amis-table th.dv-col-pinned-last,
-            .dv-amis-table td.dv-col-pinned-last,
+            .dv-data-table th.dv-col-pinned-last,
+            .dv-data-table td.dv-col-pinned-last,
             .staff-modern-table th.dv-col-pinned-last,
             .staff-modern-table td.dv-col-pinned-last {
                 border-right: 2px solid #93c5fd !important;
@@ -476,8 +476,8 @@
             }
 
             /* Khi hover vào dòng: Ẩn nút tĩnh để nút nổi hiển thị sắc nét 100%, không bị bóng mờ / đè kép */
-            .dv-amis-table tbody tr.dv-data-row:hover .dv-actions-cell-always,
-            .dv-amis-table tbody tr.is-row-hovered .dv-actions-cell-always,
+            .dv-data-table tbody tr.dv-data-row:hover .dv-actions-cell-always,
+            .dv-data-table tbody tr.is-row-hovered .dv-actions-cell-always,
             .staff-modern-table tbody tr.dv-data-row:hover .dv-actions-cell-always,
             .staff-modern-table tbody tr.is-row-hovered .dv-actions-cell-always {
                 opacity: 0 !important;
@@ -487,9 +487,9 @@
             /* =========================================================================
                KHUNG NÚT THAO TÁC NỔI KHI HOVER (CHUẨN /doctor/daily-visits)
                ========================================================================= */
-            .dv-amis-table tbody tr.dv-data-row td.dv-floating-actions-track,
+            .dv-data-table tbody tr.dv-data-row td.dv-floating-actions-track,
             .staff-modern-table tbody tr.dv-data-row td.dv-floating-actions-track,
-            .dv-amis-table thead tr th.dv-floating-actions-track,
+            .dv-data-table thead tr th.dv-floating-actions-track,
             .staff-modern-table thead tr th.dv-floating-actions-track,
             .dv-floating-actions-track {
                 position: sticky !important;
@@ -531,8 +531,8 @@
                 z-index: 60 !important;
             }
 
-            .dv-amis-table tbody tr.dv-data-row:hover .dv-floating-actions-bar,
-            .dv-amis-table tbody tr.is-row-hovered .dv-floating-actions-bar,
+            .dv-data-table tbody tr.dv-data-row:hover .dv-floating-actions-bar,
+            .dv-data-table tbody tr.is-row-hovered .dv-floating-actions-bar,
             .staff-modern-table tbody tr.dv-data-row:hover .dv-floating-actions-bar,
             .staff-modern-table tbody tr.is-row-hovered .dv-floating-actions-bar {
                 opacity: 1 !important;
@@ -546,7 +546,7 @@
             // =========================================================================
             (function () {
                 function setupUniversalEnterpriseTable() {
-                    const tables = document.querySelectorAll('.dv-amis-table, .staff-modern-table');
+                    const tables = document.querySelectorAll('.dv-data-table, .staff-modern-table');
                     tables.forEach(function (table) {
                         const thead = table.querySelector('thead');
                         if (!thead) return;

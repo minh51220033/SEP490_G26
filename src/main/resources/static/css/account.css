@@ -249,10 +249,10 @@
 }
 
 /* ==========================================================================
-   GIAO DIỆN PHÂN QUYỀN PHONG CÁCH MISA AMIS (Hierarchical Dropdown RBAC)
+   GIAO DIỆN PHÂN QUYỀN Phong cách CV-DCMS (Hierarchical Dropdown RBAC)
    ========================================================================== */
 
-.misa-module-tabs {
+.cv-module-tabs {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
@@ -262,7 +262,7 @@
     border: 1px solid #e2e8f0;
 }
 
-.misa-module-tab {
+.cv-module-tab {
     border: none;
     background: transparent;
     color: #475569;
@@ -277,18 +277,18 @@
     gap: 6px;
 }
 
-.misa-module-tab:hover {
+.cv-module-tab:hover {
     background: rgba(255, 255, 255, 0.7);
     color: #0f172a;
 }
 
-.misa-module-tab.is-active {
+.cv-module-tab.is-active {
     background: #ffffff;
     color: #2563eb;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
 }
 
-.misa-module-section {
+.cv-module-section {
     border: 1px solid #e2e8f0;
     border-radius: 12px;
     background: #ffffff;
@@ -296,11 +296,11 @@
     transition: box-shadow 0.18s ease;
 }
 
-.misa-module-section:hover {
+.cv-module-section:hover {
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
 }
 
-.misa-module-header {
+.cv-module-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -314,34 +314,34 @@
     transition: background-color 0.15s ease, border-radius 0.15s ease;
 }
 
-.misa-module-header:hover {
+.cv-module-header:hover {
     background: #f1f5f9;
 }
 
-.misa-module-section.is-collapsed .misa-module-header {
+.cv-module-section.is-collapsed .cv-module-header {
     border-bottom: none;
     border-radius: 12px;
 }
 
-.misa-module-section.is-collapsed .misa-module-body {
+.cv-module-section.is-collapsed .cv-module-body {
     display: none;
 }
 
-.misa-module-chevron {
+.cv-module-chevron {
     transition: transform 0.2s ease;
     font-size: 0.85rem;
     color: #64748b;
 }
 
-.misa-module-section.is-collapsed .misa-module-chevron {
+.cv-module-section.is-collapsed .cv-module-chevron {
     transform: rotate(-90deg);
 }
 
-.misa-module-body {
+.cv-module-body {
     transition: all 0.2s ease;
 }
 
-.misa-module-title {
+.cv-module-title {
     font-size: 0.9rem;
     font-weight: 700;
     color: #0f172a;
@@ -350,7 +350,7 @@
     gap: 8px;
 }
 
-.misa-feature-row {
+.cv-feature-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -360,22 +360,22 @@
     transition: background-color 0.15s ease;
 }
 
-.misa-feature-row:last-child {
+.cv-feature-row:last-child {
     border-bottom: none;
     border-bottom-left-radius: 12px;
     border-bottom-right-radius: 12px;
 }
 
-.misa-feature-row:hover {
+.cv-feature-row:hover {
     background-color: #f8fafc;
 }
 
-.misa-feature-info {
+.cv-feature-info {
     flex: 1;
     min-width: 0;
 }
 
-.misa-feature-name {
+.cv-feature-name {
     font-size: 0.88rem;
     font-weight: 600;
     color: #1e293b;
@@ -385,7 +385,7 @@
     margin-bottom: 4px;
 }
 
-.misa-feature-icon {
+.cv-feature-icon {
     width: 24px;
     height: 24px;
     border-radius: 6px;
@@ -398,7 +398,7 @@
     flex-shrink: 0;
 }
 
-.misa-sidebar-tags {
+.cv-sidebar-tags {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -406,7 +406,7 @@
     padding-left: 32px;
 }
 
-.misa-sidebar-tag {
+.cv-sidebar-tag {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -419,27 +419,27 @@
     padding: 1px 7px;
 }
 
-/* MISA Sidebar Menu Feature Toggle */
-.misa-feature-toggle {
+/* Sidebar Menu Feature Toggle */
+.cv-feature-toggle {
     display: inline-flex;
     align-items: center;
     gap: 12px;
     flex-shrink: 0;
 }
 
-.misa-menu-switch {
+.cv-menu-switch {
     width: 2.75rem !important;
     height: 1.45rem !important;
     cursor: pointer;
     transition: all 0.2s ease;
 }
 
-.misa-menu-switch:checked {
+.cv-menu-switch:checked {
     background-color: #2563eb !important;
     border-color: #2563eb !important;
 }
 
-.misa-switch-badge {
+.cv-switch-badge {
     min-width: 82px;
     font-size: 0.78rem;
     font-weight: 600;
@@ -450,24 +450,24 @@
     transition: all 0.15s ease;
 }
 
-.misa-switch-badge.state-granted {
+.cv-switch-badge.state-granted {
     background: #eff6ff;
     color: #1d4ed8;
     border: 1px solid #bfdbfe;
 }
 
-.misa-switch-badge.state-denied {
+.cv-switch-badge.state-denied {
     background: #f8fafc;
     color: #64748b;
     border: 1px solid #e2e8f0;
 }
 
-.misa-feature-row.is-granted {
+.cv-feature-row.is-granted {
     background-color: rgba(239, 246, 255, 0.45);
 }
 
-/* MISA Right-hand Dropdown Control */
-.misa-perm-control {
+/* Right-hand Dropdown Control */
+.cv-perm-control {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -475,7 +475,7 @@
     flex-shrink: 0;
 }
 
-.misa-dropdown-trigger {
+.cv-dropdown-trigger {
     display: inline-flex;
     align-items: center;
     justify-content: space-between;
@@ -493,30 +493,30 @@
     transition: all 0.15s ease;
 }
 
-.misa-dropdown-trigger:hover {
+.cv-dropdown-trigger:hover {
     border-color: #94a3b8;
     background: #f8fafc;
 }
 
-.misa-dropdown-trigger.state-full {
+.cv-dropdown-trigger.state-full {
     border-color: #bfdbfe;
     background: #eff6ff;
     color: #1d4ed8;
 }
 
-.misa-dropdown-trigger.state-partial {
+.cv-dropdown-trigger.state-partial {
     border-color: #fde68a;
     background: #fffbeb;
     color: #b45309;
 }
 
-.misa-dropdown-trigger.is-open {
+.cv-dropdown-trigger.is-open {
     border-color: #2563eb;
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 }
 
-/* Popover xổ xuống giống MISA Ảnh 3 */
-.misa-popover {
+/* Popover xổ xuống kiểu danh sách thả xuống */
+.cv-popover {
     position: absolute;
     top: calc(100% + 6px);
     right: 0;
@@ -530,12 +530,12 @@
     display: none;
 }
 
-.misa-popover.is-open {
+.cv-popover.is-open {
     display: block;
-    animation: misaPopoverFadeIn 0.14s ease-out;
+    animation: cvPopoverFadeIn 0.14s ease-out;
 }
 
-@keyframes misaPopoverFadeIn {
+@keyframes cvPopoverFadeIn {
     from {
         opacity: 0;
         transform: translateY(-4px);
@@ -546,7 +546,7 @@
     }
 }
 
-.misa-popover-item {
+.cv-popover-item {
     display: flex;
     align-items: flex-start;
     gap: 10px;
@@ -557,11 +557,11 @@
     margin: 0;
 }
 
-.misa-popover-item:hover {
+.cv-popover-item:hover {
     background-color: #f1f5f9;
 }
 
-.misa-popover-item--all {
+.cv-popover-item--all {
     align-items: center;
     background-color: #f8fafc;
     border-bottom: 1px solid #e2e8f0;
@@ -571,14 +571,14 @@
     padding-bottom: 10px;
 }
 
-.misa-action-badge {
+.cv-action-badge {
     display: inline-block;
     font-size: 0.76rem;
     font-weight: 700;
     color: #0f172a;
 }
 
-.misa-code-tag {
+.cv-code-tag {
     font-size: 0.68rem;
     color: #64748b;
     background: #f1f5f9;
@@ -586,7 +586,7 @@
     border-radius: 4px;
 }
 
-.misa-action-desc {
+.cv-action-desc {
     font-size: 0.75rem;
     color: #475569;
     line-height: 1.35;
@@ -596,7 +596,7 @@
 
 
 /* =====================================================================
-   FT01 - Quản lý tài khoản (Đồng bộ theo Quản lý nhân sự FT41 / Chuẩn MISA AMIS)
+   FT01 - Quản lý tài khoản (Đồng bộ theo Quản lý nhân sự FT41 / chuẩn CV-DCMS)
    ===================================================================== */
 
 /* Mở rộng tự nhiên, không khóa 100vh để tránh cắt mất thanh phân trang */

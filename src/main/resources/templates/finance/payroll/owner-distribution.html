@@ -128,35 +128,35 @@
                         </table>
                     </div>
 
-                    <!-- Phân trang MISA đồng bộ form Khách hàng -->
-                    <div class="misa-pagination-footer" th:if="${distributions.totalElements > 0}">
-                        <div class="misa-pagination-left">
+                    <!-- Phân trang CV-DCMS đồng bộ form Khách hàng -->
+                    <div class="cv-pagination-footer" th:if="${distributions.totalElements > 0}">
+                        <div class="cv-pagination-left">
                             Tổng số: <strong th:text="${distributions.totalElements}">0</strong>
                         </div>
-                        <div class="misa-pagination-right">
-                            <div class="misa-page-size-wrapper">
+                        <div class="cv-pagination-right">
+                            <div class="cv-page-size-wrapper">
                                 <span>Số dòng/trang</span>
                                 <span class="fw-semibold text-dark" th:text="${distributions.size}">10</span>
                             </div>
-                            <div class="misa-page-range">
+                            <div class="cv-page-range">
                                 <span th:text="${(distributions.number * distributions.size) + 1}">1</span> -
                                 <span th:text="${(distributions.number + 1) * distributions.size > distributions.totalElements ? distributions.totalElements : (distributions.number + 1) * distributions.size}">10</span>
                             </div>
                             <div class="d-flex align-items-center gap-1" th:if="${distributions.totalPages > 1}">
                                 <a th:href="@{/payroll/owner-distributions(month=${selectedMonth}, year=${selectedYear}, status=${selectedStatus}, page=0)}"
-                                   class="misa-nav-btn" th:classappend="${distributions.first} ? 'disabled'" title="Trang đầu">
+                                   class="cv-nav-btn" th:classappend="${distributions.first} ? 'disabled'" title="Trang đầu">
                                     <i class="bi bi-chevron-bar-left"></i>
                                 </a>
                                 <a th:href="@{/payroll/owner-distributions(month=${selectedMonth}, year=${selectedYear}, status=${selectedStatus}, page=${distributions.number - 1})}"
-                                   class="misa-nav-btn" th:classappend="${distributions.first} ? 'disabled'" title="Trang trước">
+                                   class="cv-nav-btn" th:classappend="${distributions.first} ? 'disabled'" title="Trang trước">
                                     <i class="bi bi-chevron-left"></i>
                                 </a>
                                 <a th:href="@{/payroll/owner-distributions(month=${selectedMonth}, year=${selectedYear}, status=${selectedStatus}, page=${distributions.number + 1})}"
-                                   class="misa-nav-btn" th:classappend="${distributions.last} ? 'disabled'" title="Trang sau">
+                                   class="cv-nav-btn" th:classappend="${distributions.last} ? 'disabled'" title="Trang sau">
                                     <i class="bi bi-chevron-right"></i>
                                 </a>
                                 <a th:href="@{/payroll/owner-distributions(month=${selectedMonth}, year=${selectedYear}, status=${selectedStatus}, page=${distributions.totalPages - 1})}"
-                                   class="misa-nav-btn" th:classappend="${distributions.last} ? 'disabled'" title="Trang cuối">
+                                   class="cv-nav-btn" th:classappend="${distributions.last} ? 'disabled'" title="Trang cuối">
                                     <i class="bi bi-chevron-bar-right"></i>
                                 </a>
                             </div>

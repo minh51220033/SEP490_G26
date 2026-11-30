@@ -43,7 +43,7 @@ public class GeminiAiService {
                 modelName, apiKey);
 
         String systemPrompt = """
-                Bạn là chuyên gia cố vấn giải pháp phần mềm nha khoa chuẩn DentalSoft / Bộ Y Tế.
+                Bạn là chuyên gia cố vấn giải pháp phần mềm nha khoa chuẩn Bộ Y Tế.
                 Nhiệm vụ của bạn: Hãy phân tích văn bản kỹ thuật răng hàm mặt hoặc ảnh chụp trang sách/ghi chú lâm sàng sau đây và bóc tách thành Kế hoạch điều trị nhiều giai đoạn (Multi-stage Treatment Plan) chuẩn y khoa.
 
                 Yêu cầu cấu trúc JSON trả về:

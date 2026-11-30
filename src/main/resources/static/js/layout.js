@@ -698,7 +698,7 @@
     });
 
     /* =============================================================
-       11. GLOBAL INLINE BRANCH SWITCHER (CHUẨN DENTALSOFT)
+       11. GLOBAL INLINE BRANCH SWITCHER (CHUẨN CV-DCMS)
        ============================================================= */
     window.switchAppBranchContext = function (branchId) {
         var url = '/api/branches/switch-context?branchId=' + encodeURIComponent(branchId || '');

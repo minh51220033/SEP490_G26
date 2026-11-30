@@ -3,19 +3,19 @@
 
 
 /* ==========================================================================
-   DENTALSOFT PATIENT TABLE STYLES (MATCHING USER SCREENSHOT)
+   CV-DCMS PATIENT TABLE STYLES
    ========================================================================== */
-.dentalsoft-patient-toolbar {
+.cv-patient-toolbar {
     background: #ffffff;
     padding: 12px 18px;
     border-bottom: 1px solid #e2e8f0;
 }
-.dentalsoft-table {
+.cv-patient-table {
     border-collapse: separate;
     border-spacing: 0;
     width: 100%;
 }
-.dentalsoft-table th {
+.cv-patient-table th {
     background: #f1f5f9;
     color: #475569;
     font-size: 11.5px;
@@ -26,13 +26,13 @@
     border-bottom: 1px solid #cbd5e1;
     white-space: nowrap;
 }
-.dentalsoft-table td {
+.cv-patient-table td {
     padding: 12px 14px;
     vertical-align: middle;
     border-bottom: 1px solid #f1f5f9;
     font-size: 13.5px;
 }
-.dentalsoft-table tr:hover td {
+.cv-patient-table tr:hover td {
     background-color: #f8fafc;
 }
 .patient-code-badge {
@@ -117,7 +117,7 @@
 }
 
 /* ==========================================================================
-   DENTALSOFT DETAIL PAGE & ENHANCED TABS (R2)
+   CV-DCMS DETAIL PAGE & ENHANCED TABS (R2)
    ========================================================================== */
 .ds-header-card {
     background: #ffffff;
@@ -802,14 +802,14 @@
     overflow-x: auto;
 }
 
-.dv-amis-table {
+.dv-data-table {
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
     margin-bottom: 0;
 }
 
-.dv-amis-table thead th {
+.dv-data-table thead th {
     background: #f1f5f9 !important;
     color: #334155 !important;
     font-weight: 700 !important;
@@ -823,11 +823,11 @@
     vertical-align: middle;
 }
 
-.dv-amis-table thead th:last-child {
+.dv-data-table thead th:last-child {
     border-right: none;
 }
 
-.dv-amis-table tbody td {
+.dv-data-table tbody td {
     padding: 12px 14px !important;
     vertical-align: middle;
     border-bottom: 1px solid #e2e8f0;
@@ -837,15 +837,15 @@
     transition: background-color 0.12s ease;
 }
 
-.dv-amis-table tbody td:last-child {
+.dv-data-table tbody td:last-child {
     border-right: none;
 }
 
-.dv-amis-table tbody tr:nth-child(even) td {
+.dv-data-table tbody tr:nth-child(even) td {
     background-color: #fafbfc;
 }
 
-.dv-amis-table tbody tr:hover td {
+.dv-data-table tbody tr:hover td {
     background-color: #f0f9ff !important;
 }
 

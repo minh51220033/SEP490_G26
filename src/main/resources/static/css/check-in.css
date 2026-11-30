@@ -1,6 +1,6 @@
 /* ==========================================================================
    CV-DCMS FT07 Tiếp đón & Check-in Stylesheet
-   Đồng bộ 100% chuẩn DentalSoft Clinical & Enterprise Lịch Hẹn
+   Đồng bộ 100% chuẩn CV-DCMS Clinical & Enterprise Lịch Hẹn
    ========================================================================== */
 
 /* 1. KHUNG CHỨA TOÀN TRANG */
@@ -10,8 +10,8 @@
     gap: 1.25rem;
 }
 
-/* 2. DENTALSOFT CARD & ACCORDION SECTION */
-.dentalsoft-card, .checkin-collapsible-card {
+/* 2. CV-DCMS CARD & ACCORDION SECTION */
+.cv-apt-card, .checkin-collapsible-card {
     background: #ffffff !important;
     border: 1.5px solid #e2e8f0 !important;
     border-radius: 14px !important;
@@ -21,7 +21,7 @@
     transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
 }
 
-.dentalsoft-card:hover, .checkin-collapsible-card:hover {
+.cv-apt-card:hover, .checkin-collapsible-card:hover {
     border-color: #cbd5e1 !important;
 }
 
@@ -76,7 +76,7 @@
 }
 
 /* 3. TOOLBAR TỔNG THỂ & LIVE SEARCH CHUẨN LỊCH HẸN */
-.dentalsoft-apt-toolbar, .dv-toolbar-card {
+.cv-apt-toolbar, .dv-toolbar-card {
     background: #ffffff !important;
     border: 1.5px solid #e2e8f0 !important;
     border-radius: 12px !important;
@@ -118,8 +118,8 @@
     box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15) !important;
 }
 
-/* 4. CỤM ĐIỀU HƯỚNG NGÀY CHUẨN LỊCH HẸN (.dentalsoft-date-nav) */
-.dentalsoft-date-nav {
+/* 4. CỤM ĐIỀU HƯỚNG NGÀY CHUẨN LỊCH HẸN (.cv-apt-date-nav) */
+.cv-apt-date-nav {
     display: inline-flex;
     align-items: center;
     border: 1.5px solid #cbd5e1;
@@ -128,7 +128,7 @@
     overflow: hidden;
 }
 
-.dentalsoft-date-nav button, .checkin-date-nav-btn {
+.cv-apt-date-nav button, .checkin-date-nav-btn {
     background: #ffffff;
     border: none;
     padding: 7px 12px;
@@ -138,12 +138,12 @@
     cursor: pointer;
 }
 
-.dentalsoft-date-nav button:hover, .checkin-date-nav-btn:hover {
+.cv-apt-date-nav button:hover, .checkin-date-nav-btn:hover {
     background: #f1f5f9;
     color: #0f172a;
 }
 
-.dentalsoft-date-label {
+.cv-apt-date-label {
     padding: 7px 14px;
     font-size: 13px;
     font-weight: 700;
@@ -240,14 +240,14 @@
     margin-left: 6px !important;
 }
 
-/* 6. BẢNG DỮ LIỆU CHUẨN NHA KHOA (.dentalsoft-apt-table / .dv-amis-table) */
-.dentalsoft-apt-table, .dv-amis-table {
+/* 6. BẢNG DỮ LIỆU CHUẨN NHA KHOA (.cv-apt-table / .dv-data-table) */
+.cv-apt-table, .dv-data-table {
     width: 100% !important;
     min-width: 1180px !important;
     border-collapse: collapse !important;
 }
 
-.dentalsoft-apt-table th, .dv-amis-table thead th {
+.cv-apt-table th, .dv-data-table thead th {
     background: #f8fafc !important;
     color: #475569 !important;
     font-size: 12px !important;
@@ -261,7 +261,7 @@
     vertical-align: middle !important;
 }
 
-.dentalsoft-apt-table td, .dv-amis-table tbody td {
+.cv-apt-table td, .dv-data-table tbody td {
     padding: 12px 16px !important;
     vertical-align: middle !important;
     border-bottom: 1px solid #f1f5f9 !important;
@@ -271,12 +271,12 @@
     background: #ffffff !important;
 }
 
-.dentalsoft-apt-table tbody tr:hover td, .dv-amis-table tbody tr:hover td {
+.cv-apt-table tbody tr:hover td, .dv-data-table tbody tr:hover td {
     background-color: #f8fafc !important;
 }
 
-.dentalsoft-apt-table th:last-child, .dentalsoft-apt-table td:last-child,
-.dv-amis-table th:last-child, .dv-amis-table td:last-child {
+.cv-apt-table th:last-child, .cv-apt-table td:last-child,
+.dv-data-table th:last-child, .dv-data-table td:last-child {
     border-right: 0 !important;
 }
 

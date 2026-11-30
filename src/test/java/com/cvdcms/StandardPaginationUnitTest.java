@@ -42,7 +42,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-public class MisaAmisPaginationUnitTest {
+public class StandardPaginationUnitTest {
 
     @Mock
     private ClinicalWorkflowService workflowService;
@@ -75,7 +75,7 @@ public class MisaAmisPaginationUnitTest {
     // 1. ClinicalWorkflowController Pagination Test
     // -------------------------------------------------------------
     @Test
-    @DisplayName("Workflows: Size hợp lệ và phân trang chuẩn MISA AMIS")
+    @DisplayName("Workflows: Size hợp lệ và phân trang chuẩn CV-DCMS")
     void testWorkflowsPagination_Normal() {
         ClinicalWorkflowController controller = new ClinicalWorkflowController(workflowService,
                 performedServiceService);
@@ -144,7 +144,7 @@ public class MisaAmisPaginationUnitTest {
     // 2. LaboPageController Pagination Test
     // -------------------------------------------------------------
     @Test
-    @DisplayName("Labo: Size hợp lệ và phân trang chuẩn MISA AMIS")
+    @DisplayName("Labo: Size hợp lệ và phân trang chuẩn CV-DCMS")
     void testLaboPagination() {
         LaboPageController controller = new LaboPageController(laboOrderService, supplierRepository,
                 patientProfileRepository, branchRepository);
@@ -222,7 +222,7 @@ public class MisaAmisPaginationUnitTest {
     // 5. AdminPatientPageController Pagination Test
     // -------------------------------------------------------------
     @Test
-    @DisplayName("Admin Patient: Phân trang chuẩn MISA AMIS")
+    @DisplayName("Admin Patient: Phân trang chuẩn CV-DCMS")
     void testAdminPatientPageControllerPagination() {
         AdminPatientPageController controller = new AdminPatientPageController(patientOverviewService,
                 patientDocumentStorageService);
@@ -249,7 +249,7 @@ public class MisaAmisPaginationUnitTest {
     // 6. EmrPageController Pagination Test
     // -------------------------------------------------------------
     @Test
-    @DisplayName("EMR List: Phân trang chuẩn MISA AMIS")
+    @DisplayName("EMR List: Phân trang chuẩn CV-DCMS")
     void testEmrPageControllerPagination() {
         EmrPageController controller = new EmrPageController(emrModuleService);
 

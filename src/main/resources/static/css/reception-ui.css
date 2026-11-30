@@ -349,7 +349,7 @@
     margin: 0;
 }
 
-/* Bảng gọn có kẻ ô chuẩn MISA AMIS Enterprise */
+/* Bảng gọn có kẻ ô chuẩn CV-DCMS Enterprise */
 .rc-table-wrap {
     width: 100%;
     overflow-x: auto;
@@ -451,7 +451,7 @@
 }
 
 /* =========================================================================
-   COLUMN CUSTOMIZER POPOVER & PINNING UI (Chuẩn MISA AMIS & HubSpot)
+   COLUMN CUSTOMIZER POPOVER & PINNING UI (Chuẩn giao diện CV-DCMS)
    ========================================================================= */
 .dv-col-customizer-wrapper {
     position: relative;
@@ -1083,7 +1083,7 @@
     aside, .app-sidebar, .app-topbar, header.app-topbar,
     [data-reception-stepper], .dv-toolbar-card,
     .rc-row-actions, .dv-floating-actions-track,
-    .misa-pagination-container, .misa-pagination-footer,
+    .cv-pagination-container, .cv-pagination-footer,
     #walkInIntakePanel, .btn, .toast-container, .modal {
         display: none !important;
     }

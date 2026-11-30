@@ -15,7 +15,7 @@
 <!-- CSS riêng của trang kho -->
 <th:block th:replace="~{fragments/table_style :: tableStyle}"></th:block>
 <link rel="stylesheet" th:href="@{/css/staff.css}">
-<link rel="stylesheet" th:href="@{/css/misa-pagination.css}">
+<link rel="stylesheet" th:href="@{/css/cv-pagination.css}">
 <link rel="stylesheet" th:href="@{/css/inventory.css(v='20261106-ui')}">
 
 <div class="app-shell">
@@ -206,19 +206,19 @@
                         </tbody>
                     </table>
                 </div>
-                <!-- FOOTER PHÂN TRANG CHUẨN MISA AMIS -->
-                <div class="misa-pagination-footer" id="inventoryPaginationFooter">
+                <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+                <div class="cv-pagination-footer" id="inventoryPaginationFooter">
                     <!-- Bên trái: Tổng số -->
-                    <div class="misa-pagination-left">
+                    <div class="cv-pagination-left">
                         Tổng số: <strong id="lblInventoryTotal">0</strong>
                     </div>
 
                     <!-- Bên phải: Số dòng/trang + Range + 4 Nút điều hướng -->
-                    <div class="misa-pagination-right">
+                    <div class="cv-pagination-right">
                         <!-- Dropdown chọn số dòng/trang -->
-                        <div class="misa-page-size-wrapper">
+                        <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
-                            <select id="inventoryPageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="onInvPageSizeChange(this.value)">
+                            <select id="inventoryPageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="onInvPageSizeChange(this.value)">
                                 <option value="10" selected>10</option>
                                 <option value="25">25</option>
                                 <option value="50">50</option>
@@ -227,22 +227,22 @@
                         </div>
 
                         <!-- Khoảng hiển thị bản ghi -->
-                        <div class="misa-page-range">
+                        <div class="cv-page-range">
                             <span id="lblInventoryRange">0 - 0</span>
                         </div>
 
                         <!-- Cụm 4 nút điều hướng (|< < > >|) -->
                         <div class="d-flex align-items-center gap-1">
-                            <button type="button" class="misa-nav-btn disabled" id="inventoryFirst" title="Trang đầu" disabled>
+                            <button type="button" class="cv-nav-btn disabled" id="inventoryFirst" title="Trang đầu" disabled>
                                 <i class="bi bi-chevron-bar-left"></i>
                             </button>
-                            <button type="button" class="misa-nav-btn disabled" id="inventoryPrev" title="Trang trước" disabled>
+                            <button type="button" class="cv-nav-btn disabled" id="inventoryPrev" title="Trang trước" disabled>
                                 <i class="bi bi-chevron-left"></i>
                             </button>
-                            <button type="button" class="misa-nav-btn disabled" id="inventoryNext" title="Trang sau" disabled>
+                            <button type="button" class="cv-nav-btn disabled" id="inventoryNext" title="Trang sau" disabled>
                                 <i class="bi bi-chevron-right"></i>
                             </button>
-                            <button type="button" class="misa-nav-btn disabled" id="inventoryLast" title="Trang cuối" disabled>
+                            <button type="button" class="cv-nav-btn disabled" id="inventoryLast" title="Trang cuối" disabled>
                                 <i class="bi bi-chevron-bar-right"></i>
                             </button>
                         </div>
@@ -292,35 +292,35 @@
                         </tbody>
                     </table>
                 </div>
-                <!-- FOOTER PHÂN TRANG CHUẨN MISA AMIS -->
-                <div class="misa-pagination-footer" id="batchesPaginationFooter">
-                    <div class="misa-pagination-left">
+                <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+                <div class="cv-pagination-footer" id="batchesPaginationFooter">
+                    <div class="cv-pagination-left">
                         Tổng số: <strong id="lblBatchesTotal">0</strong>
                     </div>
-                    <div class="misa-pagination-right">
-                        <div class="misa-page-size-wrapper">
+                    <div class="cv-pagination-right">
+                        <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
-                            <select id="batchesPageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="onBatchesPageSizeChange(this.value)">
+                            <select id="batchesPageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="onBatchesPageSizeChange(this.value)">
                                 <option value="10" selected>10</option>
                                 <option value="25">25</option>
                                 <option value="50">50</option>
                                 <option value="100">100</option>
                             </select>
                         </div>
-                        <div class="misa-page-range">
+                        <div class="cv-page-range">
                             <span id="lblBatchesRange">0 - 0</span>
                         </div>
                         <div class="d-flex align-items-center gap-1">
-                            <button type="button" class="misa-nav-btn disabled" id="batchesFirst" title="Trang đầu" disabled>
+                            <button type="button" class="cv-nav-btn disabled" id="batchesFirst" title="Trang đầu" disabled>
                                 <i class="bi bi-chevron-bar-left"></i>
                             </button>
-                            <button type="button" class="misa-nav-btn disabled" id="batchesPrev" title="Trang trước" disabled>
+                            <button type="button" class="cv-nav-btn disabled" id="batchesPrev" title="Trang trước" disabled>
                                 <i class="bi bi-chevron-left"></i>
                             </button>
-                            <button type="button" class="misa-nav-btn disabled" id="batchesNext" title="Trang sau" disabled>
+                            <button type="button" class="cv-nav-btn disabled" id="batchesNext" title="Trang sau" disabled>
                                 <i class="bi bi-chevron-right"></i>
                             </button>
-                            <button type="button" class="misa-nav-btn disabled" id="batchesLast" title="Trang cuối" disabled>
+                            <button type="button" class="cv-nav-btn disabled" id="batchesLast" title="Trang cuối" disabled>
                                 <i class="bi bi-chevron-bar-right"></i>
                             </button>
                         </div>
@@ -504,35 +504,35 @@
                                 </tbody>
                             </table>
                         </div>
-                        <!-- FOOTER PHÂN TRANG CHUẨN MISA AMIS -->
-                        <div class="misa-pagination-footer" id="receiptHistoryPaginationFooter">
-                            <div class="misa-pagination-left">
+                        <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+                        <div class="cv-pagination-footer" id="receiptHistoryPaginationFooter">
+                            <div class="cv-pagination-left">
                                 Tổng số: <strong id="lblReceiptsTotal">0</strong>
                             </div>
-                            <div class="misa-pagination-right">
-                                <div class="misa-page-size-wrapper">
+                            <div class="cv-pagination-right">
+                                <div class="cv-page-size-wrapper">
                                     <span>Số dòng/trang</span>
-                                    <select id="receiptHistoryPageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="onReceiptsPageSizeChange(this.value)">
+                                    <select id="receiptHistoryPageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="onReceiptsPageSizeChange(this.value)">
                                         <option value="10" selected>10</option>
                                         <option value="25">25</option>
                                         <option value="50">50</option>
                                         <option value="100">100</option>
                                     </select>
                                 </div>
-                                <div class="misa-page-range">
+                                <div class="cv-page-range">
                                     <span id="lblReceiptsRange">0 - 0</span>
                                 </div>
                                 <div class="d-flex align-items-center gap-1">
-                                    <button type="button" class="misa-nav-btn disabled" id="receiptHistoryFirst" title="Trang đầu" disabled>
+                                    <button type="button" class="cv-nav-btn disabled" id="receiptHistoryFirst" title="Trang đầu" disabled>
                                         <i class="bi bi-chevron-bar-left"></i>
                                     </button>
-                                    <button type="button" class="misa-nav-btn disabled" id="receiptHistoryPrev" title="Trang trước" disabled>
+                                    <button type="button" class="cv-nav-btn disabled" id="receiptHistoryPrev" title="Trang trước" disabled>
                                         <i class="bi bi-chevron-left"></i>
                                     </button>
-                                    <button type="button" class="misa-nav-btn disabled" id="receiptHistoryNext" title="Trang sau" disabled>
+                                    <button type="button" class="cv-nav-btn disabled" id="receiptHistoryNext" title="Trang sau" disabled>
                                         <i class="bi bi-chevron-right"></i>
                                     </button>
-                                    <button type="button" class="misa-nav-btn disabled" id="receiptHistoryLast" title="Trang cuối" disabled>
+                                    <button type="button" class="cv-nav-btn disabled" id="receiptHistoryLast" title="Trang cuối" disabled>
                                         <i class="bi bi-chevron-bar-right"></i>
                                     </button>
                                 </div>
@@ -683,35 +683,35 @@
                                 </tbody>
                             </table>
                         </div>
-                        <!-- FOOTER PHÂN TRANG CHUẨN MISA AMIS -->
-                        <div class="misa-pagination-footer" id="issueHistoryPaginationFooter">
-                            <div class="misa-pagination-left">
+                        <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+                        <div class="cv-pagination-footer" id="issueHistoryPaginationFooter">
+                            <div class="cv-pagination-left">
                                 Tổng số: <strong id="lblIssuesTotal">0</strong>
                             </div>
-                            <div class="misa-pagination-right">
-                                <div class="misa-page-size-wrapper">
+                            <div class="cv-pagination-right">
+                                <div class="cv-page-size-wrapper">
                                     <span>Số dòng/trang</span>
-                                    <select id="issueHistoryPageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="onIssuesPageSizeChange(this.value)">
+                                    <select id="issueHistoryPageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="onIssuesPageSizeChange(this.value)">
                                         <option value="10" selected>10</option>
                                         <option value="25">25</option>
                                         <option value="50">50</option>
                                         <option value="100">100</option>
                                     </select>
                                 </div>
-                                <div class="misa-page-range">
+                                <div class="cv-page-range">
                                     <span id="lblIssuesRange">0 - 0</span>
                                 </div>
                                 <div class="d-flex align-items-center gap-1">
-                                    <button type="button" class="misa-nav-btn disabled" id="issueHistoryFirst" title="Trang đầu" disabled>
+                                    <button type="button" class="cv-nav-btn disabled" id="issueHistoryFirst" title="Trang đầu" disabled>
                                         <i class="bi bi-chevron-bar-left"></i>
                                     </button>
-                                    <button type="button" class="misa-nav-btn disabled" id="issueHistoryPrev" title="Trang trước" disabled>
+                                    <button type="button" class="cv-nav-btn disabled" id="issueHistoryPrev" title="Trang trước" disabled>
                                         <i class="bi bi-chevron-left"></i>
                                     </button>
-                                    <button type="button" class="misa-nav-btn disabled" id="issueHistoryNext" title="Trang sau" disabled>
+                                    <button type="button" class="cv-nav-btn disabled" id="issueHistoryNext" title="Trang sau" disabled>
                                         <i class="bi bi-chevron-right"></i>
                                     </button>
-                                    <button type="button" class="misa-nav-btn disabled" id="issueHistoryLast" title="Trang cuối" disabled>
+                                    <button type="button" class="cv-nav-btn disabled" id="issueHistoryLast" title="Trang cuối" disabled>
                                         <i class="bi bi-chevron-bar-right"></i>
                                     </button>
                                 </div>
@@ -846,35 +846,35 @@
                                 </tbody>
                             </table>
                         </div>
-                        <!-- FOOTER PHÂN TRANG CHUẨN MISA AMIS -->
-                        <div class="misa-pagination-footer" id="transferHistoryPaginationFooter">
-                            <div class="misa-pagination-left">
+                        <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+                        <div class="cv-pagination-footer" id="transferHistoryPaginationFooter">
+                            <div class="cv-pagination-left">
                                 Tổng số: <strong id="lblTransfersTotal">0</strong>
                             </div>
-                            <div class="misa-pagination-right">
-                                <div class="misa-page-size-wrapper">
+                            <div class="cv-pagination-right">
+                                <div class="cv-page-size-wrapper">
                                     <span>Số dòng/trang</span>
-                                    <select id="transferHistoryPageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="onTransfersPageSizeChange(this.value)">
+                                    <select id="transferHistoryPageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="onTransfersPageSizeChange(this.value)">
                                         <option value="10" selected>10</option>
                                         <option value="25">25</option>
                                         <option value="50">50</option>
                                         <option value="100">100</option>
                                     </select>
                                 </div>
-                                <div class="misa-page-range">
+                                <div class="cv-page-range">
                                     <span id="lblTransfersRange">0 - 0</span>
                                 </div>
                                 <div class="d-flex align-items-center gap-1">
-                                    <button type="button" class="misa-nav-btn disabled" id="transferHistoryFirst" title="Trang đầu" disabled>
+                                    <button type="button" class="cv-nav-btn disabled" id="transferHistoryFirst" title="Trang đầu" disabled>
                                         <i class="bi bi-chevron-bar-left"></i>
                                     </button>
-                                    <button type="button" class="misa-nav-btn disabled" id="transferHistoryPrev" title="Trang trước" disabled>
+                                    <button type="button" class="cv-nav-btn disabled" id="transferHistoryPrev" title="Trang trước" disabled>
                                         <i class="bi bi-chevron-left"></i>
                                     </button>
-                                    <button type="button" class="misa-nav-btn disabled" id="transferHistoryNext" title="Trang sau" disabled>
+                                    <button type="button" class="cv-nav-btn disabled" id="transferHistoryNext" title="Trang sau" disabled>
                                         <i class="bi bi-chevron-right"></i>
                                     </button>
-                                    <button type="button" class="misa-nav-btn disabled" id="transferHistoryLast" title="Trang cuối" disabled>
+                                    <button type="button" class="cv-nav-btn disabled" id="transferHistoryLast" title="Trang cuối" disabled>
                                         <i class="bi bi-chevron-bar-right"></i>
                                     </button>
                                 </div>
@@ -931,35 +931,35 @@
                         </tbody>
                     </table>
                 </div>
-                <!-- FOOTER PHÂN TRANG CHUẨN MISA AMIS -->
-                <div class="misa-pagination-footer" id="materialsPaginationFooter">
-                    <div class="misa-pagination-left">
+                <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+                <div class="cv-pagination-footer" id="materialsPaginationFooter">
+                    <div class="cv-pagination-left">
                         Tổng số: <strong id="lblMaterialsTotal">0</strong>
                     </div>
-                    <div class="misa-pagination-right">
-                        <div class="misa-page-size-wrapper">
+                    <div class="cv-pagination-right">
+                        <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
-                            <select id="materialsPageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="onMaterialsPageSizeChange(this.value)">
+                            <select id="materialsPageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="onMaterialsPageSizeChange(this.value)">
                                 <option value="10" selected>10</option>
                                 <option value="25">25</option>
                                 <option value="50">50</option>
                                 <option value="100">100</option>
                             </select>
                         </div>
-                        <div class="misa-page-range">
+                        <div class="cv-page-range">
                             <span id="lblMaterialsRange">0 - 0</span>
                         </div>
                         <div class="d-flex align-items-center gap-1">
-                            <button type="button" class="misa-nav-btn disabled" id="materialsFirst" title="Trang đầu" disabled>
+                            <button type="button" class="cv-nav-btn disabled" id="materialsFirst" title="Trang đầu" disabled>
                                 <i class="bi bi-chevron-bar-left"></i>
                             </button>
-                            <button type="button" class="misa-nav-btn disabled" id="materialsPrev" title="Trang trước" disabled>
+                            <button type="button" class="cv-nav-btn disabled" id="materialsPrev" title="Trang trước" disabled>
                                 <i class="bi bi-chevron-left"></i>
                             </button>
-                            <button type="button" class="misa-nav-btn disabled" id="materialsNext" title="Trang sau" disabled>
+                            <button type="button" class="cv-nav-btn disabled" id="materialsNext" title="Trang sau" disabled>
                                 <i class="bi bi-chevron-right"></i>
                             </button>
-                            <button type="button" class="misa-nav-btn disabled" id="materialsLast" title="Trang cuối" disabled>
+                            <button type="button" class="cv-nav-btn disabled" id="materialsLast" title="Trang cuối" disabled>
                                 <i class="bi bi-chevron-bar-right"></i>
                             </button>
                         </div>
@@ -1092,35 +1092,35 @@
                                 </tbody>
                             </table>
                         </div>
-                        <!-- FOOTER PHÂN TRANG CHUẨN MISA AMIS -->
-                        <div class="misa-pagination-footer" id="paymentHistoryPaginationFooter">
-                            <div class="misa-pagination-left">
+                        <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+                        <div class="cv-pagination-footer" id="paymentHistoryPaginationFooter">
+                            <div class="cv-pagination-left">
                                 Tổng số: <strong id="lblPaymentsTotal">0</strong>
                             </div>
-                            <div class="misa-pagination-right">
-                                <div class="misa-page-size-wrapper">
+                            <div class="cv-pagination-right">
+                                <div class="cv-page-size-wrapper">
                                     <span>Số dòng/trang</span>
-                                    <select id="paymentHistoryPageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="onPaymentsPageSizeChange(this.value)">
+                                    <select id="paymentHistoryPageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="onPaymentsPageSizeChange(this.value)">
                                         <option value="10" selected>10</option>
                                         <option value="25">25</option>
                                         <option value="50">50</option>
                                         <option value="100">100</option>
                                     </select>
                                 </div>
-                                <div class="misa-page-range">
+                                <div class="cv-page-range">
                                     <span id="lblPaymentsRange">0 - 0</span>
                                 </div>
                                 <div class="d-flex align-items-center gap-1">
-                                    <button type="button" class="misa-nav-btn disabled" id="paymentHistoryFirst" title="Trang đầu" disabled>
+                                    <button type="button" class="cv-nav-btn disabled" id="paymentHistoryFirst" title="Trang đầu" disabled>
                                         <i class="bi bi-chevron-bar-left"></i>
                                     </button>
-                                    <button type="button" class="misa-nav-btn disabled" id="paymentHistoryPrev" title="Trang trước" disabled>
+                                    <button type="button" class="cv-nav-btn disabled" id="paymentHistoryPrev" title="Trang trước" disabled>
                                         <i class="bi bi-chevron-left"></i>
                                     </button>
-                                    <button type="button" class="misa-nav-btn disabled" id="paymentHistoryNext" title="Trang sau" disabled>
+                                    <button type="button" class="cv-nav-btn disabled" id="paymentHistoryNext" title="Trang sau" disabled>
                                         <i class="bi bi-chevron-right"></i>
                                     </button>
-                                    <button type="button" class="misa-nav-btn disabled" id="paymentHistoryLast" title="Trang cuối" disabled>
+                                    <button type="button" class="cv-nav-btn disabled" id="paymentHistoryLast" title="Trang cuối" disabled>
                                         <i class="bi bi-chevron-bar-right"></i>
                                     </button>
                                 </div>

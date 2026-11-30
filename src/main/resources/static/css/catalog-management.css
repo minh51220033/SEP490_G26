@@ -293,10 +293,10 @@ section.panel.catalog-filter-panel {
     padding: 6px 12px !important;
 }
 
-.service-catalog-page .dv-amis-table thead th,
-.service-category-page .dv-amis-table thead th,
-.medication-catalog-page .dv-amis-table thead th,
-.icd10-catalog-page .dv-amis-table thead th {
+.service-catalog-page .dv-data-table thead th,
+.service-category-page .dv-data-table thead th,
+.medication-catalog-page .dv-data-table thead th,
+.icd10-catalog-page .dv-data-table thead th {
     background: #f8fafc !important;
     color: #475569 !important;
     font-size: 12px !important;

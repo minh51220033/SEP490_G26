@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 
-<head th:replace="~{fragments/head :: head('Chi tiết bệnh án MS: BA-18 - DentalFlow')}"></head>
+<head th:replace="~{fragments/head :: head('Chi tiết bệnh án MS: BA-18')}"></head>
 
 <body class="app-body">
     <div class="app-shell">
@@ -19,7 +19,7 @@
 
                 <div class="emr-detail-container py-3">
 
-                    <!-- BREADCRUMB CHUẨN DENTALSOFT (Item 8) -->
+                    <!-- BREADCRUMB CHUẨN CV-DCMS (Item 8) -->
                     <nav aria-label="breadcrumb" class="mb-2.5">
                         <ol class="breadcrumb emr-breadcrumb mb-0 align-items-center" style="font-size: 13px;">
                             <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-muted"><i
@@ -36,7 +36,7 @@
                         </ol>
                     </nav>
 
-                    <!-- 1. THANH SUB-HEADER TÁC VỤ NHANH CHUẨN DENTALSOFT (Item 8) -->
+                    <!-- 1. THANH SUB-HEADER TÁC VỤ NHANH CHUẨN CV-DCMS (Item 8) -->
                     <section class="emr-sub-header">
                         <div class="emr-sub-header__left">
                             <a class="btn btn-sm btn-outline-secondary rounded-circle p-2 d-inline-flex align-items-center justify-content-center"
@@ -154,7 +154,7 @@
                         <!-- CỘT TRÁI: SIDEBAR CỐ ĐỊNH 280PX (Item 8) -->
                         <aside class="emr-sidebar-left">
 
-                            <!-- Thẻ thông tin bệnh nhân màu xanh Mint chuẩn DentalSoft (Item 8) -->
+                            <!-- Thẻ thông tin bệnh nhân màu xanh Mint chuẩn CV-DCMS (Item 8) -->
                             <div class="emr-patient-summary-card is-green">
                                 <button type="button" class="emr-btn-quick-edit" data-bs-toggle="modal"
                                     data-bs-target="#modalEditPatient" title="Cập nhật thông tin bệnh nhân">
@@ -333,7 +333,7 @@
                                 </div>
                             </div>
 
-                            <!-- TỜ 1: BÌA HỒ SƠ BỆNH ÁN (COVER) CHUẨN DENTALSOFT (Item 9) -->
+                            <!-- TỜ 1: BÌA HỒ SƠ BỆNH ÁN (COVER) CHUẨN CV-DCMS (Item 9) -->
                             <article class="emr-paper is-active" data-emr-document="COVER">
                                 <form method="post"
                                     th:action="@{/emr/records/{id}/documents/COVER(id=${detail.record.id})}"
@@ -1600,7 +1600,7 @@
                  CÁC MODAL CHỈNH SỬA ĐỘC LẬP (THAY THẾ FORM XANH ĐÁY TỜ A4)
                  ========================================================================= -->
 
-                <!-- 1. Modal Cập nhật thông tin bệnh nhân chuẩn DentalSoft (Item 8 - Screenshot 6) -->
+                <!-- 1. Modal Cập nhật thông tin bệnh nhân chuẩn CV-DCMS (Item 8 - Screenshot 6) -->
                 <div class="modal fade emr-modal" id="modalEditPatient" tabindex="-1"
                     aria-labelledby="modalEditPatientLabel" aria-hidden="true">
                     <div class="modal-dialog modal-lg modal-dialog-centered">

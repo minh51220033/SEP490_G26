@@ -9,7 +9,7 @@
         <div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
         <div class="app-main">
             <header th:replace="~{fragments/header :: appTopbar('Quản lý lịch hẹn')}"></header>
-            <main id="reception-content-area" class="app-content dentalsoft-appointment-page p-3">
+            <main id="reception-content-area" class="app-content cv-appointment-page p-3">
                 <th:block th:replace="~{fragments/table_style :: tableStyle}"></th:block>
                 <link rel="stylesheet" th:href="@{/css/patients.css}">
                 <link rel="stylesheet" th:href="@{/css/reception-appointments.css}">
@@ -90,14 +90,14 @@
                     </div>
                 </div>
 
-                <!-- KHỐI BỘ LỌC VÀ NỘI DUNG LIỀN MẠCH THỐNG NHẤT (CHUẨN DENTALSOFT) -->
+                <!-- KHỐI BỘ LỌC VÀ NỘI DUNG LIỀN MẠCH THỐNG NHẤT (CHUẨN CV-DCMS) -->
                 <div class="apt-unified-container mb-4">
                     <!-- THANH ĐIỀU KHIỂN & BỘ LỌC CHUẨN ENTERPRISE (GIỐNG DANH SÁCH KHÁM THEO NGÀY) -->
                     <div class="dv-toolbar-card">
                     <!-- HÀNG 1: TÌM KIẾM NHANH (TRÁI) & ĐIỀU HƯỚNG MỐC THỜI GIAN (PHẢI) -->
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 mb-3 border-bottom"
                         style="border-color: #f1f5f9 !important;">
-                        <!-- Live Search Box ProTable -->
+                        <!-- Live Search Box -->
                         <div class="dv-search-box">
                             <i class="bi bi-search search-lead-icon"></i>
                             <input id="appointmentSearch" type="search"
@@ -119,7 +119,7 @@
                                         title="Bấm để chọn ngày cụ thể">
                                         Chủ nhật 08/11/2026
                                     </span>
-                                    <input type="date" id="filterDate" class="dentalsoft-hidden-date"
+                                    <input type="date" id="filterDate" class="cv-hidden-date"
                                         style="position: absolute; opacity: 0; left: 0; top: 0; width: 100%; height: 100%; cursor: pointer;">
                                 </div>
                                 <button type="button" class="dv-seg-btn px-2" id="nextDateBtn" title="Tiến lên">
@@ -322,7 +322,7 @@
                                 <span><i class="bi bi-sun text-primary me-1"></i><span id="legendAfternoon">Ca Chiều: 13:30–17:30</span></span>
                                 <span><i class="bi bi-moon-stars text-secondary me-1"></i><span id="legendEvening">Ca Tối: 17:30–20:30</span></span>
                             </div>
-                            <!-- Nút Tùy biến cột & Ghim cột chuẩn MISA AMIS -->
+                            <!-- Nút Tùy biến cột & Ghim cột chuẩn CV-DCMS -->
                             <div th:replace="~{fragments/reception-ui :: columnCustomizer('apptColCustomizerWrapper', 'btnApptColCustomizer', 'apptColPopover', 'apptPinnedBadge', 'apptColList')}"></div>
                         </div>
                     </div>
@@ -349,22 +349,22 @@
                             </tbody>
                         </table>
                     </div>
-                    <!-- Footer phân trang chuẩn MISA AMIS -->
-                    <div id="aptPaginationBar" class="misa-pagination-footer" style="display: none;">
-                        <div class="misa-pagination-left">
+                    <!-- Footer phân trang chuẩn CV-DCMS -->
+                    <div id="aptPaginationBar" class="cv-pagination-footer" style="display: none;">
+                        <div class="cv-pagination-left">
                             Tổng số: <strong id="aptTotalCountText">0</strong> lịch hẹn
                         </div>
-                        <div class="misa-pagination-right">
-                            <div class="misa-page-size-wrapper">
+                        <div class="cv-pagination-right">
+                            <div class="cv-page-size-wrapper">
                                 <span>Số dòng/trang</span>
-                                <select id="aptPageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang">
+                                <select id="aptPageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang">
                                     <option value="10" selected>10</option>
                                     <option value="25">25</option>
                                     <option value="50">50</option>
                                     <option value="100">100</option>
                                 </select>
                             </div>
-                            <div class="misa-page-range">
+                            <div class="cv-page-range">
                                 <span id="aptPageRangeFrom">0</span> - <span id="aptPageRangeTo">0</span>
                             </div>
                             <div id="aptPaginationNav" class="d-flex align-items-center gap-1"></div>

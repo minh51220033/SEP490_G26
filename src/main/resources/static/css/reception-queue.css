@@ -1,6 +1,6 @@
 /* ==========================================================================
    CV-DCMS FT09 Hàng chờ gọi số khám Stylesheet
-   Đồng bộ 100% chuẩn DentalSoft Clinical & Enterprise Lịch Hẹn
+   Đồng bộ 100% chuẩn CV-DCMS Clinical & Enterprise Lịch Hẹn
    ========================================================================== */
 
 .queue-page {
@@ -17,8 +17,8 @@
     display: none !important;
 }
 
-/* 1. DENTALSOFT CARD & TOOLBAR */
-.dentalsoft-card, .queue-section {
+/* 1. CV-DCMS CARD & TOOLBAR */
+.cv-apt-card, .queue-section {
     background: #ffffff !important;
     border: 1.5px solid #e2e8f0 !important;
     border-radius: 14px !important;
@@ -27,7 +27,7 @@
     margin-bottom: 0 !important;
 }
 
-.dentalsoft-apt-toolbar, .queue-toolbar {
+.cv-apt-toolbar, .queue-toolbar {
     background: #ffffff !important;
     border: 1.5px solid #e2e8f0 !important;
     border-radius: 12px !important;
@@ -101,14 +101,14 @@
     font-size: 1.15rem;
 }
 
-/* 3. BẢNG DỮ LIỆU HÀNG CHỜ GỌI SỐ (.dv-amis-table / .queue-table) */
-.dv-amis-table, .queue-table {
+/* 3. BẢNG DỮ LIỆU HÀNG CHỜ GỌI SỐ (.dv-data-table / .queue-table) */
+.dv-data-table, .queue-table {
     width: 100% !important;
     min-width: 1100px !important;
     border-collapse: collapse !important;
 }
 
-.dv-amis-table thead th, .queue-table thead th {
+.dv-data-table thead th, .queue-table thead th {
     background: #f8fafc !important;
     color: #475569 !important;
     font-size: 12px !important;
@@ -122,7 +122,7 @@
     vertical-align: middle !important;
 }
 
-.dv-amis-table tbody td, .queue-table tbody td {
+.dv-data-table tbody td, .queue-table tbody td {
     padding: 12px 16px !important;
     vertical-align: middle !important;
     border-bottom: 1px solid #f1f5f9 !important;
@@ -132,11 +132,11 @@
     background: #ffffff !important;
 }
 
-.dv-amis-table tbody tr:hover td, .queue-table tbody tr:hover td {
+.dv-data-table tbody tr:hover td, .queue-table tbody tr:hover td {
     background-color: #f8fafc !important;
 }
 
-.dv-amis-table th:last-child, .dv-amis-table td:last-child,
+.dv-data-table th:last-child, .dv-data-table td:last-child,
 .queue-table th:last-child, .queue-table td:last-child {
     border-right: 0 !important;
 }

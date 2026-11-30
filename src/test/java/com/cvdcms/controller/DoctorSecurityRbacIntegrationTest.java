@@ -100,7 +100,7 @@ public class DoctorSecurityRbacIntegrationTest {
         branch = branchRepository.findAll().stream().findFirst().orElseGet(() -> {
             Branch b = new Branch();
             b.setBranchCode("CN-RBAC-01");
-            b.setBranchName("Nha Khoa SmileCare Cáº§u Giáº¥y");
+            b.setBranchName("Nha Khoa Cường Việt Cáº§u Giáº¥y");
             b.setAddress("45 XuÃ¢n Thá»§y, Cáº§u Giáº¥y, HÃ  Ná»™i");
             b.setPhone("02437776666");
             b.setOpeningTime(LocalTime.of(8, 0));
@@ -193,7 +193,7 @@ public class DoctorSecurityRbacIntegrationTest {
         doctorUser = new User();
         doctorUser.setUsername(docUsername);
         doctorUser.setPassword("$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5m2k7m2oYIev1q2Zk7xN5wQ1hJ7uS");
-        doctorUser.setEmail(docUsername + "@smilecare.vn");
+        doctorUser.setEmail(docUsername + "@cuongvietdental.vn");
         doctorUser.setPhoneNumber("0977" + (System.currentTimeMillis() % 1000000));
         doctorUser.setStatus("ACTIVE");
         doctorUser.setIsActive(true);
@@ -224,7 +224,7 @@ public class DoctorSecurityRbacIntegrationTest {
         receptionistUser = new User();
         receptionistUser.setUsername(recUsername);
         receptionistUser.setPassword("$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5m2k7m2oYIev1q2Zk7xN5wQ1hJ7uS");
-        receptionistUser.setEmail(recUsername + "@smilecare.vn");
+        receptionistUser.setEmail(recUsername + "@cuongvietdental.vn");
         receptionistUser.setPhoneNumber("0966" + (System.currentTimeMillis() % 1000000));
         receptionistUser.setStatus("ACTIVE");
         receptionistUser.setIsActive(true);
