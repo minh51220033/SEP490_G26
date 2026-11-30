@@ -54,11 +54,7 @@ public class DoctorParaclinicalRestController {
             @RequestParam(value = "labPartnerName", required = false) String labPartnerName,
             jakarta.servlet.http.HttpSession session
     ) {
-        if (activeVisitId != null) {
-            doctorVisitAccess.requireActiveClinicalExam(session, activeVisitId);
-        } else {
-            doctorVisitAccess.requireParaclinicalItem(session, orderItemId);
-        }
+        doctorVisitAccess.requireParaclinicalUploadTarget(session, orderItemId, activeVisitId);
         try {
             if (file == null || file.isEmpty()) {
                 return ResponseEntity.badRequest().body(Map.of("message", "Vui lòng chọn file ảnh hoặc PDF kết quả cần tải lên."));
@@ -110,11 +106,7 @@ public class DoctorParaclinicalRestController {
             @RequestParam(value = "file", required = false) org.springframework.web.multipart.MultipartFile file,
             jakarta.servlet.http.HttpSession session
     ) {
-        if (activeVisitId != null) {
-            doctorVisitAccess.requireActiveClinicalExam(session, activeVisitId);
-        } else {
-            doctorVisitAccess.requireParaclinicalItem(session, orderItemId);
-        }
+        doctorVisitAccess.requireParaclinicalUploadTarget(session, orderItemId, activeVisitId);
         try {
             String fileUrl = null;
             String fileName = null;

@@ -107,11 +107,14 @@ public class ClinicalWorkflowController {
      */
     @GetMapping("/create")
     public String createWorkflowPage(jakarta.servlet.http.HttpSession session, Model model) {
+        if (!resolveCanManageTemplates(session)) {
+            return "redirect:/doctor/workflows";
+        }
         model.addAttribute("isEditMode", false);
         model.addAttribute("workflow", null);
         model.addAttribute("activeServices", performedServiceService.getAllActiveServices());
         model.addAttribute("frameCustomFields", workflowService.getAllFrameCustomFields());
-        model.addAttribute("canManageWorkflowTemplates", resolveCanManageTemplates(session));
+        model.addAttribute("canManageWorkflowTemplates", true);
         model.addAttribute("activeMenu", "workflows");
         return "doctor/workflow-form";
     }
@@ -125,6 +128,9 @@ public class ClinicalWorkflowController {
             @PathVariable("id") Long id,
             jakarta.servlet.http.HttpSession session,
             Model model) {
+        if (!resolveCanManageTemplates(session)) {
+            return "redirect:/doctor/workflows";
+        }
         WorkflowTemplateResponseDTO workflow;
         try {
             workflow = workflowService.getTemplateById(id);
@@ -139,7 +145,7 @@ public class ClinicalWorkflowController {
         model.addAttribute("workflow", workflow);
         model.addAttribute("activeServices", performedServiceService.getAllActiveServices());
         model.addAttribute("frameCustomFields", workflowService.getAllFrameCustomFields());
-        model.addAttribute("canManageWorkflowTemplates", resolveCanManageTemplates(session));
+        model.addAttribute("canManageWorkflowTemplates", true);
         model.addAttribute("activeMenu", "workflows");
         return "doctor/workflow-form";
     }

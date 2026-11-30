@@ -210,11 +210,11 @@
                 </div>
 
                 <div class="d-flex align-items-center gap-2">
-                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3 py-1.5 fw-bold d-flex align-items-center gap-1.5 shadow-xs" onclick="loadRecalls()">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3 py-1 fw-bold d-flex align-items-center gap-2 shadow-xs" onclick="loadRecalls()">
                         <i class="bi bi-arrow-clockwise"></i>
                         <span>Làm mới</span>
                     </button>
-                    <a th:href="@{/doctor/daily-visits}" class="btn btn-outline-primary rounded-pill px-3 py-1.5 fw-bold d-flex align-items-center gap-1.5 shadow-xs">
+                    <a th:href="@{/doctor/daily-visits}" class="btn btn-outline-primary rounded-pill px-3 py-1 fw-bold d-flex align-items-center gap-2 shadow-xs">
                         <i class="bi bi-calendar2-week"></i>
                         <span>DS Khám Trong Ngày</span>
                     </a>
@@ -284,7 +284,7 @@
             <div class="rc-toolbar mb-4">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                     <!-- Nhóm nút mốc thời gian -->
-                    <div class="d-flex flex-wrap align-items-center gap-1.5" id="dateFilterButtonGroup">
+                    <div class="d-flex flex-wrap align-items-center gap-2" id="dateFilterButtonGroup">
                         <button type="button" class="rc-filter-btn is-active" data-filter="ALL" onclick="setDateFilter('ALL', this)">
                             <i class="bi bi-grid-fill me-1"></i>Tất cả
                         </button>
@@ -325,7 +325,7 @@
 
                         <!-- Ô tìm kiếm bệnh nhân -->
                         <div class="input-group input-group-sm rounded-pill border" style="width: 260px; overflow: hidden; background: #ffffff;">
-                            <span class="input-group-text bg-white border-0 text-muted ps-2.5">
+                            <span class="input-group-text bg-white border-0 text-muted ps-2">
                                 <i class="bi bi-search"></i>
                             </span>
                             <input type="text" id="recallSearchInput" class="form-control border-0 ps-1"
@@ -345,7 +345,7 @@
                     <div class="d-flex align-items-center gap-2">
                         <i class="bi bi-list-task text-primary fs-5"></i>
                         <span class="fw-bold text-dark">Danh sách bệnh nhân hẹn tái khám</span>
-                        <span class="badge bg-primary text-white rounded-pill px-2.5" id="recallsCountBadge">0 ca</span>
+                        <span class="badge bg-primary text-white rounded-pill px-2" id="recallsCountBadge">0 ca</span>
                     </div>
                     <div class="small text-muted" id="tableFilterNotice">
                         Đang hiển thị tất cả lịch hẹn tái khám
@@ -606,6 +606,16 @@
         }
     }
 
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     function renderRecallsTable(list) {
         const tbody = document.getElementById('recallsTableBody');
         const badgeEl = document.getElementById('recallsCountBadge');
@@ -624,16 +634,16 @@
         }
 
         tbody.innerHTML = list.map(item => {
-            const firstLetter = (item.patientName || 'BN').charAt(0).toUpperCase();
-            const dateStr = item.appointmentDate ? formatDate(item.appointmentDate) : '---';
-            const timeStr = item.expectedTime ? item.expectedTime.substring(0, 5) : '09:00';
+            const firstLetter = escapeHtml((item.patientName || 'BN').charAt(0).toUpperCase());
+            const dateStr = escapeHtml(item.appointmentDate ? formatDate(item.appointmentDate) : '---');
+            const timeStr = escapeHtml(item.expectedTime ? item.expectedTime.substring(0, 5) : '09:00');
             const sessionMap = {
                 'MORNING': 'Sáng',
                 'AFTERNOON': 'Chiều',
                 'EVENING': 'Tối',
                 'ANY': 'Bất kỳ'
             };
-            const sessionName = sessionMap[item.preferredSession] || item.preferredSession;
+            const sessionName = escapeHtml(sessionMap[item.preferredSession] || item.preferredSession || '');
 
             // Status badges
             let statusBadge = `<span class="badge bg-primary-subtle text-primary border border-primary-subtle">Đã xác nhận</span>`;
@@ -646,7 +656,7 @@
             }
 
             // Timeline badge
-            let timeBadge = `<span class="badge ${item.timelineBadgeClass} rounded-pill px-2 py-0.5 small">${item.timelineBadgeText}</span>`;
+            let timeBadge = `<span class="badge ${escapeHtml(item.timelineBadgeClass || '')} rounded-pill px-2 py-1 small">${escapeHtml(item.timelineBadgeText || '')}</span>`;
 
             // CSKH Badge
             let careTaskBadge = `<span class="badge bg-light text-muted border">Chưa có nhiệm vụ</span>`;
@@ -660,32 +670,41 @@
                 }
             }
 
+            const safeCode = escapeHtml(item.appointmentCode || ('TK-' + item.appointmentId));
+            const safePatientName = escapeHtml(item.patientName || 'Bệnh nhân');
+            const safePatientCode = escapeHtml(item.patientCode || '---');
+            const safePhone = escapeHtml(item.phoneNumber || '');
+            const safeDoctorName = escapeHtml(item.doctorName || 'BS. Chưa chỉ định');
+            const safeBranchName = escapeHtml(item.branchName || '');
+            const safeSymptoms = escapeHtml(item.initialSymptoms || 'Tái khám định kỳ sau điều trị');
+            const safeServiceName = escapeHtml(item.serviceName || '');
+
             return `
                 <tr>
                     <td>
-                        <strong class="text-primary font-monospace" style="font-size: 13px;">${item.appointmentCode || ('TK-' + item.appointmentId)}</strong>
+                        <strong class="text-primary font-monospace" style="font-size: 13px;">${safeCode}</strong>
                     </td>
                     <td>
-                        <div class="d-flex align-items-center gap-2.5">
+                        <div class="d-flex align-items-center gap-2">
                             <div class="rc-avatar">${firstLetter}</div>
                             <div>
-                                <div class="fw-bold text-dark">${item.patientName || 'Bệnh nhân'}</div>
-                                <div class="small text-muted d-flex align-items-center gap-1.5 mt-0.5">
-                                    <span class="badge bg-light text-secondary border">${item.patientCode || '---'}</span>
+                                <div class="fw-bold text-dark">${safePatientName}</div>
+                                <div class="small text-muted d-flex align-items-center gap-2 mt-1">
+                                    <span class="badge bg-light text-secondary border">${safePatientCode}</span>
                                     <span>•</span>
-                                    <a href="tel:${item.phoneNumber}" class="text-decoration-none text-primary fw-semibold" title="Gọi điện">
-                                        <i class="bi bi-telephone-fill small"></i> ${item.phoneNumber || '---'}
+                                    <a href="tel:${safePhone}" class="text-decoration-none text-primary fw-semibold" title="Gọi điện">
+                                        <i class="bi bi-telephone-fill small"></i> ${safePhone || '---'}
                                     </a>
                                 </div>
                             </div>
                         </div>
                     </td>
                     <td>
-                        <div class="fw-semibold text-dark">${item.doctorName || 'BS. Chưa chỉ định'}</div>
-                        <div class="small text-muted">${item.branchName || ''}</div>
+                        <div class="fw-semibold text-dark">${safeDoctorName}</div>
+                        <div class="small text-muted">${safeBranchName}</div>
                     </td>
                     <td>
-                        <div class="d-flex align-items-center gap-1.5 mb-1">
+                        <div class="d-flex align-items-center gap-2 mb-1">
                             <span class="fw-bold text-dark">${dateStr}</span>
                             ${timeBadge}
                         </div>
@@ -694,8 +713,8 @@
                         </div>
                     </td>
                     <td>
-                        <div class="fw-semibold text-dark text-break" style="max-width: 280px;">${item.initialSymptoms || 'Tái khám định kỳ sau điều trị'}</div>
-                        <div class="small text-muted text-truncate" style="max-width: 280px;">${item.serviceName || ''}</div>
+                        <div class="fw-semibold text-dark text-break" style="max-width: 280px;">${safeSymptoms}</div>
+                        <div class="small text-muted text-truncate" style="max-width: 280px;">${safeServiceName}</div>
                     </td>
                     <td class="text-center">
                         ${statusBadge}
@@ -874,7 +893,19 @@
 
     function startExamFromRecall(patientToken) {
         if (!patientToken) return;
-        window.location.href = `/doctor/examination/patient/${patientToken}?newVisit=true`;
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/doctor/examination/patient/${encodeURIComponent(patientToken)}?newVisit=true`;
+        const csrfToken = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
+        if (csrfToken) {
+            const csrfInput = document.createElement('input');
+            csrfInput.type = 'hidden';
+            csrfInput.name = '_csrf';
+            csrfInput.value = csrfToken;
+            form.appendChild(csrfInput);
+        }
+        document.body.appendChild(form);
+        form.submit();
     }
 </script>
 </body>

@@ -27,6 +27,9 @@ public class DoctorLeaveController {
 
     private final LeaveRequestService leaveService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.security.DoctorVisitAccess doctorVisitAccess;
+
     public DoctorLeaveController(LeaveRequestService leaveService) {
         this.leaveService = leaveService;
     }
@@ -217,6 +220,9 @@ public class DoctorLeaveController {
         StaffProfile doctor = leaveService.getStaffByUserId(user.getUserId());
         if (!isDoctor(session, doctor)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        if (doctorVisitAccess != null && branchId != null) {
+            doctorVisitAccess.requireBranch(session, branchId);
         }
 
         List<WorkShift> shifts = leaveService.getShiftsByBranch(branchId);

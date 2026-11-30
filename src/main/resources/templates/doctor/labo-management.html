@@ -1773,14 +1773,14 @@
     }
 
     async function deleteSupplier(id) {
-        if (!confirm('Bạn có chắc chắn muốn xóa nhà cung cấp này?')) return;
+        if (!confirm('Bạn có chắc chắn muốn ngừng hoạt động nhà cung cấp này?')) return;
         try {
-            const res = await fetch(`/api/suppliers/${id}`, { method: 'DELETE' });
+            const res = await fetch(`/api/suppliers/${id}/deactivate`, { method: 'POST' });
             if (res.ok) {
-                alert('✓ Đã xóa nhà cung cấp!');
+                alert('✓ Đã ngừng hoạt động nhà cung cấp!');
                 location.reload();
             } else {
-                alert('Không thể xóa NCC này.');
+                alert('Không thể ngừng hoạt động NCC này.');
             }
         } catch (err) {
             alert('Lỗi: ' + err.message);
