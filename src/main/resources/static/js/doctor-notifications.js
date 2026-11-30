@@ -45,7 +45,7 @@
         card.appendChild(titleEl);
         card.appendChild(msgEl);
         card.addEventListener('click', function () {
-            window.location.href = notif.actionUrl || '/doctor/notifications';
+            window.location.href = notif.actionUrl || '/notifications';
         });
         wrap.appendChild(card);
         setTimeout(function () {
@@ -57,7 +57,7 @@
         const badges = document.querySelectorAll('[data-doctor-notif-badge]');
         if (!badges || badges.length === 0) return;
         try {
-            const res = await fetch('/api/doctor/notifications?limit=5', {
+            const res = await fetch('/api/notifications?limit=5', {
                 headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
             });
             if (!res.ok) return;
