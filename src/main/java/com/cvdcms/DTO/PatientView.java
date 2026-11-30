@@ -45,7 +45,7 @@ public record PatientView(
     }
 
     public String getPaymentStatus() {
-        // Deterministic presentation consistent with DentalSoft
+        // Deterministic presentation consistent with CV-DCMS
         if (id == null) return "Chưa có DV";
         long mod = id % 3;
         if (mod == 0) return "Chưa TT hết";

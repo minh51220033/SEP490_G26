@@ -35,7 +35,7 @@ public interface ClinicalWorkflowService {
     /** Khởi tạo (hoặc lấy lại) quy trình gắn với giai đoạn/mục Kế hoạch điều trị. */
     WorkflowExecutionDTO startExecution(Long visitId, Long serviceId, Long planItemId, Long planStageId, Long userId);
 
-    /** Tầng 1 Combo VTTech: Quản lý & áp dụng Combo dịch vụ mẫu vào lượt khám. */
+    /** Tầng 1 Combo dịch vụ: Quản lý & áp dụng Combo dịch vụ mẫu vào lượt khám. */
     List<ServiceComboDTO> getAllCombos(boolean activeOnly);
 
     ServiceComboDTO saveCombo(Map<String, Object> payload, Long userId);

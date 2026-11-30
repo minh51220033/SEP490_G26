@@ -87,7 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Khởi tạo Tùy biến cột & Ghim cột cho bảng Hồ sơ gia đình
     initPortalColCustomizer({
-        tableId: 'portalRecordsAmisTable',
+        tableId: 'portalRecordsDataTable',
         btnId: 'btnPortalRecordsCols',
         popoverId: 'popPortalRecordsCols',
         listId: 'listPortalRecordsCols',

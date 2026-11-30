@@ -99,7 +99,7 @@ public class DoctorClinicalWorkflowIntegrationTest {
         branch = branchRepository.findAll().stream().findFirst().orElseGet(() -> {
             Branch b = new Branch();
             b.setBranchCode("CN-HANOI-01");
-            b.setBranchName("Nha Khoa SmileCare HÃ  Ná»™i");
+            b.setBranchName("Nha Khoa Cường Việt HÃ  Ná»™i");
             b.setAddress("123 Phá»‘ Huáº¿, Hai BÃ  TrÆ°ng, HÃ  Ná»™i");
             b.setPhone("02439998888");
             b.setOpeningTime(LocalTime.of(8, 0));
@@ -123,7 +123,7 @@ public class DoctorClinicalWorkflowIntegrationTest {
         doctorUser = new User();
         doctorUser.setUsername(doctorUsername);
         doctorUser.setPassword("$2a$10$7EqJtq98hPqEX7fNZaFWoOhi5m2k7m2oYIev1q2Zk7xN5wQ1hJ7uS");
-        doctorUser.setEmail(doctorUsername + "@smilecare.vn");
+        doctorUser.setEmail(doctorUsername + "@cuongvietdental.vn");
         doctorUser.setPhoneNumber("0988" + (System.currentTimeMillis() % 1000000));
         doctorUser.setStatus("ACTIVE");
         doctorUser.setIsActive(true);

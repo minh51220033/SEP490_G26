@@ -13,7 +13,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * DTO tổng hợp thông tin hồ sơ khách hàng theo kiến trúc DentalSoft & CV-DCMS.
+ * DTO tổng hợp thông tin hồ sơ khách hàng theo kiến trúc CV-DCMS.
  */
 @Getter
 @Setter

@@ -183,7 +183,7 @@
             transition: all 0.2s;
           }
 
-          .dentalsoft-hidden-date {
+          .cv-hidden-date {
             position: absolute;
             opacity: 0;
             left: 0;
@@ -516,7 +516,7 @@
                 th:text="|${totalItems} lượt khám|">0 lượt khám</span>
             </div>
 
-            <!-- Nút Tùy biến cột & Ghim cột chuẩn MISA AMIS -->
+            <!-- Nút Tùy biến cột & Ghim cột chuẩn CV-DCMS -->
             <div th:replace="~{fragments/reception-ui :: columnCustomizer('dispatchColCustomizerWrapper', 'btnDispatchColCustomizer', 'dispatchColPopover', 'dispatchPinnedBadge', 'dispatchColList')}"></div>
           </div>
 
@@ -691,20 +691,20 @@
             </table>
           </div>
 
-            <!-- PHÂN TRANG CHUẨN MISA AMIS -->
+            <!-- PHÂN TRANG chuẩn CV-DCMS -->
             <div
-              class="misa-pagination-container mt-3 px-3 py-2 bg-white rounded-3 border d-flex flex-wrap align-items-center justify-content-between gap-3"
+              class="cv-pagination-container mt-3 px-3 py-2 bg-white rounded-3 border d-flex flex-wrap align-items-center justify-content-between gap-3"
               th:if="${totalItems > 0}">
               <!-- Tổng số bản ghi bên trái -->
-              <div class="misa-total-count text-muted small">
+              <div class="cv-total-count text-muted small">
                 Tổng số: <strong class="text-dark fw-bold" th:text="${totalItems}">0</strong> bản ghi
               </div>
 
               <!-- Cụm điều hướng & kích thước trang bên phải -->
-              <div class="misa-pagination-right d-flex align-items-center gap-3">
-                <div class="misa-page-size-picker d-flex align-items-center gap-2 small text-muted">
+              <div class="cv-pagination-right d-flex align-items-center gap-3">
+                <div class="cv-page-size-picker d-flex align-items-center gap-2 small text-muted">
                   <span>Số bản ghi/trang</span>
-                  <select id="pageSizeSelect" class="form-select form-select-sm misa-page-size-select"
+                  <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select"
                     style="width: 75px;">
                     <option value="10" th:selected="${pageSize == 10}">10</option>
                     <option value="25" th:selected="${pageSize == 25}">25</option>
@@ -713,31 +713,31 @@
                   </select>
                 </div>
 
-                <div class="misa-record-range text-dark small fw-medium" th:text="|${fromItem} - ${toItem} bản ghi|">
+                <div class="cv-record-range text-dark small fw-medium" th:text="|${fromItem} - ${toItem} bản ghi|">
                   1 - 10 bản ghi
                 </div>
 
-                <div class="misa-nav-group d-flex align-items-center gap-1">
+                <div class="cv-nav-group d-flex align-items-center gap-1">
                   <!-- 1. Về trang đầu -->
                   <a th:href="@{/reception/dispatch(branchId=${board.branchId}, page=0, size=${pageSize}, keyword=${keyword}, doctorId=${selectedDoctorId}, status=${selectedStatus}, datePreset=${selectedDatePreset}, roomId=${selectedRoomId}, chairId=${selectedChairId}, day=${selectedDay != null ? #temporals.format(selectedDay, 'yyyy-MM-dd') : ''})}"
-                    class="misa-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''" title="Trang đầu">
+                    class="cv-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''" title="Trang đầu">
                     <i class="bi bi-chevron-bar-left"></i>
                   </a>
                   <!-- 2. Trang trước -->
                   <a th:href="@{/reception/dispatch(branchId=${board.branchId}, page=${currentPage - 1}, size=${pageSize}, keyword=${keyword}, doctorId=${selectedDoctorId}, status=${selectedStatus}, datePreset=${selectedDatePreset}, roomId=${selectedRoomId}, chairId=${selectedChairId}, day=${selectedDay != null ? #temporals.format(selectedDay, 'yyyy-MM-dd') : ''})}"
-                    class="misa-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''" title="Trang trước">
+                    class="cv-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''" title="Trang trước">
                     <i class="bi bi-chevron-left"></i>
                   </a>
                   <!-- 3. Trang sau -->
                   <a th:href="@{/reception/dispatch(branchId=${board.branchId}, page=${currentPage + 1}, size=${pageSize}, keyword=${keyword}, doctorId=${selectedDoctorId}, status=${selectedStatus}, datePreset=${selectedDatePreset}, roomId=${selectedRoomId}, chairId=${selectedChairId}, day=${selectedDay != null ? #temporals.format(selectedDay, 'yyyy-MM-dd') : ''})}"
-                    class="misa-nav-btn"
+                    class="cv-nav-btn"
                     th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
                     title="Trang sau">
                     <i class="bi bi-chevron-right"></i>
                   </a>
                   <!-- 4. Đến trang cuối -->
                   <a th:href="@{/reception/dispatch(branchId=${board.branchId}, page=${totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, keyword=${keyword}, doctorId=${selectedDoctorId}, status=${selectedStatus}, datePreset=${selectedDatePreset}, roomId=${selectedRoomId}, chairId=${selectedChairId}, day=${selectedDay != null ? #temporals.format(selectedDay, 'yyyy-MM-dd') : ''})}"
-                    class="misa-nav-btn"
+                    class="cv-nav-btn"
                     th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
                     title="Trang cuối">
                     <i class="bi bi-chevron-bar-right"></i>

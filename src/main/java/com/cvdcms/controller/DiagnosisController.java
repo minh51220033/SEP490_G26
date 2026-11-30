@@ -1260,7 +1260,7 @@ public class DiagnosisController {
                                 : selectedBranch.getBranchName())
                         : (assignedBranch != null ? assignedBranch.getBranchName() : ""));
 
-        model.addAttribute("pageTitle", "Lập Kế hoạch & Lộ trình điều trị - DentalFlow");
+        model.addAttribute("pageTitle", "Lập Kế hoạch & Lộ trình điều trị");
         model.addAttribute("activeMenu", "examination");
 
         return "doctor/treatment-plan-create";
@@ -1341,7 +1341,7 @@ public class DiagnosisController {
         model.addAttribute("careTasks", Collections.emptyList());
         model.addAttribute("isClinicalLocked", false);
         model.addAttribute("clinicalCheck", null);
-        model.addAttribute("pageTitle", "Bàn khám bệnh - DentalFlow");
+        model.addAttribute("pageTitle", "Bàn khám bệnh");
         model.addAttribute("activeMenu", "examination");
         branches = filterAccessibleBranches(branches, isDoctorRestricted, assignedBranch);
         model.addAttribute("branches", branches);

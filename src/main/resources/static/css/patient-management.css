@@ -1,5 +1,5 @@
 /* ========================================================================= */
-/* SCOPED CSS: PATIENT MANAGEMENT / DENTALSOFT OVERVIEW (CV-DCMS)            */
+/* SCOPED CSS: PATIENT MANAGEMENT / OVERVIEW (CV-DCMS)            */
 /* Phạm vi: Chỉ áp dụng bên trong .patient-management-page                   */
 /* ========================================================================= */
 
@@ -54,7 +54,7 @@
     align-items: center;
 }
 
-/* Nhóm 3 thẻ chỉ số tài chính (DentalSoft Style) */
+/* Nhóm 3 thẻ chỉ số tài chính (CV-DCMS Style) */
 .patient-management-page .fin-stat-card {
     padding: 0.75rem 1.15rem;
     border-radius: 10px;
@@ -101,7 +101,7 @@
     color: #f59e0b;
 }
 
-/* 2. Thanh Tabs ngang (DentalSoft Compact Pill Style) */
+/* 2. Thanh Tabs ngang (CV-DCMS Compact Pill Style) */
 .patient-management-page .patient-tabs-nav {
     border-bottom: none;
     gap: 6px;
@@ -155,8 +155,8 @@
     color: #1d4ed8;
 }
 
-/* Sub-header Breadcrumb & Actions chuẩn DentalSoft */
-.patient-management-page .dentalsoft-subhead {
+/* Sub-header Breadcrumb & Actions chuẩn CV-DCMS */
+.patient-management-page .cv-patient-subhead {
     background: transparent;
     padding: 8px 0;
 }
@@ -221,7 +221,7 @@
     word-break: break-word;
 }
 
-/* Bảng phong cách DentalSoft */
+/* Bảng phong cách CV-DCMS */
 .patient-management-page .dental-table {
     width: 100%;
     margin-bottom: 0;
@@ -303,7 +303,7 @@
     font-size: 0.78rem;
 }
 
-/* DentalSoft Toolbar Tools & Counter Pill */
+/* CV-DCMS Toolbar Tools & Counter Pill */
 .patient-management-page .patient-counter-pill {
     display: inline-flex;
     align-items: center;

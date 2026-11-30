@@ -121,7 +121,7 @@ public class CustomerCareRestController {
             HttpSession session) {
 
         User user = requireUser(session);
-        // Chuẩn hóa pageSize (chấp nhận 10, 25, 50, 100) theo quy chuẩn MISA AMIS
+        // Chuẩn hóa pageSize (chấp nhận 10, 25, 50, 100) theo quy chuẩn CV-DCMS
         if (size != 10 && size != 25 && size != 50 && size != 100) {
             size = 10;
         }

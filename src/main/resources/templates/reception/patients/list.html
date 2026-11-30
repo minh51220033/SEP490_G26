@@ -21,11 +21,11 @@
                     <div th:replace="~{fragments/header :: branchSelectInline}"></div>
                 </div>
 
-                <!-- DENTALSOFT TOP TOOLBAR (CHUẨN THEO ẢNH MẪU) -->
+                <!-- CV-DCMS TOP TOOLBAR -->
                 <section class="panel mb-3 p-0 border-0 shadow-sm rounded-3 overflow-hidden bg-white">
                     <form id="patientFilterForm" method="get"
                         th:action="${recordBasePath != null ? recordBasePath : '/reception/patients'}"
-                        class="dentalsoft-patient-toolbar d-flex flex-wrap align-items-center justify-content-between gap-2.5">
+                        class="cv-patient-toolbar d-flex flex-wrap align-items-center justify-content-between gap-2.5">
                         <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
                             <!-- Search Box -->
                             <div class="position-relative" style="min-width: 280px; max-width: 360px;">
@@ -91,9 +91,9 @@
                         </div>
                     </form>
 
-                    <!-- DENTALSOFT PATIENT DATA TABLE (BẢNG THẲNG THEO CỘT NHƯ ẢNH) -->
+                    <!-- CV-DCMS PATIENT DATA TABLE -->
                     <div class="table-responsive">
-                        <table class="dentalsoft-table align-middle mb-0">
+                        <table class="cv-patient-table align-middle mb-0">
                             <thead>
                                 <tr>
                                     <th class="text-center" style="width: 45px;">TT</th>

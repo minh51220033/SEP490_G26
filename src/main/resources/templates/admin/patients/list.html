@@ -33,7 +33,7 @@
                 </div>
             </div>
 
-            <!-- Filter Bar chuẩn FT19-25 kết hợp Toolbar thao tác (DentalSoft Layout) -->
+            <!-- Filter Bar chuẩn FT19-25 kết hợp Toolbar thao tác (CV-DCMS Layout) -->
             <div class="fin-card mb-4">
                 <form id="filterForm" method="get" th:action="${recordBasePath}" class="fin-filter-bar patient-list-filter-bar">
                     <input type="hidden" id="pageSizeInput" name="size" th:value="${pageSize}">
@@ -79,7 +79,7 @@
                         </a>
                     </div>
 
-                    <!-- 4. Hiển thị x/y & 5. Thêm bệnh nhân & 6. Cơ sở chuẩn DentalSoft -->
+                    <!-- 4. Hiển thị x/y & 5. Thêm bệnh nhân & 6. Cơ sở chuẩn CV-DCMS -->
                     <div class="d-flex gap-2.5 align-items-end ms-auto patient-toolbar-tools">
                         <div class="patient-counter-pill" title="Bệnh nhân hiển thị trên trang hiện tại / Tổng số phù hợp bộ lọc">
                             Hiển thị <b th:text="${patients.numberOfElements}">0</b>/<span th:text="${patients.totalElements}">0</span>
@@ -163,18 +163,18 @@
                     </tbody>
                 </table>
 
-                <!-- FOOTER PHÂN TRANG CHUẨN MISA AMIS -->
-                <div class="misa-pagination-footer">
+                <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+                <div class="cv-pagination-footer">
                     <!-- Bên trái: Tổng số -->
-                    <div class="misa-pagination-left">
+                    <div class="cv-pagination-left">
                         Tổng số: <strong th:text="${totalItems}">0</strong>
                     </div>
                     <!-- Bên phải: Số dòng/trang + Range + 4 Nút điều hướng -->
-                    <div class="misa-pagination-right">
+                    <div class="cv-pagination-right">
                         <!-- Dropdown chọn số dòng/trang -->
-                        <div class="misa-page-size-wrapper">
+                        <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
-                            <select id="pageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang">
+                            <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang">
                                 <option value="10" th:selected="${pageSize == 10}">10</option>
                                 <option value="25" th:selected="${pageSize == 25}">25</option>
                                 <option value="50" th:selected="${pageSize == 50}">50</option>
@@ -182,35 +182,35 @@
                             </select>
                         </div>
                         <!-- Khoảng hiển thị bản ghi (Ví dụ: 1 - 10) -->
-                        <div class="misa-page-range">
+                        <div class="cv-page-range">
                             <span th:text="${fromItem}">0</span> - <span th:text="${toItem}">0</span>
                         </div>
                         <!-- Cụm 4 nút phân trang (|< < > >|) -->
                         <div class="d-flex align-items-center gap-1">
                             <!-- 1. Về trang đầu -->
                             <a th:href="@{/admin/patients(page=0, size=${pageSize}, query=${query}, branchId=${branchId}, dob=${dob}, status=${status})}"
-                               class="misa-nav-btn"
+                               class="cv-nav-btn"
                                th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                title="Trang đầu">
                                 <i class="bi bi-chevron-bar-left"></i>
                             </a>
                             <!-- 2. Trang trước -->
                             <a th:href="@{/admin/patients(page=${currentPage - 1}, size=${pageSize}, query=${query}, branchId=${branchId}, dob=${dob}, status=${status})}"
-                               class="misa-nav-btn"
+                               class="cv-nav-btn"
                                th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                title="Trang trước">
                                 <i class="bi bi-chevron-left"></i>
                             </a>
                             <!-- 3. Trang sau -->
                             <a th:href="@{/admin/patients(page=${currentPage + 1}, size=${pageSize}, query=${query}, branchId=${branchId}, dob=${dob}, status=${status})}"
-                               class="misa-nav-btn"
+                               class="cv-nav-btn"
                                th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
                                title="Trang sau">
                                 <i class="bi bi-chevron-right"></i>
                             </a>
                             <!-- 4. Đến trang cuối -->
                             <a th:href="@{/admin/patients(page=${totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, query=${query}, branchId=${branchId}, dob=${dob}, status=${status})}"
-                               class="misa-nav-btn"
+                               class="cv-nav-btn"
                                th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
                                title="Trang cuối">
                                 <i class="bi bi-chevron-bar-right"></i>

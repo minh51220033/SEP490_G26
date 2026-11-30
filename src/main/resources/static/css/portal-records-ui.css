@@ -545,7 +545,7 @@
 }
 
 /* =========================================================================
-   6. GRID CARD, BẢNG KẺ LINE CHUẨN AMIS & PHÂN TRANG MISA AMIS
+   6. GRID CARD, BẢNG KẺ LINE chuẩn CV-DCMS & PHÂN TRANG CV-DCMS
    ========================================================================= */
 .dv-grid-card {
     background: var(--rc-surface);
@@ -569,8 +569,8 @@
     border-top-right-radius: 15px;
 }
 
-/* Footer phân trang chuẩn MISA AMIS */
-.misa-pagination-footer {
+/* Footer phân trang chuẩn CV-DCMS */
+.cv-pagination-footer {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -585,23 +585,23 @@
     color: #334155;
 }
 
-.misa-pagination-left {
+.cv-pagination-left {
     font-size: 13.5px;
     color: #475569;
 }
 
-.misa-pagination-left strong {
+.cv-pagination-left strong {
     color: #0f172a;
     font-weight: 700;
 }
 
-.misa-pagination-right {
+.cv-pagination-right {
     display: flex;
     align-items: center;
     gap: 12px;
 }
 
-.misa-page-size-wrapper {
+.cv-page-size-wrapper {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -610,7 +610,7 @@
     white-space: nowrap;
 }
 
-.misa-page-size-select {
+.cv-page-size-select {
     height: 32px;
     width: 72px !important;
     padding: 2px 22px 2px 10px;
@@ -622,14 +622,14 @@
     font-weight: 600;
 }
 
-.misa-page-range {
+.cv-page-range {
     font-size: 13.5px;
     color: #334155;
     font-weight: 600;
     white-space: nowrap;
 }
 
-.misa-nav-btn {
+.cv-nav-btn {
     width: 30px;
     height: 30px;
     border-radius: 7px;
@@ -644,13 +644,13 @@
     transition: all 0.15s ease;
 }
 
-.misa-nav-btn:hover:not(:disabled) {
+.cv-nav-btn:hover:not(:disabled) {
     background: #f1f5f9;
     color: #0284c7;
     border-color: #cbd5e1;
 }
 
-.misa-nav-btn:disabled {
+.cv-nav-btn:disabled {
     color: #cbd5e1 !important;
     cursor: not-allowed !important;
     pointer-events: none !important;

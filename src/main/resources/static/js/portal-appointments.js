@@ -103,7 +103,7 @@
        TÙY BIẾN CỘT & GHIM CỘT CHUẨN LỄ TÂN (ReceptionColCustomizer)
        ========================================================================= */
     function initApptColCustomizer() {
-        const table = $('portalApptAmisTable');
+        const table = $('portalApptDataTable');
         const btn = $('btnPortalApptCols');
         const pop = $('popPortalApptCols');
         const list = $('listPortalApptCols');
@@ -267,10 +267,10 @@
             if (toEl) toEl.textContent = String(to);
 
             navEl.innerHTML = `
-                <button type="button" class="misa-nav-btn" ${portalApptCurrentPage <= 1 ? 'disabled' : ''} data-p="1" title="Trang đầu"><i class="bi bi-chevron-bar-left"></i></button>
-                <button type="button" class="misa-nav-btn" ${portalApptCurrentPage <= 1 ? 'disabled' : ''} data-p="${portalApptCurrentPage - 1}" title="Trang trước"><i class="bi bi-chevron-left"></i></button>
-                <button type="button" class="misa-nav-btn" ${portalApptCurrentPage >= totalPages ? 'disabled' : ''} data-p="${portalApptCurrentPage + 1}" title="Trang sau"><i class="bi bi-chevron-right"></i></button>
-                <button type="button" class="misa-nav-btn" ${portalApptCurrentPage >= totalPages ? 'disabled' : ''} data-p="${totalPages}" title="Trang cuối"><i class="bi bi-chevron-bar-right"></i></button>
+                <button type="button" class="cv-nav-btn" ${portalApptCurrentPage <= 1 ? 'disabled' : ''} data-p="1" title="Trang đầu"><i class="bi bi-chevron-bar-left"></i></button>
+                <button type="button" class="cv-nav-btn" ${portalApptCurrentPage <= 1 ? 'disabled' : ''} data-p="${portalApptCurrentPage - 1}" title="Trang trước"><i class="bi bi-chevron-left"></i></button>
+                <button type="button" class="cv-nav-btn" ${portalApptCurrentPage >= totalPages ? 'disabled' : ''} data-p="${portalApptCurrentPage + 1}" title="Trang sau"><i class="bi bi-chevron-right"></i></button>
+                <button type="button" class="cv-nav-btn" ${portalApptCurrentPage >= totalPages ? 'disabled' : ''} data-p="${totalPages}" title="Trang cuối"><i class="bi bi-chevron-bar-right"></i></button>
             `;
             navEl.querySelectorAll('button[data-p]').forEach(btn => {
                 btn.addEventListener('click', () => {

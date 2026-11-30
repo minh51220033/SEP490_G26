@@ -628,7 +628,7 @@
             });
         }
 
-        // MISA AMIS Pagination handler
+        // CV-DCMS Pagination handler
         const pageSizeSelect = document.getElementById('pageSizeSelect');
         const filterForm = document.getElementById('filterForm');
         const pageSizeInput = document.getElementById('pageSizeInput');

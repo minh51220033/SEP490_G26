@@ -50,10 +50,10 @@
                     </div>
                 </div>
 
-                <!-- THANH TAB NGANG PHÂN HỆ NHÂN SỰ (Chuẩn DentalSoft) -->
+                <!-- THANH TAB NGANG PHÂN HỆ NHÂN SỰ (Chuẩn CV-DCMS) -->
                 <nav th:replace="~{fragments/hr_tabs :: hrTabs('attendance')}"></nav>
 
-                <!-- 4 THẺ KPI TỔNG QUAN (KÍCH THƯỚC CHUẨN GỌN MISA AMIS) -->
+                <!-- 4 THẺ KPI TỔNG QUAN (KÍCH THƯỚC CHUẨN GỌN CV-DCMS) -->
                 <div th:if="${summary != null}" class="row g-3 mb-3">
                     <div class="col-xl-3 col-sm-6">
                         <div class="dv-kpi-card active-kpi" style="--kpi-accent: #0284c7; padding: 12px 16px;">
@@ -260,7 +260,7 @@
                     </div>
 
                     <div class="dv-table-scroll-container">
-                        <table class="dv-amis-table" id="attSummaryTable">
+                        <table class="dv-data-table" id="attSummaryTable">
                             <thead>
                             <tr>
                                 <th data-col="stt" style="width: 50px; min-width: 50px;" class="text-center">
@@ -439,12 +439,12 @@
                         </table>
                     </div>
 
-                    <!-- FOOTER CHUẨN MISA -->
-                    <div class="misa-pagination-footer">
-                        <div class="misa-pagination-left">
+                    <!-- FOOTER chuẩn CV-DCMS -->
+                    <div class="cv-pagination-footer">
+                        <div class="cv-pagination-left">
                             Tổng số: <strong th:text="${#lists.size(staffSummary)}">0</strong> nhân sự
                         </div>
-                        <div class="misa-pagination-right text-muted small">
+                        <div class="cv-pagination-right text-muted small">
                             Tổng cộng <strong class="text-dark mx-1" th:text="${#lists.size(records)}">0</strong> lượt chấm công ghi nhận trong tháng
                         </div>
                     </div>

@@ -278,7 +278,7 @@
                 </div>
 
                 <div class="dv-table-scroll-container">
-                    <table class="dv-amis-table" id="branchTable">
+                    <table class="dv-data-table" id="branchTable">
                         <thead>
                         <tr>
                             <th data-col="stt" style="width: 60px; min-width: 60px;" class="text-center">
@@ -529,18 +529,18 @@
                     </table>
                 </div>
 
-                <!-- FOOTER PHÂN TRANG CHUẨN MISA AMIS (Đồng bộ Quản lý tài khoản & Quản lý nhân sự) -->
-                <div class="misa-pagination-footer">
+                <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS (Đồng bộ Quản lý tài khoản & Quản lý nhân sự) -->
+                <div class="cv-pagination-footer">
                     <!-- Bên trái: Tổng số -->
-                    <div class="misa-pagination-left">
+                    <div class="cv-pagination-left">
                         Tổng số: <strong id="visibleBranchCount" th:text="${#lists.size(branches)}">0</strong> cơ sở
                     </div>
 
                     <!-- Bên phải: Số dòng/trang + Range + Navigation -->
-                    <div class="misa-pagination-right">
-                        <div class="misa-page-size-wrapper">
+                    <div class="cv-pagination-right">
+                        <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
-                            <select id="branchPageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang">
+                            <select id="branchPageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang">
                                 <option value="10" selected>10</option>
                                 <option value="25">25</option>
                                 <option value="50">50</option>
@@ -548,15 +548,15 @@
                             </select>
                         </div>
 
-                        <div class="misa-page-range">
+                        <div class="cv-page-range">
                             <span id="pageRangeText" th:text="${#lists.isEmpty(branches) ? '0 - 0' : '1 - ' + #lists.size(branches)}">1 - 5</span>
                         </div>
 
                         <div class="d-flex align-items-center gap-1">
-                            <button type="button" class="misa-nav-btn disabled" id="branchFirstBtn" title="Trang đầu"><i class="bi bi-chevron-bar-left"></i></button>
-                            <button type="button" class="misa-nav-btn disabled" id="branchPrevBtn" title="Trang trước"><i class="bi bi-chevron-left"></i></button>
-                            <button type="button" class="misa-nav-btn disabled" id="branchNextBtn" title="Trang sau"><i class="bi bi-chevron-right"></i></button>
-                            <button type="button" class="misa-nav-btn disabled" id="branchLastBtn" title="Trang cuối"><i class="bi bi-chevron-bar-right"></i></button>
+                            <button type="button" class="cv-nav-btn disabled" id="branchFirstBtn" title="Trang đầu"><i class="bi bi-chevron-bar-left"></i></button>
+                            <button type="button" class="cv-nav-btn disabled" id="branchPrevBtn" title="Trang trước"><i class="bi bi-chevron-left"></i></button>
+                            <button type="button" class="cv-nav-btn disabled" id="branchNextBtn" title="Trang sau"><i class="bi bi-chevron-right"></i></button>
+                            <button type="button" class="cv-nav-btn disabled" id="branchLastBtn" title="Trang cuối"><i class="bi bi-chevron-bar-right"></i></button>
                         </div>
                     </div>
                 </div>
@@ -566,7 +566,7 @@
     </div>
 </div>
 
-<!-- ==================== POPUP: MODAL BỘ LỌC NÂNG CAO (CHUẨN MISA AMIS) ==================== -->
+<!-- ==================== POPUP: MODAL BỘ LỌC NÂNG CAO (chuẩn CV-DCMS) ==================== -->
 <div class="modal fade" id="branchAdvancedFilterModal" tabindex="-1" aria-labelledby="branchAdvFilterTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
         <div class="modal-content shadow border-0" style="border-radius: 12px; overflow: hidden;">
@@ -640,7 +640,7 @@
     </div>
 </div>
 
-<!-- ==================== MODAL: THÊM CHI NHÁNH MỚI CHUẨN MISA ==================== -->
+<!-- ==================== MODAL: THÊM CHI NHÁNH MỚI chuẩn CV-DCMS ==================== -->
 <div class="modal fade" id="createBranchModal" tabindex="-1" aria-labelledby="createBranchTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 540px;">
         <form class="modal-content shadow border-0" style="border-radius: 12px; overflow: hidden;"
@@ -850,7 +850,7 @@
             renderPagination();
         }
 
-        // 2. Phân trang MISA chuẩn
+        // 2. Phân trang CV-DCMS chuẩn
         function renderPagination() {
             const total = currentFilteredRows.length;
             const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -945,7 +945,7 @@
             });
         }
 
-        // 4. Kéo dãn kích thước cột (Column Resizer chuẩn MISA đồng bộ 100% với Quản lý tài khoản)
+        // 4. Kéo dãn kích thước cột (Column Resizer chuẩn CV-DCMS đồng bộ 100% với Quản lý tài khoản)
         const table = document.getElementById('branchTable');
         ['cv_branch_column_config_v1', 'cv_branch_column_config_v2', 'cv_branch_column_config_v3', 'cv_branch_column_config_v4', 'cv_branch_column_config_v5'].forEach(k => {
             try { localStorage.removeItem(k); } catch (e) {}

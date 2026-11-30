@@ -81,7 +81,7 @@
                     color: #94a3b8;
                 }
 
-                /* Thanh cuộn ngang phong cách DentalSoft */
+                /* Thanh cuộn ngang phong cách CV-DCMS */
                 .table-scroll-container {
                     overflow-x: auto;
                     scrollbar-width: thin;
@@ -102,14 +102,14 @@
                     background: #94a3b8;
                 }
 
-                .dentalsoft-modal-field {
+                .cv-modal-field {
                     height: 40px;
                     border-radius: 8px;
                     border: 1px solid #cbd5e1;
                     font-size: 14px;
                     color: #1e293b;
                 }
-                .dentalsoft-modal-field:focus {
+                .cv-modal-field:focus {
                     border-color: #2563eb;
                     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
                 }
@@ -263,7 +263,7 @@
                 </div>
             </div>
 
-            <!-- 2. THANH TABS PHÂN HỆ QUẢN LÝ LABO CHUẨN DENTALSOFT -->
+            <!-- 2. THANH TABS PHÂN HỆ QUẢN LÝ LABO CHUẨN CV-DCMS -->
             <div class="lab-tab-nav mb-3">
                 <button type="button" class="lab-tab-btn" id="btnTabOrders"
                         th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'CLINICAL_LABO'))}"
@@ -295,7 +295,7 @@
             <!-- TAB 1: PHIẾU ĐẶT XƯỞNG                                        -->
             <!-- ============================================================= -->
             <div class="lab-card p-3 p-md-4" id="pane-orders" th:style="${currentTab == 'orders' or currentTab == null ? 'display:block;' : 'display:none;'}">
-                <!-- TOOLBAR (FORM GET CHUẨN MISA AMIS) -->
+                <!-- TOOLBAR (FORM GET chuẩn CV-DCMS) -->
                 <form id="filterForm" method="get" th:action="@{/doctor/labo}">
                     <input type="hidden" id="pageSizeInput" name="size" th:value="${pageSize}">
                     <input type="hidden" id="pageIndexInput" name="page" th:value="${currentPage}">
@@ -387,7 +387,7 @@
                     }
                 </style>
 
-                <!-- TABLE PHIẾU ĐẶT XƯỞNG (CÓ THANH CUỘN NGANG DENTALSOFT, TIÊU ĐỀ 1 DÒNG GỌN GÀNG) -->
+                <!-- TABLE PHIẾU ĐẶT XƯỞNG (CÓ THANH CUỘN NGANG, TIÊU ĐỀ 1 DÒNG GỌN GÀNG) -->
                 <!-- KHỐI BẢNG VÀ CHÂN PHÂN TRANG LIỀN MẠCH TRONG 1 KHUNG DUY NHẤT -->
                 <div class="rounded-3 border bg-white shadow-xs position-relative overflow-hidden">
                     <div class="table-scroll-container position-relative">
@@ -537,18 +537,18 @@
                         </table>
                     </div>
 
-                    <!-- FOOTER PHÂN TRANG CHUẨN MISA AMIS -->
-                    <div class="misa-pagination-footer">
+                    <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+                    <div class="cv-pagination-footer">
                         <!-- Bên trái: Tổng số -->
-                        <div class="misa-pagination-left">
+                        <div class="cv-pagination-left">
                             Tổng số: <strong th:text="${totalItems}">0</strong>
                         </div>
                         <!-- Bên phải: Số dòng/trang + Range + 4 Nút điều hướng -->
-                        <div class="misa-pagination-right">
+                        <div class="cv-pagination-right">
                             <!-- Dropdown chọn số dòng/trang -->
-                            <div class="misa-page-size-wrapper">
+                            <div class="cv-page-size-wrapper">
                                 <span>Số dòng/trang</span>
-                                <select id="pageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang">
+                                <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang">
                                     <option value="10" th:selected="${pageSize == 10}">10</option>
                                     <option value="25" th:selected="${pageSize == 25}">25</option>
                                     <option value="50" th:selected="${pageSize == 50}">50</option>
@@ -556,35 +556,35 @@
                                 </select>
                             </div>
                             <!-- Khoảng hiển thị bản ghi (Ví dụ: 1 - 10) -->
-                            <div class="misa-page-range">
+                            <div class="cv-page-range">
                                 <span th:text="${fromItem}">0</span> - <span th:text="${toItem}">0</span>
                             </div>
                             <!-- Cụm 4 nút phân trang (|< < > >|) -->
                             <div class="d-flex align-items-center gap-1">
                                 <!-- 1. Về trang đầu -->
                                 <a th:href="@{/doctor/labo(page=0, size=${pageSize}, keyword=${keyword}, status=${status}, supplierId=${supplierId}, tab=${currentTab})}"
-                                   class="misa-nav-btn"
+                                   class="cv-nav-btn"
                                    th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                    title="Trang đầu">
                                     <i class="bi bi-chevron-bar-left"></i>
                                 </a>
                                 <!-- 2. Trang trước -->
                                 <a th:href="@{/doctor/labo(page=${currentPage - 1}, size=${pageSize}, keyword=${keyword}, status=${status}, supplierId=${supplierId}, tab=${currentTab})}"
-                                   class="misa-nav-btn"
+                                   class="cv-nav-btn"
                                    th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                    title="Trang trước">
                                     <i class="bi bi-chevron-left"></i>
                                 </a>
                                 <!-- 3. Trang sau -->
                                 <a th:href="@{/doctor/labo(page=${currentPage + 1}, size=${pageSize}, keyword=${keyword}, status=${status}, supplierId=${supplierId}, tab=${currentTab})}"
-                                   class="misa-nav-btn"
+                                   class="cv-nav-btn"
                                    th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
                                    title="Trang sau">
                                     <i class="bi bi-chevron-right"></i>
                                 </a>
                                 <!-- 4. Đến trang cuối -->
                                 <a th:href="@{/doctor/labo(page=${totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, keyword=${keyword}, status=${status}, supplierId=${supplierId}, tab=${currentTab})}"
-                                   class="misa-nav-btn"
+                                   class="cv-nav-btn"
                                    th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
                                    title="Trang cuối">
                                     <i class="bi bi-chevron-bar-right"></i>
@@ -596,7 +596,7 @@
             </div>
 
             <!-- ============================================================= -->
-            <!-- TAB 2: NHÀ CUNG CẤP / LABO (THEO ĐÚNG ẢNH 1 CỦA DENTALSOFT)   -->
+            <!-- TAB 2: NHÀ CUNG CẤP / LABO (NHÀ CUNG CẤP / LABO)   -->
             <!-- ============================================================= -->
             <div class="lab-card p-3 p-md-4" id="pane-suppliers" th:style="${currentTab == 'suppliers' ? 'display:block;' : 'display:none;'}">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 pb-3 border-bottom">
@@ -823,15 +823,15 @@
 </div>
 
 <!-- ===================================================================== -->
-<!-- MODAL THÊM PHIẾU ĐẶT XƯỞNG (CHUẨN ẢNH 2 CỦA DENTALSOFT)               -->
+<!-- MODAL THÊM PHIẾU ĐẶT XƯỞNG (CV-DCMS)               -->
 <!-- ===================================================================== -->
 <!-- ===================================================================== -->
-<!-- MODAL 1: THÊM / SỬA PHIẾU ĐẶT XƯỞNG LABO (CHUẨN DENTALSOFT RỘNG RÃI)  -->
+<!-- MODAL 1: THÊM / SỬA PHIẾU ĐẶT XƯỞNG LABO (CV-DCMS)  -->
 <!-- ===================================================================== -->
 <div class="modal fade" id="mainCreateLaboModal" tabindex="-1" aria-labelledby="mainCreateLaboModalLabel" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable my-3" style="max-width: 1060px; width: 92%; max-height: 94vh;">
         <div class="modal-content border-0 shadow-lg d-flex flex-column" style="border-radius: 16px; overflow: hidden; background: #ffffff; max-height: 94vh;">
-            <!-- Header chuẩn DentalSoft: nền trắng tinh, border phân cách rõ ràng, nút đóng [X] luôn hiển thị -->
+            <!-- Header chuẩn CV-DCMS: nền trắng tinh, border phân cách rõ ràng, nút đóng [X] luôn hiển thị -->
             <div class="modal-header py-3 px-4 bg-white border-bottom d-flex align-items-center justify-content-between flex-shrink-0" style="border-color: #e2e8f0 !important;">
                 <div>
                     <h5 class="modal-title fw-bold text-dark mb-0 fs-5" id="mainCreateLaboModalLabel">Thêm phiếu đặt xưởng</h5>
@@ -1027,7 +1027,7 @@
 </div>
 
 <!-- ===================================================================== -->
-<!-- MODAL THÊM / SỬA NHÀ CUNG CẤP (CHUẨN ẢNH 1 CỦA DENTALSOFT - TO RỘNG RÃI) -->
+<!-- MODAL THÊM / SỬA NHÀ CUNG CẤP (CV-DCMS) -->
 <!-- ===================================================================== -->
 <div class="modal fade" id="addSupplierModal" tabindex="-1" aria-labelledby="addSupplierModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered" style="max-width: 680px; width: 95%;">

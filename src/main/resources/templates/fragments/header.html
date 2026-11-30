@@ -250,10 +250,11 @@
     </header>
 
 
-    <!-- ===================================================================== -->
-    <!-- 2. TOPBAR TRONG HỆ THỐNG (Đã gỡ bỏ toàn hệ thống theo giao diện DentalSoft, -->
-    <!--    các chức năng tài khoản và cấu hình đã chuyển xuống góc trái dưới sidebar) -->
-    <!-- ===================================================================== -->
+
+<!-- 2. TOPBAR TRONG HỆ THỐNG (Đã gỡ bỏ toàn hệ thống theo giao diện CV-DCMS, -->
+<!--    các chức năng tài khoản và cấu hình đã chuyển xuống góc trái dưới sidebar) -->
+<!-- ===================================================================== -->
+
 
     <th:block th:fragment="appTopbar(pageTitle)">
         <div th:if="${inactiveBranchWarning != null}"
@@ -266,14 +267,17 @@
                 <span th:text="${inactiveBranchWarning}">Cơ sở trực thuộc hiện đang tạm ngừng hoạt động.</span>
             </div>
         </div>
-    </th:block>
 
-    <!-- ===================================================================== -->
-    <!-- 3. BỘ CHỌN CHI NHÁNH INLINE CHUẨN DENTALSOFT (TÍCH HỢP THANH TÌM KIẾM/BỘ LỌC) -->
-    <!-- ===================================================================== -->
-    <div th:fragment="branchSelectInline" class="df-tb-branch-wrapper position-relative d-inline-block">
-        <div class="dropdown d-inline-block">
-            <button type="button"
+    </div>
+</th:block>
+
+<!-- ===================================================================== -->
+<!-- 3. BỘ CHỌN CHI NHÁNH INLINE CHUẨN CV-DCMS (TÍCH HỢP THANH TÌM KIẾM/BỘ LỌC) -->
+<!-- ===================================================================== -->
+<div th:fragment="branchSelectInline" class="df-tb-branch-wrapper position-relative d-inline-block">
+    <div class="dropdown d-inline-block">
+        <button type="button"
+
                 class="btn btn-sm df-branch-btn d-inline-flex align-items-center gap-2 bg-white border fw-bold shadow-xs dropdown-toggle"
                 data-bs-toggle="dropdown" aria-expanded="false"
                 style="height: 36px; padding: 4px 12px; border-radius: 8px; border-color: #cbd5e1 !important; color: #1e293b; font-size: 13.5px; user-select: none; background-color: #ffffff;"

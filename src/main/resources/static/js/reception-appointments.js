@@ -143,7 +143,7 @@
         modalElement.innerHTML = `
             <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
                 <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-                    <div class="modal-header modal-header-dentalsoft">
+                    <div class="modal-header cv-modal-header">
                         <div><h6 class="modal-title fw-bold mb-0" id="calendarDayAppointmentsTitle">Lịch hẹn trong ngày</h6>
                             <small class="opacity-75" id="calendarDayAppointmentsSubtitle"></small></div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
@@ -198,7 +198,7 @@
         detail.tabIndex = -1;
         detail.setAttribute('aria-hidden', 'true');
         detail.innerHTML = `<div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-            <div class="modal-header modal-header-dentalsoft"><h6 class="modal-title fw-bold">Chi tiết lịch hẹn</h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+            <div class="modal-header cv-modal-header"><h6 class="modal-title fw-bold">Chi tiết lịch hẹn</h6><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
             <div class="modal-body p-4"><dl class="row mb-0 g-2"></dl></div></div></div>`;
         const values = [['Khách hàng', appointment.patientName], ['Mã BN', appointment.patientCode], ['Số điện thoại', appointment.patientPhone],
             ['Ngày hẹn', dateLabel(appointment.date)], ['Khung giờ', timeRange(appointment)], ['Bác sĩ', appointment.doctorName],
@@ -1016,10 +1016,10 @@
             if (toEl) toEl.textContent = String(to);
 
             navEl.innerHTML = `
-                <button type="button" class="misa-nav-btn" ${aptCurrentPage <= 1 ? 'disabled' : ''} data-p="1" title="Trang đầu"><i class="bi bi-chevron-bar-left"></i></button>
-                <button type="button" class="misa-nav-btn" ${aptCurrentPage <= 1 ? 'disabled' : ''} data-p="${aptCurrentPage - 1}" title="Trang trước"><i class="bi bi-chevron-left"></i></button>
-                <button type="button" class="misa-nav-btn" ${aptCurrentPage >= totalPages ? 'disabled' : ''} data-p="${aptCurrentPage + 1}" title="Trang sau"><i class="bi bi-chevron-right"></i></button>
-                <button type="button" class="misa-nav-btn" ${aptCurrentPage >= totalPages ? 'disabled' : ''} data-p="${totalPages}" title="Trang cuối"><i class="bi bi-chevron-bar-right"></i></button>
+                <button type="button" class="cv-nav-btn" ${aptCurrentPage <= 1 ? 'disabled' : ''} data-p="1" title="Trang đầu"><i class="bi bi-chevron-bar-left"></i></button>
+                <button type="button" class="cv-nav-btn" ${aptCurrentPage <= 1 ? 'disabled' : ''} data-p="${aptCurrentPage - 1}" title="Trang trước"><i class="bi bi-chevron-left"></i></button>
+                <button type="button" class="cv-nav-btn" ${aptCurrentPage >= totalPages ? 'disabled' : ''} data-p="${aptCurrentPage + 1}" title="Trang sau"><i class="bi bi-chevron-right"></i></button>
+                <button type="button" class="cv-nav-btn" ${aptCurrentPage >= totalPages ? 'disabled' : ''} data-p="${totalPages}" title="Trang cuối"><i class="bi bi-chevron-bar-right"></i></button>
             `;
             navEl.querySelectorAll('button[data-p]').forEach(btn => {
                 btn.addEventListener('click', () => {

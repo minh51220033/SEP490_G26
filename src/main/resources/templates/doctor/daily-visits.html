@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 
-<head th:replace="~{fragments/head :: head('Danh sách ca khám trong ngày - DentalFlow')}"></head>
+<head th:replace="~{fragments/head :: head('Danh sách ca khám trong ngày')}"></head>
 
 <body class="app-body">
     <div class="app-shell">
@@ -31,7 +31,7 @@
                     }
 
                     /* =========================================================================
-                   1. HEADER & KPI CARDS (Lấy cảm hứng từ MISA AMIS CRM & VTTech Dental)
+                   1. HEADER & KPI CARDS (Chuẩn giao diện tổng quan CV-DCMS)
                    ========================================================================= */
                     .dv-breadcrumb {
                         font-size: 13.5px;
@@ -132,7 +132,7 @@
                     }
 
                     /* =========================================================================
-                   2. COMPACT FILTER BAR & ADVANCED FILTER DRAWER (Chuẩn Ant Design ProTable & HubSpot)
+                   2. COMPACT FILTER BAR & ADVANCED FILTER DRAWER (Chuẩn CV-DCMS)
                    ========================================================================= */
                     .dv-toolbar-card {
                         background: #ffffff;
@@ -418,7 +418,7 @@
                     }
 
                     /* =========================================================================
-                   3. ENTERPRISE DATA TABLE (Chuẩn MISA AMIS amisapp.misa.vn & KiotViet)
+                   3. ENTERPRISE DATA TABLE (Chuẩn bảng dữ liệu CV-DCMS)
                       - Hover Floating Action Bar (Không tách cột Action riêng)
                       - Ghim cột (Sticky Pin Column) + Đổi thứ tự cột + Ẩn/Hiện cột
                    ========================================================================= */
@@ -449,14 +449,14 @@
                         scroll-behavior: smooth;
                     }
 
-                    .dv-amis-table {
+                    .dv-data-table {
                         width: 100%;
                         border-collapse: separate;
                         border-spacing: 0;
                         min-width: 1950px;
                     }
 
-                    .dv-amis-table thead th {
+                    .dv-data-table thead th {
                         background: #f1f5f9;
                         color: #334155;
                         font-size: 13px;
@@ -474,7 +474,7 @@
                         transition: background 0.15s;
                     }
 
-                    .dv-amis-table thead th:hover {
+                    .dv-data-table thead th:hover {
                         background: #e2e8f0;
                     }
 
@@ -512,12 +512,12 @@
                     }
 
                     /* Dòng dữ liệu cỡ lớn, thoáng rộng */
-                    .dv-amis-table tbody tr.dv-data-row {
+                    .dv-data-table tbody tr.dv-data-row {
                         position: relative;
                         transition: background-color 0.12s ease;
                     }
 
-                    .dv-amis-table tbody tr.dv-data-row td {
+                    .dv-data-table tbody tr.dv-data-row td {
                         padding: 16px 18px;
                         border-bottom: 1px solid #e2e8f0;
                         border-right: 1px solid #f1f5f9;
@@ -528,33 +528,33 @@
                         transition: background-color 0.12s ease;
                     }
 
-                    .dv-amis-table tbody tr.dv-data-row:hover td {
+                    .dv-data-table tbody tr.dv-data-row:hover td {
                         background: #f0f9ff !important;
                     }
 
                     /* Cột được Ghim bên Trái (Sticky Pinned Left Column) */
-                    .dv-amis-table th.dv-col-pinned,
-                    .dv-amis-table td.dv-col-pinned {
+                    .dv-data-table th.dv-col-pinned,
+                    .dv-data-table td.dv-col-pinned {
                         position: sticky !important;
                         z-index: 15 !important;
                     }
 
-                    .dv-amis-table thead th.dv-col-pinned {
+                    .dv-data-table thead th.dv-col-pinned {
                         z-index: 25 !important;
                         background: #e0f2fe !important;
                         color: #0369a1;
                     }
 
-                    .dv-amis-table th.dv-col-pinned-last,
-                    .dv-amis-table td.dv-col-pinned-last {
+                    .dv-data-table th.dv-col-pinned-last,
+                    .dv-data-table td.dv-col-pinned-last {
                         border-right: 2px solid #93c5fd !important;
                         box-shadow: 6px 0 14px -4px rgba(15, 23, 42, 0.12);
                     }
 
                     /* Cột Thao Tác Ghim Cố Định Bên Phải (Sticky Pinned Right Action Column)
                        Khi lăn chuột / cuộn scroll ngang trái phải, cột này luôn dính cố định ở mép phải */
-                    .dv-amis-table th.dv-col-pinned-right,
-                    .dv-amis-table td.dv-col-pinned-right {
+                    .dv-data-table th.dv-col-pinned-right,
+                    .dv-data-table td.dv-col-pinned-right {
                         position: sticky !important;
                         right: 0 !important;
                         z-index: 18 !important;
@@ -568,13 +568,13 @@
                         text-align: center;
                     }
 
-                    .dv-amis-table thead th.dv-col-pinned-right {
+                    .dv-data-table thead th.dv-col-pinned-right {
                         z-index: 28 !important;
                         background: #f1f5f9 !important;
                         color: #0369a1;
                     }
 
-                    .dv-amis-table tbody tr.dv-data-row:hover td.dv-col-pinned-right {
+                    .dv-data-table tbody tr.dv-data-row:hover td.dv-col-pinned-right {
                         background: #f0f9ff !important;
                     }
 
@@ -611,7 +611,7 @@
                         transition: opacity 0.16s ease, visibility 0.16s ease, transform 0.16s ease;
                     }
 
-                    .dv-amis-table tbody tr.dv-data-row:hover 
+                    .dv-data-table tbody tr.dv-data-row:hover 
                     /* Cột Nút ấn nhanh ở cuối: Luôn hiển thị đầy đủ trên mọi hàng */
                     .dv-actions-cell-always {
                         display: flex;
@@ -656,7 +656,7 @@
                     }
 
                     /* Rê chuột vào dòng: Nổi thanh thao tác nhanh ở mép phải màn hình */
-                    .dv-amis-table tbody tr.dv-data-row:hover .dv-floating-actions-bar {
+                    .dv-data-table tbody tr.dv-data-row:hover .dv-floating-actions-bar {
                         opacity: 1;
                         visibility: visible;
                         transform: translateY(-50%) translateX(0);
@@ -1351,7 +1351,7 @@
                                         id="pinnedColCountBadge">1 ghim</span>
                                 </button>
 
-                                <!-- Popover Tùy biến cột chuẩn MISA AMIS -->
+                                <!-- Popover Tùy biến cột chuẩn CV-DCMS -->
                                 <div class="dv-col-popover" id="colCustomizerPopover" onclick="event.stopPropagation()">
                                     <div
                                         class="p-3 bg-light border-bottom d-flex align-items-center justify-content-between">
@@ -1392,7 +1392,7 @@
 
                     <!-- CHẾ ĐỘ 1: BẢNG DỮ LIỆU THÔNG MINH (ẨN HOÀN TOÀN KHI EMPTY STATE) -->
                     <div class="dv-table-scroll-container" id="dvTableContainer">
-                        <table class="dv-amis-table" id="dvMainDataTable">
+                        <table class="dv-data-table" id="dvMainDataTable">
                             <thead id="dvTableHead">
                                 <!-- Header được render theo cấu hình cột tùy biến -->
                             </thead>
@@ -1405,18 +1405,18 @@
 <!-- CHẾ ĐỘ 2: XEM DẠNG THẺ (CARD VIEW) -->
                     <div class="dv-card-grid" id="dvCardContainer" style="display: none;"></div>
 
-                    <!-- FOOTER PHÂN TRANG CHUẨN MISA AMIS -->
-                    <div id="dvPaginationBar" class="misa-pagination-footer">
+                    <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+                    <div id="dvPaginationBar" class="cv-pagination-footer">
                         <!-- Bên trái: Tổng số -->
-                        <div class="misa-pagination-left">
+                        <div class="cv-pagination-left">
                             Tổng số: <strong id="dvTotalCountText">0</strong>
                         </div>
                         <!-- Bên phải: Số dòng/trang + Range + 4 Nút điều hướng -->
-                        <div class="misa-pagination-right">
+                        <div class="cv-pagination-right">
                             <!-- Dropdown chọn số dòng/trang -->
-                            <div class="misa-page-size-wrapper">
+                            <div class="cv-page-size-wrapper">
                                 <span>Số dòng/trang</span>
-                                <select id="pageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="changeDvPageSize(this.value)">
+                                <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="changeDvPageSize(this.value)">
                                     <option value="10">10</option>
                                     <option value="25">25</option>
                                     <option value="50">50</option>
@@ -1424,7 +1424,7 @@
                                 </select>
                             </div>
                             <!-- Khoảng hiển thị bản ghi (Ví dụ: 1 - 10) -->
-                            <div class="misa-page-range">
+                            <div class="cv-page-range">
                                 <span id="dvPageRangeFrom">0</span> - <span id="dvPageRangeTo">0</span>
                             </div>
                             <!-- Cụm 4 nút phân trang (|< < > >|) -->
@@ -1541,7 +1541,7 @@
     </div>
 
     <!-- ========================================================================= -->
-    <!-- JAVASCRIPT ENGINE: MISA AMIS DATA GRID + PIN COLUMN + FLEXIBLE OPERATORS  -->
+    <!-- JAVASCRIPT ENGINE: CV-DCMS DATA GRID + PIN COLUMN + FLEXIBLE OPERATORS  -->
     <!-- ========================================================================= -->
     <!-- Bootstrap JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -2444,7 +2444,7 @@
         }
 
         // =========================================================================
-        // RENDER BẢNG DỮ LIỆU CHUẨN MISA AMIS (STICKY PINNED COLUMNS + HOVER ACTIONS)
+        // RENDER BẢNG DỮ LIỆU chuẩn CV-DCMS (STICKY PINNED COLUMNS + HOVER ACTIONS)
         // =========================================================================
         function renderMainView() {
             const total = filteredVisits.length;
@@ -2480,7 +2480,7 @@
             if (currentViewMode === 'TABLE') {
                 tableContainer.style.display = 'block';
                 cardContainer.style.display = 'none';
-                renderAmisDataTable(pageVisits);
+                renderDataTable(pageVisits);
             } else {
                 tableContainer.style.display = 'none';
                 cardContainer.style.display = 'grid';
@@ -2508,25 +2508,25 @@
 
             let html = `
                 <!-- 1. Về trang đầu -->
-                <button type="button" class="misa-nav-btn ${isFirst ? 'disabled' : ''}"
+                <button type="button" class="cv-nav-btn ${isFirst ? 'disabled' : ''}"
                         ${isFirst ? 'disabled' : ''}
                         onclick="goToDvPage(1)" title="Trang đầu">
                     <i class="bi bi-chevron-bar-left"></i>
                 </button>
                 <!-- 2. Trang trước -->
-                <button type="button" class="misa-nav-btn ${isFirst ? 'disabled' : ''}"
+                <button type="button" class="cv-nav-btn ${isFirst ? 'disabled' : ''}"
                         ${isFirst ? 'disabled' : ''}
                         onclick="goToDvPage(${dvCurrentPage - 1})" title="Trang trước">
                     <i class="bi bi-chevron-left"></i>
                 </button>
                 <!-- 3. Trang sau -->
-                <button type="button" class="misa-nav-btn ${isLast ? 'disabled' : ''}"
+                <button type="button" class="cv-nav-btn ${isLast ? 'disabled' : ''}"
                         ${isLast ? 'disabled' : ''}
                         onclick="goToDvPage(${dvCurrentPage + 1})" title="Trang sau">
                     <i class="bi bi-chevron-right"></i>
                 </button>
                 <!-- 4. Đến trang cuối -->
-                <button type="button" class="misa-nav-btn ${isLast ? 'disabled' : ''}"
+                <button type="button" class="cv-nav-btn ${isLast ? 'disabled' : ''}"
                         ${isLast ? 'disabled' : ''}
                         onclick="goToDvPage(${Math.max(1, totalPages)})" title="Trang cuối">
                     <i class="bi bi-chevron-bar-right"></i>
@@ -2552,7 +2552,7 @@
             renderMainView();
         }
 
-        function renderAmisDataTable(visits) {
+        function renderDataTable(visits) {
             const thead = document.getElementById('dvTableHead');
             const tbody = document.getElementById('dvTableBody');
 

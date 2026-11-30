@@ -29,7 +29,7 @@
 
             <!-- Vùng nội dung tab Lịch sử thanh toán -->
             <div id="cashierTabContent" class="cashier-tab-content">
-            <!-- Filter Bar Chuẩn MISA / Daily-Visits -->
+            <!-- Filter Bar chuẩn CV-DCMS / Daily-Visits -->
             <div class="fin-card fin-filter-container">
                 <form th:action="@{/payments}" method="get" class="fin-filter-bar">
                     <input type="hidden" name="size" th:value="${pageSize}">
@@ -86,38 +86,38 @@
                 </form>
             </div>
 
-            <!-- Thanh tóm tắt tổng thu theo bộ lọc (kiểu VTTech) -->
-            <div class="fin-vt-summary-grid">
-                <div class="fin-vt-summary-card">
-                    <div class="fin-vt-summary-head">
-                        <span class="fin-vt-summary-label">Tổng thu theo bộ lọc</span>
-                        <a th:href="@{/invoices/create(branchId=${selectedBranchId}, returnUrl='/payments')}" class="fin-vt-quick-btn is-income" title="Lập hóa đơn mới">+</a>
+            <!-- Thanh tóm tắt tổng thu theo bộ lọc (theo bộ lọc) -->
+            <div class="fin-sum-grid">
+                <div class="fin-sum-card">
+                    <div class="fin-sum-head">
+                        <span class="fin-sum-label">Tổng thu theo bộ lọc</span>
+                        <a th:href="@{/invoices/create(branchId=${selectedBranchId}, returnUrl='/payments')}" class="fin-sum-quick-btn is-income" title="Lập hóa đơn mới">+</a>
                     </div>
-                    <p class="fin-vt-summary-value"
+                    <p class="fin-sum-value"
                        th:text="${#numbers.formatDecimal(filteredTotalAmount ?: 0, 1, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</p>
-                    <div class="fin-vt-summary-sub">
+                    <div class="fin-sum-sub">
                         <span th:text="${filterBranchLabel ?: 'Tất cả cơ sở'}">Tất cả cơ sở</span>
                         <span>•</span>
                         <span th:text="${filterPeriodLabel ?: 'Toàn thời gian'}">Toàn thời gian</span>
                     </div>
                 </div>
-                <div class="fin-vt-summary-card">
-                    <div class="fin-vt-summary-head">
-                        <span class="fin-vt-summary-label">Số phiếu thu khớp bộ lọc</span>
+                <div class="fin-sum-card">
+                    <div class="fin-sum-head">
+                        <span class="fin-sum-label">Số phiếu thu khớp bộ lọc</span>
                         <i class="bi bi-receipt text-secondary"></i>
                     </div>
-                    <p class="fin-vt-summary-value is-dark" th:text="${totalElements ?: 0} + ' phiếu'">0 phiếu</p>
-                    <div class="fin-vt-summary-sub">
+                    <p class="fin-sum-value is-dark" th:text="${totalElements ?: 0} + ' phiếu'">0 phiếu</p>
+                    <div class="fin-sum-sub">
                         <span>Tổng số giao dịch thanh toán theo điều kiện đã lọc</span>
                     </div>
                 </div>
-                <div class="fin-vt-summary-card">
-                    <div class="fin-vt-summary-head">
-                        <span class="fin-vt-summary-label">Phạm vi lọc hiện tại</span>
+                <div class="fin-sum-card">
+                    <div class="fin-sum-head">
+                        <span class="fin-sum-label">Phạm vi lọc hiện tại</span>
                         <i class="bi bi-funnel text-primary"></i>
                     </div>
-                    <p class="fin-vt-summary-value" style="font-size: 16px;" th:text="${filterPeriodLabel ?: 'Toàn thời gian'}">Toàn thời gian</p>
-                    <div class="fin-vt-summary-sub">
+                    <p class="fin-sum-value" style="font-size: 16px;" th:text="${filterPeriodLabel ?: 'Toàn thời gian'}">Toàn thời gian</p>
+                    <div class="fin-sum-sub">
                         <span th:text="${selectedPaymentType?.name() == 'PAYMENT' ? 'Thanh toán hóa đơn' : (selectedPaymentType?.name() == 'ADVANCE_DEPOSIT' ? 'Nộp tiền tạm ứng' : 'Tất cả loại phiếu')}">Tất cả loại phiếu</span>
                         <span>•</span>
                         <span th:text="${selectedPaymentMethod?.name() == 'CASH' ? 'Tiền mặt' : (selectedPaymentMethod?.name() == 'BANK_TRANSFER' ? 'Chuyển khoản QR' : (selectedPaymentMethod?.name() == 'POS_CARD' ? 'Quẹt thẻ POS' : (selectedPaymentMethod?.name() == 'DEPOSIT_WALLET' ? 'Ví tạm ứng' : 'Tất cả phương thức')))}">Tất cả phương thức</span>
@@ -211,38 +211,38 @@
                     </table>
                 </div>
 
-                <!-- Pagination MISA -->
-                <div class="misa-pagination-footer">
-                    <div class="misa-pagination-left">
+                <!-- Pagination CV-DCMS -->
+                <div class="cv-pagination-footer">
+                    <div class="cv-pagination-left">
                         Tổng số: <strong th:text="${totalItems != null ? totalItems : 0}">0</strong>
                     </div>
-                    <div class="misa-pagination-right">
-                        <div class="misa-page-size-wrapper">
+                    <div class="cv-pagination-right">
+                        <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
-                            <select id="pageSizeSelect" class="form-select form-select-sm misa-page-size-select" onchange="changePageSize(this.value)" aria-label="Số dòng trên mỗi trang">
+                            <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" onchange="changePageSize(this.value)" aria-label="Số dòng trên mỗi trang">
                                 <option value="10" th:selected="${pageSize == 10}">10</option>
                                 <option value="25" th:selected="${pageSize == 25}">25</option>
                                 <option value="50" th:selected="${pageSize == 50}">50</option>
                                 <option value="100" th:selected="${pageSize == 100}">100</option>
                             </select>
                         </div>
-                        <div class="misa-page-range">
+                        <div class="cv-page-range">
                             <span th:text="${fromItem != null ? fromItem : 0}">0</span> - <span th:text="${toItem != null ? toItem : 0}">0</span>
                         </div>
                         <div class="d-flex align-items-center gap-1">
-                            <a class="misa-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''"
+                            <a class="cv-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                th:href="@{/payments(page=0, size=${pageSize}, branchId=${selectedBranchId}, paymentType=${selectedPaymentType}, paymentMethod=${selectedPaymentMethod}, startDate=${startDate}, endDate=${endDate}, keyword=${keyword})}" title="Trang đầu">
                                 <i class="bi bi-chevron-bar-left"></i>
                             </a>
-                            <a class="misa-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''"
+                            <a class="cv-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                th:href="@{/payments(page=${currentPage - 1}, size=${pageSize}, branchId=${selectedBranchId}, paymentType=${selectedPaymentType}, paymentMethod=${selectedPaymentMethod}, startDate=${startDate}, endDate=${endDate}, keyword=${keyword})}" title="Trang trước">
                                 <i class="bi bi-chevron-left"></i>
                             </a>
-                            <a class="misa-nav-btn" th:classappend="${currentPage >= (totalPages != null and totalPages > 0 ? totalPages - 1 : 0)} ? 'disabled' : ''"
+                            <a class="cv-nav-btn" th:classappend="${currentPage >= (totalPages != null and totalPages > 0 ? totalPages - 1 : 0)} ? 'disabled' : ''"
                                th:href="@{/payments(page=${currentPage + 1}, size=${pageSize}, branchId=${selectedBranchId}, paymentType=${selectedPaymentType}, paymentMethod=${selectedPaymentMethod}, startDate=${startDate}, endDate=${endDate}, keyword=${keyword})}" title="Trang sau">
                                 <i class="bi bi-chevron-right"></i>
                             </a>
-                            <a class="misa-nav-btn" th:classappend="${currentPage >= (totalPages != null and totalPages > 0 ? totalPages - 1 : 0)} ? 'disabled' : ''"
+                            <a class="cv-nav-btn" th:classappend="${currentPage >= (totalPages != null and totalPages > 0 ? totalPages - 1 : 0)} ? 'disabled' : ''"
                                th:href="@{/payments(page=${totalPages != null and totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, branchId=${selectedBranchId}, paymentType=${selectedPaymentType}, paymentMethod=${selectedPaymentMethod}, startDate=${startDate}, endDate=${endDate}, keyword=${keyword})}" title="Trang cuối">
                                 <i class="bi bi-chevron-bar-right"></i>
                             </a>

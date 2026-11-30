@@ -30,7 +30,7 @@
                         border-top-left-radius: 15px;
                         border-top-right-radius: 15px;
                     }
-                    .staff-table-card .misa-pagination-footer {
+                    .staff-table-card .cv-pagination-footer {
                         border-bottom-left-radius: 15px;
                         border-bottom-right-radius: 15px;
                     }
@@ -60,12 +60,12 @@
                         background: #64748b !important;
                     }
                     /* Để table_style.html quản lý table-layout: fixed & độ rộng cột độc lập (tránh width: 100% !important làm co ép cột Cơ sở) */
-                    .dv-amis-table thead th {
+                    .dv-data-table thead th {
                         position: sticky !important;
                         top: 0 !important;
                         z-index: 10 !important;
                     }
-                    .dv-amis-table td[data-col="branch"] .chip {
+                    .dv-data-table td[data-col="branch"] .chip {
                         max-width: 100%;
                         display: inline-flex;
                         align-items: center;
@@ -73,26 +73,26 @@
                         text-overflow: ellipsis;
                         white-space: nowrap;
                     }
-                    .dv-amis-table td[data-col="branch"] .chip > span {
+                    .dv-data-table td[data-col="branch"] .chip > span {
                         overflow: hidden;
                         text-overflow: ellipsis;
                         white-space: nowrap;
                     }
                     /* Cột được ghim cố định bên trái */
-                    .dv-amis-table thead th.news-col-pinned {
+                    .dv-data-table thead th.news-col-pinned {
                         position: sticky !important;
                         z-index: 25 !important;
                         background: #e2e8f0 !important;
                         box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.14) !important;
                     }
-                    .dv-amis-table tbody tr.dv-data-row td.news-col-pinned {
+                    .dv-data-table tbody tr.dv-data-row td.news-col-pinned {
                         position: sticky !important;
                         z-index: 15 !important;
                         background: #ffffff !important;
                         box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.10) !important;
                     }
-                    .dv-amis-table tbody tr.dv-data-row:hover td.news-col-pinned,
-                    .dv-amis-table tbody tr.dv-data-row.is-row-hovered td.news-col-pinned {
+                    .dv-data-table tbody tr.dv-data-row:hover td.news-col-pinned,
+                    .dv-data-table tbody tr.dv-data-row.is-row-hovered td.news-col-pinned {
                         background: #f0f9ff !important;
                     }
                     /* Popover Tùy biến cột chuẩn Enterprise */
@@ -212,7 +212,7 @@
                     </div>
                 </div>
 
-                <!-- THANH TAB NGANG PHÂN HỆ QUẢN LÝ TIN TỨC & TRUYỀN THÔNG (Chuẩn DentalSoft) -->
+                <!-- THANH TAB NGANG PHÂN HỆ QUẢN LÝ TIN TỨC & TRUYỀN THÔNG (Chuẩn CV-DCMS) -->
                 <nav th:replace="~{fragments/news_tabs :: newsTabs('news')}"></nav>
 
                 <!-- 4 THẺ KPI TỔNG QUAN (Đồng bộ chuẩn /doctor/daily-visits & accounts) -->
@@ -456,7 +456,7 @@
                     </div>
 
                     <div class="dv-table-scroll-container">
-                        <table class="dv-amis-table" id="newsTable">
+                        <table class="dv-data-table" id="newsTable">
                             <thead>
                             <tr>
                                 <th data-col="stt" style="width: 65px; min-width: 65px;" class="text-center">
@@ -626,16 +626,16 @@
                         </table>
                     </div>
 
-                    <!-- FOOTER PHÂN TRANG CHUẨN MISA -->
-                    <div class="misa-pagination-footer">
-                        <div class="misa-pagination-left">
+                    <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+                    <div class="cv-pagination-footer">
+                        <div class="cv-pagination-left">
                             Tổng số: <strong th:text="${totalItems}">0</strong>
                         </div>
 
-                        <div class="misa-pagination-right">
-                            <div class="misa-page-size-wrapper">
+                        <div class="cv-pagination-right">
+                            <div class="cv-page-size-wrapper">
                                 <span>Số dòng/trang</span>
-                                <select id="pageSizeSelect" class="form-select form-select-sm misa-page-size-select" aria-label="Số dòng trên mỗi trang">
+                                <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang">
                                     <option value="10" th:selected="${pageSize == 10}">10</option>
                                     <option value="25" th:selected="${pageSize == 25}">25</option>
                                     <option value="50" th:selected="${pageSize == 50}">50</option>
@@ -643,31 +643,31 @@
                                 </select>
                             </div>
 
-                            <div class="misa-page-range">
+                            <div class="cv-page-range">
                                 <span th:text="${fromItem}">0</span> - <span th:text="${toItem}">0</span>
                             </div>
 
                             <div class="d-flex align-items-center gap-1">
                                 <a th:href="@{/admin/news(page=0, size=${pageSize}, keyword=${keyword}, branchId=${branchId}, status=${status}, sort=${sort}, direction=${direction})}"
-                                   class="misa-nav-btn"
+                                   class="cv-nav-btn"
                                    th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                    title="Trang đầu">
                                     <i class="bi bi-chevron-bar-left"></i>
                                 </a>
                                 <a th:href="@{/admin/news(page=${currentPage - 1}, size=${pageSize}, keyword=${keyword}, branchId=${branchId}, status=${status}, sort=${sort}, direction=${direction})}"
-                                   class="misa-nav-btn"
+                                   class="cv-nav-btn"
                                    th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                    title="Trang trước">
                                     <i class="bi bi-chevron-left"></i>
                                 </a>
                                 <a th:href="@{/admin/news(page=${currentPage + 1}, size=${pageSize}, keyword=${keyword}, branchId=${branchId}, status=${status}, sort=${sort}, direction=${direction})}"
-                                   class="misa-nav-btn"
+                                   class="cv-nav-btn"
                                    th:classappend="${currentPage >= totalPages - 1} ? 'disabled' : ''"
                                    title="Trang sau">
                                     <i class="bi bi-chevron-right"></i>
                                 </a>
                                 <a th:href="@{/admin/news(page=${totalPages - 1}, size=${pageSize}, keyword=${keyword}, branchId=${branchId}, status=${status}, sort=${sort}, direction=${direction})}"
-                                   class="misa-nav-btn"
+                                   class="cv-nav-btn"
                                    th:classappend="${currentPage >= totalPages - 1} ? 'disabled' : ''"
                                    title="Trang cuối">
                                     <i class="bi bi-chevron-bar-right"></i>

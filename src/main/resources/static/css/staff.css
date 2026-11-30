@@ -1,9 +1,9 @@
 /* =====================================================================
-   FT41 - Quản lý hồ sơ nhân sự (Thiết kế chuẩn MISA AMIS theo Ảnh 2)
+   FT41 - Quản lý hồ sơ nhân sự (Thiết kế chuẩn CV-DCMS theo Ảnh 2)
    Tông màu chủ đạo: Xanh dương (#2563eb) & Đen/Slate (#0f172a).
    Font chữ: Thống nhất "Be Vietnam Pro", system-ui, sans-serif.
    Bảng: Kéo chỉnh độ rộng cột (Resizable), Checkbox, Ghim cột, Hover Icons.
-   Footer: Chuẩn phân trang MISA (Tổng số, Số dòng/trang, Navigation).
+   Footer: chuẩn phân trang CV-DCMS (Tổng số, Số dòng/trang, Navigation).
    ===================================================================== */
 
 :root {
@@ -149,7 +149,7 @@ body.staff-page-body .app-content {
     color: var(--staff-ink);
 }
 
-/* ---------- Toolbar / Bộ lọc MISA AMIS (Ảnh 2) ---------- */
+/* ---------- Toolbar / Bộ lọc CV-DCMS (Ảnh 2) ---------- */
 .staff-toolbar-card {
     background: #ffffff;
     border: 1px solid var(--staff-border);
@@ -238,7 +238,7 @@ body.staff-page-body .app-content {
     margin-left: 4px;
 }
 
-/* ---------- Bảng dữ liệu MISA (Table) - Chiếm trọn chiều cao màn hình ---------- */
+/* ---------- Bảng dữ liệu CV-DCMS (Table) - Chiếm trọn chiều cao màn hình ---------- */
 .staff-table-card {
     background: #ffffff;
     border: 1px solid var(--staff-border);
@@ -289,7 +289,7 @@ body.staff-page-body .app-content {
 }
 
 .staff-modern-table,
-.dv-amis-table {
+.dv-data-table {
     margin-bottom: 0;
     border-collapse: separate;
     border-spacing: 0;
@@ -344,7 +344,7 @@ body.staff-page-body .app-content {
     background-color: #f8fafc;
 }
 
-/* Thanh thao tác cố định ở cuối bảng khi Hover dòng (Chuẩn MISA AMIS Table)
+/* Thanh thao tác cố định ở cuối bảng khi Hover dòng (chuẩn bảng CV-DCMS)
    Luôn ghim cố định ở mép phải của bảng, không bị trôi hay mất khi kéo rộng cột hoặc cuộn ngang */
 .staff-row-floating-actions-bar {
     position: absolute;
@@ -372,7 +372,7 @@ body.staff-page-body .app-content {
 }
 
 /* =====================================================================
-   CỘT TRẠNG THÁI & FLOATING ACTIONS KHI HOVER (CHUẨN MISA AMIS TABLE)
+   CỘT TRẠNG THÁI & FLOATING ACTIONS KHI HOVER (chuẩn bảng CV-DCMS)
    - Cột Trạng thái cuộn tự nhiên theo dữ liệu bảng, không ghim cứng.
    - Ô trạng thái dùng Flexbox giúp nhãn và cụm nút thao tác luôn thẳng hàng tuyệt đối.
    - Cụm 2 nút thao tác (Xem chi tiết 👁 & Chỉnh sửa ✏️) CHỈ HIỆN KHI HOVER VÀO DÒNG.
@@ -386,11 +386,11 @@ body.staff-page-body .app-content {
     position: relative;
 }
 
-.staff-status-wrapper .misa-status-badge {
+.staff-status-wrapper .cv-status-badge {
     flex-shrink: 0;
 }
 
-/* Thao tác dòng: Nổi bật ở góc phải của dòng khi Hover (Chuẩn MISA AMIS) */
+/* Thao tác dòng: Nổi bật ở góc phải của dòng khi Hover (chuẩn CV-DCMS) */
 .staff-row-floating-actions {
     display: inline-flex;
     align-items: center;
@@ -556,8 +556,8 @@ body.staff-page-body .app-content {
     box-shadow: 0 2px 4px rgba(2, 132, 199, 0.25);
 }
 
-/* Trạng thái chuẩn MISA pill badge (Ảnh 2) */
-.misa-status-badge {
+/* Trạng thái chuẩn pill badge */
+.cv-status-badge {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -568,20 +568,20 @@ body.staff-page-body .app-content {
     line-height: 1.2;
 }
 
-.misa-status-badge--active {
+.cv-status-badge--active {
     background: #f0fdf4;
     color: #16a34a;
     border: 1px solid #bbf7d0;
 }
 
-.misa-status-badge--on_leave {
+.cv-status-badge--on_leave {
     background: #fffbeb;
     color: #d97706;
     border: 1px solid #fde68a;
 }
 
-.misa-status-badge--ended,
-.misa-status-badge--inactive {
+.cv-status-badge--ended,
+.cv-status-badge--inactive {
     background: #f8fafc;
     color: #64748b;
     border: 1px solid #e2e8f0;
@@ -602,8 +602,8 @@ body.staff-page-body .app-content {
     cursor: help;
 }
 
-/* ---------- Footer Phân Trang Chuẩn MISA (Ảnh 2) ---------- */
-.misa-pagination-footer {
+/* ---------- Footer Phân Trang chuẩn CV-DCMS (Ảnh 2) ---------- */
+.cv-pagination-footer {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -614,18 +614,18 @@ body.staff-page-body .app-content {
     color: #334155;
 }
 
-.misa-pagination-left {
+.cv-pagination-left {
     font-size: 0.85rem;
     color: #475569;
 }
 
-.misa-pagination-right {
+.cv-pagination-right {
     display: flex;
     align-items: center;
     gap: 12px;
 }
 
-.misa-page-size-wrapper {
+.cv-page-size-wrapper {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -634,7 +634,7 @@ body.staff-page-body .app-content {
     white-space: nowrap;
 }
 
-.misa-page-size-select {
+.cv-page-size-select {
     height: 30px;
     width: 68px !important;
     display: inline-block !important;
@@ -646,13 +646,13 @@ body.staff-page-body .app-content {
     cursor: pointer;
 }
 
-.misa-page-range {
+.cv-page-range {
     font-size: 0.85rem;
     color: #334155;
     font-weight: 500;
 }
 
-.misa-nav-btn {
+.cv-nav-btn {
     width: 28px;
     height: 28px;
     border-radius: 4px;
@@ -668,19 +668,19 @@ body.staff-page-body .app-content {
     text-decoration: none;
 }
 
-.misa-nav-btn:hover:not(.disabled) {
+.cv-nav-btn:hover:not(.disabled) {
     background: #f1f5f9;
     color: var(--staff-ink);
     border-color: #cbd5e1;
 }
 
-.misa-nav-btn.disabled {
+.cv-nav-btn.disabled {
     color: #cbd5e1;
     cursor: not-allowed;
     pointer-events: none;
 }
 
-/* ---------- Drawer Tùy Chỉnh Cột (MISA AMIS Style) ---------- */
+/* ---------- Drawer Tùy Chỉnh Cột (CV-DCMS Style) ---------- */
 .custom-column-offcanvas {
     width: 440px !important;
     border-left: 1px solid var(--staff-border);
@@ -817,7 +817,7 @@ body.staff-page-body .app-content {
 }
 
 /* =====================================================================
-   CHI TIẾT NHÂN VIÊN (STAFF DETAIL VIEW CHUẨN MISA / ENTERPRISE)
+   CHI TIẾT NHÂN VIÊN (STAFF DETAIL VIEW chuẩn CV-DCMS / ENTERPRISE)
    ===================================================================== */
 .staff-breadcrumb-back {
     display: inline-flex;
@@ -1078,7 +1078,7 @@ body.staff-page-body .app-content {
 }
 
 /* =========================================================================
-   ĐỒNG BỘ 100% GIAO DIỆN BẢNG VỚI /doctor/daily-visits (.dv-grid-card + .dv-amis-table)
+   ĐỒNG BỘ 100% GIAO DIỆN BẢNG VỚI /doctor/daily-visits (.dv-grid-card + .dv-data-table)
    Áp dụng cho: Quản lý tài khoản, Quản lý nhân sự, Quản lý cơ sở, Duyệt nghỉ phép, Nhật ký thao tác
    ========================================================================= */
 
@@ -1124,8 +1124,8 @@ body.staff-page-body .app-content {
     height: 8px;
 }
 
-/* 4. Cấu trúc Bảng hiện đại AMIS (Chuẩn .dv-amis-table) */
-.dv-amis-table,
+/* 4. Cấu trúc Bảng hiện đại CV-DCMS (Chuẩn .dv-data-table) */
+.dv-data-table,
 .staff-modern-table {
     width: 100%;
     border-collapse: separate;
@@ -1134,7 +1134,7 @@ body.staff-page-body .app-content {
 }
 
 /* 5. Tiêu đề cột Header (Thead Th) */
-.dv-amis-table thead th,
+.dv-data-table thead th,
 .staff-modern-table thead th {
     background: #f1f5f9;
     color: #334155;
@@ -1153,7 +1153,7 @@ body.staff-page-body .app-content {
     transition: background 0.15s;
 }
 
-.dv-amis-table thead th:hover,
+.dv-data-table thead th:hover,
 .staff-modern-table thead th:hover {
     background: #e2e8f0;
 }
@@ -1191,13 +1191,13 @@ body.staff-page-body .app-content {
 }
 
 /* 6. Dòng dữ liệu & Ô dữ liệu (Tbody Td) */
-.dv-amis-table tbody tr.dv-data-row,
+.dv-data-table tbody tr.dv-data-row,
 .staff-modern-table tbody tr {
     position: relative;
     transition: background-color 0.12s ease;
 }
 
-.dv-amis-table tbody tr.dv-data-row td:not(.dv-floating-actions-track),
+.dv-data-table tbody tr.dv-data-row td:not(.dv-floating-actions-track),
 .staff-modern-table tbody td:not(.dv-floating-actions-track) {
     padding: 16px 18px;
     border-bottom: 1px solid #e2e8f0;
@@ -1210,7 +1210,7 @@ body.staff-page-body .app-content {
     white-space: nowrap;
 }
 
-.dv-amis-table tbody tr.dv-data-row:hover td,
+.dv-data-table tbody tr.dv-data-row:hover td,
 .staff-modern-table tbody tr:hover td,
 .staff-modern-table tbody tr.is-row-hovered td {
     background: #f0f9ff !important;
@@ -1365,7 +1365,7 @@ body.staff-page-body .app-content {
 }
 
 /* 10. Cột thao tác (Nút ấn nhanh) */
-.dv-amis-table thead th[data-col="actions"],
+.dv-data-table thead th[data-col="actions"],
 .staff-modern-table thead th[data-col="actions"] {
     padding: 15px 18px !important;
     color: #0369a1 !important;
@@ -1373,7 +1373,7 @@ body.staff-page-body .app-content {
     background: #f1f5f9;
 }
 
-.dv-amis-table tbody td[data-col="actions"],
+.dv-data-table tbody td[data-col="actions"],
 .staff-modern-table tbody td[data-col="actions"] {
     padding: 12px 18px !important;
     text-align: center !important;
@@ -1433,9 +1433,9 @@ body.staff-page-body .app-content {
     z-index: 60 !important;
 }
 
-.dv-amis-table tbody tr:hover .dv-floating-actions-bar,
-.dv-amis-table tbody tr.dv-data-row:hover .dv-floating-actions-bar,
-.dv-amis-table tbody tr.is-row-hovered .dv-floating-actions-bar,
+.dv-data-table tbody tr:hover .dv-floating-actions-bar,
+.dv-data-table tbody tr.dv-data-row:hover .dv-floating-actions-bar,
+.dv-data-table tbody tr.is-row-hovered .dv-floating-actions-bar,
 .staff-modern-table tbody tr:hover .dv-floating-actions-bar,
 .staff-modern-table tbody tr.dv-data-row:hover .dv-floating-actions-bar,
 .staff-modern-table tbody tr.is-row-hovered .dv-floating-actions-bar {
