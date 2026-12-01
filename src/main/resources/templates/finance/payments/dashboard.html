@@ -52,15 +52,6 @@
                                         title="Tìm kiếm nhanh bệnh nhân khi chỉ nhớ 1 phần thông tin">
                                 </div>
 
-                                <!-- Ô tìm kiếm keyword -->
-                                <div class="fin-form-group fin-search-group" style="flex: 1 1 260px; min-width: 220px;">
-                                    <i class="bi bi-search search-lead-icon"></i>
-                                    <input type="text" id="cashierSearchKeyword" name="keyword"
-                                        th:value="${pendingKeyword}" class="fin-input"
-                                        placeholder="Mã BN, Tên BN, SĐT, Mã ca khám, Mã HĐ..." autocomplete="off"
-                                        title="Tìm kiếm nhanh bệnh nhân khi chỉ nhớ 1 phần thông tin">
-                                </div>
-
                                 <!-- Lọc theo Cơ sở chi nhánh -->
                                 <div class="fin-form-group" style="flex: 0 1 170px; min-width: 140px;">
                                     <select id="pendingBranchSelect" name="pendingBranchId" class="fin-select"
@@ -197,23 +188,29 @@
                         <div class="fin-card fin-table-card p-0">
                             <div class="fin-grid-topbar">
                                 <div class="fin-topbar-left">
-                                    Hiển thị <span class="text-primary fw-bolder" th:text="${pendingPatients != null ? pendingPatients.size() : 0}">0</span> bệnh nhân
+                                    Hiển thị <span class="text-primary fw-bolder"
+                                        th:text="${pendingPatients != null ? pendingPatients.size() : 0}">0</span> bệnh
+                                    nhân
                                     <span class="text-muted mx-1">•</span>
-                                    <span class="text-secondary fw-semibold" th:if="${pendingFromDate == null and pendingToDate == null}">Tất cả các ngày</span>
-                                    <span class="text-secondary fw-semibold" th:if="${pendingFromDate != null or pendingToDate != null}"
-                                          th:text="'Từ ' + (${pendingFromDate != null} ? ${#temporals.format(pendingFromDate, 'dd/MM/yyyy')} : 'đầu') + ' đến ' + (${pendingToDate != null} ? ${#temporals.format(pendingToDate, 'dd/MM/yyyy')} : 'nay')"></span>
+                                    <span class="text-secondary fw-semibold"
+                                        th:if="${pendingFromDate == null and pendingToDate == null}">Tất cả các
+                                        ngày</span>
+                                    <span class="text-secondary fw-semibold"
+                                        th:if="${pendingFromDate != null or pendingToDate != null}"
+                                        th:text="'Từ ' + (${pendingFromDate != null} ? ${#temporals.format(pendingFromDate, 'dd/MM/yyyy')} : 'đầu') + ' đến ' + (${pendingToDate != null} ? ${#temporals.format(pendingToDate, 'dd/MM/yyyy')} : 'nay')"></span>
                                 </div>
                             </div>
 
                             <!-- Khung bảng danh sách bệnh nhân -->
                             <div class="fin-table-wrapper">
-                                <table class="fin-table"
-                                       data-enhanced-table="cashier-pending-patients"
-                                       data-config-version="2.0">
+                                <table class="fin-table" data-enhanced-table="cashier-pending-patients"
+                                    data-config-version="2.0">
                                     <thead>
                                         <tr>
-                                            <th class="text-center" data-column-key="stt" data-column-required="true" data-column-pinned="true" style="width: 55px;">STT</th>
-                                            <th data-column-key="patient" data-column-required="true" data-column-pinned="true">Bệnh nhân</th>
+                                            <th class="text-center" data-column-key="stt" data-column-required="true"
+                                                data-column-pinned="true" style="width: 55px;">STT</th>
+                                            <th data-column-key="patient" data-column-required="true"
+                                                data-column-pinned="true">Bệnh nhân</th>
                                             <th data-column-key="phone">Số điện thoại</th>
                                             <th data-column-key="branch">Cơ sở liên quan</th>
                                             <th class="text-center" data-column-key="unbilled_visits">Số ca chờ lập</th>
@@ -223,7 +220,9 @@
                                             <th class="text-end" data-column-key="remaining_debt">Còn nợ</th>
                                             <th class="text-end" data-column-key="deposit_balance">Ví tạm ứng</th>
                                             <th class="text-center" data-column-key="status">Trạng thái xử lý</th>
-                                            <th class="text-center" data-column-key="actions" data-column-action="true" data-column-required="true" data-column-pinnable="true" style="min-width: 130px; width: 140px;">Thao tác</th>
+                                            <th class="text-center" data-column-key="actions" data-column-action="true"
+                                                data-column-required="true" data-column-pinnable="true"
+                                                style="min-width: 130px; width: 140px;">Thao tác</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -233,10 +232,12 @@
                                                     <i class="bi bi-inbox empty-icon"></i>
                                                     <h6>Không có bệnh nhân chờ xử lý</h6>
                                                     <p th:if="${pendingKeyword == null or pendingKeyword.isEmpty()}">
-                                                        Không có bệnh nhân nào đang chờ lập hóa đơn hoặc chờ thu tiền trong phạm vi lọc.
+                                                        Không có bệnh nhân nào đang chờ lập hóa đơn hoặc chờ thu tiền
+                                                        trong phạm vi lọc.
                                                     </p>
                                                     <p th:if="${pendingKeyword != null and !pendingKeyword.isEmpty()}">
-                                                        Không tìm thấy bệnh nhân nào khớp với từ khóa "<strong th:text="${pendingKeyword}"></strong>".
+                                                        Không tìm thấy bệnh nhân nào khớp với từ khóa "<strong
+                                                            th:text="${pendingKeyword}"></strong>".
                                                     </p>
                                                 </div>
                                             </td>
@@ -245,85 +246,103 @@
                                             th:classappend="${patient != null and patient.profileId == p.profileId} ? 'table-primary border-primary' : ''">
                                             <!-- STT -->
                                             <td data-column-key="stt" class="text-center text-muted fw-medium"
-                                                th:text="${(currentPendingPage * (pageSize ?: 10)) + stat.index + 1}">1</td>
+                                                th:text="${(currentPendingPage * (pageSize ?: 10)) + stat.index + 1}">1
+                                            </td>
 
                                             <!-- Bệnh nhân (Tên & Mã) - Bấm nhảy sang trang chi tiết bệnh nhân -->
                                             <td data-column-key="patient">
                                                 <div>
                                                     <a th:href="@{/payments/patient/{id}(id=${p.profileId})}"
-                                                       class="fw-bold text-dark text-decoration-none patient-name"
-                                                       th:text="${p.fullName}"
-                                                       title="Bấm để xem chi tiết tài chính của bệnh nhân này trên trang riêng">
+                                                        class="fw-bold text-dark text-decoration-none patient-name"
+                                                        th:text="${p.fullName}"
+                                                        title="Bấm để xem chi tiết tài chính của bệnh nhân này trên trang riêng">
                                                         Nguyễn Văn A
                                                     </a>
-                                                    <span th:if="${patient != null and patient.profileId == p.profileId}"
-                                                          class="badge bg-primary text-white ms-1" style="font-size: 10px;">Đang chọn</span>
+                                                    <span
+                                                        th:if="${patient != null and patient.profileId == p.profileId}"
+                                                        class="badge bg-primary text-white ms-1"
+                                                        style="font-size: 10px;">Đang chọn</span>
                                                 </div>
-                                                <span class="badge bg-secondary-subtle text-secondary border font-monospace"
-                                                      th:text="${p.patientCode}" style="font-size: 11px;">BN0001</span>
+                                                <span
+                                                    class="badge bg-secondary-subtle text-secondary border font-monospace"
+                                                    th:text="${p.patientCode}" style="font-size: 11px;">BN0001</span>
                                             </td>
 
                                             <!-- SĐT -->
-                                            <td data-column-key="phone" th:text="${p.phoneNumber != null ? p.phoneNumber : '-'}">0912345678</td>
+                                            <td data-column-key="phone"
+                                                th:text="${p.phoneNumber != null ? p.phoneNumber : '-'}">0912345678</td>
 
                                             <!-- Cơ sở liên quan -->
                                             <td data-column-key="branch">
-                                                <span th:text="${p.branchNames != null ? p.branchNames : 'Toàn hệ thống'}">Cơ sở 1</span>
+                                                <span
+                                                    th:text="${p.branchNames != null ? p.branchNames : 'Toàn hệ thống'}">Cơ
+                                                    sở 1</span>
                                             </td>
 
                                             <!-- Số ca chờ lập HĐ -->
                                             <td data-column-key="unbilled_visits" class="text-center">
                                                 <span th:if="${p.unbilledVisitCount > 0}"
-                                                      class="badge bg-warning-subtle text-warning border border-warning-subtle fw-bold px-2 py-1"
-                                                      th:text="${p.unbilledVisitCount}">1</span>
+                                                    class="badge bg-warning-subtle text-warning border border-warning-subtle fw-bold px-2 py-1"
+                                                    th:text="${p.unbilledVisitCount}">1</span>
                                                 <span th:if="${p.unbilledVisitCount == 0}" class="text-muted">-</span>
                                             </td>
 
                                             <!-- Số HĐ còn nợ -->
                                             <td data-column-key="unpaid_invoices" class="text-center">
                                                 <span th:if="${p.unpaidInvoiceCount > 0}"
-                                                      class="badge bg-danger-subtle text-danger border border-danger-subtle fw-bold px-2 py-1"
-                                                      th:text="${p.unpaidInvoiceCount}">1</span>
+                                                    class="badge bg-danger-subtle text-danger border border-danger-subtle fw-bold px-2 py-1"
+                                                    th:text="${p.unpaidInvoiceCount}">1</span>
                                                 <span th:if="${p.unpaidInvoiceCount == 0}" class="text-muted">-</span>
                                             </td>
 
                                             <!-- Tổng phải trả (HĐ hiệu lực) -->
                                             <td data-column-key="total_billed" class="text-end fw-medium"
-                                                th:text="${#numbers.formatDecimal(p.totalBilled, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
+                                                th:text="${#numbers.formatDecimal(p.totalBilled, 0, 'COMMA', 0, 'POINT')} + ' đ'">
+                                                0 đ</td>
 
                                             <!-- Đã thanh toán -->
                                             <td data-column-key="total_paid" class="text-end text-success fw-medium"
-                                                th:text="${#numbers.formatDecimal(p.totalPaid, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
+                                                th:text="${#numbers.formatDecimal(p.totalPaid, 0, 'COMMA', 0, 'POINT')} + ' đ'">
+                                                0 đ</td>
 
                                             <!-- Còn nợ -->
                                             <td data-column-key="remaining_debt" class="text-end fw-bold"
                                                 th:classappend="${p.remainingDebt > 0} ? 'text-danger' : 'text-success'"
-                                                th:text="${#numbers.formatDecimal(p.remainingDebt, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
+                                                th:text="${#numbers.formatDecimal(p.remainingDebt, 0, 'COMMA', 0, 'POINT')} + ' đ'">
+                                                0 đ</td>
 
                                             <!-- Số dư ví tạm ứng (Toàn hệ thống) -->
                                             <td data-column-key="deposit_balance" class="text-end">
                                                 <span class="fw-bold text-dark"
-                                                      th:text="${#numbers.formatDecimal(p.depositBalance, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</span>
-                                                <small class="d-block text-muted" style="font-size: 10px;">(Toàn hệ thống)</small>
+                                                    th:text="${#numbers.formatDecimal(p.depositBalance, 0, 'COMMA', 0, 'POINT')} + ' đ'">0
+                                                    đ</span>
+                                                <small class="d-block text-muted" style="font-size: 10px;">(Toàn hệ
+                                                    thống)</small>
                                             </td>
 
                                             <!-- Trạng thái xử lý -->
                                             <td data-column-key="status" class="text-center">
                                                 <div class="d-flex flex-column gap-1 align-items-center">
                                                     <span th:if="${p.hasUnbilledItems}"
-                                                          class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 11px;">
+                                                        class="badge bg-warning-subtle text-warning border border-warning-subtle"
+                                                        style="font-size: 11px;">
                                                         <i class="bi bi-clock-history me-1"></i>Chờ lập HĐ
                                                     </span>
                                                     <span th:if="${p.hasUnpaidInvoices}"
-                                                          class="badge bg-danger-subtle text-danger border border-danger-subtle" style="font-size: 11px;">
+                                                        class="badge bg-danger-subtle text-danger border border-danger-subtle"
+                                                        style="font-size: 11px;">
                                                         <i class="bi bi-cash-stack me-1"></i>Chờ thu tiền
                                                     </span>
-                                                    <span th:if="${!p.hasUnbilledItems and !p.hasUnpaidInvoices and p.totalBilled > 0}"
-                                                          class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 11px;">
+                                                    <span
+                                                        th:if="${!p.hasUnbilledItems and !p.hasUnpaidInvoices and p.totalBilled > 0}"
+                                                        class="badge bg-success-subtle text-success border border-success-subtle"
+                                                        style="font-size: 11px;">
                                                         <i class="bi bi-check-circle me-1"></i>Không có việc chờ
                                                     </span>
-                                                    <span th:if="${!p.hasUnbilledItems and !p.hasUnpaidInvoices and p.totalBilled == 0}"
-                                                          class="badge bg-secondary-subtle text-secondary border border-secondary-subtle" style="font-size: 11px;">
+                                                    <span
+                                                        th:if="${!p.hasUnbilledItems and !p.hasUnpaidInvoices and p.totalBilled == 0}"
+                                                        class="badge bg-secondary-subtle text-secondary border border-secondary-subtle"
+                                                        style="font-size: 11px;">
                                                         <i class="bi bi-dash-circle me-1"></i>Chưa có hóa đơn
                                                     </span>
                                                 </div>
@@ -332,8 +351,8 @@
                                             <!-- Thao tác: Bấm nhảy sang trang chi tiết bệnh nhân -->
                                             <td class="text-center" data-column-key="actions" data-column-action="true">
                                                 <a th:href="@{/payments/patient/{id}(id=${p.profileId})}"
-                                                   class="fin-table-btn fin-table-btn-view"
-                                                   title="Xem thông tin chi tiết tài chính của bệnh nhân này trên trang riêng">
+                                                    class="fin-table-btn fin-table-btn-view"
+                                                    title="Xem thông tin chi tiết tài chính của bệnh nhân này trên trang riêng">
                                                     <i class="bi bi-eye"></i> <span>Xem thông tin</span>
                                                 </a>
                                             </td>
@@ -342,39 +361,53 @@
                                 </table>
                             </div>
 
-                            <!-- Pagination CV-DCMS đồng bộ các bảng Tài chính -->
-                            <div class="cv-pagination-footer">
-                                <div class="cv-pagination-left">
-                                    Tổng số: <strong th:text="${pendingPatientsPage != null ? pendingPatientsPage.totalElements : 0}">0</strong>
+                            <!-- Pagination MISA đồng bộ các bảng Tài chính -->
+                            <div class="misa-pagination-footer">
+                                <div class="misa-pagination-left">
+                                    Tổng số: <strong
+                                        th:text="${pendingPatientsPage != null ? pendingPatientsPage.totalElements : 0}">0</strong>
                                 </div>
-                                <div class="cv-pagination-right">
-                                    <div class="cv-page-size-wrapper">
+                                <div class="misa-pagination-right">
+                                    <div class="misa-page-size-wrapper">
                                         <span>Số dòng/trang</span>
-                                        <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" onchange="changePageSize(this.value)" aria-label="Số dòng trên mỗi trang">
+                                        <select id="pageSizeSelect"
+                                            class="form-select form-select-sm misa-page-size-select"
+                                            onchange="changePageSize(this.value)" aria-label="Số dòng trên mỗi trang">
                                             <option value="10" th:selected="${(pageSize ?: 10) == 10}">10</option>
                                             <option value="25" th:selected="${(pageSize ?: 10) == 25}">25</option>
                                             <option value="50" th:selected="${(pageSize ?: 10) == 50}">50</option>
                                             <option value="100" th:selected="${(pageSize ?: 10) == 100}">100</option>
                                         </select>
                                     </div>
-                                    <div class="cv-page-range">
-                                        <span th:text="${pendingPatientsPage != null and pendingPatientsPage.totalElements > 0 ? (pendingPatientsPage.number * (pageSize ?: 10) + 1) : 0}">0</span> - <span th:text="${pendingPatientsPage != null and pendingPatientsPage.totalElements > 0 ? (pendingPatientsPage.number * (pageSize ?: 10) + pendingPatients.size()) : 0}">0</span>
+                                    <div class="misa-page-range">
+                                        <span
+                                            th:text="${pendingPatientsPage != null and pendingPatientsPage.totalElements > 0 ? (pendingPatientsPage.number * (pageSize ?: 10) + 1) : 0}">0</span>
+                                        - <span
+                                            th:text="${pendingPatientsPage != null and pendingPatientsPage.totalElements > 0 ? (pendingPatientsPage.number * (pageSize ?: 10) + pendingPatients.size()) : 0}">0</span>
                                     </div>
                                     <div class="d-flex align-items-center gap-1">
-                                        <a class="cv-nav-btn" th:classappend="${pendingPatientsPage == null or pendingPatientsPage.first} ? 'disabled' : ''"
-                                           th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=0, size=${pageSize ?: 10}, patientId=${patient != null ? patient.profileId : null})}" title="Trang đầu">
+                                        <a class="misa-nav-btn"
+                                            th:classappend="${pendingPatientsPage == null or pendingPatientsPage.first} ? 'disabled' : ''"
+                                            th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=0, size=${pageSize ?: 10}, patientId=${patient != null ? patient.profileId : null})}"
+                                            title="Trang đầu">
                                             <i class="bi bi-chevron-bar-left"></i>
                                         </a>
-                                        <a class="cv-nav-btn" th:classappend="${pendingPatientsPage == null or pendingPatientsPage.first} ? 'disabled' : ''"
-                                           th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=${pendingPatientsPage != null and pendingPatientsPage.number > 0 ? pendingPatientsPage.number - 1 : 0}, size=${pageSize ?: 10}, patientId=${patient != null ? patient.profileId : null})}" title="Trang trước">
+                                        <a class="misa-nav-btn"
+                                            th:classappend="${pendingPatientsPage == null or pendingPatientsPage.first} ? 'disabled' : ''"
+                                            th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=${pendingPatientsPage != null and pendingPatientsPage.number > 0 ? pendingPatientsPage.number - 1 : 0}, size=${pageSize ?: 10}, patientId=${patient != null ? patient.profileId : null})}"
+                                            title="Trang trước">
                                             <i class="bi bi-chevron-left"></i>
                                         </a>
-                                        <a class="cv-nav-btn" th:classappend="${pendingPatientsPage == null or pendingPatientsPage.last or pendingPatientsPage.totalPages == 0} ? 'disabled' : ''"
-                                           th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=${pendingPatientsPage != null and !pendingPatientsPage.last ? pendingPatientsPage.number + 1 : 0}, size=${pageSize ?: 10}, patientId=${patient != null ? patient.profileId : null})}" title="Trang sau">
+                                        <a class="misa-nav-btn"
+                                            th:classappend="${pendingPatientsPage == null or pendingPatientsPage.last or pendingPatientsPage.totalPages == 0} ? 'disabled' : ''"
+                                            th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=${pendingPatientsPage != null and !pendingPatientsPage.last ? pendingPatientsPage.number + 1 : 0}, size=${pageSize ?: 10}, patientId=${patient != null ? patient.profileId : null})}"
+                                            title="Trang sau">
                                             <i class="bi bi-chevron-right"></i>
                                         </a>
-                                        <a class="cv-nav-btn" th:classappend="${pendingPatientsPage == null or pendingPatientsPage.last or pendingPatientsPage.totalPages == 0} ? 'disabled' : ''"
-                                           th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=${pendingPatientsPage != null and pendingPatientsPage.totalPages > 0 ? pendingPatientsPage.totalPages - 1 : 0}, size=${pageSize ?: 10}, patientId=${patient != null ? patient.profileId : null})}" title="Trang cuối">
+                                        <a class="misa-nav-btn"
+                                            th:classappend="${pendingPatientsPage == null or pendingPatientsPage.last or pendingPatientsPage.totalPages == 0} ? 'disabled' : ''"
+                                            th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=${pendingPatientsPage != null and pendingPatientsPage.totalPages > 0 ? pendingPatientsPage.totalPages - 1 : 0}, size=${pageSize ?: 10}, patientId=${patient != null ? patient.profileId : null})}"
+                                            title="Trang cuối">
                                             <i class="bi bi-chevron-bar-right"></i>
                                         </a>
                                     </div>
@@ -382,166 +415,160 @@
                             </div>
                         </div>
 
-                                        <!-- Modals chọn ca khám cho bệnh nhân có nhiều ca chờ lập (Requirement 5) -->
-                                        <div th:each="p : ${pendingPatients}" th:if="${p.unbilledVisitCount > 1}">
-                                            <div class="modal fade" th:id="'visitSelectModal_' + ${p.profileId}"
-                                                tabindex="-1" aria-hidden="true">
-                                                <div class="modal-dialog modal-dialog-centered modal-lg">
-                                                    <div class="modal-content shadow">
-                                                        <div class="modal-header bg-primary text-white">
-                                                            <h5 class="modal-title">
-                                                                <i class="bi bi-list-check me-2"></i>Chọn ca khám cần
-                                                                lập hóa đơn
-                                                            </h5>
-                                                            <button type="button" class="btn-close btn-close-white"
-                                                                data-bs-dismiss="modal" aria-label="Close"></button>
-                                                        </div>
-                                                        <div class="modal-body p-3">
-                                                            <p class="mb-2">Bệnh nhân: <strong
-                                                                    th:text="${p.fullName} + ' (' + ${p.patientCode} + ')'"></strong>
-                                                                có
-                                                                nhiều ca khám chưa lập hóa đơn. Vui lòng chọn ca khám
-                                                                cần phát hành hóa
-                                                                đơn:</p>
-                                                            <div class="table-responsive">
-                                                                <table
-                                                                    class="table table-bordered table-hover align-middle mb-0"
-                                                                    style="font-size: 13px;">
-                                                                    <thead class="table-light text-center">
-                                                                        <tr>
-                                                                            <th>Mã ca</th>
-                                                                            <th>Ngày tiếp nhận</th>
-                                                                            <th>Cơ sở</th>
-                                                                            <th>Bác sĩ</th>
-                                                                            <th>Khoản chờ lập</th>
-                                                                            <th>Thao tác</th>
-                                                                        </tr>
-                                                                    </thead>
-                                                                    <tbody>
-                                                                        <tr th:each="v : ${p.pendingVisits}">
-                                                                            <td class="fw-bold text-primary font-monospace"
-                                                                                th:text="${v.visitCode}"></td>
-                                                                            <td
-                                                                                th:text="${v.checkInAt != null ? #temporals.format(v.checkInAt, 'dd/MM/yyyy HH:mm') : '-'}">
-                                                                            </td>
-                                                                            <td th:text="${v.branchName}"></td>
-                                                                            <td
-                                                                                th:text="${v.doctorName != null ? v.doctorName : 'Chưa phân công'}">
-                                                                            </td>
-                                                                            <td class="text-center">
-                                                                                <span
-                                                                                    th:if="${v.unbilledServiceCount > 0}"
-                                                                                    class="badge bg-primary-subtle text-primary border me-1"
-                                                                                    th:text="${v.unbilledServiceCount} + ' dịch vụ'"></span>
-                                                                                <span
-                                                                                    th:if="${v.unbilledPrescriptionCount > 0}"
-                                                                                    class="badge bg-info-subtle text-info border"
-                                                                                    th:text="${v.unbilledPrescriptionCount} + ' đơn thuốc'"></span>
-                                                                            </td>
-                                                                            <td class="text-center">
-                                                                                <a th:href="@{/invoices/create(visitId=${v.visitId}, returnUrl='/payments/dashboard')}"
-                                                                                    class="btn btn-sm btn-primary">
-                                                                                    <i
-                                                                                        class="bi bi-file-earmark-plus"></i>
-                                                                                    Lập hóa đơn
-                                                                                    ca này
-                                                                                </a>
-                                                                            </td>
-                                                                        </tr>
-                                                                    </tbody>
-                                                                </table>
-                                                            </div>
-                                                        </div>
-                                                        <div class="modal-footer bg-light">
-                                                            <button type="button" class="btn btn-secondary btn-sm"
-                                                                data-bs-dismiss="modal">Đóng</button>
-                                                        </div>
-                                                    </div>
-                                                </div>
+                        <!-- Modals chọn ca khám cho bệnh nhân có nhiều ca chờ lập (Requirement 5) -->
+                        <div th:each="p : ${pendingPatients}" th:if="${p.unbilledVisitCount > 1}">
+                            <div class="modal fade" th:id="'visitSelectModal_' + ${p.profileId}" tabindex="-1"
+                                aria-hidden="true">
+                                <div class="modal-dialog modal-dialog-centered modal-lg">
+                                    <div class="modal-content shadow">
+                                        <div class="modal-header bg-primary text-white">
+                                            <h5 class="modal-title">
+                                                <i class="bi bi-list-check me-2"></i>Chọn ca khám cần
+                                                lập hóa đơn
+                                            </h5>
+                                            <button type="button" class="btn-close btn-close-white"
+                                                data-bs-dismiss="modal" aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body p-3">
+                                            <p class="mb-2">Bệnh nhân: <strong
+                                                    th:text="${p.fullName} + ' (' + ${p.patientCode} + ')'"></strong>
+                                                có
+                                                nhiều ca khám chưa lập hóa đơn. Vui lòng chọn ca khám
+                                                cần phát hành hóa
+                                                đơn:</p>
+                                            <div class="table-responsive">
+                                                <table class="table table-bordered table-hover align-middle mb-0"
+                                                    style="font-size: 13px;">
+                                                    <thead class="table-light text-center">
+                                                        <tr>
+                                                            <th>Mã ca</th>
+                                                            <th>Ngày tiếp nhận</th>
+                                                            <th>Cơ sở</th>
+                                                            <th>Bác sĩ</th>
+                                                            <th>Khoản chờ lập</th>
+                                                            <th>Thao tác</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <tr th:each="v : ${p.pendingVisits}">
+                                                            <td class="fw-bold text-primary font-monospace"
+                                                                th:text="${v.visitCode}"></td>
+                                                            <td
+                                                                th:text="${v.checkInAt != null ? #temporals.format(v.checkInAt, 'dd/MM/yyyy HH:mm') : '-'}">
+                                                            </td>
+                                                            <td th:text="${v.branchName}"></td>
+                                                            <td
+                                                                th:text="${v.doctorName != null ? v.doctorName : 'Chưa phân công'}">
+                                                            </td>
+                                                            <td class="text-center">
+                                                                <span th:if="${v.unbilledServiceCount > 0}"
+                                                                    class="badge bg-primary-subtle text-primary border me-1"
+                                                                    th:text="${v.unbilledServiceCount} + ' dịch vụ'"></span>
+                                                                <span th:if="${v.unbilledPrescriptionCount > 0}"
+                                                                    class="badge bg-info-subtle text-info border"
+                                                                    th:text="${v.unbilledPrescriptionCount} + ' đơn thuốc'"></span>
+                                                            </td>
+                                                            <td class="text-center">
+                                                                <a th:href="@{/invoices/create(visitId=${v.visitId}, returnUrl='/payments/dashboard')}"
+                                                                    class="btn btn-sm btn-primary">
+                                                                    <i class="bi bi-file-earmark-plus"></i>
+                                                                    Lập hóa đơn
+                                                                    ca này
+                                                                </a>
+                                                            </td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
                                             </div>
                                         </div>
+                                        <div class="modal-footer bg-light">
+                                            <button type="button" class="btn btn-secondary btn-sm"
+                                                data-bs-dismiss="modal">Đóng</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
 
-                                        <!-- Modals chọn hóa đơn cho bệnh nhân có nhiều hóa đơn còn nợ (Requirement 5) -->
-                                        <div th:each="p : ${pendingPatients}" th:if="${p.unpaidInvoiceCount > 1}">
-                                            <div class="modal fade" th:id="'invoiceSelectModal_' + ${p.profileId}"
-                                                tabindex="-1" aria-hidden="true">
-                                                <div class="modal-dialog modal-dialog-centered modal-lg">
-                                                    <div class="modal-content shadow">
-                                                        <div class="modal-header bg-success text-white">
-                                                            <h5 class="modal-title">
-                                                                <i class="bi bi-cash-stack me-2"></i>Chọn hóa đơn cần
-                                                                thu tiền
-                                                            </h5>
-                                                            <button type="button" class="btn-close btn-close-white"
-                                                                data-bs-dismiss="modal" aria-label="Close"></button>
-                                                        </div>
-                                                        <div class="modal-body p-3">
-                                                            <p class="mb-2">Bệnh nhân: <strong
-                                                                    th:text="${p.fullName} + ' (' + ${p.patientCode} + ')'"></strong>
-                                                                có
-                                                                nhiều hóa đơn còn nợ. Vui lòng chọn đúng hóa đơn cần thu
-                                                                tiền:</p>
-                                                            <div class="table-responsive">
-                                                                <table
-                                                                    class="table table-bordered table-hover align-middle mb-0"
-                                                                    style="font-size: 13px;">
-                                                                    <thead class="table-light text-center">
-                                                                        <tr>
-                                                                            <th>Mã hóa đơn</th>
-                                                                            <th>Ngày phát hành</th>
-                                                                            <th>Cơ sở</th>
-                                                                            <th class="text-end">Tổng tiền</th>
-                                                                            <th class="text-end">Đã thanh toán</th>
-                                                                            <th class="text-end text-danger">Còn nợ</th>
-                                                                            <th>Thao tác</th>
-                                                                        </tr>
-                                                                    </thead>
-                                                                    <tbody>
-                                                                        <tr th:each="inv : ${p.unpaidInvoices}">
-                                                                            <td class="fw-bold text-primary font-monospace"
-                                                                                th:text="${inv.invoiceCode}"></td>
-                                                                            <td
-                                                                                th:text="${inv.issuedAt != null ? #temporals.format(inv.issuedAt, 'dd/MM/yyyy HH:mm') : '-'}">
-                                                                            </td>
-                                                                            <td th:text="${inv.branchName}"></td>
-                                                                            <td class="text-end"
-                                                                                th:text="${#numbers.formatDecimal(inv.totalAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">
-                                                                            </td>
-                                                                            <td class="text-end"
-                                                                                th:text="${#numbers.formatDecimal(inv.paidAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">
-                                                                            </td>
-                                                                            <td class="text-end fw-bold text-danger"
-                                                                                th:text="${#numbers.formatDecimal(inv.remainingDebt, 0, 'COMMA', 0, 'POINT')} + ' đ'">
-                                                                            </td>
-                                                                            <td class="text-center">
-                                                                                <button type="button"
-                                                                                    class="btn btn-sm btn-success"
-                                                                                    th:data-invoice-id="${inv.invoiceId}"
-                                                                                    th:data-invoice-code="${inv.invoiceCode}"
-                                                                                    th:data-debt="${inv.remainingDebt}"
-                                                                                    th:data-patient-name="${p.fullName}"
-                                                                                    th:data-patient-code="${p.patientCode}"
-                                                                                    th:data-deposit-balance="${p.depositBalance}"
-                                                                                    th:data-modal-parent="'invoiceSelectModal_' + ${p.profileId}"
-                                                                                    onclick="openQuickPayFromSelectModal(this)"
-                                                                                    title="Thu tiền hóa đơn này">
-                                                                                    <i class="bi bi-cash-coin"></i> Thu
-                                                                                    tiền hóa đơn này
-                                                                                </button>
-                                                                            </td>
-                                                                        </tr>
-                                                                    </tbody>
-                                                                </table>
-                                                            </div>
-                                                        </div>
-                                                        <div class="modal-footer bg-light">
-                                                            <button type="button" class="btn btn-secondary btn-sm"
-                                                                data-bs-dismiss="modal">Đóng</button>
-                                                        </div>
-                                                    </div>
-                                                </div>
+                        <!-- Modals chọn hóa đơn cho bệnh nhân có nhiều hóa đơn còn nợ (Requirement 5) -->
+                        <div th:each="p : ${pendingPatients}" th:if="${p.unpaidInvoiceCount > 1}">
+                            <div class="modal fade" th:id="'invoiceSelectModal_' + ${p.profileId}" tabindex="-1"
+                                aria-hidden="true">
+                                <div class="modal-dialog modal-dialog-centered modal-lg">
+                                    <div class="modal-content shadow">
+                                        <div class="modal-header bg-success text-white">
+                                            <h5 class="modal-title">
+                                                <i class="bi bi-cash-stack me-2"></i>Chọn hóa đơn cần
+                                                thu tiền
+                                            </h5>
+                                            <button type="button" class="btn-close btn-close-white"
+                                                data-bs-dismiss="modal" aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body p-3">
+                                            <p class="mb-2">Bệnh nhân: <strong
+                                                    th:text="${p.fullName} + ' (' + ${p.patientCode} + ')'"></strong>
+                                                có
+                                                nhiều hóa đơn còn nợ. Vui lòng chọn đúng hóa đơn cần thu
+                                                tiền:</p>
+                                            <div class="table-responsive">
+                                                <table class="table table-bordered table-hover align-middle mb-0"
+                                                    style="font-size: 13px;">
+                                                    <thead class="table-light text-center">
+                                                        <tr>
+                                                            <th>Mã hóa đơn</th>
+                                                            <th>Ngày phát hành</th>
+                                                            <th>Cơ sở</th>
+                                                            <th class="text-end">Tổng tiền</th>
+                                                            <th class="text-end">Đã thanh toán</th>
+                                                            <th class="text-end text-danger">Còn nợ</th>
+                                                            <th>Thao tác</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        <tr th:each="inv : ${p.unpaidInvoices}">
+                                                            <td class="fw-bold text-primary font-monospace"
+                                                                th:text="${inv.invoiceCode}"></td>
+                                                            <td
+                                                                th:text="${inv.issuedAt != null ? #temporals.format(inv.issuedAt, 'dd/MM/yyyy HH:mm') : '-'}">
+                                                            </td>
+                                                            <td th:text="${inv.branchName}"></td>
+                                                            <td class="text-end"
+                                                                th:text="${#numbers.formatDecimal(inv.totalAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">
+                                                            </td>
+                                                            <td class="text-end"
+                                                                th:text="${#numbers.formatDecimal(inv.paidAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">
+                                                            </td>
+                                                            <td class="text-end fw-bold text-danger"
+                                                                th:text="${#numbers.formatDecimal(inv.remainingDebt, 0, 'COMMA', 0, 'POINT')} + ' đ'">
+                                                            </td>
+                                                            <td class="text-center">
+                                                                <button type="button" class="btn btn-sm btn-success"
+                                                                    th:data-invoice-id="${inv.invoiceId}"
+                                                                    th:data-invoice-code="${inv.invoiceCode}"
+                                                                    th:data-debt="${inv.remainingDebt}"
+                                                                    th:data-patient-name="${p.fullName}"
+                                                                    th:data-patient-code="${p.patientCode}"
+                                                                    th:data-deposit-balance="${p.depositBalance}"
+                                                                    th:data-modal-parent="'invoiceSelectModal_' + ${p.profileId}"
+                                                                    onclick="openQuickPayFromSelectModal(this)"
+                                                                    title="Thu tiền hóa đơn này">
+                                                                    <i class="bi bi-cash-coin"></i> Thu
+                                                                    tiền hóa đơn này
+                                                                </button>
+                                                            </td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
                                             </div>
                                         </div>
+                                        <div class="modal-footer bg-light">
+                                            <button type="button" class="btn btn-secondary btn-sm"
+                                                data-bs-dismiss="modal">Đóng</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </th:block>
 
                     <!-- 2. TRANG CHI TIẾT TÀI CHÍNH BỆNH NHÂN (KHI ĐÃ CHỌN BỆNH NHÂN CỤ THỂ) -->
@@ -1111,7 +1138,7 @@
                                 </div>
                             </div>
                         </div>
-                        <!-- Kế hoạch điều trị & Quản lý Trả theo đợt (Chuẩn CV-DCMS) -->
+                        <!-- Kế hoạch điều trị & Quản lý Trả theo đợt (Chuẩn DentalSoft) -->
                         <div th:if="${treatmentPlans != null and !#lists.isEmpty(treatmentPlans)}"
                             class="fin-card mt-4">
                             <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
@@ -1424,7 +1451,7 @@
                         </div>
                     </div>
 
-                    <!-- MODAL THU TIỀN TRẢ THEO ĐỢT (Chuẩn CV-DCMS) -->
+                    <!-- MODAL THU TIỀN TRẢ THEO ĐỢT (Chuẩn DentalSoft) -->
                     <div class="modal fade" id="installmentPayModal" tabindex="-1"
                         aria-labelledby="installmentPayModalLabel" aria-hidden="true">
                         <div id="installmentPayDialog" class="modal-dialog modal-dialog-centered modal-lg">
@@ -1539,7 +1566,7 @@
                         </div>
                     </div>
 
-                    <!-- MODAL NHẮC LỊCH THANH TOÁN (Lễ tân CSKH - Chuẩn CV-DCMS) -->
+                    <!-- MODAL NHẮC LỊCH THANH TOÁN (Lễ tân CSKH - Chuẩn DentalSoft) -->
                     <div class="modal fade" id="installmentReminderModal" tabindex="-1"
                         aria-labelledby="installmentReminderModalLabel" aria-hidden="true">
                         <div class="modal-dialog modal-dialog-centered">
@@ -1601,7 +1628,7 @@
                         </div>
                     </div>
 
-                    <!-- MODAL CẤU HÌNH PHÂN BỔ ĐỢT (CV-DCMS Auto-Split) -->
+                    <!-- MODAL CẤU HÌNH PHÂN BỔ ĐỢT (DentalSoft Auto-Split) -->
                     <div class="modal fade" id="installmentSplitModal" tabindex="-1"
                         aria-labelledby="installmentSplitModalLabel" aria-hidden="true">
                         <div class="modal-dialog modal-dialog-centered modal-lg">
@@ -2730,7 +2757,7 @@
                         });
 
                         // =========================================================================
-                        // CV-DCMS INSTALLMENT & REMINDER CLIENT LOGIC
+                        // DENTALSOFT INSTALLMENT & REMINDER CLIENT LOGIC
                         // =========================================================================
                         var CURRENT_SUGGESTED_AMOUNT = window.CURRENT_SUGGESTED_AMOUNT || 0;
                         var CURRENT_REMAINING_DEBT = window.CURRENT_REMAINING_DEBT || 0;
