@@ -1550,6 +1550,16 @@ public class ClinicQueueCoordinatorService {
                                     }
                                 }
                             }
+                            if (chosen == null) {
+                                for (DentalChair c : branchChairs) {
+                                    DentalChair locked = lockedById.getOrDefault(c.getChairId(), c);
+                                    if (locked.getRoom() != null && Objects.equals(shiftRoomId, locked.getRoom().getRoomId())
+                                            && isChairFreeForCall(branchId, locked, visit, today, startOfDay, endOfDay)) {
+                                        chosen = locked;
+                                        break;
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1562,6 +1572,39 @@ public class ClinicQueueCoordinatorService {
                                 && isChairFreeForCall(branchId, locked, visit, today, startOfDay, endOfDay)) {
                             chosen = locked;
                             break;
+                        }
+                    }
+                    if (chosen == null) {
+                        for (DentalChair c : branchChairs) {
+                            DentalChair locked = lockedById.getOrDefault(c.getChairId(), c);
+                            if (locked.getRoom() != null && Objects.equals(handoverRoomId, locked.getRoom().getRoomId())
+                                    && isChairFreeForCall(branchId, locked, visit, today, startOfDay, endOfDay)) {
+                                chosen = locked;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (chosen == null && activeShift != null && activeShift.getChair() == null) {
+                    for (DentalChair c : branchChairs) {
+                        DentalChair locked = lockedById.getOrDefault(c.getChairId(), c);
+                        if (locked.getRoom() != null
+                                && (restrictedRoomIds == null || restrictedRoomIds.contains(locked.getRoom().getRoomId()))
+                                && !chairsPinnedToOtherDoctors.contains(locked.getChairId())
+                                && isChairFreeForCall(branchId, locked, visit, today, startOfDay, endOfDay)) {
+                            chosen = locked;
+                            break;
+                        }
+                    }
+                    if (chosen == null) {
+                        for (DentalChair c : branchChairs) {
+                            DentalChair locked = lockedById.getOrDefault(c.getChairId(), c);
+                            if (locked.getRoom() != null
+                                    && (restrictedRoomIds == null || restrictedRoomIds.contains(locked.getRoom().getRoomId()))
+                                    && isChairFreeForCall(branchId, locked, visit, today, startOfDay, endOfDay)) {
+                                chosen = locked;
+                                break;
+                            }
                         }
                     }
                 }
@@ -1871,7 +1914,7 @@ public class ClinicQueueCoordinatorService {
                 || !Objects.equals(chair.getBranch().getBranchId(), branchId)
                 || chair.getRoom() == null
                 || chair.getRoom().getStatus() != RoomStatus.ACTIVE
-                || chair.getStatus() != ChairStatus.AVAILABLE) {
+                || (chair.getStatus() != ChairStatus.AVAILABLE && chair.getStatus() != ChairStatus.IN_USE)) {
             return false;
         }
         if (visits.countOccupiedChairOnDay(chair.getChairId(), visit.getVisitId(), ACTIVE_EXAM_VISIT_STATUSES, startOfDay, endOfDay) > 0) {
@@ -1960,19 +2003,40 @@ public class ClinicQueueCoordinatorService {
                 return null;
             }
             Long shiftRoomId = activeShift.getRoom() != null ? activeShift.getRoom().getRoomId() : null;
-            if (shiftRoomId == null || (restrictedRoomIds != null && !restrictedRoomIds.contains(shiftRoomId))) {
-                return null;
-            }
-            if (!reclaimStalePreviousDayInUse && visit.getChairId() != null && !chairsPinnedToOtherDoctors.contains(visit.getChairId())) {
+            if (!reclaimStalePreviousDayInUse && visit.getChairId() != null) {
                 DentalChair current = chairs.findById(visit.getChairId()).orElse(null);
-                if (current != null && current.getRoom() != null && Objects.equals(shiftRoomId, current.getRoom().getRoomId())
+                if (current != null && current.getRoom() != null
+                        && (restrictedRoomIds == null || restrictedRoomIds.contains(current.getRoom().getRoomId()))
                         && isChairUsableForToday(branchId, current, visit, startOfDay, endOfDay, false)) {
                     return current;
                 }
             }
+            if (shiftRoomId != null && (restrictedRoomIds == null || restrictedRoomIds.contains(shiftRoomId))) {
+                for (DentalChair c : branchChairs) {
+                    if (c.getRoom() != null && Objects.equals(shiftRoomId, c.getRoom().getRoomId())
+                            && !chairsPinnedToOtherDoctors.contains(c.getChairId())
+                            && isChairUsableForToday(branchId, c, visit, startOfDay, endOfDay, reclaimStalePreviousDayInUse)) {
+                        return c;
+                    }
+                }
+                for (DentalChair c : branchChairs) {
+                    if (c.getRoom() != null && Objects.equals(shiftRoomId, c.getRoom().getRoomId())
+                            && isChairUsableForToday(branchId, c, visit, startOfDay, endOfDay, reclaimStalePreviousDayInUse)) {
+                        return c;
+                    }
+                }
+            }
             for (DentalChair c : branchChairs) {
-                if (c.getRoom() != null && Objects.equals(shiftRoomId, c.getRoom().getRoomId())
+                if (c.getRoom() != null
+                        && (restrictedRoomIds == null || restrictedRoomIds.contains(c.getRoom().getRoomId()))
                         && !chairsPinnedToOtherDoctors.contains(c.getChairId())
+                        && isChairUsableForToday(branchId, c, visit, startOfDay, endOfDay, reclaimStalePreviousDayInUse)) {
+                    return c;
+                }
+            }
+            for (DentalChair c : branchChairs) {
+                if (c.getRoom() != null
+                        && (restrictedRoomIds == null || restrictedRoomIds.contains(c.getRoom().getRoomId()))
                         && isChairUsableForToday(branchId, c, visit, startOfDay, endOfDay, reclaimStalePreviousDayInUse)) {
                     return c;
                 }
@@ -2060,9 +2124,7 @@ public class ClinicQueueCoordinatorService {
         if (chair.getStatus() == ChairStatus.AVAILABLE) {
             return true;
         }
-        return reclaimStalePreviousDayInUse
-                && chair.getStatus() == ChairStatus.IN_USE
-                && visits.countOccupiedChairBefore(chair.getChairId(), visit.getVisitId(), ACTIVE_EXAM_VISIT_STATUSES, startOfDay) > 0;
+        return chair.getStatus() == ChairStatus.IN_USE;
     }
 
     private QueueTicket findLatestActiveOrPausedTicket(Long visitId) {
