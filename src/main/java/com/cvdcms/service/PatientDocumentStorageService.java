@@ -1,17 +1,18 @@
 package com.cvdcms.service;
 
 import com.cvdcms.DTO.PatientDocumentView;
-import com.cvdcms.repository.PatientDocumentRepository;
-
-import com.cvdcms.entity.PatientDocument;
+import com.cvdcms.entity.MedicalAttachment;
 import com.cvdcms.entity.PatientProfile;
 import com.cvdcms.entity.User;
+import com.cvdcms.entity.enums.AttachmentOwnerType;
 import com.cvdcms.entity.enums.DocumentType;
+import com.cvdcms.entity.vo.MedicalAttachmentMetaVO;
+import com.cvdcms.repository.MedicalAttachmentRepository;
 import com.cvdcms.repository.PatientProfileRepository;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -29,13 +30,13 @@ import java.util.UUID;
 public class PatientDocumentStorageService {
     private static final long MAX_FILE_SIZE = 5L * 1024 * 1024;
 
-    private final PatientDocumentRepository documents;
+    private final MedicalAttachmentRepository documents;
     private final PatientProfileRepository profiles;
 
     @Value("${app.patient-document-dir:private-uploads/patient-documents}")
     private String documentDir;
 
-    public PatientDocumentStorageService(PatientDocumentRepository documents,
+    public PatientDocumentStorageService(MedicalAttachmentRepository documents,
                                          PatientProfileRepository profiles) {
         this.documents = documents;
         this.profiles = profiles;
@@ -43,7 +44,8 @@ public class PatientDocumentStorageService {
 
     @Transactional(readOnly = true)
     public List<PatientDocumentView> list(Long profileId) {
-        return documents.findByPatientProfile_ProfileIdOrderByUploadedAtDesc(profileId)
+        return documents.findByOwnerTypeAndPatientProfile_ProfileIdOrderByCreatedAtDesc(
+                        AttachmentOwnerType.PATIENT_DOCUMENT, profileId)
                 .stream().map(PatientDocumentView::from).toList();
     }
 
@@ -72,13 +74,20 @@ public class PatientDocumentStorageService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tên file không hợp lệ.");
             file.transferTo(destination);
 
-            PatientDocument document = new PatientDocument();
+            MedicalAttachment document = new MedicalAttachment();
+            document.setOwnerType(AttachmentOwnerType.PATIENT_DOCUMENT);
+            document.setOwnerId(profileId);
             document.setPatientProfile(profile);
-            document.setDocumentType(type);
-            document.setDocumentName(originalName);
+            document.setCategoryTag(type.name());
+            document.setFileName(originalName);
             document.setFileUrl(profileId + "/" + storedName);
-            document.setFileType(kind.label());
             document.setUploadedBy(uploadedBy);
+            document.setFileMeta(MedicalAttachmentMetaVO.builder()
+                    .documentType(type.name())
+                    .fileType(kind.label())
+                    .mimeType(file.getContentType())
+                    .byteSize(file.getSize())
+                    .build());
             return PatientDocumentView.from(documents.saveAndFlush(document));
         } catch (IOException ex) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
@@ -88,8 +97,9 @@ public class PatientDocumentStorageService {
 
     @Transactional(readOnly = true)
     public PatientDocumentFile download(Long profileId, Long documentId) {
-        PatientDocument document = documents
-                .findByDocumentIdAndPatientProfile_ProfileId(documentId, profileId)
+        MedicalAttachment document = documents
+                .findByAttachmentIdAndOwnerTypeAndPatientProfile_ProfileId(
+                        documentId, AttachmentOwnerType.PATIENT_DOCUMENT, profileId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         try {
             Path root = Paths.get(documentDir).toAbsolutePath().normalize();
@@ -97,8 +107,9 @@ public class PatientDocumentStorageService {
             if (!file.startsWith(root) || !Files.isRegularFile(file) || !Files.isReadable(file)) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy file scan.");
             }
-            return new PatientDocumentFile(new UrlResource(file.toUri()), document.getDocumentName(),
-                    contentType(document.getFileType()));
+            String fileType = document.getFileMeta() != null ? document.getFileMeta().getFileType() : "PDF";
+            return new PatientDocumentFile(new UrlResource(file.toUri()), document.getFileName(),
+                    contentType(fileType));
         } catch (java.net.MalformedURLException ex) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy file scan.", ex);
         }
@@ -120,19 +131,22 @@ public class PatientDocumentStorageService {
             case "image/jpeg" -> new FileKind(".jpg", "JPG");
             case "image/png" -> new FileKind(".png", "PNG");
             case "image/webp" -> new FileKind(".webp", "WEBP");
-            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Chỉ chấp nhận file PDF, JPG, PNG hoặc WebP.");
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chỉ hỗ trợ file PDF, JPG, PNG hoặc WEBP.");
         };
     }
 
-    private String cleanName(String original, DocumentType type, String extension) {
-        String fallback = type == DocumentType.ID_CARD ? "scan-cccd" : "scan-bhyt";
-        if (original == null || original.isBlank()) return fallback + extension;
-        String name = Paths.get(original).getFileName().toString().replaceAll("[\\r\\n]", "");
-        return name.length() <= 200 ? name : name.substring(0, 200);
+    private String cleanName(String originalFilename, DocumentType type, String extension) {
+        String base = originalFilename == null ? "" : Paths.get(originalFilename).getFileName().toString().trim();
+        if (base.isBlank()) {
+            base = (type == DocumentType.ID_CARD ? "cccd" : "bhyt") + extension;
+        }
+        return base.length() > 200 ? base.substring(0, 200) : base;
     }
 
+    public record PatientDocumentFile(Resource resource, String fileName, String contentType) {
+        public String originalName() {
+            return fileName;
+        }
+    }
     private record FileKind(String extension, String label) {}
-
-    public record PatientDocumentFile(Resource resource, String originalName, String contentType) {}
 }

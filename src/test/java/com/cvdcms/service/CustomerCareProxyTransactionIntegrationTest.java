@@ -44,7 +44,7 @@ class CustomerCareProxyTransactionIntegrationTest {
     @Autowired private PatientProfileRepository patientRepository;
     @Autowired private TreatmentPlanRepository planRepository;
     @Autowired private TreatmentPlanInstallmentRepository installmentRepository;
-    @Autowired private CustomerCareTaskRepository taskRepository;
+    @Autowired private CrmTaskRepository taskRepository;
     @Autowired private LeaveRequestRepository leaveRequestRepository;
     @Autowired private AppointmentRepository appointmentRepository;
 
@@ -114,10 +114,12 @@ class CustomerCareProxyTransactionIntegrationTest {
 
         // Scheduler creates T_ZERO task
         automationService.reconcileDueInstallments();
-        CustomerCareTask created = taskRepository.findFirstByInstallmentIdAndTaskType(
-                inst.getInstallmentId(), CustomerCareTaskType.PAYMENT_REMINDER).orElseThrow();
+        Long instId = inst.getInstallmentId();
+        CrmTask created = taskRepository.findByTaskTypeIn(CrmTaskRepository.CUSTOMER_CARE_TYPES).stream()
+                .filter(t -> t.getCareTaskType() == CustomerCareTaskType.PAYMENT_REMINDER && instId.equals(t.getInstallmentId()))
+                .findFirst().orElseThrow();
         assertEquals("T_ZERO", created.getReminderStage());
-        assertEquals(CustomerCareTaskStatus.PENDING, created.getStatus());
+        assertEquals(CustomerCareTaskStatus.PENDING, created.getCareStatus());
 
         // Simulate CSKH listener failure during payment -> payment MUST STILL COMMIT!
         doThrow(new RuntimeException("Simulated CSKH failure"))
@@ -132,8 +134,8 @@ class CustomerCareProxyTransactionIntegrationTest {
 
         // Scheduler fallback recovers and closes the CSKH task!
         automationService.reconcileDueInstallments();
-        CustomerCareTask closed = taskRepository.findById(created.getTaskId()).orElseThrow();
-        assertEquals(CustomerCareTaskStatus.COMPLETED, closed.getStatus());
+        CrmTask closed = taskRepository.findById(created.getTaskId()).orElseThrow();
+        assertEquals(CustomerCareTaskStatus.COMPLETED, closed.getCareStatus());
     }
 
     @Test
@@ -208,8 +210,11 @@ class CustomerCareProxyTransactionIntegrationTest {
 
         leaveRequestService.approveLeaveRequest(leave.getLeaveId(), adminUser.getUserId(), "OK");
 
-        assertTrue(taskRepository.existsByLeaveRequestIdAndAppointment_AppointmentIdAndTaskType(
-                leave.getLeaveId(), appt.getAppointmentId(), CustomerCareTaskType.DOCTOR_LEAVE_RESCHEDULE));
+        Long leaveId = leave.getLeaveId();
+        assertTrue(taskRepository.findByAppointment_AppointmentIdAndTaskTypeIn(
+                appt.getAppointmentId(), CrmTaskRepository.CUSTOMER_CARE_TYPES).stream()
+                .anyMatch(t -> t.getCareTaskType() == CustomerCareTaskType.DOCTOR_LEAVE_RESCHEDULE
+                        && leaveId.equals(t.getLeaveRequestId())));
 
         // Appointment must NOT be cancelled or reassigned automatically
         Appointment reloadedAppt = appointmentRepository.findById(appt.getAppointmentId()).orElseThrow();

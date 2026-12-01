@@ -46,8 +46,8 @@ public class ReceptionAppointmentService {
     private final ServiceRepository services;
     private final StaffProfileRepository staff;
     private final ReceptionAppointmentRules rules;
-    private final AppointmentHistoryRepository histories;
-    private final CustomerCareTaskRepository careTasks;
+    private final SystemAuditLogRepository histories;
+    private final CrmTaskRepository careTasks;
     private final AppointmentLifecycleService lifecycle;
     private final AppointmentConflictDetectionService conflictDetection;
     private final AppointmentSlotService slots;
@@ -66,7 +66,7 @@ public class ReceptionAppointmentService {
     private PatientProfileRepository patientProfiles;
 
     @Autowired(required = false)
-    private StaffScheduleRepository staffSchedules;
+    private StaffShiftRepository staffShifts;
 
     @Autowired(required = false)
     private SystemNotificationRepository notifications;
@@ -88,15 +88,23 @@ public class ReceptionAppointmentService {
             ReceptionAppointmentPatientRepository patients, ReceptionPatientRepository receptionPatients,
             BranchRepository branches, AppointmentBookingLockRepository lockedBranches,
             ServiceRepository services, StaffProfileRepository staff,
-            ReceptionAppointmentRules rules, AppointmentHistoryRepository histories,
-            CustomerCareTaskRepository careTasks, AppointmentLifecycleService lifecycle,
+            ReceptionAppointmentRules rules, SystemAuditLogRepository histories,
+            CrmTaskRepository careTasks, AppointmentLifecycleService lifecycle,
             AppointmentConflictDetectionService conflictDetection, AppointmentSlotService slots,
             PatientService patientService, Validator validator) {
-        this.access = access; this.appointments = appointments; this.patients = patients;
+        this.access = access;
+        this.appointments = appointments;
+        this.patients = patients;
         this.receptionPatients = receptionPatients;
-        this.branches = branches; this.lockedBranches = lockedBranches; this.services = services;
-        this.staff = staff; this.rules = rules; this.histories = histories; this.careTasks = careTasks;
-        this.lifecycle = lifecycle; this.conflictDetection = conflictDetection;
+        this.branches = branches;
+        this.lockedBranches = lockedBranches;
+        this.services = services;
+        this.staff = staff;
+        this.rules = rules;
+        this.histories = histories;
+        this.careTasks = careTasks;
+        this.lifecycle = lifecycle;
+        this.conflictDetection = conflictDetection;
         this.slots = slots;
         this.patientService = patientService;
         this.validator = validator;
@@ -118,18 +126,22 @@ public class ReceptionAppointmentService {
                 String idCardNumber, Boolean confirmDuplicate) {
             this(branchId, profileId, date, session, doctorId, serviceId, symptoms, expectedTime,
                     patientName, patientPhone, patientAddress, customerSource, isTentative, internalNote,
-                    patientDob, patientGender, guardianName, guardianPhone, guardianRelationship, idCardNumber, confirmDuplicate, null);
+                    patientDob, patientGender, guardianName, guardianPhone, guardianRelationship, idCardNumber,
+                    confirmDuplicate, null);
         }
+
         public CreateRequest(Long branchId, Long profileId, LocalDate date, PreferredSession session,
                 Long doctorId, Long serviceId, String symptoms, LocalTime expectedTime) {
             this(branchId, profileId, date, session, doctorId, serviceId, symptoms, expectedTime,
                     null, null, null, null, false, null,
                     null, null, null, null, null, null, false);
         }
+
         public CreateRequest(Long branchId, Long profileId, LocalDate date, PreferredSession session,
                 Long doctorId, Long serviceId, String symptoms) {
             this(branchId, profileId, date, session, doctorId, serviceId, symptoms, null);
         }
+
         public CreateRequest(Long branchId, Long profileId, LocalDate date, PreferredSession session,
                 Long doctorId, Long serviceId, String symptoms, LocalTime expectedTime,
                 String patientName, String patientPhone, String patientAddress, String customerSource,
@@ -139,8 +151,13 @@ public class ReceptionAppointmentService {
                     null, null, null, null, null, null, false);
         }
     }
-    public record QuickStatusRequest(String status, String note) {}
-    public record SlotOption(LocalTime time, int remaining) {}
+
+    public record QuickStatusRequest(String status, String note) {
+    }
+
+    public record SlotOption(LocalTime time, int remaining) {
+    }
+
     public record UpdateRequest(@NotNull LocalDate date, @NotNull PreferredSession session,
             Long doctorId, Long serviceId, @Size(max = 500) String symptoms,
             @NotBlank @Size(max = 255) String reason, LocalTime expectedTime) {
@@ -149,20 +166,33 @@ public class ReceptionAppointmentService {
             this(date, session, doctorId, serviceId, symptoms, reason, null);
         }
     }
-    public record ConfirmRequest(Long doctorId) {}
-    public record CancelRequest(@NotBlank String reasonCode, @Size(max = 180) String note) {}
-    public record BranchOption(Long id, String name) {}
-    public record ServiceOption(Long id, String name, int durationMinutes) {}
+
+    public record ConfirmRequest(Long doctorId) {
+    }
+
+    public record CancelRequest(@NotBlank String reasonCode, @Size(max = 180) String note) {
+    }
+
+    public record BranchOption(Long id, String name) {
+    }
+
+    public record ServiceOption(Long id, String name, int durationMinutes) {
+    }
+
     public record PatientOption(Long id, String code, String name, String phone,
             LocalDate dob, String gender, boolean crossBranch) {
         public PatientOption(Long id, String code, String name, String phone, LocalDate dob, String gender) {
             this(id, code, name, phone, dob, gender, false);
         }
+
         public PatientOption(Long id, String code, String name, String phone) {
             this(id, code, name, phone, null, null, false);
         }
     }
-    public record Options(List<BranchOption> branches, List<ServiceOption> services) {}
+
+    public record Options(List<BranchOption> branches, List<ServiceOption> services) {
+    }
+
     public record AppointmentView(Long id, String code, Long profileId, String patientCode,
             String patientName, String patientPhone, Long branchId, String branchName,
             Long doctorId, String doctorName, Long serviceId, String serviceName,
@@ -172,14 +202,15 @@ public class ReceptionAppointmentService {
             String conflictNotes, LocalTime expectedTime, Integer durationMinutes,
             LocalDate patientDob, String patientGender) {
         public AppointmentView(Long id, String code, Long profileId, String patientCode,
-                               String patientName, String patientPhone, Long branchId, String branchName,
-                               Long doctorId, String doctorName, Long serviceId, String serviceName,
-                               LocalDate date, PreferredSession session, String symptoms,
-                               AppointmentSource source, AppointmentStatus status, int rescheduleCount,
-                               String cancelReason, boolean doctorUnavailable, LocalDateTime createdAt) {
+                String patientName, String patientPhone, Long branchId, String branchName,
+                Long doctorId, String doctorName, Long serviceId, String serviceName,
+                LocalDate date, PreferredSession session, String symptoms,
+                AppointmentSource source, AppointmentStatus status, int rescheduleCount,
+                String cancelReason, boolean doctorUnavailable, LocalDateTime createdAt) {
             this(id, code, profileId, patientCode, patientName, patientPhone, branchId, branchName,
                     doctorId, doctorName, serviceId, serviceName, date, session, symptoms,
-                    source, status, rescheduleCount, cancelReason, doctorUnavailable, createdAt, null, null, 30, null, null);
+                    source, status, rescheduleCount, cancelReason, doctorUnavailable, createdAt, null, null, 30, null,
+                    null);
         }
 
         public String getPatientToken() {
@@ -194,8 +225,13 @@ public class ReceptionAppointmentService {
             return isNeedsReassignment() ? "NEEDS_REASSIGNMENT" : null;
         }
     }
-    public record HistoryView(String action, String oldValue, String newValue, String reason, LocalDateTime createdAt) {}
-    public record Detail(AppointmentView appointment, List<HistoryView> history) {}
+
+    public record HistoryView(String action, String oldValue, String newValue, String reason, LocalDateTime createdAt) {
+    }
+
+    public record Detail(AppointmentView appointment, List<HistoryView> history) {
+    }
+
     public record Dashboard(LocalDate date, long total, long pending, long confirmed,
             long checkedIn, long noShow, long cancelled, List<AppointmentView> appointments) {
         public Dashboard(LocalDate date, long total, long pending, long confirmed,
@@ -211,14 +247,19 @@ public class ReceptionAppointmentService {
         PatientAccess.Scope scope = access.require(session);
         List<Branch> allowed = scope.admin() ? branches.findByIsActiveTrueOrderByBranchNameAsc()
                 : (scope.branchIds() != null && !scope.branchIds().isEmpty()
-                        ? branches.findAllById(scope.branchIds()).stream().filter(b -> Boolean.TRUE.equals(b.getIsActive())).toList()
-                        : branches.findById(scope.branchId()).filter(b -> Boolean.TRUE.equals(b.getIsActive())).stream().toList());
-        List<BranchOption> branchOptions = allowed.stream().map(b -> new BranchOption(b.getBranchId(), b.getBranchName())).toList();
-        List<ServiceOption> serviceOptions = services.findByStatusOrderByCategory_DisplayOrderAscServiceNameAsc(ServiceStatus.ACTIVE)
+                        ? branches.findAllById(scope.branchIds()).stream()
+                                .filter(b -> Boolean.TRUE.equals(b.getIsActive())).toList()
+                        : branches.findById(scope.branchId()).filter(b -> Boolean.TRUE.equals(b.getIsActive())).stream()
+                                .toList());
+        List<BranchOption> branchOptions = allowed.stream()
+                .map(b -> new BranchOption(b.getBranchId(), b.getBranchName())).toList();
+        List<ServiceOption> serviceOptions = services
+                .findByStatusOrderByCategory_DisplayOrderAscServiceNameAsc(ServiceStatus.ACTIVE)
                 .stream().filter(s -> Boolean.TRUE.equals(s.getCategory().getIsActive())
                         && s.getServiceType() != com.cvdcms.entity.enums.ServiceType.PRODUCT)
                 .map(s -> new ServiceOption(s.getServiceId(), s.getServiceName(),
-                        AppointmentSlotService.duration(s))).toList();
+                        AppointmentSlotService.duration(s)))
+                .toList();
         return new Options(branchOptions, serviceOptions);
     }
 
@@ -243,7 +284,8 @@ public class ReceptionAppointmentService {
                 case PATIENT_CODE -> patients.findExactActiveByPatientCode(q);
                 case NONE -> List.of();
             };
-            Optional<PatientProfile> matched = PatientSearchPolicy.resolveSingleConsistentExactMatch(exactType, q, exactCandidates);
+            Optional<PatientProfile> matched = PatientSearchPolicy.resolveSingleConsistentExactMatch(exactType, q,
+                    exactCandidates);
             if (matched.isEmpty()) {
                 return List.of();
             }
@@ -294,8 +336,7 @@ public class ReceptionAppointmentService {
                 p.getPhoneNumber(),
                 p.getDob(),
                 p.getGender(),
-                crossBranch
-        );
+                crossBranch);
     }
 
     @Transactional(readOnly = true)
@@ -305,13 +346,15 @@ public class ReceptionAppointmentService {
         Branch branch = requireBranch(scope, branchId);
         if (excludeId != null) {
             Appointment existing = owned(scope, excludeId);
-            if (!existing.getBranch().getBranchId().equals(branchId)) throw bad("Không thể đổi chi nhánh của lịch này.");
+            if (!existing.getBranch().getBranchId().equals(branchId))
+                throw bad("Không thể đổi chi nhánh của lịch này.");
         }
         return rules.availability(branch, date, period, excludeId);
     }
 
     @Transactional(readOnly = true)
-    public List<AppointmentPolicyService.SessionLoadSummary> sessionLoad(HttpSession session, Long branchId, LocalDate date) {
+    public List<AppointmentPolicyService.SessionLoadSummary> sessionLoad(HttpSession session, Long branchId,
+            LocalDate date) {
         PatientAccess.Scope scope = access.require(session);
         Branch branch = requireBranch(scope, branchId);
         return rules.dayLoadOverview(branch, date);
@@ -352,7 +395,8 @@ public class ReceptionAppointmentService {
     @Transactional(readOnly = true)
     public Dashboard dashboard(HttpSession session, LocalDate date, Long branchId, Long doctorId) {
         PatientAccess.Scope scope = access.require(session);
-        if (date == null) date = LocalDate.now(ReceptionAppointmentRules.ZONE);
+        if (date == null)
+            date = LocalDate.now(ReceptionAppointmentRules.ZONE);
         Long targetBranch = branchId;
         if (targetBranch == null && session != null) {
             Object sId = session.getAttribute("currentBranchId");
@@ -397,15 +441,19 @@ public class ReceptionAppointmentService {
         }
         LocalDate today = LocalDate.now(ReceptionAppointmentRules.ZONE);
         return appointments.findInRange(today.minusDays(7), today, scopedBranch(scope, targetBranch), null,
-                        AppointmentStatus.NO_SHOW).stream().map(this::view).toList();
+                AppointmentStatus.NO_SHOW).stream().map(this::view).toList();
     }
 
     @Transactional(readOnly = true)
     public Detail detail(HttpSession session, Long id) {
         Appointment a = owned(access.require(session), id);
-        List<HistoryView> events = histories.findByAppointment_AppointmentIdOrderByCreatedAtAscHistoryIdAsc(id)
-                .stream().map(h -> new HistoryView(h.getAction(), h.getOldValue(), h.getNewValue(),
-                        h.getReason(), h.getCreatedAt())).toList();
+        List<HistoryView> events = histories
+                .findByEntityTableAndEntityIdOrderByCreatedAtAscLogIdAsc("APPOINTMENT", id)
+                .stream().map(h -> {
+                    AuditService.AppointmentHistoryMeta hm = AuditService.parseAppointmentHistory(h);
+                    return new HistoryView(h.getAction(), hm.getOldValue(), hm.getNewValue(),
+                            hm.getReason(), h.getCreatedAt());
+                }).toList();
         return new Detail(view(a), events);
     }
 
@@ -426,8 +474,10 @@ public class ReceptionAppointmentService {
         if (request.profileId() != null) {
             branch = requireBranch(scope, branchId);
             profile = patients.findBookable(request.profileId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Hồ sơ không thuộc phạm vi chi nhánh."));
-            // Giữ nguyên thứ tự khóa chuẩn cho hồ sơ đã tồn tại: 1. PatientProfile -> 2. Branch -> 3. StaffProfile
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                            "Hồ sơ không thuộc phạm vi chi nhánh."));
+            // Giữ nguyên thứ tự khóa chuẩn cho hồ sơ đã tồn tại: 1. PatientProfile -> 2.
+            // Branch -> 3. StaffProfile
             if (patientProfiles != null && profile.getProfileId() != null) {
                 profile = patientProfiles.findByIdForUpdate(profile.getProfileId()).orElse(profile);
                 refreshIfManaged(profile);
@@ -435,18 +485,22 @@ public class ReceptionAppointmentService {
             branch = lockBranch(scope, branchId);
         } else if (request.patientName() != null && !request.patientName().isBlank()) {
             PatientProfileForm form = buildAndValidateNewPatientForm(request, branchId);
-            // Nhánh tạo hồ sơ mới: khóa Branch (FOR UPDATE) trước INSERT patient_profiles để tránh FK S-lock -> X-lock deadlock.
+            // Nhánh tạo hồ sơ mới: khóa Branch (FOR UPDATE) trước INSERT patient_profiles
+            // để tránh FK S-lock -> X-lock deadlock.
             branch = lockBranch(scope, branchId);
-            // Tái sử dụng PatientService chuẩn: kiểm tra quyền chi nhánh, phát hiện trùng, bắt buộc người giám hộ nếu < 18 tuổi (BR-PAT-09), ghi audit log
+            // Tái sử dụng PatientService chuẩn: kiểm tra quyền chi nhánh, phát hiện trùng,
+            // bắt buộc người giám hộ nếu < 18 tuổi (BR-PAT-09), ghi audit log
             PatientView createdProfile = patientService.create(session, form);
             profile = patients.findById(createdProfile.id())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể tải hồ sơ sau khi tạo."));
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                            "Không thể tải hồ sơ sau khi tạo."));
             if (patientProfiles != null && profile.getProfileId() != null) {
                 profile = patientProfiles.findByIdForUpdate(profile.getProfileId()).orElse(profile);
                 refreshIfManaged(profile);
             }
         } else {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn hồ sơ bệnh nhân hoặc nhập đầy đủ thông tin bệnh nhân mới hợp lệ.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Vui lòng chọn hồ sơ bệnh nhân hoặc nhập đầy đủ thông tin bệnh nhân mới hợp lệ.");
         }
 
         PreferredSession targetSession = request.session();
@@ -458,7 +512,8 @@ public class ReceptionAppointmentService {
             }
         }
 
-        // Bắt buộc xác minh điều kiện đặt lịch (ngày/giờ, quyền, trạng thái, khả dụng ca trực) - không bypass cho bất kỳ cờ nào
+        // Bắt buộc xác minh điều kiện đặt lịch (ngày/giờ, quyền, trạng thái, khả dụng
+        // ca trực) - không bypass cho bất kỳ cờ nào
         rules.ensureBookable(branch, profile, request.date(), targetSession, request.doctorId(), null);
 
         String notes = clean(request.symptoms());
@@ -471,7 +526,8 @@ public class ReceptionAppointmentService {
                 throw bad("Chi nhánh đã bật Resource Engine: lịch hẹn mới bắt buộc phải chọn dịch vụ.");
             }
             if (resourceBookingTransactionService == null) {
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Resource Booking Engine chưa sẵn sàng.");
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Resource Booking Engine chưa sẵn sàng.");
             }
             com.cvdcms.entity.Service svc = service(request.serviceId());
             int svcDuration = AppointmentSlotService.duration(svc);
@@ -482,7 +538,8 @@ public class ReceptionAppointmentService {
                 throw bad("Vui lòng chọn khung giờ khám cụ thể.");
             }
             AppointmentStatus initialStatus = Boolean.TRUE.equals(request.isTentative())
-                    ? AppointmentStatus.PENDING : AppointmentStatus.CONFIRMED;
+                    ? AppointmentStatus.PENDING
+                    : AppointmentStatus.CONFIRMED;
             var resResult = resourceBookingTransactionService.bookInExistingTransaction(
                     new com.cvdcms.DTO.availability.ResourceBookingRequest(
                             branch.getBranchId(), profile.getProfileId(), svc.getServiceId(),
@@ -493,23 +550,30 @@ public class ReceptionAppointmentService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR));
             history(created, scope.user().getUserId(), "CREATE", null, snapshot(created), null);
             if (careEventPublisher != null) {
-                careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.AppointmentUpsertedCareEvent(created.getAppointmentId()));
+                careEventPublisher
+                        .publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.AppointmentUpsertedCareEvent(
+                                created.getAppointmentId()));
                 careEventPublisher.publishEvent(new com.cvdcms.event.ClinicQueueDomainEvent(
                         "APPOINTMENT_BOOKED", branch.getBranchId(), resResult.doctorId(),
                         null, created.getAppointmentId(), created.getStatus().name(),
-                        "Lịch hẹn mới #" + created.getAppointmentCode(), LocalDateTime.now(ReceptionAppointmentRules.ZONE)));
+                        "Lịch hẹn mới #" + created.getAppointmentCode(),
+                        LocalDateTime.now(ReceptionAppointmentRules.ZONE)));
             }
             return view(created);
         }
 
         Appointment a = new Appointment();
-        a.setAppointmentCode(code()); a.setBranch(branch); a.setPatientProfile(profile);
-        a.setAppointmentDate(request.date()); a.setPreferredSession(targetSession);
+        a.setAppointmentCode(code());
+        a.setBranch(branch);
+        a.setPatientProfile(profile);
+        a.setAppointmentDate(request.date());
+        a.setPreferredSession(targetSession);
         a.setDoctor(doctor(request.doctorId()));
         a.setIsDoctorRequested(request.doctorId() != null);
         a.setService(service(request.serviceId()));
         if (a.getDoctor() != null && a.getService() != null && capabilityService != null) {
-            var cap = capabilityService.checkDoctorServicePermission(branch.getBranchId(), a.getDoctor().getStaffId(), a.getService().getServiceId());
+            var cap = capabilityService.checkDoctorServicePermission(branch.getBranchId(), a.getDoctor().getStaffId(),
+                    a.getService().getServiceId());
             if (!cap.allowed()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, cap.message());
             }
@@ -518,15 +582,18 @@ public class ReceptionAppointmentService {
         a.setInitialSymptoms(notes);
         if (request.durationMinutes() != null && (request.durationMinutes() < 15 || request.durationMinutes() > 240))
             throw bad("Thời lượng dự kiến phải từ 15 đến 240 phút.");
-        a.setDurationMinutes(request.durationMinutes() != null ? request.durationMinutes() : AppointmentSlotService.duration(a.getService()));
+        a.setDurationMinutes(request.durationMinutes() != null ? request.durationMinutes()
+                : AppointmentSlotService.duration(a.getService()));
 
         LocalTime expectedTime = null;
         if (request.expectedTime() != null) {
-            // Bắt buộc xác minh khung giờ hợp lệ, không fallback sang raw time nếu kiểm tra thất bại
+            // Bắt buộc xác minh khung giờ hợp lệ, không fallback sang raw time nếu kiểm tra
+            // thất bại
             expectedTime = slots.resolveFlexibly(branch, request.date(), targetSession, request.doctorId(),
                     a.getDurationMinutes(), null, request.expectedTime(), AppointmentActorType.RECEPTIONIST);
         } else if (request.doctorId() != null) {
-            // Lịch linh hoạt (expectedTime == null) có bác sĩ chỉ định vẫn phải khóa bác sĩ/ca trực & kiểm tra doctorCapacity
+            // Lịch linh hoạt (expectedTime == null) có bác sĩ chỉ định vẫn phải khóa bác
+            // sĩ/ca trực & kiểm tra doctorCapacity
             slots.lockAndValidateDoctorSession(branch.getBranchId(), request.doctorId(),
                     request.date(), targetSession, null);
         }
@@ -537,11 +604,13 @@ public class ReceptionAppointmentService {
         a.setExpectedTime(expectedTime);
         a.syncExpectedEndTime();
         a.setSource(AppointmentSource.RECEPTIONIST);
-        a.setStatus(Boolean.TRUE.equals(request.isTentative()) ? AppointmentStatus.PENDING : AppointmentStatus.CONFIRMED);
+        a.setStatus(
+                Boolean.TRUE.equals(request.isTentative()) ? AppointmentStatus.PENDING : AppointmentStatus.CONFIRMED);
         appointments.saveAndFlush(a);
         history(a, scope.user().getUserId(), "CREATE", null, snapshot(a), null);
         if (careEventPublisher != null && a.getAppointmentId() != null) {
-            careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.AppointmentUpsertedCareEvent(a.getAppointmentId()));
+            careEventPublisher.publishEvent(
+                    new com.cvdcms.event.CustomerCareDomainEvents.AppointmentUpsertedCareEvent(a.getAppointmentId()));
             careEventPublisher.publishEvent(new com.cvdcms.event.ClinicQueueDomainEvent(
                     "APPOINTMENT_BOOKED", branch.getBranchId(),
                     a.getDoctor() != null ? a.getDoctor().getStaffId() : null,
@@ -571,22 +640,25 @@ public class ReceptionAppointmentService {
         String note = request.note() != null ? request.note().trim() : "";
 
         if (targetStatus == AppointmentStatus.CANCELLED) {
-            if (!lifecycle.canTransition(a.getStatus(), AppointmentStatus.CANCELLED, AppointmentLifecycleAction.CANCEL)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Lịch hẹn ở trạng thái " + a.getStatus() + " không thể hủy.");
+            if (!lifecycle.canTransition(a.getStatus(), AppointmentStatus.CANCELLED,
+                    AppointmentLifecycleAction.CANCEL)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Lịch hẹn ở trạng thái " + a.getStatus() + " không thể hủy.");
             }
             String reason = !note.isEmpty() ? note : "Bệnh nhân đổi kế hoạch";
             if (resourceBookingTransactionService != null) {
                 resourceBookingTransactionService.releaseReservationsOnCancelOrNoShow(
-                        id, ReservationStatus.CANCELLED, "APPOINTMENT_CANCELLED", LocalDateTime.now(ReceptionAppointmentRules.ZONE));
+                        id, ReservationStatus.CANCELLED, "APPOINTMENT_CANCELLED",
+                        LocalDateTime.now(ReceptionAppointmentRules.ZONE));
             }
             lifecycle.transition(a, AppointmentStatus.CANCELLED, AppointmentLifecycleAction.CANCEL);
             a.setCancelReason(reason);
             a.setCancelledBy(scope.user().getUserId());
             a.setCancelledAt(LocalDateTime.now(ReceptionAppointmentRules.ZONE));
-            for (CustomerCareTask task : careTasks.findByAppointment_AppointmentId(id)) {
-                if (task.getTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER
-                        && task.getStatus() != CustomerCareTaskStatus.COMPLETED) {
-                    task.setStatus(CustomerCareTaskStatus.CANCELLED);
+            for (CrmTask task : careTasks.findByAppointment_AppointmentIdAndTaskTypeIn(id, CrmTaskRepository.CUSTOMER_CARE_TYPES)) {
+                if (task.getCareTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER
+                        && task.getCareStatus() != CustomerCareTaskStatus.COMPLETED) {
+                    task.setCareStatus(CustomerCareTaskStatus.CANCELLED);
                 }
             }
             appointments.saveAndFlush(a);
@@ -599,8 +671,10 @@ public class ReceptionAppointmentService {
         }
 
         if (targetStatus == AppointmentStatus.NO_SHOW) {
-            if (!lifecycle.canTransition(a.getStatus(), AppointmentStatus.NO_SHOW, AppointmentLifecycleAction.MARK_NO_SHOW)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Chỉ đánh dấu không đến với lịch hẹn đã xác nhận.");
+            if (!lifecycle.canTransition(a.getStatus(), AppointmentStatus.NO_SHOW,
+                    AppointmentLifecycleAction.MARK_NO_SHOW)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Chỉ đánh dấu không đến với lịch hẹn đã xác nhận.");
             }
             LocalDateTime now = LocalDateTime.now(ReceptionAppointmentRules.ZONE);
             if (!isNoShowCutoffPassed(a, now))
@@ -637,7 +711,8 @@ public class ReceptionAppointmentService {
         }
         Long targetDoctorId = request.doctorId() != null ? request.doctorId() : oldDoctorId;
 
-        // Global lock hierarchy: PatientProfile -> Branch -> StaffProfile (staffId ASC) -> StaffSchedule -> Appointment
+        // Global lock hierarchy: PatientProfile -> Branch -> StaffProfile (staffId ASC)
+        // -> StaffShift -> Appointment
         Appointment a = lockAppointmentWithDoctorScope(scope, snap, targetDoctorId, request.date());
         mutable(a);
         activeProfile(a.getPatientProfile());
@@ -658,10 +733,12 @@ public class ReceptionAppointmentService {
                 || request.expectedTime() != null && !Objects.equals(a.getExpectedTime(), request.expectedTime());
         LocalTime requestedTime = request.expectedTime() != null ? request.expectedTime()
                 : Objects.equals(a.getAppointmentDate(), request.date()) && a.getPreferredSession() == request.session()
-                    ? a.getExpectedTime() : null;
+                        ? a.getExpectedTime()
+                        : null;
         if (Boolean.TRUE.equals(a.getBranch().getResourceEngineEnabled())) {
             if (resourceBookingTransactionService == null) {
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Resource Booking Engine chưa sẵn sàng.");
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Resource Booking Engine chưa sẵn sàng.");
             }
             Long effectiveServiceId = request.serviceId() != null ? request.serviceId()
                     : (a.getService() != null ? a.getService().getServiceId() : null);
@@ -680,8 +757,10 @@ public class ReceptionAppointmentService {
             }
             boolean allowAuto = effectiveTargetDoctorId == null;
             String releaseReason = doctorChanged ? "DOCTOR_REASSIGNED"
-                    : (request.serviceId() != null && (a.getService() == null || !Objects.equals(a.getService().getServiceId(), request.serviceId()))
-                            ? "SERVICE_CHANGED" : "RESCHEDULED");
+                    : (request.serviceId() != null && (a.getService() == null
+                            || !Objects.equals(a.getService().getServiceId(), request.serviceId()))
+                                    ? "SERVICE_CHANGED"
+                                    : "RESCHEDULED");
             var resResult = resourceBookingTransactionService.rescheduleInExistingTransaction(
                     com.cvdcms.DTO.availability.ResourceRescheduleRequest.reschedule(
                             id, a.getBranch().getBranchId(), request.serviceId(),
@@ -710,7 +789,8 @@ public class ReceptionAppointmentService {
         int targetDuration = AppointmentSlotService.duration(targetService);
         LocalTime expectedTime = null;
         if (requestedTime != null) {
-            expectedTime = slots.resolveFlexibly(a.getBranch(), request.date(), request.session(), effectiveTargetDoctorId,
+            expectedTime = slots.resolveFlexibly(a.getBranch(), request.date(), request.session(),
+                    effectiveTargetDoctorId,
                     targetDuration, id, requestedTime, AppointmentActorType.RECEPTIONIST);
         } else if (effectiveTargetDoctorId != null) {
             slots.lockAndValidateDoctorSession(a.getBranch().getBranchId(), effectiveTargetDoctorId,
@@ -720,8 +800,10 @@ public class ReceptionAppointmentService {
             slots.validateBranchResourceCapacity(a.getBranch(), targetService, request.date(),
                     expectedTime, expectedTime.plusMinutes(targetDuration), id);
         }
-        a.setAppointmentDate(request.date()); a.setPreferredSession(request.session());
-        a.setDoctor(targetDoctor); a.setService(targetService);
+        a.setAppointmentDate(request.date());
+        a.setPreferredSession(request.session());
+        a.setDoctor(targetDoctor);
+        a.setService(targetService);
         if (request.doctorId() != null) {
             a.setIsDoctorRequested(true);
         } else if (targetDoctor == null) {
@@ -731,7 +813,8 @@ public class ReceptionAppointmentService {
         a.setDurationMinutes(targetDuration);
         a.setExpectedTime(expectedTime);
         a.syncExpectedEndTime();
-        if (moved) a.setRescheduleCount(a.getRescheduleCount() + 1);
+        if (moved)
+            a.setRescheduleCount(a.getRescheduleCount() + 1);
         lifecycle.transition(a, a.getStatus(), AppointmentLifecycleAction.RESCHEDULE);
         appointments.saveAndFlush(a);
         String historyReason = clean(request.reason());
@@ -791,7 +874,9 @@ public class ReceptionAppointmentService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
             history(confirmed, scope.user().getUserId(), "CONFIRM", old, snapshot(confirmed), null);
             if (careEventPublisher != null) {
-                careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.AppointmentUpsertedCareEvent(confirmed.getAppointmentId()));
+                careEventPublisher
+                        .publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.AppointmentUpsertedCareEvent(
+                                confirmed.getAppointmentId()));
             }
             return view(confirmed);
         }
@@ -813,7 +898,8 @@ public class ReceptionAppointmentService {
         history(a, scope.user().getUserId(), "CONFIRM", old, snapshot(a), null);
         notifyAppointmentConfirmed(a);
         if (careEventPublisher != null && a.getAppointmentId() != null) {
-            careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.AppointmentUpsertedCareEvent(a.getAppointmentId()));
+            careEventPublisher.publishEvent(
+                    new com.cvdcms.event.CustomerCareDomainEvents.AppointmentUpsertedCareEvent(a.getAppointmentId()));
         }
         return view(a);
     }
@@ -830,7 +916,8 @@ public class ReceptionAppointmentService {
         String old = snapshot(a);
         if (resourceBookingTransactionService != null) {
             resourceBookingTransactionService.releaseReservationsOnCancelOrNoShow(
-                    id, ReservationStatus.CANCELLED, "APPOINTMENT_CANCELLED", LocalDateTime.now(ReceptionAppointmentRules.ZONE));
+                    id, ReservationStatus.CANCELLED, "APPOINTMENT_CANCELLED",
+                    LocalDateTime.now(ReceptionAppointmentRules.ZONE));
         }
         lifecycle.transition(a, AppointmentStatus.CANCELLED, AppointmentLifecycleAction.CANCEL);
         a.setCancelReason(reason);
@@ -839,10 +926,10 @@ public class ReceptionAppointmentService {
         appointments.saveAndFlush(a);
         history(a, scope.user().getUserId(), "CANCEL", old, snapshot(a), reason);
         notifyAppointmentCancelled(a, reason);
-        for (CustomerCareTask task : careTasks.findByAppointment_AppointmentId(id))
-            if (task.getTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER
-                    && task.getStatus() != CustomerCareTaskStatus.COMPLETED)
-                task.setStatus(CustomerCareTaskStatus.CANCELLED);
+        for (CrmTask task : careTasks.findByAppointment_AppointmentIdAndTaskTypeIn(id, CrmTaskRepository.CUSTOMER_CARE_TYPES))
+            if (task.getCareTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER
+                    && task.getCareStatus() != CustomerCareTaskStatus.COMPLETED)
+                task.setCareStatus(CustomerCareTaskStatus.CANCELLED);
         if (receptionVisits != null) {
             receptionVisits.findByAppointmentId(id).ifPresent(v -> {
                 if (v.getStatus() != VisitStatus.COMPLETED) {
@@ -866,23 +953,30 @@ public class ReceptionAppointmentService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void markNoShow(Long id, LocalDateTime now) {
         Appointment before = appointments.findById(id).orElse(null);
-        if (before == null || !isNoShowCutoffPassed(before, now)) return;
-        if (before.getStatus() != AppointmentStatus.CONFIRMED && before.getStatus() != AppointmentStatus.PENDING) return;
-        if (lockedBranches.findByIdForBooking(before.getBranch().getBranchId()).isEmpty()) return;
+        if (before == null || !isNoShowCutoffPassed(before, now))
+            return;
+        if (before.getStatus() != AppointmentStatus.CONFIRMED && before.getStatus() != AppointmentStatus.PENDING)
+            return;
+        if (lockedBranches.findByIdForBooking(before.getBranch().getBranchId()).isEmpty())
+            return;
         Appointment a = appointments.lockById(id).orElse(null);
         if (a == null || (a.getStatus() != AppointmentStatus.CONFIRMED && a.getStatus() != AppointmentStatus.PENDING)
-                || !isNoShowCutoffPassed(a, now)) return;
+                || !isNoShowCutoffPassed(a, now))
+            return;
         if (a.getStatus() == AppointmentStatus.PENDING) {
             String pendingSnap = snapshot(a);
             lifecycle.transition(a, AppointmentStatus.CONFIRMED, AppointmentLifecycleAction.CONFIRM);
-            history(a, null, "CONFIRM", pendingSnap, snapshot(a), "Hệ thống tự động xác nhận trước khi chuyển NO_SHOW do quá 45 phút");
+            history(a, null, "CONFIRM", pendingSnap, snapshot(a),
+                    "Hệ thống tự động xác nhận trước khi chuyển NO_SHOW do quá 45 phút");
         }
         applyNoShow(a, now, null, "Tự động đánh dấu không đến và giải phóng ghế sau quá 45 phút kể từ giờ hẹn");
     }
 
     private boolean isNoShowCutoffPassed(Appointment a, LocalDateTime now) {
-        if (a == null || a.getAppointmentDate() == null || now == null) return false;
-        if (a.getAppointmentDate().isBefore(now.toLocalDate())) return true;
+        if (a == null || a.getAppointmentDate() == null || now == null)
+            return false;
+        if (a.getAppointmentDate().isBefore(now.toLocalDate()))
+            return true;
         if (a.getExpectedTime() != null) {
             LocalDateTime cutoff = LocalDateTime.of(a.getAppointmentDate(), a.getExpectedTime())
                     .plusMinutes(AppointmentSlotService.NO_SHOW_CUTOFF_MINUTES);
@@ -900,24 +994,30 @@ public class ReceptionAppointmentService {
         lifecycle.transition(a, AppointmentStatus.NO_SHOW, AppointmentLifecycleAction.MARK_NO_SHOW);
         appointments.saveAndFlush(a);
         history(a, actorId, "NO_SHOW", snapshotWithStatus(a, AppointmentStatus.CONFIRMED), snapshot(a), reason);
-        for (CustomerCareTask reminder : careTasks.findByAppointment_AppointmentId(id))
-            if (reminder.getTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER
-                    && reminder.getStatus() != CustomerCareTaskStatus.COMPLETED)
-                reminder.setStatus(CustomerCareTaskStatus.CANCELLED);
+        List<CrmTask> linkedTasks = careTasks.findByAppointment_AppointmentIdAndTaskTypeIn(id, CrmTaskRepository.CUSTOMER_CARE_TYPES);
+        for (CrmTask reminder : linkedTasks)
+            if (reminder.getCareTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER
+                    && reminder.getCareStatus() != CustomerCareTaskStatus.COMPLETED)
+                reminder.setCareStatus(CustomerCareTaskStatus.CANCELLED);
         if (careEventPublisher != null && id != null) {
-            careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.AppointmentNoShowCareEvent(id));
+            careEventPublisher
+                    .publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.AppointmentNoShowCareEvent(id));
             careEventPublisher.publishEvent(new com.cvdcms.event.ClinicQueueDomainEvent(
                     "APPOINTMENT_NO_SHOW",
                     a.getBranch() != null ? a.getBranch().getBranchId() : null,
                     a.getDoctor() != null ? a.getDoctor().getStaffId() : null,
                     null, id, AppointmentStatus.NO_SHOW.name(),
-                    "Lịch hẹn #" + a.getAppointmentCode() + " chuyển NO_SHOW và giải phóng ghế (trễ quá 45 phút)", now));
-        } else if (!careTasks.existsByAppointment_AppointmentIdAndTaskType(id, CustomerCareTaskType.NO_SHOW_RECALL)) {
-            CustomerCareTask task = new CustomerCareTask();
+                    "Lịch hẹn #" + a.getAppointmentCode() + " chuyển NO_SHOW và giải phóng ghế (trễ quá 45 phút)",
+                    now));
+        } else if (linkedTasks.stream().noneMatch(t -> t.getCareTaskType() == CustomerCareTaskType.NO_SHOW_RECALL)) {
+            CrmTask task = new CrmTask();
             task.setTaskCode("NS" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase());
-            task.setAppointment(a); task.setPatientProfile(a.getPatientProfile()); task.setBranch(a.getBranch());
-            task.setTaskType(CustomerCareTaskType.NO_SHOW_RECALL);
-            task.setDueDate(now.toLocalDate()); task.setStatus(CustomerCareTaskStatus.PENDING);
+            task.setAppointment(a);
+            task.setPatientProfile(a.getPatientProfile());
+            task.setBranch(a.getBranch());
+            task.setCareTaskType(CustomerCareTaskType.NO_SHOW_RECALL);
+            task.setDueDate(now.toLocalDate());
+            task.setCareStatus(CustomerCareTaskStatus.PENDING);
             task.setNotes("Liên hệ bệnh nhân không đến theo lịch " + a.getAppointmentCode());
             careTasks.save(task);
         }
@@ -941,15 +1041,18 @@ public class ReceptionAppointmentService {
             PatientAccess.Scope scope,
             AppointmentLockSnapshot snap,
             Long targetDoctorId,
-            LocalDate targetDate
-    ) {
+            LocalDate targetDate) {
         TreeSet<Long> doctorIds = new TreeSet<>();
-        if (snap.doctorId() != null) doctorIds.add(snap.doctorId());
-        if (targetDoctorId != null) doctorIds.add(targetDoctorId);
+        if (snap.doctorId() != null)
+            doctorIds.add(snap.doctorId());
+        if (targetDoctorId != null)
+            doctorIds.add(targetDoctorId);
 
         TreeSet<LocalDate> dates = new TreeSet<>();
-        if (snap.appointmentDate() != null) dates.add(snap.appointmentDate());
-        if (targetDate != null) dates.add(targetDate);
+        if (snap.appointmentDate() != null)
+            dates.add(snap.appointmentDate());
+        if (targetDate != null)
+            dates.add(targetDate);
 
         return lockAppointmentInternal(scope, snap, new ArrayList<>(doctorIds), new ArrayList<>(dates));
     }
@@ -958,8 +1061,7 @@ public class ReceptionAppointmentService {
             PatientAccess.Scope scope,
             AppointmentLockSnapshot snap,
             List<Long> sortedDoctorIds,
-            List<LocalDate> sortedDates
-    ) {
+            List<LocalDate> sortedDates) {
         if (patientProfiles != null && snap.patientProfileId() != null) {
             PatientProfile p = patientProfiles.findByIdForUpdate(snap.patientProfileId()).orElse(null);
             refreshIfManaged(p);
@@ -973,10 +1075,10 @@ public class ReceptionAppointmentService {
                     staff.lockById(docId).ifPresent(this::refreshIfManaged);
                 }
             }
-            if (staffSchedules != null && !sortedDates.isEmpty()) {
+            if (staffShifts != null && !sortedDates.isEmpty()) {
                 for (Long docId : sortedDoctorIds) {
                     for (LocalDate d : sortedDates) {
-                        staffSchedules.lockDoctorSchedulesForDate(docId, d, ScheduleStatus.SCHEDULED);
+                        staffShifts.lockByStaffAndDateAndStatusOrderByIdAsc(docId, d, "ACTIVE");
                     }
                 }
             }
@@ -1007,11 +1109,14 @@ public class ReceptionAppointmentService {
             entityManager.refresh(entity);
         }
     }
+
     private Appointment owned(PatientAccess.Scope scope, Long id) {
         Appointment a = appointments.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!scope.permits(a.getBranch().getBranchId())) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        if (!scope.permits(a.getBranch().getBranchId()))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         return a;
     }
+
     private PatientProfileForm buildAndValidateNewPatientForm(CreateRequest request, Long branchId) {
         String name = request.patientName().trim();
         String phone = request.patientPhone() != null ? request.patientPhone().trim() : "";
@@ -1045,10 +1150,10 @@ public class ReceptionAppointmentService {
                 request.guardianRelationship() != null ? request.guardianRelationship().trim() : null,
                 request.idCardNumber() != null ? request.idCardNumber().trim() : null,
                 null,
-                Boolean.TRUE.equals(request.confirmDuplicate())
-        );
+                Boolean.TRUE.equals(request.confirmDuplicate()));
         var violations = validator.validate(form);
-        if (!violations.isEmpty()) throw bad(violations.iterator().next().getMessage());
+        if (!violations.isEmpty())
+            throw bad(violations.iterator().next().getMessage());
         return form;
     }
 
@@ -1066,52 +1171,64 @@ public class ReceptionAppointmentService {
         }
         return locked;
     }
+
     private Branch requireBranch(PatientAccess.Scope scope, Long id) {
-        if (id == null || !scope.permits(id)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        if (id == null || !scope.permits(id))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         return branches.findById(id).filter(b -> Boolean.TRUE.equals(b.getIsActive()))
                 .orElseThrow(() -> bad("Chi nhánh không hoạt động hoặc không tồn tại."));
     }
+
     private Long scopedBranch(PatientAccess.Scope scope, Long requested) {
-        if (requested != null) { requireBranch(scope, requested); return requested; }
+        if (requested != null) {
+            requireBranch(scope, requested);
+            return requested;
+        }
         return scope.admin() ? null : scope.branchId();
     }
+
     private StaffProfile doctor(Long id) {
         return id == null ? null : staff.findById(id).orElseThrow(() -> bad("Bác sĩ không tồn tại."));
     }
+
     private com.cvdcms.entity.Service service(Long id) {
-        return id == null ? null : services.findById(id)
-                .filter(s -> s.getStatus() == ServiceStatus.ACTIVE && Boolean.TRUE.equals(s.getCategory().getIsActive()))
-                .orElseThrow(() -> bad("Dịch vụ không còn hoạt động."));
+        return id == null ? null
+                : services.findById(id)
+                        .filter(s -> s.getStatus() == ServiceStatus.ACTIVE
+                                && Boolean.TRUE.equals(s.getCategory().getIsActive()))
+                        .orElseThrow(() -> bad("Dịch vụ không còn hoạt động."));
     }
+
     private void mutable(Appointment a) {
         if (a.getStatus() != AppointmentStatus.PENDING && a.getStatus() != AppointmentStatus.CONFIRMED)
             throw conflict("Lịch đã check-in, hoàn thành, hủy hoặc không đến không thể sửa.");
     }
+
     private void updateReminders(Appointment a, boolean moved) {
         LocalDate due = a.getAppointmentDate().minusDays(1);
-        if (due.isBefore(LocalDate.now(ReceptionAppointmentRules.ZONE))) due = LocalDate.now(ReceptionAppointmentRules.ZONE);
-        for (CustomerCareTask task : careTasks.findByAppointment_AppointmentId(a.getAppointmentId()))
-            if (task.getTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER
-                    && task.getStatus() != CustomerCareTaskStatus.CANCELLED) {
+        if (due.isBefore(LocalDate.now(ReceptionAppointmentRules.ZONE)))
+            due = LocalDate.now(ReceptionAppointmentRules.ZONE);
+        for (CrmTask task : careTasks.findByAppointment_AppointmentIdAndTaskTypeIn(a.getAppointmentId(), CrmTaskRepository.CUSTOMER_CARE_TYPES))
+            if (task.getCareTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER
+                    && task.getCareStatus() != CustomerCareTaskStatus.CANCELLED) {
                 task.setDueDate(due);
-                if (moved) task.setStatus(CustomerCareTaskStatus.PENDING);
+                if (moved)
+                    task.setCareStatus(CustomerCareTaskStatus.PENDING);
             }
     }
+
     private void activeProfile(PatientProfile profile) {
         if (!"ACTIVE".equalsIgnoreCase(profile.getStatus()))
             throw conflict("Hồ sơ bệnh nhân đã ngừng hoạt động.");
     }
+
     private void history(Appointment a, Long actorId, String action, String old, String value, String reason) {
-        AppointmentHistory h = new AppointmentHistory();
-        h.setAppointment(a);
-        // Fallback actorUserId = 1L (system/admin) cho job tự động không có phiên đăng nhập (như ReceptionNoShowJob)
-        h.setActorUserId(actorId != null ? actorId : 1L);
-        h.setAction(action);
-        h.setOldValue(old);
-        h.setNewValue(value);
-        h.setReason(reason);
-        histories.save(h);
+        // Fallback actorUserId = 1L (system/admin) cho job tự động không có phiên đăng
+        // nhập (như ReceptionNoShowJob)
+        histories.save(AuditService.buildAppointmentHistory(
+                a, actorId != null ? actorId : 1L, action, old, value, reason));
     }
+
     private boolean isDoctorReassignmentNeeded(Appointment a) {
         if (a == null || a.getDoctor() == null) {
             return false;
@@ -1123,18 +1240,19 @@ public class ReceptionAppointmentService {
             return true;
         }
         List<AppointmentConflictDetectionService.Conflict> foundConflicts = conflictDetection != null
-                ? conflictDetection.detectConflicts(a) : List.of();
-        boolean doctorConflict = foundConflicts.stream().anyMatch(c ->
-                "DOCTOR_ON_LEAVE".equals(c.code())
-                        || "DOCTOR_NO_SCHEDULE".equals(c.code())
-                        || "DOCTOR_NOT_ASSIGNED".equals(c.code())
-                        || "DOCTOR_INACTIVE".equals(c.code()));
+                ? conflictDetection.detectConflicts(a)
+                : List.of();
+        boolean doctorConflict = foundConflicts.stream().anyMatch(c -> "DOCTOR_ON_LEAVE".equals(c.code())
+                || "DOCTOR_NO_SCHEDULE".equals(c.code())
+                || "DOCTOR_NOT_ASSIGNED".equals(c.code())
+                || "DOCTOR_INACTIVE".equals(c.code()));
         if (doctorConflict) {
             return true;
         }
         return a.getAppointmentDate() != null
                 && !a.getAppointmentDate().isBefore(LocalDate.now(ReceptionAppointmentRules.ZONE))
-                && !rules.doctorAvailable(a.getBranch(), a.getAppointmentDate(), a.getPreferredSession(), a.getDoctor().getStaffId());
+                && !rules.doctorAvailable(a.getBranch(), a.getAppointmentDate(), a.getPreferredSession(),
+                        a.getDoctor().getStaffId());
     }
 
     private void notifyPatientReassignment(Appointment a, StaffProfile newDoctor, boolean moved) {
@@ -1149,15 +1267,18 @@ public class ReceptionAppointmentService {
             String docLabel = newDoctor != null ? "Bác sĩ " + newDoctor.getFullName() : "bác sĩ phụ trách phù hợp";
             String timeStr = a.getExpectedTime() != null ? " lúc " + a.getExpectedTime() : "";
             notif.setMessage("Lịch hẹn #" + a.getAppointmentCode()
-                    + (moved ? " đã được đề xuất/dời sang ngày " + a.getAppointmentDate() + timeStr + " với " + docLabel + "."
-                            : " ngày " + a.getAppointmentDate() + timeStr + " đã được điều phối sang " + docLabel + "."));
+                    + (moved ? " đã được đề xuất/dời sang ngày " + a.getAppointmentDate() + timeStr + " với " + docLabel
+                            + "."
+                            : " ngày " + a.getAppointmentDate() + timeStr + " đã được điều phối sang " + docLabel
+                                    + "."));
             notif.setNotificationType(NotificationType.APPOINTMENT);
             notif.setActionUrl("/portal/appointments");
             if (a.getBranch() != null) {
                 notif.setBranchId(a.getBranch().getBranchId());
             }
             notifications.save(notif);
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
     }
 
     private void notifyAppointmentConfirmed(Appointment a) {
@@ -1183,7 +1304,8 @@ public class ReceptionAppointmentService {
 
             if (a.getDoctor() != null && a.getDoctor().getUser() != null) {
                 String patientName = a.getPatientProfile() != null && a.getPatientProfile().getFullName() != null
-                        ? a.getPatientProfile().getFullName() : "Bệnh nhân";
+                        ? a.getPatientProfile().getFullName()
+                        : "Bệnh nhân";
                 SystemNotification docNotif = new SystemNotification();
                 docNotif.setUser(a.getDoctor().getUser());
                 docNotif.setTitle("Lịch hẹn mới đã xác nhận #" + a.getAppointmentCode());
@@ -1194,7 +1316,8 @@ public class ReceptionAppointmentService {
                 docNotif.setBranchId(branchId);
                 notifications.save(docNotif);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
     }
 
     private void notifyAppointmentCancelled(Appointment a, String reason) {
@@ -1215,20 +1338,24 @@ public class ReceptionAppointmentService {
                 patientNotif.setBranchId(a.getBranch().getBranchId());
             }
             notifications.save(patientNotif);
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
     }
 
     private AppointmentView view(Appointment a) {
         List<AppointmentConflictDetectionService.Conflict> foundConflicts = conflictDetection != null
-                ? conflictDetection.detectConflicts(a) : List.of();
+                ? conflictDetection.detectConflicts(a)
+                : List.of();
         boolean hasConflict = !foundConflicts.isEmpty();
         boolean doctorUnavailable = hasConflict
                 || (a.getDoctor() != null
-                && (a.getStatus() == AppointmentStatus.PENDING || a.getStatus() == AppointmentStatus.CONFIRMED)
-                && !a.getAppointmentDate().isBefore(LocalDate.now(ReceptionAppointmentRules.ZONE))
-                && !rules.doctorAvailable(a.getBranch(), a.getAppointmentDate(), a.getPreferredSession(), a.getDoctor().getStaffId()));
+                        && (a.getStatus() == AppointmentStatus.PENDING || a.getStatus() == AppointmentStatus.CONFIRMED)
+                        && !a.getAppointmentDate().isBefore(LocalDate.now(ReceptionAppointmentRules.ZONE))
+                        && !rules.doctorAvailable(a.getBranch(), a.getAppointmentDate(), a.getPreferredSession(),
+                                a.getDoctor().getStaffId()));
         String conflictNotes = foundConflicts.isEmpty() ? null
-                : foundConflicts.stream().map(AppointmentConflictDetectionService.Conflict::message).collect(Collectors.joining("; "));
+                : foundConflicts.stream().map(AppointmentConflictDetectionService.Conflict::message)
+                        .collect(Collectors.joining("; "));
 
         return new AppointmentView(a.getAppointmentId(), a.getAppointmentCode(), a.getPatientProfile().getProfileId(),
                 a.getPatientProfile().getPatientCode(), a.getPatientProfile().getFullName(),
@@ -1239,28 +1366,36 @@ public class ReceptionAppointmentService {
                 a.getService() == null ? null : a.getService().getServiceName(),
                 a.getAppointmentDate(), a.getPreferredSession(), a.getInitialSymptoms(), a.getSource(), a.getStatus(),
                 a.getRescheduleCount(), a.getCancelReason(), doctorUnavailable, a.getCreatedAt(), conflictNotes,
-                a.getExpectedTime(), a.getDurationMinutes(), a.getPatientProfile().getDob(), a.getPatientProfile().getGender());
+                a.getExpectedTime(), a.getDurationMinutes(), a.getPatientProfile().getDob(),
+                a.getPatientProfile().getGender());
     }
+
     private static long count(List<AppointmentView> list, AppointmentStatus status) {
         return list.stream().filter(a -> a.status() == status).count();
     }
+
     private static String snapshot(Appointment a) {
         return a.getAppointmentDate() + "|" + a.getPreferredSession() + "|doctor="
                 + (a.getDoctor() == null ? null : a.getDoctor().getStaffId()) + "|time="
                 + a.getExpectedTime() + "|status=" + a.getStatus();
     }
+
     private static String snapshotWithStatus(Appointment a, AppointmentStatus status) {
         return snapshot(a).replace("|status=" + a.getStatus(), "|status=" + status);
     }
+
     private static String code() {
         return "LH" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
     }
+
     private static String clean(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
+
     private static ResponseStatusException bad(String message) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
+
     private static ResponseStatusException conflict(String message) {
         return new ResponseStatusException(HttpStatus.CONFLICT, message);
     }

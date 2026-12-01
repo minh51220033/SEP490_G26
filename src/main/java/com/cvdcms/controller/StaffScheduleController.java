@@ -1,18 +1,19 @@
 package com.cvdcms.controller;
 
+import com.cvdcms.DTO.DoctorShiftReplacementLogView;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.DoctorShiftAssignment;
-import com.cvdcms.entity.DoctorShiftReplacementLog;
-import com.cvdcms.entity.Room;
+import com.cvdcms.entity.ClinicResource;
 import com.cvdcms.entity.StaffProfile;
-import com.cvdcms.entity.StaffSchedule;
+import com.cvdcms.entity.StaffShift;
 import com.cvdcms.entity.User;
-import com.cvdcms.entity.WorkShift;
+import com.cvdcms.entity.enums.ChairStatus;
+import com.cvdcms.entity.enums.ClinicResourceType;
 import com.cvdcms.entity.enums.DoctorShiftAssignmentRole;
 import com.cvdcms.entity.enums.DoctorShiftAssignmentStatus;
 import com.cvdcms.entity.enums.RoomStatus;
 import com.cvdcms.entity.enums.ScheduleStatus;
-import com.cvdcms.repository.RoomRepository;
+import com.cvdcms.repository.ClinicResourceRepository;
+import com.cvdcms.repository.StaffShiftRepository;
 import com.cvdcms.service.BranchService;
 import com.cvdcms.service.DoctorShiftAssignmentService;
 import com.cvdcms.service.StaffScheduleService;
@@ -37,25 +38,19 @@ public class StaffScheduleController {
     private final StaffScheduleService scheduleService;
     private final BranchService branchService;
     private final com.cvdcms.repository.UserRepository userRepository;
-    private final com.cvdcms.repository.AttendanceRecordRepository attendanceRepository;
+    private final StaffShiftRepository staffShiftRepository;
 
     @Autowired(required = false)
     private DoctorShiftAssignmentService doctorShiftAssignmentService;
 
     @Autowired(required = false)
-    private RoomRepository roomRepository;
+    private ClinicResourceRepository clinicResourceRepository;
 
-    @Autowired(required = false)
-    private com.cvdcms.repository.DentalChairRepository dentalChairRepository;
-
-    @Autowired(required = false)
-    private com.cvdcms.repository.DoctorRoomAssignmentRepository doctorRoomAssignmentRepository;
-
-    public StaffScheduleController(StaffScheduleService scheduleService, BranchService branchService, com.cvdcms.repository.UserRepository userRepository, com.cvdcms.repository.AttendanceRecordRepository attendanceRepository) {
+    public StaffScheduleController(StaffScheduleService scheduleService, BranchService branchService, com.cvdcms.repository.UserRepository userRepository, StaffShiftRepository staffShiftRepository) {
         this.scheduleService = scheduleService;
         this.branchService = branchService;
         this.userRepository = userRepository;
-        this.attendanceRepository = attendanceRepository;
+        this.staffShiftRepository = staffShiftRepository;
     }
 
     private void addLayoutAttributes(HttpSession session, Model model) {
@@ -151,13 +146,13 @@ public class StaffScheduleController {
             model.addAttribute("selectedBranch", currentBranch);
             session.setAttribute("currentBranchId", branchId);
 
-            List<WorkShift> shifts = scheduleService.getShifts(branchId);
-            Map<LocalDate, Map<Long, List<StaffSchedule>>> matrix = scheduleService.buildWeekMatrix(branchId, monday, shifts);
+            var shifts = scheduleService.getShifts(branchId);
+            var matrix = scheduleService.buildWeekMatrix(branchId, monday, shifts);
             model.addAttribute("shifts", shifts);
             model.addAttribute("matrix", matrix);
-            List<com.cvdcms.entity.StaffBranchAssignment> assignableStaff = scheduleService.getAssignableStaff(branchId);
+            var assignableStaff = scheduleService.getAssignableStaff(branchId);
             model.addAttribute("assignableStaff", assignableStaff);
-            List<com.cvdcms.entity.StaffBranchAssignment> assignableSupportStaff = assignableStaff.stream()
+            var assignableSupportStaff = assignableStaff.stream()
                     .filter(a -> a.getRole() == null || !isDoctorRoleName(a.getRole().getRoleName()))
                     .toList();
             model.addAttribute("assignableSupportStaff", assignableSupportStaff);
@@ -166,31 +161,34 @@ public class StaffScheduleController {
             model.addAttribute("weekDays", weekDays);
             List<LocalDate> displayedDays = (filterDate != null && weekDays.contains(filterDate))
                     ? List.of(filterDate) : weekDays;
-            List<WorkShift> displayedShifts = (filterShiftId != null)
+            var displayedShifts = (filterShiftId != null)
                     ? shifts.stream().filter(sh -> filterShiftId.equals(sh.getShiftId())).toList()
                     : shifts;
             model.addAttribute("displayedDays", displayedDays);
             model.addAttribute("displayedShifts", displayedShifts);
 
-            List<Room> activeRooms = roomRepository != null
-                    ? roomRepository.findByBranchBranchIdAndStatusOrderByRoomCodeAsc(branchId, RoomStatus.ACTIVE)
+            List<ClinicResource> activeRooms = clinicResourceRepository != null
+                    ? clinicResourceRepository.findByBranchBranchIdAndResourceTypeAndStatusOrderByResourceCodeAsc(
+                            branchId, ClinicResourceType.ROOM, RoomStatus.ACTIVE.name())
                     : List.of();
             model.addAttribute("activeRooms", activeRooms);
-            Map<Long, Room> roomByIdMap = new LinkedHashMap<>();
-            for (Room rm : activeRooms) {
+            Map<Long, ClinicResource> roomByIdMap = new LinkedHashMap<>();
+            for (ClinicResource rm : activeRooms) {
                 roomByIdMap.put(rm.getRoomId(), rm);
             }
             model.addAttribute("roomByIdMap", roomByIdMap);
 
             Map<Long, Long> activeChairCountByRoom = new LinkedHashMap<>();
             Map<Long, List<Map<String, Object>>> chairsByRoomMap = new LinkedHashMap<>();
-            if (dentalChairRepository != null) {
-                for (com.cvdcms.entity.DentalChair ch : dentalChairRepository.findByBranchBranchIdOrderByChairCodeAsc(branchId)) {
+            if (clinicResourceRepository != null) {
+                for (ClinicResource ch : clinicResourceRepository.findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(
+                        branchId, ClinicResourceType.DENTAL_CHAIR)) {
                     if (ch.getRoom() == null || ch.getRoom().getRoomId() == null) continue;
                     Long rid = ch.getRoom().getRoomId();
-                    boolean isAvail = ch.getStatus() == com.cvdcms.entity.enums.ChairStatus.AVAILABLE
-                            || ch.getStatus() == com.cvdcms.entity.enums.ChairStatus.IN_USE
-                            || ch.getStatus() == com.cvdcms.entity.enums.ChairStatus.TURNOVER;
+                    ChairStatus chairStatus = ch.getChairStatus();
+                    boolean isAvail = chairStatus == ChairStatus.AVAILABLE
+                            || chairStatus == ChairStatus.IN_USE
+                            || chairStatus == ChairStatus.TURNOVER;
                     if (isAvail) {
                         activeChairCountByRoom.merge(rid, 1L, Long::sum);
                     }
@@ -198,7 +196,7 @@ public class StaffScheduleController {
                     item.put("chairId", ch.getChairId());
                     item.put("chairCode", ch.getChairCode());
                     item.put("chairName", ch.getChairName());
-                    item.put("status", ch.getStatus() != null ? ch.getStatus().name() : "AVAILABLE");
+                    item.put("status", chairStatus != null ? chairStatus.name() : "AVAILABLE");
                     item.put("operational", isAvail);
                     chairsByRoomMap.computeIfAbsent(rid, k -> new ArrayList<>()).add(item);
                 }
@@ -220,21 +218,27 @@ public class StaffScheduleController {
             }
 
             Map<Long, List<Map<String, Object>>> roomDoctorsMap = new LinkedHashMap<>();
-            if (doctorRoomAssignmentRepository != null) {
-                for (Room rm : activeRooms) {
-                    List<Map<String, Object>> docs = new ArrayList<>();
-                    for (com.cvdcms.entity.DoctorRoomAssignment dra : doctorRoomAssignmentRepository
-                            .findByRoomRoomIdAndStatus(rm.getRoomId(), com.cvdcms.entity.enums.DoctorAssignmentStatus.ACTIVE)) {
-                        if (dra.getStaff() == null || dra.getStaff().getStaffId() == null) continue;
-                        Long sid = dra.getStaff().getStaffId();
-                        if (!doctorStaffIds.contains(sid)) continue;
+            Map<Long, Set<Long>> roomDoctorIdsSeen = new LinkedHashMap<>();
+            for (ClinicResource rm : activeRooms) {
+                roomDoctorsMap.put(rm.getRoomId(), new ArrayList<>());
+                roomDoctorIdsSeen.put(rm.getRoomId(), new LinkedHashSet<>());
+            }
+            if (staffShiftRepository != null) {
+                List<StaffShift> roomShifts = staffShiftRepository
+                        .findByBranch_BranchIdAndShiftDateBetweenAndRoomResourceIdIsNotNullAndStatusIn(
+                                branchId, monday.minusWeeks(4), monday.plusWeeks(8), List.of("ACTIVE"));
+                for (StaffShift ss : roomShifts) {
+                    if (ss.getStaff() == null || ss.getStaff().getStaffId() == null || ss.getRoomResourceId() == null) continue;
+                    Long rid = ss.getRoomResourceId();
+                    Long sid = ss.getStaff().getStaffId();
+                    if (!doctorStaffIds.contains(sid) || !roomDoctorIdsSeen.containsKey(rid)) continue;
+                    if (roomDoctorIdsSeen.get(rid).add(sid)) {
                         Map<String, Object> entry = new LinkedHashMap<>();
                         entry.put("staffId", sid);
-                        entry.put("effectiveFrom", dra.getEffectiveFrom() != null ? dra.getEffectiveFrom().toString() : null);
-                        entry.put("effectiveTo", dra.getEffectiveTo() != null ? dra.getEffectiveTo().toString() : null);
-                        docs.add(entry);
+                        entry.put("effectiveFrom", null);
+                        entry.put("effectiveTo", null);
+                        roomDoctorsMap.get(rid).add(entry);
                     }
-                    roomDoctorsMap.put(rm.getRoomId(), docs);
                 }
             }
             String roomDoctorsJson = "{}";
@@ -244,20 +248,21 @@ public class StaffScheduleController {
             model.addAttribute("roomDoctorsJson", roomDoctorsJson);
 
             // Cấu trúc Chi nhánh -> Ngày -> Ca -> Phòng -> Danh sách bác sĩ
-            List<DoctorShiftAssignment> weekDoctorAssignments = doctorShiftAssignmentService != null
-                    ? doctorShiftAssignmentService.findWeekAssignments(branchId, monday, monday.plusDays(6))
-                    : List.of();
+            var weekDoctorAssignments = Optional.ofNullable(doctorShiftAssignmentService)
+                    .map(svc -> svc.findWeekAssignments(finalId, monday, monday.plusDays(6)))
+                    .orElseGet(List::of);
 
             Set<Long> roomAssignedScheduleIds = new HashSet<>();
-            Map<LocalDate, Map<Long, Map<Long, List<DoctorShiftAssignment>>>> doctorRoomMatrix = new LinkedHashMap<>();
-            Map<LocalDate, Map<Long, List<Room>>> emptyRoomsMatrix = new LinkedHashMap<>();
+            Set<String> activeDoctorRoomSlots = new HashSet<>();
+            Map<LocalDate, Map<Long, Map<Long, List<Object>>>> doctorRoomMatrix = new LinkedHashMap<>();
+            Map<LocalDate, Map<Long, List<ClinicResource>>> emptyRoomsMatrix = new LinkedHashMap<>();
 
             for (LocalDate d : displayedDays) {
-                Map<Long, Map<Long, List<DoctorShiftAssignment>>> shiftMap = new LinkedHashMap<>();
-                Map<Long, List<Room>> emptyShiftMap = new LinkedHashMap<>();
-                for (WorkShift sh : displayedShifts) {
-                    Map<Long, List<DoctorShiftAssignment>> roomMap = new LinkedHashMap<>();
-                    for (Room rm : activeRooms) {
+                Map<Long, Map<Long, List<Object>>> shiftMap = new LinkedHashMap<>();
+                Map<Long, List<ClinicResource>> emptyShiftMap = new LinkedHashMap<>();
+                for (var sh : displayedShifts) {
+                    Map<Long, List<Object>> roomMap = new LinkedHashMap<>();
+                    for (ClinicResource rm : activeRooms) {
                         if (filterRoomId != null && !filterRoomId.equals(rm.getRoomId())) {
                             continue;
                         }
@@ -270,32 +275,34 @@ public class StaffScheduleController {
                 emptyRoomsMatrix.put(d, emptyShiftMap);
             }
 
-            for (DoctorShiftAssignment dsa : weekDoctorAssignments) {
+            for (var dsa : weekDoctorAssignments) {
                 if (dsa.getStaffSchedule() != null) {
                     roomAssignedScheduleIds.add(dsa.getStaffSchedule().getScheduleId());
                 }
-                Map<Long, Map<Long, List<DoctorShiftAssignment>>> shiftMap = doctorRoomMatrix.get(dsa.getWorkDate());
+                Map<Long, Map<Long, List<Object>>> shiftMap = doctorRoomMatrix.get(dsa.getWorkDate());
                 if (shiftMap == null) continue;
-                Map<Long, List<DoctorShiftAssignment>> roomMap = shiftMap.get(dsa.getShift().getShiftId());
+                Map<Long, List<Object>> roomMap = shiftMap.get(dsa.getShift().getShiftId());
                 if (roomMap == null) continue;
                 if (filterRoomId != null && !filterRoomId.equals(dsa.getRoom().getRoomId())) continue;
                 if (filterStaffId != null && !filterStaffId.equals(dsa.getStaff().getStaffId())) continue;
                 if (!matchesStatusFilter(dsa.getStatus(), filterStatus)) continue;
                 roomMap.computeIfAbsent(dsa.getRoom().getRoomId(), k -> new ArrayList<>()).add(dsa);
+                if (dsa.getStatus() == DoctorShiftAssignmentStatus.ACTIVE) {
+                    activeDoctorRoomSlots.add(dsa.getWorkDate() + "|" + dsa.getShift().getShiftId() + "|" + dsa.getRoom().getRoomId());
+                }
             }
 
             // Chỉ giữ card phòng nếu: có bác sĩ trong ca đó HOẶC đang lọc phòng cụ thể HOẶC lọc EMPTY_ROOM;
             // đồng thời gom danh sách phòng chưa có bác sĩ ACTIVE vào emptyRoomsMatrix để hiển thị cảnh báo gọn.
             for (LocalDate d : displayedDays) {
-                for (WorkShift sh : displayedShifts) {
-                    Map<Long, List<DoctorShiftAssignment>> roomMap = doctorRoomMatrix.get(d).get(sh.getShiftId());
-                    List<Room> emptyRooms = emptyRoomsMatrix.get(d).get(sh.getShiftId());
-                    Iterator<Map.Entry<Long, List<DoctorShiftAssignment>>> it = roomMap.entrySet().iterator();
+                for (var sh : displayedShifts) {
+                    Map<Long, List<Object>> roomMap = doctorRoomMatrix.get(d).get(sh.getShiftId());
+                    List<ClinicResource> emptyRooms = emptyRoomsMatrix.get(d).get(sh.getShiftId());
+                    Iterator<Map.Entry<Long, List<Object>>> it = roomMap.entrySet().iterator();
                     while (it.hasNext()) {
-                        Map.Entry<Long, List<DoctorShiftAssignment>> e = it.next();
-                        List<DoctorShiftAssignment> list = e.getValue();
-                        boolean hasAnyActiveDoctor = list.stream()
-                                .anyMatch(item -> item.getStatus() == DoctorShiftAssignmentStatus.ACTIVE);
+                        Map.Entry<Long, List<Object>> e = it.next();
+                        List<Object> list = e.getValue();
+                        boolean hasAnyActiveDoctor = activeDoctorRoomSlots.contains(d + "|" + sh.getShiftId() + "|" + e.getKey());
                         if (!hasAnyActiveDoctor) {
                             activeRooms.stream().filter(r -> Objects.equals(r.getRoomId(), e.getKey())).findFirst()
                                     .ifPresent(emptyRooms::add);
@@ -311,13 +318,13 @@ public class StaffScheduleController {
             }
 
             // Nhân sự hỗ trợ ca (Lễ tân / Kế toán / Kho / Điều dưỡng... & lịch trực cũ chưa gắn phòng)
-            Map<LocalDate, Map<Long, List<StaffSchedule>>> supportMatrix = new LinkedHashMap<>();
+            Map<LocalDate, Map<Long, List<Object>>> supportMatrix = new LinkedHashMap<>();
             for (LocalDate d : displayedDays) {
-                Map<Long, List<StaffSchedule>> shMap = new LinkedHashMap<>();
-                for (WorkShift sh : displayedShifts) {
-                    List<StaffSchedule> rawList = matrix.getOrDefault(d, Map.of()).getOrDefault(sh.getShiftId(), List.of());
-                    List<StaffSchedule> filtered = new ArrayList<>();
-                    for (StaffSchedule sc : rawList) {
+                Map<Long, List<Object>> shMap = new LinkedHashMap<>();
+                for (var sh : displayedShifts) {
+                    var rawList = matrix.getOrDefault(d, Map.of()).getOrDefault(sh.getShiftId(), List.of());
+                    List<Object> filtered = new ArrayList<>();
+                    for (var sc : rawList) {
                         if (sc.getStatus() == ScheduleStatus.CANCELLED) {
                             continue;
                         }
@@ -349,15 +356,15 @@ public class StaffScheduleController {
             model.addAttribute("doctorStaffIds", doctorStaffIds);
             model.addAttribute("replacementLogs", doctorShiftAssignmentService != null
                     ? doctorShiftAssignmentService.findReplacementLogs(branchId, monday, monday.plusDays(6))
-                    : List.<DoctorShiftReplacementLog>of());
+                    : List.<DoctorShiftReplacementLogView>of());
 
             // Danh sách nhân viên đã chấm công hôm nay tại chi nhánh (staffId -> giờ check-in HH:mm)
             java.util.Map<Long, String> checkedInStaffTimesToday = new java.util.HashMap<>();
             LocalDate today = LocalDate.now();
-            for (com.cvdcms.entity.AttendanceRecord a : attendanceRepository.findByBranchAndRange(branchId, today, today)) {
-                if (a.getCheckInAt() != null) {
+            for (StaffShift a : staffShiftRepository.findByBranchAndDateAndStatus(branchId, today, "ACTIVE")) {
+                if (a.getActualCheckIn() != null && a.getStaff() != null && a.getStaff().getStaffId() != null) {
                     checkedInStaffTimesToday.put(a.getStaff().getStaffId(),
-                            a.getCheckInAt().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")));
+                            a.getActualCheckIn().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")));
                 }
             }
             model.addAttribute("checkedInStaffTimesToday", checkedInStaffTimesToday);
@@ -467,7 +474,7 @@ public class StaffScheduleController {
             if (doctorShiftAssignmentService == null) {
                 throw new IllegalStateException("Dịch vụ phân công bác sĩ theo phòng chưa sẵn sàng.");
             }
-            List<DoctorShiftAssignment> created = doctorShiftAssignmentService.assignDoctorsToRoom(
+            var created = doctorShiftAssignmentService.assignDoctorsToRoom(
                     branchId, workDate, shiftId, roomId, chairId, staffIds, role, note, user != null ? user.getUserId() : null);
             ra.addFlashAttribute("successMessage", "Đã phân công " + created.size() + " bác sĩ vào phòng trực.");
         } catch (IllegalArgumentException | IllegalStateException ex) {

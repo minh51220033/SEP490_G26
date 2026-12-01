@@ -33,7 +33,6 @@ public class SalaryAdvanceServiceImpl implements SalaryAdvanceService {
     private final SalaryAdvanceRepository salaryAdvanceRepository;
     private final OperatingExpenseRepository operatingExpenseRepository;
     private final StaffProfileRepository staffProfileRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     private final BranchRepository branchRepository;
     private final UserRepository userRepository;
 
@@ -41,14 +40,12 @@ public class SalaryAdvanceServiceImpl implements SalaryAdvanceService {
             SalaryAdvanceRepository salaryAdvanceRepository,
             OperatingExpenseRepository operatingExpenseRepository,
             StaffProfileRepository staffProfileRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
             BranchRepository branchRepository,
             UserRepository userRepository
     ) {
         this.salaryAdvanceRepository = salaryAdvanceRepository;
         this.operatingExpenseRepository = operatingExpenseRepository;
         this.staffProfileRepository = staffProfileRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
     }
@@ -151,11 +148,7 @@ public class SalaryAdvanceServiceImpl implements SalaryAdvanceService {
         validateBranchAccess(branch.getBranchId(), currentUserId);
 
         // Kiểm tra nhân viên nhận tạm ứng có quan hệ phân công đang hoạt động tại chi nhánh đề nghị
-        boolean hasAssignment = staffBranchAssignmentRepository.hasActiveAssignment(
-                staff.getStaffId(),
-                branch.getBranchId(),
-                AssignmentStatus.ACTIVE
-        );
+        boolean hasAssignment = staff.getActiveBranchIds().contains(branch.getBranchId());
         if (!hasAssignment) {
             throw new IllegalArgumentException("Nhân viên " + staff.getFullName() + " không có phân công hoạt động tại chi nhánh " + branch.getBranchName());
         }
@@ -309,10 +302,14 @@ public class SalaryAdvanceServiceImpl implements SalaryAdvanceService {
         if (userRepository.hasActiveAdminRole(currentUserId)) {
             return;
         }
-        boolean hasAssignment = staffBranchAssignmentRepository.hasActiveUserAssignment(
-                currentUserId, branchId, AssignmentStatus.ACTIVE);
+        java.util.Set<Long> activeBranches = staffProfileRepository != null
+                ? staffProfileRepository.findByUser_UserId(currentUserId)
+                        .map(StaffProfile::getActiveBranchIds)
+                        .orElse(Collections.emptySet())
+                : Collections.emptySet();
+        boolean hasAssignment = activeBranches.contains(branchId);
         if (!hasAssignment) {
-            boolean matchesUserBranch = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(currentUserId, AssignmentStatus.ACTIVE).isEmpty()
+            boolean matchesUserBranch = activeBranches.isEmpty()
                     && userRepository.findById(currentUserId).map(u -> u.getBranch() != null && branchId.equals(u.getBranch().getBranchId())).orElse(false);
             if (!matchesUserBranch) {
                 throw new AccessDeniedException("Bạn không có quyền truy cập dữ liệu của chi nhánh này");

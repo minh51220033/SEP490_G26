@@ -66,14 +66,12 @@ class AppointmentReceptionPartCIntegrationTest {
     @Autowired private StaffScheduleRepository staffScheduleRepository;
     @Autowired private LeaveRequestRepository leaveRequestRepository;
     @Autowired private AppointmentRepository appointmentRepository;
-    @Autowired private AppointmentHistoryRepository appointmentHistoryRepository;
-    @Autowired private CustomerCareTaskRepository careTaskRepository;
+    @Autowired private SystemAuditLogRepository systemAuditLogRepository;
+    @Autowired private CrmTaskRepository crmTaskRepository;
     @Autowired private SystemNotificationRepository notificationRepository;
     @Autowired private ReceptionVisitRepository visitRepository;
     @Autowired private ReceptionCheckInKeyRepository checkInKeyRepository;
     @Autowired private ClinicalQueueTicketRepository queueTicketRepository;
-    @Autowired private BookingConsultationRequestRepository consultationRequestRepository;
-    @Autowired private BookingConsultationLogRepository consultationLogRepository;
     @Autowired private SystemAuditLogRepository auditLogRepository;
 
     private static final ZoneId CLINIC_ZONE = AppointmentPolicyService.CLINIC_ZONE;
@@ -196,8 +194,8 @@ class AppointmentReceptionPartCIntegrationTest {
         assertEquals(AppointmentStatus.PENDING, refreshedPending.getStatus(), "Lịch PENDING không được tự động hủy");
         assertEquals(AppointmentStatus.CONFIRMED, refreshedConfirmed.getStatus(), "Lịch CONFIRMED không được tự động hủy");
 
-        List<AppointmentHistory> hist = appointmentHistoryRepository
-                .findByAppointment_AppointmentIdOrderByCreatedAtAscHistoryIdAsc(confirmedToday.getAppointmentId());
+        List<SystemAuditLog> hist = systemAuditLogRepository
+                .findByEntityTableAndEntityIdOrderByCreatedAtAscLogIdAsc("APPOINTMENT", confirmedToday.getAppointmentId());
         assertTrue(hist.stream().anyMatch(h -> "NEEDS_REASSIGNMENT".equals(h.getAction())));
 
         var detail = receptionAppointmentService.detail(sessionFor(receptionistOnly), confirmedToday.getAppointmentId());
@@ -440,17 +438,20 @@ class AppointmentReceptionPartCIntegrationTest {
                     "Unexpected check-in race outcome: " + checkOutcome);
 
             // Race claim tư vấn Guest
-            BookingConsultationRequest req = new BookingConsultationRequest();
-            req.setRequestCode("BCR_" + uid);
-            req.setRequestKey(UUID.randomUUID().toString());
+            CrmTask req = new CrmTask();
+            req.setTaskCode("BCR_" + uid);
+            req.setTaskType(CrmTaskType.BOOKING_CONSULTATION);
             req.setBranch(branch);
-            req.setGuestName("Khách Tư Vấn");
-            req.setGuestPhone("09" + SEQ.incrementAndGet());
-            req.setPreferredDate(futureDate);
-            req.setPreferredSession(PreferredSession.MORNING);
-            req.setStatus(ConsultationRequestStatus.NEW);
-            req = consultationRequestRepository.saveAndFlush(req);
-            final Long reqId = req.getRequestId();
+            req.setStatus(ConsultationRequestStatus.NEW.name());
+            req.setTaskPayload(com.cvdcms.entity.vo.CrmTaskPayloadVO.builder()
+                    .requestKey(UUID.randomUUID().toString())
+                    .guestName("Khách Tư Vấn")
+                    .guestPhone("09" + SEQ.incrementAndGet())
+                    .preferredDate(futureDate)
+                    .preferredSession(PreferredSession.MORNING.name())
+                    .build());
+            req = crmTaskRepository.saveAndFlush(req);
+            final Long reqId = req.getTaskId();
 
             CyclicBarrier b2 = new CyclicBarrier(2);
             AtomicInteger claimOk = new AtomicInteger();
@@ -492,14 +493,11 @@ class AppointmentReceptionPartCIntegrationTest {
 
     private void cleanAll() {
         jdbcTemplate.execute("DELETE FROM portal_booking_requests");
-        consultationLogRepository.deleteAll();
-        consultationRequestRepository.deleteAll();
+        crmTaskRepository.deleteAll();
         jdbcTemplate.execute("DELETE FROM clinical_examinations");
         queueTicketRepository.deleteAll();
         checkInKeyRepository.deleteAll();
         visitRepository.deleteAll();
-        careTaskRepository.deleteAll();
-        appointmentHistoryRepository.deleteAll();
         appointmentRepository.deleteAll();
         leaveRequestRepository.deleteAll();
         staffScheduleRepository.deleteAll();

@@ -2,7 +2,7 @@ package com.cvdcms.service;
 
 import com.cvdcms.DTO.NanopixSyncRequestDTO;
 import com.cvdcms.DTO.NanopixSyncStatsDTO;
-import com.cvdcms.entity.NanopixXraySyncLog;
+import com.cvdcms.entity.SystemAuditLog;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -24,7 +24,7 @@ public interface NanoPixIntegrationService {
      * @return Bản ghi log đồng bộ đã lưu
      * @throws IOException khi lỗi đọc ghi file
      */
-    NanopixXraySyncLog ingestXray(NanopixSyncRequestDTO request, MultipartFile file, Long staffId) throws IOException;
+    SystemAuditLog ingestXray(NanopixSyncRequestDTO request, MultipartFile file, Long staffId) throws IOException;
 
     /**
      * Giám sát và kiểm tra trạng thái sức khỏe adapter kết nối NanoPix.

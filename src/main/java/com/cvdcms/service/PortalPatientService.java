@@ -50,7 +50,7 @@ public class PortalPatientService {
     private final ExaminationDiagnosisRepository diagnoses;
     private final PerformedServiceRepository performed;
     private final PrescriptionRepository prescriptions;
-    private final ClinicalPhotoRepository photos;
+    private final MedicalAttachmentRepository photos;
     private final TreatmentPlanRepository plans;
     private final PatientAuditRepository audit;
     private final ObjectMapper mapper;
@@ -80,7 +80,7 @@ public class PortalPatientService {
             PatientSearchRepository duplicates, PatientVisitReadRepository visits,
             ClinicalExaminationRepository examinations, ExaminationDiagnosisRepository diagnoses,
             PerformedServiceRepository performed, PrescriptionRepository prescriptions,
-            PatientAuditRepository audit, ClinicalPhotoRepository photos,
+            PatientAuditRepository audit, MedicalAttachmentRepository photos,
             TreatmentPlanRepository plans, ObjectMapper mapper) {
         this.access = access; this.profiles = profiles; this.links = links; this.branches = branches;
         this.duplicates = duplicates; this.visits = visits; this.examinations = examinations;
@@ -229,14 +229,18 @@ public class PortalPatientService {
     @Transactional(readOnly = true)
     public List<PhotoView> photos(HttpSession session, Long id) {
         access.requireProfile(access.requireUser(session), id);
-        return photos.findByPatientProfile_ProfileIdOrderByCapturedAtDesc(id).stream()
-                .map(photo -> new PhotoView(
-                        photo.getImageUrl(),
-                        photo.getCaption(),
-                        photo.getVisit() == null ? null : photo.getVisit().getVisitCode(),
-                        photo.getPhotoStage() != null ? photo.getPhotoStage().name() : "BEFORE",
-                        photo.getPhotoCategory() != null ? photo.getPhotoCategory().name() : "INTRAORAL",
-                        photo.getCapturedAt()))
+        return photos.findByOwnerTypeAndPatientProfile_ProfileIdOrderByCreatedAtDesc(
+                        com.cvdcms.entity.enums.AttachmentOwnerType.CLINICAL_PHOTO, id).stream()
+                .map(photo -> {
+                    var meta = photo.getFileMeta();
+                    return new PhotoView(
+                            photo.getFileUrl(),
+                            meta != null ? meta.getCaption() : null,
+                            photo.getVisit() == null ? null : photo.getVisit().getVisitCode(),
+                            meta != null && meta.getPhotoStage() != null ? meta.getPhotoStage() : "BEFORE",
+                            meta != null && meta.getPhotoCategory() != null ? meta.getPhotoCategory() : "INTRAORAL",
+                            meta != null && meta.getCapturedAt() != null ? meta.getCapturedAt() : photo.getCreatedAt());
+                })
                 .toList();
     }
 
@@ -472,20 +476,22 @@ public class PortalPatientService {
                 .toList();
 
         // 6. Ảnh lâm sàng & phim X-Quang
-        List<PortalRecordOverviewDTO.PhotoItem> photoItems = photos.findByPatientProfile_ProfileIdOrderByCapturedAtDesc(id)
+        List<PortalRecordOverviewDTO.PhotoItem> photoItems = photos.findByOwnerTypeAndPatientProfile_ProfileIdOrderByCreatedAtDesc(
+                        com.cvdcms.entity.enums.AttachmentOwnerType.CLINICAL_PHOTO, id)
                 .stream()
                 .map(photo -> {
-                    String stageCode = photo.getPhotoStage() != null ? photo.getPhotoStage().name() : "BEFORE";
-                    String catCode = photo.getPhotoCategory() != null ? photo.getPhotoCategory().name() : "INTRAORAL";
+                    var meta = photo.getFileMeta();
+                    String stageCode = meta != null && meta.getPhotoStage() != null ? meta.getPhotoStage() : "BEFORE";
+                    String catCode = meta != null && meta.getPhotoCategory() != null ? meta.getPhotoCategory() : "INTRAORAL";
                     return new PortalRecordOverviewDTO.PhotoItem(
-                            photo.getImageUrl(),
-                            photo.getCaption(),
+                            photo.getFileUrl(),
+                            meta != null ? meta.getCaption() : null,
                             photo.getVisit() == null ? null : photo.getVisit().getVisitCode(),
                             stageCode,
                             labelPhotoStage(stageCode),
                             catCode,
                             labelPhotoCategory(catCode),
-                            photo.getCapturedAt()
+                            meta != null && meta.getCapturedAt() != null ? meta.getCapturedAt() : photo.getCreatedAt()
                     );
                 }).toList();
 

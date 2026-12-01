@@ -43,9 +43,9 @@ public class ResourceBookingTransactionService {
             AppointmentStatus.CHECKED_IN
     );
 
-    private static final List<ChairStatus> EXCLUDED_CHAIR_STATUSES = List.of(
-            ChairStatus.MAINTENANCE,
-            ChairStatus.INACTIVE
+    private static final List<String> EXCLUDED_CHAIR_STATUSES = List.of(
+            ChairStatus.MAINTENANCE.name(),
+            ChairStatus.INACTIVE.name()
     );
 
     private final TransactionTemplate txTemplate;
@@ -53,14 +53,9 @@ public class ResourceBookingTransactionService {
     private final BranchRepository branchRepository;
     private final ServiceRepository serviceRepository;
     private final StaffProfileRepository staffProfileRepository;
-    private final StaffScheduleRepository staffScheduleRepository;
-    private final DoctorShiftAssignmentRepository shiftAssignmentRepository;
-    private final DoctorRoomAssignmentRepository doctorRoomAssignmentRepository;
-    private final DoctorServicePermissionRepository doctorServicePermissionRepository;
+    private final StaffShiftRepository staffShiftRepository;
     private final LeaveRequestRepository leaveRequestRepository;
-    private final RoomRepository roomRepository;
-    private final DentalChairRepository dentalChairRepository;
-    private final ClinicEquipmentRepository clinicEquipmentRepository;
+    private final ClinicResourceRepository clinicResourceRepository;
     private final ServiceResourceRequirementRepository serviceRequirementRepository;
     private final AppointmentRepository appointmentRepository;
     private final AppointmentResourceReservationRepository reservationRepository;
@@ -78,14 +73,9 @@ public class ResourceBookingTransactionService {
             BranchRepository branchRepository,
             ServiceRepository serviceRepository,
             StaffProfileRepository staffProfileRepository,
-            StaffScheduleRepository staffScheduleRepository,
-            DoctorShiftAssignmentRepository shiftAssignmentRepository,
-            DoctorRoomAssignmentRepository doctorRoomAssignmentRepository,
-            DoctorServicePermissionRepository doctorServicePermissionRepository,
+            StaffShiftRepository staffShiftRepository,
             LeaveRequestRepository leaveRequestRepository,
-            RoomRepository roomRepository,
-            DentalChairRepository dentalChairRepository,
-            ClinicEquipmentRepository clinicEquipmentRepository,
+            ClinicResourceRepository clinicResourceRepository,
             ServiceResourceRequirementRepository serviceRequirementRepository,
             AppointmentRepository appointmentRepository,
             AppointmentResourceReservationRepository reservationRepository,
@@ -97,14 +87,9 @@ public class ResourceBookingTransactionService {
         this.branchRepository = branchRepository;
         this.serviceRepository = serviceRepository;
         this.staffProfileRepository = staffProfileRepository;
-        this.staffScheduleRepository = staffScheduleRepository;
-        this.shiftAssignmentRepository = shiftAssignmentRepository;
-        this.doctorRoomAssignmentRepository = doctorRoomAssignmentRepository;
-        this.doctorServicePermissionRepository = doctorServicePermissionRepository;
+        this.staffShiftRepository = staffShiftRepository;
         this.leaveRequestRepository = leaveRequestRepository;
-        this.roomRepository = roomRepository;
-        this.dentalChairRepository = dentalChairRepository;
-        this.clinicEquipmentRepository = clinicEquipmentRepository;
+        this.clinicResourceRepository = clinicResourceRepository;
         this.serviceRequirementRepository = serviceRequirementRepository;
         this.appointmentRepository = appointmentRepository;
         this.reservationRepository = reservationRepository;
@@ -204,20 +189,20 @@ public class ResourceBookingTransactionService {
         }
         ServiceTimeWindow preWindow = ResourceTimeIntervalHelper.buildWindow(preService, workDate, startTime);
 
-        List<DoctorShiftAssignment> preShifts = shiftAssignmentRepository
-                .findActiveByBranchAndDateWithDetails(request.branchId(), workDate);
+        List<StaffShift> preShifts = staffShiftRepository
+                .findByBranchAndDateAndStatus(request.branchId(), workDate, "ACTIVE");
         Set<Long> candidateDoctorIds = new TreeSet<>();
         Set<Long> candidateRoomIds = new TreeSet<>();
-        for (DoctorShiftAssignment dsa : preShifts) {
-            if (request.preferredDoctorId() != null && !Objects.equals(request.preferredDoctorId(), dsa.getStaff().getStaffId())) {
+        for (StaffShift ss : preShifts) {
+            if (ss.getRoomResourceId() == null) continue;
+            if (request.preferredDoctorId() != null && !Objects.equals(request.preferredDoctorId(), ss.getStaff().getStaffId())) {
                 continue;
             }
-            WorkShift sh = dsa.getShift();
-            if (sh != null && Boolean.TRUE.equals(sh.getIsActive())
-                    && !preWindow.doctorStart().toLocalTime().isBefore(sh.getStartTime())
-                    && !preWindow.doctorEnd().toLocalTime().isAfter(sh.getEndTime())) {
-                candidateDoctorIds.add(dsa.getStaff().getStaffId());
-                candidateRoomIds.add(dsa.getRoom().getRoomId());
+            if (ss.getStartTime() != null && ss.getEndTime() != null
+                    && !preWindow.doctorStart().toLocalTime().isBefore(ss.getStartTime())
+                    && !preWindow.doctorEnd().toLocalTime().isAfter(ss.getEndTime())) {
+                candidateDoctorIds.add(ss.getStaff().getStaffId());
+                candidateRoomIds.add(ss.getRoomResourceId());
             }
         }
         if (request.preferredDoctorId() != null) {
@@ -230,9 +215,9 @@ public class ResourceBookingTransactionService {
                 r.getResourceKind() == ResourceRequirementKind.EQUIPMENT_TYPE
                         || r.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT);
         List<Long> candidateEquipmentIds = needsEquipmentLock
-                ? clinicEquipmentRepository.findByBranchBranchIdAndStatusOrderByEquipmentCodeAsc(
-                        request.branchId(), EquipmentStatus.ACTIVE)
-                        .stream().map(ClinicEquipment::getEquipmentId).sorted().toList()
+                ? clinicResourceRepository.findByBranchBranchIdAndResourceTypeAndStatusOrderByResourceCodeAsc(
+                        request.branchId(), ClinicResourceType.EQUIPMENT, EquipmentStatus.ACTIVE.name())
+                        .stream().map(ClinicResource::getEquipmentId).sorted().toList()
                 : List.of();
 
         // ==================== GLOBAL LOCK ORDERING: Cấp 2 -> Cấp 10 ====================
@@ -280,27 +265,28 @@ public class ResourceBookingTransactionService {
             lockedDoctors.put(sp.getStaffId(), sp);
         }
 
-        // Cấp 5: StaffSchedule & DoctorShiftAssignment (id ASC)
-        List<DoctorShiftAssignment> lockedShiftAssignments = new ArrayList<>();
+        // Cấp 5: StaffShift (id ASC)
+        List<StaffShift> lockedShiftAssignments = new ArrayList<>();
         for (Long doctorId : candidateDoctorIds) {
-            staffScheduleRepository.lockDoctorSchedulesForDate(doctorId, workDate, ScheduleStatus.SCHEDULED);
-            lockedShiftAssignments.addAll(shiftAssignmentRepository.lockByStaffAndDateOrderByIdAsc(doctorId, workDate));
+            lockedShiftAssignments.addAll(staffShiftRepository.lockByStaffAndDateAndStatusOrderByIdAsc(doctorId, workDate, "ACTIVE"));
         }
 
-        // Cấp 6: Room (roomId ASC)
-        Map<Long, Room> lockedRooms = new LinkedHashMap<>();
-        for (Room r : roomRepository.findByIdInForUpdateOrderByRoomIdAsc(candidateRoomIds)) {
+        // Cấp 6: Room (resourceId ASC)
+        Map<Long, ClinicResource> lockedRooms = new LinkedHashMap<>();
+        for (ClinicResource r : clinicResourceRepository.findByIdInAndTypeForUpdateOrderByResourceIdAsc(
+                candidateRoomIds, ClinicResourceType.ROOM)) {
             lockedRooms.put(r.getRoomId(), r);
         }
 
-        // Cấp 7: DentalChair (chairId ASC)
-        List<DentalChair> lockedChairs = dentalChairRepository.findCandidatesByRoomIdsForUpdateOrderByChairIdAsc(
-                candidateRoomIds, EXCLUDED_CHAIR_STATUSES);
+        // Cấp 7: DentalChair (resourceId ASC)
+        List<ClinicResource> lockedChairs = clinicResourceRepository.findChildrenByParentIdsForUpdateOrderByResourceIdAsc(
+                candidateRoomIds, ClinicResourceType.DENTAL_CHAIR, EXCLUDED_CHAIR_STATUSES);
 
-        // Cấp 8: ClinicEquipment (equipmentId ASC)
-        List<ClinicEquipment> lockedEquipments = candidateEquipmentIds.isEmpty()
+        // Cấp 8: ClinicEquipment (resourceId ASC)
+        List<ClinicResource> lockedEquipments = candidateEquipmentIds.isEmpty()
                 ? List.of()
-                : clinicEquipmentRepository.findByIdInForUpdateOrderByEquipmentIdAsc(candidateEquipmentIds);
+                : clinicResourceRepository.findByIdInAndTypeForUpdateOrderByResourceIdAsc(
+                        candidateEquipmentIds, ClinicResourceType.EQUIPMENT);
 
         // Cấp 9: Appointment (nếu giữ chỗ cho Appointment đã tồn tại)
         Appointment targetAppointment = null;
@@ -325,9 +311,6 @@ public class ResourceBookingTransactionService {
         ServiceTimeWindow window = ResourceTimeIntervalHelper.buildWindow(service, workDate, startTime);
         List<ServiceResourceRequirement> serviceReqs = serviceRequirementRepository
                 .findByServiceServiceIdOrderByRequirementIdAsc(service.getServiceId());
-        List<DoctorServicePermission> activeSvcPerms = doctorServicePermissionRepository
-                .findByServiceServiceIdAndStatusOrderByPermissionIdAsc(
-                        service.getServiceId(), DoctorServicePermissionStatus.ACTIVE);
 
         int maxBranchBuffer = transitionRuleService.getActiveRules(branch.getBranchId()).stream()
                 .mapToInt(r -> r.getTravelBufferMinutes() != null ? r.getTravelBufferMinutes() : 0)
@@ -359,7 +342,6 @@ public class ResourceBookingTransactionService {
                 lockedChairs,
                 lockedEquipments,
                 serviceReqs,
-                activeSvcPerms,
                 doctorReservations,
                 doctorAppointments,
                 branchOverlapReservations);
@@ -407,7 +389,7 @@ public class ResourceBookingTransactionService {
                 allocation.doctor().getStaffId(),
                 allocation.room().getRoomId(),
                 allocation.chair() != null ? allocation.chair().getChairId() : null,
-                allocation.equipments().stream().map(ClinicEquipment::getEquipmentId).toList(),
+                allocation.equipments().stream().map(ClinicResource::getEquipmentId).toList(),
                 createdReservations.stream().map(AppointmentResourceReservation::getReservationId).toList(),
                 window,
                 false);
@@ -415,9 +397,9 @@ public class ResourceBookingTransactionService {
 
     private record SelectedAllocation(
             StaffProfile doctor,
-            Room room,
-            DentalChair chair,
-            List<ClinicEquipment> equipments,
+            ClinicResource room,
+            ClinicResource chair,
+            List<ClinicResource> equipments,
             List<ResourceUsagePhase> equipmentPhases) {}
 
     private SelectedAllocation selectValidAllocationUnderLocks(
@@ -425,13 +407,12 @@ public class ResourceBookingTransactionService {
             Branch branch,
             com.cvdcms.entity.Service service,
             ServiceTimeWindow window,
-            List<DoctorShiftAssignment> lockedShiftAssignments,
+            List<StaffShift> lockedShiftAssignments,
             Map<Long, StaffProfile> lockedDoctors,
-            Map<Long, Room> lockedRooms,
-            List<DentalChair> lockedChairs,
-            List<ClinicEquipment> lockedEquipments,
+            Map<Long, ClinicResource> lockedRooms,
+            List<ClinicResource> lockedChairs,
+            List<ClinicResource> lockedEquipments,
             List<ServiceResourceRequirement> serviceReqs,
-            List<DoctorServicePermission> activeSvcPerms,
             List<AppointmentResourceReservation> doctorReservations,
             List<Appointment> doctorAppointments,
             List<AppointmentResourceReservation> branchOverlapReservations) {
@@ -440,52 +421,47 @@ public class ResourceBookingTransactionService {
         LocalTime docStart = window.doctorStart().toLocalTime();
         LocalTime docEnd = window.doctorEnd().toLocalTime();
 
-        List<DoctorShiftAssignment> eligibleShiftCandidates = lockedShiftAssignments.stream()
-                .filter(dsa -> dsa.getStatus() == DoctorShiftAssignmentStatus.ACTIVE)
-                .filter(dsa -> dsa.getBranch() != null && Objects.equals(branch.getBranchId(), dsa.getBranch().getBranchId()))
-                .filter(dsa -> Objects.equals(workDate, dsa.getWorkDate()))
-                .filter(dsa -> request.preferredDoctorId() == null
-                        || Objects.equals(request.preferredDoctorId(), dsa.getStaff().getStaffId()))
-                .filter(dsa -> {
-                    WorkShift sh = dsa.getShift();
-                    return sh != null && Boolean.TRUE.equals(sh.getIsActive())
-                            && !docStart.isBefore(sh.getStartTime())
-                            && !docEnd.isAfter(sh.getEndTime());
-                })
+        List<StaffShift> eligibleShiftCandidates = lockedShiftAssignments.stream()
+                .filter(ss -> "ACTIVE".equalsIgnoreCase(ss.getStatus()))
+                .filter(ss -> ss.getRoomResourceId() != null)
+                .filter(ss -> ss.getBranch() != null && Objects.equals(branch.getBranchId(), ss.getBranch().getBranchId()))
+                .filter(ss -> Objects.equals(workDate, ss.getShiftDate()))
+                .filter(ss -> request.preferredDoctorId() == null
+                        || Objects.equals(request.preferredDoctorId(), ss.getStaff().getStaffId()))
+                .filter(ss -> ss.getStartTime() != null && ss.getEndTime() != null
+                        && !docStart.isBefore(ss.getStartTime())
+                        && !docEnd.isAfter(ss.getEndTime()))
                 .sorted(Comparator
-                        .comparing((DoctorShiftAssignment d) -> d.getRoom().getRoomCode())
-                        .thenComparing(d -> d.getStaff().getStaffId()))
+                        .comparing((StaffShift s) -> {
+                            ClinicResource r = lockedRooms.get(s.getRoomResourceId());
+                            return r != null && r.getRoomCode() != null ? r.getRoomCode() : "";
+                        })
+                        .thenComparing(s -> s.getStaff().getStaffId()))
                 .toList();
 
         String lastRejectReason = "Không có tổ hợp bác sĩ, phòng, ghế và thiết bị khả dụng sau khi khóa.";
         boolean immediateStart = request.immediateDispatch()
                 || (workDate.equals(LocalDate.now()) && !window.t0().isAfter(LocalDateTime.now().plusMinutes(5)));
 
-        for (DoctorShiftAssignment dsa : eligibleShiftCandidates) {
-            StaffProfile doctor = lockedDoctors.get(dsa.getStaff().getStaffId());
-            Room room = lockedRooms.get(dsa.getRoom().getRoomId());
-            if (doctor == null || doctor.getStatus() != StaffStatus.ACTIVE
-                    || dsa.getStaffSchedule() == null || dsa.getStaffSchedule().getStatus() != ScheduleStatus.SCHEDULED) {
+        for (StaffShift ss : eligibleShiftCandidates) {
+            StaffProfile doctor = lockedDoctors.get(ss.getStaff().getStaffId());
+            ClinicResource room = lockedRooms.get(ss.getRoomResourceId());
+            if (doctor == null || doctor.getStatus() != StaffStatus.ACTIVE || !"ACTIVE".equalsIgnoreCase(ss.getStatus())) {
                 lastRejectReason = "Bác sĩ hoặc lịch trực không còn ở trạng thái hoạt động.";
                 continue;
             }
-            if (isDoctorOnApprovedLeave(doctor.getStaffId(), branch.getBranchId(), workDate, dsa.getShift().getShiftId())) {
+            if (isDoctorOnApprovedLeave(doctor.getStaffId(), branch.getBranchId(), workDate, ss.getShiftCode())) {
                 lastRejectReason = "Bác sĩ đã có đơn nghỉ phép APPROVED.";
                 continue;
             }
-            if (!hasActiveServicePermission(activeSvcPerms, doctor.getStaffId(), branch.getBranchId(), workDate)) {
+            if (!hasActiveServicePermission(doctor, service.getServiceId(), branch.getBranchId(), workDate)) {
                 lastRejectReason = "Bác sĩ không có quyền thực hiện dịch vụ " + service.getServiceCode() + ".";
                 continue;
             }
-            if (room == null || room.getStatus() != RoomStatus.ACTIVE
+            if (room == null || room.getRoomStatus() != RoomStatus.ACTIVE
                     || !Objects.equals(branch.getBranchId(), room.getBranch().getBranchId())
                     || !roomMatchesRequirements(room, serviceReqs)) {
                 lastRejectReason = "Phòng không ở trạng thái ACTIVE hoặc không đáp ứng loại phòng của dịch vụ.";
-                continue;
-            }
-            if (!Boolean.TRUE.equals(dsa.getRoomPermissionOverridden())
-                    && !hasActiveRoomPermission(branch.getBranchId(), doctor.getStaffId(), room.getRoomId(), workDate)) {
-                lastRejectReason = "Bác sĩ chưa có phân công phòng ACTIVE.";
                 continue;
             }
 
@@ -497,9 +473,9 @@ public class ResourceBookingTransactionService {
             }
 
             // Kiểm tra phòng độc quyền & chọn ghế theo chairId ASC từ tập ghế đã khóa
-            List<DentalChair> chairsInRoom = lockedChairs.stream()
+            List<ClinicResource> chairsInRoom = lockedChairs.stream()
                     .filter(c -> c.getRoom() != null && Objects.equals(room.getRoomId(), c.getRoom().getRoomId()))
-                    .sorted(Comparator.comparing(DentalChair::getChairId))
+                    .sorted(Comparator.comparing(ClinicResource::getChairId))
                     .toList();
             Set<Long> roomChairIds = new HashSet<>();
             chairsInRoom.forEach(c -> roomChairIds.add(c.getChairId()));
@@ -525,19 +501,19 @@ public class ResourceBookingTransactionService {
                 continue;
             }
 
-            DentalChair selectedChair = null;
+            ClinicResource selectedChair = null;
             if (window.requiresChair()) {
-                Long fixedChairId = dsa.getChair() != null ? dsa.getChair().getChairId() : null;
-                List<DentalChair> candidateChairs = fixedChairId != null
+                Long fixedChairId = ss.getChairResourceId();
+                List<ClinicResource> candidateChairs = fixedChairId != null
                         ? chairsInRoom.stream().filter(c -> Objects.equals(fixedChairId, c.getChairId())).toList()
                         : chairsInRoom;
                 Set<Long> busyChairIds = new HashSet<>();
                 chairReservations.forEach(cr -> busyChairIds.add(cr.getResourceId()));
-                for (DentalChair chair : candidateChairs) {
+                for (ClinicResource chair : candidateChairs) {
                     if (busyChairIds.contains(chair.getChairId())) {
                         continue;
                     }
-                    if (immediateStart && (chair.getStatus() == ChairStatus.IN_USE || chair.getStatus() == ChairStatus.TURNOVER)) {
+                    if (immediateStart && (chair.getChairStatus() == ChairStatus.IN_USE || chair.getChairStatus() == ChairStatus.TURNOVER)) {
                         continue;
                     }
                     selectedChair = chair;
@@ -555,7 +531,7 @@ public class ResourceBookingTransactionService {
             }
 
             // Kiểm tra và chọn thiết bị từ tập đã khóa theo equipmentId ASC
-            List<ClinicEquipment> pickedEquipments = new ArrayList<>();
+            List<ClinicResource> pickedEquipments = new ArrayList<>();
             List<ResourceUsagePhase> pickedPhases = new ArrayList<>();
             boolean eqOk = selectEquipmentsUnderLock(
                     branch.getBranchId(), room, window, serviceReqs, lockedEquipments,
@@ -573,13 +549,13 @@ public class ResourceBookingTransactionService {
 
     private boolean selectEquipmentsUnderLock(
             Long branchId,
-            Room room,
+            ClinicResource room,
             ServiceTimeWindow window,
             List<ServiceResourceRequirement> serviceReqs,
-            List<ClinicEquipment> lockedEquipments,
+            List<ClinicResource> lockedEquipments,
             List<AppointmentResourceReservation> branchOverlapReservations,
             Long excludeAppointmentId,
-            List<ClinicEquipment> pickedOut,
+            List<ClinicResource> pickedOut,
             List<ResourceUsagePhase> phasesOut) {
 
         List<ServiceResourceRequirement> eqReqs = serviceReqs.stream()
@@ -593,9 +569,9 @@ public class ResourceBookingTransactionService {
         Set<Long> alreadyPicked = new HashSet<>();
         for (ServiceResourceRequirement req : eqReqs) {
             LocalDateTime[] range = ResourceTimeIntervalHelper.phaseInterval(window, req.getUsagePhase());
-            ClinicEquipment chosen = null;
-            for (ClinicEquipment eq : lockedEquipments) {
-                if (alreadyPicked.contains(eq.getEquipmentId()) || eq.getStatus() != EquipmentStatus.ACTIVE) {
+            ClinicResource chosen = null;
+            for (ClinicResource eq : lockedEquipments) {
+                if (alreadyPicked.contains(eq.getEquipmentId()) || eq.getEquipmentStatus() != EquipmentStatus.ACTIVE) {
                     continue;
                 }
                 if (req.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT) {
@@ -662,7 +638,7 @@ public class ResourceBookingTransactionService {
 
         // 4. EQUIPMENT reservations theo đúng ResourceUsagePhase
         for (int i = 0; i < allocation.equipments().size(); i++) {
-            ClinicEquipment eq = allocation.equipments().get(i);
+            ClinicResource eq = allocation.equipments().get(i);
             ResourceUsagePhase phase = allocation.equipmentPhases().get(i);
             LocalDateTime[] range = ResourceTimeIntervalHelper.phaseInterval(window, phase);
             toSave.add(buildReservation(
@@ -727,7 +703,7 @@ public class ResourceBookingTransactionService {
     private boolean hasDoctorTimeOrBufferConflict(
             Long doctorId,
             Long branchId,
-            Room candidateRoom,
+            ClinicResource candidateRoom,
             ServiceTimeWindow window,
             Long excludeAppointmentId,
             List<AppointmentResourceReservation> doctorReservations,
@@ -742,7 +718,7 @@ public class ResourceBookingTransactionService {
                 continue;
             }
             coveredAppts.add(appt.getAppointmentId());
-            Room exRoom = appt.getAssignedRoom();
+            ClinicResource exRoom = appt.getAssignedRoom();
             boolean sameBranch = res.getBranch() != null && Objects.equals(branchId, res.getBranch().getBranchId());
             int b1 = (sameBranch && exRoom != null) ? transitionRuleService.resolveBufferMinutes(branchId, exRoom, candidateRoom) : 0;
             int b2 = (sameBranch && exRoom != null) ? transitionRuleService.resolveBufferMinutes(branchId, candidateRoom, exRoom) : 0;
@@ -763,7 +739,7 @@ public class ResourceBookingTransactionService {
             if (exWin == null) {
                 continue;
             }
-            Room exRoom = appt.getAssignedRoom();
+            ClinicResource exRoom = appt.getAssignedRoom();
             boolean sameBranch = appt.getBranch() != null && Objects.equals(branchId, appt.getBranch().getBranchId());
             int b1 = (sameBranch && exRoom != null) ? transitionRuleService.resolveBufferMinutes(branchId, exRoom, candidateRoom) : 0;
             int b2 = (sameBranch && exRoom != null) ? transitionRuleService.resolveBufferMinutes(branchId, candidateRoom, exRoom) : 0;
@@ -775,10 +751,10 @@ public class ResourceBookingTransactionService {
         return false;
     }
 
-    private boolean isDoctorOnApprovedLeave(Long staffId, Long branchId, LocalDate date, Long shiftId) {
+    private boolean isDoctorOnApprovedLeave(Long staffId, Long branchId, LocalDate date, ShiftCode shiftCode) {
         for (LeaveRequest lr : leaveRequestRepository.findApprovedForStaffOnDate(staffId, date, LeaveStatus.APPROVED)) {
             boolean branchOk = lr.getBranch() == null || Objects.equals(branchId, lr.getBranch().getBranchId());
-            boolean shiftOk = lr.getShift() == null || Objects.equals(shiftId, lr.getShift().getShiftId());
+            boolean shiftOk = lr.getShiftCode() == null || lr.getShiftCode() == shiftCode;
             if (branchOk && shiftOk) {
                 return true;
             }
@@ -787,10 +763,11 @@ public class ResourceBookingTransactionService {
     }
 
     private boolean hasActiveServicePermission(
-            List<DoctorServicePermission> perms, Long staffId, Long branchId, LocalDate date) {
-        for (DoctorServicePermission p : perms) {
-            if (!Objects.equals(staffId, p.getStaff().getStaffId())) continue;
-            if (p.getBranch() != null && !Objects.equals(branchId, p.getBranch().getBranchId())) continue;
+            StaffProfile doctor, Long serviceId, Long branchId, LocalDate date) {
+        if (doctor == null || serviceId == null) return false;
+        for (com.cvdcms.entity.vo.StaffEmploymentProfileVO.ServicePermissionVO p : doctor.getActiveServicePermissions()) {
+            if (!Objects.equals(serviceId, p.getServiceId())) continue;
+            if (p.getBranchId() != null && !Objects.equals(branchId, p.getBranchId())) continue;
             if (p.getEffectiveFrom() != null && p.getEffectiveFrom().isAfter(date)) continue;
             if (p.getEffectiveTo() != null && p.getEffectiveTo().isBefore(date)) continue;
             return true;
@@ -798,19 +775,7 @@ public class ResourceBookingTransactionService {
         return false;
     }
 
-    private boolean hasActiveRoomPermission(Long branchId, Long staffId, Long roomId, LocalDate date) {
-        for (DoctorRoomAssignment dra : doctorRoomAssignmentRepository
-                .findByBranchBranchIdAndStaffStaffIdAndStatusOrderByIsPrimaryDescAssignmentIdAsc(
-                        branchId, staffId, DoctorAssignmentStatus.ACTIVE)) {
-            if (!Objects.equals(roomId, dra.getRoom().getRoomId())) continue;
-            if (dra.getEffectiveFrom() != null && dra.getEffectiveFrom().isAfter(date)) continue;
-            if (dra.getEffectiveTo() != null && dra.getEffectiveTo().isBefore(date)) continue;
-            return true;
-        }
-        return false;
-    }
-
-    private boolean roomMatchesRequirements(Room room, List<ServiceResourceRequirement> reqs) {
+    private boolean roomMatchesRequirements(ClinicResource room, List<ServiceResourceRequirement> reqs) {
         List<ServiceResourceRequirement> typeReqs = reqs.stream()
                 .filter(r -> r.getResourceKind() == ResourceRequirementKind.ROOM_TYPE && Boolean.TRUE.equals(r.getIsRequired()))
                 .toList();
@@ -905,20 +870,20 @@ public class ResourceBookingTransactionService {
                 ? request.targetDoctorId()
                 : (!request.allowDoctorAutoAssign() && preAppt.getDoctor() != null ? preAppt.getDoctor().getStaffId() : null);
 
-        List<DoctorShiftAssignment> preShifts = shiftAssignmentRepository
-                .findActiveByBranchAndDateWithDetails(branchId, newDate);
+        List<StaffShift> preShifts = staffShiftRepository
+                .findByBranchAndDateAndStatus(branchId, newDate, "ACTIVE");
         Set<Long> candidateDoctorIds = new TreeSet<>();
         Set<Long> candidateRoomIds = new TreeSet<>();
-        for (DoctorShiftAssignment dsa : preShifts) {
-            if (effectiveDoctorId != null && !Objects.equals(effectiveDoctorId, dsa.getStaff().getStaffId())) {
+        for (StaffShift ss : preShifts) {
+            if (ss.getRoomResourceId() == null) continue;
+            if (effectiveDoctorId != null && !Objects.equals(effectiveDoctorId, ss.getStaff().getStaffId())) {
                 continue;
             }
-            WorkShift sh = dsa.getShift();
-            if (sh != null && Boolean.TRUE.equals(sh.getIsActive())
-                    && !preWindow.doctorStart().toLocalTime().isBefore(sh.getStartTime())
-                    && !preWindow.doctorEnd().toLocalTime().isAfter(sh.getEndTime())) {
-                candidateDoctorIds.add(dsa.getStaff().getStaffId());
-                candidateRoomIds.add(dsa.getRoom().getRoomId());
+            if (ss.getStartTime() != null && ss.getEndTime() != null
+                    && !preWindow.doctorStart().toLocalTime().isBefore(ss.getStartTime())
+                    && !preWindow.doctorEnd().toLocalTime().isAfter(ss.getEndTime())) {
+                candidateDoctorIds.add(ss.getStaff().getStaffId());
+                candidateRoomIds.add(ss.getRoomResourceId());
             }
         }
         if (effectiveDoctorId != null) {
@@ -931,9 +896,9 @@ public class ResourceBookingTransactionService {
                 r.getResourceKind() == ResourceRequirementKind.EQUIPMENT_TYPE
                         || r.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT);
         List<Long> candidateEquipmentIds = needsEquipmentLock
-                ? clinicEquipmentRepository.findByBranchBranchIdAndStatusOrderByEquipmentCodeAsc(
-                        branchId, EquipmentStatus.ACTIVE)
-                        .stream().map(ClinicEquipment::getEquipmentId).sorted().toList()
+                ? clinicResourceRepository.findByBranchBranchIdAndResourceTypeAndStatusOrderByResourceCodeAsc(
+                        branchId, ClinicResourceType.EQUIPMENT, EquipmentStatus.ACTIVE.name())
+                        .stream().map(ClinicResource::getEquipmentId).sorted().toList()
                 : List.of();
 
         // ==================== GLOBAL LOCK ORDERING: Cấp 2 -> Cấp 10 ====================
@@ -963,20 +928,21 @@ public class ResourceBookingTransactionService {
         for (StaffProfile sp : staffProfileRepository.findByIdInForUpdateOrderByStaffIdAsc(candidateDoctorIds)) {
             lockedDoctors.put(sp.getStaffId(), sp);
         }
-        List<DoctorShiftAssignment> lockedShiftAssignments = new ArrayList<>();
+        List<StaffShift> lockedShiftAssignments = new ArrayList<>();
         for (Long doctorId : candidateDoctorIds) {
-            staffScheduleRepository.lockDoctorSchedulesForDate(doctorId, newDate, ScheduleStatus.SCHEDULED);
-            lockedShiftAssignments.addAll(shiftAssignmentRepository.lockByStaffAndDateOrderByIdAsc(doctorId, newDate));
+            lockedShiftAssignments.addAll(staffShiftRepository.lockByStaffAndDateAndStatusOrderByIdAsc(doctorId, newDate, "ACTIVE"));
         }
-        Map<Long, Room> lockedRooms = new LinkedHashMap<>();
-        for (Room r : roomRepository.findByIdInForUpdateOrderByRoomIdAsc(candidateRoomIds)) {
+        Map<Long, ClinicResource> lockedRooms = new LinkedHashMap<>();
+        for (ClinicResource r : clinicResourceRepository.findByIdInAndTypeForUpdateOrderByResourceIdAsc(
+                candidateRoomIds, ClinicResourceType.ROOM)) {
             lockedRooms.put(r.getRoomId(), r);
         }
-        List<DentalChair> lockedChairs = dentalChairRepository.findCandidatesByRoomIdsForUpdateOrderByChairIdAsc(
-                candidateRoomIds, EXCLUDED_CHAIR_STATUSES);
-        List<ClinicEquipment> lockedEquipments = candidateEquipmentIds.isEmpty()
+        List<ClinicResource> lockedChairs = clinicResourceRepository.findChildrenByParentIdsForUpdateOrderByResourceIdAsc(
+                candidateRoomIds, ClinicResourceType.DENTAL_CHAIR, EXCLUDED_CHAIR_STATUSES);
+        List<ClinicResource> lockedEquipments = candidateEquipmentIds.isEmpty()
                 ? List.of()
-                : clinicEquipmentRepository.findByIdInForUpdateOrderByEquipmentIdAsc(candidateEquipmentIds);
+                : clinicResourceRepository.findByIdInAndTypeForUpdateOrderByResourceIdAsc(
+                        candidateEquipmentIds, ClinicResourceType.EQUIPMENT);
 
         // Cấp 9: Appointment
         Appointment appt = appointmentRepository.lockById(request.appointmentId())
@@ -1002,9 +968,6 @@ public class ResourceBookingTransactionService {
                 : ResourceTimeIntervalHelper.buildWindow(service, newDate, newStart);
         List<ServiceResourceRequirement> serviceReqs = serviceRequirementRepository
                 .findByServiceServiceIdOrderByRequirementIdAsc(service.getServiceId());
-        List<DoctorServicePermission> activeSvcPerms = doctorServicePermissionRepository
-                .findByServiceServiceIdAndStatusOrderByPermissionIdAsc(
-                        service.getServiceId(), DoctorServicePermissionStatus.ACTIVE);
 
         int maxBranchBuffer = transitionRuleService.getActiveRules(branch.getBranchId()).stream()
                 .mapToInt(r -> r.getTravelBufferMinutes() != null ? r.getTravelBufferMinutes() : 0)
@@ -1033,7 +996,7 @@ public class ResourceBookingTransactionService {
         SelectedAllocation allocation = selectValidAllocationUnderLocks(
                 probeReq, branch, service, window,
                 lockedShiftAssignments, lockedDoctors, lockedRooms, lockedChairs, lockedEquipments,
-                serviceReqs, activeSvcPerms, doctorReservations, doctorAppointments, branchOverlapReservations);
+                serviceReqs, doctorReservations, doctorAppointments, branchOverlapReservations);
 
         // Chỉ chuyển reservation cũ sang CANCELLED sau khi đã xác nhận đủ tài nguyên mới
         LocalDateTime now = LocalDateTime.now();
@@ -1082,7 +1045,7 @@ public class ResourceBookingTransactionService {
                 allocation.doctor().getStaffId(),
                 allocation.room().getRoomId(),
                 allocation.chair() != null ? allocation.chair().getChairId() : null,
-                allocation.equipments().stream().map(ClinicEquipment::getEquipmentId).toList(),
+                allocation.equipments().stream().map(ClinicResource::getEquipmentId).toList(),
                 createdReservations.stream().map(AppointmentResourceReservation::getReservationId).toList(),
                 window,
                 false);
@@ -1125,12 +1088,13 @@ public class ResourceBookingTransactionService {
                 .distinct()
                 .toList();
         for (Long chairId : chairIds) {
-            dentalChairRepository.findById(chairId).ifPresent(ch -> {
-                if (ch.getStatus() == ChairStatus.IN_USE || ch.getStatus() == ChairStatus.TURNOVER) {
-                    throw new ResponseStatusException(HttpStatus.CONFLICT,
-                            "Không thể giải phóng tài nguyên vì ghế đang ở trạng thái " + ch.getStatus() + ".");
-                }
-            });
+            clinicResourceRepository.findByResourceIdAndResourceType(chairId, ClinicResourceType.DENTAL_CHAIR)
+                    .ifPresent(ch -> {
+                        if (ch.getChairStatus() == ChairStatus.IN_USE || ch.getChairStatus() == ChairStatus.TURNOVER) {
+                            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                                    "Không thể giải phóng tài nguyên vì ghế đang ở trạng thái " + ch.getChairStatus() + ".");
+                        }
+                    });
         }
         LocalDateTime releaseTime = now != null ? now : LocalDateTime.now();
         for (AppointmentResourceReservation res : active) {
@@ -1188,11 +1152,12 @@ public class ResourceBookingTransactionService {
     public void completeChairTurnover(Long chairId, Long appointmentId, LocalDateTime now) {
         LocalDateTime ts = now != null ? now : LocalDateTime.now();
         if (chairId != null) {
-            DentalChair chair = dentalChairRepository.findById(chairId)
+            ClinicResource chair = clinicResourceRepository
+                    .findByResourceIdAndResourceType(chairId, ClinicResourceType.DENTAL_CHAIR)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy ghế."));
-            if (chair.getStatus() == ChairStatus.TURNOVER) {
-                chair.setStatus(ChairStatus.AVAILABLE);
-                dentalChairRepository.saveAndFlush(chair);
+            if (chair.getChairStatus() == ChairStatus.TURNOVER) {
+                chair.setChairStatus(ChairStatus.AVAILABLE);
+                clinicResourceRepository.saveAndFlush(chair);
             }
         }
         if (appointmentId != null) {

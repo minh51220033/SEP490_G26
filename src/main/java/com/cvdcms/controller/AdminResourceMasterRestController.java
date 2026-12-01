@@ -2,8 +2,8 @@ package com.cvdcms.controller;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
-import com.cvdcms.repository.DentalChairRepository;
-import com.cvdcms.repository.RoomRepository;
+import com.cvdcms.entity.vo.BranchRoomTransitionRuleVO;
+import com.cvdcms.repository.ClinicResourceRepository;
 import com.cvdcms.repository.ServiceRepository;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
@@ -38,13 +38,10 @@ public class AdminResourceMasterRestController {
     private final UserRepository userRepository;
 
     @Autowired(required = false)
-    private RoomRepository roomRepository;
+    private ClinicResourceRepository clinicResourceRepository;
 
     @Autowired(required = false)
     private ServiceRepository serviceRepository;
-
-    @Autowired(required = false)
-    private DentalChairRepository dentalChairRepository;
 
     @Autowired(required = false)
     private StaffProfileRepository staffProfileRepository;
@@ -61,8 +58,8 @@ public class AdminResourceMasterRestController {
                 .map(r -> Map.<String, Object>of(
                         "ruleId", r.getRuleId(),
                         "ruleScope", r.getRuleScope().name(),
-                        "fromRoomId", r.getFromRoom() != null ? r.getFromRoom().getRoomId() : "",
-                        "toRoomId", r.getToRoom() != null ? r.getToRoom().getRoomId() : "",
+                        "fromRoomId", r.getFromRoomId() != null ? r.getFromRoomId() : "",
+                        "toRoomId", r.getToRoomId() != null ? r.getToRoomId() : "",
                         "fromFloorLabel", r.getFromFloorLabel() != null ? r.getFromFloorLabel() : "",
                         "toFloorLabel", r.getToFloorLabel() != null ? r.getToFloorLabel() : "",
                         "travelBufferMinutes", r.getTravelBufferMinutes()
@@ -81,7 +78,7 @@ public class AdminResourceMasterRestController {
             HttpSession session,
             Authentication auth) {
         requireBranchAccess(branchId, session, auth);
-        BranchRoomTransitionRule created = transitionRuleService.createRule(
+        BranchRoomTransitionRuleVO created = transitionRuleService.createRule(
                 branchId, ruleScope, fromRoomId, toRoomId, fromFloorLabel, toFloorLabel, travelBufferMinutes);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "ruleId", created.getRuleId(),
@@ -115,7 +112,7 @@ public class AdminResourceMasterRestController {
                         "allocationMode", e.getAllocationMode().name(),
                         "fixedRoomId", e.getFixedRoom() != null ? e.getFixedRoom().getRoomId() : "",
                         "serial", e.getDeviceSerialNumber() != null ? e.getDeviceSerialNumber() : "",
-                        "status", e.getStatus().name()
+                        "status", e.getEquipmentStatus().name()
                 )).toList();
     }
 
@@ -132,12 +129,12 @@ public class AdminResourceMasterRestController {
             HttpSession session,
             Authentication auth) {
         requireBranchAccess(branchId, session, auth);
-        ClinicEquipment eq = equipmentService.createEquipment(
+        ClinicResource eq = equipmentService.createEquipment(
                 branchId, equipmentCode, equipmentName, equipmentType, allocationMode, fixedRoomId, deviceSerialNumber, status);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "equipmentId", eq.getEquipmentId(),
                 "equipmentCode", eq.getEquipmentCode(),
-                "status", eq.getStatus().name()
+                "status", eq.getEquipmentStatus().name()
         ));
     }
 
@@ -149,8 +146,8 @@ public class AdminResourceMasterRestController {
             HttpSession session,
             Authentication auth) {
         requireBranchAccess(branchId, session, auth);
-        ClinicEquipment eq = equipmentService.verifyAndActivate(branchId, equipmentId, deviceSerialNumber);
-        return Map.of("equipmentId", eq.getEquipmentId(), "status", eq.getStatus().name());
+        ClinicResource eq = equipmentService.verifyAndActivate(branchId, equipmentId, deviceSerialNumber);
+        return Map.of("equipmentId", eq.getEquipmentId(), "status", eq.getEquipmentStatus().name());
     }
 
     @PostMapping("/equipments/{equipmentId}/transfer")
@@ -163,7 +160,7 @@ public class AdminResourceMasterRestController {
             Authentication auth) {
         User actor = requireAdminOrBranchUser(session, auth);
         requireBranchAccess(targetBranchId, session, auth);
-        EquipmentTransferLog log = transferService.transferEquipment(
+        com.cvdcms.DTO.EquipmentTransferLogView log = transferService.transferEquipment(
                 equipmentId, targetBranchId, targetRoomId, reason, actor.getUserId());
         return Map.of(
                 "transferId", log.getTransferId(),
@@ -180,25 +177,25 @@ public class AdminResourceMasterRestController {
     public List<Map<String, Object>> listBranchRooms(
             @PathVariable Long branchId, HttpSession session, Authentication auth) {
         requireBranchAccess(branchId, session, auth);
-        if (roomRepository == null) {
+        if (clinicResourceRepository == null) {
             return List.of();
         }
         Map<Long, Long> chairCounts = new java.util.HashMap<>();
-        if (dentalChairRepository != null) {
-            for (DentalChair ch : dentalChairRepository.findByBranchBranchIdOrderByChairCodeAsc(branchId)) {
-                if (ch.getRoom() != null && ch.getRoom().getRoomId() != null
-                        && ch.getStatus() != ChairStatus.MAINTENANCE && ch.getStatus() != ChairStatus.INACTIVE) {
-                    chairCounts.merge(ch.getRoom().getRoomId(), 1L, Long::sum);
-                }
+        for (ClinicResource ch : clinicResourceRepository.findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(
+                branchId, ClinicResourceType.DENTAL_CHAIR)) {
+            if (ch.getRoom() != null && ch.getRoom().getRoomId() != null
+                    && ch.getChairStatus() != ChairStatus.MAINTENANCE && ch.getChairStatus() != ChairStatus.INACTIVE) {
+                chairCounts.merge(ch.getRoom().getRoomId(), 1L, Long::sum);
             }
         }
-        return roomRepository.findByBranchBranchIdAndStatusOrderByRoomCodeAsc(branchId, RoomStatus.ACTIVE).stream()
+        return clinicResourceRepository.findByBranchBranchIdAndResourceTypeAndStatusOrderByResourceCodeAsc(
+                        branchId, ClinicResourceType.ROOM, RoomStatus.ACTIVE.name()).stream()
                 .map(r -> Map.<String, Object>of(
                         "roomId", r.getRoomId(),
                         "roomCode", r.getRoomCode(),
                         "roomName", r.getRoomName(),
                         "roomType", r.getRoomType() != null ? r.getRoomType().name() : "",
-                        "status", r.getStatus().name(),
+                        "status", r.getRoomStatus().name(),
                         "chairCount", chairCounts.getOrDefault(r.getRoomId(), 0L)
                 )).toList();
     }
@@ -258,7 +255,7 @@ public class AdminResourceMasterRestController {
             Authentication auth) {
         requireAdminRole(session, auth);
         requireBranchAccess(branchId, session, auth);
-        DoctorRoomAssignment saved = assignmentAdminService.assignDoctorRoom(
+        var saved = assignmentAdminService.assignDoctorRoom(
                 branchId, staffId, roomId, isPrimary, effectiveFrom, effectiveTo, status);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "assignmentId", saved.getAssignmentId(),
@@ -270,7 +267,7 @@ public class AdminResourceMasterRestController {
     public Map<String, Object> revokeRoomAssignment(
             @PathVariable Long assignmentId, HttpSession session, Authentication auth) {
         requireAdminRole(session, auth);
-        DoctorRoomAssignment revoked = assignmentAdminService.revokeRoomAssignment(assignmentId);
+        var revoked = assignmentAdminService.revokeRoomAssignment(assignmentId);
         return Map.of("assignmentId", revoked.getAssignmentId(), "status", revoked.getStatus().name());
     }
 
@@ -284,7 +281,7 @@ public class AdminResourceMasterRestController {
         requireAdminRole(session, auth);
         requireBranchAccess(branchId, session, auth);
         List<Long> roomIds = payload != null && payload.roomIds() != null ? payload.roomIds() : List.of();
-        List<DoctorRoomAssignment> active = assignmentAdminService.syncDoctorRooms(branchId, staffId, roomIds);
+        var active = assignmentAdminService.syncDoctorRooms(branchId, staffId, roomIds);
         return Map.of(
                 "activeCount", active.size(),
                 "roomIds", active.stream().map(a -> a.getRoom().getRoomId()).toList()
@@ -321,7 +318,7 @@ public class AdminResourceMasterRestController {
         if (branchId != null) {
             requireBranchAccess(branchId, session, auth);
         }
-        DoctorServicePermission saved = assignmentAdminService.grantDoctorServicePermission(
+        var saved = assignmentAdminService.grantDoctorServicePermission(
                 staffId, serviceId, branchId, effectiveFrom, effectiveTo, status, note);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "permissionId", saved.getPermissionId(),
@@ -333,7 +330,7 @@ public class AdminResourceMasterRestController {
     public Map<String, Object> revokeServicePermission(
             @PathVariable Long permissionId, HttpSession session, Authentication auth) {
         requireAdminRole(session, auth);
-        DoctorServicePermission revoked = assignmentAdminService.revokeServicePermission(permissionId);
+        var revoked = assignmentAdminService.revokeServicePermission(permissionId);
         return Map.of("permissionId", revoked.getPermissionId(), "status", revoked.getStatus().name());
     }
 
@@ -345,7 +342,7 @@ public class AdminResourceMasterRestController {
             Authentication auth) {
         requireAdminRole(session, auth);
         List<Long> serviceIds = payload != null && payload.serviceIds() != null ? payload.serviceIds() : List.of();
-        List<DoctorServicePermission> active = assignmentAdminService.syncDoctorServices(staffId, null, serviceIds);
+        var active = assignmentAdminService.syncDoctorServices(staffId, null, serviceIds);
         return Map.of(
                 "activeCount", active.size(),
                 "serviceIds", active.stream().map(p -> p.getService().getServiceId()).toList()

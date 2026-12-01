@@ -7,9 +7,8 @@ import com.cvdcms.DTO.SupplierPaymentResponseDTO;
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.Supplier;
 import com.cvdcms.entity.User;
-import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
+import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.SupplierRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.SupplierPaymentService;
@@ -56,20 +55,20 @@ public class SupplierPaymentPageController {
     private final BranchRepository branchRepository;
     private final SupplierRepository supplierRepository;
     private final UserRepository userRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private final StaffProfileRepository staffProfileRepository;
 
     public SupplierPaymentPageController(
             SupplierPaymentService supplierPaymentService,
             BranchRepository branchRepository,
             SupplierRepository supplierRepository,
             UserRepository userRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository
+            StaffProfileRepository staffProfileRepository
     ) {
         this.supplierPaymentService = supplierPaymentService;
         this.branchRepository = branchRepository;
         this.supplierRepository = supplierRepository;
         this.userRepository = userRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
+        this.staffProfileRepository = staffProfileRepository;
     }
 
     /**
@@ -120,7 +119,9 @@ public class SupplierPaymentPageController {
                     .filter(b -> Boolean.TRUE.equals(b.getIsActive()))
                     .toList();
         }
-        List<Long> branchIds = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE);
+        List<Long> branchIds = staffProfileRepository.findByUserUserId(userId)
+                .map(sp -> (List<Long>) new java.util.ArrayList<>(sp.getActiveBranchIds()))
+                .orElseGet(List::of);
         if (branchIds.isEmpty()) {
             User u = userRepository.findById(userId).orElse(null);
             if (u != null && u.getBranch() != null && u.getBranch().getBranchId() != null) {

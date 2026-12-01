@@ -46,8 +46,8 @@ class ReceptionAppointmentRegressionTest {
     @Mock ServiceRepository services;
     @Mock StaffProfileRepository staff;
     @Mock ReceptionAppointmentRules rules;
-    @Mock AppointmentHistoryRepository histories;
-    @Mock CustomerCareTaskRepository careTasks;
+    @Mock SystemAuditLogRepository histories;
+    @Mock CrmTaskRepository careTasks;
     @Mock AppointmentLifecycleService lifecycle;
     @Mock AppointmentConflictDetectionService conflictDetection;
     @Mock AppointmentSlotService slots;
@@ -434,20 +434,20 @@ class ReceptionAppointmentRegressionTest {
         a.setAppointmentId(304L); a.setAppointmentCode("LH304"); a.setBranch(branch); a.setPatientProfile(profile);
         a.setStatus(AppointmentStatus.CONFIRMED); a.setAppointmentDate(LocalDate.now().minusDays(1));
         a.setPreferredSession(PreferredSession.MORNING);
-        CustomerCareTask reminder = new CustomerCareTask();
-        reminder.setTaskType(CustomerCareTaskType.APPOINTMENT_REMINDER);
-        reminder.setStatus(CustomerCareTaskStatus.PENDING);
+        CrmTask reminder = new CrmTask();
+        reminder.setCareTaskType(CustomerCareTaskType.APPOINTMENT_REMINDER);
+        reminder.setCareStatus(CustomerCareTaskStatus.PENDING);
         when(appointments.findById(304L)).thenReturn(Optional.of(a));
         when(appointments.lockById(304L)).thenReturn(Optional.of(a));
         when(lifecycle.canTransition(AppointmentStatus.CONFIRMED, AppointmentStatus.NO_SHOW,
                 AppointmentLifecycleAction.MARK_NO_SHOW)).thenReturn(true);
         lenient().when(rules.sessionEnded(any(), any(), any(), any())).thenReturn(true);
-        when(careTasks.findByAppointment_AppointmentId(304L)).thenReturn(List.of(reminder));
+        when(careTasks.findByAppointment_AppointmentIdAndTaskTypeIn(eq(304L), any())).thenReturn(List.of(reminder));
         doAnswer(inv -> { a.setStatus(AppointmentStatus.NO_SHOW); return null; })
                 .when(lifecycle).transition(a, AppointmentStatus.NO_SHOW, AppointmentLifecycleAction.MARK_NO_SHOW);
         service.quickStatus(session, 304L, new ReceptionAppointmentService.QuickStatusRequest("NO_SHOW", "Không đến"));
-        assertEquals(CustomerCareTaskStatus.CANCELLED, reminder.getStatus());
-        verify(careTasks).save(argThat(t -> t.getTaskType() == CustomerCareTaskType.NO_SHOW_RECALL));
+        assertEquals(CustomerCareTaskStatus.CANCELLED, reminder.getCareStatus());
+        verify(careTasks).save(argThat(t -> t.getCareTaskType() == CustomerCareTaskType.NO_SHOW_RECALL));
         verify(histories).save(any());
     }
 

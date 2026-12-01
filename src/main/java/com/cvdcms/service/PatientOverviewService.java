@@ -5,12 +5,13 @@ import com.cvdcms.DTO.PatientOverviewDTO;
 import com.cvdcms.DTO.VisitView;
 
 import com.cvdcms.DTO.ClinicalPhotoResponseDTO;
+import com.cvdcms.DTO.EmrRecordSummaryView;
+import com.cvdcms.DTO.InvoiceAuditLogView;
 import com.cvdcms.DTO.LaboOrderResponseDTO;
 import com.cvdcms.DTO.PatientDebtSummaryDTO;
-import com.cvdcms.entity.EmrAuditEvent;
-import com.cvdcms.repository.EmrAuditEventRepository;
-import com.cvdcms.entity.EmrRecord;
-import com.cvdcms.repository.EmrRecordRepository;
+import com.cvdcms.entity.enums.AttachmentOwnerType;
+import com.cvdcms.entity.vo.EmrRecordVO;
+import com.cvdcms.entity.vo.MedicalAttachmentMetaVO;
 import com.cvdcms.entity.*;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.ClinicalPhotoService;
@@ -53,7 +54,6 @@ public class PatientOverviewService {
     private final LaboOrderService laboOrderService;
     private final ClinicalPhotoService clinicalPhotoService;
     private final InvoiceRepository invoiceRepository;
-    private final EmrRecordRepository emrRecordRepository;
     private final PatientDocumentStorageService documentStorageService;
     private final PatientAuditRepository patientAuditRepository;
     private final TreatmentPlanRepository treatmentPlanRepository;
@@ -62,9 +62,11 @@ public class PatientOverviewService {
     private final ExaminationDiagnosisRepository examinationDiagnosisRepository;
 
     @Autowired(required = false)
-    private AppointmentHistoryRepository appointmentHistoryRepository;
+    private SystemAuditLogRepository systemAuditLogRepository;
     @Autowired(required = false)
-    private CustomerCareInteractionRepository customerCareInteractionRepository;
+    private MedicalAttachmentRepository medicalAttachmentRepository;
+    @Autowired(required = false)
+    private CrmTaskRepository crmTaskRepository;
     @Autowired(required = false)
     private WorkflowExecutionRepository workflowExecutionRepository;
     @Autowired(required = false)
@@ -73,14 +75,6 @@ public class PatientOverviewService {
     private ParaclinicalOrderRepository paraclinicalOrderRepository;
     @Autowired(required = false)
     private LaboOrderRepository laboOrderRepository;
-    @Autowired(required = false)
-    private ClinicalPhotoRepository clinicalPhotoRepository;
-    @Autowired(required = false)
-    private PatientDocumentRepository patientDocumentRepository;
-    @Autowired(required = false)
-    private EmrAuditEventRepository emrAuditEventRepository;
-    @Autowired(required = false)
-    private InvoiceAuditLogRepository invoiceAuditLogRepository;
     @Autowired(required = false)
     private PaymentRepository paymentRepository;
     @Autowired(required = false)
@@ -103,7 +97,6 @@ public class PatientOverviewService {
                                   LaboOrderService laboOrderService,
                                   ClinicalPhotoService clinicalPhotoService,
                                   InvoiceRepository invoiceRepository,
-                                  EmrRecordRepository emrRecordRepository,
                                   PatientDocumentStorageService documentStorageService,
                                   PatientAuditRepository patientAuditRepository,
                                   TreatmentPlanRepository treatmentPlanRepository,
@@ -123,7 +116,6 @@ public class PatientOverviewService {
         this.laboOrderService = laboOrderService;
         this.clinicalPhotoService = clinicalPhotoService;
         this.invoiceRepository = invoiceRepository;
-        this.emrRecordRepository = emrRecordRepository;
         this.documentStorageService = documentStorageService;
         this.patientAuditRepository = patientAuditRepository;
         this.treatmentPlanRepository = treatmentPlanRepository;
@@ -260,8 +252,14 @@ public class PatientOverviewService {
         return invoiceRepository.findByPatientProfile_ProfileIdOrderByIssuedAtDesc(profileId);
     }
 
-    public List<EmrRecord> getPatientEmrRecords(Long profileId) {
-        return emrRecordRepository.findAllByPatientProfileId(profileId);
+    public List<EmrRecordSummaryView> getPatientEmrRecords(Long profileId) {
+        if (visitReadRepository == null || profileId == null) {
+            return List.of();
+        }
+        return visitReadRepository.forPatient(profileId).stream()
+                .map(EmrRecordSummaryView::fromVisit)
+                .filter(Objects::nonNull)
+                .toList();
     }
 
     public List<PatientDocumentView> getPatientDocuments(Long profileId) {
@@ -375,19 +373,25 @@ public class PatientOverviewService {
             }
         }
 
-        if (patientDocumentRepository != null) {
+        if (medicalAttachmentRepository != null) {
             try {
-                for (PatientDocument doc : patientDocumentRepository.findByPatientProfile_ProfileIdOrderByUploadedAtDesc(profileId)) {
-                    if (doc.getDocumentId() != null && loggedDocIds.contains(doc.getDocumentId())) {
+                for (MedicalAttachment doc : medicalAttachmentRepository
+                        .findByOwnerTypeAndPatientProfile_ProfileIdOrderByCreatedAtDesc(
+                                AttachmentOwnerType.PATIENT_DOCUMENT, profileId)) {
+                    if (doc.getAttachmentId() != null && loggedDocIds.contains(doc.getAttachmentId())) {
                         continue;
                     }
+                    MedicalAttachmentMetaVO meta = doc.getFileMeta();
                     String actor = resolveUserActorName(doc.getUploadedBy(), userIdNameCache, "Nhân viên tiếp đón");
-                    String docType = doc.getDocumentType() != null ? doc.getDocumentType().name() : "Giấy tờ";
-                    String details = "Tải lên tài liệu " + docType + ": " + safeText(doc.getDocumentName(), "Bản scan")
-                            + (doc.getNotes() != null && !doc.getNotes().isBlank() ? " (" + doc.getNotes().trim() + ")" : "");
+                    String docType = meta != null && meta.getDocumentType() != null
+                            ? meta.getDocumentType()
+                            : (doc.getCategoryTag() != null ? doc.getCategoryTag() : "Giấy tờ");
+                    String notes = meta != null ? meta.getNotes() : null;
+                    String details = "Tải lên tài liệu " + docType + ": " + safeText(doc.getFileName(), "Bản scan")
+                            + (notes != null && !notes.isBlank() ? " (" + notes.trim() + ")" : "");
                     rows.add(new DoctorRecordService.AuditLogRow(
                             ++syntheticIdSeq,
-                            doc.getUploadedAt(),
+                            doc.getCreatedAt(),
                             actor,
                             "CREATE",
                             "bg-success",
@@ -400,7 +404,7 @@ public class PatientOverviewService {
             }
         }
 
-        // 2. Lịch hẹn & Lịch sử thay đổi lịch hẹn (appointments + appointment_histories)
+        // 2. Lịch hẹn & Lịch sử thay đổi lịch hẹn (appointments + audit_logs)
         if (appointmentRepository != null) {
             try {
                 List<Appointment> appts = appointmentRepository.findByProfileIdWithDetails(profileId);
@@ -412,11 +416,12 @@ public class PatientOverviewService {
                     boolean hasCreateHistory = false;
                     boolean hasCancelHistory = false;
 
-                    if (appointmentHistoryRepository != null && a.getAppointmentId() != null) {
-                        List<AppointmentHistory> histories = appointmentHistoryRepository
-                                .findByAppointment_AppointmentIdOrderByCreatedAtAscHistoryIdAsc(a.getAppointmentId());
-                        for (AppointmentHistory h : histories) {
-                            String rawAct = safeText(h.getAction(), "UPDATE").toUpperCase();
+                    if (systemAuditLogRepository != null && a.getAppointmentId() != null) {
+                        List<SystemAuditLog> histories = systemAuditLogRepository
+                                .findByEntityTableAndEntityIdOrderByCreatedAtAscLogIdAsc("APPOINTMENT", a.getAppointmentId());
+                        for (SystemAuditLog entry : histories) {
+                            AuditService.AppointmentHistoryMeta hm = AuditService.parseAppointmentHistory(entry);
+                            String rawAct = safeText(entry.getAction(), "UPDATE").toUpperCase();
                             if (rawAct.contains("CREATE") || rawAct.contains("BOOK")) hasCreateHistory = true;
                             if (rawAct.contains("CANCEL")) hasCancelHistory = true;
                             String actionGroup = normalizeActionGroup(rawAct);
@@ -429,20 +434,20 @@ public class PatientOverviewService {
                                 case "NO_SHOW" -> "VẮNG MẶT";
                                 default -> resolveActionLabel(rawAct, actionGroup);
                             };
-                            String actor = resolveUserIdActorName(h.getActorUserId(), userIdNameCache, doctorName);
+                            String actor = resolveUserIdActorName(hm.getActorUserId(), userIdNameCache, doctorName);
                             StringBuilder sb = new StringBuilder("Lịch hẹn ").append(apptCode);
                             if (!serviceName.isEmpty()) sb.append(" (").append(serviceName).append(")");
-                            if (h.getOldValue() != null && !h.getOldValue().isBlank() && h.getNewValue() != null && !h.getNewValue().isBlank()) {
-                                sb.append(": ").append(h.getOldValue()).append(" → ").append(h.getNewValue());
-                            } else if (h.getNewValue() != null && !h.getNewValue().isBlank()) {
-                                sb.append(": ").append(h.getNewValue());
+                            if (hm.getOldValue() != null && !hm.getOldValue().isBlank() && hm.getNewValue() != null && !hm.getNewValue().isBlank()) {
+                                sb.append(": ").append(hm.getOldValue()).append(" → ").append(hm.getNewValue());
+                            } else if (hm.getNewValue() != null && !hm.getNewValue().isBlank()) {
+                                sb.append(": ").append(hm.getNewValue());
                             }
-                            if (h.getReason() != null && !h.getReason().isBlank()) {
-                                sb.append(" — Lý do: ").append(h.getReason().trim());
+                            if (hm.getReason() != null && !hm.getReason().isBlank()) {
+                                sb.append(" — Lý do: ").append(hm.getReason().trim());
                             }
                             rows.add(new DoctorRecordService.AuditLogRow(
                                     ++syntheticIdSeq,
-                                    h.getCreatedAt() != null ? h.getCreatedAt() : a.getCreatedAt(),
+                                    entry.getCreatedAt() != null ? entry.getCreatedAt() : a.getCreatedAt(),
                                     actor,
                                     actionGroup,
                                     badgeClassForGroup(actionGroup),
@@ -635,12 +640,11 @@ public class PatientOverviewService {
                     List<WorkflowExecution> executions = workflowExecutionRepository.findByVisit_VisitId(vid);
                     for (WorkflowExecution ex : executions) {
                         Long execId = ex.getExecutionId();
-                        String tplName = ex.getVersion() != null && ex.getVersion().getTemplate() != null
-                                ? safeText(ex.getVersion().getTemplate().getTemplateName(), "Quy trình lâm sàng")
+                        String tplName = ex.getService() != null && ex.getService().getWorkflowDefinition() != null
+                                ? safeText(ex.getService().getWorkflowDefinition().getTemplateName(), "Quy trình lâm sàng")
                                 : "Quy trình lâm sàng";
-                        String svcName = ex.getVersion() != null && ex.getVersion().getTemplate() != null
-                                && ex.getVersion().getTemplate().getService() != null
-                                ? safeText(ex.getVersion().getTemplate().getService().getServiceName(), tplName)
+                        String svcName = ex.getService() != null
+                                ? safeText(ex.getService().getServiceName(), tplName)
                                 : tplName;
 
                         boolean hasExecAudit = false;
@@ -686,12 +690,12 @@ public class PatientOverviewService {
 
                         if (workflowStepExecutionRepository != null && execId != null) {
                             List<WorkflowStepExecution> stepExecs = workflowStepExecutionRepository
-                                    .findByExecution_ExecutionIdOrderByStep_SequenceOrderAsc(execId);
+                                    .findByExecution_ExecutionIdOrderBySequenceOrderAsc(execId);
                             for (WorkflowStepExecution se : stepExecs) {
                                 boolean hasStepAudit = false;
-                                String stepOrder = se.getStep() != null && se.getStep().getSequenceOrder() != null
-                                        ? "Bước " + se.getStep().getSequenceOrder() + ": " : "Bước: ";
-                                String fallbackStepName = se.getStep() != null ? safeText(se.getStep().getStepName(), "Bước kỹ thuật") : "Bước kỹ thuật";
+                                String stepOrder = se.getSequenceOrder() != null
+                                        ? "Bước " + se.getSequenceOrder() + ": " : "Bước: ";
+                                String fallbackStepName = safeText(se.getStepName(), "Bước kỹ thuật");
                                 String stepStaff = se.getAssignedStaff() != null
                                         ? safeText(se.getAssignedStaff().getFullName(), vDoctor)
                                         : vDoctor;
@@ -922,21 +926,27 @@ public class PatientOverviewService {
             }
         }
 
-        // 6b. Ảnh lâm sàng & X-quang (clinical_photos)
-        if (clinicalPhotoRepository != null) {
+        // 6b. Ảnh lâm sàng & X-quang (medical_attachments)
+        if (medicalAttachmentRepository != null) {
             try {
-                for (ClinicalPhoto photo : clinicalPhotoRepository.findByPatientProfile_ProfileIdOrderByCapturedAtDesc(profileId)) {
+                for (MedicalAttachment photo : medicalAttachmentRepository
+                        .findByOwnerTypeAndPatientProfile_ProfileIdOrderByCreatedAtDesc(
+                                AttachmentOwnerType.CLINICAL_PHOTO, profileId)) {
+                    MedicalAttachmentMetaVO meta = photo.getFileMeta();
                     String vCode = photo.getVisit() != null ? safeText(photo.getVisit().getVisitCode(), "") : "";
                     String actor = photo.getVisit() != null && photo.getVisit().getPrimaryDoctor() != null
                             ? safeText(photo.getVisit().getPrimaryDoctor().getFullName(), "Bác sĩ / KTV")
                             : "Bác sĩ / KTV";
-                    String stage = switch (photo.getPhotoStage() != null ? photo.getPhotoStage().name() : "") {
+                    String stageCode = meta != null && meta.getPhotoStage() != null ? meta.getPhotoStage() : "";
+                    String stage = switch (stageCode) {
                         case "BEFORE" -> "Trước điều trị";
                         case "DURING" -> "Trong quá trình";
                         case "AFTER" -> "Sau điều trị";
                         default -> "Chưa phân giai đoạn";
                     };
-                    String cat = switch (photo.getPhotoCategory() != null ? photo.getPhotoCategory().name() : "") {
+                    String catCode = meta != null && meta.getPhotoCategory() != null ? meta.getPhotoCategory()
+                            : (photo.getCategoryTag() != null ? photo.getCategoryTag() : "");
+                    String cat = switch (catCode) {
                         case "INTRAORAL" -> "Trong miệng";
                         case "EXTRAORAL" -> "Ngoài mặt / Chân dung";
                         case "SMILE" -> "Nụ cười";
@@ -944,12 +954,13 @@ public class PatientOverviewService {
                         case "OTHER" -> "Phim X-Quang / Panorama / CT";
                         default -> "Chưa phân loại";
                     };
+                    String caption = meta != null ? meta.getCaption() : null;
                     String detail = (!vCode.isEmpty() ? "[" + vCode + "] " : "")
                             + "Tải lên phim/ảnh lâm sàng (" + stage + " · " + cat + ")"
-                            + (photo.getCaption() != null && !photo.getCaption().isBlank() ? ": " + photo.getCaption().trim() : "");
+                            + (caption != null && !caption.isBlank() ? ": " + caption.trim() : "");
                     rows.add(new DoctorRecordService.AuditLogRow(
                             ++syntheticIdSeq,
-                            photo.getCapturedAt(),
+                            meta != null && meta.getCapturedAt() != null ? meta.getCapturedAt() : photo.getCreatedAt(),
                             actor,
                             "CREATE",
                             "bg-success",
@@ -1067,24 +1078,38 @@ public class PatientOverviewService {
             }
         }
 
-        // 9. Hồ sơ Bệnh án điện tử (emr_records + emr_audit_events)
-        if (emrRecordRepository != null) {
+        // 9. Hồ sơ Bệnh án điện tử (visits.emr_record_json + audit_logs)
+        if (visitReadRepository != null) {
             try {
-                for (EmrRecord rec : emrRecordRepository.findAllByPatientProfileId(profileId)) {
-                    String rCode = safeText(rec.getRecordCode(), "EMR-" + rec.getRecordId());
+                for (Visit visit : visitReadRepository.forPatient(profileId)) {
+                    EmrRecordVO rec = visit.getEmrRecord();
+                    if (rec == null) {
+                        continue;
+                    }
+                    Long recordId = visit.getVisitId();
+                    String rCode = safeText(rec.getRecordCode(), "EMR-" + recordId);
                     boolean hasEvents = false;
-                    if (emrAuditEventRepository != null && rec.getRecordId() != null) {
-                        List<EmrAuditEvent> events = emrAuditEventRepository.findByRecord_RecordIdOrderByCreatedAtDesc(rec.getRecordId());
-                        for (EmrAuditEvent ev : events) {
+                    if (systemAuditLogRepository != null && recordId != null) {
+                        List<SystemAuditLog> events = systemAuditLogRepository
+                                .findByEntityTableAndEntityIdOrderByCreatedAtDescLogIdDesc("EMR_RECORD", recordId);
+                        for (SystemAuditLog ev : events) {
                             hasEvents = true;
                             String rawAct = safeText(ev.getAction(), "UPDATE").toUpperCase();
                             String actionGroup = normalizeActionGroup(rawAct);
                             String label = rawAct.contains("CREATE") ? "TẠO BỆNH ÁN"
                                     : (rawAct.contains("SIGN") ? "KÝ BỆNH ÁN"
                                     : (rawAct.contains("LOCK") ? "KHÓA BỆNH ÁN" : "CẬP NHẬT BAĐT"));
-                            String actor = resolveUserActorName(ev.getActorUser(), userIdNameCache, "Bác sĩ điều trị");
+                            String actor = resolveUserActorName(ev.getUser(), userIdNameCache, "Bác sĩ điều trị");
+                            String detailsText = null;
+                            if (ev.getMetadataJson() != null && !ev.getMetadataJson().isBlank()) {
+                                @SuppressWarnings("unchecked")
+                                Map<String, Object> metaMap = AuditService.deserialize(ev.getMetadataJson(), Map.class);
+                                if (metaMap != null && metaMap.get("details") != null) {
+                                    detailsText = metaMap.get("details").toString();
+                                }
+                            }
                             String detail = "Bệnh án " + rCode + ": "
-                                    + (ev.getDetails() != null && !ev.getDetails().isBlank() ? ev.getDetails().trim() : rawAct);
+                                    + (detailsText != null && !detailsText.isBlank() ? detailsText.trim() : rawAct);
                             rows.add(new DoctorRecordService.AuditLogRow(
                                     ++syntheticIdSeq,
                                     ev.getCreatedAt(),
@@ -1123,9 +1148,14 @@ public class PatientOverviewService {
                     String cashierName = inv.getCashier() != null ? safeText(inv.getCashier().getFullName(), "Thu ngân") : "Thu ngân";
                     boolean hasInvAudit = false;
 
-                    if (invoiceAuditLogRepository != null && inv.getInvoiceId() != null) {
-                        List<InvoiceAuditLog> invLogs = invoiceAuditLogRepository.findByInvoiceIdWithStaff(inv.getInvoiceId());
-                        for (InvoiceAuditLog il : invLogs) {
+                    if (systemAuditLogRepository != null && inv.getInvoiceId() != null) {
+                        List<InvoiceAuditLogView> invLogs = systemAuditLogRepository
+                                .findByEntityTableAndEntityIdOrderByCreatedAtDescLogIdDesc(
+                                        InvoiceAuditLogView.ENTITY_TABLE, inv.getInvoiceId())
+                                .stream()
+                                .map(entry -> InvoiceAuditLogView.fromAuditLog(entry, null))
+                                .toList();
+                        for (InvoiceAuditLogView il : invLogs) {
                             hasInvAudit = true;
                             String rawAct = safeText(il.getActionType(), "UPDATE").toUpperCase();
                             String actionGroup = normalizeActionGroup(rawAct);
@@ -1206,31 +1236,36 @@ public class PatientOverviewService {
             }
         }
 
-        // 11. Liên hệ / Chăm sóc khách hàng (customer_care_interactions)
-        if (customerCareInteractionRepository != null) {
+        // 11. Liên hệ / Chăm sóc khách hàng (crm_tasks.interactions_log_json)
+        if (crmTaskRepository != null) {
             try {
-                for (CustomerCareInteraction ci : customerCareInteractionRepository.findByProfileIdWithDetails(profileId)) {
-                    String staffName = ci.getStaff() != null ? safeText(ci.getStaff().getFullName(), "Nhân viên CSKH") : "Nhân viên CSKH";
-                    String channel = ci.getChannel() != null ? ci.getChannel().name() : "PHONE_CALL";
-                    String result = ci.getContactResult() != null ? ci.getContactResult().name() : "";
-                    StringBuilder sb = new StringBuilder("Liên hệ chăm sóc khách hàng qua ").append(channel);
-                    if (!result.isEmpty()) sb.append(" (Kết quả: ").append(result).append(")");
-                    if (ci.getNotes() != null && !ci.getNotes().isBlank()) {
-                        sb.append(" — Nội dung: ").append(ci.getNotes().trim());
+                for (CrmTask careTask : crmTaskRepository.findByPatientProfileIdAndTypesWithDetails(
+                        profileId, CrmTaskRepository.CUSTOMER_CARE_TYPES)) {
+                    if (careTask.getInteractionsLog() == null) continue;
+                    for (com.cvdcms.entity.vo.CrmInteractionVO ci : careTask.getInteractionsLog()) {
+                        String staffName = safeText(ci.getStaffName(),
+                                careTask.getAssignedStaff() != null ? safeText(careTask.getAssignedStaff().getFullName(), "Nhân viên CSKH") : "Nhân viên CSKH");
+                        String channel = ci.getChannel() != null ? ci.getChannel() : "PHONE_CALL";
+                        String result = ci.getContactResult() != null ? ci.getContactResult() : "";
+                        StringBuilder sb = new StringBuilder("Liên hệ chăm sóc khách hàng qua ").append(channel);
+                        if (!result.isEmpty()) sb.append(" (Kết quả: ").append(result).append(")");
+                        if (ci.getNotes() != null && !ci.getNotes().isBlank()) {
+                            sb.append(" — Nội dung: ").append(ci.getNotes().trim());
+                        }
+                        if (ci.getNextRetryAt() != null) {
+                            sb.append(" (Hẹn gọi lại: ").append(ci.getNextRetryAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))).append(")");
+                        }
+                        rows.add(new DoctorRecordService.AuditLogRow(
+                                ++syntheticIdSeq,
+                                ci.getCreatedAt(),
+                                staffName,
+                                "UPDATE",
+                                "bg-primary",
+                                "LIÊN HỆ CSKH",
+                                "Chăm sóc khách hàng",
+                                sb.toString()
+                        ));
                     }
-                    if (ci.getNextRetryAt() != null) {
-                        sb.append(" (Hẹn gọi lại: ").append(ci.getNextRetryAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))).append(")");
-                    }
-                    rows.add(new DoctorRecordService.AuditLogRow(
-                            ++syntheticIdSeq,
-                            ci.getCreatedAt(),
-                            staffName,
-                            "UPDATE",
-                            "bg-primary",
-                            "LIÊN HỆ CSKH",
-                            "Chăm sóc khách hàng",
-                            sb.toString()
-                    ));
                 }
             } catch (Exception ignored) {
             }

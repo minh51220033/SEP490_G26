@@ -194,12 +194,12 @@ class CustomerPortalServiceBeanTest {
         }
 
         @Override
-        public List<com.cvdcms.entity.NewsArticle> getLatestPublishedNews(int limit) {
+        public List<com.cvdcms.entity.CmsPost> getLatestPublishedNews(int limit) {
             return Collections.emptyList();
         }
 
         @Override
-        public List<com.cvdcms.entity.NewsArticle> getLatestPublishedNews(int limit, Long branchId) {
+        public List<com.cvdcms.entity.CmsPost> getLatestPublishedNews(int limit, Long branchId) {
             return Collections.emptyList();
         }
 

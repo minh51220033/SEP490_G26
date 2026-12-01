@@ -193,8 +193,7 @@ class AppointmentB1LockOrderIntegrationTest {
     @Autowired private StaffScheduleRepository staffScheduleRepository;
     @Autowired private AppointmentSessionPolicyRepository sessionPolicyRepository;
     @Autowired private AppointmentRepository appointmentRepository;
-    @Autowired private AppointmentHistoryRepository appointmentHistoryRepository;
-    @Autowired private CustomerCareTaskRepository careTaskRepository;
+    @Autowired private CrmTaskRepository careTaskRepository;
     @Autowired private ReceptionVisitRepository visitRepository;
     @Autowired private ReceptionCheckInKeyRepository checkInKeyRepository;
     @Autowired private ClinicalQueueTicketRepository queueTicketRepository;
@@ -237,7 +236,6 @@ class AppointmentB1LockOrderIntegrationTest {
         jdbcTemplate.execute("DELETE FROM booking_consultation_requests");
         cleanTransientVisitData();
         careTaskRepository.deleteAll();
-        appointmentHistoryRepository.deleteAll();
         appointmentRepository.deleteAll();
         auditLogRepository.deleteAll();
         sessionPolicyRepository.deleteAll();
@@ -589,7 +587,7 @@ class AppointmentB1LockOrderIntegrationTest {
                 new ReceptionAppointmentService.CreateRequest(
                         branchA.getBranchId(), patient1.getProfileId(), futureDate, PreferredSession.MORNING,
                         docLow.getStaffId(), null, "Ban đầu", LocalTime.of(9, 0)));
-        long histBefore = appointmentHistoryRepository.findByAppointment_AppointmentIdOrderByCreatedAtAscHistoryIdAsc(appt.id()).size();
+        long histBefore = auditLogRepository.findByEntityTableAndEntityIdOrderByCreatedAtAscLogIdAsc("APPOINTMENT", appt.id()).size();
 
         // Rollback khi chọn khung giờ ngoài ca (11:45 + 30p > 12:00) ở update & portal reschedule
         assertThrows(ResponseStatusException.class, () ->
@@ -601,7 +599,7 @@ class AppointmentB1LockOrderIntegrationTest {
         assertEquals(docLow.getStaffId(), afterUpdateFail.getDoctor().getStaffId());
         assertEquals(LocalTime.of(9, 0), afterUpdateFail.getExpectedTime());
         assertEquals(0, afterUpdateFail.getRescheduleCount());
-        assertEquals(histBefore, appointmentHistoryRepository.findByAppointment_AppointmentIdOrderByCreatedAtAscHistoryIdAsc(appt.id()).size());
+        assertEquals(histBefore, auditLogRepository.findByEntityTableAndEntityIdOrderByCreatedAtAscLogIdAsc("APPOINTMENT", appt.id()).size());
 
         // Chặn Branch không hoạt động sau lock
         jdbcTemplate.update("UPDATE branches SET is_active = 0 WHERE branch_id = ?", branchA.getBranchId());

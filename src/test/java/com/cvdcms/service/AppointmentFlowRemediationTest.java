@@ -64,7 +64,7 @@ class AppointmentFlowRemediationTest {
         PublicBookingRestController controller = new PublicBookingRestController(
                 branchRepo, mock(ServiceRepository.class), mock(StaffProfileRepository.class),
                 userRepo, mock(PatientProfileRepository.class), mock(AppointmentRepository.class),
-                mock(AppointmentHistoryRepository.class), mock(RoleRepository.class), mock(PasswordEncoder.class),
+                mock(SystemAuditLogRepository.class), mock(RoleRepository.class), mock(PasswordEncoder.class),
                 mock(AppointmentPolicyService.class), mock(AppointmentSlotService.class));
         ReflectionTestUtils.setField(controller, "portalPatientService", portalPatientService);
 
@@ -106,7 +106,7 @@ class AppointmentFlowRemediationTest {
 
         PublicBookingRestController controller = new PublicBookingRestController(
                 branchRepo, mock(ServiceRepository.class), mock(StaffProfileRepository.class),
-                userRepo, profileRepo, apptRepo, mock(AppointmentHistoryRepository.class),
+                userRepo, profileRepo, apptRepo, mock(SystemAuditLogRepository.class),
                 mock(RoleRepository.class), mock(PasswordEncoder.class), policyService, slotService);
         ReflectionTestUtils.setField(controller, "portalAccess", portalAccess);
         ReflectionTestUtils.setField(controller, "appointmentBookingLockRepository", lockRepo);
@@ -228,7 +228,7 @@ class AppointmentFlowRemediationTest {
         PublicBookingRestController controller = new PublicBookingRestController(
                 branchRepo, svcRepo, mock(StaffProfileRepository.class),
                 mock(UserRepository.class), mock(PatientProfileRepository.class), mock(AppointmentRepository.class),
-                mock(AppointmentHistoryRepository.class), mock(RoleRepository.class), mock(PasswordEncoder.class),
+                mock(SystemAuditLogRepository.class), mock(RoleRepository.class), mock(PasswordEncoder.class),
                 mock(AppointmentPolicyService.class), slotSvc);
 
         LocalDate date = LocalDate.now(ZONE).plusDays(2);
@@ -493,8 +493,8 @@ class AppointmentFlowRemediationTest {
                 mock(ServiceRepository.class),
                 mock(StaffProfileRepository.class),
                 mock(ReceptionAppointmentRules.class),
-                mock(AppointmentHistoryRepository.class),
-                mock(CustomerCareTaskRepository.class),
+                mock(SystemAuditLogRepository.class),
+                mock(CrmTaskRepository.class),
                 new AppointmentLifecycleServiceImpl(),
                 mock(AppointmentConflictDetectionService.class),
                 mock(AppointmentSlotService.class),
@@ -533,7 +533,7 @@ class AppointmentFlowRemediationTest {
         ReceptionAuditRepository audits = mock(ReceptionAuditRepository.class);
         BranchRepository branchRepo = mock(BranchRepository.class);
         AppointmentBookingLockRepository lockRepo = mock(AppointmentBookingLockRepository.class);
-        AppointmentHistoryRepository histories = mock(AppointmentHistoryRepository.class);
+        SystemAuditLogRepository histories = mock(SystemAuditLogRepository.class);
         HttpSession session = mock(HttpSession.class);
 
         ReceptionService service = new ReceptionService(

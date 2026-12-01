@@ -1,10 +1,8 @@
 package com.cvdcms.config;
 
-import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.User;
-import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
+import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -14,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -24,18 +23,18 @@ import java.util.List;
 public class FinanceAccessInterceptor implements HandlerInterceptor {
 
     private final UserRepository userRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private final StaffProfileRepository staffProfileRepository;
     private BranchRepository branchRepository;
 
     /**
-     * [Hàm hỗ trợ]: Khởi tạo interceptor với repository người dùng và phân công chi nhánh nhân sự.
+     * [Hàm hỗ trợ]: Khởi tạo interceptor với repository người dùng và hồ sơ nhân sự.
      */
     public FinanceAccessInterceptor(
             UserRepository userRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository
+            StaffProfileRepository staffProfileRepository
     ) {
         this.userRepository = userRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
+        this.staffProfileRepository = staffProfileRepository;
     }
 
     /**
@@ -153,7 +152,9 @@ public class FinanceAccessInterceptor implements HandlerInterceptor {
             request.setAttribute("isFinanceAdmin", Boolean.TRUE);
             return true;
         } else {
-            List<Long> activeBranchIds = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE);
+            List<Long> activeBranchIds = staffProfileRepository.findByUserUserId(userId)
+                    .map(sp -> (List<Long>) new ArrayList<>(sp.getActiveBranchIds()))
+                    .orElseGet(List::of);
             if ((activeBranchIds == null || activeBranchIds.isEmpty())
                     && dbUser.getBranch() != null && dbUser.getBranch().getBranchId() != null) {
                 activeBranchIds = List.of(dbUser.getBranch().getBranchId());

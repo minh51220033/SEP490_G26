@@ -1,32 +1,32 @@
 package com.cvdcms.service;
 
-import com.cvdcms.entity.NewsArticle;
+import com.cvdcms.entity.CmsPost;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 public interface NewsService {
 
-    Page<NewsArticle> searchPublished(
+    Page<CmsPost> searchPublished(
             String keyword,
             Pageable pageable
     );
 
-    Page<NewsArticle> searchAdmin(
+    Page<CmsPost> searchAdmin(
             String keyword,
             String status,
             Pageable pageable
     );
 
-    NewsArticle findById(Long id);
+    CmsPost findById(Long id);
 
-    NewsArticle findBySlug(String slug);
+    CmsPost findBySlug(String slug);
 
-    NewsArticle create(
-            NewsArticle news
+    CmsPost create(
+            CmsPost news
     );
 
-    NewsArticle update(
-            NewsArticle news
+    CmsPost update(
+            CmsPost news
     );
 
     void publish(Long id);

@@ -39,9 +39,6 @@ class DoctorPerformedServiceTest {
     @Mock private TreatmentPlanItemRepository treatmentPlanItemRepository;
     @Mock private TreatmentPlanStageRepository treatmentPlanStageRepository;
     @Mock private TreatmentPlanRepository treatmentPlanRepository;
-    @Mock private ClinicalWorkflowTemplateRepository workflowTemplateRepo;
-    @Mock private ClinicalWorkflowVersionRepository workflowVersionRepo;
-    @Mock private ClinicalWorkflowStepRepository workflowStepRepo;
 
     @InjectMocks
     private PerformedServiceServiceImpl performedServiceService;
@@ -154,10 +151,6 @@ class DoctorPerformedServiceTest {
             return ps;
         });
 
-        when(workflowTemplateRepo.findFirstByService_ServiceIdAndStatus(50L, WorkflowTemplateStatus.ACTIVE))
-                .thenReturn(Optional.empty());
-        when(workflowTemplateRepo.findByService_ServiceId(50L)).thenReturn(Collections.emptyList());
-
         PerformedServiceResponseDTO response = performedServiceService.createPerformedService(request);
 
         PerformedService captured = captor.getValue();
@@ -191,8 +184,6 @@ class DoctorPerformedServiceTest {
         when(staffProfileRepository.findById(200L)).thenReturn(Optional.of(mockDoctor));
 
         when(performedServiceRepository.save(any(PerformedService.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(workflowTemplateRepo.findFirstByService_ServiceIdAndStatus(anyLong(), any())).thenReturn(Optional.empty());
-        when(workflowTemplateRepo.findByService_ServiceId(anyLong())).thenReturn(Collections.emptyList());
 
         PerformedServiceResponseDTO response = performedServiceService.createPerformedService(request);
 
@@ -341,8 +332,6 @@ class DoctorPerformedServiceTest {
         when(treatmentPlanItemRepository.findById(8001L)).thenReturn(Optional.of(mockPlanItem));
 
         when(performedServiceRepository.save(any(PerformedService.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(workflowTemplateRepo.findFirstByService_ServiceIdAndStatus(anyLong(), any())).thenReturn(Optional.empty());
-        when(workflowTemplateRepo.findByService_ServiceId(anyLong())).thenReturn(Collections.emptyList());
 
         performedServiceService.createPerformedService(request);
 

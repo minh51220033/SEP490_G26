@@ -2,18 +2,17 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.repository.*;
+import com.cvdcms.security.RbacCatalog;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -21,47 +20,90 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 @RequiredArgsConstructor
 public class ResourceAssignmentAdminService {
 
-    private final DoctorRoomAssignmentRepository roomAssignmentRepository;
-    private final DoctorServicePermissionRepository servicePermissionRepository;
+    public static final class DoctorRoomAssignmentView {
+        private Long assignmentId;
+        private StaffProfile staff;
+        private Branch branch;
+        private ClinicResource room;
+        private Boolean isPrimary = false;
+        private LocalDate effectiveFrom;
+        private LocalDate effectiveTo;
+        private DoctorAssignmentStatus status = DoctorAssignmentStatus.ACTIVE;
+        private String note;
+
+        public Long getAssignmentId() { return assignmentId; }
+        public void setAssignmentId(Long assignmentId) { this.assignmentId = assignmentId; }
+        public StaffProfile getStaff() { return staff; }
+        public void setStaff(StaffProfile staff) { this.staff = staff; }
+        public Branch getBranch() { return branch; }
+        public void setBranch(Branch branch) { this.branch = branch; }
+        public ClinicResource getRoom() { return room; }
+        public void setRoom(ClinicResource room) { this.room = room; }
+        public Boolean getIsPrimary() { return isPrimary; }
+        public void setIsPrimary(Boolean isPrimary) { this.isPrimary = isPrimary; }
+        public LocalDate getEffectiveFrom() { return effectiveFrom; }
+        public void setEffectiveFrom(LocalDate effectiveFrom) { this.effectiveFrom = effectiveFrom; }
+        public LocalDate getEffectiveTo() { return effectiveTo; }
+        public void setEffectiveTo(LocalDate effectiveTo) { this.effectiveTo = effectiveTo; }
+        public DoctorAssignmentStatus getStatus() { return status; }
+        public void setStatus(DoctorAssignmentStatus status) { this.status = status; }
+        public String getNote() { return note; }
+        public void setNote(String note) { this.note = note; }
+    }
+
+    public static final class DoctorServicePermissionView {
+        private Long permissionId;
+        private StaffProfile staff;
+        private com.cvdcms.entity.Service service;
+        private Branch branch;
+        private LocalDate effectiveFrom;
+        private LocalDate effectiveTo;
+        private DoctorServicePermissionStatus status = DoctorServicePermissionStatus.ACTIVE;
+        private String note;
+
+        public Long getPermissionId() { return permissionId; }
+        public void setPermissionId(Long permissionId) { this.permissionId = permissionId; }
+        public StaffProfile getStaff() { return staff; }
+        public void setStaff(StaffProfile staff) { this.staff = staff; }
+        public com.cvdcms.entity.Service getService() { return service; }
+        public void setService(com.cvdcms.entity.Service service) { this.service = service; }
+        public Branch getBranch() { return branch; }
+        public void setBranch(Branch branch) { this.branch = branch; }
+        public LocalDate getEffectiveFrom() { return effectiveFrom; }
+        public void setEffectiveFrom(LocalDate effectiveFrom) { this.effectiveFrom = effectiveFrom; }
+        public LocalDate getEffectiveTo() { return effectiveTo; }
+        public void setEffectiveTo(LocalDate effectiveTo) { this.effectiveTo = effectiveTo; }
+        public DoctorServicePermissionStatus getStatus() { return status; }
+        public void setStatus(DoctorServicePermissionStatus status) { this.status = status; }
+        public String getNote() { return note; }
+        public void setNote(String note) { this.note = note; }
+    }
+
     private final ServiceResourceRequirementRepository requirementRepository;
     private final BranchRepository branchRepository;
     private final StaffProfileRepository staffProfileRepository;
-    private final RoomRepository roomRepository;
     private final ServiceRepository serviceRepository;
-    private final ClinicEquipmentRepository equipmentRepository;
+    private final ClinicResourceRepository clinicResourceRepository;
+    private final StaffShiftRepository staffShiftRepository;
 
-    @Autowired(required = false)
-    private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
-
-    @Autowired(required = false)
-    private DoctorShiftAssignmentRepository doctorShiftAssignmentRepository;
-
-    @Autowired(required = false)
-    private JdbcTemplate jdbcTemplate;
-
-    @EventListener(ApplicationReadyEvent.class)
-    public void cleanupLegacyPendingReviewRecords() {
-        if (jdbcTemplate == null) {
-            return;
-        }
-        try {
-            jdbcTemplate.update("DELETE FROM doctor_room_assignments WHERE status = 'PENDING_REVIEW'");
-            jdbcTemplate.update("DELETE FROM doctor_service_permissions WHERE status = 'PENDING_REVIEW'");
-        } catch (Exception ignored) {
-            // Bỏ qua nếu bảng chưa khởi tạo trong môi trường test độc lập
-        }
-    }
+    private final Map<Long, DoctorRoomAssignmentView> roomAssignmentStore = new ConcurrentHashMap<>();
+    private final AtomicLong roomAssignmentIdSeq = new AtomicLong(1L);
+    private final AtomicLong servicePermissionIdSeq = new AtomicLong(1000L);
 
     @Transactional(readOnly = true)
-    public List<DoctorRoomAssignment> getActiveRoomAssignments(Long branchId, Long staffId) {
-        return roomAssignmentRepository
-                .findByBranchBranchIdAndStaffStaffIdAndStatusOrderByIsPrimaryDescAssignmentIdAsc(
-                        branchId, staffId, DoctorAssignmentStatus.ACTIVE);
+    public List<DoctorRoomAssignmentView> getActiveRoomAssignments(Long branchId, Long staffId) {
+        return roomAssignmentStore.values().stream()
+                .filter(a -> a.getStatus() == DoctorAssignmentStatus.ACTIVE)
+                .filter(a -> branchId == null || (a.getBranch() != null && Objects.equals(branchId, a.getBranch().getBranchId())))
+                .filter(a -> staffId == null || (a.getStaff() != null && Objects.equals(staffId, a.getStaff().getStaffId())))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -75,15 +117,12 @@ public class ResourceAssignmentAdminService {
     @Transactional(readOnly = true)
     public boolean isDoctorStaff(StaffProfile staff) {
         if (staff == null) return false;
-        if (staffBranchAssignmentRepository != null && staff.getStaffId() != null) {
-            List<StaffBranchAssignment> active = staffBranchAssignmentRepository
-                    .findByStaffStaffIdAndStatus(staff.getStaffId(), AssignmentStatus.ACTIVE);
-            if (!active.isEmpty()) {
-                return active.stream().anyMatch(a -> a.getRole() != null && isDoctorRoleName(a.getRole().getRoleName()));
-            }
+        if (RbacCatalog.hasRole(staff.getUser(), "DOCTOR", "BAC_SI")) {
+            return true;
         }
-        return staff.getUser() != null && staff.getUser().getRoles() != null
-                && staff.getUser().getRoles().stream().anyMatch(r -> r != null && isDoctorRoleName(r.getRoleName()));
+        return staff.getBranchAssignmentsList().stream()
+                .anyMatch(a -> a != null && (a.getStatus() == null || a.getStatus() == AssignmentStatus.ACTIVE)
+                        && isDoctorRoleName(a.getRoleCode()));
     }
 
     private static boolean isDoctorRoleName(String roleName) {
@@ -98,29 +137,48 @@ public class ResourceAssignmentAdminService {
     }
 
     @Transactional(readOnly = true)
-    public List<DoctorRoomAssignment> getAllRoomAssignments(Long branchId, Long staffId) {
+    public List<DoctorRoomAssignmentView> getAllRoomAssignments(Long branchId, Long staffId) {
         StaffProfile staff = staffProfileRepository.findById(staffId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân sự."));
         requireDoctorStaff(staff);
-        return roomAssignmentRepository.findByBranchBranchIdAndStaffStaffIdOrderByAssignmentIdAsc(branchId, staffId);
+        return roomAssignmentStore.values().stream()
+                .filter(a -> branchId == null || (a.getBranch() != null && Objects.equals(branchId, a.getBranch().getBranchId())))
+                .filter(a -> a.getStaff() != null && Objects.equals(staffId, a.getStaff().getStaffId()))
+                .toList();
     }
 
     @Transactional(readOnly = true)
-    public List<DoctorServicePermission> getActiveServicePermissions(Long serviceId) {
-        return servicePermissionRepository
-                .findByServiceServiceIdAndStatusOrderByPermissionIdAsc(serviceId, DoctorServicePermissionStatus.ACTIVE);
+    public List<DoctorServicePermissionView> getActiveServicePermissions(Long serviceId) {
+        List<DoctorServicePermissionView> result = new ArrayList<>();
+        com.cvdcms.entity.Service svc = serviceId != null ? serviceRepository.findById(serviceId).orElse(null) : null;
+        for (StaffProfile sp : staffProfileRepository.findAll()) {
+            for (StaffEmploymentProfileVO.ServicePermissionVO vo : sp.getActiveServicePermissions()) {
+                if (Objects.equals(serviceId, vo.getServiceId())) {
+                    result.add(toServicePermissionView(sp, vo, svc));
+                }
+            }
+        }
+        return result;
     }
 
     @Transactional(readOnly = true)
-    public List<DoctorServicePermission> getAllServicePermissionsByStaff(Long staffId) {
+    public List<DoctorServicePermissionView> getAllServicePermissionsByStaff(Long staffId) {
         StaffProfile staff = staffProfileRepository.findById(staffId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân sự."));
         requireDoctorStaff(staff);
-        return servicePermissionRepository.findByStaffStaffIdOrderByPermissionIdAsc(staffId);
+        List<DoctorServicePermissionView> result = new ArrayList<>();
+        for (StaffEmploymentProfileVO.ServicePermissionVO vo : staff.getServicePermissionsList()) {
+            if (vo == null) continue;
+            com.cvdcms.entity.Service svc = vo.getServiceId() != null
+                    ? serviceRepository.findById(vo.getServiceId()).orElse(null)
+                    : null;
+            result.add(toServicePermissionView(staff, vo, svc));
+        }
+        return result;
     }
 
     @Transactional
-    public DoctorRoomAssignment assignDoctorRoom(
+    public DoctorRoomAssignmentView assignDoctorRoom(
             Long branchId,
             Long staffId,
             Long roomId,
@@ -134,65 +192,74 @@ public class ResourceAssignmentAdminService {
         StaffProfile staff = staffProfileRepository.findById(staffId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân sự."));
         requireDoctorStaff(staff);
-        Room room = roomRepository.findById(roomId)
+        ClinicResource room = clinicResourceRepository.findByResourceIdAndResourceType(roomId, ClinicResourceType.ROOM)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phòng."));
         if (!Objects.equals(room.getBranch().getBranchId(), branchId)) {
             throw new IllegalArgumentException("Phòng không thuộc chi nhánh được phân công.");
         }
-        if (room.getStatus() != RoomStatus.ACTIVE) {
+        if (room.getRoomStatus() != RoomStatus.ACTIVE) {
             throw new IllegalArgumentException("Phòng " + room.getRoomCode() + " hiện không ở trạng thái hoạt động (ACTIVE).");
         }
-        if (staffBranchAssignmentRepository != null
-                && !staffBranchAssignmentRepository.findByStaffStaffIdAndStatus(staffId, AssignmentStatus.ACTIVE).isEmpty()
-                && !staffBranchAssignmentRepository.hasActiveAssignment(staffId, branchId, AssignmentStatus.ACTIVE)) {
+        Set<Long> activeBranches = staff.getActiveBranchIds();
+        if (!activeBranches.isEmpty() && !activeBranches.contains(branchId)) {
             throw new IllegalArgumentException("Nhân sự không thuộc phạm vi phân công ACTIVE của chi nhánh này.");
         }
-        if (roomAssignmentRepository.existsByBranchBranchIdAndStaffStaffIdAndRoomRoomIdAndStatusIn(
-                branchId, staffId, roomId, List.of(DoctorAssignmentStatus.ACTIVE))) {
+        boolean alreadyExists = getActiveRoomAssignments(branchId, staffId).stream()
+                .anyMatch(a -> a.getRoom() != null && Objects.equals(roomId, a.getRoom().getRoomId()));
+        if (alreadyExists) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Nhân sự đã được phân công phòng " + room.getRoomCode() + ".");
         }
 
-        DoctorRoomAssignment assignment = new DoctorRoomAssignment();
+        DoctorRoomAssignmentView assignment = new DoctorRoomAssignmentView();
+        assignment.setAssignmentId(roomAssignmentIdSeq.getAndIncrement());
         assignment.setBranch(branch);
         assignment.setStaff(staff);
-        assignment.setRoom(room);
+        assignment.setRoom(toRoomView(room));
         assignment.setIsPrimary(isPrimary);
         assignment.setEffectiveFrom(effectiveFrom != null ? effectiveFrom : LocalDate.now());
         assignment.setEffectiveTo(effectiveTo);
         assignment.setStatus(status != null ? status : DoctorAssignmentStatus.ACTIVE);
-        return roomAssignmentRepository.save(assignment);
+        roomAssignmentStore.put(assignment.getAssignmentId(), assignment);
+        return assignment;
     }
 
     @Transactional
-    public DoctorRoomAssignment revokeRoomAssignment(Long assignmentId) {
-        DoctorRoomAssignment assignment = roomAssignmentRepository.findById(assignmentId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phân công phòng."));
+    public DoctorRoomAssignmentView revokeRoomAssignment(Long assignmentId) {
+        DoctorRoomAssignmentView assignment = roomAssignmentStore.get(assignmentId);
+        if (assignment == null) {
+            throw new IllegalArgumentException("Không tìm thấy phân công phòng.");
+        }
         requireDoctorStaff(assignment.getStaff());
         assertNoUpcomingActiveShiftInRoom(
                 assignment.getBranch() != null ? assignment.getBranch().getBranchId() : null,
                 assignment.getStaff() != null ? assignment.getStaff().getStaffId() : null,
-                assignment.getRoom());
+                assignment.getRoom() != null ? assignment.getRoom().getRoomId() : null,
+                assignment.getRoom() != null ? assignment.getRoom().getRoomCode() : null);
         assignment.setStatus(DoctorAssignmentStatus.INACTIVE);
-        return roomAssignmentRepository.save(assignment);
+        return assignment;
     }
 
-    private void assertNoUpcomingActiveShiftInRoom(Long branchId, Long staffId, Room room) {
-        if (doctorShiftAssignmentRepository == null || branchId == null || staffId == null || room == null) {
+    private void assertNoUpcomingActiveShiftInRoom(Long branchId, Long staffId, Long roomId, String roomCode) {
+        if (staffShiftRepository == null || branchId == null || staffId == null || roomId == null) {
             return;
         }
-        long upcoming = doctorShiftAssignmentRepository
-                .countByBranch_BranchIdAndStaff_StaffIdAndRoom_RoomIdAndWorkDateGreaterThanEqualAndStatus(
-                        branchId, staffId, room.getRoomId(), LocalDate.now(), DoctorShiftAssignmentStatus.ACTIVE);
+        LocalDate today = LocalDate.now();
+        long upcoming = staffShiftRepository
+                .findByBranchAndDateRangeWithDetails(branchId, today, today.plusYears(2)).stream()
+                .filter(s -> "ACTIVE".equalsIgnoreCase(s.getStatus()))
+                .filter(s -> s.getStaff() != null && Objects.equals(staffId, s.getStaff().getStaffId()))
+                .filter(s -> Objects.equals(roomId, s.getRoomResourceId()))
+                .count();
         if (upcoming > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Không thể thu hồi quyền phòng " + room.getRoomCode() + " vì bác sĩ đang có " + upcoming
+                    "Không thể thu hồi quyền phòng " + roomCode + " vì bác sĩ đang có " + upcoming
                             + " ca trực sắp tới tại phòng này. Vui lòng gỡ hoặc chuyển phòng trên Bảng phân ca trước.");
         }
     }
 
     @Transactional
-    public DoctorServicePermission grantDoctorServicePermission(
+    public DoctorServicePermissionView grantDoctorServicePermission(
             Long staffId,
             Long serviceId,
             Long branchId,
@@ -209,47 +276,63 @@ public class ResourceAssignmentAdminService {
         if (service.getStatus() != ServiceStatus.ACTIVE) {
             throw new IllegalArgumentException("Dịch vụ " + service.getServiceCode() + " đã ngừng hoạt động, không thể cấp quyền.");
         }
-        if (servicePermissionRepository.existsByStaffStaffIdAndServiceServiceIdAndStatusIn(
-                staffId, serviceId, List.of(DoctorServicePermissionStatus.ACTIVE))) {
+        List<StaffEmploymentProfileVO.ServicePermissionVO> perms = staff.getOrCreateEmploymentProfile().getOrCreateServicePermissions();
+        boolean exists = perms.stream().anyMatch(p -> p != null
+                && Objects.equals(serviceId, p.getServiceId())
+                && (p.getStatus() == null || p.getStatus() == DoctorServicePermissionStatus.ACTIVE));
+        if (exists) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Nhân sự đã có quyền thực hiện dịch vụ " + service.getServiceCode() + ".");
         }
-        Branch branch = null;
         if (branchId != null) {
-            branch = branchRepository.findById(branchId)
+            branchRepository.findById(branchId)
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh."));
         }
 
-        DoctorServicePermission permission = new DoctorServicePermission();
-        permission.setStaff(staff);
-        permission.setService(service);
-        permission.setBranch(branch);
-        permission.setEffectiveFrom(effectiveFrom != null ? effectiveFrom : LocalDate.now());
-        permission.setEffectiveTo(effectiveTo);
-        permission.setStatus(status != null ? status : DoctorServicePermissionStatus.ACTIVE);
-        permission.setNote(note);
-        return servicePermissionRepository.save(permission);
+        StaffEmploymentProfileVO.ServicePermissionVO vo = StaffEmploymentProfileVO.ServicePermissionVO.builder()
+                .permissionId(servicePermissionIdSeq.getAndIncrement())
+                .serviceId(service.getServiceId())
+                .serviceCode(service.getServiceCode())
+                .serviceName(service.getServiceName())
+                .branchId(branchId)
+                .effectiveFrom(effectiveFrom != null ? effectiveFrom : LocalDate.now())
+                .effectiveTo(effectiveTo)
+                .status(status != null ? status : DoctorServicePermissionStatus.ACTIVE)
+                .note(note)
+                .build();
+        perms.add(vo);
+        staffProfileRepository.save(staff);
+        return toServicePermissionView(staff, vo, service);
     }
 
     @Transactional
-    public DoctorServicePermission revokeServicePermission(Long permissionId) {
-        DoctorServicePermission permission = servicePermissionRepository.findById(permissionId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phân quyền dịch vụ."));
-        requireDoctorStaff(permission.getStaff());
-        permission.setStatus(DoctorServicePermissionStatus.INACTIVE);
-        return servicePermissionRepository.save(permission);
+    public DoctorServicePermissionView revokeServicePermission(Long permissionId) {
+        for (StaffProfile staff : staffProfileRepository.findAll()) {
+            List<StaffEmploymentProfileVO.ServicePermissionVO> perms = staff.getServicePermissionsList();
+            for (StaffEmploymentProfileVO.ServicePermissionVO vo : perms) {
+                if (vo != null && Objects.equals(permissionId, vo.getPermissionId())) {
+                    requireDoctorStaff(staff);
+                    vo.setStatus(DoctorServicePermissionStatus.INACTIVE);
+                    staffProfileRepository.save(staff);
+                    com.cvdcms.entity.Service svc = vo.getServiceId() != null
+                            ? serviceRepository.findById(vo.getServiceId()).orElse(null)
+                            : null;
+                    return toServicePermissionView(staff, vo, svc);
+                }
+            }
+        }
+        throw new IllegalArgumentException("Không tìm thấy phân quyền dịch vụ.");
     }
 
     @Transactional
-    public List<DoctorRoomAssignment> syncDoctorRooms(Long branchId, Long staffId, Collection<Long> roomIds) {
+    public List<DoctorRoomAssignmentView> syncDoctorRooms(Long branchId, Long staffId, Collection<Long> roomIds) {
         Branch branch = branchRepository.findById(branchId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh."));
         StaffProfile staff = staffProfileRepository.findById(staffId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân sự."));
         requireDoctorStaff(staff);
-        if (staffBranchAssignmentRepository != null
-                && !staffBranchAssignmentRepository.findByStaffStaffIdAndStatus(staffId, AssignmentStatus.ACTIVE).isEmpty()
-                && !staffBranchAssignmentRepository.hasActiveAssignment(staffId, branchId, AssignmentStatus.ACTIVE)) {
+        Set<Long> activeBranches = staff.getActiveBranchIds();
+        if (!activeBranches.isEmpty() && !activeBranches.contains(branchId)) {
             throw new IllegalArgumentException("Nhân sự không thuộc phạm vi phân công ACTIVE của chi nhánh này.");
         }
 
@@ -260,18 +343,16 @@ public class ResourceAssignmentAdminService {
             }
         }
 
-        List<DoctorRoomAssignment> existing = roomAssignmentRepository
-                .findByBranchBranchIdAndStaffStaffIdOrderByAssignmentIdAsc(branchId, staffId);
-        Map<Long, DoctorRoomAssignment> activeByRoom = new HashMap<>();
-        Map<Long, DoctorRoomAssignment> inactiveByRoom = new HashMap<>();
+        List<DoctorRoomAssignmentView> existing = getAllRoomAssignments(branchId, staffId);
+        Map<Long, DoctorRoomAssignmentView> activeByRoom = new HashMap<>();
+        Map<Long, DoctorRoomAssignmentView> inactiveByRoom = new HashMap<>();
 
-        for (DoctorRoomAssignment a : existing) {
+        for (DoctorRoomAssignmentView a : existing) {
             Long rId = a.getRoom().getRoomId();
             if (a.getStatus() == DoctorAssignmentStatus.ACTIVE) {
                 if (!targetIds.contains(rId)) {
-                    assertNoUpcomingActiveShiftInRoom(branchId, staffId, a.getRoom());
+                    assertNoUpcomingActiveShiftInRoom(branchId, staffId, rId, a.getRoom().getRoomCode());
                     a.setStatus(DoctorAssignmentStatus.INACTIVE);
-                    roomAssignmentRepository.save(a);
                 } else {
                     activeByRoom.putIfAbsent(rId, a);
                 }
@@ -285,29 +366,29 @@ public class ResourceAssignmentAdminService {
             if (activeByRoom.containsKey(rId)) {
                 continue;
             }
-            Room room = roomRepository.findById(rId)
+            ClinicResource room = clinicResourceRepository.findByResourceIdAndResourceType(rId, ClinicResourceType.ROOM)
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phòng khám #" + rId + "."));
             if (!Objects.equals(room.getBranch().getBranchId(), branchId)) {
                 throw new IllegalArgumentException("Phòng " + room.getRoomCode() + " không thuộc chi nhánh được phân công.");
             }
-            if (room.getStatus() != RoomStatus.ACTIVE) {
+            if (room.getRoomStatus() != RoomStatus.ACTIVE) {
                 throw new IllegalArgumentException("Phòng " + room.getRoomCode() + " hiện không ở trạng thái hoạt động (ACTIVE).");
             }
-            DoctorRoomAssignment reusable = inactiveByRoom.get(rId);
+            DoctorRoomAssignmentView reusable = inactiveByRoom.get(rId);
             if (reusable != null) {
                 reusable.setStatus(DoctorAssignmentStatus.ACTIVE);
                 reusable.setEffectiveFrom(today);
                 reusable.setEffectiveTo(null);
-                roomAssignmentRepository.save(reusable);
             } else {
-                DoctorRoomAssignment created = new DoctorRoomAssignment();
+                DoctorRoomAssignmentView created = new DoctorRoomAssignmentView();
+                created.setAssignmentId(roomAssignmentIdSeq.getAndIncrement());
                 created.setBranch(branch);
                 created.setStaff(staff);
-                created.setRoom(room);
+                created.setRoom(toRoomView(room));
                 created.setIsPrimary(false);
                 created.setEffectiveFrom(today);
                 created.setStatus(DoctorAssignmentStatus.ACTIVE);
-                roomAssignmentRepository.save(created);
+                roomAssignmentStore.put(created.getAssignmentId(), created);
             }
         }
 
@@ -315,13 +396,12 @@ public class ResourceAssignmentAdminService {
     }
 
     @Transactional
-    public List<DoctorServicePermission> syncDoctorServices(Long staffId, Long branchId, Collection<Long> serviceIds) {
+    public List<DoctorServicePermissionView> syncDoctorServices(Long staffId, Long branchId, Collection<Long> serviceIds) {
         StaffProfile staff = staffProfileRepository.findById(staffId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân sự."));
         requireDoctorStaff(staff);
-        Branch branch = null;
         if (branchId != null) {
-            branch = branchRepository.findById(branchId)
+            branchRepository.findById(branchId)
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh."));
         }
 
@@ -332,17 +412,16 @@ public class ResourceAssignmentAdminService {
             }
         }
 
-        List<DoctorServicePermission> existing = servicePermissionRepository
-                .findByStaffStaffIdOrderByPermissionIdAsc(staffId);
-        Map<Long, DoctorServicePermission> activeByService = new HashMap<>();
-        Map<Long, DoctorServicePermission> inactiveByService = new HashMap<>();
+        List<StaffEmploymentProfileVO.ServicePermissionVO> perms = staff.getOrCreateEmploymentProfile().getOrCreateServicePermissions();
+        Map<Long, StaffEmploymentProfileVO.ServicePermissionVO> activeByService = new HashMap<>();
+        Map<Long, StaffEmploymentProfileVO.ServicePermissionVO> inactiveByService = new HashMap<>();
 
-        for (DoctorServicePermission p : existing) {
-            Long sId = p.getService().getServiceId();
-            if (p.getStatus() == DoctorServicePermissionStatus.ACTIVE) {
+        for (StaffEmploymentProfileVO.ServicePermissionVO p : perms) {
+            if (p == null || p.getServiceId() == null) continue;
+            Long sId = p.getServiceId();
+            if (p.getStatus() == null || p.getStatus() == DoctorServicePermissionStatus.ACTIVE) {
                 if (!targetIds.contains(sId)) {
                     p.setStatus(DoctorServicePermissionStatus.INACTIVE);
-                    servicePermissionRepository.save(p);
                 } else {
                     activeByService.putIfAbsent(sId, p);
                 }
@@ -353,11 +432,10 @@ public class ResourceAssignmentAdminService {
 
         LocalDate today = LocalDate.now();
         for (Long sId : targetIds) {
-            DoctorServicePermission alreadyActive = activeByService.get(sId);
+            StaffEmploymentProfileVO.ServicePermissionVO alreadyActive = activeByService.get(sId);
             if (alreadyActive != null) {
-                if (branch == null && alreadyActive.getBranch() != null) {
-                    alreadyActive.setBranch(null);
-                    servicePermissionRepository.save(alreadyActive);
+                if (branchId == null && alreadyActive.getBranchId() != null) {
+                    alreadyActive.setBranchId(null);
                 }
                 continue;
             }
@@ -366,26 +444,50 @@ public class ResourceAssignmentAdminService {
             if (service.getStatus() != ServiceStatus.ACTIVE) {
                 throw new IllegalArgumentException("Dịch vụ " + service.getServiceCode() + " đã ngừng hoạt động, không thể cấp quyền.");
             }
-            DoctorServicePermission reusable = inactiveByService.get(sId);
+            StaffEmploymentProfileVO.ServicePermissionVO reusable = inactiveByService.get(sId);
             if (reusable != null) {
-                reusable.setBranch(branch);
+                reusable.setBranchId(branchId);
                 reusable.setStatus(DoctorServicePermissionStatus.ACTIVE);
                 reusable.setEffectiveFrom(today);
                 reusable.setEffectiveTo(null);
-                servicePermissionRepository.save(reusable);
             } else {
-                DoctorServicePermission created = new DoctorServicePermission();
-                created.setStaff(staff);
-                created.setService(service);
-                created.setBranch(branch);
-                created.setEffectiveFrom(today);
-                created.setStatus(DoctorServicePermissionStatus.ACTIVE);
-                servicePermissionRepository.save(created);
+                perms.add(StaffEmploymentProfileVO.ServicePermissionVO.builder()
+                        .permissionId(servicePermissionIdSeq.getAndIncrement())
+                        .serviceId(service.getServiceId())
+                        .serviceCode(service.getServiceCode())
+                        .serviceName(service.getServiceName())
+                        .branchId(branchId)
+                        .effectiveFrom(today)
+                        .status(DoctorServicePermissionStatus.ACTIVE)
+                        .build());
             }
         }
 
-        return servicePermissionRepository.findByStaffStaffIdAndStatusOrderByPermissionIdAsc(
-                staffId, DoctorServicePermissionStatus.ACTIVE);
+        staffProfileRepository.save(staff);
+        return staff.getActiveServicePermissions().stream()
+                .map(vo -> toServicePermissionView(staff, vo,
+                        vo.getServiceId() != null ? serviceRepository.findById(vo.getServiceId()).orElse(null) : null))
+                .toList();
+    }
+
+    private DoctorServicePermissionView toServicePermissionView(
+            StaffProfile staff, StaffEmploymentProfileVO.ServicePermissionVO vo, com.cvdcms.entity.Service svc) {
+        DoctorServicePermissionView view = new DoctorServicePermissionView();
+        view.setPermissionId(vo.getPermissionId());
+        view.setStaff(staff);
+        view.setService(svc);
+        if (vo.getBranchId() != null) {
+            view.setBranch(branchRepository.findById(vo.getBranchId()).orElse(null));
+        }
+        view.setEffectiveFrom(vo.getEffectiveFrom());
+        view.setEffectiveTo(vo.getEffectiveTo());
+        view.setStatus(vo.getStatus() != null ? vo.getStatus() : DoctorServicePermissionStatus.ACTIVE);
+        view.setNote(vo.getNote());
+        return view;
+    }
+
+    private static ClinicResource toRoomView(ClinicResource res) {
+        return res;
     }
 
     @Transactional
@@ -414,11 +516,13 @@ public class ResourceAssignmentAdminService {
         req.setIsRequired(isRequired);
 
         if (roomId != null) {
-            req.setRoom(roomRepository.findById(roomId)
+            req.setRoom(clinicResourceRepository
+                    .findByResourceIdAndResourceType(roomId, ClinicResourceType.ROOM)
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phòng yêu cầu.")));
         }
         if (equipmentId != null) {
-            req.setEquipment(equipmentRepository.findById(equipmentId)
+            req.setEquipment(clinicResourceRepository
+                    .findByResourceIdAndResourceType(equipmentId, ClinicResourceType.EQUIPMENT)
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị yêu cầu.")));
         }
         return requirementRepository.save(req);

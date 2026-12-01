@@ -47,8 +47,13 @@ public class ServiceCommission {
     private CommissionStatus status = CommissionStatus.PENDING;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "payroll_item_id")
-    private PayrollItem payrollItem;
+    @JoinColumn(name = "payroll_id")
+    private Payroll payroll;
+
+    @Transient
+    public void setPayrollItem(Payroll payroll) {
+        this.payroll = payroll;
+    }
 
     @Column(name = "calculated_at", nullable = false)
     private LocalDateTime calculatedAt;

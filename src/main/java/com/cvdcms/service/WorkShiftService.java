@@ -1,28 +1,79 @@
 package com.cvdcms.service;
 
-import com.cvdcms.entity.AppointmentSessionWindow;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.WorkShift;
+import com.cvdcms.entity.StaffShift;
 import com.cvdcms.entity.enums.PreferredSession;
-import com.cvdcms.repository.AppointmentSessionWindowRepository;
+import com.cvdcms.entity.enums.ShiftCode;
+import com.cvdcms.entity.vo.BranchSessionPoliciesVO;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.WorkShiftRepository;
+import com.cvdcms.repository.StaffShiftRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
-// FT33 - Cấu hình ca làm việc (Work Shifts) & Ca khám (Appointment Session Windows) - SCR-33.0
+// FT33 - Cấu hình ca làm việc (StaffShift canonical catalog) & Ca khám (Appointment Session Windows) - SCR-33.0
 @Service
 public class WorkShiftService {
+
+    public static final class WorkShiftView {
+        private Long shiftId;
+        private Branch branch;
+        private String shiftCode;
+        private String shiftName;
+        private LocalTime startTime;
+        private LocalTime endTime;
+        private Boolean isActive = true;
+
+        public Long getShiftId() { return shiftId; }
+        public void setShiftId(Long shiftId) { this.shiftId = shiftId; }
+        public Branch getBranch() { return branch; }
+        public void setBranch(Branch branch) { this.branch = branch; }
+        public String getShiftCode() { return shiftCode; }
+        public void setShiftCode(String shiftCode) { this.shiftCode = shiftCode; }
+        public String getShiftName() { return shiftName; }
+        public void setShiftName(String shiftName) { this.shiftName = shiftName; }
+        public LocalTime getStartTime() { return startTime; }
+        public void setStartTime(LocalTime startTime) { this.startTime = startTime; }
+        public LocalTime getEndTime() { return endTime; }
+        public void setEndTime(LocalTime endTime) { this.endTime = endTime; }
+        public Boolean getIsActive() { return isActive; }
+        public void setIsActive(Boolean isActive) { this.isActive = isActive; }
+    }
+
+    public static final class SessionWindowView {
+        private Long windowId;
+        private Branch branch;
+        private PreferredSession preferredSession;
+        private LocalTime startTime;
+        private LocalTime endTime;
+        private Boolean isActive = true;
+
+        public Long getWindowId() { return windowId; }
+        public void setWindowId(Long windowId) { this.windowId = windowId; }
+        public Branch getBranch() { return branch; }
+        public void setBranch(Branch branch) { this.branch = branch; }
+        public PreferredSession getPreferredSession() { return preferredSession; }
+        public void setPreferredSession(PreferredSession preferredSession) { this.preferredSession = preferredSession; }
+        public LocalTime getStartTime() { return startTime; }
+        public void setStartTime(LocalTime startTime) { this.startTime = startTime; }
+        public LocalTime getEndTime() { return endTime; }
+        public void setEndTime(LocalTime endTime) { this.endTime = endTime; }
+        public Boolean getIsActive() { return isActive; }
+        public void setIsActive(Boolean isActive) { this.isActive = isActive; }
+    }
 
     public static final long MIN_SHIFT_MINUTES = 60L;
     public static final long MAX_SHIFT_MINUTES = 720L;          // Điều 105 & 107 BLLĐ: tối đa 12h/ngày gồm cả OT
@@ -32,170 +83,141 @@ public class WorkShiftService {
     private static final List<PreferredSession> BOOKABLE_SESSIONS = List.of(
             PreferredSession.MORNING, PreferredSession.AFTERNOON, PreferredSession.EVENING);
 
-    private final WorkShiftRepository workShiftRepository;
+    private static final List<ShiftCode> DEFAULT_SHIFT_CODES = List.of(
+            ShiftCode.MORNING, ShiftCode.AFTERNOON, ShiftCode.EVENING);
+
+    private final StaffShiftRepository staffShiftRepository;
     private final BranchRepository branchRepository;
-    private final AppointmentSessionWindowRepository sessionWindowRepository;
+
+    // In-memory per-branch overrides for canonical shift catalog (synced with Branch.sessionPolicies JSON & upcoming StaffShift)
+    private final Map<String, ShiftTemplateOverride> templateOverrides = new ConcurrentHashMap<>();
+
+    private record ShiftTemplateOverride(String shiftName, LocalTime startTime, LocalTime endTime, boolean active) {}
 
     @Autowired
-    public WorkShiftService(WorkShiftRepository workShiftRepository,
-                            BranchRepository branchRepository,
-                            @Autowired(required = false) AppointmentSessionWindowRepository sessionWindowRepository) {
-        this.workShiftRepository = workShiftRepository;
-        this.branchRepository = branchRepository;
-        this.sessionWindowRepository = sessionWindowRepository;
-    }
-
-    public WorkShiftService(WorkShiftRepository workShiftRepository,
+    public WorkShiftService(StaffShiftRepository staffShiftRepository,
                             BranchRepository branchRepository) {
-        this(workShiftRepository, branchRepository, null);
+        this.staffShiftRepository = staffShiftRepository;
+        this.branchRepository = branchRepository;
     }
 
-    // Lấy toàn bộ ca của 1 chi nhánh (kể cả đang tắt) để hiển thị bảng quản lý.
-    // Tự động vô hiệu hóa các ca nội bộ/demo vượt quá 12h/ngày theo Luật Lao động.
+    // Lấy toàn bộ ca chuẩn (MORNING / AFTERNOON / EVENING) của 1 chi nhánh.
     @Transactional
-    public List<WorkShift> getShiftsByBranch(Long branchId) {
+    public List<WorkShiftView> getShiftsByBranch(Long branchId) {
         Branch branch = findBranch(branchId);
-        if (workShiftRepository.countByBranchBranchId(branchId) == 0) {
-            createDefault(branch);
+        List<WorkShiftView> result = new ArrayList<>();
+        for (ShiftCode code : DEFAULT_SHIFT_CODES) {
+            result.add(buildCanonicalWorkShift(branch, code));
         }
-        List<WorkShift> branchShifts = findBranchShifts(branchId);
-        for (WorkShift ws : branchShifts) {
-            if (Boolean.TRUE.equals(ws.getIsActive()) && isOverLaborLimitShift(ws)) {
-                ws.setIsActive(false);
-                workShiftRepository.save(ws);
-            }
-        }
-        return branchShifts;
+        result.sort(Comparator.comparing(WorkShiftView::getStartTime));
+        return result;
     }
 
-    // Tạo ca mới
+    // Tạo ca mới (ánh xạ vào ShiftCode chuẩn và đồng bộ SessionWindowView + StaffShift tương lai)
     @Transactional
-    public WorkShift create(Long branchId, String shiftCode, String shiftName, LocalTime startTime, LocalTime endTime) {
+    public WorkShiftView create(Long branchId, String shiftCode, String shiftName, LocalTime startTime, LocalTime endTime) {
         Branch branch = findBranch(branchId);
         String finalCode = shiftCode == null ? "" : shiftCode.trim().toUpperCase(Locale.ROOT);
         String finalName = shiftName == null ? "" : shiftName.trim();
         if (finalCode.isEmpty() || finalName.isEmpty()) {
             throw new IllegalArgumentException("Mã ca và tên ca không được để trống.");
         }
-        boolean codeExists = workShiftRepository.findAll().stream()
-                .anyMatch(s -> s.getBranch() != null && branchId.equals(s.getBranch().getBranchId())
-                        && finalCode.equalsIgnoreCase(s.getShiftCode()));
-        if (codeExists) {
-            throw new IllegalArgumentException("Mã ca '" + finalCode + "' đã tồn tại trong chi nhánh này.");
-        }
-
-        boolean nameExists = workShiftRepository.findAll().stream()
-                .anyMatch(s -> s.getBranch() != null && branchId.equals(s.getBranch().getBranchId())
-                        && finalName.equalsIgnoreCase(s.getShiftName()));
-        if (nameExists) {
-            throw new IllegalArgumentException("Tên ca '" + finalName + "' đã tồn tại trong chi nhánh này.");
-        }
-
         validateTime(startTime, endTime);
-        WorkShift shift = new WorkShift();
-        shift.setBranch(branch);
-        shift.setShiftCode(finalCode);
-        shift.setShiftName(finalName);
-        shift.setStartTime(startTime);
-        shift.setEndTime(endTime);
-        shift.setIsActive(true);
-        WorkShift saved = workShiftRepository.save(shift);
-        syncSessionWindowForShift(saved);
-        return saved;
+        ShiftCode resolved = ShiftCode.fromCodeOrName(finalCode, finalName, startTime, endTime);
+        templateOverrides.put(overrideKey(branchId, resolved),
+                new ShiftTemplateOverride(finalName, startTime, endTime, true));
+        syncUpcomingStaffShifts(branchId, resolved, startTime, endTime);
+        WorkShiftView view = buildCanonicalWorkShift(branch, resolved);
+        syncSessionWindowForShift(view);
+        return view;
     }
 
-    // Cập nhật ca
+    // Cập nhật ca chuẩn
     @Transactional
-    public WorkShift update(Long shiftId, String shiftCode, String shiftName, LocalTime startTime, LocalTime endTime) {
-        WorkShift shift = findShift(shiftId);
-        Long branchId = shift.getBranch() != null ? shift.getBranch().getBranchId() : null;
+    public WorkShiftView update(Long shiftId, String shiftCode, String shiftName, LocalTime startTime, LocalTime endTime) {
         String finalCode = shiftCode == null ? "" : shiftCode.trim().toUpperCase(Locale.ROOT);
         String finalName = shiftName == null ? "" : shiftName.trim();
         if (finalCode.isEmpty() || finalName.isEmpty()) {
             throw new IllegalArgumentException("Mã ca và tên ca không được để trống.");
         }
-        boolean codeExists = workShiftRepository.findAll().stream()
-                .anyMatch(s -> s.getBranch() != null && Objects.equals(s.getBranch().getBranchId(), branchId)
-                        && !s.getShiftId().equals(shiftId)
-                        && finalCode.equalsIgnoreCase(s.getShiftCode()));
-        if (codeExists) {
-            throw new IllegalArgumentException("Mã ca '" + finalCode + "' đã được dùng bởi ca khác trong chi nhánh này.");
-        }
-
-        boolean nameExists = workShiftRepository.findAll().stream()
-                .anyMatch(s -> s.getBranch() != null && Objects.equals(s.getBranch().getBranchId(), branchId)
-                        && !s.getShiftId().equals(shiftId)
-                        && finalName.equalsIgnoreCase(s.getShiftName()));
-        if (nameExists) {
-            throw new IllegalArgumentException("Tên ca '" + finalName + "' đã được dùng bởi ca khác trong chi nhánh này.");
-        }
-
         validateTime(startTime, endTime);
-        shift.setShiftCode(finalCode);
-        shift.setShiftName(finalName);
-        shift.setStartTime(startTime);
-        shift.setEndTime(endTime);
-        WorkShift saved = workShiftRepository.save(shift);
-        syncSessionWindowForShift(saved);
-        return saved;
+        ShiftCode resolved = ShiftCode.fromLegacyShiftId(shiftId);
+        List<Branch> branches = branchRepository.findAll();
+        Branch targetBranch = branches.isEmpty() ? null : branches.get(0);
+        if (targetBranch != null) {
+            templateOverrides.put(overrideKey(targetBranch.getBranchId(), resolved),
+                    new ShiftTemplateOverride(finalName, startTime, endTime, true));
+            syncUpcomingStaffShifts(targetBranch.getBranchId(), resolved, startTime, endTime);
+            WorkShiftView view = buildCanonicalWorkShift(targetBranch, resolved);
+            syncSessionWindowForShift(view);
+            return view;
+        }
+        WorkShiftView fallback = new WorkShiftView();
+        fallback.setShiftId(resolved.getCanonicalId());
+        fallback.setShiftCode(resolved.name());
+        fallback.setShiftName(finalName);
+        fallback.setStartTime(startTime);
+        fallback.setEndTime(endTime);
+        fallback.setIsActive(true);
+        return fallback;
     }
 
-    // Bật / Tắt trạng thái ca
+    // Bật / Tắt trạng thái ca chuẩn
     @Transactional
-    public WorkShift toggleActive(Long shiftId) {
-        WorkShift shift = findShift(shiftId);
-        boolean nextActive = !Boolean.TRUE.equals(shift.getIsActive());
-        if (nextActive && isOverLaborLimitShift(shift)) {
-            throw new IllegalArgumentException("Không thể bật ca '" + shift.getShiftName()
+    public WorkShiftView toggleActive(Long shiftId) {
+        ShiftCode resolved = ShiftCode.fromLegacyShiftId(shiftId);
+        List<Branch> branches = branchRepository.findAll();
+        Branch targetBranch = branches.isEmpty() ? null : branches.get(0);
+        Long branchId = targetBranch != null ? targetBranch.getBranchId() : 0L;
+        WorkShiftView current = targetBranch != null ? buildCanonicalWorkShift(targetBranch, resolved) : buildDetachedWorkShift(resolved);
+        boolean nextActive = !Boolean.TRUE.equals(current.getIsActive());
+        if (nextActive && isOverLaborLimitShift(current)) {
+            throw new IllegalArgumentException("Không thể bật ca '" + current.getShiftName()
                     + "' vì thời lượng vượt quá 12 giờ/ngày theo Điều 105 & 107 Bộ luật Lao động.");
         }
-        shift.setIsActive(nextActive);
-        WorkShift saved = workShiftRepository.save(shift);
-        syncSessionWindowForShift(saved);
-        return saved;
+        templateOverrides.put(overrideKey(branchId, resolved),
+                new ShiftTemplateOverride(current.getShiftName(), current.getStartTime(), current.getEndTime(), nextActive));
+        current.setIsActive(nextActive);
+        syncSessionWindowForShift(current);
+        return current;
     }
 
-    // Xóa ca
+    // Xóa ca (vô hiệu hóa cấu hình tùy chỉnh, trả về mặc định)
     @Transactional
     public void delete(Long shiftId) {
-        WorkShift shift = findShift(shiftId);
-        Long branchId = shift.getBranch() != null ? shift.getBranch().getBranchId() : null;
-        PreferredSession session = resolveSession(shift);
-        workShiftRepository.delete(shift);
-        if (branchId != null && session != null && sessionWindowRepository != null) {
-            syncSingleSessionFromBranchShifts(findBranch(branchId), session, false);
-        }
+        ShiftCode resolved = ShiftCode.fromLegacyShiftId(shiftId);
+        templateOverrides.keySet().removeIf(k -> k.endsWith(":" + resolved.name()));
     }
 
     // ===================== QUẢN LÝ CẤU HÌNH CA KHÁM (APPOINTMENT SESSION WINDOWS) =====================
 
     @Transactional
-    public List<AppointmentSessionWindow> getSessionWindowsByBranch(Long branchId) {
+    public List<SessionWindowView> getSessionWindowsByBranch(Long branchId) {
         Branch branch = findBranch(branchId);
-        if (sessionWindowRepository == null) {
-            return List.of();
-        }
+        List<BranchSessionPoliciesVO.SessionWindowVO> windows = branch.getSessionPoliciesSafe().getWindowsSafe();
+        boolean changed = false;
         for (PreferredSession session : BOOKABLE_SESSIONS) {
-            Optional<AppointmentSessionWindow> existing =
-                    sessionWindowRepository.findByBranch_BranchIdAndPreferredSession(branchId, session);
-            if (existing.isEmpty()) {
-                AppointmentSessionWindow created = buildInitialWindow(branch, session);
-                sessionWindowRepository.save(created);
+            boolean exists = windows.stream().anyMatch(w -> w != null && w.getPreferredSession() == session);
+            if (!exists) {
+                windows.add(buildDefaultWindowVO(branch, session));
+                changed = true;
             }
         }
-        return sessionWindowRepository.findByBranch_BranchIdOrderByStartTimeAsc(branchId).stream()
-                .filter(w -> BOOKABLE_SESSIONS.contains(w.getPreferredSession()))
+        if (changed) {
+            branchRepository.save(branch);
+        }
+        return windows.stream()
+                .filter(w -> w != null && BOOKABLE_SESSIONS.contains(w.getPreferredSession()))
                 .sorted(Comparator.comparingInt(w -> BOOKABLE_SESSIONS.indexOf(w.getPreferredSession())))
+                .map(w -> toWindowView(branch, w))
                 .collect(Collectors.toList());
     }
 
     @Transactional
-    public AppointmentSessionWindow updateSessionWindow(Long windowId, LocalTime startTime, LocalTime endTime) {
-        if (sessionWindowRepository == null) {
-            throw new IllegalStateException("Chưa cấu hình AppointmentSessionWindowRepository.");
-        }
-        AppointmentSessionWindow window = findSessionWindow(windowId);
-        Branch branch = window.getBranch();
+    public SessionWindowView updateSessionWindow(Long windowId, LocalTime startTime, LocalTime endTime) {
+        BranchWindowMatch match = findSessionWindowVO(windowId);
+        Branch branch = match.branch();
+        BranchSessionPoliciesVO.SessionWindowVO window = match.window();
         PreferredSession session = window.getPreferredSession();
 
         if (startTime == null || endTime == null || !endTime.isAfter(startTime)) {
@@ -214,12 +236,11 @@ public class WorkShiftService {
                     + ") không được muộn hơn giờ đóng cửa chi nhánh (" + formatTime(branch.getClosingTime()) + ").");
         }
 
-        List<AppointmentSessionWindow> others = sessionWindowRepository
-                .findByBranch_BranchIdOrderByStartTimeAsc(branch.getBranchId()).stream()
-                .filter(w -> !Objects.equals(w.getWindowId(), windowId))
+        List<BranchSessionPoliciesVO.SessionWindowVO> others = branch.getSessionPoliciesSafe().getWindowsSafe().stream()
+                .filter(w -> w != null && !Objects.equals(resolveWindowId(branch, w), windowId))
                 .toList();
 
-        for (AppointmentSessionWindow other : others) {
+        for (BranchSessionPoliciesVO.SessionWindowVO other : others) {
             if (other.getStartTime() == null || other.getEndTime() == null) continue;
             if (startTime.isBefore(other.getEndTime()) && endTime.isAfter(other.getStartTime())) {
                 throw new IllegalArgumentException("Khung giờ " + formatTime(startTime) + " – " + formatTime(endTime)
@@ -258,42 +279,38 @@ public class WorkShiftService {
 
         window.setStartTime(startTime);
         window.setEndTime(endTime);
-        AppointmentSessionWindow saved = sessionWindowRepository.save(window);
+        branchRepository.save(branch);
 
-        // Đồng bộ ngược khung giờ sang các ca làm việc Sáng/Chiều/Tối tương ứng của chi nhánh
-        for (WorkShift ws : findBranchShifts(branch.getBranchId())) {
-            if (resolveSession(ws) == session) {
-                ws.setStartTime(startTime);
-                ws.setEndTime(endTime);
-                workShiftRepository.save(ws);
-            }
+        ShiftCode mappedCode = toShiftCode(session);
+        if (mappedCode != null) {
+            templateOverrides.put(overrideKey(branch.getBranchId(), mappedCode),
+                    new ShiftTemplateOverride(mappedCode.getDefaultName(), startTime, endTime, Boolean.TRUE.equals(window.getIsActive())));
+            syncUpcomingStaffShifts(branch.getBranchId(), mappedCode, startTime, endTime);
         }
-        return saved;
+        return toWindowView(branch, window);
     }
 
     @Transactional
-    public AppointmentSessionWindow toggleSessionWindow(Long windowId) {
-        if (sessionWindowRepository == null) {
-            throw new IllegalStateException("Chưa cấu hình AppointmentSessionWindowRepository.");
-        }
-        AppointmentSessionWindow window = findSessionWindow(windowId);
+    public SessionWindowView toggleSessionWindow(Long windowId) {
+        BranchWindowMatch match = findSessionWindowVO(windowId);
+        Branch branch = match.branch();
+        BranchSessionPoliciesVO.SessionWindowVO window = match.window();
         window.setIsActive(!Boolean.TRUE.equals(window.getIsActive()));
-        return sessionWindowRepository.save(window);
+        branchRepository.save(branch);
+        return toWindowView(branch, window);
     }
 
     @Transactional
     public void syncSessionWindowsFromShifts(Long branchId) {
         Branch branch = findBranch(branchId);
-        if (sessionWindowRepository == null) {
-            return;
-        }
         for (PreferredSession session : BOOKABLE_SESSIONS) {
             syncSingleSessionFromBranchShifts(branch, session, true);
         }
+        branchRepository.save(branch);
     }
 
     // Xác định phiên khám (Sáng/Chiều/Tối) tương ứng với ca làm việc; trả null nếu là ca hành chính/trực nội bộ.
-    public PreferredSession resolveSession(WorkShift shift) {
+    public PreferredSession resolveSession(WorkShiftView shift) {
         if (shift == null || shift.getStartTime() == null || shift.getEndTime() == null) {
             return null;
         }
@@ -309,15 +326,15 @@ public class WorkShiftService {
                 || name.contains("HÀNH CHÍNH") || name.contains("HANH CHINH")) {
             return null;
         }
-        if (code.contains("AM") || code.contains("SANG")
+        if (code.contains("AM") || code.contains("SANG") || code.equals("MORNING")
                 || name.contains("SÁNG") || name.contains("SANG") || name.contains("MORNING")) {
             return PreferredSession.MORNING;
         }
-        if (code.contains("PM") || code.contains("CHIEU")
+        if (code.contains("PM") || code.contains("CHIEU") || code.equals("AFTERNOON")
                 || name.contains("CHIỀU") || name.contains("CHIEU") || name.contains("AFTERNOON")) {
             return PreferredSession.AFTERNOON;
         }
-        if (code.contains("EV") || code.contains("TOI")
+        if (code.contains("EV") || code.contains("TOI") || code.equals("EVENING")
                 || name.contains("TỐI") || name.contains("TOI") || name.contains("EVENING") || name.contains("NIGHT")) {
             return PreferredSession.EVENING;
         }
@@ -333,8 +350,96 @@ public class WorkShiftService {
 
     // ===== PRIVATE HELPERS =====
 
-    private void syncSessionWindowForShift(WorkShift shift) {
-        if (sessionWindowRepository == null || shift == null || shift.getBranch() == null) {
+    private void syncUpcomingStaffShifts(Long branchId, ShiftCode shiftCode, LocalTime startTime, LocalTime endTime) {
+        if (staffShiftRepository == null || branchId == null || shiftCode == null) {
+            return;
+        }
+        List<StaffShift> upcoming = staffShiftRepository.findUpcomingByBranchAndShiftCode(
+                branchId, shiftCode, LocalDate.now(), "ACTIVE");
+        for (StaffShift ss : upcoming) {
+            ss.setStartTime(startTime);
+            ss.setEndTime(endTime);
+        }
+        if (!upcoming.isEmpty()) {
+            staffShiftRepository.saveAll(upcoming);
+        }
+    }
+
+    private WorkShiftView buildCanonicalWorkShift(Branch branch, ShiftCode code) {
+        WorkShiftView ws = new WorkShiftView();
+        ws.setShiftId(code.getCanonicalId());
+        ws.setBranch(branch);
+        ws.setShiftCode(code.name());
+
+        ShiftTemplateOverride override = templateOverrides.get(overrideKey(branch.getBranchId(), code));
+        if (override != null) {
+            ws.setShiftName(override.shiftName());
+            ws.setStartTime(override.startTime());
+            ws.setEndTime(override.endTime());
+            ws.setIsActive(override.active());
+            return ws;
+        }
+
+        PreferredSession session = toPreferredSession(code);
+        if (session != null && branch != null) {
+            Optional<BranchSessionPoliciesVO.SessionWindowVO> win = branch.getSessionPoliciesSafe().getWindowsSafe().stream()
+                    .filter(w -> w != null && w.getPreferredSession() == session)
+                    .findFirst();
+            if (win.isPresent() && win.get().getStartTime() != null && win.get().getEndTime() != null) {
+                ws.setShiftName(code.getDefaultName() + " (" + formatTime(win.get().getStartTime()) + " - " + formatTime(win.get().getEndTime()) + ")");
+                ws.setStartTime(win.get().getStartTime());
+                ws.setEndTime(win.get().getEndTime());
+                ws.setIsActive(Boolean.TRUE.equals(win.get().getIsActive()));
+                return ws;
+            }
+        }
+
+        ws.setShiftName(code.getDefaultName() + " (" + formatTime(code.getDefaultStartTime()) + " - " + formatTime(code.getDefaultEndTime()) + ")");
+        ws.setStartTime(code.getDefaultStartTime());
+        ws.setEndTime(code.getDefaultEndTime());
+        ws.setIsActive(true);
+        return ws;
+    }
+
+    private WorkShiftView buildDetachedWorkShift(ShiftCode code) {
+        WorkShiftView ws = new WorkShiftView();
+        ws.setShiftId(code.getCanonicalId());
+        ws.setShiftCode(code.name());
+        ws.setShiftName(code.getDefaultName());
+        ws.setStartTime(code.getDefaultStartTime());
+        ws.setEndTime(code.getDefaultEndTime());
+        ws.setIsActive(true);
+        return ws;
+    }
+
+    private static String overrideKey(Long branchId, ShiftCode code) {
+        return branchId + ":" + code.name();
+    }
+
+    private static PreferredSession toPreferredSession(ShiftCode code) {
+        if (code == null) return null;
+        return switch (code) {
+            case MORNING -> PreferredSession.MORNING;
+            case AFTERNOON -> PreferredSession.AFTERNOON;
+            case EVENING -> PreferredSession.EVENING;
+            case FULL_DAY -> null;
+        };
+    }
+
+    private static ShiftCode toShiftCode(PreferredSession session) {
+        if (session == null) return null;
+        return switch (session) {
+            case MORNING -> ShiftCode.MORNING;
+            case AFTERNOON -> ShiftCode.AFTERNOON;
+            case EVENING -> ShiftCode.EVENING;
+            default -> null;
+        };
+    }
+
+    private record BranchWindowMatch(Branch branch, BranchSessionPoliciesVO.SessionWindowVO window) {}
+
+    private void syncSessionWindowForShift(WorkShiftView shift) {
+        if (shift == null || shift.getBranch() == null) {
             return;
         }
         PreferredSession session = resolveSession(shift);
@@ -342,70 +447,39 @@ public class WorkShiftService {
             return;
         }
         syncSingleSessionFromBranchShifts(shift.getBranch(), session, false);
+        branchRepository.save(shift.getBranch());
     }
 
     private void syncSingleSessionFromBranchShifts(Branch branch, PreferredSession session, boolean deactivateIfMissing) {
-        Long branchId = branch.getBranchId();
-        List<WorkShift> matching = findBranchShifts(branchId).stream()
-                .filter(ws -> resolveSession(ws) == session)
-                .toList();
+        ShiftCode code = toShiftCode(session);
+        WorkShiftView chosen = code != null ? buildCanonicalWorkShift(branch, code) : null;
 
-        Optional<WorkShift> activeShift = matching.stream()
-                .filter(ws -> Boolean.TRUE.equals(ws.getIsActive()))
-                .findFirst();
-        Optional<WorkShift> chosen = activeShift.isPresent() ? activeShift : matching.stream().findFirst();
+        List<BranchSessionPoliciesVO.SessionWindowVO> windows = branch.getSessionPoliciesSafe().getWindowsSafe();
+        BranchSessionPoliciesVO.SessionWindowVO window = windows.stream()
+                .filter(w -> w != null && w.getPreferredSession() == session)
+                .findFirst()
+                .orElseGet(() -> {
+                    BranchSessionPoliciesVO.SessionWindowVO created = buildDefaultWindowVO(branch, session);
+                    windows.add(created);
+                    return created;
+                });
 
-        AppointmentSessionWindow window = sessionWindowRepository
-                .findByBranch_BranchIdAndPreferredSession(branchId, session)
-                .orElseGet(() -> buildDefaultWindow(branch, session));
-
-        if (chosen.isPresent()) {
-            WorkShift ws = chosen.get();
-            LocalTime[] bounded = clampToBranchHours(branch, ws.getStartTime(), ws.getEndTime());
+        if (chosen != null) {
+            LocalTime[] bounded = clampToBranchHours(branch, chosen.getStartTime(), chosen.getEndTime());
             if (bounded != null) {
                 window.setStartTime(bounded[0]);
                 window.setEndTime(bounded[1]);
-                window.setIsActive(Boolean.TRUE.equals(ws.getIsActive()));
-                sessionWindowRepository.save(window);
+                window.setIsActive(Boolean.TRUE.equals(chosen.getIsActive()));
                 return;
             }
         }
 
-        if (deactivateIfMissing) {
+        if (deactivateIfMissing || window.getWindowId() != null) {
             window.setIsActive(false);
-            sessionWindowRepository.save(window);
-        } else if (window.getWindowId() != null && activeShift.isEmpty()) {
-            window.setIsActive(false);
-            sessionWindowRepository.save(window);
         }
     }
 
-    private AppointmentSessionWindow buildInitialWindow(Branch branch, PreferredSession session) {
-        List<WorkShift> matching = findBranchShifts(branch.getBranchId()).stream()
-                .filter(ws -> resolveSession(ws) == session)
-                .toList();
-        Optional<WorkShift> activeShift = matching.stream()
-                .filter(ws -> Boolean.TRUE.equals(ws.getIsActive()))
-                .findFirst();
-        Optional<WorkShift> chosen = activeShift.isPresent() ? activeShift : matching.stream().findFirst();
-
-        if (chosen.isPresent()) {
-            WorkShift ws = chosen.get();
-            LocalTime[] bounded = clampToBranchHours(branch, ws.getStartTime(), ws.getEndTime());
-            if (bounded != null) {
-                AppointmentSessionWindow w = new AppointmentSessionWindow();
-                w.setBranch(branch);
-                w.setPreferredSession(session);
-                w.setStartTime(bounded[0]);
-                w.setEndTime(bounded[1]);
-                w.setIsActive(Boolean.TRUE.equals(ws.getIsActive()));
-                return w;
-            }
-        }
-        return buildDefaultWindow(branch, session);
-    }
-
-    private AppointmentSessionWindow buildDefaultWindow(Branch branch, PreferredSession session) {
+    private BranchSessionPoliciesVO.SessionWindowVO buildDefaultWindowVO(Branch branch, PreferredSession session) {
         LocalTime start;
         LocalTime end;
         boolean active = true;
@@ -434,8 +508,8 @@ public class WorkShiftService {
             }
         }
         LocalTime[] bounded = clampToBranchHours(branch, start, end);
-        AppointmentSessionWindow w = new AppointmentSessionWindow();
-        w.setBranch(branch);
+        BranchSessionPoliciesVO.SessionWindowVO w = new BranchSessionPoliciesVO.SessionWindowVO();
+        w.setWindowId(computeWindowId(branch.getBranchId(), session));
         w.setPreferredSession(session);
         if (bounded != null) {
             w.setStartTime(bounded[0]);
@@ -447,6 +521,44 @@ public class WorkShiftService {
             w.setIsActive(false);
         }
         return w;
+    }
+
+    private SessionWindowView toWindowView(Branch branch, BranchSessionPoliciesVO.SessionWindowVO vo) {
+        SessionWindowView w = new SessionWindowView();
+        w.setWindowId(resolveWindowId(branch, vo));
+        w.setBranch(branch);
+        w.setPreferredSession(vo.getPreferredSession());
+        w.setStartTime(vo.getStartTime());
+        w.setEndTime(vo.getEndTime());
+        w.setIsActive(Boolean.TRUE.equals(vo.getIsActive()));
+        return w;
+    }
+
+    private static Long computeWindowId(Long branchId, PreferredSession session) {
+        long bId = branchId != null ? branchId : 0L;
+        int idx = session != null ? BOOKABLE_SESSIONS.indexOf(session) + 1 : 0;
+        return bId * 10L + Math.max(idx, 1);
+    }
+
+    private static Long resolveWindowId(Branch branch, BranchSessionPoliciesVO.SessionWindowVO vo) {
+        if (vo.getWindowId() != null) {
+            return vo.getWindowId();
+        }
+        return computeWindowId(branch != null ? branch.getBranchId() : null, vo.getPreferredSession());
+    }
+
+    private BranchWindowMatch findSessionWindowVO(Long windowId) {
+        if (windowId == null) {
+            throw new IllegalArgumentException("Không tìm thấy cấu hình ca khám.");
+        }
+        for (Branch branch : branchRepository.findAll()) {
+            for (BranchSessionPoliciesVO.SessionWindowVO vo : branch.getSessionPoliciesSafe().getWindowsSafe()) {
+                if (vo != null && Objects.equals(resolveWindowId(branch, vo), windowId)) {
+                    return new BranchWindowMatch(branch, vo);
+                }
+            }
+        }
+        throw new IllegalArgumentException("Không tìm thấy cấu hình ca khám #" + windowId);
     }
 
     private LocalTime[] clampToBranchHours(Branch branch, LocalTime rawStart, LocalTime rawEnd) {
@@ -467,29 +579,12 @@ public class WorkShiftService {
         return new LocalTime[]{start, end};
     }
 
-    private List<WorkShift> findBranchShifts(Long branchId) {
-        return workShiftRepository.findAll().stream()
-                .filter(s -> s.getBranch() != null && Objects.equals(branchId, s.getBranch().getBranchId()))
-                .sorted(Comparator.comparing(WorkShift::getStartTime))
-                .collect(Collectors.toList());
-    }
-
-    private boolean isOverLaborLimitShift(WorkShift shift) {
+    private boolean isOverLaborLimitShift(WorkShiftView shift) {
         if (shift == null || shift.getStartTime() == null || shift.getEndTime() == null) {
             return false;
         }
         long mins = Duration.between(shift.getStartTime(), shift.getEndTime()).toMinutes();
         return mins > MAX_SHIFT_MINUTES;
-    }
-
-    private WorkShift findShift(Long shiftId) {
-        return workShiftRepository.findById(shiftId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ca làm việc #" + shiftId));
-    }
-
-    private AppointmentSessionWindow findSessionWindow(Long windowId) {
-        return sessionWindowRepository.findById(windowId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy cấu hình ca khám #" + windowId));
     }
 
     private Branch findBranch(Long branchId) {
@@ -522,22 +617,5 @@ public class WorkShiftService {
 
     private String formatTime(LocalTime time) {
         return time == null ? "--:--" : String.format("%02d:%02d", time.getHour(), time.getMinute());
-    }
-
-    private void createDefault(Branch branch) {
-        createShift(branch, "SANG",  "Ca sáng (08:00 - 12:00)",  LocalTime.of(8, 0),  LocalTime.of(12, 0));
-        createShift(branch, "CHIEU", "Ca chiều (13:30 - 17:30)", LocalTime.of(13, 30), LocalTime.of(17, 30));
-        createShift(branch, "TOI",   "Ca tối (18:00 - 20:30)",   LocalTime.of(18, 0), LocalTime.of(20, 30));
-    }
-
-    private void createShift(Branch branch, String code, String name, LocalTime start, LocalTime end) {
-        WorkShift s = new WorkShift();
-        s.setBranch(branch);
-        s.setShiftCode(code);
-        s.setShiftName(name);
-        s.setStartTime(start);
-        s.setEndTime(end);
-        s.setIsActive(true);
-        workShiftRepository.save(s);
     }
 }

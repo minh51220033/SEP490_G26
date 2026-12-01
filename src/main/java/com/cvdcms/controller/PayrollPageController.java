@@ -2,12 +2,12 @@ package com.cvdcms.controller;
 
 import com.cvdcms.DTO.*;
 import com.cvdcms.entity.*;
-import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.entity.enums.OwnerDistributionStatus;
 import com.cvdcms.entity.enums.PayrollStatus;
 import com.cvdcms.entity.enums.RefundMethod;
 import com.cvdcms.entity.enums.SalaryAdvanceStatus;
 import com.cvdcms.repository.*;
+import com.cvdcms.security.RbacCatalog;
 import com.cvdcms.service.CommissionPolicyService;
 import com.cvdcms.service.OwnerDistributionService;
 import com.cvdcms.service.PayrollService;
@@ -48,9 +48,7 @@ public class PayrollPageController {
     private final BranchRepository branchRepository;
     private final StaffProfileRepository staffProfileRepository;
     private final ServiceRepository serviceRepository;
-    private final RoleRepository roleRepository;
     private final UserRepository userRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     private final OperatingExpenseRepository operatingExpenseRepository;
 
     public PayrollPageController(
@@ -61,9 +59,7 @@ public class PayrollPageController {
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
             ServiceRepository serviceRepository,
-            RoleRepository roleRepository,
             UserRepository userRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
             OperatingExpenseRepository operatingExpenseRepository
     ) {
         this.payrollService = payrollService;
@@ -73,9 +69,7 @@ public class PayrollPageController {
         this.branchRepository = branchRepository;
         this.staffProfileRepository = staffProfileRepository;
         this.serviceRepository = serviceRepository;
-        this.roleRepository = roleRepository;
         this.userRepository = userRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
         this.operatingExpenseRepository = operatingExpenseRepository;
     }
 
@@ -137,7 +131,9 @@ public class PayrollPageController {
         if (isFinanceAdminOrAccountant(userId, session)) {
             return branchRepository.findAll();
         }
-        List<Long> branchIds = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE);
+        List<Long> branchIds = staffProfileRepository.findByUserUserId(userId)
+                .map(sp -> (List<Long>) new ArrayList<>(sp.getActiveBranchIds()))
+                .orElseGet(List::of);
         if (branchIds.isEmpty()) {
             User u = userRepository.findById(userId).orElse(null);
             if (u != null && u.getBranch() != null && u.getBranch().getBranchId() != null) {
@@ -190,7 +186,7 @@ public class PayrollPageController {
         }
 
         Pageable pageable = PageRequest.of(page, size);
-        Page<PayrollPeriod> periods = payrollService.getPeriods(
+        Page<PayrollService.PayrollPeriodView> periods = payrollService.getPeriods(
                 branchId,
                 allowedBranchIds,
                 month,
@@ -229,7 +225,7 @@ public class PayrollPageController {
         }
 
         try {
-            PayrollPeriod period = payrollService.createPeriod(dto, currentUserId);
+            PayrollService.PayrollPeriodView period = payrollService.createPeriod(dto, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Khởi tạo bảng lương thành công: " + period.getPeriodName());
             return "redirect:/payroll/" + period.getPeriodId();
@@ -241,7 +237,7 @@ public class PayrollPageController {
 
     /**
      * [Chức năng]: Hiển thị trang chi tiết kỳ bảng lương cùng danh sách dòng lương từng nhân sự, phiếu chi liên kết và cảnh báo hoa hồng phát sinh muộn (GET /payroll/{id}).
-     * [Mục đích]: Tải PayrollPeriod, PayrollItem, phiếu chi OperatingExpense nếu đã PAID và danh sách hoa hồng chưa gắn nếu kỳ đã qua trạng thái DRAFT để render trang finance/payroll/detail.
+     * [Mục đích]: Tải PayrollService.PayrollPeriodView, PayrollService.PayrollItemView, phiếu chi OperatingExpense nếu đã PAID và danh sách hoa hồng chưa gắn nếu kỳ đã qua trạng thái DRAFT để render trang finance/payroll/detail.
      */
     @GetMapping("/{id:[0-9]+}")
     public String periodDetail(
@@ -254,15 +250,15 @@ public class PayrollPageController {
 
         boolean isAdmin = userRepository.hasActiveAdminRole(currentUserId);
         boolean canViewBranchAttendance = isAdmin || userRepository.hasActivePermission(currentUserId, "HR_BRANCH_ATTENDANCE");
-        PayrollPeriod period = payrollService.getPeriodDetail(id, currentUserId);
-        List<PayrollItem> items = payrollService.getPeriodItems(id, currentUserId);
+        PayrollService.PayrollPeriodView period = payrollService.getPeriodDetail(id, currentUserId);
+        List<PayrollService.PayrollItemView> items = payrollService.getPeriodItems(id, currentUserId);
         String attendanceMonth = (period.getYear() != null && period.getMonth() != null)
                 ? String.format("%04d-%02d", period.getYear(), period.getMonth())
                 : null;
 
         OperatingExpense linkedExpense = null;
         if (period.getStatus() == PayrollStatus.PAID) {
-            linkedExpense = operatingExpenseRepository.findByPayrollPeriod_PeriodId(period.getPeriodId()).orElse(null);
+            linkedExpense = operatingExpenseRepository.findByPayrollId(period.getPeriodId()).orElse(null);
         }
 
         List<ServiceCommission> lateCommissions = java.util.Collections.emptyList();
@@ -412,7 +408,7 @@ public class PayrollPageController {
     ) {
         Long currentUserId = getCurrentUserId(session);
         try {
-            PayrollPeriod paidPeriod = payrollService.payPeriod(id, paymentMethod, paymentReference, currentUserId);
+            PayrollService.PayrollPeriodView paidPeriod = payrollService.payPeriod(id, paymentMethod, paymentReference, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Xác nhận chi trả bảng lương thành công! " +
                     (paidPeriod.getTotalRemainingPayable().signum() > 0 ? "Đã tự động tạo phiếu chi chi phí vận hành." : "Tất toán lương Net = 0đ."));
@@ -512,19 +508,17 @@ public class PayrollPageController {
             Long currentUserId = getCurrentUserId(session);
             boolean isPrivileged = isFinanceAdminOrAccountant(currentUserId, session);
             if (!isPrivileged) {
-                List<Long> activeBranchIds = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(currentUserId, AssignmentStatus.ACTIVE);
-                if (activeBranchIds == null || !activeBranchIds.contains(branchId)) {
+                Set<Long> activeBranchIds = staffProfileRepository.findByUserUserId(currentUserId)
+                        .map(StaffProfile::getActiveBranchIds)
+                        .orElseGet(Set::of);
+                if (!activeBranchIds.contains(branchId)) {
                     return ResponseEntity.status(HttpStatus.FORBIDDEN)
                             .body(Map.of("message", "Bạn không có quyền truy cập chi nhánh này."));
                 }
             }
             LocalDate today = LocalDate.now();
-            List<StaffBranchAssignment> assignments = staffBranchAssignmentRepository.findByBranchAndStatus(branchId, AssignmentStatus.ACTIVE);
-            List<StaffOptionDTO> staffList = assignments.stream()
-                    .filter(a -> a.getStartDate() != null && !a.getStartDate().isAfter(today) && (a.getEndDate() == null || !a.getEndDate().isBefore(today)))
-                    .map(StaffBranchAssignment::getStaff)
-                    .filter(s -> s != null && s.getStatus() == com.cvdcms.entity.enums.StaffStatus.ACTIVE)
-                    .distinct()
+            List<StaffOptionDTO> staffList = staffProfileRepository.findByStatus(com.cvdcms.entity.enums.StaffStatus.ACTIVE).stream()
+                    .filter(s -> s != null && s.getActiveBranchIds(today).contains(branchId))
                     .map(s -> new StaffOptionDTO(s.getStaffId(), s.getStaffCode(), s.getFullName()))
                     .sorted(Comparator.comparing(StaffOptionDTO::getFullName, String.CASE_INSENSITIVE_ORDER))
                     .toList();
@@ -661,7 +655,7 @@ public class PayrollPageController {
 
         model.addAttribute("policies", policies);
         model.addAttribute("services", serviceRepository.findAll());
-        model.addAttribute("roles", roleRepository.findAll());
+        model.addAttribute("roles", RbacCatalog.getAllSyntheticRoles());
         model.addAttribute("staffList", staffProfileRepository.findByStatus(com.cvdcms.entity.enums.StaffStatus.ACTIVE));
         model.addAttribute("isAdmin", isAdmin);
 
@@ -879,7 +873,7 @@ public class PayrollPageController {
             HttpSession session
     ) {
         Long currentUserId = getCurrentUserId(session);
-        List<PayrollItem> items = payrollService.getPeriodItems(id, currentUserId);
+        List<PayrollService.PayrollItemView> items = payrollService.getPeriodItems(id, currentUserId);
         return items.stream().map(it -> new PayrollItemSummaryDTO(
                 it.getItemId(),
                 it.getStaff() != null ? it.getStaff().getStaffCode() : "",
@@ -909,8 +903,8 @@ public class PayrollPageController {
             HttpSession session
     ) {
         Long currentUserId = getCurrentUserId(session);
-        PayrollPeriod period = payrollService.getPeriodDetail(id, currentUserId);
-        List<PayrollItem> items = payrollService.getPeriodItems(id, currentUserId);
+        PayrollService.PayrollPeriodView period = payrollService.getPeriodDetail(id, currentUserId);
+        List<PayrollService.PayrollItemView> items = payrollService.getPeriodItems(id, currentUserId);
 
         byte[] contentBytes;
         String fileName;
@@ -941,7 +935,7 @@ public class PayrollPageController {
     /**
      * [Hàm hỗ trợ]: Dựng nội dung HTML tương thích Microsoft Excel (.xls) kèm dòng tổng cộng và UTF-8 BOM cho bảng lương chi tiết.
      */
-    private byte[] generatePayrollExcelHtml(PayrollPeriod period, List<PayrollItem> items) {
+    private byte[] generatePayrollExcelHtml(PayrollService.PayrollPeriodView period, List<PayrollService.PayrollItemView> items) {
         StringBuilder sb = new StringBuilder();
         sb.append("<html xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\" xmlns=\"http://www.w3.org/TR/REC-html40\">\n");
         sb.append("<head>\n");
@@ -999,7 +993,7 @@ public class PayrollPageController {
         BigDecimal sumAdv = BigDecimal.ZERO;
         BigDecimal sumRem = BigDecimal.ZERO;
 
-        for (PayrollItem it : items) {
+        for (PayrollService.PayrollItemView it : items) {
             String staffCode = it.getStaff() != null ? it.getStaff().getStaffCode() : "";
             String staffName = it.getStaff() != null ? it.getStaff().getFullName() : "";
             String pos = it.getStaff() != null ? (it.getStaff().getPositionTitle() != null ? it.getStaff().getPositionTitle() : (it.getStaff().getSpecialty() != null ? it.getStaff().getSpecialty() : "Nhân sự")) : "";
@@ -1071,11 +1065,11 @@ public class PayrollPageController {
     /**
      * [Hàm hỗ trợ]: Dựng nội dung tệp CSV kèm UTF-8 BOM chứa toàn bộ các cột chi tiết bảng lương nhân sự.
      */
-    private byte[] generatePayrollCsv(PayrollPeriod period, List<PayrollItem> items) {
+    private byte[] generatePayrollCsv(PayrollService.PayrollPeriodView period, List<PayrollService.PayrollItemView> items) {
         StringBuilder sb = new StringBuilder();
         sb.append("STT,Mã nhân viên,Họ và tên,Vị trí / Chức vụ,Ngày công,Lương cơ bản,Phụ cấp,Thưởng,Hoa hồng,Tổng Gross,Giảm trừ khác,Lương Net,Khấu trừ tạm ứng,Thực nhận,Ghi chú\n");
         int stt = 1;
-        for (PayrollItem it : items) {
+        for (PayrollService.PayrollItemView it : items) {
             sb.append(stt++).append(",");
             sb.append(escapeCsv(it.getStaff() != null ? it.getStaff().getStaffCode() : "")).append(",");
             sb.append(escapeCsv(it.getStaff() != null ? it.getStaff().getFullName() : "")).append(",");

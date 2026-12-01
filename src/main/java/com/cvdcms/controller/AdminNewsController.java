@@ -3,11 +3,12 @@ package com.cvdcms.controller;
 import com.cvdcms.DTO.NewsCreateDTO;
 import com.cvdcms.DTO.NewsUpdateDTO;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.NewsArticle;
+import com.cvdcms.entity.CmsPost;
 import com.cvdcms.entity.User;
+import com.cvdcms.entity.enums.CmsPostType;
+import com.cvdcms.entity.vo.CmsPostMetaVO;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.CommentRepository;
-import com.cvdcms.repository.NewsArticleRepository;
+import com.cvdcms.repository.CmsPostRepository;
 import com.cvdcms.service.SystemAuditLogService;
 import com.cvdcms.service.impl.HtmlSanitizerService;
 
@@ -18,9 +19,9 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,26 +30,22 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.text.Normalizer;
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
 @Controller
 @RequestMapping("/admin/news")
 public class AdminNewsController {
 
-    private final NewsArticleRepository newsRepository;
+    private final CmsPostRepository cmsPostRepository;
     private final HtmlSanitizerService htmlSanitizerService;
-    private final CommentRepository commentRepository;
     private final BranchRepository branchRepository;
     private final SystemAuditLogService auditLogService;
 
@@ -88,15 +85,50 @@ public class AdminNewsController {
         Set<String> allowedSorts = Set.of("createdAt", "updatedAt", "publishedAt", "title");
         if (!allowedSorts.contains(sort)) sort = "createdAt";
 
-        Sort.Direction sortDirection = "asc".equalsIgnoreCase(direction) ? Sort.Direction.ASC : Sort.Direction.DESC;
-        Pageable pageable = PageRequest.of(page, size, Sort.by(sortDirection, sort));
+        boolean ascending = "asc".equalsIgnoreCase(direction);
+        String trimmedKeyword = keyword == null ? "" : keyword.trim();
+        String lowerKeyword = trimmedKeyword.toLowerCase(Locale.ROOT);
+        String trimmedStatus = status == null ? "" : status.trim();
 
-        Page<NewsArticle> newsPage = newsRepository.searchAdmin(
-                keyword == null ? "" : keyword.trim(),
-                status == null ? "" : status,
-                branchId,
-                pageable
-        );
+        List<Branch> allBranches = branchRepository.findAllByOrderByBranchNameAsc();
+        Map<Long, Branch> branchMap = allBranches.stream()
+                .collect(Collectors.toMap(Branch::getBranchId, b -> b, (a, b) -> a));
+
+        List<CmsPost> filtered = cmsPostRepository
+                .findByPostTypeOrderByPublishedAtDescCreatedAtDesc(CmsPostType.NEWS_ARTICLE)
+                .stream()
+                .peek(post -> {
+                    Long postBranchId = post.getPostMeta() != null ? post.getPostMeta().getBranchId() : null;
+                    if (postBranchId != null && branchMap.containsKey(postBranchId)) {
+                        post.setBranch(branchMap.get(postBranchId));
+                    }
+                })
+                .filter(post -> {
+                    if (!lowerKeyword.isEmpty()) {
+                        String title = post.getTitle() != null ? post.getTitle().toLowerCase(Locale.ROOT) : "";
+                        String summary = post.getSummary() != null ? post.getSummary().toLowerCase(Locale.ROOT) : "";
+                        if (!title.contains(lowerKeyword) && !summary.contains(lowerKeyword)) {
+                            return false;
+                        }
+                    }
+                    if (!trimmedStatus.isEmpty() && !trimmedStatus.equals(post.getStatus())) {
+                        return false;
+                    }
+                    if (branchId != null) {
+                        Long postBranchId = post.getPostMeta() != null ? post.getPostMeta().getBranchId() : null;
+                        if (!Objects.equals(branchId, postBranchId)) {
+                            return false;
+                        }
+                    }
+                    return true;
+                })
+                .sorted(buildComparator(sort, ascending))
+                .collect(Collectors.toList());
+
+        Pageable pageable = PageRequest.of(page, size);
+        int start = (int) Math.min(pageable.getOffset(), filtered.size());
+        int end = Math.min(start + pageable.getPageSize(), filtered.size());
+        Page<CmsPost> newsPage = new PageImpl<>(filtered.subList(start, end), pageable, filtered.size());
 
         long totalItems = newsPage.getTotalElements();
         int currentPage = newsPage.getNumber();
@@ -105,10 +137,10 @@ public class AdminNewsController {
         long fromItem = totalItems == 0 ? 0 : ((long) currentPage * pageSize) + 1;
         long toItem = Math.min(((long) (currentPage + 1) * pageSize), totalItems);
 
-        long publishedCount = newsRepository.countByStatus("PUBLISHED");
-        long draftCount = newsRepository.countByStatus("DRAFT");
-        long archivedCount = newsRepository.countByStatus("ARCHIVED");
-        long totalCommentsCount = commentRepository.count();
+        long publishedCount = cmsPostRepository.countByPostTypeAndStatus(CmsPostType.NEWS_ARTICLE, "PUBLISHED");
+        long draftCount = cmsPostRepository.countByPostTypeAndStatus(CmsPostType.NEWS_ARTICLE, "DRAFT");
+        long archivedCount = cmsPostRepository.countByPostTypeAndStatus(CmsPostType.NEWS_ARTICLE, "ARCHIVED");
+        long totalCommentsCount = cmsPostRepository.countByPostType(CmsPostType.COMMENT);
 
         model.addAttribute("newsPage", newsPage);
         model.addAttribute("newsList", newsPage.getContent());
@@ -127,11 +159,7 @@ public class AdminNewsController {
         model.addAttribute("sort", sort);
         model.addAttribute("direction", direction);
         model.addAttribute("branchId", branchId);
-
-        model.addAttribute(
-                "branches",
-                branchRepository.findAllByOrderByBranchNameAsc()
-        );
+        model.addAttribute("branches", allBranches);
 
         return "admin/news/list";
     }
@@ -143,8 +171,8 @@ public class AdminNewsController {
             return "error/403";
         }
 
-        NewsArticle news = newsRepository.findById(id).orElse(null);
-        if (news == null) {
+        CmsPost news = cmsPostRepository.findById(id).orElse(null);
+        if (news == null || news.getPostType() != CmsPostType.NEWS_ARTICLE) {
             return "redirect:/admin/news";
         }
 
@@ -209,16 +237,19 @@ public class AdminNewsController {
 
         User admin = getLoggedInUser(session);
 
-        NewsArticle news = new NewsArticle();
+        CmsPost news = new CmsPost();
+        news.setPostType(CmsPostType.NEWS_ARTICLE);
         news.setTitle(dto.getTitle().trim());
         news.setSlug(generateUniqueSlug(dto.getTitle()));
-        news.setSummary(
-                dto.getSummary() == null ? null : dto.getSummary().trim()
-        );
-        news.setContent(htmlSanitizerService.sanitize(dto.getContent()));
-        news.setThumbnail(dto.getThumbnail());
-        news.setBranch(branch);
-        news.setCreatedBy(admin);
+        news.setContentBody(htmlSanitizerService.sanitize(dto.getContent()));
+        news.setAuthorUser(admin);
+        news.setLikeCount(0);
+
+        CmsPostMetaVO meta = news.getOrCreateMeta();
+        meta.setSummary(dto.getSummary() == null ? null : dto.getSummary().trim());
+        meta.setThumbnailUrl(dto.getThumbnail());
+        meta.setUpdatedAt(LocalDateTime.now());
+        news.applyBranch(branch);
 
         String newsStatus = "PUBLISHED".equals(dto.getStatus())
                 ? "PUBLISHED"
@@ -230,15 +261,14 @@ public class AdminNewsController {
             news.setPublishedAt(LocalDateTime.now());
         }
 
-        newsRepository.save(news);
+        cmsPostRepository.save(news);
 
-        // Ghi nhận Audit Log (FT31)
         auditLogService.logAction(
                 admin,
                 branch,
                 "CREATE_NEWS",
                 "news_articles",
-                news.getNewsId(),
+                news.getPostId(),
                 request.getRemoteAddr(),
                 null,
                 Map.of("title", news.getTitle(), "status", news.getStatus(), "branch", branch.getBranchName())
@@ -255,25 +285,19 @@ public class AdminNewsController {
             return "error/403";
         }
 
-        NewsArticle news = newsRepository.findById(id).orElse(null);
-        if (news == null) return "redirect:/admin/news";
+        CmsPost news = cmsPostRepository.findById(id).orElse(null);
+        if (news == null || news.getPostType() != CmsPostType.NEWS_ARTICLE) return "redirect:/admin/news";
 
         NewsUpdateDTO dto = new NewsUpdateDTO();
-        dto.setNewsId(news.getNewsId());
+        dto.setNewsId(news.getPostId());
         dto.setTitle(news.getTitle());
         dto.setSummary(news.getSummary());
-        dto.setContent(news.getContent());
+        dto.setContent(news.getContentBody());
         dto.setThumbnail(news.getThumbnail());
         dto.setStatus(news.getStatus());
-
-        dto.setBranchId(
-                news.getBranch() != null
-                        ? news.getBranch().getBranchId()
-                        : null
-        );
+        dto.setBranchId(news.getPostMeta() != null ? news.getPostMeta().getBranchId() : null);
 
         model.addAttribute("newsUpdateDTO", dto);
-
         model.addAttribute(
                 "branches",
                 branchRepository.findByIsActiveTrueOrderByBranchNameAsc()
@@ -298,9 +322,9 @@ public class AdminNewsController {
             return "error/403";
         }
 
-        NewsArticle news = newsRepository.findById(id).orElse(null);
+        CmsPost news = cmsPostRepository.findById(id).orElse(null);
 
-        if (news == null) {
+        if (news == null || news.getPostType() != CmsPostType.NEWS_ARTICLE) {
             return "redirect:/admin/news";
         }
 
@@ -368,18 +392,16 @@ public class AdminNewsController {
         if (!"PUBLISHED".equals(news.getStatus())) {
             news.setSlug(generateUniqueSlug(
                     dto.getTitle(),
-                    news.getNewsId()
+                    news.getPostId()
             ));
         }
 
-        news.setSummary(
-                dto.getSummary() == null ? null : dto.getSummary().trim()
-        );
-        news.setContent(
-                htmlSanitizerService.sanitize(dto.getContent())
-        );
-        news.setThumbnail(dto.getThumbnail());
-        news.setBranch(branch);
+        CmsPostMetaVO meta = news.getOrCreateMeta();
+        meta.setSummary(dto.getSummary() == null ? null : dto.getSummary().trim());
+        meta.setThumbnailUrl(dto.getThumbnail());
+        meta.setUpdatedAt(LocalDateTime.now());
+        news.setContentBody(htmlSanitizerService.sanitize(dto.getContent()));
+        news.applyBranch(branch);
 
         if ("PUBLISHED".equals(newStatus)
                 && news.getPublishedAt() == null) {
@@ -387,16 +409,15 @@ public class AdminNewsController {
         }
 
         news.setStatus(newStatus);
-        newsRepository.save(news);
+        cmsPostRepository.save(news);
 
-        // Ghi nhận Audit Log (FT31)
         User admin = getLoggedInUser(session);
         auditLogService.logAction(
                 admin,
                 branch,
                 "UPDATE_NEWS",
                 "news_articles",
-                news.getNewsId(),
+                news.getPostId(),
                 request.getRemoteAddr(),
                 Map.of("title", oldTitle, "status", oldStatus),
                 Map.of("title", news.getTitle(), "status", newStatus, "branch", branch.getBranchName())
@@ -469,19 +490,23 @@ public class AdminNewsController {
             return "error/403";
         }
 
-        NewsArticle news = newsRepository.findById(id).orElse(null);
-        if (news != null) {
+        CmsPost news = cmsPostRepository.findById(id).orElse(null);
+        if (news != null && news.getPostType() == CmsPostType.NEWS_ARTICLE) {
             User admin = getLoggedInUser(session);
-            commentRepository.deleteByNews_NewsId(news.getNewsId());
-            newsRepository.delete(news);
+            Branch branch = null;
+            if (news.getPostMeta() != null && news.getPostMeta().getBranchId() != null) {
+                branch = branchRepository.findById(news.getPostMeta().getBranchId()).orElse(null);
+            }
+            cmsPostRepository.deleteRepliesByNewsId(news.getPostId());
+            cmsPostRepository.deleteDirectCommentsByNewsId(news.getPostId());
+            cmsPostRepository.delete(news);
 
-            // Ghi nhận Audit Log (FT31)
             auditLogService.logAction(
                     admin,
-                    news.getBranch(),
+                    branch,
                     "DELETE_NEWS",
                     "news_articles",
-                    news.getNewsId(),
+                    news.getPostId(),
                     request.getRemoteAddr(),
                     Map.of("title", news.getTitle(), "slug", news.getSlug()),
                     null
@@ -490,6 +515,27 @@ public class AdminNewsController {
             session.setAttribute("newsSuccess", "Xóa bài viết thành công.");
         }
         return "redirect:/admin/news";
+    }
+
+    private Comparator<CmsPost> buildComparator(String sort, boolean ascending) {
+        Comparator<CmsPost> comparator = switch (sort) {
+            case "title" -> Comparator.comparing(
+                    p -> p.getTitle() == null ? "" : p.getTitle().toLowerCase(Locale.ROOT)
+            );
+            case "publishedAt" -> Comparator.comparing(
+                    CmsPost::getPublishedAt,
+                    Comparator.nullsLast(Comparator.naturalOrder())
+            );
+            case "updatedAt" -> Comparator.comparing(
+                    p -> p.getUpdatedAt() != null ? p.getUpdatedAt() : p.getCreatedAt(),
+                    Comparator.nullsLast(Comparator.naturalOrder())
+            );
+            default -> Comparator.comparing(
+                    CmsPost::getCreatedAt,
+                    Comparator.nullsLast(Comparator.naturalOrder())
+            );
+        };
+        return ascending ? comparator : comparator.reversed();
     }
 
     private String generateUniqueSlug(String title) {
@@ -516,7 +562,7 @@ public class AdminNewsController {
         int counter = 1;
 
         while (true) {
-            NewsArticle existing = newsRepository.findBySlug(slug)
+            CmsPost existing = cmsPostRepository.findBySlug(slug)
                     .orElse(null);
 
             if (existing == null) {
@@ -524,7 +570,7 @@ public class AdminNewsController {
             }
 
             if (currentId != null
-                    && existing.getNewsId().equals(currentId)) {
+                    && existing.getPostId().equals(currentId)) {
                 return slug;
             }
 

@@ -21,9 +21,15 @@ public class WorkflowExecution {
     @Column(name = "execution_id")
     private Long executionId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "version_id", nullable = false)
-    private ClinicalWorkflowVersion version;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "service_id")
+    private Service service;
+
+    @Column(name = "version_id")
+    private Long versionId;
+
+    @Column(name = "version_number")
+    private Integer versionNumber;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "visit_id", nullable = false)
@@ -47,9 +53,11 @@ public class WorkflowExecution {
     @JoinColumn(name = "plan_stage_id")
     private TreatmentPlanStage planStage;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "current_step_id")
-    private ClinicalWorkflowStep currentStep;
+    @Column(name = "current_step_id")
+    private Long currentStepId;
+
+    @Column(name = "current_step_name", length = 200)
+    private String currentStepName;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)

@@ -10,8 +10,8 @@ import com.cvdcms.security.ReceptionAccess;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
 import com.cvdcms.repository.AppointmentBookingLockRepository;
-import com.cvdcms.repository.AppointmentHistoryRepository;
 import com.cvdcms.repository.BranchRepository;
+import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.service.AppointmentLifecycleService;
 import com.cvdcms.service.impl.AppointmentLifecycleServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -43,7 +43,7 @@ class ReceptionCheckInPhase2Test {
     @Mock ReceptionAuditRepository audits;
     @Mock BranchRepository branches;
     @Mock AppointmentBookingLockRepository lockedBranches;
-    @Mock AppointmentHistoryRepository histories;
+    @Mock SystemAuditLogRepository histories;
     @Mock HttpSession session;
 
     AppointmentLifecycleService lifecycle = new AppointmentLifecycleServiceImpl();
@@ -136,7 +136,7 @@ class ReceptionCheckInPhase2Test {
         assertEquals(AppointmentStatus.CHECKED_IN, pending.getStatus());
 
         // Verifies exactly 2 history entries recorded: CONFIRM and CHECK_IN
-        verify(histories, times(2)).save(any(AppointmentHistory.class));
+        verify(histories, times(2)).save(any(SystemAuditLog.class));
         verify(visits).saveAndFlush(any(Visit.class));
         verify(audits).save(any(SystemAuditLog.class));
     }

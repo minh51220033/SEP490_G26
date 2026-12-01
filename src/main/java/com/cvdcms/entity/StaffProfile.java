@@ -1,18 +1,28 @@
 package com.cvdcms.entity;
 
+import com.cvdcms.entity.enums.AssignmentStatus;
+import com.cvdcms.entity.enums.DoctorServicePermissionStatus;
 import com.cvdcms.entity.enums.InsuranceParticipationStatus;
 import com.cvdcms.entity.enums.StaffGender;
 import com.cvdcms.entity.enums.StaffStatus;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
+import com.cvdcms.entity.vo.StaffTaxInsuranceProfileVO;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 @Entity
 @Table(
@@ -36,7 +46,11 @@ public class StaffProfile {
     @JoinColumn(name = "user_id", unique = true)
     private User user;
 
-    @Column(name = "staff_code", nullable = false, length = 20, unique = true)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "primary_branch_id", nullable = false)
+    private Branch primaryBranch;
+
+    @Column(name = "staff_code", nullable = false, length = 30, unique = true)
     private String staffCode;
 
     @Column(name = "full_name", nullable = false, length = 150)
@@ -49,87 +63,31 @@ public class StaffProfile {
     @Column(name = "dob")
     private LocalDate dob;
 
-    @Column(name = "phone_number", length = 20)
+    @Column(name = "phone_number", length = 25)
     private String phoneNumber;
 
-    @Column(name = "email", length = 100)
+    @Column(name = "email", length = 150)
     private String email;
-
-    @Column(name = "id_card_number", length = 20)
-    private String idCardNumber;
-
-    @Column(name = "department", length = 100)
-    private String department;
 
     @Column(name = "position_title", length = 100)
     private String positionTitle;
 
-    @Column(name = "specialty", length = 150)
-    private String specialty;
-
-    @Column(name = "practice_license_no", length = 50)
+    @Column(name = "practice_license_no", length = 80)
     private String practiceLicenseNo;
-
-    @Column(name = "tax_code", length = 30)
-    private String taxCode;
-
-    @Column(name = "is_tax_resident", nullable = false)
-    private Boolean isTaxResident = true;
-
-    @Column(name = "contract_type", nullable = false, length = 30)
-    private String contractType = "FULL_CONTRACT";
-
-    @Column(name = "has_personal_deduction", nullable = false)
-    private Boolean hasPersonalDeduction = true;
-
-    @Column(name = "dependent_count", nullable = false)
-    private Integer dependentCount = 0;
-
-    @Column(name = "has_tax_commitment", nullable = false)
-    private Boolean hasTaxCommitment = false;
-
-    @Column(name = "moh_doctor_code", length = 50)
-    private String mohDoctorCode;
 
     @Column(name = "base_salary", nullable = false, precision = 15, scale = 2)
     private BigDecimal baseSalary = BigDecimal.ZERO;
 
-    @Column(name = "allowance_amount", nullable = false, precision = 15, scale = 2)
-    private BigDecimal allowanceAmount = BigDecimal.ZERO;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "tax_insurance_profile_json", columnDefinition = "json")
+    private StaffTaxInsuranceProfileVO taxInsuranceProfile;
 
-    @Column(name = "insurance_salary", nullable = false, precision = 15, scale = 2)
-    private BigDecimal insuranceSalary = BigDecimal.ZERO;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "insurance_participation_status", nullable = false, length = 30)
-    private InsuranceParticipationStatus insuranceParticipationStatus = InsuranceParticipationStatus.UNVERIFIED;
-
-    @Column(name = "insurance_effective_from")
-    private LocalDate insuranceEffectiveFrom;
-
-    @Column(name = "insurance_effective_to")
-    private LocalDate insuranceEffectiveTo;
-
-    @Column(name = "insurance_employee_rate_override", precision = 5, scale = 2)
-    private BigDecimal insuranceEmployeeRateOverride;
-
-    @Column(name = "insurance_employer_rate_override", precision = 5, scale = 2)
-    private BigDecimal insuranceEmployerRateOverride;
-
-    @Column(name = "insurance_exemption_reason", length = 255)
-    private String insuranceExemptionReason;
-
-    @Column(name = "bank_account_number", length = 30)
-    private String bankAccountNumber;
-
-    @Column(name = "bank_name", length = 100)
-    private String bankName;
-
-    @Column(name = "hire_date")
-    private LocalDate hireDate;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "employment_profile_json", columnDefinition = "json")
+    private StaffEmploymentProfileVO employmentProfile;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 20)
+    @Column(name = "status", nullable = false, length = 30)
     private StaffStatus status = StaffStatus.ACTIVE;
 
     @CreationTimestamp
@@ -137,6 +95,279 @@ public class StaffProfile {
     private LocalDateTime createdAt;
 
     @UpdateTimestamp
-    @Column(name = "updated_at")
+    @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
+    public StaffTaxInsuranceProfileVO getOrCreateTaxInsuranceProfile() {
+        if (this.taxInsuranceProfile == null) {
+            this.taxInsuranceProfile = new StaffTaxInsuranceProfileVO();
+        }
+        return this.taxInsuranceProfile;
+    }
+
+    public StaffEmploymentProfileVO getOrCreateEmploymentProfile() {
+        if (this.employmentProfile == null) {
+            this.employmentProfile = new StaffEmploymentProfileVO();
+        }
+        return this.employmentProfile;
+    }
+
+    // ==================== HELPER METHODS FOR ABSORBED TABLES ====================
+
+    @Transient
+    public Set<Long> getActiveBranchIds(LocalDate referenceDate) {
+        LocalDate today = referenceDate != null ? referenceDate : LocalDate.now();
+        Set<Long> ids = new LinkedHashSet<>();
+        if (this.primaryBranch != null && this.primaryBranch.getBranchId() != null) {
+            ids.add(this.primaryBranch.getBranchId());
+        }
+        if (this.employmentProfile != null && this.employmentProfile.getBranchAssignments() != null) {
+            for (StaffEmploymentProfileVO.BranchAssignmentVO a : this.employmentProfile.getBranchAssignments()) {
+                if (a == null || a.getBranchId() == null) continue;
+                if (a.getStatus() != null && a.getStatus() != AssignmentStatus.ACTIVE) continue;
+                if (a.getStartDate() != null && a.getStartDate().isAfter(today)) continue;
+                if (a.getEndDate() != null && a.getEndDate().isBefore(today)) continue;
+                ids.add(a.getBranchId());
+            }
+        }
+        return ids;
+    }
+
+    @Transient
+    public Set<Long> getActiveBranchIds() {
+        return getActiveBranchIds(LocalDate.now());
+    }
+
+    @Transient
+    public List<StaffEmploymentProfileVO.BranchAssignmentVO> getBranchAssignmentsList() {
+        if (this.employmentProfile == null || this.employmentProfile.getBranchAssignments() == null) {
+            return Collections.emptyList();
+        }
+        return this.employmentProfile.getBranchAssignments();
+    }
+
+    @Transient
+    public List<StaffEmploymentProfileVO.ServicePermissionVO> getServicePermissionsList() {
+        if (this.employmentProfile == null || this.employmentProfile.getServicePermissions() == null) {
+            return Collections.emptyList();
+        }
+        return this.employmentProfile.getServicePermissions();
+    }
+
+    @Transient
+    public List<StaffEmploymentProfileVO.ServicePermissionVO> getActiveServicePermissions() {
+        return getServicePermissionsList().stream()
+                .filter(p -> p != null && (p.getStatus() == null || p.getStatus() == DoctorServicePermissionStatus.ACTIVE))
+                .toList();
+    }
+
+    // ==================== @Transient DELEGATING ACCESSORS (employment_profile_json) ====================
+
+    @Transient
+    public String getIdCardNumber() {
+        return employmentProfile != null ? employmentProfile.getIdCardNumber() : null;
+    }
+
+    public void setIdCardNumber(String idCardNumber) {
+        getOrCreateEmploymentProfile().setIdCardNumber(idCardNumber);
+    }
+
+    @Transient
+    public String getDepartment() {
+        return employmentProfile != null ? employmentProfile.getDepartment() : null;
+    }
+
+    public void setDepartment(String department) {
+        getOrCreateEmploymentProfile().setDepartment(department);
+    }
+
+    @Transient
+    public String getSpecialty() {
+        return employmentProfile != null ? employmentProfile.getSpecialty() : null;
+    }
+
+    public void setSpecialty(String specialty) {
+        getOrCreateEmploymentProfile().setSpecialty(specialty);
+    }
+
+    @Transient
+    public String getMohDoctorCode() {
+        return employmentProfile != null ? employmentProfile.getMohDoctorCode() : null;
+    }
+
+    public void setMohDoctorCode(String mohDoctorCode) {
+        getOrCreateEmploymentProfile().setMohDoctorCode(mohDoctorCode);
+    }
+
+    @Transient
+    public String getBankAccountNumber() {
+        return employmentProfile != null ? employmentProfile.getBankAccountNumber() : null;
+    }
+
+    public void setBankAccountNumber(String bankAccountNumber) {
+        getOrCreateEmploymentProfile().setBankAccountNumber(bankAccountNumber);
+    }
+
+    @Transient
+    public String getBankName() {
+        return employmentProfile != null ? employmentProfile.getBankName() : null;
+    }
+
+    public void setBankName(String bankName) {
+        getOrCreateEmploymentProfile().setBankName(bankName);
+    }
+
+    @Transient
+    public LocalDate getHireDate() {
+        return employmentProfile != null ? employmentProfile.getHireDate() : null;
+    }
+
+    public void setHireDate(LocalDate hireDate) {
+        getOrCreateEmploymentProfile().setHireDate(hireDate);
+    }
+
+    // ==================== @Transient DELEGATING ACCESSORS (tax_insurance_profile_json) ====================
+
+    @Transient
+    public String getTaxCode() {
+        return taxInsuranceProfile != null ? taxInsuranceProfile.getTaxCode() : null;
+    }
+
+    public void setTaxCode(String taxCode) {
+        getOrCreateTaxInsuranceProfile().setTaxCode(taxCode);
+    }
+
+    @Transient
+    public Boolean getIsTaxResident() {
+        return taxInsuranceProfile != null && taxInsuranceProfile.getIsTaxResident() != null
+                ? taxInsuranceProfile.getIsTaxResident()
+                : Boolean.TRUE;
+    }
+
+    public void setIsTaxResident(Boolean isTaxResident) {
+        getOrCreateTaxInsuranceProfile().setIsTaxResident(isTaxResident != null ? isTaxResident : Boolean.TRUE);
+    }
+
+    @Transient
+    public String getContractType() {
+        return taxInsuranceProfile != null && taxInsuranceProfile.getContractType() != null
+                ? taxInsuranceProfile.getContractType()
+                : "FULL_CONTRACT";
+    }
+
+    public void setContractType(String contractType) {
+        getOrCreateTaxInsuranceProfile().setContractType(contractType != null ? contractType : "FULL_CONTRACT");
+    }
+
+    @Transient
+    public Boolean getHasPersonalDeduction() {
+        return taxInsuranceProfile != null && taxInsuranceProfile.getHasPersonalDeduction() != null
+                ? taxInsuranceProfile.getHasPersonalDeduction()
+                : Boolean.TRUE;
+    }
+
+    public void setHasPersonalDeduction(Boolean hasPersonalDeduction) {
+        getOrCreateTaxInsuranceProfile().setHasPersonalDeduction(hasPersonalDeduction != null ? hasPersonalDeduction : Boolean.TRUE);
+    }
+
+    @Transient
+    public Integer getDependentCount() {
+        return taxInsuranceProfile != null && taxInsuranceProfile.getDependentCount() != null
+                ? taxInsuranceProfile.getDependentCount()
+                : 0;
+    }
+
+    public void setDependentCount(Integer dependentCount) {
+        getOrCreateTaxInsuranceProfile().setDependentCount(dependentCount != null ? dependentCount : 0);
+    }
+
+    @Transient
+    public Boolean getHasTaxCommitment() {
+        return taxInsuranceProfile != null && taxInsuranceProfile.getHasTaxCommitment() != null
+                ? taxInsuranceProfile.getHasTaxCommitment()
+                : Boolean.FALSE;
+    }
+
+    public void setHasTaxCommitment(Boolean hasTaxCommitment) {
+        getOrCreateTaxInsuranceProfile().setHasTaxCommitment(hasTaxCommitment != null ? hasTaxCommitment : Boolean.FALSE);
+    }
+
+    @Transient
+    public BigDecimal getAllowanceAmount() {
+        return taxInsuranceProfile != null && taxInsuranceProfile.getAllowanceAmount() != null
+                ? taxInsuranceProfile.getAllowanceAmount()
+                : BigDecimal.ZERO;
+    }
+
+    public void setAllowanceAmount(BigDecimal allowanceAmount) {
+        getOrCreateTaxInsuranceProfile().setAllowanceAmount(allowanceAmount != null ? allowanceAmount : BigDecimal.ZERO);
+    }
+
+    @Transient
+    public BigDecimal getInsuranceSalary() {
+        return taxInsuranceProfile != null && taxInsuranceProfile.getInsuranceSalary() != null
+                ? taxInsuranceProfile.getInsuranceSalary()
+                : BigDecimal.ZERO;
+    }
+
+    public void setInsuranceSalary(BigDecimal insuranceSalary) {
+        getOrCreateTaxInsuranceProfile().setInsuranceSalary(insuranceSalary != null ? insuranceSalary : BigDecimal.ZERO);
+    }
+
+    @Transient
+    public InsuranceParticipationStatus getInsuranceParticipationStatus() {
+        return taxInsuranceProfile != null && taxInsuranceProfile.getInsuranceParticipationStatus() != null
+                ? taxInsuranceProfile.getInsuranceParticipationStatus()
+                : InsuranceParticipationStatus.UNVERIFIED;
+    }
+
+    public void setInsuranceParticipationStatus(InsuranceParticipationStatus status) {
+        getOrCreateTaxInsuranceProfile().setInsuranceParticipationStatus(
+                status != null ? status : InsuranceParticipationStatus.UNVERIFIED);
+    }
+
+    @Transient
+    public LocalDate getInsuranceEffectiveFrom() {
+        return taxInsuranceProfile != null ? taxInsuranceProfile.getInsuranceEffectiveFrom() : null;
+    }
+
+    public void setInsuranceEffectiveFrom(LocalDate from) {
+        getOrCreateTaxInsuranceProfile().setInsuranceEffectiveFrom(from);
+    }
+
+    @Transient
+    public LocalDate getInsuranceEffectiveTo() {
+        return taxInsuranceProfile != null ? taxInsuranceProfile.getInsuranceEffectiveTo() : null;
+    }
+
+    public void setInsuranceEffectiveTo(LocalDate to) {
+        getOrCreateTaxInsuranceProfile().setInsuranceEffectiveTo(to);
+    }
+
+    @Transient
+    public BigDecimal getInsuranceEmployeeRateOverride() {
+        return taxInsuranceProfile != null ? taxInsuranceProfile.getInsuranceEmployeeRateOverride() : null;
+    }
+
+    public void setInsuranceEmployeeRateOverride(BigDecimal rate) {
+        getOrCreateTaxInsuranceProfile().setInsuranceEmployeeRateOverride(rate);
+    }
+
+    @Transient
+    public BigDecimal getInsuranceEmployerRateOverride() {
+        return taxInsuranceProfile != null ? taxInsuranceProfile.getInsuranceEmployerRateOverride() : null;
+    }
+
+    public void setInsuranceEmployerRateOverride(BigDecimal rate) {
+        getOrCreateTaxInsuranceProfile().setInsuranceEmployerRateOverride(rate);
+    }
+
+    @Transient
+    public String getInsuranceExemptionReason() {
+        return taxInsuranceProfile != null ? taxInsuranceProfile.getInsuranceExemptionReason() : null;
+    }
+
+    public void setInsuranceExemptionReason(String reason) {
+        getOrCreateTaxInsuranceProfile().setInsuranceExemptionReason(reason);
+    }
 }

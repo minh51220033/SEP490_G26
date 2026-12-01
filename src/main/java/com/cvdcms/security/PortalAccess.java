@@ -4,7 +4,7 @@ import com.cvdcms.entity.AccountPatientProfile;
 import com.cvdcms.repository.AccountPatientProfileRepository;
 
 import com.cvdcms.entity.PatientProfile;
-import com.cvdcms.entity.Role;
+import com.cvdcms.security.RbacCatalog.RoleView;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.UserType;
 import com.cvdcms.repository.PatientProfileRepository;
@@ -45,7 +45,7 @@ public class PortalAccess {
         return user;
     }
 
-    private boolean isPatientRole(Role role) {
+    private boolean isPatientRole(RoleView role) {
         return role != null && !Boolean.FALSE.equals(role.getIsActive()) && role.getRoleName() != null
                 && ("BENH_NHAN".equalsIgnoreCase(role.getRoleName())
                     || "ROLE_BENH_NHAN".equalsIgnoreCase(role.getRoleName())

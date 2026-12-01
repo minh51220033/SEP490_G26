@@ -3,6 +3,7 @@ package com.cvdcms.service.impl;
 import com.cvdcms.DTO.*;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.CrmInteractionVO;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.CustomerCareService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -65,8 +66,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
     @org.springframework.context.annotation.Lazy
     private com.cvdcms.service.ReceptionAppointmentService receptionAppointmentService;
 
-    private final CustomerCareTaskRepository taskRepository;
-    private final CustomerCareInteractionRepository interactionRepository;
+    private final CrmTaskRepository taskRepository;
     private final PatientProfileRepository patientRepository;
     private final BranchRepository branchRepository;
     private final StaffProfileRepository staffRepository;
@@ -86,8 +86,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
     }
 
     public CustomerCareServiceImpl(
-            CustomerCareTaskRepository taskRepository,
-            CustomerCareInteractionRepository interactionRepository,
+            CrmTaskRepository taskRepository,
             PatientProfileRepository patientRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffRepository,
@@ -97,7 +96,6 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             UserRepository userRepository) {
         this(
                 taskRepository,
-                interactionRepository,
                 patientRepository,
                 branchRepository,
                 staffRepository,
@@ -112,8 +110,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
 
     @Autowired
     public CustomerCareServiceImpl(
-            CustomerCareTaskRepository taskRepository,
-            CustomerCareInteractionRepository interactionRepository,
+            CrmTaskRepository taskRepository,
             PatientProfileRepository patientRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffRepository,
@@ -124,7 +121,6 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             ClinicalExaminationRepository clinicalExaminationRepository,
             ExaminationDiagnosisRepository examinationDiagnosisRepository) {
         this.taskRepository = taskRepository;
-        this.interactionRepository = interactionRepository;
         this.patientRepository = patientRepository;
         this.branchRepository = branchRepository;
         this.staffRepository = staffRepository;
@@ -288,7 +284,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
     /**
      * Kiểm tra người dùng hiện tại có quyền truy cập vào công việc {@code task} hay không (đối chiếu chi nhánh đối với non-ADMIN).
      */
-    private String assertCanAccessTask(CustomerCareTask task, Long userId) {
+    private String assertCanAccessTask(CrmTask task, Long userId) {
         String careRole = requireCareRole(userId);
         if ("ADMIN".equals(careRole)) {
             return careRole;
@@ -407,7 +403,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             for (Prescription pr : prescriptions) {
                 if (pr.getPatientProfile() != null) branchPatientIds.add(pr.getPatientProfile().getProfileId());
             }
-            for (CustomerCareTask t : taskRepository.findAllByBranchWithDetails(effectiveBranchId)) {
+            for (CrmTask t : taskRepository.findAllByBranchAndTypesWithDetails(effectiveBranchId, CrmTaskRepository.CUSTOMER_CARE_TYPES)) {
                 if (t.getPatientProfile() != null) branchPatientIds.add(t.getPatientProfile().getProfileId());
             }
         }
@@ -517,8 +513,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
     public Map<String, Object> getSummary(Long branchId, Long userId) {
         Long effectiveBranchId = resolveAndAuthorizeBranchId(branchId, userId, false);
 
-        List<CustomerCareTask> tasks = taskRepository.findAllByBranchWithDetails(effectiveBranchId);
-        Map<Long, List<CustomerCareInteraction>> interactionsByTask = loadInteractionsMapByBranch(effectiveBranchId);
+        List<CrmTask> tasks = taskRepository.findAllByBranchAndTypesWithDetails(effectiveBranchId, CrmTaskRepository.CUSTOMER_CARE_TYPES);
         LocalDate today = LocalDate.now(CLINIC_ZONE);
         Long currentStaffId = userId != null
                 ? staffRepository.findByUser_UserId(userId).map(StaffProfile::getStaffId).orElse(null)
@@ -549,11 +544,11 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         );
         groups.forEach(g -> groupCounts.put(g, 0L));
 
-        for (CustomerCareTask t : tasks) {
-            List<CustomerCareInteraction> taskInteractions = interactionsByTask.getOrDefault(t.getTaskId(), List.of());
-            CustomerCareInteraction latest = taskInteractions.isEmpty() ? null : taskInteractions.get(0);
+        for (CrmTask t : tasks) {
+            List<CrmInteractionVO> taskInteractions = getSortedInteractions(t);
+            CrmInteractionVO latest = taskInteractions.isEmpty() ? null : taskInteractions.get(0);
 
-            CustomerCareTaskStatus st = t.getStatus();
+            CustomerCareTaskStatus st = t.getCareStatus();
             boolean isActionable = st == CustomerCareTaskStatus.PENDING || st == CustomerCareTaskStatus.IN_PROGRESS;
             boolean isActive = isActionable || st == CustomerCareTaskStatus.ESCALATED_TO_DOCTOR;
 
@@ -684,16 +679,15 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             bad("Từ ngày không được lớn hơn Đến ngày.");
         }
 
-        List<CustomerCareTask> allTasks = taskRepository.findAllByBranchWithDetails(effectiveBranchId);
-        Map<Long, List<CustomerCareInteraction>> interactionsByTask = loadInteractionsMapByBranch(effectiveBranchId);
+        List<CrmTask> allTasks = taskRepository.findAllByBranchAndTypesWithDetails(effectiveBranchId, CrmTaskRepository.CUSTOMER_CARE_TYPES);
 
         LocalDate today = LocalDate.now(CLINIC_ZONE);
         Long currentStaffId = Boolean.TRUE.equals(myTasksOnly) || "MY_TASKS".equalsIgnoreCase(tabGroup)
                 ? (userId != null ? staffRepository.findByUser_UserId(userId).map(StaffProfile::getStaffId).orElse(null) : null)
                 : null;
 
-        List<CustomerCareTask> matchedTasks = filterTasks(
-                allTasks, interactionsByTask, today,
+        List<CrmTask> matchedTasks = filterTasks(
+                allTasks, today,
                 tabGroup, status, assignedStaffId, escalatedToDoctorId,
                 fromDate, toDate, keyword, dueFilter, careGroupFilter,
                 doctorResponseFilter, myTasksOnly, currentStaffId
@@ -717,7 +711,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         }
         int end = Math.min(start + pageable.getPageSize(), total);
         List<CustomerCareTaskDTO> pageContent = matchedTasks.subList(start, end).stream()
-                .map(task -> toTaskDTO(task, interactionsByTask.getOrDefault(task.getTaskId(), List.of()), false))
+                .map(task -> toTaskDTO(task, getSortedInteractions(task), false))
                 .toList();
         return new PageImpl<>(pageContent, pageable, total);
     }
@@ -743,22 +737,21 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             bad("Ngày bắt đầu không được lớn hơn ngày kết thúc.");
         }
 
-        List<CustomerCareTask> allTasks = taskRepository.findAllByBranchWithDetails(effectiveBranchId);
-        Map<Long, List<CustomerCareInteraction>> interactionsByTask = loadInteractionsMapByBranch(effectiveBranchId);
+        List<CrmTask> allTasks = taskRepository.findAllByBranchAndTypesWithDetails(effectiveBranchId, CrmTaskRepository.CUSTOMER_CARE_TYPES);
         LocalDate today = LocalDate.now(CLINIC_ZONE);
         Long currentStaffId = Boolean.TRUE.equals(myTasksOnly)
                 ? (userId != null ? staffRepository.findByUser_UserId(userId).map(StaffProfile::getStaffId).orElse(null) : null)
                 : null;
 
-        List<CustomerCareTask> matched = filterTasks(
-                allTasks, interactionsByTask, today,
+        List<CrmTask> matched = filterTasks(
+                allTasks, today,
                 "ALL", status, assignedStaffId, escalatedToDoctorId,
                 startDate, endDate, null, null, careGroupFilter,
                 null, myTasksOnly, currentStaffId
         );
 
         return matched.stream()
-                .map(task -> toTaskDTO(task, interactionsByTask.getOrDefault(task.getTaskId(), List.of()), false))
+                .map(task -> toTaskDTO(task, getSortedInteractions(task), false))
                 .toList();
     }
 
@@ -766,9 +759,8 @@ public class CustomerCareServiceImpl implements CustomerCareService {
      * Áp dụng toàn bộ điều kiện lọc (tabGroup, myTasksOnly, careGroupFilter, dueFilter, doctorResponseFilter,
      * status, assignedStaffId, escalatedToDoctorId, khoảng ngày và từ khóa) lên danh sách công việc tại chi nhánh.
      */
-    private List<CustomerCareTask> filterTasks(
-            List<CustomerCareTask> allTasks,
-            Map<Long, List<CustomerCareInteraction>> interactionsByTask,
+    private List<CrmTask> filterTasks(
+            List<CrmTask> allTasks,
             LocalDate today,
             String tabGroup,
             String status,
@@ -790,14 +782,14 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         String normCareGroup = trimToNull(careGroupFilter) == null ? null : careGroupFilter.trim().toUpperCase(Locale.ROOT);
         String normDocResp = trimToNull(doctorResponseFilter) == null ? null : doctorResponseFilter.trim().toUpperCase(Locale.ROOT);
 
-        List<CustomerCareTask> matchedTasks = new ArrayList<>();
-        for (CustomerCareTask task : allTasks) {
-            List<CustomerCareInteraction> taskInteractions = interactionsByTask.getOrDefault(task.getTaskId(), List.of());
-            CustomerCareInteraction latest = taskInteractions.isEmpty() ? null : taskInteractions.get(0);
+        List<CrmTask> matchedTasks = new ArrayList<>();
+        for (CrmTask task : allTasks) {
+            List<CrmInteractionVO> taskInteractions = getSortedInteractions(task);
+            CrmInteractionVO latest = taskInteractions.isEmpty() ? null : taskInteractions.get(0);
 
             if ("MY_TASKS".equals(normGroup)) {
-                boolean isActive = task.getStatus() != CustomerCareTaskStatus.COMPLETED
-                        && task.getStatus() != CustomerCareTaskStatus.CANCELLED;
+                boolean isActive = task.getCareStatus() != CustomerCareTaskStatus.COMPLETED
+                        && task.getCareStatus() != CustomerCareTaskStatus.CANCELLED;
                 if (!isActive || currentStaffId == null || !isTaskAssignedToStaff(task, currentStaffId)) {
                     continue;
                 }
@@ -826,7 +818,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                 if ("WAITING".equals(normDocResp) && hasResp) continue;
                 if ("RESPONDED".equals(normDocResp) && !hasResp) continue;
             }
-            if (normStatus != null && !task.getStatus().name().equalsIgnoreCase(normStatus)) {
+            if (normStatus != null && !task.getCareStatus().name().equalsIgnoreCase(normStatus)) {
                 continue;
             }
             if (assignedStaffId != null && assignedStaffId > 0) {
@@ -835,7 +827,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                 }
             }
             if (escalatedToDoctorId != null && escalatedToDoctorId > 0) {
-                if (task.getEscalatedToDoctor() == null || !escalatedToDoctorId.equals(task.getEscalatedToDoctor().getStaffId())) {
+                if (task.getEscalatedToDoctorId() == null || !escalatedToDoctorId.equals(task.getEscalatedToDoctorId())) {
                     continue;
                 }
             }
@@ -854,23 +846,23 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         return matchedTasks;
     }
 
-    private boolean isTaskAssignedToStaff(CustomerCareTask t, Long staffId) {
+    private boolean isTaskAssignedToStaff(CrmTask t, Long staffId) {
         if (staffId == null) return false;
         boolean isAssignee = t.getAssignedStaff() != null && staffId.equals(t.getAssignedStaff().getStaffId());
-        boolean isEscalatedDoc = t.getEscalatedToDoctor() != null && staffId.equals(t.getEscalatedToDoctor().getStaffId());
+        boolean isEscalatedDoc = t.getEscalatedToDoctorId() != null && staffId.equals(t.getEscalatedToDoctorId());
         return isAssignee || isEscalatedDoc;
     }
 
-    private String resolveDueBucket(CustomerCareTask t, LocalDate today) {
-        if (t.getStatus() == CustomerCareTaskStatus.COMPLETED) return "COMPLETED";
-        if (t.getStatus() == CustomerCareTaskStatus.CANCELLED) return "CANCELLED";
+    private String resolveDueBucket(CrmTask t, LocalDate today) {
+        if (t.getCareStatus() == CustomerCareTaskStatus.COMPLETED) return "COMPLETED";
+        if (t.getCareStatus() == CustomerCareTaskStatus.CANCELLED) return "CANCELLED";
         if (t.getDueDate() == null) return "TODAY";
         if (t.getDueDate().isBefore(today)) return "OVERDUE";
         if (t.getDueDate().isEqual(today)) return "TODAY";
         return "UPCOMING";
     }
 
-    private int resolveSortPriority(CustomerCareTask t, LocalDate today) {
+    private int resolveSortPriority(CrmTask t, LocalDate today) {
         return switch (resolveDueBucket(t, today)) {
             case "OVERDUE" -> 1;
             case "TODAY" -> 2;
@@ -889,11 +881,11 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         if (taskId == null || taskId <= 0) {
             bad("Mã công việc CSKH không hợp lệ.");
         }
-        CustomerCareTask task = taskRepository.findByIdWithDetails(taskId)
+        CrmTask task = taskRepository.findByIdWithDetails(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy công việc CSKH."));
         assertCanAccessTask(task, userId);
 
-        List<CustomerCareInteraction> interactions = interactionRepository.findByTaskIdWithDetails(taskId);
+        List<CrmInteractionVO> interactions = getSortedInteractions(task);
         CustomerCareTaskDTO resultDto = toTaskDTO(task, interactions, true);
         enrichAppointmentCapabilities(resultDto, task, userId);
         return resultDto;
@@ -942,14 +934,14 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         assertNoActiveDuplicateTask(effectiveBranchId, dto.getProfileId(), requestedGroup, resolvedType,
                 dto.getVisitId(), dto.getAppointmentId(), dto.getPrescriptionId(), dto.getDueDate());
 
-        CustomerCareTask task = new CustomerCareTask();
+        CrmTask task = new CrmTask();
         task.setTaskCode(generateUniqueTaskCode());
         task.setBranch(branch);
         task.setPatientProfile(patient);
-        task.setTaskType(resolvedType);
-        task.setDueDate(dto.getDueDate());
-        task.setStatus(CustomerCareTaskStatus.PENDING);
         task.setNotes(formattedNotes);
+        task.setCareTaskType(resolvedType);
+        task.setDueDate(dto.getDueDate());
+        task.setCareStatus(CustomerCareTaskStatus.PENDING);
 
         if (dto.getAssignedStaffId() != null && dto.getAssignedStaffId() > 0) {
             StaffProfile staff = staffRepository.findById(dto.getAssignedStaffId())
@@ -961,8 +953,8 @@ public class CustomerCareServiceImpl implements CustomerCareService {
 
         attachOptionalLinks(task, dto.getVisitId(), dto.getAppointmentId(), dto.getPrescriptionId());
 
-        CustomerCareTask saved = taskRepository.save(task);
-        CustomerCareTask resultTask = saved != null ? saved : task;
+        CrmTask saved = taskRepository.save(task);
+        CrmTask resultTask = saved != null ? saved : task;
         if (notificationService != null) {
             String actorName = resolveActorDisplayName(userId);
             notificationService.notifyTaskCreated(resultTask, userId, actorName, false);
@@ -984,7 +976,8 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             Long prescriptionId,
             LocalDate dueDate) {
 
-        List<CustomerCareTask> existingForPatient = taskRepository.findByPatientProfileIdWithDetails(profileId);
+        List<CrmTask> existingForPatient = taskRepository.findByPatientProfileIdAndTypesWithDetails(
+                profileId, CrmTaskRepository.CUSTOMER_CARE_TYPES);
         if (existingForPatient == null || existingForPatient.isEmpty()) {
             return;
         }
@@ -994,26 +987,26 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             normGroup = "POST_TREATMENT_FOLLOWUP";
         }
 
-        for (CustomerCareTask ex : existingForPatient) {
-            if (ex.getStatus() == CustomerCareTaskStatus.COMPLETED || ex.getStatus() == CustomerCareTaskStatus.CANCELLED) {
+        for (CrmTask ex : existingForPatient) {
+            if (ex.getCareStatus() == CustomerCareTaskStatus.COMPLETED || ex.getCareStatus() == CustomerCareTaskStatus.CANCELLED) {
                 continue;
             }
             if (ex.getBranch() != null && branchId != null && !branchId.equals(ex.getBranch().getBranchId())) {
                 continue;
             }
             String exGroup = resolveCareGroup(ex);
-            boolean sameGroupOrType = normGroup.equalsIgnoreCase(exGroup) || resolvedType == ex.getTaskType();
+            boolean sameGroupOrType = normGroup.equalsIgnoreCase(exGroup) || resolvedType == ex.getCareTaskType();
             if (!sameGroupOrType) {
                 continue;
             }
 
-            if (visitId != null && visitId > 0 && ex.getVisit() != null && visitId.equals(ex.getVisit().getVisitId())) {
+            if (visitId != null && visitId > 0 && visitId.equals(ex.getVisitId())) {
                 bad("Bệnh nhân đã có công việc CSKH đang hoạt động (" + ex.getTaskCode() + ") cho ca khám này. Không thể tạo trùng.");
             }
             if (appointmentId != null && appointmentId > 0 && ex.getAppointment() != null && appointmentId.equals(ex.getAppointment().getAppointmentId())) {
                 bad("Bệnh nhân đã có công việc CSKH đang hoạt động (" + ex.getTaskCode() + ") cho lịch hẹn này. Không thể tạo trùng.");
             }
-            if (prescriptionId != null && prescriptionId > 0 && ex.getPrescription() != null && prescriptionId.equals(ex.getPrescription().getPrescriptionId())) {
+            if (prescriptionId != null && prescriptionId > 0 && prescriptionId.equals(ex.getPrescriptionId())) {
                 bad("Bệnh nhân đã có công việc CSKH đang hoạt động (" + ex.getTaskCode() + ") cho đơn thuốc này. Không thể tạo trùng.");
             }
             if ((visitId == null || visitId <= 0)
@@ -1036,7 +1029,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         if (taskId == null || taskId <= 0) {
             bad("ID công việc không hợp lệ.");
         }
-        CustomerCareTask task = taskRepository.findByIdWithDetails(taskId)
+        CrmTask task = taskRepository.findByIdWithDetails(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy công việc CSKH."));
         assertCanAccessTask(task, userId);
         assertTaskOpenForProcessing(task, "chỉnh sửa / phân công lại");
@@ -1054,8 +1047,8 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             requestedGroup = trimToNull(dto.getTaskType());
         }
         if (requestedGroup != null) {
-            task.setTaskType(mapCareGroupToDbType(requestedGroup));
             task.setNotes(formatNotesWithGroupTag(requestedGroup, dto.getNotes()));
+            task.setCareTaskType(mapCareGroupToDbType(requestedGroup));
         } else if (dto.getNotes() != null) {
             task.setNotes(dto.getNotes().trim());
         }
@@ -1072,13 +1065,12 @@ public class CustomerCareServiceImpl implements CustomerCareService {
 
         attachOptionalLinks(task, dto.getVisitId(), dto.getAppointmentId(), dto.getPrescriptionId());
 
-        CustomerCareTask saved = taskRepository.save(task);
-        CustomerCareTask resultTask = saved != null ? saved : task;
+        CrmTask saved = taskRepository.save(task);
+        CrmTask resultTask = saved != null ? saved : task;
         if (notificationService != null) {
             notificationService.notifyTaskUpdated(resultTask, userId, resolveActorDisplayName(userId));
         }
-        List<CustomerCareInteraction> interactions = interactionRepository.findByTaskIdWithDetails(taskId);
-        return toTaskDTO(resultTask, interactions, true);
+        return toTaskDTO(resultTask, getSortedInteractions(resultTask), true);
     }
 
     /**
@@ -1108,17 +1100,17 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                 continue;
             }
             if (a.getStatus() == AppointmentStatus.CONFIRMED || a.getStatus() == AppointmentStatus.PENDING) {
-                if (!taskRepository.existsByAppointment_AppointmentIdAndTaskType(a.getAppointmentId(), CustomerCareTaskType.APPOINTMENT_REMINDER)) {
-                    CustomerCareTask t = new CustomerCareTask();
+                if (!existsByAppointmentAndCareType(a.getAppointmentId(), CustomerCareTaskType.APPOINTMENT_REMINDER)) {
+                    CrmTask t = new CrmTask();
                     t.setTaskCode(generateUniqueTaskCode());
                     t.setBranch(branch);
                     t.setPatientProfile(a.getPatientProfile());
-                    t.setTaskType(CustomerCareTaskType.APPOINTMENT_REMINDER);
+                    t.setCareTaskType(CustomerCareTaskType.APPOINTMENT_REMINDER);
                     t.setAppointment(a);
                     t.setAssignedStaff(defaultStaff);
                     LocalDate due = a.getAppointmentDate() != null ? a.getAppointmentDate().minusDays(1) : today;
                     t.setDueDate(due);
-                    t.setStatus(CustomerCareTaskStatus.PENDING);
+                    t.setCareStatus(CustomerCareTaskStatus.PENDING);
                     t.setNotes("Nhắc lịch hẹn khám mã " + a.getAppointmentCode()
                             + " ngày " + a.getAppointmentDate()
                             + (a.getService() != null ? " (" + a.getService().getServiceName() + ")" : ""));
@@ -1126,16 +1118,16 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                     createdAppointment++;
                 }
             } else if (a.getStatus() == AppointmentStatus.NO_SHOW) {
-                if (!taskRepository.existsByAppointment_AppointmentIdAndTaskType(a.getAppointmentId(), CustomerCareTaskType.NO_SHOW_RECALL)) {
-                    CustomerCareTask t = new CustomerCareTask();
+                if (!existsByAppointmentAndCareType(a.getAppointmentId(), CustomerCareTaskType.NO_SHOW_RECALL)) {
+                    CrmTask t = new CrmTask();
                     t.setTaskCode(generateUniqueTaskCode());
                     t.setBranch(branch);
                     t.setPatientProfile(a.getPatientProfile());
-                    t.setTaskType(CustomerCareTaskType.NO_SHOW_RECALL);
+                    t.setCareTaskType(CustomerCareTaskType.NO_SHOW_RECALL);
                     t.setAppointment(a);
                     t.setAssignedStaff(defaultStaff);
                     t.setDueDate(today);
-                    t.setStatus(CustomerCareTaskStatus.PENDING);
+                    t.setCareStatus(CustomerCareTaskStatus.PENDING);
                     t.setNotes("Liên hệ đặt lại lịch cho bệnh nhân lỡ hẹn mã " + a.getAppointmentCode());
                     taskRepository.save(t);
                     createdNoShow++;
@@ -1179,7 +1171,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             bad("Dữ liệu kết quả liên hệ không được để trống.");
         }
 
-        CustomerCareTask task = taskRepository.findByIdWithDetails(taskId)
+        CrmTask task = taskRepository.findByIdWithDetails(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy công việc CSKH."));
         assertCanAccessTask(task, userId);
         assertTaskOpenForProcessing(task, "ghi nhận thêm kết quả liên hệ");
@@ -1215,30 +1207,21 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             performer = resolveDefaultCareStaff(userId, task.getBranch().getBranchId());
         }
 
-        CustomerCareInteraction interaction = new CustomerCareInteraction();
-        interaction.setTask(task);
-        interaction.setPatientProfile(task.getPatientProfile());
-        interaction.setStaff(performer);
-        interaction.setChannel(channel);
-        interaction.setContactResult(contactResult);
-        interaction.setNotes(notes);
-        interaction.setNextRetryAt(dto.getNextRetryAt());
-
-        interactionRepository.save(interaction);
+        appendInteraction(task, performer, channel, contactResult, notes, dto.getNextRetryAt());
 
         String requestedStatus = trimToNull(dto.getNextStatus());
         if (requestedStatus != null) {
-            task.setStatus(parseTaskStatus(requestedStatus));
+            task.setCareStatus(parseTaskStatus(requestedStatus));
         } else {
             if (contactResult == ContactResult.NO_ANSWER
                     || contactResult == ContactResult.BUSY
                     || contactResult == ContactResult.FAILED) {
-                task.setStatus(CustomerCareTaskStatus.IN_PROGRESS);
+                task.setCareStatus(CustomerCareTaskStatus.IN_PROGRESS);
                 if (dto.getNextRetryAt() != null) {
                     task.setDueDate(dto.getNextRetryAt().toLocalDate());
                 }
             } else if (contactResult == ContactResult.CONNECTED || contactResult == ContactResult.SCHEDULED_APPOINTMENT) {
-                task.setStatus(CustomerCareTaskStatus.COMPLETED);
+                task.setCareStatus(CustomerCareTaskStatus.COMPLETED);
             }
         }
 
@@ -1252,8 +1235,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             notificationService.notifyTaskUpdated(task, userId, resolveActorDisplayName(userId));
         }
 
-        List<CustomerCareInteraction> updatedInteractions = interactionRepository.findByTaskIdWithDetails(taskId);
-        return toTaskDTO(task, updatedInteractions, true);
+        return toTaskDTO(task, getSortedInteractions(task), true);
     }
 
     // =========================================================================
@@ -1283,7 +1265,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             bad("Lý do chuyển Bác sĩ tối đa 2000 ký tự.");
         }
 
-        CustomerCareTask task = taskRepository.findByIdWithDetails(taskId)
+        CrmTask task = taskRepository.findByIdWithDetails(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy công việc CSKH."));
         assertCanAccessTask(task, userId);
         assertTaskOpenForProcessing(task, "chuyển Bác sĩ");
@@ -1297,37 +1279,29 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             bad("Bác sĩ được chọn hiện không ở trạng thái hoạt động (ACTIVE).");
         }
 
-        task.setEscalatedToDoctor(doctor);
-        task.setEscalatedAt(LocalDateTime.now(CLINIC_ZONE));
-        task.setStatus(CustomerCareTaskStatus.ESCALATED_TO_DOCTOR);
-        task.setEscalationReason(reason);
-        task.setEscalatedByUserId(userId);
-        // Bảo toàn task.notes (ghi chú gốc / lời dặn ban đầu) - không ghi đè bằng lý do chuyển BS!
+        task.getOrCreatePayload().setEscalatedToDoctorId(doctor.getStaffId());
+        task.getOrCreatePayload().setEscalatedToDoctorName(doctor.getFullName());
+        task.getOrCreatePayload().setEscalatedAt(LocalDateTime.now(CLINIC_ZONE));
+        task.getOrCreatePayload().setEscalationReason(reason);
+        task.getOrCreatePayload().setEscalatedByUserId(userId);
+        task.setCareStatus(CustomerCareTaskStatus.ESCALATED_TO_DOCTOR);
 
-        taskRepository.save(task);
-
-        // Ghi nhận mốc lịch sử chuyển Bác sĩ vào customer_care_interactions để không mất dữ liệu các lần chuyển trước
         StaffProfile performer = userId != null ? staffRepository.findByUser_UserId(userId).orElse(null) : null;
         if (performer == null) {
             performer = task.getAssignedStaff() != null ? task.getAssignedStaff() : resolveDefaultCareStaff(userId, task.getBranch().getBranchId());
         }
         if (performer != null) {
-            CustomerCareInteraction escalationLog = new CustomerCareInteraction();
-            escalationLog.setTask(task);
-            escalationLog.setPatientProfile(task.getPatientProfile());
-            escalationLog.setStaff(performer);
-            escalationLog.setChannel(InteractionChannel.IN_PERSON);
-            escalationLog.setContactResult(ContactResult.CONNECTED);
-            escalationLog.setNotes("[Chuyển BS: " + doctor.getFullName() + "] " + reason);
-            interactionRepository.save(escalationLog);
+            appendInteraction(task, performer, InteractionChannel.IN_PERSON, ContactResult.CONNECTED,
+                    "[Chuyển BS: " + doctor.getFullName() + "] " + reason, null);
         }
+
+        taskRepository.save(task);
 
         if (notificationService != null) {
             notificationService.notifyEscalatedToDoctor(task, doctor, userId, resolveActorDisplayName(userId));
         }
 
-        List<CustomerCareInteraction> interactions = interactionRepository.findByTaskIdWithDetails(taskId);
-        CustomerCareTaskDTO            resultDto = toTaskDTO(task, interactions, true);
+        CustomerCareTaskDTO resultDto = toTaskDTO(task, getSortedInteractions(task), true);
         enrichAppointmentCapabilities(resultDto, task, userId);
         return resultDto;
     }
@@ -1356,7 +1330,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             bad("Nội dung phản hồi chuyên môn tối đa 2000 ký tự.");
         }
 
-        CustomerCareTask task = taskRepository.findByIdWithDetails(taskId)
+        CrmTask task = taskRepository.findByIdWithDetails(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy công việc CSKH."));
 
         String careRole = assertCanAccessTask(task, userId);
@@ -1368,48 +1342,49 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         }
         assertTaskOpenForProcessing(task, "cập nhật phản hồi chuyên môn");
 
-        task.setDoctorResponse(responseText);
+        task.getOrCreatePayload().setDoctorResponse(responseText);
         if (task.getEscalatedAt() == null) {
-            task.setEscalatedAt(LocalDateTime.now());
+            task.getOrCreatePayload().setEscalatedAt(LocalDateTime.now());
         }
-        if (task.getEscalatedToDoctor() == null) {
+        if (task.getEscalatedToDoctorId() == null) {
             if (dto.getEscalatedToDoctorId() != null && dto.getEscalatedToDoctorId() > 0) {
-                staffRepository.findById(dto.getEscalatedToDoctorId()).ifPresent(task::setEscalatedToDoctor);
+                staffRepository.findById(dto.getEscalatedToDoctorId()).ifPresent(doc -> {
+                    task.getOrCreatePayload().setEscalatedToDoctorId(doc.getStaffId());
+                    task.getOrCreatePayload().setEscalatedToDoctorName(doc.getFullName());
+                });
             } else {
-                staffRepository.findByUser_UserId(userId).ifPresent(task::setEscalatedToDoctor);
+                staffRepository.findByUser_UserId(userId).ifPresent(doc -> {
+                    task.getOrCreatePayload().setEscalatedToDoctorId(doc.getStaffId());
+                    task.getOrCreatePayload().setEscalatedToDoctorName(doc.getFullName());
+                });
             }
         }
 
         String nextStatus = trimToNull(dto.getNextStatus());
         if (nextStatus != null) {
-            task.setStatus(parseTaskStatus(nextStatus));
+            task.setCareStatus(parseTaskStatus(nextStatus));
+        }
+
+        StaffProfile responder = userId != null ? staffRepository.findByUser_UserId(userId).orElse(null) : null;
+        if (responder == null && task.getEscalatedToDoctorId() != null) {
+            responder = staffRepository.findById(task.getEscalatedToDoctorId()).orElse(null);
+        }
+        if (responder == null) {
+            responder = resolveDefaultCareStaff(userId, task.getBranch().getBranchId());
+        }
+        if (responder != null) {
+            appendInteraction(task, responder, InteractionChannel.IN_PERSON, ContactResult.CONNECTED,
+                    "[Phản hồi BS - " + formatStatusLabel(task.getCareStatus()) + "] " + responseText, null);
         }
 
         taskRepository.save(task);
-
-        // Ghi nhận mốc lịch sử phản hồi của Bác sĩ vào customer_care_interactions (không ghi đè lịch sử gọi cũ)
-        StaffProfile responder = userId != null ? staffRepository.findByUser_UserId(userId).orElse(null) : null;
-        if (responder == null) {
-            responder = task.getEscalatedToDoctor() != null ? task.getEscalatedToDoctor() : resolveDefaultCareStaff(userId, task.getBranch().getBranchId());
-        }
-        if (responder != null) {
-            CustomerCareInteraction docLog = new CustomerCareInteraction();
-            docLog.setTask(task);
-            docLog.setPatientProfile(task.getPatientProfile());
-            docLog.setStaff(responder);
-            docLog.setChannel(InteractionChannel.IN_PERSON);
-            docLog.setContactResult(ContactResult.CONNECTED);
-            docLog.setNotes("[Phản hồi BS - " + formatStatusLabel(task.getStatus()) + "] " + responseText);
-            interactionRepository.save(docLog);
-        }
 
         if (notificationService != null) {
             String docName = responder != null ? responder.getFullName() : resolveActorDisplayName(userId);
             notificationService.notifyDoctorResponded(task, userId, docName);
         }
 
-        List<CustomerCareInteraction> interactions = interactionRepository.findByTaskIdWithDetails(taskId);
-        CustomerCareTaskDTO resultDto = toTaskDTO(task, interactions, true);
+        CustomerCareTaskDTO resultDto = toTaskDTO(task, getSortedInteractions(task), true);
         enrichAppointmentCapabilities(resultDto, task, userId);
         return resultDto;
     }
@@ -1418,14 +1393,15 @@ public class CustomerCareServiceImpl implements CustomerCareService {
      * Khóa xử lý đối với công việc đã đóng (COMPLETED / CANCELLED).
      * Chỉ chặn đúng công việc có taskId tương ứng, không ảnh hưởng các công việc khác của cùng bệnh nhân.
      */
-    private void assertTaskOpenForProcessing(CustomerCareTask task, String actionLabel) {
+    private void assertTaskOpenForProcessing(CrmTask task, String actionLabel) {
         if (task == null || task.getStatus() == null) return;
-        if (task.getStatus() == CustomerCareTaskStatus.COMPLETED) {
+        CustomerCareTaskStatus st = task.getCareStatus();
+        if (st == CustomerCareTaskStatus.COMPLETED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Công việc " + task.getTaskCode() + " đã hoàn thành và được đóng, không thể " + actionLabel
                             + ". Nếu thực sự cần, vui lòng liên hệ Quản trị viên để mở lại công việc.");
         }
-        if (task.getStatus() == CustomerCareTaskStatus.CANCELLED) {
+        if (st == CustomerCareTaskStatus.CANCELLED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Công việc " + task.getTaskCode() + " đã bị hủy, không thể " + actionLabel + ".");
         }
@@ -1435,10 +1411,6 @@ public class CustomerCareServiceImpl implements CustomerCareService {
     // 6B. MỞ LẠI CÔNG VIỆC ĐÃ HOÀN THÀNH (CHỈ ADMIN) - CÓ LÝ DO & AUDIT LOG
     // =========================================================================
 
-    /**
-     * Mở lại công việc CSKH đã {@code COMPLETED} về trạng thái {@code IN_PROGRESS} (chỉ dành cho {@code ADMIN}):
-     * bắt buộc nhập lý do (>= 5 ký tự), ghi mốc lịch sử tương tác, lưu {@code SystemAuditLog} kèm IP và thông báo cho nhân viên liên quan.
-     */
     @Override
     @Transactional
     public CustomerCareTaskDTO reopenTask(Long taskId, String reason, Long userId, String ipAddress) {
@@ -1453,39 +1425,33 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             bad("Lý do mở lại công việc tối đa 1000 ký tự.");
         }
 
-        CustomerCareTask task = taskRepository.findByIdWithDetails(taskId)
+        CrmTask task = taskRepository.findByIdWithDetails(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy công việc CSKH."));
         String careRole = assertCanAccessTask(task, userId);
         if (!"ADMIN".equals(careRole)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Chỉ Quản trị viên (Admin) mới có quyền mở lại công việc CSKH đã hoàn thành.");
         }
-        if (task.getStatus() != CustomerCareTaskStatus.COMPLETED) {
+        if (task.getCareStatus() != CustomerCareTaskStatus.COMPLETED) {
             bad("Chỉ có thể mở lại công việc đang ở trạng thái Đã hoàn thành.");
         }
 
-        String oldStatus = task.getStatus().name();
+        String oldStatus = task.getCareStatus().name();
         LocalDateTime reopenedAt = LocalDateTime.now(CLINIC_ZONE);
-        task.setStatus(CustomerCareTaskStatus.IN_PROGRESS);
-        taskRepository.save(task);
+        task.setCareStatus(CustomerCareTaskStatus.IN_PROGRESS);
 
         String actorName = resolveActorDisplayName(userId);
 
-        // Ghi nhận mốc mở lại vào lịch sử công việc (bản ghi độc lập, không ghi đè lịch sử cũ)
         StaffProfile performer = userId != null ? staffRepository.findByUser_UserId(userId).orElse(null) : null;
         if (performer == null) {
             performer = task.getAssignedStaff();
         }
         if (performer != null) {
-            CustomerCareInteraction reopenLog = new CustomerCareInteraction();
-            reopenLog.setTask(task);
-            reopenLog.setPatientProfile(task.getPatientProfile());
-            reopenLog.setStaff(performer);
-            reopenLog.setChannel(InteractionChannel.IN_PERSON);
-            reopenLog.setContactResult(ContactResult.CONNECTED);
-            reopenLog.setNotes("[Mở lại công việc - " + actorName + "] " + safeReason);
-            interactionRepository.save(reopenLog);
+            appendInteraction(task, performer, InteractionChannel.IN_PERSON, ContactResult.CONNECTED,
+                    "[Mở lại công việc - " + actorName + "] " + safeReason, null);
         }
+
+        taskRepository.save(task);
 
         if (systemAuditLogService != null) {
             User actor = userId != null ? userRepository.findById(userId).orElse(null) : null;
@@ -1494,20 +1460,19 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             oldVal.put("status", oldStatus);
             Map<String, Object> newVal = new LinkedHashMap<>();
             newVal.put("taskCode", task.getTaskCode());
-            newVal.put("status", task.getStatus().name());
+            newVal.put("status", task.getCareStatus().name());
             newVal.put("reopenReason", safeReason);
             newVal.put("reopenedBy", actorName);
             newVal.put("reopenedAt", reopenedAt.toString());
             systemAuditLogService.logAction(actor, task.getBranch(), "CUSTOMER_CARE_TASK_REOPEN",
-                    "customer_care_tasks", task.getTaskId(), ipAddress, oldVal, newVal);
+                    "crm_tasks", task.getTaskId(), ipAddress, oldVal, newVal);
         }
 
         if (notificationService != null) {
             notificationService.notifyTaskReopened(task, safeReason, userId, actorName);
         }
 
-        List<CustomerCareInteraction> interactions = interactionRepository.findByTaskIdWithDetails(taskId);
-        CustomerCareTaskDTO resultDto = toTaskDTO(task, interactions, true);
+        CustomerCareTaskDTO resultDto = toTaskDTO(task, getSortedInteractions(task), true);
         enrichAppointmentCapabilities(resultDto, task, userId);
         return resultDto;
     }
@@ -1540,17 +1505,36 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         String careRole = requireCareRole(userId);
         Long effectiveBranchId = resolveAndAuthorizeBranchId(branchId, userId, false);
 
-        List<CustomerCareInteraction> list = interactionRepository.findInteractionsWithDetails(effectiveBranchId, profileId);
+        List<CrmTask> scopedTasks = (profileId != null)
+                ? taskRepository.findByPatientProfileIdAndTypesWithDetails(profileId, CrmTaskRepository.CUSTOMER_CARE_TYPES)
+                : taskRepository.findAllByBranchAndTypesWithDetails(effectiveBranchId, CrmTaskRepository.CUSTOMER_CARE_TYPES);
+        if (scopedTasks == null) {
+            scopedTasks = List.of();
+        }
+        if (profileId != null && effectiveBranchId != null) {
+            scopedTasks = scopedTasks.stream()
+                    .filter(t -> t.getBranch() != null && effectiveBranchId.equals(t.getBranch().getBranchId()))
+                    .toList();
+        }
 
         if (!"ADMIN".equals(careRole)) {
             Set<Long> allowedBranchIds = resolveAllowedBranches(userId, careRole).stream()
                     .map(Branch::getBranchId)
                     .collect(Collectors.toSet());
-            list = list.stream()
-                    .filter(i -> i.getTask() != null && i.getTask().getBranch() != null
-                            && allowedBranchIds.contains(i.getTask().getBranch().getBranchId()))
+            scopedTasks = scopedTasks.stream()
+                    .filter(t -> t.getBranch() != null && allowedBranchIds.contains(t.getBranch().getBranchId()))
                     .toList();
         }
+
+        List<TaskInteractionEntry> list = new ArrayList<>();
+        for (CrmTask t : scopedTasks) {
+            for (CrmInteractionVO vo : getSortedInteractions(t)) {
+                list.add(new TaskInteractionEntry(t, vo));
+            }
+        }
+        list.sort(Comparator
+                .comparing((TaskInteractionEntry e) -> e.vo().getCreatedAt(), Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(e -> e.vo().getInteractionId(), Comparator.nullsLast(Comparator.reverseOrder())));
 
         // Tính toán khoảng thời gian theo múi giờ Việt Nam (Asia/Ho_Chi_Minh)
         LocalDate today = LocalDate.now(CLINIC_ZONE);
@@ -1609,7 +1593,9 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         final String normResult = contactResult != null && !contactResult.isBlank() && !"ALL".equalsIgnoreCase(contactResult) ? contactResult.trim() : null;
         final String normCareGroup = careGroupFilter != null && !careGroupFilter.isBlank() && !"ALL".equalsIgnoreCase(careGroupFilter) ? careGroupFilter.trim() : null;
 
-        List<CustomerCareInteraction> matched = list.stream().filter(i -> {
+        List<TaskInteractionEntry> matched = list.stream().filter(entry -> {
+            CrmTask t = entry.task();
+            CrmInteractionVO i = entry.vo();
             // Lọc ngày
             if (i.getCreatedAt() != null) {
                 LocalDate createdDate = i.getCreatedAt().atZone(ZoneId.systemDefault())
@@ -1620,35 +1606,36 @@ public class CustomerCareServiceImpl implements CustomerCareService {
 
             // Lọc nhân viên thực hiện
             if (staffId != null && staffId > 0) {
-                if (i.getStaff() == null || !staffId.equals(i.getStaff().getStaffId())) return false;
+                if (!staffId.equals(i.getStaffId())) return false;
             }
 
             // Lọc Bác sĩ (Bác sĩ nhận chuyển giao hoặc Bác sĩ điều trị/kê đơn/lịch hẹn liên kết với ca)
             if (doctorId != null && doctorId > 0) {
-                CustomerCareTask t = i.getTask();
                 boolean isDoctor = t != null && (
-                        (t.getEscalatedToDoctor() != null && doctorId.equals(t.getEscalatedToDoctor().getStaffId()))
-                        || (t.getVisit() != null && t.getVisit().getPrimaryDoctor() != null && doctorId.equals(t.getVisit().getPrimaryDoctor().getStaffId()))
-                        || (t.getPrescription() != null && t.getPrescription().getDoctor() != null && doctorId.equals(t.getPrescription().getDoctor().getStaffId()))
+                        doctorId.equals(t.getEscalatedToDoctorId())
                         || (t.getAppointment() != null && t.getAppointment().getDoctor() != null && doctorId.equals(t.getAppointment().getDoctor().getStaffId()))
+                        || (t.getVisitId() != null && visitRepository != null && visitRepository.findWithDetailsById(t.getVisitId())
+                                .map(v -> v.getPrimaryDoctor() != null && doctorId.equals(v.getPrimaryDoctor().getStaffId())).orElse(false))
+                        || (t.getPrescriptionId() != null && prescriptionRepository != null && prescriptionRepository.findByIdWithDetails(t.getPrescriptionId())
+                                .map(pr -> pr.getDoctor() != null && doctorId.equals(pr.getDoctor().getStaffId())).orElse(false))
                 );
                 if (!isDoctor) return false;
             }
 
             // Lọc Kênh / Hình thức
             if (normChannel != null) {
-                if (i.getChannel() == null || !i.getChannel().name().equalsIgnoreCase(normChannel)) return false;
+                if (i.getChannel() == null || !i.getChannel().equalsIgnoreCase(normChannel)) return false;
             }
 
             // Lọc Kết quả
             if (normResult != null) {
-                if (i.getContactResult() == null || !i.getContactResult().name().equalsIgnoreCase(normResult)) return false;
+                if (i.getContactResult() == null || !i.getContactResult().equalsIgnoreCase(normResult)) return false;
             }
 
             // Lọc Nhóm CSKH
             if (normCareGroup != null) {
-                if (i.getTask() == null) return false;
-                String group = resolveCareGroup(i.getTask());
+                if (t == null) return false;
+                String group = resolveCareGroup(t);
                 if (!group.equalsIgnoreCase(normCareGroup)) {
                     if ("POST_TREATMENT".equalsIgnoreCase(normCareGroup) && !"POST_TREATMENT_FOLLOWUP".equalsIgnoreCase(group)) return false;
                     else if (!group.equalsIgnoreCase(normCareGroup)) return false;
@@ -1658,21 +1645,21 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             // Lọc từ khóa: Tên BN, Mã BN, SĐT, Mã công việc, Ghi chú
             if (normKeyword != null) {
                 boolean hit = false;
-                PatientProfile p = i.getPatientProfile();
+                PatientProfile p = t != null ? t.getPatientProfile() : null;
                 if (p != null) {
                     if (p.getFullName() != null && p.getFullName().toLowerCase(Locale.ROOT).contains(normKeyword)) hit = true;
                     else if (p.getPatientCode() != null && p.getPatientCode().toLowerCase(Locale.ROOT).contains(normKeyword)) hit = true;
                     else if (p.getPhoneNumber() != null && p.getPhoneNumber().toLowerCase(Locale.ROOT).contains(normKeyword)) hit = true;
                 }
-                if (!hit && i.getTask() != null && i.getTask().getTaskCode() != null
-                        && i.getTask().getTaskCode().toLowerCase(Locale.ROOT).contains(normKeyword)) {
+                if (!hit && t != null && t.getTaskCode() != null
+                        && t.getTaskCode().toLowerCase(Locale.ROOT).contains(normKeyword)) {
                     hit = true;
                 }
                 if (!hit && i.getNotes() != null && i.getNotes().toLowerCase(Locale.ROOT).contains(normKeyword)) {
                     hit = true;
                 }
-                if (!hit && i.getStaff() != null && i.getStaff().getFullName() != null
-                        && i.getStaff().getFullName().toLowerCase(Locale.ROOT).contains(normKeyword)) {
+                if (!hit && i.getStaffName() != null
+                        && i.getStaffName().toLowerCase(Locale.ROOT).contains(normKeyword)) {
                     hit = true;
                 }
                 if (!hit) return false;
@@ -1688,7 +1675,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         int toIndex = Math.min(fromIndex + size, total);
 
         List<CustomerCareInteractionDTO> dtos = matched.subList(fromIndex, toIndex).stream()
-                .map(this::toInteractionDTO)
+                .map(e -> toInteractionDTO(e.task(), e.vo()))
                 .toList();
 
         return new PageImpl<>(dtos, pageable != null ? pageable : PageRequest.of(page, size), total);
@@ -1711,8 +1698,11 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         PatientProfile patient = patientRepository.findById(profileId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ bệnh nhân."));
 
-        List<CustomerCareTask> patientTasks = taskRepository.findByPatientProfileIdWithDetails(profileId);
-        List<CustomerCareInteraction> patientInteractions = interactionRepository.findByProfileIdWithDetails(profileId);
+        List<CrmTask> patientTasks = taskRepository.findByPatientProfileIdAndTypesWithDetails(
+                profileId, CrmTaskRepository.CUSTOMER_CARE_TYPES);
+        if (patientTasks == null) {
+            patientTasks = List.of();
+        }
 
         if (!"ADMIN".equals(careRole)) {
             Set<Long> allowedBranchIds = resolveAllowedBranches(userId, careRole).stream()
@@ -1720,10 +1710,6 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                     .collect(Collectors.toSet());
             patientTasks = patientTasks.stream()
                     .filter(t -> t.getBranch() != null && allowedBranchIds.contains(t.getBranch().getBranchId()))
-                    .toList();
-            patientInteractions = patientInteractions.stream()
-                    .filter(i -> i.getTask() != null && i.getTask().getBranch() != null
-                            && allowedBranchIds.contains(i.getTask().getBranch().getBranchId()))
                     .toList();
             boolean preferredInScope = patient.getPreferredBranch() != null
                     && allowedBranchIds.contains(patient.getPreferredBranch().getBranchId());
@@ -1739,21 +1725,24 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             patientTasks = patientTasks.stream()
                     .filter(t -> t.getBranch() != null && effectiveBranchId.equals(t.getBranch().getBranchId()))
                     .toList();
-            patientInteractions = patientInteractions.stream()
-                    .filter(i -> i.getTask() != null && i.getTask().getBranch() != null
-                            && effectiveBranchId.equals(i.getTask().getBranch().getBranchId()))
-                    .toList();
         }
 
-        Map<Long, List<CustomerCareInteraction>> byTask = patientInteractions.stream()
-                .collect(Collectors.groupingBy(i -> i.getTask().getTaskId()));
-
         List<CustomerCareTaskDTO> taskDTOs = patientTasks.stream()
-                .map(t -> toTaskDTO(t, byTask.getOrDefault(t.getTaskId(), List.of()), true))
+                .map(t -> toTaskDTO(t, getSortedInteractions(t), true))
                 .toList();
 
-        List<CustomerCareInteractionDTO> timelineDTOs = patientInteractions.stream()
-                .map(this::toInteractionDTO)
+        List<TaskInteractionEntry> allEntries = new ArrayList<>();
+        for (CrmTask t : patientTasks) {
+            for (CrmInteractionVO vo : getSortedInteractions(t)) {
+                allEntries.add(new TaskInteractionEntry(t, vo));
+            }
+        }
+        allEntries.sort(Comparator
+                .comparing((TaskInteractionEntry e) -> e.vo().getCreatedAt(), Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(e -> e.vo().getInteractionId(), Comparator.nullsLast(Comparator.reverseOrder())));
+
+        List<CustomerCareInteractionDTO> timelineDTOs = allEntries.stream()
+                .map(e -> toInteractionDTO(e.task(), e.vo()))
                 .toList();
 
         Map<String, Object> patientInfo = new LinkedHashMap<>();
@@ -1969,32 +1958,35 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             bad("Ca khám không có thông tin hồ sơ bệnh nhân tương ứng.");
         }
 
-        // 1. Tìm task CSKH đang mở gắn trực tiếp với ca khám này
-        List<CustomerCareTask> visitTasks = taskRepository.findByVisit_VisitId(visitId);
-        CustomerCareTask task = visitTasks.stream()
-                .filter(t -> t.getStatus() != CustomerCareTaskStatus.COMPLETED && t.getStatus() != CustomerCareTaskStatus.CANCELLED)
+        // 1. Tìm task CSKH đang mở gắn trực tiếp với ca khám này hoặc bệnh nhân tại cùng cơ sở
+        Long visitBranchId = visit.getBranch() != null ? visit.getBranch().getBranchId() : null;
+        List<CrmTask> pTasks = taskRepository.findByPatientProfileIdAndTypesWithDetails(
+                visit.getPatientProfile().getProfileId(), CrmTaskRepository.CUSTOMER_CARE_TYPES);
+        if (pTasks == null) {
+            pTasks = List.of();
+        }
+        CrmTask task = pTasks.stream()
+                .filter(t -> visitId.equals(t.getVisitId()))
+                .filter(t -> t.getCareStatus() != CustomerCareTaskStatus.COMPLETED && t.getCareStatus() != CustomerCareTaskStatus.CANCELLED)
                 .findFirst().orElse(null);
 
-        // 2. Nếu không có task gắn visitId, tìm task đang mở gần nhất của bệnh nhân tại cùng cơ sở
         if (task == null) {
-            Long visitBranchId = visit.getBranch() != null ? visit.getBranch().getBranchId() : null;
-            List<CustomerCareTask> pTasks = taskRepository.findByPatientProfileIdWithDetails(visit.getPatientProfile().getProfileId());
             task = pTasks.stream()
-                    .filter(t -> t.getStatus() != CustomerCareTaskStatus.COMPLETED && t.getStatus() != CustomerCareTaskStatus.CANCELLED)
+                    .filter(t -> t.getCareStatus() != CustomerCareTaskStatus.COMPLETED && t.getCareStatus() != CustomerCareTaskStatus.CANCELLED)
                     .filter(t -> visitBranchId == null || (t.getBranch() != null && visitBranchId.equals(t.getBranch().getBranchId())))
                     .findFirst().orElse(null);
         }
 
         // 3. Nếu vẫn chưa có task nào, tự động khởi tạo 1 task sau điều trị gắn với ca khám này
         if (task == null) {
-            task = new CustomerCareTask();
-            task.setTaskCode("CSKH" + (System.currentTimeMillis() % 10000000L));
+            task = new CrmTask();
+            task.setTaskCode(generateUniqueTaskCode());
             task.setPatientProfile(visit.getPatientProfile());
             task.setBranch(visit.getBranch());
-            task.setVisit(visit);
-            task.setTaskType(CustomerCareTaskType.POST_TREATMENT_FOLLOWUP);
+            task.getOrCreatePayload().setVisitId(visit.getVisitId());
+            task.setCareTaskType(CustomerCareTaskType.POST_TREATMENT_FOLLOWUP);
             task.setDueDate(LocalDate.now());
-            task.setStatus(CustomerCareTaskStatus.IN_PROGRESS);
+            task.setCareStatus(CustomerCareTaskStatus.IN_PROGRESS);
             task.setNotes("Tương tác CSKH trực tiếp tại ca khám " + (visit.getVisitCode() != null ? visit.getVisitCode() : ""));
             task.setAssignedStaff(visit.getPrimaryDoctor());
             task = taskRepository.save(task);
@@ -2008,20 +2000,53 @@ public class CustomerCareServiceImpl implements CustomerCareService {
     // CÁC HÀM BỔ TRỢ NGHIỆP VỤ & CHUYỂN ĐỔI DTO
     // =========================================================================
 
-    private Map<Long, List<CustomerCareInteraction>> loadInteractionsMapByBranch(Long branchId) {
-        List<CustomerCareInteraction> list = interactionRepository.findAllByBranchOrderByCreatedAtDesc(branchId);
-        Map<Long, List<CustomerCareInteraction>> map = new HashMap<>();
-        for (CustomerCareInteraction i : list) {
-            map.computeIfAbsent(i.getTask().getTaskId(), k -> new ArrayList<>()).add(i);
+    private record TaskInteractionEntry(CrmTask task, CrmInteractionVO vo) {}
+
+    private List<CrmInteractionVO> getSortedInteractions(CrmTask task) {
+        if (task == null || task.getInteractionsLog() == null || task.getInteractionsLog().isEmpty()) {
+            return List.of();
         }
-        return map;
+        return task.getInteractionsLog().stream()
+                .sorted(Comparator
+                        .comparing(CrmInteractionVO::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(CrmInteractionVO::getInteractionId, Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
     }
 
-    private String resolveCareGroup(CustomerCareTask task) {
-        if (task.getTaskType() == CustomerCareTaskType.DOCTOR_LEAVE_RESCHEDULE) {
+    private void appendInteraction(
+            CrmTask task,
+            StaffProfile performer,
+            InteractionChannel channel,
+            ContactResult contactResult,
+            String notes,
+            LocalDateTime nextRetryAt) {
+        List<CrmInteractionVO> list = new ArrayList<>(task.getOrCreateInteractionsLog());
+        long nextId = list.size() + 1L;
+        list.add(CrmInteractionVO.builder()
+                .interactionId(nextId)
+                .staffId(performer != null ? performer.getStaffId() : null)
+                .staffName(performer != null ? performer.getFullName() : null)
+                .channel(channel != null ? channel.name() : InteractionChannel.PHONE_CALL.name())
+                .contactResult(contactResult != null ? contactResult.name() : null)
+                .notes(notes)
+                .nextRetryAt(nextRetryAt)
+                .createdAt(LocalDateTime.now(CLINIC_ZONE))
+                .build());
+        task.setInteractionsLog(list);
+    }
+
+    private boolean existsByAppointmentAndCareType(Long appointmentId, CustomerCareTaskType careType) {
+        List<CrmTask> list = taskRepository.findByAppointment_AppointmentIdAndTaskTypeIn(
+                appointmentId, CrmTaskRepository.CUSTOMER_CARE_TYPES);
+        return list != null && list.stream().anyMatch(t -> t.getCareTaskType() == careType);
+    }
+
+    private String resolveCareGroup(CrmTask task) {
+        CustomerCareTaskType careType = task.getCareTaskType();
+        if (careType == CustomerCareTaskType.DOCTOR_LEAVE_RESCHEDULE) {
             return "DOCTOR_LEAVE_RESCHEDULE";
         }
-        if (task.getTaskType() == CustomerCareTaskType.PAYMENT_REMINDER) {
+        if (careType == CustomerCareTaskType.PAYMENT_REMINDER) {
             return "PAYMENT_REMINDER";
         }
         String rawNotes = task.getNotes() != null ? task.getNotes() : "";
@@ -2036,10 +2061,10 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         if (rawNotes.startsWith(TAG_FEEDBACK) || lowerNotes.contains("[phan_anh]") || lowerNotes.contains("phản ánh") || lowerNotes.contains("khiếu nại")) {
             return "FEEDBACK_COMPLAINT";
         }
-        if (task.getTaskType() == null) {
+        if (careType == null) {
             return "POST_TREATMENT_FOLLOWUP";
         }
-        return task.getTaskType().name();
+        return careType.name();
     }
 
     private String resolveCareGroupLabel(String careGroup, CustomerCareTaskType taskType) {
@@ -2063,29 +2088,30 @@ public class CustomerCareServiceImpl implements CustomerCareService {
      * Kiểm tra một công việc CSKH có khớp với nhóm tab/bộ lọc ({@code ALL}, {@code ACTIONABLE}, {@code TODAY},
      * {@code OVERDUE}, {@code ESCALATED}, {@code COMPLETED}, {@code DOCTOR_LEAVE}, {@code PAYMENT_REMINDER}...) hay không.
      */
-    private boolean matchesTabGroup(CustomerCareTask task, CustomerCareInteraction latest, String tabGroup, LocalDate today) {
+    private boolean matchesTabGroup(CrmTask task, CrmInteractionVO latest, String tabGroup, LocalDate today) {
         if (tabGroup == null || "ALL".equalsIgnoreCase(tabGroup)) {
             return true;
         }
         String careGroup = resolveCareGroup(task);
         String upperTab = tabGroup.toUpperCase(Locale.ROOT);
+        CustomerCareTaskStatus st = task.getCareStatus();
 
         return switch (upperTab) {
-            case "ACTIONABLE" -> task.getStatus() == CustomerCareTaskStatus.PENDING
-                    || task.getStatus() == CustomerCareTaskStatus.IN_PROGRESS;
-            case "COMPLETED" -> task.getStatus() == CustomerCareTaskStatus.COMPLETED;
-            case "CANCELLED" -> task.getStatus() == CustomerCareTaskStatus.CANCELLED;
+            case "ACTIONABLE" -> st == CustomerCareTaskStatus.PENDING
+                    || st == CustomerCareTaskStatus.IN_PROGRESS;
+            case "COMPLETED" -> st == CustomerCareTaskStatus.COMPLETED;
+            case "CANCELLED" -> st == CustomerCareTaskStatus.CANCELLED;
             case "TODAY" -> {
-                boolean active = task.getStatus() != CustomerCareTaskStatus.COMPLETED
-                        && task.getStatus() != CustomerCareTaskStatus.CANCELLED;
+                boolean active = st != CustomerCareTaskStatus.COMPLETED
+                        && st != CustomerCareTaskStatus.CANCELLED;
                 boolean dueTodayOrOverdue = task.getDueDate() == null || !task.getDueDate().isAfter(today);
                 boolean retryTodayOrOverdue = latest != null && latest.getNextRetryAt() != null
                         && !latest.getNextRetryAt().toLocalDate().isAfter(today);
                 yield active && (dueTodayOrOverdue || retryTodayOrOverdue);
             }
             case "OVERDUE" -> {
-                boolean active = task.getStatus() != CustomerCareTaskStatus.COMPLETED
-                        && task.getStatus() != CustomerCareTaskStatus.CANCELLED;
+                boolean active = st != CustomerCareTaskStatus.COMPLETED
+                        && st != CustomerCareTaskStatus.CANCELLED;
                 boolean isOverdue = task.getDueDate() != null && task.getDueDate().isBefore(today);
                 boolean retryOverdue = latest != null && latest.getNextRetryAt() != null
                         && latest.getNextRetryAt().toLocalDate().isBefore(today);
@@ -2099,13 +2125,13 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             case "NO_SHOW_RECALL" -> "NO_SHOW_RECALL".equals(careGroup);
             case "NO_SERVICE_FOLLOWUP" -> "NO_SERVICE_FOLLOWUP".equals(careGroup);
             case "FEEDBACK_COMPLAINT" -> "FEEDBACK_COMPLAINT".equals(careGroup)
-                    || task.getStatus() == CustomerCareTaskStatus.ESCALATED_TO_DOCTOR;
-            case "ESCALATED" -> task.getStatus() == CustomerCareTaskStatus.ESCALATED_TO_DOCTOR;
+                    || st == CustomerCareTaskStatus.ESCALATED_TO_DOCTOR;
+            case "ESCALATED" -> st == CustomerCareTaskStatus.ESCALATED_TO_DOCTOR;
             default -> careGroup.equalsIgnoreCase(upperTab);
         };
     }
 
-    private boolean matchesKeyword(CustomerCareTask task, String kw) {
+    private boolean matchesKeyword(CrmTask task, String kw) {
         PatientProfile p = task.getPatientProfile();
         if (task.getTaskCode() != null && task.getTaskCode().toLowerCase(Locale.ROOT).contains(kw)) return true;
         if (p != null) {
@@ -2113,18 +2139,22 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             if (p.getPatientCode() != null && p.getPatientCode().toLowerCase(Locale.ROOT).contains(kw)) return true;
             if (p.getPhoneNumber() != null && p.getPhoneNumber().toLowerCase(Locale.ROOT).contains(kw)) return true;
         }
-        if (task.getVisit() != null && task.getVisit().getVisitCode() != null
-                && task.getVisit().getVisitCode().toLowerCase(Locale.ROOT).contains(kw)) return true;
-        if (task.getPrescription() != null && task.getPrescription().getPrescriptionCode() != null
-                && task.getPrescription().getPrescriptionCode().toLowerCase(Locale.ROOT).contains(kw)) return true;
         if (task.getAppointment() != null && task.getAppointment().getAppointmentCode() != null
                 && task.getAppointment().getAppointmentCode().toLowerCase(Locale.ROOT).contains(kw)) return true;
         if (task.getNotes() != null && task.getNotes().toLowerCase(Locale.ROOT).contains(kw)) return true;
         if (task.getDoctorResponse() != null && task.getDoctorResponse().toLowerCase(Locale.ROOT).contains(kw)) return true;
         if (task.getAssignedStaff() != null && task.getAssignedStaff().getFullName() != null
                 && task.getAssignedStaff().getFullName().toLowerCase(Locale.ROOT).contains(kw)) return true;
-        if (task.getEscalatedToDoctor() != null && task.getEscalatedToDoctor().getFullName() != null
-                && task.getEscalatedToDoctor().getFullName().toLowerCase(Locale.ROOT).contains(kw)) return true;
+        if (task.getTaskPayload() != null && task.getTaskPayload().getEscalatedToDoctorName() != null
+                && task.getTaskPayload().getEscalatedToDoctorName().toLowerCase(Locale.ROOT).contains(kw)) return true;
+        if (task.getVisitId() != null && visitRepository != null) {
+            Visit v = visitRepository.findById(task.getVisitId()).orElse(null);
+            if (v != null && v.getVisitCode() != null && v.getVisitCode().toLowerCase(Locale.ROOT).contains(kw)) return true;
+        }
+        if (task.getPrescriptionId() != null && prescriptionRepository != null) {
+            Prescription pr = prescriptionRepository.findById(task.getPrescriptionId()).orElse(null);
+            if (pr != null && pr.getPrescriptionCode() != null && pr.getPrescriptionCode().toLowerCase(Locale.ROOT).contains(kw)) return true;
+        }
         return false;
     }
 
@@ -2174,17 +2204,18 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         return s;
     }
 
-    private void attachOptionalLinks(CustomerCareTask task, Long visitId, Long appointmentId, Long prescriptionId) {
+    private void attachOptionalLinks(CrmTask task, Long visitId, Long appointmentId, Long prescriptionId) {
         if (visitId != null && visitId > 0) {
             visitRepository.findWithDetailsById(visitId)
                     .filter(v -> v.getPatientProfile() != null)
-                    .ifPresent(task::setVisit);
+                    .ifPresent(v -> task.getOrCreatePayload().setVisitId(v.getVisitId()));
         }
         if (appointmentId != null && appointmentId > 0) {
             appointmentRepository.findById(appointmentId).ifPresent(task::setAppointment);
         }
         if (prescriptionId != null && prescriptionId > 0) {
-            prescriptionRepository.findById(prescriptionId).ifPresent(task::setPrescription);
+            prescriptionRepository.findById(prescriptionId)
+                    .ifPresent(pr -> task.getOrCreatePayload().setPrescriptionId(pr.getPrescriptionId()));
         }
     }
 
@@ -2250,12 +2281,12 @@ public class CustomerCareServiceImpl implements CustomerCareService {
     }
 
     /**
-     * Chuyển đổi thực thể {@link CustomerCareTask} cùng danh sách tương tác sang {@link CustomerCareTaskDTO},
+     * Chuyển đổi thực thể {@link CrmTask} cùng danh sách tương tác sang {@link CustomerCareTaskDTO},
      * tự động làm giàu ngữ cảnh khám lâm sàng, chẩn đoán, đơn thuốc, thông tin bác sĩ nghỉ phép (FT01) và công nợ từng đợt (FT02).
      */
     private CustomerCareTaskDTO toTaskDTO(
-            CustomerCareTask t,
-            List<CustomerCareInteraction> interactions,
+            CrmTask t,
+            List<CrmInteractionVO> interactions,
             boolean includeFullInteractions) {
 
         CustomerCareTaskDTO dto = new CustomerCareTaskDTO();
@@ -2280,14 +2311,20 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             dto.setBranchName(b.getBranchName());
         }
 
+        CustomerCareTaskType careType = t.getCareTaskType();
         String careGroup = resolveCareGroup(t);
-        dto.setTaskType(t.getTaskType() != null ? t.getTaskType().name() : null);
+        dto.setTaskType(careType != null ? careType.name() : null);
         dto.setCareGroup(careGroup);
-        dto.setCareGroupLabel(resolveCareGroupLabel(careGroup, t.getTaskType()));
+        dto.setCareGroupLabel(resolveCareGroupLabel(careGroup, careType));
 
-        Visit visit = t.getVisit();
-        if (visit == null && t.getPrescription() != null && t.getPrescription().getVisit() != null) {
-            visit = t.getPrescription().getVisit();
+        Prescription linkedPresc = (t.getPrescriptionId() != null && prescriptionRepository != null)
+                ? prescriptionRepository.findByIdWithDetails(t.getPrescriptionId()).orElse(null)
+                : null;
+        Visit visit = (t.getVisitId() != null && visitRepository != null)
+                ? visitRepository.findWithDetailsById(t.getVisitId()).orElse(null)
+                : null;
+        if (visit == null && linkedPresc != null && linkedPresc.getVisit() != null) {
+            visit = linkedPresc.getVisit();
         }
 
         if (visit != null) {
@@ -2314,7 +2351,6 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             }
         }
 
-        Prescription linkedPresc = t.getPrescription();
         if (linkedPresc == null && visit != null && visit.getVisitId() != null && prescriptionRepository != null) {
             List<Prescription> visitPrescs = prescriptionRepository.findByVisit_VisitIdOrderByCreatedAtDesc(visit.getVisitId());
             if (visitPrescs != null && !visitPrescs.isEmpty()) {
@@ -2335,7 +2371,6 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             }
         }
 
-        // Bổ sung thông tin Khám lâm sàng, Chẩn đoán ICD-10, Lời dặn điều trị (#tab-instructions) & Đơn thuốc
         populateClinicalExaminationContext(dto, visit, linkedPresc, includeFullInteractions);
 
         if (t.getAssignedStaff() != null) {
@@ -2344,10 +2379,17 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             dto.setAssignedStaffName(t.getAssignedStaff().getFullName());
         }
 
-        if (t.getEscalatedToDoctor() != null) {
-            dto.setEscalatedToDoctorId(t.getEscalatedToDoctor().getStaffId());
-            dto.setEscalatedToDoctorCode(t.getEscalatedToDoctor().getStaffCode());
-            dto.setEscalatedToDoctorName(t.getEscalatedToDoctor().getFullName());
+        if (t.getEscalatedToDoctorId() != null) {
+            dto.setEscalatedToDoctorId(t.getEscalatedToDoctorId());
+            StaffProfile escalatedDoc = staffRepository != null
+                    ? staffRepository.findById(t.getEscalatedToDoctorId()).orElse(null)
+                    : null;
+            if (escalatedDoc != null) {
+                dto.setEscalatedToDoctorCode(escalatedDoc.getStaffCode());
+                dto.setEscalatedToDoctorName(escalatedDoc.getFullName());
+            } else if (t.getTaskPayload() != null) {
+                dto.setEscalatedToDoctorName(t.getTaskPayload().getEscalatedToDoctorName());
+            }
         }
         dto.setEscalatedAt(t.getEscalatedAt());
         dto.setDoctorResponse(t.getDoctorResponse());
@@ -2359,22 +2401,23 @@ public class CustomerCareServiceImpl implements CustomerCareService {
 
         LocalDate today = LocalDate.now(CLINIC_ZONE);
         dto.setDueDate(t.getDueDate());
-        boolean isActive = t.getStatus() != CustomerCareTaskStatus.COMPLETED
-                && t.getStatus() != CustomerCareTaskStatus.CANCELLED;
+        CustomerCareTaskStatus careStatus = t.getCareStatus();
+        boolean isActive = careStatus != CustomerCareTaskStatus.COMPLETED
+                && careStatus != CustomerCareTaskStatus.CANCELLED;
         dto.setOverdue(isActive && t.getDueDate() != null && t.getDueDate().isBefore(today));
         dto.setDueToday(isActive && t.getDueDate() != null && t.getDueDate().isEqual(today));
         dto.setDueBucket(resolveDueBucket(t, today));
 
-        dto.setStatus(t.getStatus() != null ? t.getStatus().name() : "PENDING");
-        dto.setStatusLabel(formatStatusLabel(t.getStatus()));
+        dto.setStatus(careStatus != null ? careStatus.name() : "PENDING");
+        dto.setStatusLabel(formatStatusLabel(careStatus));
         dto.setNotes(stripGroupTag(t.getNotes()));
 
-        List<CustomerCareInteraction> safeList = interactions != null ? interactions : List.of();
+        List<CrmInteractionVO> safeList = interactions != null ? interactions : List.of();
         dto.setInteractionCount(safeList.size());
         if (!safeList.isEmpty()) {
-            CustomerCareInteraction latest = safeList.get(0);
-            dto.setLastChannel(latest.getChannel() != null ? latest.getChannel().name() : null);
-            dto.setLastContactResult(latest.getContactResult() != null ? latest.getContactResult().name() : null);
+            CrmInteractionVO latest = safeList.get(0);
+            dto.setLastChannel(latest.getChannel());
+            dto.setLastContactResult(latest.getContactResult());
             dto.setLastInteractionNotes(latest.getNotes());
             dto.setLastContactAt(latest.getCreatedAt());
             dto.setNextRetryAt(latest.getNextRetryAt());
@@ -2395,7 +2438,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                 dto.setDoctorName(a.getDoctor().getFullName());
             }
         }
-        boolean closed = t.getStatus() == CustomerCareTaskStatus.COMPLETED || t.getStatus() == CustomerCareTaskStatus.CANCELLED;
+        boolean closed = careStatus == CustomerCareTaskStatus.COMPLETED || careStatus == CustomerCareTaskStatus.CANCELLED;
         dto.setCanEscalateToDoctor(!closed && canEscalateToDoctor(t));
         if (t.getLeaveRequestId() != null && leaveRequestRepository != null) {
             leaveRequestRepository.findByIdWithDetails(t.getLeaveRequestId()).ifPresent(lr -> {
@@ -2404,8 +2447,8 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                 if (lr.getStaff() != null) {
                     dto.setLeaveDoctorName(lr.getStaff().getFullName());
                 }
-                if (lr.getShift() != null) {
-                    dto.setLeaveShiftName(lr.getShift().getShiftName());
+                if (lr.getShiftCode() != null) {
+                    dto.setLeaveShiftName(lr.getShiftCode().getDefaultName());
                 }
             });
         }
@@ -2435,7 +2478,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         }
 
         if (includeFullInteractions) {
-            dto.setInteractions(safeList.stream().map(this::toInteractionDTO).toList());
+            dto.setInteractions(safeList.stream().map(vo -> toInteractionDTO(t, vo)).toList());
         }
         return dto;
     }
@@ -2555,37 +2598,51 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         dto.setPrescriptionSummary(medParts.isEmpty() ? null : String.join(", ", medParts));
     }
 
-    private CustomerCareInteractionDTO toInteractionDTO(CustomerCareInteraction i) {
+    private CustomerCareInteractionDTO toInteractionDTO(CrmTask task, CrmInteractionVO i) {
         CustomerCareInteractionDTO dto = new CustomerCareInteractionDTO();
         dto.setInteractionId(i.getInteractionId());
-        if (i.getTask() != null) {
-            dto.setTaskId(i.getTask().getTaskId());
-            dto.setTaskCode(i.getTask().getTaskCode());
-            dto.setTaskType(i.getTask().getTaskType() != null ? i.getTask().getTaskType().name() : null);
-            String grp = resolveCareGroup(i.getTask());
-            dto.setCareGroupLabel(resolveCareGroupLabel(grp, i.getTask().getTaskType()));
-            dto.setTaskStatus(i.getTask().getStatus() != null ? i.getTask().getStatus().name() : null);
-            if (i.getTask().getBranch() != null) {
-                dto.setBranchId(i.getTask().getBranch().getBranchId());
-                dto.setBranchName(i.getTask().getBranch().getBranchName());
+        if (task != null) {
+            dto.setTaskId(task.getTaskId());
+            dto.setTaskCode(task.getTaskCode());
+            CustomerCareTaskType ct = task.getCareTaskType();
+            dto.setTaskType(ct != null ? ct.name() : null);
+            String grp = resolveCareGroup(task);
+            dto.setCareGroupLabel(resolveCareGroupLabel(grp, ct));
+            dto.setTaskStatus(task.getCareStatus() != null ? task.getCareStatus().name() : null);
+            if (task.getBranch() != null) {
+                dto.setBranchId(task.getBranch().getBranchId());
+                dto.setBranchName(task.getBranch().getBranchName());
+            }
+            if (task.getPatientProfile() != null) {
+                dto.setProfileId(task.getPatientProfile().getProfileId());
+                dto.setPatientCode(task.getPatientProfile().getPatientCode());
+                dto.setPatientName(task.getPatientProfile().getFullName());
+                dto.setPatientPhone(task.getPatientProfile().getPhoneNumber());
             }
         }
-        if (i.getPatientProfile() != null) {
-            dto.setProfileId(i.getPatientProfile().getProfileId());
-            dto.setPatientCode(i.getPatientProfile().getPatientCode());
-            dto.setPatientName(i.getPatientProfile().getFullName());
-            dto.setPatientPhone(i.getPatientProfile().getPhoneNumber());
+        dto.setStaffId(i.getStaffId());
+        dto.setStaffName(i.getStaffName());
+        if (i.getStaffId() != null && staffRepository != null) {
+            staffRepository.findById(i.getStaffId()).ifPresent(sp -> {
+                dto.setStaffCode(sp.getStaffCode());
+                if (dto.getStaffName() == null || dto.getStaffName().isBlank()) {
+                    dto.setStaffName(sp.getFullName());
+                }
+                dto.setStaffPosition(sp.getPositionTitle());
+            });
         }
-        if (i.getStaff() != null) {
-            dto.setStaffId(i.getStaff().getStaffId());
-            dto.setStaffCode(i.getStaff().getStaffCode());
-            dto.setStaffName(i.getStaff().getFullName());
-            dto.setStaffPosition(i.getStaff().getPositionTitle());
+        InteractionChannel ch = null;
+        if (i.getChannel() != null) {
+            try { ch = InteractionChannel.valueOf(i.getChannel()); } catch (IllegalArgumentException ignored) {}
         }
-        dto.setChannel(i.getChannel() != null ? i.getChannel().name() : "PHONE_CALL");
-        dto.setChannelLabel(formatChannelLabel(i.getChannel()));
-        dto.setContactResult(i.getContactResult() != null ? i.getContactResult().name() : null);
-        dto.setContactResultLabel(formatContactResultLabel(i.getContactResult()));
+        ContactResult cr = null;
+        if (i.getContactResult() != null) {
+            try { cr = ContactResult.valueOf(i.getContactResult()); } catch (IllegalArgumentException ignored) {}
+        }
+        dto.setChannel(ch != null ? ch.name() : "PHONE_CALL");
+        dto.setChannelLabel(formatChannelLabel(ch));
+        dto.setContactResult(cr != null ? cr.name() : i.getContactResult());
+        dto.setContactResultLabel(formatContactResultLabel(cr));
         dto.setNotes(i.getNotes());
         dto.setNextRetryAt(i.getNextRetryAt());
         dto.setCreatedAt(i.getCreatedAt());
@@ -2679,7 +2736,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
      * (POST_TREATMENT_FOLLOWUP, MEDICATION_REMINDER, FEEDBACK_COMPLAINT).
      * Cấm chuyển bác sĩ với Nhắc lịch hẹn, Nhắc trả góp / thanh toán, Lịch lỡ hẹn, Bác sĩ nghỉ phép.
      */
-    private boolean canEscalateToDoctor(CustomerCareTask task) {
+    private boolean canEscalateToDoctor(CrmTask task) {
         if (task == null) {
             return false;
         }
@@ -2697,7 +2754,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                 || userRepository.hasActivePermission(userId, "APPOINTMENT_MANAGE");
     }
 
-    private boolean isAppointmentActionCareGroup(CustomerCareTask task) {
+    private boolean isAppointmentActionCareGroup(CrmTask task) {
         if (task == null) {
             return false;
         }
@@ -2707,7 +2764,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                 || "DOCTOR_LEAVE_RESCHEDULE".equals(group);
     }
 
-    private boolean hasNewerActiveAppointment(CustomerCareTask task) {
+    private boolean hasNewerActiveAppointment(CrmTask task) {
         if (task == null || task.getPatientProfile() == null || task.getBranch() == null) {
             return false;
         }
@@ -2723,7 +2780,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                         && (a.getAppointmentDate() == null || !a.getAppointmentDate().isBefore(today)));
     }
 
-    private void enrichAppointmentCapabilities(CustomerCareTaskDTO dto, CustomerCareTask task, Long userId) {
+    private void enrichAppointmentCapabilities(CustomerCareTaskDTO dto, CrmTask task, Long userId) {
         if (dto == null || task == null) {
             return;
         }
@@ -2738,8 +2795,9 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             return;
         }
 
-        boolean taskClosed = task.getStatus() == CustomerCareTaskStatus.COMPLETED
-                || task.getStatus() == CustomerCareTaskStatus.CANCELLED;
+        CustomerCareTaskStatus careStatus = task.getCareStatus();
+        boolean taskClosed = careStatus == CustomerCareTaskStatus.COMPLETED
+                || careStatus == CustomerCareTaskStatus.CANCELLED;
         Appointment appt = task.getAppointment();
         if (appt == null) {
             dto.setAppointmentActionNote("Công việc này chưa gắn lịch hẹn cụ thể.");
@@ -2754,7 +2812,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         }
 
         if (taskClosed) {
-            dto.setAppointmentActionNote("Công việc CSKH đã đóng (" + task.getStatus().name() + ") — chỉ xem lịch sử.");
+            dto.setAppointmentActionNote("Công việc CSKH đã đóng (" + careStatus.name() + ") — chỉ xem lịch sử.");
             return;
         }
 
@@ -2800,7 +2858,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         if (taskId == null || taskId <= 0) {
             bad("Mã công việc CSKH không hợp lệ.");
         }
-        CustomerCareTask task = taskRepository.findByIdWithDetails(taskId)
+        CrmTask task = taskRepository.findByIdWithDetails(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy công việc CSKH."));
         assertCanAccessTask(task, userId);
 
@@ -2842,14 +2900,12 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         }
         String effectiveNote = trimmedNote != null ? trimmedNote : effectiveReasonCode;
 
-        // Tái sử dụng toàn bộ quy trình hủy lịch hẹn chuẩn (lock, giải phóng ghế/tài nguyên, lifecycle, AppointmentHistory)
         receptionAppointmentService.cancel(
                 session,
                 appt.getAppointmentId(),
                 new com.cvdcms.service.ReceptionAppointmentService.CancelRequest(effectiveReasonCode, effectiveNote));
 
-        // Ghi nhận tương tác CSKH & đồng bộ trạng thái công việc
-        CustomerCareTask reloaded = taskRepository.findByIdWithDetails(taskId).orElse(task);
+        CrmTask reloaded = taskRepository.findByIdWithDetails(taskId).orElse(task);
         StaffProfile performer = userId != null ? staffRepository.findByUser_UserId(userId).orElse(null) : null;
         if (performer == null) {
             performer = reloaded.getAssignedStaff() != null
@@ -2857,21 +2913,16 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                     : resolveDefaultCareStaff(userId, reloaded.getBranch().getBranchId());
         }
         if (performer != null) {
-            CustomerCareInteraction logEntry = new CustomerCareInteraction();
-            logEntry.setTask(reloaded);
-            logEntry.setPatientProfile(reloaded.getPatientProfile());
-            logEntry.setStaff(performer);
-            logEntry.setChannel(InteractionChannel.PHONE_CALL);
-            logEntry.setContactResult(ContactResult.CONNECTED);
-            logEntry.setNotes("Đã hủy lịch hẹn " + appt.getAppointmentCode()
-                    + " từ màn hình CSKH. Lý do: " + effectiveNote);
-            interactionRepository.save(logEntry);
+            appendInteraction(reloaded, performer, InteractionChannel.PHONE_CALL, ContactResult.CONNECTED,
+                    "Đã hủy lịch hẹn " + appt.getAppointmentCode()
+                            + " từ màn hình CSKH. Lý do: " + effectiveNote,
+                    null);
         }
-        if (reloaded.getStatus() != CustomerCareTaskStatus.COMPLETED
-                && reloaded.getStatus() != CustomerCareTaskStatus.CANCELLED) {
-            reloaded.setStatus(CustomerCareTaskStatus.COMPLETED);
-            taskRepository.save(reloaded);
+        if (reloaded.getCareStatus() != CustomerCareTaskStatus.COMPLETED
+                && reloaded.getCareStatus() != CustomerCareTaskStatus.CANCELLED) {
+            reloaded.setCareStatus(CustomerCareTaskStatus.COMPLETED);
         }
+        taskRepository.save(reloaded);
         if (notificationService != null) {
             notificationService.notifyTaskUpdated(reloaded, userId, resolveActorDisplayName(userId));
         }

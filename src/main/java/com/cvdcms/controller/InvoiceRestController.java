@@ -4,8 +4,6 @@ import com.cvdcms.DTO.InvoiceCalculationPreviewDTO;
 import com.cvdcms.DTO.InvoiceCreateRequestDTO;
 import com.cvdcms.DTO.PaymentRequestDTO;
 import com.cvdcms.entity.*;
-import com.cvdcms.entity.enums.AssignmentStatus;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.repository.VisitRepository;
@@ -33,22 +31,19 @@ public class InvoiceRestController {
     private final VisitRepository visitRepository;
     private final UserRepository userRepository;
     private final StaffProfileRepository staffProfileRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
 
     public InvoiceRestController(
             InvoiceService invoiceService,
             PaymentService paymentService,
             VisitRepository visitRepository,
             UserRepository userRepository,
-            StaffProfileRepository staffProfileRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository
+            StaffProfileRepository staffProfileRepository
     ) {
         this.invoiceService = invoiceService;
         this.paymentService = paymentService;
         this.visitRepository = visitRepository;
         this.userRepository = userRepository;
         this.staffProfileRepository = staffProfileRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
     }
 
     /**
@@ -74,9 +69,10 @@ public class InvoiceRestController {
         }
         StaffProfile staff = staffProfileRepository.findByUser_UserId(userId)
                 .orElseThrow(() -> new AccessDeniedException("Tài khoản chưa được liên kết với nhân sự."));
-        boolean hasAssignment = staffBranchAssignmentRepository.hasActiveAssignment(staff.getStaffId(), branchId, AssignmentStatus.ACTIVE);
+        java.util.Set<Long> activeBranchIds = staff.getActiveBranchIds();
+        boolean hasAssignment = activeBranchIds.contains(branchId);
         if (!hasAssignment) {
-            boolean isFallbackBranch = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE).isEmpty()
+            boolean isFallbackBranch = activeBranchIds.isEmpty()
                     && userRepository.findById(userId).map(u -> u.getBranch() != null && branchId.equals(u.getBranch().getBranchId())).orElse(false);
             if (!isFallbackBranch) {
                 throw new AccessDeniedException("Bạn không có quyền truy cập dữ liệu của chi nhánh ID: " + branchId);

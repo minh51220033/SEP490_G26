@@ -5,9 +5,8 @@ import com.cvdcms.DTO.PointAdjustmentDTO;
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.PointTransaction;
 import com.cvdcms.entity.User;
-import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
+import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.LoyaltyService;
 import jakarta.servlet.http.HttpSession;
@@ -34,7 +33,7 @@ public class ReceptionMembershipController {
     private final LoyaltyService loyaltyService;
     private final BranchRepository branchRepository;
     private final UserRepository userRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private final StaffProfileRepository staffProfileRepository;
     private final com.cvdcms.repository.PatientProfileRepository patientProfileRepository;
     private final com.cvdcms.repository.MembershipTierRepository membershipTierRepository;
 
@@ -43,14 +42,14 @@ public class ReceptionMembershipController {
             LoyaltyService loyaltyService,
             BranchRepository branchRepository,
             UserRepository userRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
+            StaffProfileRepository staffProfileRepository,
             com.cvdcms.repository.PatientProfileRepository patientProfileRepository,
             com.cvdcms.repository.MembershipTierRepository membershipTierRepository
     ) {
         this.loyaltyService = loyaltyService;
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
+        this.staffProfileRepository = staffProfileRepository;
         this.patientProfileRepository = patientProfileRepository;
         this.membershipTierRepository = membershipTierRepository;
     }
@@ -59,10 +58,10 @@ public class ReceptionMembershipController {
             LoyaltyService loyaltyService,
             BranchRepository branchRepository,
             UserRepository userRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
+            StaffProfileRepository staffProfileRepository,
             com.cvdcms.repository.PatientProfileRepository patientProfileRepository
     ) {
-        this(loyaltyService, branchRepository, userRepository, staffBranchAssignmentRepository, patientProfileRepository, null);
+        this(loyaltyService, branchRepository, userRepository, staffProfileRepository, patientProfileRepository, null);
     }
 
     /**
@@ -112,7 +111,9 @@ public class ReceptionMembershipController {
         if (isAdmin) {
             return branchRepository.findAll();
         }
-        List<Long> branchIds = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE);
+        List<Long> branchIds = staffProfileRepository.findByUserUserId(userId)
+                .map(sp -> (List<Long>) new java.util.ArrayList<>(sp.getActiveBranchIds()))
+                .orElseGet(List::of);
         if (branchIds == null || branchIds.isEmpty()) {
             return branchRepository.findAll();
         }

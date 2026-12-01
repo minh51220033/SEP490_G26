@@ -1,11 +1,12 @@
 package com.cvdcms.service;
 
-import com.cvdcms.entity.EmrAttachment;
-import com.cvdcms.entity.EmrRecordVersion;
-
-import com.cvdcms.entity.ClinicalPhoto;
+import com.cvdcms.entity.MedicalAttachment;
+import com.cvdcms.entity.Visit;
+import com.cvdcms.entity.enums.AttachmentOwnerType;
+import com.cvdcms.entity.vo.MedicalAttachmentMetaVO;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+
 import java.io.IOException;
 import java.nio.file.*;
 import java.security.MessageDigest;
@@ -24,14 +25,18 @@ public class EmrAttachmentStorage {
         archiveRoot = Paths.get(privateRoot).toAbsolutePath().normalize();
     }
 
-    public EmrAttachment archive(EmrRecordVersion version, ClinicalPhoto photo) {
-        EmrAttachment attachment = archive(version, photo.getImageUrl(), photo.getCaption());
-        attachment.setSourcePhotoId(photo.getPhotoId());
-        attachment.setCapturedAt(photo.getCapturedAt());
+    public MedicalAttachment archive(Visit visit, Long versionId, MedicalAttachment photo) {
+        String caption = photo.getFileMeta() != null ? photo.getFileMeta().getCaption() : null;
+        MedicalAttachment attachment = archive(visit, versionId, photo.getFileUrl(), caption);
+        attachment.getOrCreateMeta().setSourcePhotoId(photo.getAttachmentId());
+        attachment.getOrCreateMeta().setCapturedAt(
+                photo.getFileMeta() != null && photo.getFileMeta().getCapturedAt() != null
+                        ? photo.getFileMeta().getCapturedAt()
+                        : photo.getCreatedAt());
         return attachment;
     }
 
-    public EmrAttachment archive(EmrRecordVersion version, String url, String caption) {
+    public MedicalAttachment archive(Visit visit, Long versionId, String url, String caption) {
         String folder;
         if (url != null && url.startsWith("/uploads/clinical_photos/")) folder = "clinical_photos";
         else if (url != null && url.startsWith("/uploads/nanopix/")) folder = "nanopix";
@@ -55,24 +60,38 @@ public class EmrAttachmentStorage {
             Files.createDirectories(archiveRoot);
             String storageName = UUID.randomUUID() + ".bin";
             Files.write(archiveRoot.resolve(storageName), data, StandardOpenOption.CREATE_NEW);
-            EmrAttachment attachment = new EmrAttachment();
-            attachment.setVersion(version);
-            attachment.setOriginalName(filename);
-            attachment.setMimeType(mime);
-            attachment.setByteSize((long) data.length);
-            attachment.setSha256(hash(data));
-            attachment.setStorageName(storageName);
-            attachment.setCaption(caption);
+
+            MedicalAttachment attachment = new MedicalAttachment();
+            attachment.setOwnerType(AttachmentOwnerType.EMR);
+            attachment.setOwnerId(versionId != null ? versionId : 0L);
+            if (visit != null) {
+                attachment.setPatientProfile(visit.getPatientProfile());
+                attachment.setVisit(visit);
+            }
+            attachment.setFileName(filename);
+            attachment.setFileUrl(storageName);
+            attachment.setFileMeta(MedicalAttachmentMetaVO.builder()
+                    .mimeType(mime)
+                    .byteSize((long) data.length)
+                    .sha256(hash(data))
+                    .storageName(storageName)
+                    .caption(caption)
+                    .build());
             return attachment;
         } catch (IOException ex) { throw new IllegalStateException("Không thể lưu ảnh vào kho EMR.", ex); }
     }
 
-    public byte[] read(EmrAttachment attachment) {
+    public byte[] read(MedicalAttachment attachment) {
         try {
-            Path path = archiveRoot.resolve(attachment.getStorageName()).normalize();
+            MedicalAttachmentMetaVO meta = attachment.getFileMeta();
+            String storageName = meta != null && meta.getStorageName() != null
+                    ? meta.getStorageName()
+                    : attachment.getFileUrl();
+            String expectedSha = meta != null ? meta.getSha256() : null;
+            Path path = archiveRoot.resolve(storageName).normalize();
             if (!path.startsWith(archiveRoot)) throw new IllegalStateException("Đường dẫn tệp EMR không hợp lệ.");
             byte[] data = Files.readAllBytes(path);
-            if (!hash(data).equals(attachment.getSha256())) throw new IllegalStateException("Tệp EMR đã thay đổi nội dung.");
+            if (expectedSha != null && !hash(data).equals(expectedSha)) throw new IllegalStateException("Tệp EMR đã thay đổi nội dung.");
             return data;
         } catch (IOException ex) { throw new IllegalStateException("Không thể đọc tệp EMR.", ex); }
     }

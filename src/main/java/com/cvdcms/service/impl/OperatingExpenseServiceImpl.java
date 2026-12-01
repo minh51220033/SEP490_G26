@@ -10,7 +10,7 @@ import com.cvdcms.entity.enums.RefundMethod;
 import com.cvdcms.entity.SystemAuditLog;
 import com.cvdcms.repository.BranchRepository;
 import com.cvdcms.repository.OperatingExpenseRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
+import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.OperatingExpenseService;
@@ -40,7 +40,7 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
 
     private final OperatingExpenseRepository operatingExpenseRepository;
     private final BranchRepository branchRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private final StaffProfileRepository staffProfileRepository;
     private final UserRepository userRepository;
     private final SystemAuditLogRepository systemAuditLogRepository;
 
@@ -48,13 +48,13 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
     public OperatingExpenseServiceImpl(
             OperatingExpenseRepository operatingExpenseRepository,
             BranchRepository branchRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
+            StaffProfileRepository staffProfileRepository,
             UserRepository userRepository,
             SystemAuditLogRepository systemAuditLogRepository
     ) {
         this.operatingExpenseRepository = operatingExpenseRepository;
         this.branchRepository = branchRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
+        this.staffProfileRepository = staffProfileRepository;
         this.userRepository = userRepository;
         this.systemAuditLogRepository = systemAuditLogRepository;
     }
@@ -62,10 +62,10 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
     public OperatingExpenseServiceImpl(
             OperatingExpenseRepository operatingExpenseRepository,
             BranchRepository branchRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
+            StaffProfileRepository staffProfileRepository,
             UserRepository userRepository
     ) {
-        this(operatingExpenseRepository, branchRepository, staffBranchAssignmentRepository, userRepository, null);
+        this(operatingExpenseRepository, branchRepository, staffProfileRepository, userRepository, null);
     }
 
     /**
@@ -214,7 +214,7 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
         if (periodId == null) {
             return;
         }
-        operatingExpenseRepository.findByPayrollPeriod_PeriodId(periodId).ifPresent(expense -> {
+        operatingExpenseRepository.findByPayrollId(periodId).ifPresent(expense -> {
             if (!Boolean.TRUE.equals(expense.getIsCancelled())) {
                 expense.setIsCancelled(true);
                 expense.setCancelledReason(reason != null ? reason.trim() : "Hủy phiếu chi do bảng lương bị từ chối/hủy");
@@ -411,10 +411,14 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
         if (userRepository.hasActiveAdminRole(currentUserId)) {
             return;
         }
-        boolean hasAssignment = staffBranchAssignmentRepository.hasActiveUserAssignment(
-                currentUserId, branchId, AssignmentStatus.ACTIVE);
+        java.util.Set<Long> activeBranches = staffProfileRepository != null
+                ? staffProfileRepository.findByUser_UserId(currentUserId)
+                        .map(com.cvdcms.entity.StaffProfile::getActiveBranchIds)
+                        .orElse(Collections.emptySet())
+                : Collections.emptySet();
+        boolean hasAssignment = activeBranches.contains(branchId);
         if (!hasAssignment) {
-            boolean matchesUserBranch = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(currentUserId, AssignmentStatus.ACTIVE).isEmpty()
+            boolean matchesUserBranch = activeBranches.isEmpty()
                     && userRepository.findById(currentUserId).map(u -> u.getBranch() != null && branchId.equals(u.getBranch().getBranchId())).orElse(false);
             if (!matchesUserBranch) {
                 throw new AccessDeniedException("Bạn không có quyền truy cập dữ liệu của chi nhánh này");

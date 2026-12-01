@@ -3,8 +3,15 @@ package com.cvdcms.service.impl;
 import com.cvdcms.DTO.BranchBankAccountDTO;
 import com.cvdcms.DTO.BranchBankAccountOptionDTO;
 import com.cvdcms.DTO.PaymentQrInfoDTO;
-import com.cvdcms.entity.*;
-import com.cvdcms.repository.*;
+import com.cvdcms.entity.Branch;
+import com.cvdcms.entity.Invoice;
+import com.cvdcms.entity.SystemAuditLog;
+import com.cvdcms.entity.vo.BranchBankAccountVO;
+import com.cvdcms.repository.BranchRepository;
+import com.cvdcms.repository.InvoiceRepository;
+import com.cvdcms.repository.PaymentRepository;
+import com.cvdcms.repository.SystemAuditLogRepository;
+import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.BranchBankAccountService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,18 +22,18 @@ import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.regex.Pattern;
 
 /**
  * [Phân hệ]: Quản lý Tài khoản Ngân hàng Chi nhánh & Sinh mã VietQR
- * [Vai trò]: Service triển khai nghiệp vụ CRUD tài khoản nhận chuyển khoản theo từng chi nhánh (có khóa bi quan chống tranh chấp tài khoản mặc định, bảo toàn lịch sử giao dịch, ghi audit log) và sinh link ảnh VietQR động.
+ * [Vai trò]: Service triển khai nghiệp vụ CRUD tài khoản nhận chuyển khoản lưu dưới dạng JSON trên bảng `branches` (`bank_accounts_json`) và sinh link ảnh VietQR động.
  */
 @Service
 @Transactional
 public class BranchBankAccountServiceImpl implements BranchBankAccountService {
 
-    private final BranchBankAccountRepository branchBankAccountRepository;
     private final BranchRepository branchRepository;
     private final PaymentRepository paymentRepository;
     private final InvoiceRepository invoiceRepository;
@@ -34,12 +41,8 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
     private final SystemAuditLogRepository systemAuditLogRepository;
     private final ObjectMapper objectMapper;
 
-    /**
-     * [Hàm hỗ trợ]: Khởi tạo service với các repository tài khoản ngân hàng, chi nhánh, phiếu thu, hóa đơn, người dùng, audit log và `ObjectMapper`.
-     */
     @Autowired
     public BranchBankAccountServiceImpl(
-            BranchBankAccountRepository branchBankAccountRepository,
             BranchRepository branchRepository,
             PaymentRepository paymentRepository,
             InvoiceRepository invoiceRepository,
@@ -47,7 +50,6 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
             SystemAuditLogRepository systemAuditLogRepository,
             ObjectMapper objectMapper
     ) {
-        this.branchBankAccountRepository = branchBankAccountRepository;
         this.branchRepository = branchRepository;
         this.paymentRepository = paymentRepository;
         this.invoiceRepository = invoiceRepository;
@@ -56,74 +58,62 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
     }
 
-    /**
-     * [Chức năng]: Lấy danh sách tài khoản ngân hàng theo chi nhánh (hoặc toàn hệ thống nếu `branchId == null`).
-     * [Mục đích]: Phục vụ màn hình quản trị tài khoản ngân hàng, gắn thêm cờ `hasTransactions` (kiểm tra từ `paymentRepository`) để giao diện biết tài khoản nào đã phát sinh phiếu thu nhằm khóa sửa/xóa cứng.
-     */
     @Override
     @Transactional(readOnly = true)
     public List<BranchBankAccountDTO> getAccountsByBranch(Long branchId) {
-        List<BranchBankAccount> list;
+        List<Branch> branches;
         if (branchId != null) {
-            list = branchBankAccountRepository.findByBranchIdWithBranchOrdered(branchId);
+            branches = branchRepository.findById(branchId).map(List::of).orElse(List.of());
         } else {
-            list = branchBankAccountRepository.findAllWithBranchOrdered();
+            branches = branchRepository.findAllByOrderByBranchNameAsc();
         }
 
         List<BranchBankAccountDTO> dtos = new ArrayList<>();
-        for (BranchBankAccount b : list) {
-            boolean hasTx = paymentRepository.existsByBankAccount_AccountId(b.getAccountId());
-            dtos.add(mapToDTO(b, hasTx));
+        for (Branch branch : branches) {
+            List<BranchBankAccountVO> sorted = new ArrayList<>(branch.getBankAccountsSafe());
+            sorted.sort(accountComparator());
+            for (BranchBankAccountVO b : sorted) {
+                boolean hasTx = b.getAccountId() != null && paymentRepository.existsByBankAccountId(b.getAccountId());
+                dtos.add(mapToDTO(branch, b, hasTx));
+            }
         }
         return dtos;
     }
 
-    /**
-     * [Chức năng]: Lấy danh sách tùy chọn tài khoản ngân hàng đang hoạt động (`isActive = true`) của một chi nhánh, ưu tiên tài khoản mặc định lên đầu.
-     * [Mục đích]: Cung cấp dữ liệu nhẹ (`BranchBankAccountOptionDTO`) cho dropdown chọn tài khoản chuyển khoản/VietQR tại quầy thu ngân.
-     */
     @Override
     @Transactional(readOnly = true)
     public List<BranchBankAccountOptionDTO> getActiveAccountOptions(Long branchId) {
         if (branchId == null) {
             return Collections.emptyList();
         }
-        List<BranchBankAccount> activeAccounts = branchBankAccountRepository
-                .findByBranch_BranchIdAndIsActiveTrueOrderByIsDefaultDescCreatedAtDesc(branchId);
-
-        List<BranchBankAccountOptionDTO> options = new ArrayList<>();
-        for (BranchBankAccount b : activeAccounts) {
-            options.add(BranchBankAccountOptionDTO.builder()
-                    .accountId(b.getAccountId())
-                    .branchId(b.getBranch().getBranchId())
-                    .bankBin(b.getBankBin())
-                    .bankName(b.getBankName())
-                    .bankShortName(b.getBankShortName())
-                    .accountNumber(b.getAccountNumber())
-                    .accountHolderName(b.getAccountHolderName())
-                    .isDefault(b.getIsDefault())
-                    .build());
+        Branch branch = branchRepository.findById(branchId).orElse(null);
+        if (branch == null) {
+            return Collections.emptyList();
         }
-        return options;
+        return getActiveAccountsOrdered(branch).stream()
+                .map(b -> BranchBankAccountOptionDTO.builder()
+                        .accountId(b.getAccountId())
+                        .branchId(branch.getBranchId())
+                        .bankBin(b.getBankBin())
+                        .bankName(b.getBankName())
+                        .bankShortName(b.getBankShortName())
+                        .accountNumber(b.getAccountNumber())
+                        .accountHolderName(b.getAccountHolderName())
+                        .isDefault(b.getIsDefault())
+                        .build())
+                .toList();
     }
 
-    /**
-     * [Chức năng]: Tra cứu chi tiết một tài khoản ngân hàng chi nhánh theo `accountId`.
-     * [Mục đích]: Trả về `BranchBankAccountDTO` kèm trạng thái đã phát sinh giao dịch (`hasTransactions`) hoặc ném `IllegalArgumentException` nếu không tồn tại.
-     */
     @Override
     @Transactional(readOnly = true)
     public BranchBankAccountDTO getAccountById(Long accountId) {
-        BranchBankAccount account = branchBankAccountRepository.findById(accountId)
+        AccountLookup found = findAccountAcrossBranches(accountId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản ngân hàng ID: " + accountId));
-        boolean hasTx = paymentRepository.existsByBankAccount_AccountId(accountId);
-        return mapToDTO(account, hasTx);
+        boolean hasTx = paymentRepository.existsByBankAccountId(accountId);
+        return mapToDTO(found.branch(), found.account(), hasTx);
     }
 
-    /**
-     * [Hàm hỗ trợ]: Kiểm tra hợp lệ dữ liệu tài khoản ngân hàng (mã BIN 6 số chuẩn VietQR/Napas, số tài khoản 6-25 ký tự chữ/số, tên chủ tài khoản sau chuẩn hóa, độ dài ghi chú) và chặn trùng lặp `(branchId, bankBin, accountNumber)`.
-     */
-    private void validateAccountDTO(BranchBankAccountDTO dto, Long currentAccountId) {
+    private void validateAccountDTO(BranchBankAccountDTO dto, Branch targetBranch, Long currentAccountId) {
         if (dto == null) {
             throw new IllegalArgumentException("Dữ liệu tài khoản không được để trống.");
         }
@@ -157,33 +147,27 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
             throw new IllegalArgumentException("Ghi chú tối đa 255 ký tự.");
         }
 
-        // Kiểm tra chống trùng tài khoản (cùng chi nhánh + cùng BIN + cùng STK)
-        List<BranchBankAccount> duplicates = branchBankAccountRepository.findDuplicates(
-                dto.getBranchId(), dto.getBankBin().trim(), cleanAccNum
-        );
-        for (BranchBankAccount d : duplicates) {
-            if (currentAccountId == null || !d.getAccountId().equals(currentAccountId)) {
-                throw new IllegalArgumentException("Số tài khoản " + cleanAccNum + " của ngân hàng " + dto.getBankName().trim()
-                        + " đã tồn tại trong chi nhánh này (ID tài khoản: " + d.getAccountId() + ").");
+        if (targetBranch != null) {
+            String cleanBin = dto.getBankBin().trim();
+            for (BranchBankAccountVO d : targetBranch.getBankAccountsSafe()) {
+                if (cleanBin.equalsIgnoreCase(d.getBankBin())
+                        && cleanAccNum.equalsIgnoreCase(d.getAccountNumber())
+                        && (currentAccountId == null || !Objects.equals(d.getAccountId(), currentAccountId))) {
+                    throw new IllegalArgumentException("Số tài khoản " + cleanAccNum + " của ngân hàng " + dto.getBankName().trim()
+                            + " đã tồn tại trong chi nhánh này (ID tài khoản: " + d.getAccountId() + ").");
+                }
             }
         }
     }
 
-    /**
-     * [Chức năng]: Tạo mới một tài khoản ngân hàng nhận tiền cho chi nhánh.
-     * [Mục đích]: Validate chống trùng, khóa bi quan bản ghi `Branch` và các `BranchBankAccount` của chi nhánh để chống race condition; tự động đặt làm mặc định nếu là tài khoản active đầu tiên, hạ cờ mặc định cũ và `flush()` trước khi `INSERT` để không vi phạm ràng buộc duy nhất, đồng thời ghi `SystemAuditLog` (`CREATE_BANK_ACCOUNT`).
-     */
     @Override
     public BranchBankAccountDTO createAccount(BranchBankAccountDTO dto, Long currentUserId, String ipAddress) {
-        validateAccountDTO(dto, null);
-
-        // Khóa bản ghi chi nhánh trước tiên để đảm bảo thứ tự khóa và chống race condition
-        Branch branch = branchRepository.findByIdForUpdate(dto.getBranchId())
-                .orElse(null);
-        if (branch == null) {
-            branch = branchRepository.findById(dto.getBranchId())
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh ID: " + dto.getBranchId()));
+        if (dto == null || dto.getBranchId() == null) {
+            validateAccountDTO(dto, null, null);
         }
+
+        Branch branch = lockOrFindBranch(dto.getBranchId());
+        validateAccountDTO(dto, branch, null);
 
         String cleanBin = dto.getBankBin().trim();
         String cleanAccNum = dto.getAccountNumber().trim().replaceAll("\\s+", "");
@@ -196,76 +180,82 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
             throw new IllegalArgumentException("Không thể đặt tài khoản ngừng hoạt động làm tài khoản mặc định.");
         }
 
-        // Khóa các tài khoản hiện có của chi nhánh
-        List<BranchBankAccount> existingAccounts = branchBankAccountRepository.findByBranchIdForUpdate(branch.getBranchId());
-
-        // Nếu chi nhánh chưa có tài khoản nào thì tự động đặt tài khoản đầu tiên làm mặc định nếu nó active
-        if (existingAccounts.isEmpty() && isActive) {
+        List<BranchBankAccountVO> accounts = new ArrayList<>(branch.getBankAccountsSafe());
+        if (accounts.isEmpty() && isActive) {
             willBeDefault = true;
         }
 
         if (willBeDefault) {
-            for (BranchBankAccount acc : existingAccounts) {
+            for (BranchBankAccountVO acc : accounts) {
                 if (Boolean.TRUE.equals(acc.getIsDefault())) {
                     acc.setIsDefault(false);
-                    branchBankAccountRepository.save(acc);
                 }
             }
-            // FLUSH ngay để đảm bảo UPDATE is_default = false được thực thi trước INSERT bản ghi mới
-            branchBankAccountRepository.flush();
         }
 
-        BranchBankAccount newAcc = new BranchBankAccount();
-        newAcc.setBranch(branch);
-        newAcc.setBankBin(cleanBin);
-        newAcc.setBankName(dto.getBankName().trim());
-        newAcc.setBankShortName(dto.getBankShortName() != null ? dto.getBankShortName().trim() : null);
-        newAcc.setAccountNumber(cleanAccNum);
-        newAcc.setAccountHolderName(cleanHolder);
-        newAcc.setIsDefault(willBeDefault);
-        newAcc.setIsActive(isActive);
-        newAcc.setNotes(dto.getNotes() != null ? dto.getNotes().trim() : null);
+        LocalDateTime now = LocalDateTime.now();
+        BranchBankAccountVO newAcc = BranchBankAccountVO.builder()
+                .accountId(nextAccountId())
+                .bankBin(cleanBin)
+                .bankName(dto.getBankName().trim())
+                .bankShortName(dto.getBankShortName() != null ? dto.getBankShortName().trim() : null)
+                .accountNumber(cleanAccNum)
+                .accountHolderName(cleanHolder)
+                .isDefault(willBeDefault)
+                .isActive(isActive)
+                .notes(dto.getNotes() != null ? dto.getNotes().trim() : null)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
 
-        BranchBankAccount saved = branchBankAccountRepository.save(newAcc);
-        branchBankAccountRepository.flush();
-        BranchBankAccount effective = saved != null ? saved : newAcc;
+        accounts.add(newAcc);
+        branch.setBankAccounts(accounts);
+        branchRepository.saveAndFlush(branch);
 
-        // Ghi Audit log
-        recordAuditLog(currentUserId, branch, "CREATE_BANK_ACCOUNT", effective.getAccountId(), null, effective, ipAddress);
-
-        return mapToDTO(effective, false);
+        recordAuditLog(currentUserId, branch, "CREATE_BANK_ACCOUNT", newAcc.getAccountId(), null, newAcc, ipAddress);
+        return mapToDTO(branch, newAcc, false);
     }
 
-    /**
-     * [Chức năng]: Cập nhật thông tin tài khoản ngân hàng chi nhánh.
-     * [Mục đích]: Khóa bi quan tài khoản và khóa chi nhánh theo thứ tự tăng dần ID (tránh deadlock khi đổi chi nhánh); bảo toàn lịch sử tài chính bằng cách cấm sửa `accountNumber`, `bankBin` hoặc `branchId` nếu tài khoản đã từng phát sinh giao dịch thu tiền; tự bỏ cờ mặc định nếu ngừng hoạt động, `flush()` cờ mặc định cũ trước khi bật mới và ghi `SystemAuditLog` (`UPDATE_BANK_ACCOUNT`).
-     */
     @Override
     public BranchBankAccountDTO updateAccount(Long accountId, BranchBankAccountDTO dto, Long currentUserId, String ipAddress) {
         if (accountId == null || dto == null) {
             throw new IllegalArgumentException("Dữ liệu cập nhật không hợp lệ.");
         }
 
-        validateAccountDTO(dto, accountId);
-
-        // Khóa bi quan bản ghi cần sửa
-        BranchBankAccount account = branchBankAccountRepository.findByIdForUpdate(accountId)
+        AccountLookup lookup = findAccountAcrossBranches(accountId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản ID: " + accountId));
 
-        Branch currentBranch = account.getBranch();
-        boolean hasTx = paymentRepository.existsByBankAccount_AccountId(accountId);
+        Long currentBranchId = lookup.branch().getBranchId();
+        Long newBranchId = dto.getBranchId() != null ? dto.getBranchId() : currentBranchId;
 
+        Branch currentBranch;
+        Branch targetBranch;
+        if (Objects.equals(currentBranchId, newBranchId)) {
+            currentBranch = lockOrFindBranch(currentBranchId);
+            targetBranch = currentBranch;
+        } else {
+            Long firstLock = Math.min(currentBranchId, newBranchId);
+            Long secondLock = Math.max(currentBranchId, newBranchId);
+            Branch b1 = lockOrFindBranch(firstLock);
+            Branch b2 = lockOrFindBranch(secondLock);
+            currentBranch = Objects.equals(firstLock, currentBranchId) ? b1 : b2;
+            targetBranch = Objects.equals(firstLock, newBranchId) ? b1 : b2;
+        }
+
+        BranchBankAccountVO account = findInBranch(currentBranch, accountId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản ID: " + accountId));
+
+        validateAccountDTO(dto, targetBranch, accountId);
+
+        boolean hasTx = paymentRepository.existsByBankAccountId(accountId);
         String newAccNum = dto.getAccountNumber().trim().replaceAll("\\s+", "");
         String newBin = dto.getBankBin().trim();
         String newBankName = dto.getBankName().trim();
-        Long newBranchId = dto.getBranchId() != null ? dto.getBranchId() : currentBranch.getBranchId();
 
-        // NGUYÊN TẮC BẢO TOÀN LỊCH SỬ: Tài khoản đã được tham chiếu không được đổi STK, Ngân hàng, hoặc Chi nhánh
         if (hasTx) {
-            boolean branchChanged = !newBranchId.equals(currentBranch.getBranchId());
+            boolean branchChanged = !Objects.equals(newBranchId, currentBranchId);
             boolean accNumChanged = !newAccNum.equalsIgnoreCase(account.getAccountNumber());
             boolean binChanged = !newBin.equalsIgnoreCase(account.getBankBin());
-
             if (branchChanged || accNumChanged || binChanged) {
                 throw new IllegalStateException("Tài khoản này đã phát sinh giao dịch thu tiền trong quá khứ. "
                         + "Không được phép thay đổi số tài khoản, ngân hàng hoặc chi nhánh nhằm bảo toàn lịch sử giao dịch. "
@@ -273,47 +263,31 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
             }
         }
 
-        // Khóa chi nhánh theo thứ tự tăng dần ID để tránh deadlock
-        Long currentBranchId = currentBranch.getBranchId();
-        if (newBranchId.equals(currentBranchId)) {
-            branchRepository.findByIdForUpdate(currentBranchId);
-        } else {
-            Long firstLock = Math.min(currentBranchId, newBranchId);
-            Long secondLock = Math.max(currentBranchId, newBranchId);
-            branchRepository.findByIdForUpdate(firstLock);
-            branchRepository.findByIdForUpdate(secondLock);
-        }
-
-        // Chụp snapshot trạng thái cũ để ghi audit
-        Map<String, Object> oldState = captureState(account);
+        Map<String, Object> oldState = captureState(currentBranch, account);
 
         boolean willBeActive = Boolean.TRUE.equals(dto.getIsActive());
         boolean willBeDefault = Boolean.TRUE.equals(dto.getIsDefault());
-
-        // Nếu ngừng hoạt động thì không được làm mặc định
         if (!willBeActive) {
             willBeDefault = false;
         }
 
-        // Nếu đổi chi nhánh (chỉ cho phép khi chưa có giao dịch)
-        Branch targetBranch = currentBranch;
-        if (!newBranchId.equals(currentBranch.getBranchId())) {
-            targetBranch = branchRepository.findById(newBranchId)
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh mới ID: " + newBranchId));
-            account.setBranch(targetBranch);
+        List<BranchBankAccountVO> currentList = new ArrayList<>(currentBranch.getBankAccountsSafe());
+        List<BranchBankAccountVO> targetList = Objects.equals(currentBranchId, newBranchId)
+                ? currentList
+                : new ArrayList<>(targetBranch.getBankAccountsSafe());
+
+        if (!Objects.equals(currentBranchId, newBranchId)) {
+            currentList.removeIf(a -> Objects.equals(a.getAccountId(), accountId));
+            currentBranch.setBankAccounts(currentList);
+            targetList.add(account);
         }
 
-        // Nếu đặt làm mặc định, khóa toàn bộ tài khoản của chi nhánh mục tiêu để hủy mặc định cũ
         if (willBeDefault) {
-            List<BranchBankAccount> branchAccounts = branchBankAccountRepository.findByBranchIdForUpdate(targetBranch.getBranchId());
-            for (BranchBankAccount acc : branchAccounts) {
-                if (!acc.getAccountId().equals(accountId) && Boolean.TRUE.equals(acc.getIsDefault())) {
+            for (BranchBankAccountVO acc : targetList) {
+                if (!Objects.equals(acc.getAccountId(), accountId) && Boolean.TRUE.equals(acc.getIsDefault())) {
                     acc.setIsDefault(false);
-                    branchBankAccountRepository.save(acc);
                 }
             }
-            // FLUSH trước khi bật mặc định mới để tránh va chạm uk_bba_default_branch
-            branchBankAccountRepository.flush();
             account.setIsDefault(true);
         } else {
             account.setIsDefault(false);
@@ -326,114 +300,98 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
         account.setAccountNumber(newAccNum);
         account.setAccountHolderName(normalizeAccountHolderName(dto.getAccountHolderName()));
         account.setNotes(dto.getNotes() != null ? dto.getNotes().trim() : null);
+        account.setUpdatedAt(LocalDateTime.now());
 
-        BranchBankAccount saved = branchBankAccountRepository.save(account);
-        branchBankAccountRepository.flush();
-        BranchBankAccount effective = saved != null ? saved : account;
+        targetBranch.setBankAccounts(targetList);
+        if (!Objects.equals(currentBranchId, newBranchId)) {
+            branchRepository.save(currentBranch);
+        }
+        branchRepository.saveAndFlush(targetBranch);
 
-        // Ghi Audit log
-        recordAuditLog(currentUserId, targetBranch, "UPDATE_BANK_ACCOUNT", effective.getAccountId(), oldState, effective, ipAddress);
-
-        return mapToDTO(effective, hasTx);
+        recordAuditLog(currentUserId, targetBranch, "UPDATE_BANK_ACCOUNT", account.getAccountId(), oldState, account, ipAddress);
+        return mapToDTO(targetBranch, account, hasTx);
     }
 
-    /**
-     * [Chức năng]: Kích hoạt hoặc ngừng sử dụng một tài khoản ngân hàng chi nhánh.
-     * [Mục đích]: Khóa bi quan bản ghi tài khoản và chi nhánh, cập nhật `isActive` (nếu ngừng sử dụng thì tự động đặt `isDefault = false` để không chọn nhầm khi sinh QR mặc định) và ghi audit log `ACTIVATE_BANK_ACCOUNT`/`DEACTIVATE_BANK_ACCOUNT`.
-     */
     @Override
     public void toggleAccountStatus(Long accountId, boolean active, Long currentUserId, String ipAddress) {
-        BranchBankAccount account = branchBankAccountRepository.findByIdForUpdate(accountId)
+        AccountLookup lookup = findAccountAcrossBranches(accountId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản ID: " + accountId));
+        Branch branch = lockOrFindBranch(lookup.branch().getBranchId());
+        List<BranchBankAccountVO> accounts = new ArrayList<>(branch.getBankAccountsSafe());
+        BranchBankAccountVO account = accounts.stream()
+                .filter(a -> Objects.equals(a.getAccountId(), accountId))
+                .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản ID: " + accountId));
 
-        // Khóa chi nhánh
-        branchRepository.findByIdForUpdate(account.getBranch().getBranchId());
-
-        Map<String, Object> oldState = captureState(account);
+        Map<String, Object> oldState = captureState(branch, account);
 
         account.setIsActive(active);
-        // Nếu ngừng hoạt động thì tự động bỏ cờ mặc định
         if (!active && Boolean.TRUE.equals(account.getIsDefault())) {
             account.setIsDefault(false);
         }
+        account.setUpdatedAt(LocalDateTime.now());
 
-        BranchBankAccount saved = branchBankAccountRepository.save(account);
-        branchBankAccountRepository.flush();
-        BranchBankAccount effective = saved != null ? saved : account;
-        recordAuditLog(currentUserId, account.getBranch(), active ? "ACTIVATE_BANK_ACCOUNT" : "DEACTIVATE_BANK_ACCOUNT",
-                effective.getAccountId(), oldState, effective, ipAddress);
+        branch.setBankAccounts(accounts);
+        branchRepository.saveAndFlush(branch);
+
+        recordAuditLog(currentUserId, branch, active ? "ACTIVATE_BANK_ACCOUNT" : "DEACTIVATE_BANK_ACCOUNT",
+                account.getAccountId(), oldState, account, ipAddress);
     }
 
-    /**
-     * [Chức năng]: Đặt một tài khoản ngân hàng đang hoạt động làm tài khoản mặc định duy nhất của chi nhánh.
-     * [Mục đích]: Khóa bi quan tài khoản đích, bản ghi chi nhánh và toàn bộ tài khoản thuộc chi nhánh để chống 2 request đặt mặc định đồng thời; hạ cờ `isDefault = false` ở các tài khoản khác rồi `flush()` trước khi bật mặc định mới và ghi audit log `SET_DEFAULT_BANK_ACCOUNT`.
-     */
     @Override
     public void setDefaultAccount(Long accountId, Long currentUserId, String ipAddress) {
-        BranchBankAccount targetAccount = branchBankAccountRepository.findByIdForUpdate(accountId)
+        AccountLookup lookup = findAccountAcrossBranches(accountId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản ID: " + accountId));
+        Branch branch = lockOrFindBranch(lookup.branch().getBranchId());
+        List<BranchBankAccountVO> accounts = new ArrayList<>(branch.getBankAccountsSafe());
+        BranchBankAccountVO targetAccount = accounts.stream()
+                .filter(a -> Objects.equals(a.getAccountId(), accountId))
+                .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản ID: " + accountId));
 
         if (!Boolean.TRUE.equals(targetAccount.getIsActive())) {
             throw new IllegalStateException("Tài khoản đang ở trạng thái ngừng sử dụng, không thể đặt làm mặc định.");
         }
 
-        Branch branch = targetAccount.getBranch();
+        Map<String, Object> oldState = captureState(branch, targetAccount);
 
-        // Khóa chi nhánh trước
-        branchRepository.findByIdForUpdate(branch.getBranchId());
-
-        // Khóa tất cả tài khoản của chi nhánh để chống 2 request đặt mặc định đồng thời
-        List<BranchBankAccount> branchAccounts = branchBankAccountRepository.findByBranchIdForUpdate(branch.getBranchId());
-
-        Map<String, Object> oldState = captureState(targetAccount);
-
-        for (BranchBankAccount acc : branchAccounts) {
-            if (!acc.getAccountId().equals(accountId)) {
-                if (Boolean.TRUE.equals(acc.getIsDefault())) {
-                    acc.setIsDefault(false);
-                    branchBankAccountRepository.save(acc);
-                }
-            }
+        for (BranchBankAccountVO acc : accounts) {
+            acc.setIsDefault(Objects.equals(acc.getAccountId(), accountId));
         }
-        // FLUSH ngay để đảm bảo UPDATE is_default = false được đẩy xuống DB trước khi UPDATE cờ mặc định mới
-        branchBankAccountRepository.flush();
+        targetAccount.setUpdatedAt(LocalDateTime.now());
 
-        targetAccount.setIsDefault(true);
-        BranchBankAccount saved = branchBankAccountRepository.save(targetAccount);
-        branchBankAccountRepository.flush();
-        BranchBankAccount effective = saved != null ? saved : targetAccount;
+        branch.setBankAccounts(accounts);
+        branchRepository.saveAndFlush(branch);
 
-        recordAuditLog(currentUserId, branch, "SET_DEFAULT_BANK_ACCOUNT", effective.getAccountId(), oldState, effective, ipAddress);
+        recordAuditLog(currentUserId, branch, "SET_DEFAULT_BANK_ACCOUNT", targetAccount.getAccountId(), oldState, targetAccount, ipAddress);
     }
 
-    /**
-     * [Chức năng]: Xóa cứng một tài khoản ngân hàng chi nhánh khỏi hệ thống.
-     * [Mục đích]: Kiểm tra `paymentRepository.existsByBankAccount_AccountId`; nếu đã từng gắn với phiếu thu quá khứ thì chặn xóa (`IllegalStateException`) để bảo toàn lịch sử đối soát, ngược lại xóa bản ghi và lưu `SystemAuditLog` (`DELETE_BANK_ACCOUNT`).
-     */
     @Override
     public void deleteAccount(Long accountId, Long currentUserId, String ipAddress) {
-        BranchBankAccount account = branchBankAccountRepository.findById(accountId)
+        AccountLookup lookup = findAccountAcrossBranches(accountId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản ID: " + accountId));
+        Branch branch = lockOrFindBranch(lookup.branch().getBranchId());
+        List<BranchBankAccountVO> accounts = new ArrayList<>(branch.getBankAccountsSafe());
+        BranchBankAccountVO account = accounts.stream()
+                .filter(a -> Objects.equals(a.getAccountId(), accountId))
+                .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản ID: " + accountId));
 
-        boolean hasTx = paymentRepository.existsByBankAccount_AccountId(accountId);
+        boolean hasTx = paymentRepository.existsByBankAccountId(accountId);
         if (hasTx) {
             throw new IllegalStateException("Tài khoản ngân hàng (" + account.getAccountNumber() + " - " + account.getBankName()
                     + ") đã được tham chiếu trong các giao dịch thu tiền trước đây. "
                     + "Tuyệt đối không thể xóa cứng nhằm bảo toàn dữ liệu tài chính. Vui lòng chọn Ngừng sử dụng.");
         }
 
-        Map<String, Object> oldState = captureState(account);
-        Branch branch = account.getBranch();
-
-        branchBankAccountRepository.delete(account);
+        Map<String, Object> oldState = captureState(branch, account);
+        accounts.removeIf(a -> Objects.equals(a.getAccountId(), accountId));
+        branch.setBankAccounts(accounts);
+        branchRepository.saveAndFlush(branch);
 
         recordAuditLog(currentUserId, branch, "DELETE_BANK_ACCOUNT", accountId, oldState, null, ipAddress);
     }
 
-    /**
-     * [Chức năng]: Sinh thông tin chuyển khoản và URL ảnh VietQR chuẩn (`img.vietqr.io`) theo đúng chi nhánh cho hóa đơn hoặc phiếu nạp tạm ứng.
-     * [Mục đích]: Xác thực nhất quán chi nhánh theo hóa đơn (nếu có `invoiceId`), chọn đúng tài khoản hoạt động được chỉ định (`accountId`) hoặc tự động lấy tài khoản mặc định của chi nhánh, tạo nội dung chuyển khoản chuẩn hóa không dấu (`<InvoiceCode> <ref>` hoặc `TU<profileId> <ref>`) và đóng gói `PaymentQrInfoDTO` kèm danh sách tài khoản khả dụng.
-     */
     @Override
     @Transactional(readOnly = true)
     public PaymentQrInfoDTO getQrInfo(
@@ -444,9 +402,9 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
             BigDecimal amount,
             String sessionRef
     ) {
-        // 1. Kiểm tra chi nhánh và hóa đơn
+        Invoice inv = null;
         if (invoiceId != null) {
-            Invoice inv = invoiceRepository.findById(invoiceId).orElse(null);
+            inv = invoiceRepository.findById(invoiceId).orElse(null);
             if (inv == null) {
                 return PaymentQrInfoDTO.builder()
                         .success(false)
@@ -484,10 +442,7 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
                     .build();
         }
 
-        // 2. Lấy danh sách tài khoản đang hoạt động của chi nhánh này
-        List<BranchBankAccount> activeAccounts = branchBankAccountRepository
-                .findByBranch_BranchIdAndIsActiveTrueOrderByIsDefaultDescCreatedAtDesc(branchId);
-
+        List<BranchBankAccountVO> activeAccounts = getActiveAccountsOrdered(branch);
         if (activeAccounts.isEmpty()) {
             return PaymentQrInfoDTO.builder()
                     .success(false)
@@ -497,31 +452,27 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
                     .build();
         }
 
-        // Map danh sách tài khoản khả dụng cho dropdown
-        List<BranchBankAccountOptionDTO> options = new ArrayList<>();
-        for (BranchBankAccount b : activeAccounts) {
-            options.add(BranchBankAccountOptionDTO.builder()
-                    .accountId(b.getAccountId())
-                    .branchId(b.getBranch().getBranchId())
-                    .bankBin(b.getBankBin())
-                    .bankName(b.getBankName())
-                    .bankShortName(b.getBankShortName())
-                    .accountNumber(b.getAccountNumber())
-                    .accountHolderName(b.getAccountHolderName())
-                    .isDefault(b.getIsDefault())
-                    .build());
-        }
+        List<BranchBankAccountOptionDTO> options = activeAccounts.stream()
+                .map(b -> BranchBankAccountOptionDTO.builder()
+                        .accountId(b.getAccountId())
+                        .branchId(branch.getBranchId())
+                        .bankBin(b.getBankBin())
+                        .bankName(b.getBankName())
+                        .bankShortName(b.getBankShortName())
+                        .accountNumber(b.getAccountNumber())
+                        .accountHolderName(b.getAccountHolderName())
+                        .isDefault(b.getIsDefault())
+                        .build())
+                .toList();
 
-        // 3. Chọn tài khoản:
-        BranchBankAccount selectedAccount = null;
+        BranchBankAccountVO selectedAccount = null;
         if (accountId != null) {
-            for (BranchBankAccount b : activeAccounts) {
-                if (b.getAccountId().equals(accountId)) {
+            for (BranchBankAccountVO b : activeAccounts) {
+                if (Objects.equals(b.getAccountId(), accountId)) {
                     selectedAccount = b;
                     break;
                 }
             }
-            // Nếu kế toán chỉ định accountId nhưng tài khoản đó không hợp lệ hoặc không thuộc chi nhánh -> báo lỗi rõ ràng, KHÔNG tự ý chọn tài khoản khác
             if (selectedAccount == null) {
                 return PaymentQrInfoDTO.builder()
                         .success(false)
@@ -531,8 +482,7 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
                         .build();
             }
         } else {
-            // Không truyền accountId: Tự động chọn tài khoản mặc định
-            for (BranchBankAccount b : activeAccounts) {
+            for (BranchBankAccountVO b : activeAccounts) {
                 if (Boolean.TRUE.equals(b.getIsDefault())) {
                     selectedAccount = b;
                     break;
@@ -543,18 +493,9 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
             }
         }
 
-        // 4. Xác định số tiền thu lần này (mặc định lấy số tiền truyền vào hoặc kiểm tra với nợ)
         BigDecimal qrAmount = amount != null && amount.compareTo(BigDecimal.ZERO) > 0 ? amount : BigDecimal.ZERO;
         String transferContent;
-
-        if (invoiceId != null) {
-            Invoice inv = invoiceRepository.findById(invoiceId).orElse(null);
-            if (inv == null) {
-                return PaymentQrInfoDTO.builder()
-                        .success(false)
-                        .errorMessage("Hóa đơn ID " + invoiceId + " không tồn tại trong hệ thống.")
-                        .build();
-            }
+        if (inv != null) {
             String invCode = inv.getInvoiceCode();
             String refCode = sessionRef != null && !sessionRef.trim().isEmpty()
                     ? sessionRef.trim().toUpperCase()
@@ -570,8 +511,6 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
 
         transferContent = sanitizeTransferContent(transferContent);
 
-        // 5. Sinh link VietQR Quick Link theo quy chuẩn
-        // Format: https://img.vietqr.io/image/<BANK_BIN>-<ACCOUNT_NO>-compact2.png?amount=<AMOUNT>&addInfo=<CONTENT>&accountName=<NAME>
         String encodedContent = URLEncoder.encode(transferContent, StandardCharsets.UTF_8);
         String encodedHolder = URLEncoder.encode(selectedAccount.getAccountHolderName(), StandardCharsets.UTF_8);
         String qrUrl = String.format(
@@ -600,15 +539,71 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
                 .build();
     }
 
-    /**
-     * [Hàm hỗ trợ]: Chuyển đổi entity `BranchBankAccount` sang `BranchBankAccountDTO` kèm thông tin chi nhánh và cờ `hasTransactions`.
-     */
-    private BranchBankAccountDTO mapToDTO(BranchBankAccount b, boolean hasTransactions) {
+    private record AccountLookup(Branch branch, BranchBankAccountVO account) {}
+
+    private Optional<AccountLookup> findAccountAcrossBranches(Long accountId) {
+        if (accountId == null) {
+            return Optional.empty();
+        }
+        for (Branch branch : branchRepository.findAll()) {
+            for (BranchBankAccountVO acc : branch.getBankAccountsSafe()) {
+                if (Objects.equals(acc.getAccountId(), accountId)) {
+                    return Optional.of(new AccountLookup(branch, acc));
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Optional<BranchBankAccountVO> findInBranch(Branch branch, Long accountId) {
+        if (branch == null || accountId == null) {
+            return Optional.empty();
+        }
+        return branch.getBankAccountsSafe().stream()
+                .filter(a -> Objects.equals(a.getAccountId(), accountId))
+                .findFirst();
+    }
+
+    private Branch lockOrFindBranch(Long branchId) {
+        Branch branch = branchRepository.findByIdForUpdate(branchId).orElse(null);
+        if (branch == null) {
+            branch = branchRepository.findById(branchId)
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh ID: " + branchId));
+        }
+        return branch;
+    }
+
+    private Long nextAccountId() {
+        long max = 0L;
+        for (Branch b : branchRepository.findAll()) {
+            for (BranchBankAccountVO acc : b.getBankAccountsSafe()) {
+                if (acc.getAccountId() != null && acc.getAccountId() > max) {
+                    max = acc.getAccountId();
+                }
+            }
+        }
+        return max + 1L;
+    }
+
+    private List<BranchBankAccountVO> getActiveAccountsOrdered(Branch branch) {
+        return branch.getBankAccountsSafe().stream()
+                .filter(a -> Boolean.TRUE.equals(a.getIsActive()))
+                .sorted(accountComparator())
+                .toList();
+    }
+
+    private Comparator<BranchBankAccountVO> accountComparator() {
+        return Comparator
+                .comparing((BranchBankAccountVO a) -> !Boolean.TRUE.equals(a.getIsDefault()))
+                .thenComparing(a -> a.getCreatedAt() != null ? a.getCreatedAt() : LocalDateTime.MIN, Comparator.reverseOrder());
+    }
+
+    private BranchBankAccountDTO mapToDTO(Branch branch, BranchBankAccountVO b, boolean hasTransactions) {
         return BranchBankAccountDTO.builder()
                 .accountId(b.getAccountId())
-                .branchId(b.getBranch() != null ? b.getBranch().getBranchId() : null)
-                .branchName(b.getBranch() != null ? b.getBranch().getBranchName() : "")
-                .branchCode(b.getBranch() != null ? b.getBranch().getBranchCode() : "")
+                .branchId(branch != null ? branch.getBranchId() : null)
+                .branchName(branch != null ? branch.getBranchName() : "")
+                .branchCode(branch != null ? branch.getBranchCode() : "")
                 .bankBin(b.getBankBin())
                 .bankName(b.getBankName())
                 .bankShortName(b.getBankShortName())
@@ -623,9 +618,6 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
                 .build();
     }
 
-    /**
-     * [Hàm hỗ trợ]: Chuẩn hóa tên chủ tài khoản về chữ in hoa không dấu tiếng Việt, chỉ giữ chữ cái/số và khoảng trắng theo chuẩn ngân hàng/VietQR.
-     */
     private String normalizeAccountHolderName(String name) {
         if (name == null) return "";
         String normalized = Normalizer.normalize(name.trim(), Normalizer.Form.NFD);
@@ -634,9 +626,6 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
         return noAccents.toUpperCase().replaceAll("[^A-Z0-9 ]", "").trim();
     }
 
-    /**
-     * [Hàm hỗ trợ]: Làm sạch nội dung chuyển khoản VietQR (bỏ dấu tiếng Việt, bỏ ký tự đặc biệt, viết hoa và giới hạn tối đa 50 ký tự).
-     */
     private String sanitizeTransferContent(String content) {
         if (content == null) return "THANH TOAN";
         String normalized = Normalizer.normalize(content.trim(), Normalizer.Form.NFD);
@@ -649,14 +638,11 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
         return clean.toUpperCase();
     }
 
-    /**
-     * [Hàm hỗ trợ]: Chụp ảnh trạng thái (snapshot) các trường chính của `BranchBankAccount` thành `Map` trước khi thay đổi để lưu vết kiểm toán.
-     */
-    private Map<String, Object> captureState(BranchBankAccount b) {
+    private Map<String, Object> captureState(Branch branch, BranchBankAccountVO b) {
         if (b == null) return Collections.emptyMap();
         Map<String, Object> map = new HashMap<>();
         map.put("accountId", b.getAccountId());
-        map.put("branchId", b.getBranch() != null ? b.getBranch().getBranchId() : null);
+        map.put("branchId", branch != null ? branch.getBranchId() : null);
         map.put("bankBin", b.getBankBin());
         map.put("bankName", b.getBankName());
         map.put("accountNumber", b.getAccountNumber());
@@ -666,9 +652,6 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
         return map;
     }
 
-    /**
-     * [Hàm hỗ trợ]: Ghi bản ghi nhật ký kiểm toán (`SystemAuditLog`) trên bảng `branch_bank_accounts` kèm JSON giá trị cũ/mới và IP người thao tác; bỏ qua lỗi ghi log để không làm gián đoạn giao dịch chính.
-     */
     private void recordAuditLog(Long userId, Branch branch, String action, Long entityId, Object oldVal, Object newVal, String ipAddress) {
         if (systemAuditLogRepository == null) return;
         try {
@@ -678,7 +661,7 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
             }
             log.setBranch(branch);
             log.setAction(action);
-            log.setEntityTable("branch_bank_accounts");
+            log.setEntityTable("branches");
             log.setEntityId(entityId);
             if (oldVal != null) {
                 log.setOldValuesJson(objectMapper.writeValueAsString(oldVal));

@@ -1,26 +1,17 @@
 package com.cvdcms.service;
 
-import com.cvdcms.security.ReceptionAccess;
-
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
-import com.cvdcms.security.PatientAccess;
-import com.cvdcms.util.PatientSearchPolicy;
-import com.cvdcms.DTO.PatientView;
-import com.cvdcms.repository.ReceptionAppointmentPatientRepository;
-import com.cvdcms.repository.ReceptionAppointmentRepository;
-import com.cvdcms.service.ReceptionAppointmentService;
+import com.cvdcms.entity.vo.CrmInteractionVO;
+import com.cvdcms.entity.vo.CrmTaskPayloadVO;
 import com.cvdcms.repository.*;
-import com.cvdcms.service.AppointmentPolicyService;
-import com.cvdcms.service.AppointmentSlotService;
-import com.cvdcms.service.PublicConsultationService;
-import com.cvdcms.service.SystemAuditLogService;
+import com.cvdcms.security.PatientAccess;
+import com.cvdcms.security.ReceptionAccess;
+import com.cvdcms.util.PatientSearchPolicy;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -34,11 +25,7 @@ import java.time.ZoneId;
 import java.util.*;
 
 /**
- * Nghiệp vụ quản lý yêu cầu tư vấn Guest booking tại Lễ tân (Đợt 2B):
- * - Danh sách, tóm tắt badge (không PII), chi tiết, lịch sử bất biến.
- * - Nhận xử lý độc quyền (lock + chống ghi đè), bàn giao có kiểm tra phạm vi chi nhánh, ghi nhận liên hệ, đóng.
- * - Xác minh bệnh nhân theo PatientSearchPolicy (không auto-pick khi trùng/nhiều hồ sơ).
- * - Chuyển đổi thành Appointment chính thức tái sử dụng ReceptionAppointmentService / Policy / Slot trong cùng transaction.
+ * Nghiệp vụ quản lý yêu cầu tư vấn Guest booking tại Lễ tân (Đợt 2B) sử dụng bảng hợp nhất crm_tasks.
  */
 @Service
 public class ReceptionConsultationService {
@@ -48,11 +35,9 @@ public class ReceptionConsultationService {
     private final ReceptionAccess receptionAccess;
     private final PatientAccess patientAccess;
     private final UserRepository users;
-    private final ReceptionAssignmentRepository receptionAssignments;
     private final BranchRepository branches;
     private final ServiceRepository services;
-    private final BookingConsultationRequestRepository consultations;
-    private final BookingConsultationLogRepository consultationLogs;
+    private final CrmTaskRepository crmTasks;
     private final ReceptionAppointmentPatientRepository patients;
     private final ReceptionAppointmentRepository appointments;
     private final ReceptionAppointmentService receptionAppointmentService;
@@ -72,11 +57,9 @@ public class ReceptionConsultationService {
             ReceptionAccess receptionAccess,
             PatientAccess patientAccess,
             UserRepository users,
-            ReceptionAssignmentRepository receptionAssignments,
             BranchRepository branches,
             ServiceRepository services,
-            BookingConsultationRequestRepository consultations,
-            BookingConsultationLogRepository consultationLogs,
+            CrmTaskRepository crmTasks,
             ReceptionAppointmentPatientRepository patients,
             ReceptionAppointmentRepository appointments,
             ReceptionAppointmentService receptionAppointmentService,
@@ -85,11 +68,9 @@ public class ReceptionConsultationService {
         this.receptionAccess = receptionAccess;
         this.patientAccess = patientAccess;
         this.users = users;
-        this.receptionAssignments = receptionAssignments;
         this.branches = branches;
         this.services = services;
-        this.consultations = consultations;
-        this.consultationLogs = consultationLogs;
+        this.crmTasks = crmTasks;
         this.patients = patients;
         this.appointments = appointments;
         this.receptionAppointmentService = receptionAppointmentService;
@@ -296,12 +277,10 @@ public class ReceptionConsultationService {
         List<Long> branchQueryList = filterByBranches ? scopedBranches : List.of(-1L);
 
         List<ConsultationRequestStatus> targetStatuses = parseFilterStatuses(status);
-        boolean filterByStatuses = !targetStatuses.isEmpty();
-        List<ConsultationRequestStatus> statusQueryList = filterByStatuses
-                ? targetStatuses
-                : List.of(ConsultationRequestStatus.NEW);
+        Set<ConsultationRequestStatus> statusSet = new HashSet<>(targetStatuses);
+        boolean filterByStatuses = !statusSet.isEmpty();
 
-        String cleanKeyword = keyword != null && !keyword.isBlank() ? keyword.trim() : null;
+        String cleanKeyword = keyword != null && !keyword.isBlank() ? keyword.trim().toLowerCase(Locale.ROOT) : null;
         LocalDateTime fromDt = createdFrom != null ? createdFrom.atStartOfDay() : null;
         LocalDateTime toDt = createdTo != null ? createdTo.plusDays(1).atStartOfDay().minusNanos(1) : null;
         if (fromDt != null && toDt != null && toDt.isBefore(fromDt)) {
@@ -311,40 +290,63 @@ public class ReceptionConsultationService {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(50, Math.max(1, size));
 
-        Page<BookingConsultationRequest> paged = consultations.searchPaged(
-                filterByBranches,
-                branchQueryList,
-                filterByStatuses,
-                statusQueryList,
-                cleanKeyword,
-                fromDt,
-                toDt,
-                PageRequest.of(safePage, safeSize)
-        );
+        List<CrmTask> scopedTasks = crmTasks.findByTaskTypeAndBranchesWithDetails(
+                CrmTaskType.BOOKING_CONSULTATION, filterByBranches, branchQueryList);
+        if (scopedTasks == null) {
+            scopedTasks = List.of();
+        }
 
-        List<ConsultationItem> items = paged.getContent().stream().map(this::toItem).toList();
-        ConsultationSummary summary = buildSummary(filterByBranches, branchQueryList);
-        return new ConsultationPage(items, paged.getNumber(), paged.getSize(), paged.getTotalElements(), paged.getTotalPages(), summary);
+        List<CrmTask> filtered = scopedTasks.stream()
+                .filter(t -> !filterByStatuses || statusSet.contains(resolveConsultationStatus(t)))
+                .filter(t -> {
+                    if (cleanKeyword == null) return true;
+                    CrmTaskPayloadVO p = t.getTaskPayload();
+                    String gName = p != null && p.getGuestName() != null ? p.getGuestName().toLowerCase(Locale.ROOT) : "";
+                    String gPhone = p != null && p.getGuestPhone() != null ? p.getGuestPhone() : "";
+                    String code = t.getTaskCode() != null ? t.getTaskCode().toLowerCase(Locale.ROOT) : "";
+                    return gName.contains(cleanKeyword)
+                            || gPhone.contains(keyword.trim())
+                            || code.contains(cleanKeyword);
+                })
+                .filter(t -> fromDt == null || (t.getCreatedAt() != null && !t.getCreatedAt().isBefore(fromDt)))
+                .filter(t -> toDt == null || (t.getCreatedAt() != null && !t.getCreatedAt().isAfter(toDt)))
+                .sorted(Comparator
+                        .comparingInt((CrmTask t) -> statusOrder(resolveConsultationStatus(t)))
+                        .thenComparing(CrmTask::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(CrmTask::getTaskId, Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+
+        long totalElements = filtered.size();
+        int totalPages = totalElements == 0 ? 0 : (int) Math.ceil((double) totalElements / safeSize);
+        int fromIdx = safePage * safeSize;
+        List<ConsultationItem> items = fromIdx >= filtered.size()
+                ? List.of()
+                : filtered.subList(fromIdx, Math.min(fromIdx + safeSize, filtered.size()))
+                        .stream()
+                        .map(this::toItem)
+                        .toList();
+
+        ConsultationSummary summary = buildSummaryFromList(scopedTasks);
+        return new ConsultationPage(items, safePage, safeSize, totalElements, totalPages, summary);
     }
 
-    /**
-     * Chỉ trả số đếm trạng thái cho badge/polling — tuyệt đối không chứa SĐT, tên khách hay dữ liệu cá nhân.
-     */
     @Transactional(readOnly = true)
     public ConsultationSummary summary(HttpSession session, Long branchId) {
         ReceptionAccess.Scope scope = requireViewScope(session);
         List<Long> scopedBranches = resolveScopedBranchIds(scope, branchId);
         boolean filterByBranches = scopedBranches != null;
         List<Long> branchQueryList = filterByBranches ? scopedBranches : List.of(-1L);
-        return buildSummary(filterByBranches, branchQueryList);
+        List<CrmTask> scopedTasks = crmTasks.findByTaskTypeAndBranchesWithDetails(
+                CrmTaskType.BOOKING_CONSULTATION, filterByBranches, branchQueryList);
+        return buildSummaryFromList(scopedTasks != null ? scopedTasks : List.of());
     }
 
     @Transactional(readOnly = true)
     public ConsultationDetail detail(HttpSession session, Long requestId) {
         ReceptionAccess.Scope scope = requireViewScope(session);
-        BookingConsultationRequest r = consultations.findDetailById(requestId)
+        CrmTask r = crmTasks.findByIdAndTaskTypeWithDetails(requestId, CrmTaskType.BOOKING_CONSULTATION)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu tư vấn."));
-        if (!scope.permits(r.getBranch().getBranchId())) {
+        if (r.getBranch() == null || !scope.permits(r.getBranch().getBranchId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập yêu cầu tư vấn của chi nhánh khác.");
         }
         return toDetail(r, scope.canManage(), canAssignDoctor(scope));
@@ -353,7 +355,7 @@ public class ReceptionConsultationService {
     @Transactional(readOnly = true)
     public List<AssigneeOption> assignees(HttpSession session, Long requestId) {
         ReceptionAccess.Scope scope = requireViewScope(session);
-        BookingConsultationRequest r = consultations.findDetailById(requestId)
+        CrmTask r = crmTasks.findByIdAndTaskTypeWithDetails(requestId, CrmTaskType.BOOKING_CONSULTATION)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu tư vấn."));
         Long branchId = r.getBranch().getBranchId();
         if (!scope.permits(branchId)) {
@@ -373,29 +375,33 @@ public class ReceptionConsultationService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ConsultationDetail claim(HttpSession session, Long requestId, ClaimRequest req, HttpServletRequest httpRequest) {
         ReceptionAccess.Scope scope = requireManageScope(session);
-        BookingConsultationRequest r = lockAndAuthorizeConsultation(scope, requestId);
+        CrmTask r = lockAndAuthorizeConsultation(scope, requestId);
+        ConsultationRequestStatus currentStatus = resolveConsultationStatus(r);
+        CrmTaskPayloadVO payload = r.getOrCreatePayload();
 
-        if (r.getStatus().isTerminal()) {
+        if (currentStatus.isTerminal()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Yêu cầu tư vấn đã kết thúc (" + displayStatus(r.getStatus()) + "), không thể nhận xử lý.");
+                    "Yêu cầu tư vấn đã kết thúc (" + displayStatus(currentStatus) + "), không thể nhận xử lý.");
         }
-        if (r.getHandledByUser() != null) {
+        if (payload.getHandledByUserId() != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Yêu cầu này đã có " + userDisplayName(r.getHandledByUser()) + " nhận phụ trách. Không thể ghi đè người phụ trách.");
+                    "Yêu cầu này đã có " + resolveHandlerName(payload) + " nhận phụ trách. Không thể ghi đè người phụ trách.");
         }
 
         LocalDateTime now = LocalDateTime.now(CLINIC_ZONE);
-        ConsultationRequestStatus currentStatus = r.getStatus();
         String note = req != null ? cleanNote(req.note(), 1000) : null;
 
         Map<String, Object> oldAudit = snapshotForAudit(r);
-        r.setHandledByUser(scope.user());
-        r.setClaimedAt(now);
-        consultations.saveAndFlush(r);
+        payload.setHandledByUserId(scope.user().getUserId());
+        payload.setHandledByUserName(userDisplayName(scope.user()));
+        payload.setClaimedAt(now);
+        payload.setUpdatedAt(now);
+        r.setTaskPayload(payload);
 
-        saveLog(r, ConsultationLogAction.CLAIM, currentStatus, currentStatus, null,
-                note != null ? note : "Nhận xử lý yêu cầu tư vấn", scope.user(), null);
-        writeAuditLog(scope.user(), r.getBranch(), "CONSULTATION_CLAIM", r.getRequestId(), httpRequest,
+        appendLog(r, ConsultationLogAction.CLAIM, currentStatus, currentStatus, null,
+                note != null ? note : "Nhận xử lý yêu cầu tư vấn", scope.user(), null, now);
+        crmTasks.saveAndFlush(r);
+        writeAuditLog(scope.user(), r.getBranch(), "CONSULTATION_CLAIM", r.getTaskId(), httpRequest,
                 oldAudit, snapshotForAudit(r));
 
         return toDetail(r, scope.canManage(), canAssignDoctor(scope));
@@ -412,36 +418,40 @@ public class ReceptionConsultationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng nhập ghi chú nội dung liên hệ.");
         }
 
-        BookingConsultationRequest r = lockAndAuthorizeConsultation(scope, requestId);
-        if (r.getStatus().isTerminal()) {
+        CrmTask r = lockAndAuthorizeConsultation(scope, requestId);
+        ConsultationRequestStatus oldStatus = resolveConsultationStatus(r);
+        CrmTaskPayloadVO payload = r.getOrCreatePayload();
+
+        if (oldStatus.isTerminal()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Yêu cầu tư vấn đã kết thúc (" + displayStatus(r.getStatus()) + "), không thể cập nhật liên hệ.");
+                    "Yêu cầu tư vấn đã kết thúc (" + displayStatus(oldStatus) + "), không thể cập nhật liên hệ.");
         }
-        if (r.getHandledByUser() != null && !scope.admin()
-                && !Objects.equals(r.getHandledByUser().getUserId(), scope.user().getUserId())) {
+        if (payload.getHandledByUserId() != null && !scope.admin()
+                && !Objects.equals(payload.getHandledByUserId(), scope.user().getUserId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Yêu cầu đang do " + userDisplayName(r.getHandledByUser()) + " phụ trách. Vui lòng bàn giao trước khi thao tác.");
+                    "Yêu cầu đang do " + resolveHandlerName(payload) + " phụ trách. Vui lòng bàn giao trước khi thao tác.");
         }
 
         LocalDateTime now = LocalDateTime.now(CLINIC_ZONE);
         Map<String, Object> oldAudit = snapshotForAudit(r);
-        ConsultationRequestStatus oldStatus = r.getStatus();
-        ConsultationRequestStatus nextStatus = ConsultationRequestStatus.CONTACTED;
+        ConsultationRequestStatus nextStatus = oldStatus == ConsultationRequestStatus.NEW
+                ? ConsultationRequestStatus.CONTACTED
+                : oldStatus;
 
-        if (r.getHandledByUser() == null) {
-            r.setHandledByUser(scope.user());
-            r.setClaimedAt(now);
+        if (payload.getHandledByUserId() == null) {
+            payload.setHandledByUserId(scope.user().getUserId());
+            payload.setHandledByUserName(userDisplayName(scope.user()));
+            payload.setClaimedAt(now);
         }
-        // Không bao giờ chuyển ngược từ CONTACTED về NEW
-        if (r.getStatus() == ConsultationRequestStatus.NEW) {
-            r.setStatus(nextStatus);
-        }
-        r.setLastContactedAt(now);
-        consultations.saveAndFlush(r);
+        r.setStatus(nextStatus.name());
+        payload.setLastContactedAt(now);
+        payload.setUpdatedAt(now);
+        r.setTaskPayload(payload);
 
-        saveLog(r, ConsultationLogAction.CONTACT, oldStatus, r.getStatus(), req.contactResult(),
-                notes, scope.user(), null);
-        writeAuditLog(scope.user(), r.getBranch(), "CONSULTATION_CONTACT", r.getRequestId(), httpRequest,
+        appendLog(r, ConsultationLogAction.CONTACT, oldStatus, nextStatus, req.contactResult(),
+                notes, scope.user(), null, now);
+        crmTasks.saveAndFlush(r);
+        writeAuditLog(scope.user(), r.getBranch(), "CONSULTATION_CONTACT", r.getTaskId(), httpRequest,
                 oldAudit, snapshotForAudit(r));
 
         return toDetail(r, scope.canManage(), canAssignDoctor(scope));
@@ -458,15 +468,18 @@ public class ReceptionConsultationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng nhập lý do bàn giao.");
         }
 
-        BookingConsultationRequest r = lockAndAuthorizeConsultation(scope, requestId);
-        if (r.getStatus().isTerminal()) {
+        CrmTask r = lockAndAuthorizeConsultation(scope, requestId);
+        ConsultationRequestStatus currentStatus = resolveConsultationStatus(r);
+        CrmTaskPayloadVO payload = r.getOrCreatePayload();
+
+        if (currentStatus.isTerminal()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Yêu cầu tư vấn đã kết thúc (" + displayStatus(r.getStatus()) + "), không thể bàn giao.");
+                    "Yêu cầu tư vấn đã kết thúc (" + displayStatus(currentStatus) + "), không thể bàn giao.");
         }
-        if (r.getHandledByUser() != null && !scope.admin()
-                && !Objects.equals(r.getHandledByUser().getUserId(), scope.user().getUserId())) {
+        if (payload.getHandledByUserId() != null && !scope.admin()
+                && !Objects.equals(payload.getHandledByUserId(), scope.user().getUserId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Chỉ người đang phụ trách (" + userDisplayName(r.getHandledByUser()) + ") hoặc Quản trị viên mới được phép bàn giao.");
+                    "Chỉ người đang phụ trách (" + resolveHandlerName(payload) + ") hoặc Quản trị viên mới được phép bàn giao.");
         }
 
         User targetUser = users.findById(req.targetUserId())
@@ -476,21 +489,24 @@ public class ReceptionConsultationService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Nhân sự nhận bàn giao không hoạt động hoặc không thuộc phạm vi chi nhánh của yêu cầu này.");
         }
-        if (r.getHandledByUser() != null && Objects.equals(r.getHandledByUser().getUserId(), targetUser.getUserId())) {
+        if (payload.getHandledByUserId() != null && Objects.equals(payload.getHandledByUserId(), targetUser.getUserId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Nhân sự này hiện đã là người phụ trách yêu cầu.");
         }
 
         LocalDateTime now = LocalDateTime.now(CLINIC_ZONE);
         Map<String, Object> oldAudit = snapshotForAudit(r);
-        r.setHandledByUser(targetUser);
-        if (r.getClaimedAt() == null) {
-            r.setClaimedAt(now);
+        payload.setHandledByUserId(targetUser.getUserId());
+        payload.setHandledByUserName(userDisplayName(targetUser));
+        if (payload.getClaimedAt() == null) {
+            payload.setClaimedAt(now);
         }
-        consultations.saveAndFlush(r);
+        payload.setUpdatedAt(now);
+        r.setTaskPayload(payload);
 
-        saveLog(r, ConsultationLogAction.HANDOVER, r.getStatus(), r.getStatus(), null,
-                reason, scope.user(), targetUser);
-        writeAuditLog(scope.user(), r.getBranch(), "CONSULTATION_HANDOVER", r.getRequestId(), httpRequest,
+        appendLog(r, ConsultationLogAction.HANDOVER, currentStatus, currentStatus, null,
+                reason, scope.user(), targetUser, now);
+        crmTasks.saveAndFlush(r);
+        writeAuditLog(scope.user(), r.getBranch(), "CONSULTATION_HANDOVER", r.getTaskId(), httpRequest,
                 oldAudit, snapshotForAudit(r));
 
         return toDetail(r, scope.canManage(), canAssignDoctor(scope));
@@ -504,55 +520,58 @@ public class ReceptionConsultationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng nhập lý do đóng yêu cầu tư vấn.");
         }
 
-        BookingConsultationRequest r = lockAndAuthorizeConsultation(scope, requestId);
-        if (r.getStatus() == ConsultationRequestStatus.CONVERTED) {
+        CrmTask r = lockAndAuthorizeConsultation(scope, requestId);
+        ConsultationRequestStatus oldStatus = resolveConsultationStatus(r);
+        CrmTaskPayloadVO payload = r.getOrCreatePayload();
+
+        if (oldStatus == ConsultationRequestStatus.CONVERTED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Yêu cầu đã chuyển thành lịch hẹn, không thể đóng.");
         }
-        if (r.getStatus().isClosedEquivalent()) {
+        if (oldStatus.isClosedEquivalent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Yêu cầu tư vấn này đã được đóng trước đó.");
         }
-        if (r.getHandledByUser() != null && !scope.admin()
-                && !Objects.equals(r.getHandledByUser().getUserId(), scope.user().getUserId())) {
+        if (payload.getHandledByUserId() != null && !scope.admin()
+                && !Objects.equals(payload.getHandledByUserId(), scope.user().getUserId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Yêu cầu đang do " + userDisplayName(r.getHandledByUser()) + " phụ trách. Vui lòng bàn giao trước khi đóng.");
+                    "Yêu cầu đang do " + resolveHandlerName(payload) + " phụ trách. Vui lòng bàn giao trước khi đóng.");
         }
 
         LocalDateTime now = LocalDateTime.now(CLINIC_ZONE);
         Map<String, Object> oldAudit = snapshotForAudit(r);
-        ConsultationRequestStatus oldStatus = r.getStatus();
 
-        if (r.getHandledByUser() == null) {
-            r.setHandledByUser(scope.user());
-            r.setClaimedAt(now);
+        if (payload.getHandledByUserId() == null) {
+            payload.setHandledByUserId(scope.user().getUserId());
+            payload.setHandledByUserName(userDisplayName(scope.user()));
+            payload.setClaimedAt(now);
         }
-        r.setStatus(ConsultationRequestStatus.CLOSED);
-        r.setCloseReason(reason);
-        r.setClosedAt(now);
-        consultations.saveAndFlush(r);
+        r.setStatus(ConsultationRequestStatus.CLOSED.name());
+        r.setCompletedAt(now);
+        payload.setCloseReason(reason);
+        payload.setClosedAt(now);
+        payload.setUpdatedAt(now);
+        r.setTaskPayload(payload);
 
-        saveLog(r, ConsultationLogAction.CLOSE, oldStatus, ConsultationRequestStatus.CLOSED, null,
-                reason, scope.user(), null);
-        writeAuditLog(scope.user(), r.getBranch(), "CONSULTATION_CLOSE", r.getRequestId(), httpRequest,
+        appendLog(r, ConsultationLogAction.CLOSE, oldStatus, ConsultationRequestStatus.CLOSED, null,
+                reason, scope.user(), null, now);
+        crmTasks.saveAndFlush(r);
+        writeAuditLog(scope.user(), r.getBranch(), "CONSULTATION_CLOSE", r.getTaskId(), httpRequest,
                 oldAudit, snapshotForAudit(r));
 
         return toDetail(r, scope.canManage(), canAssignDoctor(scope));
     }
 
-    /**
-     * Bước 3: Tra cứu & xác minh hồ sơ bệnh nhân theo chính sách PatientSearchPolicy.
-     * Tuyệt đối không tự chọn phần tử đầu tiên khi trùng nhiều hồ sơ hoặc dữ liệu không nhất quán.
-     */
     @Transactional(readOnly = true)
     public VerificationResult verifyPatientCandidates(HttpSession session, Long requestId, String queryOverride) {
         ReceptionAccess.Scope scope = requireViewScope(session);
-        BookingConsultationRequest r = consultations.findDetailById(requestId)
+        CrmTask r = crmTasks.findByIdAndTaskTypeWithDetails(requestId, CrmTaskType.BOOKING_CONSULTATION)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu tư vấn."));
         Long consultationBranchId = r.getBranch().getBranchId();
         if (!scope.permits(consultationBranchId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập yêu cầu tư vấn của chi nhánh khác.");
         }
 
-        String rawQuery = (queryOverride != null && !queryOverride.isBlank()) ? queryOverride.trim() : r.getGuestPhone();
+        String guestPhone = r.getTaskPayload() != null ? r.getTaskPayload().getGuestPhone() : null;
+        String rawQuery = (queryOverride != null && !queryOverride.isBlank()) ? queryOverride.trim() : guestPhone;
         String normalizedPhone = PublicConsultationService.normalizeVietnamPhone(rawQuery);
         PatientSearchPolicy.ExactIdentifierType idType = PatientSearchPolicy.classifyExactIdentifier(
                 PublicConsultationService.isValidVietnamPhone(normalizedPhone) ? normalizedPhone : rawQuery
@@ -618,10 +637,6 @@ public class ReceptionConsultationService {
         );
     }
 
-    /**
-     * Bước 4: Chuyển đổi yêu cầu tư vấn thành lịch hẹn chính thức trong cùng 1 transaction.
-     * Khóa bi quan BookingConsultationRequest -> (PatientService.create nếu tạo mới) -> PatientProfile -> Branch (trong ReceptionAppointmentService).
-     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ConvertResult convertToAppointment(
             HttpSession session,
@@ -636,32 +651,30 @@ public class ReceptionConsultationService {
         }
         String convertKey = req.requestKey().trim();
 
-        // Chặn ngay nếu client cố truyền branchId nằm ngoài phạm vi chi nhánh được phân quyền
         if (req.branchId() != null && !scope.permits(req.branchId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Không có quyền thao tác chuyển đổi sang chi nhánh này.");
         }
 
-        // 1. Khóa bi quan dòng booking_consultation_requests trước khi kiểm tra trạng thái & tạo hồ sơ
-        BookingConsultationRequest r = lockAndAuthorizeConsultation(scope, requestId);
+        CrmTask r = lockAndAuthorizeConsultation(scope, requestId);
         Long consultationBranchId = r.getBranch().getBranchId();
+        CrmTaskPayloadVO payload = r.getOrCreatePayload();
 
         if (req.branchId() != null && !Objects.equals(req.branchId(), consultationBranchId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Không được phép thay đổi chi nhánh của yêu cầu tư vấn.");
         }
 
-        // 2. Idempotency: nếu convertRequestKey đã dùng cho chính yêu cầu này -> trả lại kết quả cũ, không tạo Appointment thứ 2
-        Optional<BookingConsultationRequest> existingByKey = consultations.findByConvertRequestKey(convertKey);
+        Optional<CrmTask> existingByKey = findByConvertRequestKey(convertKey);
         if (existingByKey.isPresent()) {
-            BookingConsultationRequest matched = existingByKey.get();
-            if (!Objects.equals(matched.getRequestId(), r.getRequestId())) {
+            CrmTask matched = existingByKey.get();
+            if (!Objects.equals(matched.getTaskId(), r.getTaskId())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Mã chuyển đổi đã được sử dụng cho yêu cầu tư vấn khác.");
             }
-            if (matched.getConvertedAppointment() != null) {
+            if (matched.getAppointment() != null) {
                 ReceptionAppointmentService.AppointmentView existingAppt =
-                        receptionAppointmentService.detail(session, matched.getConvertedAppointment().getAppointmentId()).appointment();
+                        receptionAppointmentService.detail(session, matched.getAppointment().getAppointmentId()).appointment();
                 PatientAccess.Scope pScope = patientAccess.require(session);
                 return new ConvertResult(
                         true,
@@ -672,24 +685,23 @@ public class ReceptionConsultationService {
             }
         }
 
-        // 3. Chặn mọi trạng thái kết thúc hoặc đã có người khác phụ trách
-        if (r.getStatus() == ConsultationRequestStatus.CONVERTED || r.getConvertedAppointment() != null) {
-            String code = r.getConvertedAppointment() != null ? r.getConvertedAppointment().getAppointmentCode() : "";
+        ConsultationRequestStatus currentStatus = resolveConsultationStatus(r);
+        if (currentStatus == ConsultationRequestStatus.CONVERTED || r.getAppointment() != null) {
+            String code = r.getAppointment() != null ? r.getAppointment().getAppointmentCode() : "";
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Yêu cầu tư vấn này đã được chuyển đổi thành lịch hẹn"
                             + (code.isBlank() ? "." : " #" + code + "."));
         }
-        if (r.getStatus().isClosedEquivalent()) {
+        if (currentStatus.isClosedEquivalent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Yêu cầu tư vấn đã đóng (" + r.getStatus().name() + "), không thể chuyển đổi thành lịch hẹn.");
+                    "Yêu cầu tư vấn đã đóng (" + currentStatus.name() + "), không thể chuyển đổi thành lịch hẹn.");
         }
-        if (r.getHandledByUser() != null && !scope.admin()
-                && !Objects.equals(r.getHandledByUser().getUserId(), scope.user().getUserId())) {
+        if (payload.getHandledByUserId() != null && !scope.admin()
+                && !Objects.equals(payload.getHandledByUserId(), scope.user().getUserId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Yêu cầu đang do " + userDisplayName(r.getHandledByUser()) + " phụ trách. Vui lòng thực hiện bàn giao trước khi chuyển đổi.");
+                    "Yêu cầu đang do " + resolveHandlerName(payload) + " phụ trách. Vui lòng thực hiện bàn giao trước khi chuyển đổi.");
         }
 
-        // 4. Bắt buộc xác minh bệnh nhân: phải chọn profileId hoặc tạo hồ sơ mới đủ thông tin bắt buộc
         boolean creatingNew = Boolean.TRUE.equals(req.createNewPatient());
         if (req.profileId() == null && !creatingNew) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -704,32 +716,30 @@ public class ReceptionConsultationService {
                     "Hồ sơ bệnh nhân đã chọn không tồn tại hoặc đang ngừng hoạt động.");
         }
 
-        // 5. Quy tắc bác sĩ (Mục 3 & F): giữ nguyên quyền chỉ định bác sĩ hiện tại; preferredDoctor chỉ là nguyện vọng
         PatientAccess.Scope pScope = patientAccess.require(session);
         if (req.doctorId() != null && !patientAccess.canAssignDoctor(pScope)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Lễ tân không được tự ý gán bác sĩ thủ công. Hệ thống sẽ tự động phân bổ bác sĩ.");
         }
 
-        // 6. Xác định dịch vụ, ngày, buổi, giờ & ghi chú
         Long targetServiceId = req.serviceId() != null
                 ? req.serviceId()
-                : (Boolean.TRUE.equals(req.clearService()) ? null : (r.getService() != null ? r.getService().getServiceId() : null));
-        LocalDate targetDate = req.date() != null ? req.date() : r.getPreferredDate();
-        PreferredSession targetSession = req.session() != null ? req.session() : r.getPreferredSession();
+                : (Boolean.TRUE.equals(req.clearService()) ? null : payload.getServiceId());
+        LocalDate targetDate = req.date() != null ? req.date() : payload.getPreferredDate();
+        PreferredSession targetSession = req.session() != null ? req.session() : parsePreferredSession(payload.getPreferredSession());
         LocalTime targetExpectedTime = req.expectedTime() != null
                 ? req.expectedTime()
-                : (Boolean.TRUE.equals(req.flexibleSessionTime()) ? null : r.getPreferredTime());
+                : (Boolean.TRUE.equals(req.flexibleSessionTime()) ? null : payload.getPreferredTime());
 
         String normalizedNewPhone = creatingNew
                 ? PublicConsultationService.normalizeVietnamPhone(req.patientPhone())
                 : null;
         String baseSymptoms = cleanNote(req.symptoms(), 500);
         if (baseSymptoms == null) {
-            baseSymptoms = cleanNote(r.getNotes(), 500);
+            baseSymptoms = cleanNote(r.getOutcomeNotes(), 500);
         }
         if (baseSymptoms == null) {
-            baseSymptoms = "Khám tư vấn theo yêu cầu " + r.getRequestCode();
+            baseSymptoms = "Khám tư vấn theo yêu cầu " + r.getTaskCode();
         }
         String extraNote = cleanNote(req.note(), 250);
 
@@ -757,7 +767,6 @@ public class ReceptionConsultationService {
                 creatingNew ? Boolean.TRUE.equals(req.confirmDuplicate()) : Boolean.FALSE
         );
 
-        // 7. Gọi thẳng ReceptionAppointmentService.create trong cùng transaction
         ReceptionAppointmentService.AppointmentView createdAppointment =
                 receptionAppointmentService.create(session, createRequest);
 
@@ -766,32 +775,36 @@ public class ReceptionConsultationService {
 
         LocalDateTime now = LocalDateTime.now(CLINIC_ZONE);
         Map<String, Object> oldAudit = snapshotForAudit(r);
-        ConsultationRequestStatus oldStatus = r.getStatus();
 
-        if (r.getHandledByUser() == null) {
-            r.setHandledByUser(scope.user());
-            r.setClaimedAt(now);
+        if (payload.getHandledByUserId() == null) {
+            payload.setHandledByUserId(scope.user().getUserId());
+            payload.setHandledByUserName(userDisplayName(scope.user()));
+            payload.setClaimedAt(now);
         }
-        r.setStatus(ConsultationRequestStatus.CONVERTED);
-        r.setConvertedAppointment(savedAppointment);
-        r.setConvertedAt(now);
-        r.setConvertRequestKey(convertKey);
-        consultations.saveAndFlush(r);
+        r.setStatus(ConsultationRequestStatus.CONVERTED.name());
+        r.setAppointment(savedAppointment);
+        r.setPatientProfile(savedAppointment.getPatientProfile());
+        r.setCompletedAt(now);
+        payload.setConvertedAt(now);
+        payload.setConvertRequestKey(convertKey);
+        payload.setUpdatedAt(now);
+        r.setTaskPayload(payload);
 
         String convertLogNote = "Chuyển thành lịch hẹn #" + createdAppointment.code()
                 + (extraNote != null ? " — " + extraNote : "");
-        saveLog(r, ConsultationLogAction.CONVERT, oldStatus, ConsultationRequestStatus.CONVERTED, null,
-                cleanNote(convertLogNote, 1000), scope.user(), null);
-        writeAuditLog(scope.user(), r.getBranch(), "CONSULTATION_CONVERT", r.getRequestId(), httpRequest,
+        appendLog(r, ConsultationLogAction.CONVERT, currentStatus, ConsultationRequestStatus.CONVERTED, null,
+                cleanNote(convertLogNote, 1000), scope.user(), null, now);
+        crmTasks.saveAndFlush(r);
+        writeAuditLog(scope.user(), r.getBranch(), "CONSULTATION_CONVERT", r.getTaskId(), httpRequest,
                 oldAudit, snapshotForAudit(r));
 
         if (eventPublisher != null) {
-            eventPublisher.publishEvent(new ConsultationConvertedEvent(r.getRequestId(), savedAppointment.getAppointmentId()));
+            eventPublisher.publishEvent(new ConsultationConvertedEvent(r.getTaskId(), savedAppointment.getAppointmentId()));
         }
 
         return new ConvertResult(
                 false,
-                "Đã chuyển yêu cầu " + r.getRequestCode() + " thành lịch hẹn #" + createdAppointment.code() + ".",
+                "Đã chuyển yêu cầu " + r.getTaskCode() + " thành lịch hẹn #" + createdAppointment.code() + ".",
                 toDetail(r, scope.canManage(), patientAccess.canAssignDoctor(pScope)),
                 createdAppointment
         );
@@ -828,14 +841,24 @@ public class ReceptionConsultationService {
                 "Tài khoản chỉ có quyền xem, không được phép xử lý hoặc chuyển đổi yêu cầu tư vấn.");
     }
 
-    private BookingConsultationRequest lockAndAuthorizeConsultation(ReceptionAccess.Scope scope, Long requestId) {
-        BookingConsultationRequest r = consultations.lockById(requestId)
+    private CrmTask lockAndAuthorizeConsultation(ReceptionAccess.Scope scope, Long requestId) {
+        CrmTask r = crmTasks.lockByIdAndTaskType(requestId, CrmTaskType.BOOKING_CONSULTATION)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu tư vấn."));
         if (r.getBranch() == null || !scope.permits(r.getBranch().getBranchId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Bạn không có quyền thao tác trên yêu cầu tư vấn của chi nhánh khác.");
         }
         return r;
+    }
+
+    private Optional<CrmTask> findByConvertRequestKey(String convertKey) {
+        List<CrmTask> all = crmTasks.findByTaskType(CrmTaskType.BOOKING_CONSULTATION);
+        if (all == null) {
+            return Optional.empty();
+        }
+        return all.stream()
+                .filter(t -> t.getTaskPayload() != null && Objects.equals(convertKey, t.getTaskPayload().getConvertRequestKey()))
+                .findFirst();
     }
 
     private List<Long> resolveScopedBranchIds(ReceptionAccess.Scope scope, Long requestedBranchId) {
@@ -860,27 +883,34 @@ public class ReceptionConsultationService {
         return scope.branchIds();
     }
 
-    private ConsultationSummary buildSummary(boolean filterByBranches, List<Long> branchQueryList) {
-        List<Object[]> rows = consultations.countStatusBuckets(filterByBranches, branchQueryList);
+    private ConsultationSummary buildSummaryFromList(List<CrmTask> tasks) {
         long newCount = 0;
+        long unclaimedNewCount = 0;
         long contactedCount = 0;
         long convertedCount = 0;
         long closedCount = 0;
-        for (Object[] row : rows) {
-            if (row == null || row.length < 2 || !(row[0] instanceof ConsultationRequestStatus st)) {
-                continue;
-            }
-            long count = row[1] instanceof Number n ? n.longValue() : 0L;
+        LocalDateTime latestUpdatedAt = null;
+
+        for (CrmTask t : tasks) {
+            ConsultationRequestStatus st = resolveConsultationStatus(t);
+            CrmTaskPayloadVO p = t.getTaskPayload();
             switch (st) {
-                case NEW -> newCount += count;
-                case CONTACTED -> contactedCount += count;
-                case CONVERTED -> convertedCount += count;
-                case CLOSED, CANCELLED -> closedCount += count;
+                case NEW -> {
+                    newCount++;
+                    if (p == null || p.getHandledByUserId() == null) {
+                        unclaimedNewCount++;
+                    }
+                }
+                case CONTACTED -> contactedCount++;
+                case CONVERTED -> convertedCount++;
+                case CLOSED, CANCELLED -> closedCount++;
+            }
+            LocalDateTime updated = resolveUpdatedAt(t);
+            if (updated != null && (latestUpdatedAt == null || updated.isAfter(latestUpdatedAt))) {
+                latestUpdatedAt = updated;
             }
         }
         long openCount = newCount + contactedCount;
-        long unclaimedNewCount = consultations.countUnclaimedNew(filterByBranches, branchQueryList);
-        LocalDateTime latestUpdatedAt = consultations.findLatestUpdatedAt(filterByBranches, branchQueryList);
         return new ConsultationSummary(
                 newCount, unclaimedNewCount, contactedCount, openCount, convertedCount, closedCount,
                 latestUpdatedAt, LocalDateTime.now(CLINIC_ZONE)
@@ -934,15 +964,19 @@ public class ReceptionConsultationService {
                 && !Boolean.FALSE.equals(candidate.getBranch().getIsActive())) {
             return true;
         }
-        List<Long> activeBranches = receptionAssignments.activeReceptionBranchIds(uid, LocalDate.now(CLINIC_ZONE));
-        return activeBranches != null && activeBranches.contains(branchId);
+        Set<Long> activeBranches = staffProfiles != null
+                ? staffProfiles.findByUser_UserId(uid)
+                        .map(sp -> sp.getActiveBranchIds(LocalDate.now(CLINIC_ZONE)))
+                        .orElse(Collections.emptySet())
+                : Collections.emptySet();
+        return activeBranches.contains(branchId);
     }
 
     private boolean hasRole(User user, String name) {
         if (user.getRoles() == null) {
             return false;
         }
-        for (Role role : user.getRoles()) {
+        for (com.cvdcms.security.RbacCatalog.RoleView role : user.getRoles()) {
             if (role != null && Boolean.TRUE.equals(role.getIsActive()) && role.getRoleName() != null) {
                 String actual = role.getRoleName().toUpperCase(Locale.ROOT);
                 if (actual.equals(name) || actual.equals("ROLE_" + name)) {
@@ -953,26 +987,33 @@ public class ReceptionConsultationService {
         return false;
     }
 
-    private void saveLog(
-            BookingConsultationRequest request,
+    private void appendLog(
+            CrmTask task,
             ConsultationLogAction action,
             ConsultationRequestStatus oldStatus,
             ConsultationRequestStatus newStatus,
             ConsultationContactResult contactResult,
             String notes,
             User actor,
-            User target
+            User target,
+            LocalDateTime now
     ) {
-        BookingConsultationLog log = new BookingConsultationLog();
-        log.setConsultationRequest(request);
-        log.setAction(action);
-        log.setOldStatus(oldStatus);
-        log.setNewStatus(newStatus);
-        log.setContactResult(contactResult);
-        log.setNotes(cleanNote(notes, 1000));
-        log.setActorUser(actor);
-        log.setTargetUser(target);
-        consultationLogs.saveAndFlush(log);
+        List<CrmInteractionVO> logList = new ArrayList<>(task.getOrCreateInteractionsLog());
+        long nextId = logList.size() + 1L;
+        logList.add(CrmInteractionVO.builder()
+                .interactionId(nextId)
+                .action(action != null ? action.name() : null)
+                .oldStatus(oldStatus != null ? oldStatus.name() : null)
+                .newStatus(newStatus != null ? newStatus.name() : null)
+                .contactResult(contactResult != null ? contactResult.name() : null)
+                .notes(cleanNote(notes, 1000))
+                .actorUserId(actor != null ? actor.getUserId() : null)
+                .actorName(actor != null ? userDisplayName(actor) : null)
+                .targetUserId(target != null ? target.getUserId() : null)
+                .targetName(target != null ? userDisplayName(target) : null)
+                .createdAt(now)
+                .build());
+        task.setInteractionsLog(logList);
     }
 
     private void writeAuditLog(
@@ -988,43 +1029,49 @@ public class ReceptionConsultationService {
             return;
         }
         String ip = httpRequest != null ? httpRequest.getRemoteAddr() : null;
-        systemAuditLogService.logAction(actor, branch, action, "booking_consultation_requests", entityId, ip, oldVal, newVal);
+        systemAuditLogService.logAction(actor, branch, action, "crm_tasks", entityId, ip, oldVal, newVal);
     }
 
-    private Map<String, Object> snapshotForAudit(BookingConsultationRequest r) {
+    private Map<String, Object> snapshotForAudit(CrmTask r) {
+        CrmTaskPayloadVO p = r.getTaskPayload();
         Map<String, Object> snap = new LinkedHashMap<>();
-        snap.put("requestCode", r.getRequestCode());
-        snap.put("status", r.getStatus() != null ? r.getStatus().name() : null);
+        snap.put("requestCode", r.getTaskCode());
+        snap.put("status", r.getStatus());
         snap.put("branchId", r.getBranch() != null ? r.getBranch().getBranchId() : null);
-        snap.put("handledByUserId", r.getHandledByUser() != null ? r.getHandledByUser().getUserId() : null);
-        snap.put("convertedAppointmentId", r.getConvertedAppointment() != null ? r.getConvertedAppointment().getAppointmentId() : null);
-        snap.put("closeReason", r.getCloseReason());
+        snap.put("handledByUserId", p != null ? p.getHandledByUserId() : null);
+        snap.put("convertedAppointmentId", r.getAppointment() != null ? r.getAppointment().getAppointmentId() : null);
+        snap.put("closeReason", p != null ? p.getCloseReason() : null);
         return snap;
     }
 
-    private ConsultationDetail toDetail(BookingConsultationRequest r, boolean canManage, boolean canAssignDoctor) {
-        List<LogItem> logs = consultationLogs.findHistoryByRequestId(r.getRequestId()).stream()
+    private ConsultationDetail toDetail(CrmTask r, boolean canManage, boolean canAssignDoctor) {
+        List<CrmInteractionVO> rawLogs = r.getInteractionsLog() != null ? r.getInteractionsLog() : List.of();
+        List<LogItem> logs = rawLogs.stream()
+                .sorted(Comparator
+                        .comparing(CrmInteractionVO::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(CrmInteractionVO::getInteractionId, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(l -> new LogItem(
-                        l.getLogId(),
-                        l.getAction(),
-                        l.getOldStatus() != null ? l.getOldStatus().name() : null,
-                        l.getNewStatus() != null ? l.getNewStatus().name() : null,
-                        l.getContactResult(),
+                        l.getInteractionId(),
+                        parseLogAction(l.getAction()),
+                        l.getOldStatus(),
+                        l.getNewStatus(),
+                        parseContactResult(l.getContactResult()),
                         l.getNotes(),
-                        l.getActorUser().getUserId(),
-                        userDisplayName(l.getActorUser()),
-                        l.getTargetUser() != null ? l.getTargetUser().getUserId() : null,
-                        l.getTargetUser() != null ? userDisplayName(l.getTargetUser()) : null,
+                        l.getActorUserId(),
+                        l.getActorName() != null ? l.getActorName() : resolveUserDisplayNameById(l.getActorUserId()),
+                        l.getTargetUserId(),
+                        l.getTargetName() != null ? l.getTargetName() : resolveUserDisplayNameById(l.getTargetUserId()),
                         l.getCreatedAt()
                 ))
                 .toList();
 
+        CrmTaskPayloadVO p = r.getTaskPayload();
         Boolean doctorEligible = null;
-        if (r.getPreferredDoctor() != null && r.getBranch() != null
-                && r.getPreferredDate() != null && r.getPreferredSession() != null) {
+        if (p != null && p.getPreferredDoctorId() != null && r.getBranch() != null
+                && p.getPreferredDate() != null && parsePreferredSession(p.getPreferredSession()) != null) {
             try {
                 doctorEligible = appointmentPolicyService.doctorAvailable(
-                        r.getBranch(), r.getPreferredDate(), r.getPreferredSession(), r.getPreferredDoctor().getStaffId());
+                        r.getBranch(), p.getPreferredDate(), parsePreferredSession(p.getPreferredSession()), p.getPreferredDoctorId());
             } catch (Exception ex) {
                 doctorEligible = false;
             }
@@ -1032,37 +1079,55 @@ public class ReceptionConsultationService {
         return new ConsultationDetail(toItem(r), logs, doctorEligible, canManage, canAssignDoctor);
     }
 
-    private ConsultationItem toItem(BookingConsultationRequest r) {
-        ConsultationRequestStatus effectiveStatus = r.getStatus() == ConsultationRequestStatus.CANCELLED
+    private ConsultationItem toItem(CrmTask r) {
+        ConsultationRequestStatus st = resolveConsultationStatus(r);
+        ConsultationRequestStatus effectiveStatus = st == ConsultationRequestStatus.CANCELLED
                 ? ConsultationRequestStatus.CLOSED
-                : r.getStatus();
+                : st;
+        CrmTaskPayloadVO p = r.getTaskPayload();
+
+        Long serviceId = p != null ? p.getServiceId() : null;
+        String serviceName = p != null ? p.getServiceName() : null;
+        if (serviceName == null && serviceId != null) {
+            serviceName = services.findById(serviceId).map(com.cvdcms.entity.Service::getServiceName).orElse(null);
+        }
+
+        Long preferredDoctorId = p != null ? p.getPreferredDoctorId() : null;
+        String preferredDoctorName = p != null ? p.getPreferredDoctorName() : null;
+        if (preferredDoctorName == null && preferredDoctorId != null && staffProfiles != null) {
+            preferredDoctorName = staffProfiles.findById(preferredDoctorId).map(StaffProfile::getFullName).orElse(null);
+        }
+
+        Long handledByUserId = p != null ? p.getHandledByUserId() : null;
+        String handledByName = handledByUserId != null ? resolveHandlerName(p) : null;
+
         return new ConsultationItem(
-                r.getRequestId(),
-                r.getRequestCode(),
-                r.getGuestName(),
-                r.getGuestPhone(),
+                r.getTaskId(),
+                r.getTaskCode(),
+                p != null ? p.getGuestName() : null,
+                p != null ? p.getGuestPhone() : null,
                 r.getBranch() != null ? r.getBranch().getBranchId() : null,
                 r.getBranch() != null ? r.getBranch().getBranchName() : null,
-                r.getService() != null ? r.getService().getServiceId() : null,
-                r.getService() != null ? r.getService().getServiceName() : null,
-                r.getPreferredDoctor() != null ? r.getPreferredDoctor().getStaffId() : null,
-                r.getPreferredDoctor() != null ? r.getPreferredDoctor().getFullName() : null,
-                r.getPreferredDate(),
-                r.getPreferredSession(),
-                r.getPreferredTime(),
-                r.getNotes(),
+                serviceId,
+                serviceName,
+                preferredDoctorId,
+                preferredDoctorName,
+                p != null ? p.getPreferredDate() : null,
+                p != null ? parsePreferredSession(p.getPreferredSession()) : null,
+                p != null ? p.getPreferredTime() : null,
+                r.getOutcomeNotes(),
                 effectiveStatus != null ? effectiveStatus.name() : "NEW",
-                r.getHandledByUser() != null ? r.getHandledByUser().getUserId() : null,
-                r.getHandledByUser() != null ? userDisplayName(r.getHandledByUser()) : null,
-                r.getConvertedAppointment() != null ? r.getConvertedAppointment().getAppointmentId() : null,
-                r.getConvertedAppointment() != null ? r.getConvertedAppointment().getAppointmentCode() : null,
-                r.getClaimedAt(),
-                r.getLastContactedAt(),
-                r.getConvertedAt(),
-                r.getClosedAt(),
-                r.getCloseReason(),
+                handledByUserId,
+                handledByName,
+                r.getAppointment() != null ? r.getAppointment().getAppointmentId() : null,
+                r.getAppointment() != null ? r.getAppointment().getAppointmentCode() : null,
+                p != null ? p.getClaimedAt() : null,
+                p != null ? p.getLastContactedAt() : null,
+                p != null ? p.getConvertedAt() : null,
+                p != null ? p.getClosedAt() : null,
+                p != null ? p.getCloseReason() : null,
                 r.getCreatedAt(),
-                r.getUpdatedAt()
+                resolveUpdatedAt(r)
         );
     }
 
@@ -1084,6 +1149,19 @@ public class ReceptionConsultationService {
         );
     }
 
+    private String resolveHandlerName(CrmTaskPayloadVO p) {
+        if (p == null || p.getHandledByUserId() == null) return "";
+        if (p.getHandledByUserName() != null && !p.getHandledByUserName().isBlank()) {
+            return p.getHandledByUserName();
+        }
+        return resolveUserDisplayNameById(p.getHandledByUserId());
+    }
+
+    private String resolveUserDisplayNameById(Long userId) {
+        if (userId == null) return null;
+        return users.findById(userId).map(this::userDisplayName).orElse("User#" + userId);
+    }
+
     private String userDisplayName(User user) {
         if (user == null) {
             return "";
@@ -1098,6 +1176,62 @@ public class ReceptionConsultationService {
             }
         }
         return user.getUsername() != null ? user.getUsername() : ("User#" + user.getUserId());
+    }
+
+    private static ConsultationRequestStatus resolveConsultationStatus(CrmTask t) {
+        if (t == null || t.getStatus() == null || t.getStatus().isBlank()) {
+            return ConsultationRequestStatus.NEW;
+        }
+        try {
+            return ConsultationRequestStatus.valueOf(t.getStatus());
+        } catch (IllegalArgumentException ex) {
+            return ConsultationRequestStatus.NEW;
+        }
+    }
+
+    private static int statusOrder(ConsultationRequestStatus st) {
+        if (st == null) return 3;
+        return switch (st) {
+            case NEW -> 0;
+            case CONTACTED -> 1;
+            case CONVERTED -> 2;
+            case CLOSED, CANCELLED -> 3;
+        };
+    }
+
+    private static LocalDateTime resolveUpdatedAt(CrmTask t) {
+        if (t == null) return null;
+        if (t.getTaskPayload() != null && t.getTaskPayload().getUpdatedAt() != null) {
+            return t.getTaskPayload().getUpdatedAt();
+        }
+        return t.getCreatedAt();
+    }
+
+    private static PreferredSession parsePreferredSession(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            return PreferredSession.valueOf(raw);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    private static ConsultationLogAction parseLogAction(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            return ConsultationLogAction.valueOf(raw);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    private static ConsultationContactResult parseContactResult(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            return ConsultationContactResult.valueOf(raw);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
     }
 
     private static String displayStatus(ConsultationRequestStatus status) {

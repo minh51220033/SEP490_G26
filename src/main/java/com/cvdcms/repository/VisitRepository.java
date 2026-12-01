@@ -57,6 +57,16 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
 
     List<Visit> findByPatientProfile_ProfileIdOrderByCheckInAtDesc(Long profileId);
 
+    @Query("""
+        SELECT v FROM Visit v
+        LEFT JOIN FETCH v.patientProfile pp
+        LEFT JOIN FETCH v.branch b
+        LEFT JOIN FETCH v.primaryDoctor d
+        WHERE v.patientProfile.profileId = :profileId
+        ORDER BY v.checkInAt DESC, v.visitId DESC
+    """)
+    List<Visit> findAllWithDetailsByPatientProfileId(@Param("profileId") Long profileId);
+
     List<Visit> findByPatientProfile_ProfileIdAndStatusOrderByCheckInAtDesc(Long profileId, VisitStatus status);
 
     Optional<Visit> findFirstByPatientProfile_ProfileIdOrderByCheckInAtDesc(Long profileId);

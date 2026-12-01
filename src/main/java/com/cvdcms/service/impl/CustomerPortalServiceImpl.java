@@ -3,25 +3,24 @@ package com.cvdcms.service.impl;
 import com.cvdcms.DTO.PublicDoctorCardDTO;
 import com.cvdcms.DTO.ServicePromotionViewDTO;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.NewsArticle;
+import com.cvdcms.entity.CmsPost;
 import com.cvdcms.entity.Promotion;
-import com.cvdcms.entity.Role;
 import com.cvdcms.entity.Service;
-import com.cvdcms.entity.StaffBranchAssignment;
 import com.cvdcms.entity.StaffProfile;
-import com.cvdcms.entity.StaffSchedule;
+import com.cvdcms.entity.StaffShift;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.AssignmentStatus;
+import com.cvdcms.entity.enums.CmsPostType;
 import com.cvdcms.entity.enums.PromotionType;
 import com.cvdcms.entity.enums.ScheduleStatus;
 import com.cvdcms.entity.enums.StaffGender;
 import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.NewsArticleRepository;
+import com.cvdcms.repository.CmsPostRepository;
 import com.cvdcms.repository.PromotionRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
 import com.cvdcms.repository.StaffProfileRepository;
-import com.cvdcms.repository.StaffScheduleRepository;
+import com.cvdcms.repository.StaffShiftRepository;
+import com.cvdcms.security.RbacCatalog;
 import com.cvdcms.service.CustomerPortalService;
 import com.cvdcms.service.ServiceCatalogService;
 import org.springframework.data.domain.PageRequest;
@@ -51,26 +50,23 @@ public class CustomerPortalServiceImpl implements CustomerPortalService {
     private final ServiceCatalogService serviceCatalogService;
     private final PromotionRepository promotionRepository;
     private final StaffProfileRepository staffProfileRepository;
-    private final StaffBranchAssignmentRepository assignmentRepository;
-    private final StaffScheduleRepository scheduleRepository;
-    private final NewsArticleRepository newsArticleRepository;
+    private final StaffShiftRepository staffShiftRepository;
+    private final CmsPostRepository cmsPostRepository;
 
     public CustomerPortalServiceImpl(
             BranchRepository branchRepository,
             ServiceCatalogService serviceCatalogService,
             PromotionRepository promotionRepository,
             StaffProfileRepository staffProfileRepository,
-            StaffBranchAssignmentRepository assignmentRepository,
-            StaffScheduleRepository scheduleRepository,
-            NewsArticleRepository newsArticleRepository
+            StaffShiftRepository staffShiftRepository,
+            CmsPostRepository cmsPostRepository
     ) {
         this.branchRepository = branchRepository;
         this.serviceCatalogService = serviceCatalogService;
         this.promotionRepository = promotionRepository;
         this.staffProfileRepository = staffProfileRepository;
-        this.assignmentRepository = assignmentRepository;
-        this.scheduleRepository = scheduleRepository;
-        this.newsArticleRepository = newsArticleRepository;
+        this.staffShiftRepository = staffShiftRepository;
+        this.cmsPostRepository = cmsPostRepository;
     }
 
     @Override
@@ -207,39 +203,22 @@ public class CustomerPortalServiceImpl implements CustomerPortalService {
     @Override
     public List<PublicDoctorCardDTO> getPublicDoctors(String keyword, String specialty, Long branchId) {
         List<StaffProfile> activeStaff = staffProfileRepository.findByStatus(StaffStatus.ACTIVE);
-        List<StaffBranchAssignment> activeAssignments = assignmentRepository.findAllByStatus(AssignmentStatus.ACTIVE);
+        Map<Long, Branch> activeBranchesById = branchRepository.findByIsActiveTrueOrderByBranchNameAsc()
+                .stream()
+                .collect(Collectors.toMap(Branch::getBranchId, b -> b, (a, b) -> a));
 
         LocalDate today = LocalDate.now();
-        Map<Long, List<StaffBranchAssignment>> assignmentsByStaff = new HashMap<>();
-        for (StaffBranchAssignment a : activeAssignments) {
-            if (a.getStaff() == null || a.getStaff().getStaffId() == null) {
-                continue;
-            }
-            if (a.getStartDate() != null && a.getStartDate().isAfter(today)) {
-                continue;
-            }
-            if (a.getEndDate() != null && a.getEndDate().isBefore(today)) {
-                continue;
-            }
-            if (a.getBranch() != null && !Boolean.TRUE.equals(a.getBranch().getIsActive())) {
-                continue;
-            }
-            assignmentsByStaff
-                    .computeIfAbsent(a.getStaff().getStaffId(), k -> new ArrayList<>())
-                    .add(a);
-        }
-
         String normKeyword = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
         String normSpecialty = specialty == null ? "" : specialty.trim();
 
         List<PublicDoctorCardDTO> doctors = new ArrayList<>();
         for (StaffProfile sp : activeStaff) {
-            List<StaffBranchAssignment> staffAssigns = assignmentsByStaff.getOrDefault(sp.getStaffId(), List.of());
-            if (!isPublicActiveDoctor(sp, staffAssigns)) {
+            if (!isPublicActiveDoctor(sp)) {
                 continue;
             }
 
-            PublicDoctorCardDTO dto = toDoctorCardDTO(sp, staffAssigns);
+            List<Branch> staffBranches = resolveActiveBranches(sp, today, activeBranchesById);
+            PublicDoctorCardDTO dto = toDoctorCardDTO(sp, staffBranches);
 
             if (branchId != null) {
                 boolean worksAtBranch = dto.getActiveBranches().stream()
@@ -313,24 +292,20 @@ public class CustomerPortalServiceImpl implements CustomerPortalService {
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thông tin bác sĩ."));
 
         LocalDate today = LocalDate.now();
-        List<StaffBranchAssignment> allAssigns = assignmentRepository.findByStaffId(staffId);
-        List<StaffBranchAssignment> activeAssigns = allAssigns.stream()
-                .filter(a -> a.getStatus() == AssignmentStatus.ACTIVE)
-                .filter(a -> a.getStartDate() == null || !a.getStartDate().isAfter(today))
-                .filter(a -> a.getEndDate() == null || !a.getEndDate().isBefore(today))
-                .filter(a -> a.getBranch() != null && Boolean.TRUE.equals(a.getBranch().getIsActive()))
-                .collect(Collectors.toList());
-
-        if (!isPublicActiveDoctor(sp, activeAssigns)) {
+        if (!isPublicActiveDoctor(sp)) {
             throw new IllegalArgumentException("Hồ sơ bác sĩ không tồn tại hoặc hiện không hoạt động công khai.");
         }
 
-        PublicDoctorCardDTO dto = toDoctorCardDTO(sp, activeAssigns);
-
-        List<StaffSchedule> schedules = scheduleRepository
-                .findByStaffAndRange(staffId, today, today.plusDays(6))
+        Map<Long, Branch> activeBranchesById = branchRepository.findByIsActiveTrueOrderByBranchNameAsc()
                 .stream()
-                .filter(s -> s.getStatus() == ScheduleStatus.SCHEDULED)
+                .collect(Collectors.toMap(Branch::getBranchId, b -> b, (a, b) -> a));
+        List<Branch> activeBranches = resolveActiveBranches(sp, today, activeBranchesById);
+        PublicDoctorCardDTO dto = toDoctorCardDTO(sp, activeBranches);
+
+        List<StaffShift> schedules = staffShiftRepository
+                .findByStaffAndDateRangeWithDetails(staffId, today, today.plusDays(6))
+                .stream()
+                .filter(s -> "ACTIVE".equalsIgnoreCase(s.getStatus()))
                 .filter(s -> s.getBranch() != null && Boolean.TRUE.equals(s.getBranch().getIsActive()))
                 .collect(Collectors.toList());
 
@@ -339,18 +314,37 @@ public class CustomerPortalServiceImpl implements CustomerPortalService {
     }
 
     @Override
-    public List<NewsArticle> getLatestPublishedNews(int limit) {
+    public List<CmsPost> getLatestPublishedNews(int limit) {
         return getLatestPublishedNews(limit, null);
     }
 
     @Override
-    public List<NewsArticle> getLatestPublishedNews(int limit, Long branchId) {
+    public List<CmsPost> getLatestPublishedNews(int limit, Long branchId) {
         if (limit <= 0) {
             return List.of();
         }
-        return newsArticleRepository
-                .searchPublishedPublic("", branchId, PageRequest.of(0, limit))
-                .getContent();
+        Map<Long, Branch> activeBranchesById = branchRepository.findByIsActiveTrueOrderByBranchNameAsc()
+                .stream()
+                .collect(Collectors.toMap(Branch::getBranchId, b -> b, (a, b) -> a));
+
+        return cmsPostRepository
+                .findByPostTypeAndStatusOrderByPublishedAtDescCreatedAtDesc(CmsPostType.NEWS_ARTICLE, "PUBLISHED")
+                .stream()
+                .filter(post -> {
+                    Long postBranchId = post.getPostMeta() != null ? post.getPostMeta().getBranchId() : null;
+                    if (postBranchId != null && !activeBranchesById.containsKey(postBranchId)) {
+                        return false;
+                    }
+                    return branchId == null || Objects.equals(postBranchId, branchId);
+                })
+                .peek(post -> {
+                    Long postBranchId = post.getPostMeta() != null ? post.getPostMeta().getBranchId() : null;
+                    if (postBranchId != null) {
+                        post.setBranch(activeBranchesById.get(postBranchId));
+                    }
+                })
+                .limit(limit)
+                .collect(Collectors.toList());
     }
 
     @Override
@@ -365,7 +359,7 @@ public class CustomerPortalServiceImpl implements CustomerPortalService {
         return text;
     }
 
-    private boolean isPublicActiveDoctor(StaffProfile sp, List<StaffBranchAssignment> activeAssigns) {
+    private boolean isPublicActiveDoctor(StaffProfile sp) {
         if (sp == null || sp.getStatus() != StaffStatus.ACTIVE) {
             return false;
         }
@@ -378,15 +372,28 @@ public class CustomerPortalServiceImpl implements CustomerPortalService {
                 return false;
             }
         }
-
-        boolean hasDoctorAssignment = activeAssigns != null && activeAssigns.stream()
-                .anyMatch(a -> a.getRole() != null && isDoctorRoleCode(a.getRole().getRoleName()));
-
-        boolean hasDoctorUserRole = user != null && user.getRoles() != null && user.getRoles().stream()
-                .filter(r -> Boolean.TRUE.equals(r.getIsActive()))
-                .anyMatch(r -> isDoctorRoleCode(r.getRoleName()));
-
+        boolean hasDoctorUserRole = RbacCatalog.hasRole(user, "DOCTOR", "BAC_SI");
+        boolean hasDoctorAssignment = sp.getBranchAssignmentsList().stream()
+                .anyMatch(a -> a != null && (a.getStatus() == null || a.getStatus() == AssignmentStatus.ACTIVE)
+                        && isDoctorRoleCode(a.getRoleCode()));
         return hasDoctorAssignment || hasDoctorUserRole;
+    }
+
+    private List<Branch> resolveActiveBranches(StaffProfile sp, LocalDate today, Map<Long, Branch> activeBranchesById) {
+        Map<Long, Branch> branchMap = new LinkedHashMap<>();
+        if (sp.getPrimaryBranch() != null && sp.getPrimaryBranch().getBranchId() != null) {
+            Branch primary = activeBranchesById.get(sp.getPrimaryBranch().getBranchId());
+            if (primary != null) {
+                branchMap.put(primary.getBranchId(), primary);
+            }
+        }
+        for (Long bId : sp.getActiveBranchIds(today)) {
+            Branch b = activeBranchesById.get(bId);
+            if (b != null) {
+                branchMap.putIfAbsent(bId, b);
+            }
+        }
+        return new ArrayList<>(branchMap.values());
     }
 
     private boolean isDoctorRoleCode(String roleName) {
@@ -394,10 +401,10 @@ public class CustomerPortalServiceImpl implements CustomerPortalService {
             return false;
         }
         String norm = roleName.trim().toUpperCase(Locale.ROOT);
-        return "BAC_SI".equals(norm) || "ROLE_BAC_SI".equals(norm);
+        return "BAC_SI".equals(norm) || "ROLE_BAC_SI".equals(norm) || "DOCTOR".equals(norm) || "ROLE_DOCTOR".equals(norm);
     }
 
-    private PublicDoctorCardDTO toDoctorCardDTO(StaffProfile sp, List<StaffBranchAssignment> activeAssigns) {
+    private PublicDoctorCardDTO toDoctorCardDTO(StaffProfile sp, List<Branch> activeBranches) {
         PublicDoctorCardDTO dto = new PublicDoctorCardDTO();
         dto.setStaffId(sp.getStaffId());
         dto.setStaffCode(sp.getStaffCode());
@@ -418,26 +425,11 @@ public class CustomerPortalServiceImpl implements CustomerPortalService {
         dto.setPracticeLicenseNo(sp.getPracticeLicenseNo());
         dto.setHireDate(sp.getHireDate());
 
-        Map<Long, Branch> branchMap = new LinkedHashMap<>();
-        Branch primaryBranch = null;
-        if (activeAssigns != null) {
-            List<StaffBranchAssignment> sorted = new ArrayList<>(activeAssigns);
-            sorted.sort(Comparator.comparing((StaffBranchAssignment a) -> !Boolean.TRUE.equals(a.getIsPrimary())));
-            for (StaffBranchAssignment a : sorted) {
-                Branch b = a.getBranch();
-                if (b != null && b.getBranchId() != null) {
-                    branchMap.putIfAbsent(b.getBranchId(), b);
-                    if (primaryBranch == null) {
-                        primaryBranch = b;
-                    }
-                }
-            }
-        }
-
-        List<Branch> activeBranches = new ArrayList<>(branchMap.values());
-        dto.setActiveBranches(activeBranches);
-        dto.setBranchNames(activeBranches.stream().map(Branch::getBranchName).collect(Collectors.toList()));
-        if (primaryBranch != null) {
+        List<Branch> safeBranches = activeBranches != null ? activeBranches : List.of();
+        dto.setActiveBranches(safeBranches);
+        dto.setBranchNames(safeBranches.stream().map(Branch::getBranchName).collect(Collectors.toList()));
+        if (!safeBranches.isEmpty()) {
+            Branch primaryBranch = safeBranches.get(0);
             dto.setPrimaryBranchId(primaryBranch.getBranchId());
             dto.setPrimaryBranchName(primaryBranch.getBranchName());
         }

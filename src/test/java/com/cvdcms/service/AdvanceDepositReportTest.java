@@ -47,7 +47,7 @@ public class AdvanceDepositReportTest {
     @Mock
     private InvoiceItemRepository invoiceItemRepository;
     @Mock
-    private InvoiceAuditLogRepository invoiceAuditLogRepository;
+    private SystemAuditLogRepository invoiceAuditLogRepository;
     @Mock
     private PaymentRepository paymentRepository;
     @Mock

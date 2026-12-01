@@ -7,12 +7,16 @@ import com.cvdcms.DTO.NanopixSyncStatsDTO;
 import com.cvdcms.DTO.NanopixXrayResponseDTO;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.AssignmentStatus;
+import com.cvdcms.entity.enums.AttachmentOwnerType;
 import com.cvdcms.entity.enums.NanopixSyncStatus;
 import com.cvdcms.entity.enums.ParaclinicalFileType;
 import com.cvdcms.entity.enums.ParaclinicalOrderItemStatus;
 import com.cvdcms.entity.enums.ParaclinicalOrderStatus;
 import com.cvdcms.entity.enums.VisitStatus;
+import com.cvdcms.entity.vo.MedicalAttachmentMetaVO;
+import com.cvdcms.entity.vo.NanopixSyncMetaVO;
 import com.cvdcms.repository.*;
+import com.cvdcms.service.AuditService;
 import com.cvdcms.service.NanoPixIntegrationService;
 import com.cvdcms.service.NanopixXrayService;
 import lombok.RequiredArgsConstructor;
@@ -40,19 +44,17 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class NanopixXrayServiceImpl implements NanopixXrayService {
 
-    private final NanopixXraySyncLogRepository nanopixRepository;
+    private static final String ENTITY_TABLE_NANOPIX = "NANOPIX_XRAY_SYNC";
+
+    private final SystemAuditLogRepository auditLogRepository;
     private final PatientProfileRepository patientProfileRepository;
     private final VisitRepository visitRepository;
     private final StaffProfileRepository staffProfileRepository;
     private final ParaclinicalOrderItemRepository paraclinicalOrderItemRepository;
-    private final ParaclinicalResultAttachmentRepository attachmentRepository;
+    private final MedicalAttachmentRepository attachmentRepository;
     private final UserRepository userRepository;
     private final NanoPixIntegrationService nanoPixIntegrationService;
     private final BranchRepository branchRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.EmrRecordRepository emrRecordRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.DoctorNotificationService doctorNotificationService;
@@ -76,81 +78,100 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
 
         LocalDateTime fromTime = fromDate != null ? fromDate.atStartOfDay() : null;
         LocalDateTime toTime = toDate != null ? toDate.atTime(LocalTime.MAX) : null;
-        String kw = StringUtils.hasText(keyword) ? keyword.trim() : null;
+        String kw = StringUtils.hasText(keyword) ? keyword.trim().toLowerCase() : null;
 
-        // Phân quyền giới hạn theo cơ sở:
-        // Admin: có thể xem tất cả (branchId = null) hoặc lọc theo một cơ sở cụ thể
-        // Bác sĩ / Lễ tân: bắt buộc chỉ xem dữ liệu thuộc cơ sở được phân công
-        Long effectiveBranchId = branchId;
+        Set<Long> allowedBranchSet = null;
         if (!"ADMIN".equals(role)) {
             List<Long> allowedIds = resolveUserAccessibleBranchIds(userId);
-            if (effectiveBranchId != null) {
-                if (!allowedIds.contains(effectiveBranchId)) {
+            if (branchId != null) {
+                if (!allowedIds.contains(branchId)) {
                     throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                             "Bạn không có quyền xem dữ liệu X-quang của cơ sở khác.");
                 }
+                allowedBranchSet = Set.of(branchId);
             } else if (allowedIds.isEmpty()) {
-                return Page.empty(pageable);
-            } else if (allowedIds.size() == 1) {
-                effectiveBranchId = allowedIds.get(0);
+                return Page.empty(pageable != null ? pageable : Pageable.unpaged());
             } else {
-                Page<NanopixXraySyncLog> allPage = nanopixRepository.findWithFilters(status, kw, fromTime, toTime, null, Pageable.unpaged());
-                List<NanopixXraySyncLog> filtered = (allPage != null ? allPage.getContent() : List.<NanopixXraySyncLog>of()).stream()
-                        .filter(n -> {
-                            Long bId = resolveSyncLogBranchId(n);
-                            return bId != null && allowedIds.contains(bId);
-                        })
-                        .toList();
-                int total = filtered.size();
-                int start = pageable != null && pageable.isPaged() ? (int) Math.min(pageable.getOffset(), total) : 0;
-                int end = pageable != null && pageable.isPaged() ? Math.min(start + pageable.getPageSize(), total) : total;
-                List<NanopixXrayResponseDTO> content = filtered.subList(start, end).stream()
-                        .map(this::toResponseDTO)
-                        .toList();
-                return new PageImpl<>(content, pageable != null ? pageable : Pageable.unpaged(), total);
+                allowedBranchSet = new LinkedHashSet<>(allowedIds);
             }
+        } else if (branchId != null) {
+            allowedBranchSet = Set.of(branchId);
         }
 
-        Page<NanopixXraySyncLog> page = nanopixRepository.findWithFilters(status, kw, fromTime, toTime, effectiveBranchId, pageable);
-        return page.map(this::toResponseDTO);
+        List<SystemAuditLog> allEntries = status != null
+                ? auditLogRepository.findByEntityTableAndActionOrderByCreatedAtDescLogIdDesc(ENTITY_TABLE_NANOPIX, status.name())
+                : auditLogRepository.findByEntityTableOrderByCreatedAtDescLogIdDesc(ENTITY_TABLE_NANOPIX);
+
+        final Set<Long> finalBranchSet = allowedBranchSet;
+        final NanopixSyncStatus finalStatus = status;
+        List<NanopixXrayResponseDTO> filtered = (allEntries != null ? allEntries : List.<SystemAuditLog>of()).stream()
+                .map(this::toResponseDTO)
+                .filter(Objects::nonNull)
+                .filter(dto -> finalStatus == null || finalStatus.name().equalsIgnoreCase(dto.getSyncStatus()))
+                .filter(dto -> {
+                    LocalDateTime captured = dto.getCapturedAt();
+                    if (fromTime != null && (captured == null || captured.isBefore(fromTime))) return false;
+                    if (toTime != null && (captured == null || captured.isAfter(toTime))) return false;
+                    return true;
+                })
+                .filter(dto -> finalBranchSet == null || (dto.getBranchId() != null && finalBranchSet.contains(dto.getBranchId())))
+                .filter(dto -> {
+                    if (kw == null) return true;
+                    return containsIgnoreCase(dto.getExternalStudyUid(), kw)
+                            || containsIgnoreCase(dto.getExternalPatientId(), kw)
+                            || containsIgnoreCase(dto.getRawPatientName(), kw)
+                            || containsIgnoreCase(dto.getPatientName(), kw)
+                            || containsIgnoreCase(dto.getPatientCode(), kw)
+                            || containsIgnoreCase(dto.getToothNumbers(), kw);
+                })
+                .toList();
+
+        Pageable effectivePageable = pageable != null ? pageable : Pageable.unpaged();
+        int total = filtered.size();
+        int start = effectivePageable.isPaged() ? (int) Math.min(effectivePageable.getOffset(), total) : 0;
+        int end = effectivePageable.isPaged() ? Math.min(start + effectivePageable.getPageSize(), total) : total;
+        return new PageImpl<>(filtered.subList(start, end), effectivePageable, total);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<NanopixXrayResponseDTO> getUnmatchedXrays(String keyword, Long userId) {
         String role = requireAuthorizedRole(userId);
-        String kw = StringUtils.hasText(keyword) ? keyword.trim() : null;
+        String kw = StringUtils.hasText(keyword) ? keyword.trim().toLowerCase() : null;
+        Set<Long> allowedBranchSet = null;
         if (!"ADMIN".equals(role)) {
             List<Long> allowedIds = resolveUserAccessibleBranchIds(userId);
             if (allowedIds.isEmpty()) {
                 return List.of();
             }
-            if (allowedIds.size() == 1) {
-                List<NanopixXraySyncLog> list = nanopixRepository.findUnmatchedWithFilter(NanopixSyncStatus.UNMATCHED, kw, allowedIds.get(0));
-                return list.stream().map(this::toResponseDTO).collect(Collectors.toList());
-            }
-            List<NanopixXraySyncLog> list = nanopixRepository.findUnmatchedWithFilter(NanopixSyncStatus.UNMATCHED, kw, null);
-            return list.stream()
-                    .filter(n -> {
-                        Long bId = resolveSyncLogBranchId(n);
-                        return bId != null && allowedIds.contains(bId);
-                    })
-                    .map(this::toResponseDTO)
-                    .collect(Collectors.toList());
+            allowedBranchSet = new LinkedHashSet<>(allowedIds);
         }
-        List<NanopixXraySyncLog> list = nanopixRepository.findUnmatchedWithFilter(NanopixSyncStatus.UNMATCHED, kw, null);
-        return list.stream().map(this::toResponseDTO).collect(Collectors.toList());
+        final Set<Long> finalBranchSet = allowedBranchSet;
+        List<SystemAuditLog> list = auditLogRepository
+                .findByEntityTableAndActionOrderByCreatedAtDescLogIdDesc(ENTITY_TABLE_NANOPIX, NanopixSyncStatus.UNMATCHED.name());
+        return (list != null ? list : List.<SystemAuditLog>of()).stream()
+                .map(this::toResponseDTO)
+                .filter(Objects::nonNull)
+                .filter(dto -> finalBranchSet == null || (dto.getBranchId() != null && finalBranchSet.contains(dto.getBranchId())))
+                .filter(dto -> kw == null
+                        || containsIgnoreCase(dto.getExternalStudyUid(), kw)
+                        || containsIgnoreCase(dto.getExternalPatientId(), kw)
+                        || containsIgnoreCase(dto.getRawPatientName(), kw)
+                        || containsIgnoreCase(dto.getToothNumbers(), kw))
+                .collect(Collectors.toList());
     }
 
     @Override
     @Transactional(readOnly = true)
     public NanopixXrayResponseDTO getXrayDetail(Long syncLogId, Long userId) {
         String role = requireAuthorizedRole(userId);
-        NanopixXraySyncLog syncLog = nanopixRepository.findByIdWithDetails(syncLogId)
+        SystemAuditLog syncLog = auditLogRepository.findById(syncLogId)
+                .filter(e -> ENTITY_TABLE_NANOPIX.equals(e.getEntityTable()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy kết quả X-quang mã: " + syncLogId));
+        NanopixSyncMetaVO meta = parseMeta(syncLog);
         if (!"ADMIN".equals(role)) {
             List<Long> allowedIds = resolveUserAccessibleBranchIds(userId);
-            Long logBranchId = resolveSyncLogBranchId(syncLog);
+            Long logBranchId = resolveSyncLogBranchId(syncLog, meta);
             if (allowedIds.isEmpty() || (logBranchId != null && !allowedIds.contains(logBranchId))) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                         "Bạn không có quyền xem phim X-quang thuộc cơ sở khác.");
@@ -173,8 +194,10 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
             throw new IllegalArgumentException("Vui lòng chọn ca khám tương ứng của bệnh nhân.");
         }
 
-        NanopixXraySyncLog syncLog = nanopixRepository.findById(syncLogId)
+        SystemAuditLog syncLog = auditLogRepository.findById(syncLogId)
+                .filter(e -> ENTITY_TABLE_NANOPIX.equals(e.getEntityTable()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bản ghi phim X-quang ID: " + syncLogId));
+        NanopixSyncMetaVO meta = parseMeta(syncLog);
 
         PatientProfile patient = patientProfileRepository.findById(dto.getProfileId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ bệnh nhân ID: " + dto.getProfileId()));
@@ -188,7 +211,6 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
         }
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 visit,
-                emrRecordRepository,
                 "Lượt khám đã hoàn tất/chờ thanh toán/hủy hoặc EMR đã khóa. Không thể đối chiếu phim X-quang");
 
         // Kiểm tra giới hạn cơ sở: Bác sĩ / Lễ tân chỉ được liên kết phim & ca khám thuộc cơ sở mình đang làm việc
@@ -198,7 +220,7 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                         "Tài khoản của bạn chưa được phân công cơ sở làm việc.");
             }
-            Long existingLogBranchId = resolveSyncLogBranchId(syncLog);
+            Long existingLogBranchId = resolveSyncLogBranchId(syncLog, meta);
             if (existingLogBranchId != null && !allowedIds.contains(existingLogBranchId)) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                         "Bạn không có quyền đối chiếu phim X-quang thuộc cơ sở khác.");
@@ -210,7 +232,9 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
             }
         }
 
-        ParaclinicalOrderItem previousItem = syncLog.getMatchedItem();
+        ParaclinicalOrderItem previousItem = meta.getMatchedItemId() != null
+                ? paraclinicalOrderItemRepository.findById(meta.getMatchedItemId()).orElse(null)
+                : null;
 
         StaffProfile staff = null;
         if (userId != null) {
@@ -218,20 +242,25 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
         }
 
         // Cập nhật thông tin liên kết
-        syncLog.setMatchedProfile(patient);
-        syncLog.setMatchedVisit(visit);
+        meta.setMatchedProfileId(patient.getProfileId());
+        meta.setMatchedUserId(patient.getUser() != null ? patient.getUser().getUserId() : null);
+        meta.setMatchedVisitId(visit.getVisitId());
+        syncLog.setEntityId(patient.getProfileId());
         if (visit.getBranch() != null) {
             syncLog.setBranch(visit.getBranch());
+            meta.setBranchId(visit.getBranch().getBranchId());
         }
-        syncLog.setToothNumbers(StringUtils.hasText(dto.getToothNumbers()) ? dto.getToothNumbers().trim() : syncLog.getToothNumbers());
+        meta.setToothNumbers(StringUtils.hasText(dto.getToothNumbers()) ? dto.getToothNumbers().trim() : meta.getToothNumbers());
         if (StringUtils.hasText(dto.getNotes())) {
-            syncLog.setNotes(dto.getNotes().trim());
+            meta.setNotes(dto.getNotes().trim());
         }
-        syncLog.setIsManualLinked(true);
-        syncLog.setLinkedBy(staff);
-        syncLog.setLinkedAt(LocalDateTime.now());
-        syncLog.setSyncStatus(NanopixSyncStatus.MATCHED);
-        syncLog.setErrorMessage(null);
+        meta.setIsManualLinked(true);
+        meta.setLinkedByStaffId(staff != null ? staff.getStaffId() : null);
+        meta.setLinkedByStaffName(staff != null ? staff.getFullName() : null);
+        meta.setLinkedAt(LocalDateTime.now());
+        meta.setSyncStatus(NanopixSyncStatus.MATCHED);
+        meta.setErrorMessage(null);
+        syncLog.setAction(NanopixSyncStatus.MATCHED.name());
 
         // Xác định chỉ định cận lâm sàng X-quang cần gắn
         ParaclinicalOrderItem orderItem = null;
@@ -239,13 +268,11 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
             orderItem = paraclinicalOrderItemRepository.findById(dto.getOrderItemId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chỉ định CLS ID: " + dto.getOrderItemId()));
 
-            // Kiểm tra chỉ định phải thuộc ca khám đã chọn
             if (orderItem.getOrder() == null || orderItem.getOrder().getVisit() == null
                     || !orderItem.getOrder().getVisit().getVisitId().equals(visit.getVisitId())) {
                 throw new IllegalArgumentException("Chỉ định cận lâm sàng không thuộc lượt khám đã chọn.");
             }
         } else {
-            // Nếu người dùng không chọn cụ thể chỉ định nhưng ca khám có đúng 1 chỉ định đang chờ thì tự động gắn
             List<ParaclinicalOrderItem> visitItems = paraclinicalOrderItemRepository
                     .findByOrder_Visit_VisitIdOrderByOrder_OrderIdDescOrderItemIdDesc(visit.getVisitId());
             if (visitItems != null) {
@@ -258,24 +285,22 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
             }
         }
 
-        // Nếu đang đổi liên kết từ chỉ định cũ sang chỉ định khác (hoặc gỡ liên kết), hoàn tác chỉ định cũ
         if (previousItem != null && (orderItem == null || !Objects.equals(previousItem.getOrderItemId(), orderItem.getOrderItemId()))) {
-            unlinkPreviousOrderItem(previousItem, syncLog);
+            unlinkPreviousOrderItem(previousItem, meta);
         }
 
         if (orderItem != null) {
-            syncLog.setMatchedItem(orderItem);
+            meta.setMatchedItemId(orderItem.getOrderItemId());
             orderItem.setStatus(ParaclinicalOrderItemStatus.COMPLETED);
             orderItem.setPerformedAt(LocalDateTime.now());
             if (!StringUtils.hasText(orderItem.getExternalRefId()) && orderItem.getOrderItemId() != null) {
                 orderItem.setExternalRefId("XQ" + orderItem.getOrderItemId());
             }
             if (!StringUtils.hasText(orderItem.getResultSummary())) {
-                orderItem.setResultSummary("Đã đối chiếu ảnh X-quang NanoPix (" + syncLog.getExternalStudyUid() + ")");
+                orderItem.setResultSummary("Đã đối chiếu ảnh X-quang NanoPix (" + meta.getExternalStudyUid() + ")");
             }
             paraclinicalOrderItemRepository.save(orderItem);
 
-            // Cập nhật trạng thái phiếu chỉ định cha & lượt khám đồng nhất với NanoPixIntegrationServiceImpl
             ParaclinicalOrder parentOrder = orderItem.getOrder();
             if (parentOrder != null) {
                 List<ParaclinicalOrderItem> allItems = paraclinicalOrderItemRepository.findByOrder_OrderId(parentOrder.getOrderId());
@@ -320,41 +345,47 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
                 }
             }
 
-            // Gắn file đính kèm kết quả để bác sĩ xem được trong màn hình ca khám (tránh tạo trùng khi đối chiếu lại cùng item)
-            String expectedFileName = "XRAY_" + syncLog.getExternalStudyUid() + ".jpg";
+            String expectedFileName = "XRAY_" + meta.getExternalStudyUid() + ".jpg";
             String captionText = "Ảnh X-quang NanoPix1 đối chiếu thủ công (Răng: " +
-                    (syncLog.getToothNumbers() != null ? syncLog.getToothNumbers() : "Không rõ") + ")";
-            List<ParaclinicalResultAttachment> existingAttachments = orderItem.getOrderItemId() != null
-                    ? attachmentRepository.findByOrderItem_OrderItemId(orderItem.getOrderItemId())
+                    (meta.getToothNumbers() != null ? meta.getToothNumbers() : "Không rõ") + ")";
+            List<MedicalAttachment> existingAttachments = orderItem.getOrderItemId() != null
+                    ? attachmentRepository.findByOwnerTypeAndOwnerIdOrderByAttachmentIdAsc(
+                            AttachmentOwnerType.PARACLINICAL, orderItem.getOrderItemId())
                     : List.of();
-            ParaclinicalResultAttachment matchingAttachment = existingAttachments == null ? null : existingAttachments.stream()
-                    .filter(att -> (syncLog.getImageUrl() != null && syncLog.getImageUrl().equals(att.getFileUrl()))
+            MedicalAttachment matchingAttachment = existingAttachments == null ? null : existingAttachments.stream()
+                    .filter(att -> (meta.getImageUrl() != null && meta.getImageUrl().equals(att.getFileUrl()))
                             || expectedFileName.equals(att.getFileName()))
                     .findFirst()
                     .orElse(null);
 
             if (matchingAttachment != null) {
-                matchingAttachment.setCaption(captionText);
+                matchingAttachment.getOrCreateMeta().setCaption(captionText);
                 attachmentRepository.save(matchingAttachment);
             } else {
-                ParaclinicalResultAttachment attachment = new ParaclinicalResultAttachment();
-                attachment.setOrderItem(orderItem);
+                MedicalAttachment attachment = new MedicalAttachment();
+                attachment.setPatientProfile(patient);
+                attachment.setVisit(visit);
+                attachment.setOwnerType(AttachmentOwnerType.PARACLINICAL);
+                attachment.setOwnerId(orderItem.getOrderItemId() != null ? orderItem.getOrderItemId() : 0L);
+                attachment.setToothNumbers(meta.getToothNumbers());
                 attachment.setFileName(expectedFileName);
-                attachment.setFileUrl(syncLog.getImageUrl());
-                attachment.setFileType(ParaclinicalFileType.IMAGE);
-                attachment.setCaption(captionText);
+                attachment.setFileUrl(meta.getImageUrl());
+                attachment.setFileMeta(MedicalAttachmentMetaVO.builder()
+                        .performedServiceId(orderItem.getOrderItemId())
+                        .fileType(ParaclinicalFileType.IMAGE.name())
+                        .caption(captionText)
+                        .capturedAt(meta.getCapturedAt())
+                        .build());
                 attachmentRepository.save(attachment);
-                if (orderItem.getAttachments() != null && !orderItem.getAttachments().contains(attachment)) {
-                    orderItem.getAttachments().add(attachment);
-                }
             }
         } else {
-            syncLog.setMatchedItem(null);
+            meta.setMatchedItemId(null);
         }
 
-        NanopixXraySyncLog saved = nanopixRepository.save(syncLog);
+        syncLog.setMetadataJson(AuditService.serialize(meta));
+        SystemAuditLog saved = auditLogRepository.save(syncLog);
         log.info("X-ray manual reconciliation completed for UID: {}, Profile: {}, Visit: {}, by User: {}",
-                saved.getExternalStudyUid(), patient.getProfileId(), visit.getVisitId(), userId);
+                meta.getExternalStudyUid(), patient.getProfileId(), visit.getVisitId(), userId);
 
         return toResponseDTO(saved);
     }
@@ -425,7 +456,7 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
         }
         Long staffId = staff != null ? staff.getStaffId() : null;
 
-        NanopixXraySyncLog saved = nanoPixIntegrationService.ingestXray(request, file, staffId);
+        SystemAuditLog saved = nanoPixIntegrationService.ingestXray(request, file, staffId);
         return toResponseDTO(saved);
     }
 
@@ -455,29 +486,44 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
         return res;
     }
 
-    private Long resolveSyncLogBranchId(NanopixXraySyncLog syncLog) {
-        if (syncLog == null) return null;
-        if (syncLog.getBranch() != null && syncLog.getBranch().getBranchId() != null) {
+    private NanopixSyncMetaVO parseMeta(SystemAuditLog entry) {
+        if (entry == null) return new NanopixSyncMetaVO();
+        NanopixSyncMetaVO meta = AuditService.deserialize(entry.getMetadataJson(), NanopixSyncMetaVO.class);
+        return meta != null ? meta : new NanopixSyncMetaVO();
+    }
+
+    private boolean containsIgnoreCase(String value, String kwLower) {
+        return value != null && value.toLowerCase().contains(kwLower);
+    }
+
+    private Long resolveSyncLogBranchId(SystemAuditLog syncLog, NanopixSyncMetaVO meta) {
+        if (syncLog != null && syncLog.getBranch() != null && syncLog.getBranch().getBranchId() != null) {
             return syncLog.getBranch().getBranchId();
         }
-        if (syncLog.getMatchedVisit() != null && syncLog.getMatchedVisit().getBranch() != null) {
-            return syncLog.getMatchedVisit().getBranch().getBranchId();
+        if (meta != null && meta.getBranchId() != null) {
+            return meta.getBranchId();
+        }
+        if (meta != null && meta.getMatchedVisitId() != null) {
+            return visitRepository.findById(meta.getMatchedVisitId())
+                    .map(v -> v.getBranch() != null ? v.getBranch().getBranchId() : null)
+                    .orElse(null);
         }
         return null;
     }
 
-    private void unlinkPreviousOrderItem(ParaclinicalOrderItem previousItem, NanopixXraySyncLog syncLog) {
-        if (previousItem == null || syncLog == null) {
+    private void unlinkPreviousOrderItem(ParaclinicalOrderItem previousItem, NanopixSyncMetaVO meta) {
+        if (previousItem == null || meta == null) {
             return;
         }
-        String expectedFileName = "XRAY_" + syncLog.getExternalStudyUid() + ".jpg";
-        List<ParaclinicalResultAttachment> currentAttachments = previousItem.getOrderItemId() != null
-                ? attachmentRepository.findByOrderItem_OrderItemId(previousItem.getOrderItemId())
+        String expectedFileName = "XRAY_" + meta.getExternalStudyUid() + ".jpg";
+        List<MedicalAttachment> currentAttachments = previousItem.getOrderItemId() != null
+                ? attachmentRepository.findByOwnerTypeAndOwnerIdOrderByAttachmentIdAsc(
+                        AttachmentOwnerType.PARACLINICAL, previousItem.getOrderItemId())
                 : List.of();
-        List<ParaclinicalResultAttachment> toRemove = new ArrayList<>();
+        List<MedicalAttachment> toRemove = new ArrayList<>();
         if (currentAttachments != null) {
-            for (ParaclinicalResultAttachment att : currentAttachments) {
-                boolean matchesUrl = syncLog.getImageUrl() != null && syncLog.getImageUrl().equals(att.getFileUrl());
+            for (MedicalAttachment att : currentAttachments) {
+                boolean matchesUrl = meta.getImageUrl() != null && meta.getImageUrl().equals(att.getFileUrl());
                 boolean matchesName = expectedFileName.equals(att.getFileName());
                 if (matchesUrl || matchesName) {
                     toRemove.add(att);
@@ -485,9 +531,6 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
             }
         }
         if (!toRemove.isEmpty()) {
-            if (previousItem.getAttachments() != null) {
-                previousItem.getAttachments().removeAll(toRemove);
-            }
             attachmentRepository.deleteAll(toRemove);
         }
 
@@ -496,8 +539,8 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
             previousItem.setStatus(ParaclinicalOrderItemStatus.WAITING);
             previousItem.setPerformedAt(null);
             if (previousItem.getResultSummary() != null
-                    && syncLog.getExternalStudyUid() != null
-                    && previousItem.getResultSummary().contains(syncLog.getExternalStudyUid())) {
+                    && meta.getExternalStudyUid() != null
+                    && previousItem.getResultSummary().contains(meta.getExternalStudyUid())) {
                 previousItem.setResultSummary(null);
             }
             paraclinicalOrderItemRepository.save(previousItem);
@@ -526,12 +569,7 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
     private List<Long> resolveUserAccessibleBranchIds(Long userId) {
         if (userId == null) return List.of();
         Set<Long> ids = new LinkedHashSet<>();
-        if (staffBranchAssignmentRepository != null) {
-            List<Long> branchIds = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE);
-            if (branchIds != null) {
-                ids.addAll(branchIds);
-            }
-        }
+        staffProfileRepository.findByUserUserId(userId).ifPresent(sp -> ids.addAll(sp.getActiveBranchIds()));
         User user = userRepository.findById(userId).orElse(null);
         if (user != null && user.getBranch() != null && user.getBranch().getBranchId() != null) {
             ids.add(user.getBranch().getBranchId());
@@ -541,10 +579,11 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
 
     private Long resolveUserPrimaryBranchId(Long userId) {
         if (userId == null) return null;
-        if (staffBranchAssignmentRepository != null) {
-            List<Long> branchIds = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE);
-            if (branchIds != null && !branchIds.isEmpty()) {
-                return branchIds.get(0);
+        Optional<StaffProfile> spOpt = staffProfileRepository.findByUserUserId(userId);
+        if (spOpt.isPresent()) {
+            Set<Long> activeIds = spOpt.get().getActiveBranchIds();
+            if (!activeIds.isEmpty()) {
+                return activeIds.iterator().next();
             }
         }
         User user = userRepository.findById(userId).orElse(null);
@@ -581,53 +620,79 @@ public class NanopixXrayServiceImpl implements NanopixXrayService {
         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập chức năng Quản lý kết quả phim X-quang NanoPix (FT12).");
     }
 
-    private NanopixXrayResponseDTO toResponseDTO(NanopixXraySyncLog entity) {
+    private NanopixXrayResponseDTO toResponseDTO(SystemAuditLog entity) {
         if (entity == null) return null;
+        NanopixSyncMetaVO meta = parseMeta(entity);
 
-        String statusLabel = switch (entity.getSyncStatus()) {
+        NanopixSyncStatus status = meta.getSyncStatus();
+        if (status == null && entity.getAction() != null) {
+            try {
+                status = NanopixSyncStatus.valueOf(entity.getAction().toUpperCase());
+            } catch (IllegalArgumentException ignored) {}
+        }
+        if (status == null) {
+            status = NanopixSyncStatus.UNMATCHED;
+        }
+        String statusLabel = switch (status) {
             case MATCHED -> "Đã khớp hồ sơ";
             case UNMATCHED -> "Chưa khớp hồ sơ";
             case ERROR -> "Lỗi kết nối / đồng bộ";
         };
 
-        PatientProfile p = entity.getMatchedProfile();
-        Visit v = entity.getMatchedVisit();
-        ParaclinicalOrderItem item = entity.getMatchedItem();
-        StaffProfile staff = entity.getLinkedBy();
-        Branch b = entity.getBranch() != null ? entity.getBranch() : (v != null ? v.getBranch() : null);
+        Long profileId = meta.getMatchedProfileId() != null ? meta.getMatchedProfileId()
+                : (entity.getEntityId() != null && entity.getEntityId() > 0 ? entity.getEntityId() : null);
+        PatientProfile p = profileId != null ? patientProfileRepository.findById(profileId).orElse(null) : null;
+        Visit v = meta.getMatchedVisitId() != null ? visitRepository.findById(meta.getMatchedVisitId()).orElse(null) : null;
+        ParaclinicalOrderItem item = meta.getMatchedItemId() != null
+                ? paraclinicalOrderItemRepository.findById(meta.getMatchedItemId()).orElse(null) : null;
+
+        Branch b = entity.getBranch();
+        if (b == null && meta.getBranchId() != null) {
+            b = branchRepository.findById(meta.getBranchId()).orElse(null);
+        }
+        if (b == null && v != null) {
+            b = v.getBranch();
+        }
+
+        String linkedByName = meta.getLinkedByStaffName();
+        if (linkedByName == null && meta.getLinkedByStaffId() != null) {
+            linkedByName = staffProfileRepository.findById(meta.getLinkedByStaffId())
+                    .map(StaffProfile::getFullName)
+                    .orElse(null);
+        }
 
         return NanopixXrayResponseDTO.builder()
-                .syncLogId(entity.getSyncLogId())
-                .externalStudyUid(entity.getExternalStudyUid())
-                .externalPatientId(entity.getExternalPatientId())
-                .rawPatientName(entity.getRawPatientName())
-                .imageUrl(entity.getImageUrl())
-                .syncStatus(entity.getSyncStatus() != null ? entity.getSyncStatus().name() : "UNMATCHED")
+                .syncLogId(entity.getLogId())
+                .externalStudyUid(meta.getExternalStudyUid())
+                .externalPatientId(meta.getExternalPatientId())
+                .rawPatientName(meta.getRawPatientName())
+                .imageUrl(meta.getImageUrl())
+                .syncStatus(status.name())
                 .syncStatusLabel(statusLabel)
-                .profileId(p != null ? p.getProfileId() : null)
+                .profileId(p != null ? p.getProfileId() : profileId)
                 .patientCode(p != null ? p.getPatientCode() : null)
-                .patientName(p != null ? p.getFullName() : (entity.getRawPatientName() != null ? entity.getRawPatientName() : "Chưa xác định"))
+                .patientName(p != null ? p.getFullName() : (meta.getRawPatientName() != null ? meta.getRawPatientName() : "Chưa xác định"))
                 .patientPhone(p != null ? p.getPhoneNumber() : null)
                 .patientDob(p != null && p.getDob() != null ? p.getDob().format(DATE_FORMATTER) : null)
-                .visitId(v != null ? v.getVisitId() : null)
+                .visitId(v != null ? v.getVisitId() : meta.getMatchedVisitId())
                 .visitCode(v != null ? v.getVisitCode() : null)
                 .visitDate(v != null && v.getCheckInAt() != null ? v.getCheckInAt().format(DATE_TIME_FORMATTER) : null)
-                .branchId(b != null ? b.getBranchId() : null)
+                .branchId(b != null ? b.getBranchId() : meta.getBranchId())
                 .branchName(b != null ? b.getBranchName() : null)
-                .orderItemId(item != null ? item.getOrderItemId() : null)
+                .orderItemId(item != null ? item.getOrderItemId() : meta.getMatchedItemId())
                 .serviceName(item != null && item.getService() != null ? item.getService().getServiceName() : null)
-                .toothNumbers(entity.getToothNumbers())
-                .isManualLinked(entity.getIsManualLinked())
-                .linkedByName(staff != null ? staff.getFullName() : null)
-                .linkedAt(entity.getLinkedAt() != null ? entity.getLinkedAt().format(DATE_TIME_FORMATTER) : null)
-                .capturedAt(entity.getCapturedAt())
-                .capturedAtFormatted(entity.getCapturedAt() != null ? entity.getCapturedAt().format(DATE_TIME_FORMATTER) : "")
-                .syncTime(entity.getSyncTime())
-                .syncTimeFormatted(entity.getSyncTime() != null ? entity.getSyncTime().format(DATE_TIME_FORMATTER) : "")
-                .deviceSerialNumber(entity.getDeviceSerialNumber())
-                .deviceModel(entity.getDeviceModel())
-                .errorMessage(entity.getErrorMessage())
-                .notes(entity.getNotes())
+                .toothNumbers(meta.getToothNumbers())
+                .isManualLinked(Boolean.TRUE.equals(meta.getIsManualLinked()))
+                .linkedByName(linkedByName)
+                .linkedAt(meta.getLinkedAt() != null ? meta.getLinkedAt().format(DATE_TIME_FORMATTER) : null)
+                .capturedAt(meta.getCapturedAt())
+                .capturedAtFormatted(meta.getCapturedAt() != null ? meta.getCapturedAt().format(DATE_TIME_FORMATTER) : "")
+                .syncTime(entity.getCreatedAt())
+                .syncTimeFormatted(entity.getCreatedAt() != null ? entity.getCreatedAt().format(DATE_TIME_FORMATTER) : "")
+                .deviceSerialNumber(meta.getDeviceSerial())
+                .deviceModel(meta.getDeviceModel())
+                .errorMessage(meta.getErrorMessage())
+                .notes(meta.getNotes())
                 .build();
     }
 }

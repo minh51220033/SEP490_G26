@@ -1,12 +1,16 @@
 package com.cvdcms.entity;
 
+import com.cvdcms.entity.enums.EmrCompactStatus;
 import com.cvdcms.entity.enums.VisitStatus;
 import com.cvdcms.entity.enums.VisitType;
+import com.cvdcms.entity.vo.EmrRecordVO;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 
@@ -88,9 +92,21 @@ public class Visit {
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "emr_status", nullable = false, length = 20)
+    private EmrCompactStatus emrStatus = EmrCompactStatus.DRAFT;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "emr_record_json", columnDefinition = "json")
+    private EmrRecordVO emrRecord;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    public void syncEmrStatus() {
+        this.emrStatus = EmrRecordVO.toCompactStatus(this.emrRecord != null ? this.emrRecord.getStatus() : null);
+    }
 
     @PrePersist
     public void prePersist() {

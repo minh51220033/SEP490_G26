@@ -54,14 +54,13 @@ public class ReportServiceImpl implements ReportService {
     private final OperatingExpenseRepository operatingExpenseRepository;
     private final VisitRepository visitRepository;
     private final AppointmentRepository appointmentRepository;
-    private final PayrollPeriodRepository payrollPeriodRepository;
     private final PatientProfileRepository patientProfileRepository;
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter DATETIME_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     /**
-     * [Hàm hỗ trợ]: Constructor tương thích gồm 6 repository cốt lõi (dùng cho test hoặc khởi tạo tối giản không kèm PayrollPeriodRepository/PatientProfileRepository).
+     * [Hàm hỗ trợ]: Constructor tương thích gồm 6 repository cốt lõi (dùng cho test hoặc khởi tạo tối giản không kèm PatientProfileRepository).
      */
     public ReportServiceImpl(
             InvoiceRepository invoiceRepository,
@@ -78,7 +77,6 @@ public class ReportServiceImpl implements ReportService {
                 operatingExpenseRepository,
                 visitRepository,
                 appointmentRepository,
-                null,
                 null
         );
     }
@@ -94,7 +92,6 @@ public class ReportServiceImpl implements ReportService {
             OperatingExpenseRepository operatingExpenseRepository,
             VisitRepository visitRepository,
             AppointmentRepository appointmentRepository,
-            PayrollPeriodRepository payrollPeriodRepository,
             PatientProfileRepository patientProfileRepository
     ) {
         this.invoiceRepository = invoiceRepository;
@@ -103,7 +100,6 @@ public class ReportServiceImpl implements ReportService {
         this.operatingExpenseRepository = operatingExpenseRepository;
         this.visitRepository = visitRepository;
         this.appointmentRepository = appointmentRepository;
-        this.payrollPeriodRepository = payrollPeriodRepository;
         this.patientProfileRepository = patientProfileRepository;
     }
 

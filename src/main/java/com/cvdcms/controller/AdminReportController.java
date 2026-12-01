@@ -6,9 +6,8 @@ import com.cvdcms.DTO.ReportDashboardDTO;
 import com.cvdcms.DTO.ReportFilterDTO;
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.User;
-import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
+import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.ReportService;
 import jakarta.servlet.http.HttpSession;
@@ -43,7 +42,7 @@ public class AdminReportController {
     private final ReportService reportService;
     private final BranchRepository branchRepository;
     private final UserRepository userRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private final StaffProfileRepository staffProfileRepository;
 
     /**
      * [Hàm hỗ trợ]: Nạp thông tin người dùng đang đăng nhập, vai trò, quyền hạn và trạng thái menu đang chọn vào Model cho thanh điều hướng.
@@ -84,7 +83,9 @@ public class AdminReportController {
         if (isFinanceAdminOrAccountant(userId)) {
             return branchRepository.findAll();
         }
-        List<Long> branchIds = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE);
+        List<Long> branchIds = staffProfileRepository.findByUserUserId(userId)
+                .map(sp -> (List<Long>) new java.util.ArrayList<>(sp.getActiveBranchIds()))
+                .orElse(Collections.emptyList());
         if (branchIds == null || branchIds.isEmpty()) {
             User user = userRepository.findById(userId).orElse(null);
             if (user != null && user.getBranch() != null && user.getBranch().getBranchId() != null) {

@@ -1,0 +1,64 @@
+package com.cvdcms.entity.vo;
+
+import com.cvdcms.entity.enums.PreferredSession;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class BranchSessionPoliciesVO {
+
+    @Builder.Default
+    private List<SessionWindowVO> windows = new ArrayList<>();
+
+    @Builder.Default
+    private List<SessionPolicyVO> datePolicies = new ArrayList<>();
+
+    public List<SessionWindowVO> getWindowsSafe() {
+        if (windows == null) {
+            windows = new ArrayList<>();
+        }
+        return windows;
+    }
+
+    public List<SessionPolicyVO> getDatePoliciesSafe() {
+        if (datePolicies == null) {
+            datePolicies = new ArrayList<>();
+        }
+        return datePolicies;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class SessionWindowVO {
+        private Long windowId;
+        private PreferredSession preferredSession;
+        private LocalTime startTime;
+        private LocalTime endTime;
+        @Builder.Default
+        private Boolean isActive = true;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class SessionPolicyVO {
+        private Long policyId;
+        private LocalDate appointmentDate;
+        private PreferredSession preferredSession;
+        private Integer branchCapacity;
+        private Integer doctorCapacity;
+    }
+}

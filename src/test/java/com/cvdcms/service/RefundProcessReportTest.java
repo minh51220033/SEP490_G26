@@ -38,7 +38,7 @@ public class RefundProcessReportTest {
     @Mock
     private InvoiceRepository invoiceRepository;
     @Mock
-    private InvoiceAuditLogRepository invoiceAuditLogRepository;
+    private SystemAuditLogRepository invoiceAuditLogRepository;
     @Mock
     private PatientProfileRepository patientProfileRepository;
     @Mock
@@ -162,7 +162,7 @@ public class RefundProcessReportTest {
                 assertEquals(new BigDecimal("4000000"), invoice.getRemainingDebt());
         
                 // Kiểm tra đủ 2 Audit Logs: REFUND và ADJUST
-                verify(invoiceAuditLogRepository, times(2)).save(any(InvoiceAuditLog.class));
+                verify(invoiceAuditLogRepository, times(2)).save(any(SystemAuditLog.class));
     }
 
     @Test

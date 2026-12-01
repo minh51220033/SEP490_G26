@@ -1,13 +1,15 @@
 package com.cvdcms.service.impl;
 
 import com.cvdcms.DTO.ClinicalPhotoResponseDTO;
-import com.cvdcms.entity.ClinicalPhoto;
+import com.cvdcms.entity.MedicalAttachment;
 import com.cvdcms.entity.ParaclinicalOrderItem;
 import com.cvdcms.entity.PatientProfile;
 import com.cvdcms.entity.Visit;
+import com.cvdcms.entity.enums.AttachmentOwnerType;
 import com.cvdcms.entity.enums.PhotoCategory;
 import com.cvdcms.entity.enums.PhotoStage;
-import com.cvdcms.repository.ClinicalPhotoRepository;
+import com.cvdcms.entity.vo.MedicalAttachmentMetaVO;
+import com.cvdcms.repository.MedicalAttachmentRepository;
 import com.cvdcms.repository.ParaclinicalOrderItemRepository;
 import com.cvdcms.repository.PatientProfileRepository;
 import com.cvdcms.repository.VisitRepository;
@@ -34,15 +36,12 @@ import java.util.stream.Collectors;
 @Slf4j
 public class ClinicalPhotoServiceImpl implements ClinicalPhotoService {
 
-    private final ClinicalPhotoRepository clinicalPhotoRepository;
+    private final MedicalAttachmentRepository medicalAttachmentRepository;
     private final PatientProfileRepository patientProfileRepository;
     private final VisitRepository visitRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private ParaclinicalOrderItemRepository paraclinicalOrderItemRepository;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.EmrRecordRepository emrRecordRepository;
 
     @Value("${app.upload.dir:uploads}")
     private String uploadDir;
@@ -51,7 +50,9 @@ public class ClinicalPhotoServiceImpl implements ClinicalPhotoService {
     @Transactional(readOnly = true)
     public List<ClinicalPhotoResponseDTO> getPhotosByProfile(Long profileId) {
         if (profileId == null) return Collections.emptyList();
-        List<ClinicalPhoto> list = clinicalPhotoRepository.findByPatientProfile_ProfileIdOrderByCapturedAtDesc(profileId);
+        List<MedicalAttachment> list = medicalAttachmentRepository
+                .findByOwnerTypeAndPatientProfile_ProfileIdOrderByCreatedAtDesc(
+                        AttachmentOwnerType.CLINICAL_PHOTO, profileId);
         if (list == null || list.isEmpty()) {
             return Collections.emptyList();
         }
@@ -60,12 +61,13 @@ public class ClinicalPhotoServiceImpl implements ClinicalPhotoService {
                 .collect(Collectors.toList());
     }
 
-
     @Override
     @Transactional(readOnly = true)
     public List<ClinicalPhotoResponseDTO> getPhotosByVisit(Long visitId) {
         if (visitId == null) return Collections.emptyList();
-        return clinicalPhotoRepository.findByVisit_VisitIdOrderByCapturedAtDesc(visitId)
+        return medicalAttachmentRepository
+                .findByOwnerTypeAndVisit_VisitIdOrderByCreatedAtDesc(
+                        AttachmentOwnerType.CLINICAL_PHOTO, visitId)
                 .stream()
                 .map(ClinicalPhotoResponseDTO::fromEntity)
                 .collect(Collectors.toList());
@@ -90,7 +92,6 @@ public class ClinicalPhotoServiceImpl implements ClinicalPhotoService {
             visit = visitRepository.findById(visitId).orElse(null);
             com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                     visit,
-                    emrRecordRepository,
                     "Hồ sơ bệnh án đã khóa hoặc đã hủy. Không thể tải lên ảnh lâm sàng");
         }
 
@@ -113,18 +114,30 @@ public class ClinicalPhotoServiceImpl implements ClinicalPhotoService {
         Files.copy(file.getInputStream(), destination, StandardCopyOption.REPLACE_EXISTING);
 
         String fileUrl = "/uploads/clinical_photos/" + fileName;
+        PhotoStage safeStage = stage != null ? stage : PhotoStage.BEFORE;
+        PhotoCategory safeCategory = category != null ? category : PhotoCategory.INTRAORAL;
+        String safeCaption = caption != null && !caption.trim().isEmpty() ? caption.trim() : "Ảnh chụp lâm sàng";
+        LocalDateTime now = LocalDateTime.now();
 
-        ClinicalPhoto photo = new ClinicalPhoto();
+        MedicalAttachment photo = new MedicalAttachment();
+        photo.setOwnerType(AttachmentOwnerType.CLINICAL_PHOTO);
+        photo.setOwnerId(visit != null && visit.getVisitId() != null ? visit.getVisitId() : profileId);
         photo.setPatientProfile(profile);
         photo.setVisit(visit);
-        photo.setPhotoStage(stage != null ? stage : PhotoStage.BEFORE);
-        photo.setPhotoCategory(category != null ? category : PhotoCategory.INTRAORAL);
-        photo.setImageUrl(fileUrl);
-        photo.setCaption(caption != null && !caption.trim().isEmpty() ? caption.trim() : "Ảnh chụp lâm sàng");
-        photo.setCapturedAt(LocalDateTime.now());
+        photo.setCategoryTag(safeCategory.name());
+        photo.setFileName(fileName);
+        photo.setFileUrl(fileUrl);
+        photo.setFileMeta(MedicalAttachmentMetaVO.builder()
+                .photoStage(safeStage.name())
+                .photoCategory(safeCategory.name())
+                .caption(safeCaption)
+                .mimeType(contentType)
+                .byteSize(file.getSize())
+                .capturedAt(now)
+                .build());
 
-        ClinicalPhoto saved = clinicalPhotoRepository.save(photo);
-        log.info("Uploaded clinical photo ID {} for patient {}", saved.getPhotoId(), profileId);
+        MedicalAttachment saved = medicalAttachmentRepository.save(photo);
+        log.info("Uploaded clinical photo ID {} for patient {}", saved.getAttachmentId(), profileId);
 
         return ClinicalPhotoResponseDTO.fromEntity(saved);
     }
@@ -150,8 +163,9 @@ public class ClinicalPhotoServiceImpl implements ClinicalPhotoService {
 
         String normalizedUrl = imageUrl.trim();
         if (visit != null && visit.getVisitId() != null) {
-            for (ClinicalPhoto existing : clinicalPhotoRepository.findByVisit_VisitIdOrderByCapturedAtDesc(visit.getVisitId())) {
-                if (normalizedUrl.equals(existing.getImageUrl())) {
+            for (MedicalAttachment existing : medicalAttachmentRepository
+                    .findByOwnerTypeAndVisit_VisitIdOrderByCreatedAtDesc(AttachmentOwnerType.CLINICAL_PHOTO, visit.getVisitId())) {
+                if (normalizedUrl.equals(existing.getFileUrl())) {
                     return ClinicalPhotoResponseDTO.fromEntity(existing);
                 }
             }
@@ -162,33 +176,44 @@ public class ClinicalPhotoServiceImpl implements ClinicalPhotoService {
             defaultCaption += " (" + item.getToothNumbers().trim() + ")";
         }
 
-        ClinicalPhoto photo = new ClinicalPhoto();
+        PhotoStage safeStage = stage != null ? stage : PhotoStage.BEFORE;
+        PhotoCategory safeCategory = category != null ? category : PhotoCategory.OTHER;
+        String safeCaption = caption != null && !caption.trim().isEmpty() ? caption.trim() : defaultCaption;
+        String fileName = normalizedUrl.contains("/") ? normalizedUrl.substring(normalizedUrl.lastIndexOf('/') + 1) : normalizedUrl;
+
+        MedicalAttachment photo = new MedicalAttachment();
+        photo.setOwnerType(AttachmentOwnerType.CLINICAL_PHOTO);
+        photo.setOwnerId(visit != null && visit.getVisitId() != null ? visit.getVisitId() : profile.getProfileId());
         photo.setPatientProfile(profile);
         photo.setVisit(visit);
-        photo.setPhotoStage(stage != null ? stage : PhotoStage.BEFORE);
-        photo.setPhotoCategory(category != null ? category : PhotoCategory.OTHER);
-        photo.setImageUrl(normalizedUrl);
-        photo.setCaption(caption != null && !caption.trim().isEmpty() ? caption.trim() : defaultCaption);
-        photo.setCapturedAt(LocalDateTime.now());
+        photo.setCategoryTag(safeCategory.name());
+        photo.setToothNumbers(item.getToothNumbers());
+        photo.setFileName(fileName);
+        photo.setFileUrl(normalizedUrl);
+        photo.setFileMeta(MedicalAttachmentMetaVO.builder()
+                .photoStage(safeStage.name())
+                .photoCategory(safeCategory.name())
+                .caption(safeCaption)
+                .capturedAt(LocalDateTime.now())
+                .build());
 
-        ClinicalPhoto saved = clinicalPhotoRepository.save(photo);
-        log.info("Synced paraclinical image to clinical_photos ID {} for orderItem {}", saved.getPhotoId(), orderItemId);
+        MedicalAttachment saved = medicalAttachmentRepository.save(photo);
+        log.info("Synced paraclinical image to medical_attachments ID {} for orderItem {}", saved.getAttachmentId(), orderItemId);
         return ClinicalPhotoResponseDTO.fromEntity(saved);
     }
 
     @Override
     @Transactional
     public void deletePhoto(Long photoId) throws IOException {
-        ClinicalPhoto photo = clinicalPhotoRepository.findById(photoId)
+        MedicalAttachment photo = medicalAttachmentRepository.findById(photoId)
+                .filter(a -> a.getOwnerType() == AttachmentOwnerType.CLINICAL_PHOTO)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ảnh ID: " + photoId));
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 photo.getVisit(),
-                emrRecordRepository,
                 "Hồ sơ bệnh án đã khóa hoặc đã hủy. Không thể xóa ảnh lâm sàng");
 
-        // Attempt to remove physical file
         try {
-            String imageUrl = photo.getImageUrl();
+            String imageUrl = photo.getFileUrl();
             if (imageUrl != null && imageUrl.startsWith("/uploads/clinical_photos/")) {
                 String fileName = imageUrl.substring("/uploads/clinical_photos/".length());
                 Path filePath = Paths.get(uploadDir, "clinical_photos", fileName).toAbsolutePath().normalize();
@@ -198,31 +223,33 @@ public class ClinicalPhotoServiceImpl implements ClinicalPhotoService {
             log.warn("Could not delete physical file for photo {}: {}", photoId, e.getMessage());
         }
 
-        clinicalPhotoRepository.delete(photo);
+        medicalAttachmentRepository.delete(photo);
         log.info("Deleted clinical photo ID {}", photoId);
     }
 
     @Override
     @Transactional
     public ClinicalPhotoResponseDTO updatePhoto(Long photoId, String caption, PhotoStage stage, PhotoCategory category) {
-        ClinicalPhoto photo = clinicalPhotoRepository.findById(photoId)
+        MedicalAttachment photo = medicalAttachmentRepository.findById(photoId)
+                .filter(a -> a.getOwnerType() == AttachmentOwnerType.CLINICAL_PHOTO)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ảnh ID: " + photoId));
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 photo.getVisit(),
-                emrRecordRepository,
                 "Hồ sơ bệnh án đã khóa hoặc đã hủy. Không thể cập nhật ảnh lâm sàng");
 
+        MedicalAttachmentMetaVO meta = photo.getOrCreateMeta();
         if (caption != null) {
-            photo.setCaption(caption.trim());
+            meta.setCaption(caption.trim());
         }
         if (stage != null) {
-            photo.setPhotoStage(stage);
+            meta.setPhotoStage(stage.name());
         }
         if (category != null) {
-            photo.setPhotoCategory(category);
+            meta.setPhotoCategory(category.name());
+            photo.setCategoryTag(category.name());
         }
 
-        ClinicalPhoto updated = clinicalPhotoRepository.save(photo);
+        MedicalAttachment updated = medicalAttachmentRepository.save(photo);
         return ClinicalPhotoResponseDTO.fromEntity(updated);
     }
 
@@ -230,10 +257,19 @@ public class ClinicalPhotoServiceImpl implements ClinicalPhotoService {
     @Transactional(readOnly = true)
     public Map<String, Object> getPhotoStatistics(Long profileId) {
         Map<String, Object> stats = new HashMap<>();
-        long total = clinicalPhotoRepository.countByPatientProfile_ProfileId(profileId);
-        long before = clinicalPhotoRepository.countByPatientProfile_ProfileIdAndPhotoStage(profileId, PhotoStage.BEFORE);
-        long during = clinicalPhotoRepository.countByPatientProfile_ProfileIdAndPhotoStage(profileId, PhotoStage.DURING);
-        long after = clinicalPhotoRepository.countByPatientProfile_ProfileIdAndPhotoStage(profileId, PhotoStage.AFTER);
+        List<MedicalAttachment> list = medicalAttachmentRepository
+                .findByOwnerTypeAndPatientProfile_ProfileIdOrderByCreatedAtDesc(
+                        AttachmentOwnerType.CLINICAL_PHOTO, profileId);
+        long total = list.size();
+        long before = 0L;
+        long during = 0L;
+        long after = 0L;
+        for (MedicalAttachment att : list) {
+            String stage = att.getFileMeta() != null ? att.getFileMeta().getPhotoStage() : null;
+            if (PhotoStage.BEFORE.name().equalsIgnoreCase(stage)) before++;
+            else if (PhotoStage.DURING.name().equalsIgnoreCase(stage)) during++;
+            else if (PhotoStage.AFTER.name().equalsIgnoreCase(stage)) after++;
+        }
 
         stats.put("total", total);
         stats.put("before", before);

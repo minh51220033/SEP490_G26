@@ -3,16 +3,16 @@ package com.cvdcms.controller;
 import com.cvdcms.DTO.StaffAssignmentDTO;
 import com.cvdcms.DTO.StaffFormDTO;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.Role;
-import com.cvdcms.entity.StaffBranchAssignment;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.entity.enums.StaffGender;
 import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.repository.UserRepository;
+import com.cvdcms.security.RbacCatalog.RoleView;
 import com.cvdcms.service.BranchService;
 import com.cvdcms.service.StaffProfileService;
+import com.cvdcms.service.StaffProfileService.StaffBranchAssignmentView;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -313,16 +313,16 @@ public class StaffController {
 
         addLayoutAttributes(session, model);
 
-        List<StaffBranchAssignment> assignments = staffService.getAssignments(id);
-        List<StaffBranchAssignment> activeAssignments = assignments.stream()
+        List<StaffBranchAssignmentView> assignments = staffService.getAssignments(id);
+        List<StaffBranchAssignmentView> activeAssignments = assignments.stream()
                 .filter(a -> a.getStatus() == AssignmentStatus.ACTIVE)
                 .toList();
         long activeCount = activeAssignments.size();
-        StaffBranchAssignment primary = activeAssignments.stream()
+        StaffBranchAssignmentView primary = activeAssignments.stream()
                 .filter(a -> Boolean.TRUE.equals(a.getIsPrimary()))
                 .findFirst().orElse(null);
 
-        Role primaryRole = staffService.resolveCurrentStaffRole(staff, activeAssignments);
+        RoleView primaryRole = staffService.resolveCurrentStaffRole(staff, activeAssignments);
         StaffAssignmentDTO formDto = new StaffAssignmentDTO();
         if (primaryRole != null) {
             formDto.setRoleId(primaryRole.getRoleId());
@@ -347,7 +347,7 @@ public class StaffController {
         return "BAC_SI".equalsIgnoreCase(roleName) || "DOCTOR".equalsIgnoreCase(roleName);
     }
 
-    private static boolean isDoctorStaff(StaffProfile staff, List<StaffBranchAssignment> activeAssignments) {
+    private static boolean isDoctorStaff(StaffProfile staff, List<StaffBranchAssignmentView> activeAssignments) {
         if (staff == null) {
             return false;
         }
@@ -445,10 +445,10 @@ public class StaffController {
     // Dữ liệu dùng chung cho form thêm/sửa. staff = null khi thêm mới.
     private void fillFormModel(Model model, StaffFormDTO form, StaffProfile staff) {
         Long currentUserId = staff != null && staff.getUser() != null ? staff.getUser().getUserId() : null;
-        Role staffRole = null;
-        StaffBranchAssignment primaryAssignment = null;
+        RoleView staffRole = null;
+        StaffBranchAssignmentView primaryAssignment = null;
         if (staff != null) {
-            List<StaffBranchAssignment> activeAssignments = staffService.getAssignments(staff.getStaffId()).stream()
+            List<StaffBranchAssignmentView> activeAssignments = staffService.getAssignments(staff.getStaffId()).stream()
                     .filter(a -> a.getStatus() == AssignmentStatus.ACTIVE)
                     .toList();
             staffRole = staffService.resolveCurrentStaffRole(staff, activeAssignments);
@@ -500,10 +500,10 @@ public class StaffController {
         f.setUserId(s.getUser() != null ? s.getUser().getUserId() : null);
 
         // Nạp vai trò chuyên môn hiện tại vào form để có thể sửa trực tiếp
-        List<StaffBranchAssignment> activeAssignments = staffService.getAssignments(s.getStaffId()).stream()
+        List<StaffBranchAssignmentView> activeAssignments = staffService.getAssignments(s.getStaffId()).stream()
                 .filter(a -> a.getStatus() == AssignmentStatus.ACTIVE)
                 .toList();
-        Role currentRole = staffService.resolveCurrentStaffRole(s, activeAssignments);
+        RoleView currentRole = staffService.resolveCurrentStaffRole(s, activeAssignments);
         if (currentRole != null) {
             f.setRoleId(currentRole.getRoleId());
         }

@@ -2,11 +2,14 @@ package com.cvdcms.entity;
 
 import com.cvdcms.entity.enums.ServiceStatus;
 import com.cvdcms.entity.enums.ServiceType;
+import com.cvdcms.entity.vo.WorkflowDefinitionVO;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -116,6 +119,10 @@ public class Service {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "workflow_definition_json")
+    private WorkflowDefinitionVO workflowDefinition;
 
     @Transient
     public String getSanitizedDescription() {

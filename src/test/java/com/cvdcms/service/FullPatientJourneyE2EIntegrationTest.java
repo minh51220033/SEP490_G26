@@ -11,7 +11,7 @@ import com.cvdcms.service.impl.AppointmentLifecycleServiceImpl;
 import com.cvdcms.security.EmrAccess;
 import com.cvdcms.service.EmrAttachmentStorage;
 import com.cvdcms.service.EmrModuleService;
-import com.cvdcms.repository.EmrRecordRepository;
+import com.cvdcms.repository.ReceptionVisitRepository;
 import com.cvdcms.entity.enums.EmrRecordStatus;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -97,13 +97,12 @@ class FullPatientJourneyE2EIntegrationTest {
     @org.springframework.beans.factory.annotation.Autowired ReceptionVisitRepository visitRepository;
     @org.springframework.beans.factory.annotation.Autowired DispatchTicketRepository ticketRepository;
     @org.springframework.beans.factory.annotation.Autowired ClinicalQueueTicketRepository clinicalQueueTicketRepository;
-    @org.springframework.beans.factory.annotation.Autowired AppointmentHistoryRepository historyRepository;
+    @org.springframework.beans.factory.annotation.Autowired SystemAuditLogRepository historyRepository;
     @org.springframework.beans.factory.annotation.Autowired ReceptionCheckInKeyRepository keyRepository;
     @org.springframework.beans.factory.annotation.Autowired ClinicalExaminationRepository examinationRepository;
     @org.springframework.beans.factory.annotation.Autowired ExaminationDiagnosisRepository diagnosisRepository;
     @org.springframework.beans.factory.annotation.Autowired Icd10DiseaseRepository icdRepository;
     @org.springframework.beans.factory.annotation.Autowired EmrModuleService emrModuleService;
-    @org.springframework.beans.factory.annotation.Autowired EmrRecordRepository emrRecordRepository;
 
     private User staffUser;
     private Branch branch;
@@ -357,8 +356,8 @@ class FullPatientJourneyE2EIntegrationTest {
         assertEquals(AppointmentStatus.CHECKED_IN, checkedInApp.getStatus());
 
         // Audit histories recorded: CONFIRM and CHECK_IN
-        List<AppointmentHistory> histories = historyRepository
-                .findByAppointment_AppointmentIdOrderByCreatedAtAscHistoryIdAsc(appointment.getAppointmentId());
+        List<SystemAuditLog> histories = historyRepository
+                .findByEntityTableAndEntityIdOrderByCreatedAtAscLogIdAsc("APPOINTMENT", appointment.getAppointmentId());
         assertEquals(2, histories.size());
         assertEquals("CONFIRM", histories.get(0).getAction());
         assertEquals("CHECK_IN", histories.get(1).getAction());
@@ -428,10 +427,9 @@ class FullPatientJourneyE2EIntegrationTest {
                 Set.of(branch.getBranchId())));
         Long emrId = emrModuleService.create(session, visit.getVisitId());
         assertNotNull(emrId);
-        assertEquals(EmrRecordStatus.DRAFT, emrRecordRepository.findByVisit_VisitId(visit.getVisitId())
-                .orElseThrow().getStatus());
-        assertEquals(visit.getVisitId(), emrRecordRepository.findById(emrId).orElseThrow()
-                .getVisit().getVisitId());
+        assertEquals(EmrRecordStatus.DRAFT, visitRepository.findById(visit.getVisitId())
+                .orElseThrow().getEmrRecord().getStatus());
+        assertEquals(visit.getVisitId(), emrId);
 
         DentalChair usedChair = chairRepository.findById(chair1.getChairId()).orElseThrow();
         assertEquals(ChairStatus.IN_USE, usedChair.getStatus());
@@ -459,8 +457,8 @@ class FullPatientJourneyE2EIntegrationTest {
         Appointment completedApp = checkInAppointmentRepository.findById(appointment.getAppointmentId()).orElseThrow();
         assertEquals(AppointmentStatus.COMPLETED, completedApp.getStatus());
 
-        List<AppointmentHistory> finalHistories = historyRepository
-                .findByAppointment_AppointmentIdOrderByCreatedAtAscHistoryIdAsc(appointment.getAppointmentId());
+        List<SystemAuditLog> finalHistories = historyRepository
+                .findByEntityTableAndEntityIdOrderByCreatedAtAscLogIdAsc("APPOINTMENT", appointment.getAppointmentId());
         assertEquals(3, finalHistories.size());
         assertEquals("COMPLETE", finalHistories.get(2).getAction());
     }

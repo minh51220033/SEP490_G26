@@ -46,7 +46,7 @@ public class PaymentProcessReportTest {
     private InvoiceRepository invoiceRepository;
 
     @Mock
-    private InvoiceAuditLogRepository invoiceAuditLogRepository;
+    private SystemAuditLogRepository invoiceAuditLogRepository;
     @Mock
     private PaymentRepository paymentRepository;
 

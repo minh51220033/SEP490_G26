@@ -4,8 +4,7 @@ import com.cvdcms.DTO.BranchConfigDTO;
 import com.cvdcms.DTO.DentalChairDTO;
 import com.cvdcms.DTO.RoomDTO;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.DentalChair;
-import com.cvdcms.entity.Room;
+import com.cvdcms.entity.ClinicResource;
 import com.cvdcms.entity.enums.ChairStatus;
 import com.cvdcms.entity.enums.RoomStatus;
 import com.cvdcms.entity.enums.RoomType;
@@ -161,16 +160,16 @@ public class BranchController {
 
         addLayoutAttributes(session, model);
 
-        List<Room> rooms = roomService.getRoomsByBranch(id);
-        List<DentalChair> chairs = chairService.getChairsByBranch(id);
+        List<ClinicResource> rooms = roomService.getRoomsByBranch(id);
+        List<ClinicResource> chairs = chairService.getChairsByBranch(id);
 
         // Gom ghế theo phòng; ghế chưa gán phòng để riêng.
-        Map<Long, List<DentalChair>> chairsByRoom = new LinkedHashMap<>();
-        for (Room room : rooms) {
+        Map<Long, List<ClinicResource>> chairsByRoom = new LinkedHashMap<>();
+        for (ClinicResource room : rooms) {
             chairsByRoom.put(room.getRoomId(), new ArrayList<>());
         }
-        List<DentalChair> unassignedChairs = new ArrayList<>();
-        for (DentalChair chair : chairs) {
+        List<ClinicResource> unassignedChairs = new ArrayList<>();
+        for (ClinicResource chair : chairs) {
             if (chair.getRoom() != null && chairsByRoom.containsKey(chair.getRoom().getRoomId())) {
                 chairsByRoom.get(chair.getRoom().getRoomId()).add(chair);
             } else {

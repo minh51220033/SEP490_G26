@@ -9,7 +9,14 @@ import com.cvdcms.util.EmrHashing;
 import com.cvdcms.util.EmrStatePolicy;
 
 import com.cvdcms.entity.*;
+import com.cvdcms.entity.enums.AttachmentOwnerType;
 import com.cvdcms.entity.enums.DiagnosisType;
+import com.cvdcms.entity.vo.EmrRecordVO;
+import com.cvdcms.entity.vo.EmrRecordVO.EmrDocumentVO;
+import com.cvdcms.entity.vo.EmrRecordVO.EmrSignatureVO;
+import com.cvdcms.entity.vo.EmrRecordVO.EmrVersionVO;
+import com.cvdcms.entity.vo.MedicalAttachmentMetaVO;
+import com.cvdcms.entity.vo.NanopixSyncMetaVO;
 import com.cvdcms.repository.*;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -66,18 +73,14 @@ public class EmrModuleService {
             "VERIFICATION", Set.of());
 
     private final EmrAccess access;
-    private final EmrRecordRepository records;
-    private final EmrRecordVersionRepository versions;
-    private final EmrAuditEventRepository audits;
+    private final SystemAuditLogRepository audits;
     private final VisitRepository visits;
     private final ClinicalExaminationRepository examinations;
     private final ExaminationDiagnosisRepository diagnoses;
     private final PerformedServiceRepository performedServices;
     private final PrescriptionRepository prescriptions;
-    private final ClinicalPhotoRepository photos;
-    private final NanopixXraySyncLogRepository xrays;
     private final LaboOrderRepository laboOrders;
-    private final EmrAttachmentRepository attachments;
+    private final MedicalAttachmentRepository attachments;
     private final EmrAttachmentStorage attachmentStorage;
     private final TreatmentPlanRepository treatmentPlans;
     private final StaffProfileRepository staffProfiles;
@@ -86,27 +89,21 @@ public class EmrModuleService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private DoctorCoverGrantRepository coverGrants;
 
-    public EmrModuleService(EmrAccess access, EmrRecordRepository records,
-            EmrRecordVersionRepository versions, EmrAuditEventRepository audits,
+    public EmrModuleService(EmrAccess access, SystemAuditLogRepository audits,
             VisitRepository visits, ClinicalExaminationRepository examinations,
             ExaminationDiagnosisRepository diagnoses, PerformedServiceRepository performedServices,
-            PrescriptionRepository prescriptions, ClinicalPhotoRepository photos,
-            NanopixXraySyncLogRepository xrays, LaboOrderRepository laboOrders,
+            PrescriptionRepository prescriptions, LaboOrderRepository laboOrders,
             TreatmentPlanRepository treatmentPlans,
-            EmrAttachmentRepository attachments, EmrAttachmentStorage attachmentStorage,
+            MedicalAttachmentRepository attachments, EmrAttachmentStorage attachmentStorage,
             StaffProfileRepository staffProfiles, PatientProfileRepository patientProfiles,
             ObjectMapper mapper) {
         this.access = access;
-        this.records = records;
-        this.versions = versions;
         this.audits = audits;
         this.visits = visits;
         this.examinations = examinations;
         this.diagnoses = diagnoses;
         this.performedServices = performedServices;
         this.prescriptions = prescriptions;
-        this.photos = photos;
-        this.xrays = xrays;
         this.laboOrders = laboOrders;
         this.attachments = attachments;
         this.attachmentStorage = attachmentStorage;
@@ -124,24 +121,29 @@ public class EmrModuleService {
             java.time.LocalDate fromDate, java.time.LocalDate toDate, String doctor, String branch) {
         EmrAccess.Scope scope = access.require(session);
         String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        List<RecordRow> recordRows = records.findAllWithDetails().stream()
-                .filter(r -> scope.permits(r.getBranch().getBranchId()))
-                .filter(r -> !isSoftDeleted(r))
-                .filter(r -> status == null || r.getStatus() == status)
-                .filter(r -> fromDate == null || !r.getVisit().getCheckInAt().toLocalDate().isBefore(fromDate))
-                .filter(r -> toDate == null || !r.getVisit().getCheckInAt().toLocalDate().isAfter(toDate))
-                .filter(r -> doctor == null || doctor.isBlank() || r.getVisit().getPrimaryDoctor() != null
-                        && r.getVisit().getPrimaryDoctor().getFullName().toLowerCase(Locale.ROOT)
+        List<Visit> allVisits = visits.findFilteredVisits(null, null, null, null);
+        List<RecordRow> recordRows = allVisits.stream()
+                .filter(v -> v.getEmrRecord() != null)
+                .filter(v -> scope.permits(v.getBranch().getBranchId()))
+                .filter(v -> !isSoftDeleted(v))
+                .filter(v -> status == null || v.getEmrRecord().getStatus() == status)
+                .filter(v -> fromDate == null || !v.getCheckInAt().toLocalDate().isBefore(fromDate))
+                .filter(v -> toDate == null || !v.getCheckInAt().toLocalDate().isAfter(toDate))
+                .filter(v -> doctor == null || doctor.isBlank() || v.getPrimaryDoctor() != null
+                        && v.getPrimaryDoctor().getFullName().toLowerCase(Locale.ROOT)
                                 .contains(doctor.trim().toLowerCase(Locale.ROOT)))
-                .filter(r -> branch == null || branch.isBlank() || r.getBranch().getBranchName()
+                .filter(v -> branch == null || branch.isBlank() || v.getBranch().getBranchName()
                         .toLowerCase(Locale.ROOT).contains(branch.trim().toLowerCase(Locale.ROOT)))
-                .filter(r -> normalized.isBlank() || matches(r, normalized))
+                .filter(v -> normalized.isBlank() || matches(v, normalized))
+                .sorted(Comparator
+                        .comparing((Visit v) -> v.getEmrRecord().getUpdatedAt(), Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(Visit::getVisitId, Comparator.reverseOrder()))
                 .map(this::row)
                 .toList();
 
         List<EligibleVisitRow> eligible = visits.findFilteredVisits(null, null, null, query).stream()
                 .filter(v -> scope.permits(v.getBranch().getBranchId()))
-                .filter(v -> !hasActiveRecord(v.getVisitId()))
+                .filter(v -> !hasActiveRecord(v))
                 .limit(20)
                 .map(v -> {
                     List<String> missing = validateSource(v);
@@ -160,18 +162,20 @@ public class EmrModuleService {
 
     public RecordDetail detail(HttpSession session, Long recordId) {
         EmrAccess.Scope scope = access.require(session);
-        EmrRecord record = requireRecord(recordId, scope);
-        EmrRecordVersion current = currentVersion(record);
-        List<String> missing = validateRecord(record.getVisit(), current);
-        List<String> warnings = warningsFor(record.getVisit());
-        String currentSourceHash = EmrHashing.sha256(toJson(buildSource(record.getVisit())));
-        boolean stale = current.getSnapshot() == null
-                || !currentSourceHash.equals(current.getSnapshot().getSourceHash());
+        Visit visit = requireRecordVisit(recordId, scope);
+        EmrRecordVO record = visit.getEmrRecord();
+        EmrVersionVO current = currentVersion(record);
+        List<String> missing = validateRecord(visit, current);
+        List<String> warnings = warningsFor(visit);
+        String currentSourceHash = EmrHashing.sha256(toJson(buildSource(visit)));
+        boolean stale = current.getSourceHash() == null
+                || !currentSourceHash.equals(current.getSourceHash());
         if (stale && EmrStatePolicy.canRefresh(record.getStatus())) {
             missing = new ArrayList<>(missing);
             missing.add(0, "Dữ liệu khám nguồn đã thay đổi. Cần làm mới snapshot trước khi khóa.");
         }
-        List<VersionRow> versionRows = versions.findAllDetailsByRecordId(recordId).stream()
+        List<VersionRow> versionRows = record.getVersions().stream()
+                .sorted(Comparator.comparing(EmrVersionVO::getVersionNumber, Comparator.nullsLast(Comparator.reverseOrder())))
                 .map(v -> new VersionRow(v.getVersionNumber(), v.getStatus(), v.getCreatedAt(),
                         v.getLockedAt(), v.getSignedAt(), v.getAmendmentReason(), v.getContentHash()))
                 .toList();
@@ -179,22 +183,44 @@ public class EmrModuleService {
                 .map(s -> new SignatureRow(s.getSignatureId(), s.getSignerType(), s.getSignerName(), s.getProvider(),
                         s.getStatus(), s.getSignedAt(), s.getExternalTransactionId()))
                 .toList();
-        List<AttachmentRow> attachmentRows = attachments.findByVersion_VersionIdOrderByIdAsc(current.getVersionId())
-                .stream().map(a -> new AttachmentRow(a.getId(), a.getCaption(), a.getOriginalName(),
-                        a.getMimeType(), a.getByteSize(), a.getSha256(), a.getCapturedAt()))
+        List<AttachmentRow> attachmentRows = current.getVersionId() == null ? List.of() : attachments
+                .findByOwnerTypeAndOwnerIdOrderByAttachmentIdAsc(AttachmentOwnerType.EMR, current.getVersionId())
+                .stream().map(a -> {
+                    MedicalAttachmentMetaVO m = a.getFileMeta();
+                    return new AttachmentRow(
+                            a.getAttachmentId(),
+                            m != null ? m.getCaption() : null,
+                            a.getFileName(),
+                            m != null ? m.getMimeType() : null,
+                            m != null && m.getByteSize() != null ? m.getByteSize() : 0L,
+                            m != null ? m.getSha256() : null,
+                            m != null && m.getCapturedAt() != null ? m.getCapturedAt() : a.getCreatedAt());
+                })
                 .toList();
         List<DocumentRow> documentRows = current.getDocuments().stream()
+                .sorted(Comparator.comparing(EmrDocumentVO::getSortOrder, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(d -> new DocumentRow(d.getDocumentCode(), d.getTitle(), d.getDocumentType(),
                         d.getSortOrder(), d.getDocumentHash(), documentManualFields(d)))
                 .toList();
         Map<String, Map<String, String>> documentFields = new LinkedHashMap<>();
         documentRows.forEach(document -> documentFields.put(document.code(), document.fields()));
-        List<AuditRow> auditRows = audits.findByRecord_RecordIdOrderByCreatedAtDesc(recordId).stream()
-                .map(a -> new AuditRow(a.getAction(), a.getDetails(),
-                        a.getActorUser() == null ? "Hệ thống" : a.getActorUser().getUsername(), a.getCreatedAt()))
+        List<AuditRow> auditRows = audits.findByEntityTableAndEntityIdOrderByCreatedAtDescLogIdDesc("EMR_RECORD", recordId).stream()
+                .map(a -> {
+                    String details = null;
+                    if (a.getMetadataJson() != null && !a.getMetadataJson().isBlank()) {
+                        try {
+                            Map<String, Object> meta = parseJson(a.getMetadataJson());
+                            Object det = meta.get("details");
+                            details = det != null ? det.toString() : null;
+                        } catch (Exception ignored) {}
+                    }
+                    return new AuditRow(a.getAction(), details,
+                            a.getUser() == null ? "Hệ thống" : a.getUser().getUsername(), a.getCreatedAt());
+                })
                 .toList();
-        return new RecordDetail(row(record), current.getVersionNumber(), current.getStatus(), current.getContentHash(),
-                parseJson(current.getSnapshot().getSourceJson()), stale, missing, warnings,
+        return new RecordDetail(row(visit), current.getVersionNumber(), current.getStatus(), current.getContentHash(),
+                current.getSourceJson() == null ? Map.of() : parseJson(current.getSourceJson()),
+                stale, missing, warnings,
                 documentRows, documentFields, attachmentRows, signatureRows, versionRows, auditRows,
                 EmrStatePolicy.canRefresh(record.getStatus()), EmrStatePolicy.canValidate(record.getStatus()),
                 EmrStatePolicy.canLock(record.getStatus()),
@@ -215,24 +241,24 @@ public class EmrModuleService {
         access.requireBranch(scope, visit.getBranch().getBranchId());
         requireWriteAccess(scope, visit);
 
-        Optional<EmrRecord> existingOpt = records.findByVisit_VisitId(visitId);
-        if (existingOpt.isPresent()) {
-            EmrRecord existing = existingOpt.get();
-            EmrRecordVersion current = currentVersion(existing);
-            // Nếu bản nháp trước đó bị xóa mềm thì khôi phục lại
-            if (current.getSnapshot() != null && Boolean.TRUE.equals(current.getSnapshot().getIsDeleted())) {
-                current.getSnapshot().setIsDeleted(false);
-                current.getSnapshot().setDeletedAt(null);
-                current.getSnapshot().setDeletedBy(null);
+        EmrRecordVO existing = visit.getEmrRecord();
+        if (existing != null) {
+            EmrVersionVO current = currentVersion(existing);
+            if (Boolean.TRUE.equals(current.getIsDeleted())) {
+                current.setIsDeleted(false);
+                current.setDeletedAt(null);
+                current.setDeletedBy(null);
                 capture(current, visit);
                 if (existing.getStatus() != EmrRecordStatus.AMENDMENT_DRAFT) {
                     existing.setStatus(EmrRecordStatus.DRAFT);
                 }
-                audit(existing, current, scope.user(), "RESTORE_DRAFT",
+                existing.setUpdatedAt(LocalDateTime.now());
+                visit.syncEmrStatus();
+                visits.save(visit);
+                audit(visit, current, scope.user(), "RESTORE_DRAFT",
                         "Khôi phục và đồng bộ lại bệnh án từ ca khám " + visit.getVisitCode() + ".");
-                return existing.getRecordId();
+                return visit.getVisitId();
             }
-            // Nếu đang ở trạng thái có thể làm mới, đồng bộ lại dữ liệu mới nhất từ ca khám
             if (EmrStatePolicy.canRefresh(existing.getStatus())) {
                 current.setContentHash(null);
                 current.setStatus(EmrVersionStatus.DRAFT);
@@ -240,49 +266,60 @@ public class EmrModuleService {
                 if (existing.getStatus() != EmrRecordStatus.AMENDMENT_DRAFT) {
                     existing.setStatus(EmrRecordStatus.DRAFT);
                 }
-                audit(existing, current, scope.user(), "SYNC_EXISTING",
+                existing.setUpdatedAt(LocalDateTime.now());
+                visit.syncEmrStatus();
+                visits.save(visit);
+                audit(visit, current, scope.user(), "SYNC_EXISTING",
                         "Đồng bộ dữ liệu khám mới nhất vào bệnh án " + existing.getRecordCode() + ".");
             }
-            return existing.getRecordId();
+            return visit.getVisitId();
         }
 
-        EmrRecord record = new EmrRecord();
-        record.setRecordCode("EMR-" + RECORD_DATE.format(visit.getCheckInAt()) + "-" + visit.getVisitId());
-        record.setVisit(visit);
-        record.setPatientProfile(visit.getPatientProfile());
-        record.setBranch(visit.getBranch());
-        record.setStatus(EmrRecordStatus.DRAFT);
-        record.setCurrentVersionNumber(1);
-        record.setCreatedBy(scope.user());
-        records.save(record);
+        LocalDateTime now = LocalDateTime.now();
+        EmrRecordVO record = EmrRecordVO.builder()
+                .recordCode("EMR-" + RECORD_DATE.format(visit.getCheckInAt()) + "-" + visit.getVisitId())
+                .status(EmrRecordStatus.DRAFT)
+                .currentVersionNumber(1)
+                .updatedAt(now)
+                .versions(new ArrayList<>())
+                .build();
 
-        EmrRecordVersion version = new EmrRecordVersion();
-        version.setRecord(record);
-        version.setVersionNumber(1);
-        version.setCreatedBy(scope.user());
-        versions.save(version);
+        EmrVersionVO version = EmrVersionVO.builder()
+                .versionId(computeVersionId(visit.getVisitId(), 1))
+                .versionNumber(1)
+                .status(EmrVersionStatus.DRAFT)
+                .createdAt(now)
+                .documents(new ArrayList<>())
+                .signatures(new ArrayList<>())
+                .build();
+        record.getVersions().add(version);
+        visit.setEmrRecord(record);
         capture(version, visit);
-        audit(record, version, scope.user(), "CREATE_DRAFT",
+        visit.syncEmrStatus();
+        visits.save(visit);
+        audit(visit, version, scope.user(), "CREATE_DRAFT",
                 "Tạo bệnh án từ lượt khám " + visit.getVisitCode() + ".");
-        return record.getRecordId();
+        return visit.getVisitId();
     }
 
     @Transactional
     public void softDeleteDraft(HttpSession session, Long recordId) {
         EmrAccess.Scope scope = access.require(session);
-        EmrRecord record = requireRecord(recordId, scope);
-        requireWriteAccess(scope, record.getVisit());
+        Visit visit = requireRecordVisit(recordId, scope);
+        EmrRecordVO record = visit.getEmrRecord();
+        requireWriteAccess(scope, visit);
         if (record.getStatus() != EmrRecordStatus.DRAFT && record.getStatus() != EmrRecordStatus.AMENDMENT_DRAFT) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Chỉ bản nháp bệnh án chưa khóa hoặc chưa ký mới được phép xóa theo đúng quy định y tế.");
         }
-        EmrRecordVersion version = currentVersion(record);
-        if (version.getSnapshot() != null) {
-            version.getSnapshot().setIsDeleted(true);
-            version.getSnapshot().setDeletedAt(LocalDateTime.now());
-            version.getSnapshot().setDeletedBy(scope.user().getUsername());
-        }
-        audit(record, version, scope.user(), "SOFT_DELETE_DRAFT",
+        EmrVersionVO version = currentVersion(record);
+        version.setIsDeleted(true);
+        version.setDeletedAt(LocalDateTime.now());
+        version.setDeletedBy(scope.user().getUsername());
+        record.setUpdatedAt(LocalDateTime.now());
+        visit.syncEmrStatus();
+        visits.save(visit);
+        audit(visit, version, scope.user(), "SOFT_DELETE_DRAFT",
                 "Xóa mềm bản nháp bệnh án theo đúng quy định y tế.");
     }
 
@@ -294,13 +331,14 @@ public class EmrModuleService {
     @Transactional
     public void updatePatientDemographics(HttpSession session, Long recordId, Map<String, String> fields) {
         EmrAccess.Scope scope = access.require(session);
-        EmrRecord record = requireRecord(recordId, scope);
-        requireWriteAccess(scope, record.getVisit());
+        Visit visit = requireRecordVisit(recordId, scope);
+        EmrRecordVO record = visit.getEmrRecord();
+        requireWriteAccess(scope, visit);
         if (!EmrStatePolicy.canRefresh(record.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Chỉ có thể cập nhật thông tin khi bệnh án còn ở trạng thái nháp/chờ khóa.");
         }
-        PatientProfile patient = record.getPatientProfile();
+        PatientProfile patient = visit.getPatientProfile();
         if (fields.containsKey("fullName") && !blank(fields.get("fullName"))) {
             patient.setFullName(fields.get("fullName").trim());
         }
@@ -348,53 +386,60 @@ public class EmrModuleService {
         }
         patientProfiles.save(patient);
 
-        // Đồng bộ lại snapshot và các tài liệu biểu mẫu
-        EmrRecordVersion version = currentVersion(record);
+        EmrVersionVO version = currentVersion(record);
         version.setContentHash(null);
         version.setStatus(EmrVersionStatus.DRAFT);
-        capture(version, record.getVisit());
+        capture(version, visit);
         if (record.getStatus() != EmrRecordStatus.AMENDMENT_DRAFT) {
             record.setStatus(EmrRecordStatus.DRAFT);
         }
-        audit(record, version, scope.user(), "UPDATE_PATIENT_DEMOGRAPHICS",
+        record.setUpdatedAt(LocalDateTime.now());
+        visit.syncEmrStatus();
+        visits.save(visit);
+        audit(visit, version, scope.user(), "UPDATE_PATIENT_DEMOGRAPHICS",
                 "Cập nhật nhanh thông tin hành chính bệnh nhân " + patient.getPatientCode() + " từ BAĐT.");
     }
 
     @Transactional
     public void refresh(HttpSession session, Long recordId) {
         EmrAccess.Scope scope = access.require(session);
-        EmrRecord record = requireRecord(recordId, scope);
-        requireWriteAccess(scope, record.getVisit());
+        Visit visit = requireRecordVisit(recordId, scope);
+        EmrRecordVO record = visit.getEmrRecord();
+        requireWriteAccess(scope, visit);
         if (!EmrStatePolicy.canRefresh(record.getStatus())) {
             conflict("Chỉ có thể làm mới bệnh án đang ở trạng thái nháp/chờ khóa.");
         }
-        EmrRecordVersion version = currentVersion(record);
+        EmrVersionVO version = currentVersion(record);
         version.setContentHash(null);
         version.setStatus(EmrVersionStatus.DRAFT);
-        capture(version, record.getVisit());
+        capture(version, visit);
         if (record.getStatus() != EmrRecordStatus.AMENDMENT_DRAFT)
             record.setStatus(EmrRecordStatus.DRAFT);
-        audit(record, version, scope.user(), "REFRESH_SNAPSHOT", "Làm mới snapshot từ dữ liệu khám nguồn.");
+        record.setUpdatedAt(LocalDateTime.now());
+        visit.syncEmrStatus();
+        visits.save(visit);
+        audit(visit, version, scope.user(), "REFRESH_SNAPSHOT", "Làm mới snapshot từ dữ liệu khám nguồn.");
     }
 
     @Transactional
     public ValidationResult validate(HttpSession session, Long recordId) {
         EmrAccess.Scope scope = access.require(session);
-        EmrRecord record = requireRecord(recordId, scope);
-        requireWriteAccess(scope, record.getVisit());
+        Visit visit = requireRecordVisit(recordId, scope);
+        EmrRecordVO record = visit.getEmrRecord();
+        requireWriteAccess(scope, visit);
         if (!EmrStatePolicy.canValidate(record.getStatus()))
             conflict("Trạng thái hiện tại không cho phép kiểm tra.");
-        EmrRecordVersion version = currentVersion(record);
-        List<String> missing = validateRecord(record.getVisit(), version);
-        String currentHash = EmrHashing.sha256(toJson(buildSource(record.getVisit())));
-        if (!currentHash.equals(version.getSnapshot().getSourceHash())) {
+        EmrVersionVO version = currentVersion(record);
+        List<String> missing = validateRecord(visit, version);
+        String currentHash = EmrHashing.sha256(toJson(buildSource(visit)));
+        if (!currentHash.equals(version.getSourceHash())) {
             missing = new ArrayList<>(missing);
             missing.add("Snapshot chưa đồng bộ với dữ liệu khám nguồn.");
         }
         if (missing.isEmpty()) {
             record.setStatus(EmrRecordStatus.READY_TO_LOCK);
             version.setStatus(EmrVersionStatus.READY_TO_LOCK);
-            audit(record, version, scope.user(), "VALIDATE_READY", "Bệnh án đủ điều kiện khóa.");
+            audit(visit, version, scope.user(), "VALIDATE_READY", "Bệnh án đủ điều kiện khóa.");
         } else {
             if (record.getStatus() == EmrRecordStatus.READY_TO_LOCK) {
                 record.setStatus(version.getVersionNumber() > 1
@@ -402,50 +447,60 @@ public class EmrModuleService {
                         : EmrRecordStatus.DRAFT);
                 version.setStatus(EmrVersionStatus.DRAFT);
             }
-            audit(record, version, scope.user(), "VALIDATE_FAILED", String.join("; ", missing));
+            audit(visit, version, scope.user(), "VALIDATE_FAILED", String.join("; ", missing));
         }
+        record.setUpdatedAt(LocalDateTime.now());
+        visit.syncEmrStatus();
+        visits.save(visit);
         return new ValidationResult(missing.isEmpty(), missing);
     }
 
     @Transactional
     public void lock(HttpSession session, Long recordId) {
         EmrAccess.Scope scope = access.require(session);
-        EmrRecord record = requireRecord(recordId, scope);
-        requireWriteAccess(scope, record.getVisit());
+        Visit visit = requireRecordVisit(recordId, scope);
+        EmrRecordVO record = visit.getEmrRecord();
+        requireWriteAccess(scope, visit);
         if (!EmrStatePolicy.canLock(record.getStatus()))
             conflict("Bệnh án phải được kiểm tra hợp lệ trước khi khóa.");
-        EmrRecordVersion version = currentVersion(record);
-        List<String> missing = validateRecord(record.getVisit(), version);
-        String currentHash = EmrHashing.sha256(toJson(buildSource(record.getVisit())));
-        if (!currentHash.equals(version.getSnapshot().getSourceHash()))
+        EmrVersionVO version = currentVersion(record);
+        List<String> missing = validateRecord(visit, version);
+        String currentHash = EmrHashing.sha256(toJson(buildSource(visit)));
+        if (!currentHash.equals(version.getSourceHash()))
             missing.add("Snapshot đã cũ.");
         if (!missing.isEmpty())
             conflict(String.join("; ", missing));
-        List<ClinicalPhoto> sourcePhotos = photos.findByPatientProfile_ProfileIdOrderByCapturedAtDesc(
-                record.getPatientProfile().getProfileId()).stream()
-                .filter(photo -> photo.getVisit() != null
-                        && Objects.equals(photo.getVisit().getVisitId(), record.getVisit().getVisitId()))
-                .toList();
-        List<EmrAttachment> archived = new ArrayList<>();
-        for (ClinicalPhoto photo : sourcePhotos)
-            archived.add(attachmentStorage.archive(version, photo));
-        for (NanopixXraySyncLog xray : xrays
-                .findByMatchedVisit_VisitIdOrderByCapturedAtDesc(record.getVisit().getVisitId()))
-            archived.add(
-                    attachmentStorage.archive(version, xray.getImageUrl(), "X-quang · " + xray.getExternalStudyUid()));
-        for (LaboOrder labo : laboOrders.findByVisit_VisitIdOrderBySentDateDesc(record.getVisit().getVisitId()))
+        List<MedicalAttachment> sourcePhotos = attachments
+                .findByOwnerTypeAndVisit_VisitIdOrderByCreatedAtDesc(
+                        AttachmentOwnerType.CLINICAL_PHOTO, visit.getVisitId());
+        List<MedicalAttachment> archived = new ArrayList<>();
+        Long versionId = version.getVersionId() != null
+                ? version.getVersionId()
+                : computeVersionId(visit.getVisitId(), version.getVersionNumber());
+        for (MedicalAttachment photo : sourcePhotos)
+            archived.add(attachmentStorage.archive(visit, versionId, photo));
+        for (SystemAuditLog xrayEntry : audits.findByEntityTableOrderByCreatedAtDescLogIdDesc("NANOPIX_XRAY_SYNC")) {
+            NanopixSyncMetaVO meta = AuditService.deserialize(xrayEntry.getMetadataJson(), NanopixSyncMetaVO.class);
+            if (meta != null && Objects.equals(meta.getMatchedVisitId(), visit.getVisitId())
+                    && meta.getImageUrl() != null && !meta.getImageUrl().isBlank()) {
+                archived.add(attachmentStorage.archive(visit, versionId, meta.getImageUrl(),
+                        "X-quang · " + (meta.getExternalStudyUid() != null ? meta.getExternalStudyUid() : "")));
+            }
+        }
+        for (LaboOrder labo : laboOrders.findByVisit_VisitIdOrderBySentDateDesc(visit.getVisitId()))
             if (labo.getImageUrl() != null && !labo.getImageUrl().isBlank())
-                archived.add(attachmentStorage.archive(version, labo.getImageUrl(), "Labo · " + labo.getLaboCode()));
+                archived.add(attachmentStorage.archive(visit, versionId, labo.getImageUrl(), "Labo · " + labo.getLaboCode()));
         attachments.saveAll(archived);
         String documentMaterial = version.getDocuments().stream()
-                .sorted(Comparator.comparing(EmrDocument::getSortOrder))
-                .map(EmrDocument::getDocumentHash).reduce("", (a, b) -> a + b);
-        String attachmentMaterial = archived.stream().map(a -> a.getOriginalName() + ":" + a.getSha256())
+                .sorted(Comparator.comparing(EmrDocumentVO::getSortOrder))
+                .map(EmrDocumentVO::getDocumentHash).reduce("", (a, b) -> a + b);
+        String attachmentMaterial = archived.stream()
+                .map(a -> a.getFileName() + ":" + (a.getFileMeta() != null ? a.getFileMeta().getSha256() : ""))
                 .sorted().reduce("", String::concat);
         LocalDateTime lockedAt = LocalDateTime.now();
-        version.setContentHash(EmrHashing.sha256(version.getSnapshot().getSourceHash()
+        version.setContentHash(EmrHashing.sha256(version.getSourceHash()
                 + documentMaterial + attachmentMaterial));
-        versions.findAllDetailsByRecordId(recordId).stream()
+        record.getVersions().stream()
                 .filter(previous -> previous.getVersionNumber() < version.getVersionNumber())
                 .filter(previous -> previous.getStatus() == EmrVersionStatus.SIGNED)
                 .forEach(previous -> previous.setStatus(EmrVersionStatus.SUPERSEDED));
@@ -453,7 +508,10 @@ public class EmrModuleService {
         version.setLockedAt(lockedAt);
         version.setSignedAt(lockedAt);
         record.setStatus(EmrRecordStatus.SIGNED);
-        audit(record, version, scope.user(), "LOCK", "Chốt và khóa phiên bản bệnh án (bản giấy ký tay), đóng băng content hash.");
+        record.setUpdatedAt(lockedAt);
+        visit.syncEmrStatus();
+        visits.save(visit);
+        audit(visit, version, scope.user(), "LOCK", "Chốt và khóa phiên bản bệnh án (bản giấy ký tay), đóng băng content hash.");
     }
 
     @Transactional
@@ -467,10 +525,11 @@ public class EmrModuleService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Bác sĩ cần tích xác nhận đã kiểm tra hồ sơ trước khi ký số xác thực.");
         EmrAccess.Scope scope = access.require(session);
-        EmrRecord record = requireRecord(recordId, scope);
+        Visit visit = requireRecordVisit(recordId, scope);
+        EmrRecordVO record = visit.getEmrRecord();
         if (!EmrStatePolicy.canDoctorSign(record.getStatus()))
             conflict("Bệnh án chưa ở bước bác sĩ ký.");
-        if (!isAuthorizedDoctorOrCover(record.getVisit(), scope.user()))
+        if (!isAuthorizedDoctorOrCover(visit, scope.user()))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Chỉ bác sĩ phụ trách ca khám hoặc bác sĩ được ủy quyền khám thay mới được ký hồ sơ này.");
         StaffProfile signingDoctor = staffProfiles.findByUser_UserId(scope.user().getUserId())
@@ -478,48 +537,58 @@ public class EmrModuleService {
         if (signingDoctor.getPracticeLicenseNo() == null || signingDoctor.getPracticeLicenseNo().isBlank())
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Bác sĩ chưa có số giấy phép hành nghề; không thể xác nhận ký hồ sơ.");
-        EmrRecordVersion version = currentVersion(record);
+        EmrVersionVO version = currentVersion(record);
         String doctorName = signingDoctor.getFullName();
         createTestSignature(version, EmrSignerType.DOCTOR, doctorName, scope.user());
-        versions.findAllDetailsByRecordId(recordId).stream()
+        record.getVersions().stream()
                 .filter(previous -> previous.getVersionNumber() < version.getVersionNumber())
                 .filter(previous -> previous.getStatus() == EmrVersionStatus.SIGNED)
                 .forEach(previous -> previous.setStatus(EmrVersionStatus.SUPERSEDED));
+        LocalDateTime now = LocalDateTime.now();
         version.setStatus(EmrVersionStatus.SIGNED);
-        version.setSignedAt(LocalDateTime.now());
+        version.setSignedAt(now);
         record.setStatus(EmrRecordStatus.SIGNED);
-        audit(record, version, scope.user(), "DOCTOR_DIGITAL_SIGN",
+        record.setUpdatedAt(now);
+        visit.syncEmrStatus();
+        visits.save(visit);
+        audit(visit, version, scope.user(), "DOCTOR_DIGITAL_SIGN",
                 "Bác sĩ hoàn tất ký số hồ sơ bệnh án điện tử, mã băm SHA-256 đã đóng băng nguyên vẹn.");
     }
 
     @Transactional
     public void createAmendment(HttpSession session, Long recordId, String reason) {
         EmrAccess.Scope scope = access.require(session);
-        EmrRecord record = requireRecord(recordId, scope);
-        requireWriteAccess(scope, record.getVisit());
+        Visit visit = requireRecordVisit(recordId, scope);
+        EmrRecordVO record = visit.getEmrRecord();
+        requireWriteAccess(scope, visit);
         if (!EmrStatePolicy.canAmend(record.getStatus()))
             conflict("Chỉ bệnh án đã ký mới được tạo bản sửa đổi.");
         if (reason == null || reason.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Phải nhập lý do sửa đổi.");
         }
-        EmrRecordVersion previousVersion = currentVersion(record);
+        EmrVersionVO previousVersion = currentVersion(record);
         Map<String, Map<String, String>> inheritedManualFields = new LinkedHashMap<>();
-        for (EmrDocument prevDoc : previousVersion.getDocuments()) {
+        for (EmrDocumentVO prevDoc : previousVersion.getDocuments()) {
             Map<String, String> prevManual = documentManualFields(prevDoc);
             if (!prevManual.isEmpty()) {
                 inheritedManualFields.put(prevDoc.getDocumentCode(), new LinkedHashMap<>(prevManual));
             }
         }
         int next = record.getCurrentVersionNumber() + 1;
-        EmrRecordVersion version = new EmrRecordVersion();
-        version.setRecord(record);
-        version.setVersionNumber(next);
-        version.setAmendmentReason(reason.trim());
-        version.setCreatedBy(scope.user());
-        versions.save(version);
-        capture(version, record.getVisit());
+        LocalDateTime now = LocalDateTime.now();
+        EmrVersionVO version = EmrVersionVO.builder()
+                .versionId(computeVersionId(visit.getVisitId(), next))
+                .versionNumber(next)
+                .status(EmrVersionStatus.DRAFT)
+                .amendmentReason(reason.trim())
+                .createdAt(now)
+                .documents(new ArrayList<>())
+                .signatures(new ArrayList<>())
+                .build();
+        record.getVersions().add(version);
+        capture(version, visit);
         if (!inheritedManualFields.isEmpty()) {
-            for (EmrDocument doc : version.getDocuments()) {
+            for (EmrDocumentVO doc : version.getDocuments()) {
                 Map<String, String> prevManual = inheritedManualFields.get(doc.getDocumentCode());
                 if (prevManual != null && !prevManual.isEmpty()) {
                     Map<String, Object> payload = documentPayload(doc);
@@ -531,15 +600,19 @@ public class EmrModuleService {
         }
         record.setCurrentVersionNumber(next);
         record.setStatus(EmrRecordStatus.AMENDMENT_DRAFT);
-        audit(record, version, scope.user(), "CREATE_AMENDMENT", reason.trim());
+        record.setUpdatedAt(now);
+        visit.syncEmrStatus();
+        visits.save(visit);
+        audit(visit, version, scope.user(), "CREATE_AMENDMENT", reason.trim());
     }
 
     @Transactional
     public void updateDocument(HttpSession session, Long recordId, String documentCode,
             Map<String, String> submittedFields) {
         EmrAccess.Scope scope = access.require(session);
-        EmrRecord record = requireRecord(recordId, scope);
-        requireWriteAccess(scope, record.getVisit());
+        Visit visit = requireRecordVisit(recordId, scope);
+        EmrRecordVO record = visit.getEmrRecord();
+        requireWriteAccess(scope, visit);
         if (!EmrStatePolicy.canRefresh(record.getStatus())) {
             conflict("Chỉ có thể chỉnh sửa biểu mẫu khi bệnh án còn ở trạng thái nháp/chờ khóa.");
         }
@@ -552,8 +625,8 @@ public class EmrModuleService {
             conflict("Thành phần này được hệ thống sinh tự động và không có trường chỉnh sửa.");
         }
 
-        EmrRecordVersion version = currentVersion(record);
-        EmrDocument document = version.getDocuments().stream()
+        EmrVersionVO version = currentVersion(record);
+        EmrDocumentVO document = version.getDocuments().stream()
                 .filter(item -> normalizedCode.equals(item.getDocumentCode()))
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
@@ -583,29 +656,38 @@ public class EmrModuleService {
         if (record.getStatus() != EmrRecordStatus.AMENDMENT_DRAFT) {
             record.setStatus(EmrRecordStatus.DRAFT);
         }
-        audit(record, version, scope.user(), "UPDATE_DOCUMENT",
+        record.setUpdatedAt(LocalDateTime.now());
+        visit.syncEmrStatus();
+        visits.save(visit);
+        audit(visit, version, scope.user(), "UPDATE_DOCUMENT",
                 "Cập nhật biểu mẫu " + normalizedCode + ".");
     }
 
     public String exportJson(HttpSession session, Long recordId) {
         EmrAccess.Scope scope = access.require(session);
-        EmrRecord record = requireRecord(recordId, scope);
-        EmrRecordVersion version = currentVersion(record);
+        Visit visit = requireRecordVisit(recordId, scope);
+        EmrRecordVO record = visit.getEmrRecord();
+        EmrVersionVO version = currentVersion(record);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("recordCode", record.getRecordCode());
         result.put("status", record.getStatus());
         result.put("version", version.getVersionNumber());
         result.put("versionStatus", version.getStatus());
         result.put("contentHash", version.getContentHash());
-        result.put("source", parseJson(version.getSnapshot().getSourceJson()));
+        result.put("source", version.getSourceJson() == null ? Map.of() : parseJson(version.getSourceJson()));
         result.put("documents", version.getDocuments().stream().map(document -> mapOf(
                 "code", document.getDocumentCode(), "title", document.getTitle(),
                 "type", document.getDocumentType(), "hash", document.getDocumentHash(),
                 "manualFields", documentManualFields(document))).toList());
-        result.put("attachments", attachments.findByVersion_VersionIdOrderByIdAsc(version.getVersionId())
-                .stream().map(a -> mapOf("id", a.getId(), "name", a.getOriginalName(),
-                        "mimeType", a.getMimeType(), "byteSize", a.getByteSize(),
-                        "sha256", a.getSha256()))
+        result.put("attachments", version.getVersionId() == null ? List.of() : attachments
+                .findByOwnerTypeAndOwnerIdOrderByAttachmentIdAsc(AttachmentOwnerType.EMR, version.getVersionId())
+                .stream().map(a -> {
+                    MedicalAttachmentMetaVO m = a.getFileMeta();
+                    return mapOf("id", a.getAttachmentId(), "name", a.getFileName(),
+                            "mimeType", m != null ? m.getMimeType() : null,
+                            "byteSize", m != null && m.getByteSize() != null ? m.getByteSize() : 0L,
+                            "sha256", m != null ? m.getSha256() : null);
+                })
                 .toList());
         result.put("signatures", version.getSignatures().stream().map(signature -> mapOf(
                 "signerType", signature.getSignerType(), "signerName", signature.getSignerName(),
@@ -616,25 +698,28 @@ public class EmrModuleService {
 
     public AttachmentDownload downloadAttachment(HttpSession session, Long recordId, Long attachmentId) {
         EmrAccess.Scope scope = access.require(session);
-        requireRecord(recordId, scope);
-        EmrAttachment attachment = attachments.findById(attachmentId)
+        Visit visit = requireRecordVisit(recordId, scope);
+        EmrRecordVO record = visit.getEmrRecord();
+        MedicalAttachment attachment = attachments.findById(attachmentId)
+                .filter(a -> a.getOwnerType() == AttachmentOwnerType.EMR)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tệp EMR."));
-        if (!Objects.equals(attachment.getVersion().getRecord().getRecordId(), recordId))
+        boolean ownsByVisit = attachment.getVisit() != null
+                && Objects.equals(attachment.getVisit().getVisitId(), visit.getVisitId());
+        boolean ownsByVersion = record.getVersions().stream()
+                .anyMatch(v -> Objects.equals(v.getVersionId(), attachment.getOwnerId()));
+        if (!ownsByVisit && !ownsByVersion)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tệp EMR.");
-        return new AttachmentDownload(attachmentStorage.read(attachment), attachment.getMimeType(),
-                attachment.getOriginalName());
+        MedicalAttachmentMetaVO meta = attachment.getFileMeta();
+        return new AttachmentDownload(
+                attachmentStorage.read(attachment),
+                meta != null ? meta.getMimeType() : null,
+                attachment.getFileName());
     }
 
-    private void capture(EmrRecordVersion version, Visit visit) {
+    private void capture(EmrVersionVO version, Visit visit) {
         String json = toJson(buildSource(visit));
-        EmrSourceSnapshot snapshot = version.getSnapshot();
-        if (snapshot == null) {
-            snapshot = new EmrSourceSnapshot();
-            snapshot.setVersion(version);
-            version.setSnapshot(snapshot);
-        }
-        snapshot.setSourceJson(json);
-        snapshot.setSourceHash(EmrHashing.sha256(json));
+        version.setSourceJson(json);
+        version.setSourceHash(EmrHashing.sha256(json));
         upsertDocument(version, "COVER", "Bìa hồ sơ bệnh án", "COVER", 10, json);
         upsertDocument(version, "OUTPATIENT_DENTAL",
                 "Bệnh án ngoại trú Răng Hàm Mặt", "MEDICAL_RECORD", 20, json);
@@ -644,16 +729,14 @@ public class EmrModuleService {
                 "Danh mục tài liệu đính kèm", "ATTACHMENT_INDEX", 40, json);
         upsertDocument(version, "VERIFICATION",
                 "Thông tin xác thực hồ sơ", "VERIFICATION", 50, json);
-        versions.save(version);
     }
 
-    private void upsertDocument(EmrRecordVersion version, String code, String title,
+    private void upsertDocument(EmrVersionVO version, String code, String title,
             String type, int sortOrder, String content) {
-        EmrDocument document = version.getDocuments().stream()
+        EmrDocumentVO document = version.getDocuments().stream()
                 .filter(existing -> code.equals(existing.getDocumentCode()))
                 .findFirst().orElseGet(() -> {
-                    EmrDocument created = new EmrDocument();
-                    created.setVersion(version);
+                    EmrDocumentVO created = new EmrDocumentVO();
                     version.getDocuments().add(created);
                     return created;
                 });
@@ -668,7 +751,7 @@ public class EmrModuleService {
         document.setDocumentHash(EmrHashing.sha256(code + "|" + document.getContentJson()));
     }
 
-    private Map<String, Object> documentPayload(EmrDocument document) {
+    private Map<String, Object> documentPayload(EmrDocumentVO document) {
         if (document.getContentJson() == null || document.getContentJson().isBlank()) {
             return new LinkedHashMap<>();
         }
@@ -682,7 +765,7 @@ public class EmrModuleService {
         return legacy;
     }
 
-    private Map<String, String> documentManualFields(EmrDocument document) {
+    private Map<String, String> documentManualFields(EmrDocumentVO document) {
         Object value = documentPayload(document).get("manual");
         if (!(value instanceof Map<?, ?> values))
             return Map.of();
@@ -694,20 +777,21 @@ public class EmrModuleService {
         return Collections.unmodifiableMap(result);
     }
 
-    private void createTestSignature(EmrRecordVersion version, EmrSignerType type,
+    private void createTestSignature(EmrVersionVO version, EmrSignerType type,
             String signerName, User user) {
         LocalDateTime signedAt = LocalDateTime.now();
-        EmrSignature signature = new EmrSignature();
-        signature.setVersion(version);
-        signature.setSignerType(type);
-        signature.setSignerName(signerName);
-        signature.setSignerUser(user);
-        signature.setProvider("CVDCMS_INTERNAL_CA");
-        signature.setExternalTransactionId(UUID.randomUUID().toString());
-        signature.setStatus(EmrSignatureStatus.SIGNED);
-        signature.setSignedAt(signedAt);
-        signature.setSignatureHash(EmrHashing.sha256(version.getContentHash() + "|" + type + "|"
-                + signerName + "|" + signedAt));
+        EmrSignatureVO signature = EmrSignatureVO.builder()
+                .signatureId((long) (version.getSignatures().size() + 1))
+                .signerType(type)
+                .signerName(signerName)
+                .signerUserId(user != null ? user.getUserId() : null)
+                .provider("CVDCMS_INTERNAL_CA")
+                .externalTransactionId(UUID.randomUUID().toString())
+                .status(EmrSignatureStatus.SIGNED)
+                .signedAt(signedAt)
+                .signatureHash(EmrHashing.sha256(version.getContentHash() + "|" + type + "|"
+                        + signerName + "|" + signedAt))
+                .build();
         version.getSignatures().add(signature);
     }
 
@@ -716,10 +800,9 @@ public class EmrModuleService {
         List<ExaminationDiagnosis> diagnosisRows = diagnoses.findByVisitIdWithDetails(visit.getVisitId());
         List<PerformedService> serviceRows = performedServices.findByVisitIdWithDetails(visit.getVisitId());
         List<Prescription> prescriptionRows = prescriptions.findByVisit_VisitIdOrderByCreatedAtDesc(visit.getVisitId());
-        List<ClinicalPhoto> photoRows = photos.findByPatientProfile_ProfileIdOrderByCapturedAtDesc(
-                visit.getPatientProfile().getProfileId()).stream()
-                .filter(p -> p.getVisit() != null && Objects.equals(p.getVisit().getVisitId(), visit.getVisitId()))
-                .toList();
+        List<MedicalAttachment> photoRows = attachments
+                .findByOwnerTypeAndVisit_VisitIdOrderByCreatedAtDesc(
+                        AttachmentOwnerType.CLINICAL_PHOTO, visit.getVisitId());
 
         Map<String, Object> root = new LinkedHashMap<>();
         PatientProfile patient = visit.getPatientProfile();
@@ -915,16 +998,21 @@ public class EmrModuleService {
         }
         root.put("treatmentSummary", summaryBuilder.toString().trim());
 
-        root.put("photos", photoRows.stream().map(p -> mapOf(
-                "photoId", p.getPhotoId(),
-                "stage", text(p.getPhotoStage()),
-                "category", text(p.getPhotoCategory()),
-                "imageUrl", p.getImageUrl(),
-                "caption", p.getCaption(),
-                "capturedAt", text(p.getCapturedAt()),
-                "sourceId", p.getPhotoId())).toList());
+        root.put("photos", photoRows.stream().map(p -> {
+            MedicalAttachmentMetaVO m = p.getFileMeta();
+            return mapOf(
+                    "photoId", p.getAttachmentId(),
+                    "stage", m != null ? m.getPhotoStage() : null,
+                    "category", m != null ? m.getPhotoCategory() : p.getCategoryTag(),
+                    "imageUrl", p.getFileUrl(),
+                    "caption", m != null ? m.getCaption() : null,
+                    "capturedAt", text(m != null && m.getCapturedAt() != null ? m.getCapturedAt() : p.getCreatedAt()),
+                    "sourceId", p.getAttachmentId());
+        }).toList());
 
-        root.put("xrays", xrays.findByMatchedVisit_VisitIdOrderByCapturedAtDesc(visit.getVisitId()).stream()
+        root.put("xrays", audits.findByEntityTableOrderByCreatedAtDescLogIdDesc("NANOPIX_XRAY_SYNC").stream()
+                .map(entry -> AuditService.deserialize(entry.getMetadataJson(), NanopixSyncMetaVO.class))
+                .filter(x -> x != null && Objects.equals(x.getMatchedVisitId(), visit.getVisitId()))
                 .map(x -> mapOf("studyUid", x.getExternalStudyUid(), "imageUrl", x.getImageUrl(),
                         "toothNumbers", x.getToothNumbers(), "capturedAt", text(x.getCapturedAt())))
                 .toList());
@@ -972,12 +1060,12 @@ public class EmrModuleService {
         return result;
     }
 
-    public boolean isSoftDeleted(EmrRecord r) {
-        if (r == null)
+    public boolean isSoftDeleted(Visit visit) {
+        if (visit == null || visit.getEmrRecord() == null)
             return false;
         try {
-            EmrRecordVersion cur = currentVersion(r);
-            return cur.getSnapshot() != null && Boolean.TRUE.equals(cur.getSnapshot().getIsDeleted());
+            EmrVersionVO cur = currentVersion(visit.getEmrRecord());
+            return Boolean.TRUE.equals(cur.getIsDeleted());
         } catch (Exception ex) {
             return false;
         }
@@ -986,9 +1074,13 @@ public class EmrModuleService {
     public boolean hasActiveRecord(Long visitId) {
         if (visitId == null)
             return false;
-        return records.findByVisit_VisitId(visitId)
-                .map(r -> !isSoftDeleted(r))
+        return visits.findById(visitId)
+                .map(this::hasActiveRecord)
                 .orElse(false);
+    }
+
+    private boolean hasActiveRecord(Visit visit) {
+        return visit != null && visit.getEmrRecord() != null && !isSoftDeleted(visit);
     }
 
     public Map<String, Object> getVisitSnapshot(Long visitId) {
@@ -997,9 +1089,9 @@ public class EmrModuleService {
         return buildSource(visit);
     }
 
-    public Optional<EmrRecord> findRecordByVisitId(Long visitId) {
-        return records.findByVisit_VisitId(visitId)
-                .filter(r -> !isSoftDeleted(r));
+    public Optional<Visit> findRecordByVisitId(Long visitId) {
+        return visits.findWithDetailsById(visitId)
+                .filter(this::hasActiveRecord);
     }
 
     public record EmrRecordView(Long recordId, String recordCode, EmrRecordStatus status,
@@ -1008,14 +1100,17 @@ public class EmrModuleService {
     }
 
     public EmrRecordView getEmrRecordViewForVisit(Long visitId) {
-        return findRecordByVisitId(visitId).map(r -> new EmrRecordView(
-                r.getRecordId(), r.getRecordCode(), r.getStatus(),
-                r.getCurrentVersionNumber(), r.getUpdatedAt(),
-                r.getVisit().getPrimaryDoctor() == null ? null : r.getVisit().getPrimaryDoctor().getFullName(),
-                r.getStatus() == EmrRecordStatus.SIGNED)).orElse(null);
+        return findRecordByVisitId(visitId).map(v -> {
+            EmrRecordVO r = v.getEmrRecord();
+            return new EmrRecordView(
+                    v.getVisitId(), r.getRecordCode(), r.getStatus(),
+                    r.getCurrentVersionNumber(), r.getUpdatedAt(),
+                    v.getPrimaryDoctor() == null ? null : v.getPrimaryDoctor().getFullName(),
+                    r.getStatus() == EmrRecordStatus.SIGNED);
+        }).orElse(null);
     }
 
-    private List<String> validateRecord(Visit visit, EmrRecordVersion version) {
+    private List<String> validateRecord(Visit visit, EmrVersionVO version) {
         List<String> missing = validateSource(visit);
         if (version == null)
             return missing;
@@ -1078,14 +1173,15 @@ public class EmrModuleService {
         return missing;
     }
 
-    private EmrRecord requireRecord(Long id, EmrAccess.Scope scope) {
-        EmrRecord record = records.findDetailsById(id)
+    private Visit requireRecordVisit(Long visitId, EmrAccess.Scope scope) {
+        Visit visit = visits.findWithDetailsById(visitId)
+                .filter(v -> v.getEmrRecord() != null)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bệnh án."));
-        access.requireBranch(scope, record.getBranch().getBranchId());
-        if (isSoftDeleted(record)) {
+        access.requireBranch(scope, visit.getBranch().getBranchId());
+        if (isSoftDeleted(visit)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Hồ sơ bệnh án đã bị xóa nháp.");
         }
-        return record;
+        return visit;
     }
 
     private void requireWriteAccess(EmrAccess.Scope scope, Visit visit) {
@@ -1121,34 +1217,51 @@ public class EmrModuleService {
         return false;
     }
 
-    private EmrRecordVersion currentVersion(EmrRecord record) {
-        return versions.findByRecord_RecordIdAndVersionNumber(record.getRecordId(), record.getCurrentVersionNumber())
+    private EmrVersionVO currentVersion(EmrRecordVO record) {
+        Integer targetNo = record.getCurrentVersionNumber();
+        return record.getVersions().stream()
+                .filter(v -> Objects.equals(v.getVersionNumber(), targetNo))
+                .findFirst()
                 .orElseThrow(() -> new IllegalStateException("Bệnh án thiếu phiên bản hiện hành."));
     }
 
-    private void audit(EmrRecord record, EmrRecordVersion version, User actor, String action, String details) {
-        EmrAuditEvent event = new EmrAuditEvent();
-        event.setRecord(record);
-        event.setVersion(version);
-        event.setActorUser(actor);
+    private long computeVersionId(Long visitId, Integer versionNumber) {
+        long base = visitId != null ? visitId : 0L;
+        int ver = versionNumber != null ? versionNumber : 1;
+        return base * 1000L + ver;
+    }
+
+    private void audit(Visit visit, EmrVersionVO version, User actor, String action, String details) {
+        SystemAuditLog event = new SystemAuditLog();
+        event.setEntityTable("EMR_RECORD");
+        event.setEntityId(visit != null && visit.getVisitId() != null ? visit.getVisitId() : 0L);
         event.setAction(action);
-        event.setDetails(details);
+        event.setUser(actor);
+        if (visit != null) {
+            event.setBranch(visit.getBranch());
+        }
+        event.setMetadataJson(AuditService.serialize(mapOf(
+                "versionId", version != null ? version.getVersionId() : null,
+                "details", details)));
         audits.save(event);
     }
 
-    private RecordRow row(EmrRecord r) {
-        return new RecordRow(r.getRecordId(), r.getRecordCode(), r.getVisit().getVisitId(),
-                r.getVisit().getVisitCode(), r.getPatientProfile().getProfileId(),
-                r.getPatientProfile().getPatientCode(),
-                r.getPatientProfile().getFullName(), r.getBranch().getBranchName(),
-                r.getVisit().getPrimaryDoctor() == null ? null : r.getVisit().getPrimaryDoctor().getFullName(),
-                r.getVisit().getCheckInAt(), r.getStatus(), r.getCurrentVersionNumber(), r.getUpdatedAt());
+    private RecordRow row(Visit v) {
+        EmrRecordVO r = v.getEmrRecord();
+        return new RecordRow(v.getVisitId(), r.getRecordCode(), v.getVisitId(),
+                v.getVisitCode(), v.getPatientProfile().getProfileId(),
+                v.getPatientProfile().getPatientCode(),
+                v.getPatientProfile().getFullName(), v.getBranch().getBranchName(),
+                v.getPrimaryDoctor() == null ? null : v.getPrimaryDoctor().getFullName(),
+                v.getCheckInAt(), r.getStatus(), r.getCurrentVersionNumber(), r.getUpdatedAt());
     }
 
-    private boolean matches(EmrRecord r, String query) {
-        return contains(r.getRecordCode(), query) || contains(r.getVisit().getVisitCode(), query)
-                || contains(r.getPatientProfile().getPatientCode(), query)
-                || contains(r.getPatientProfile().getFullName(), query);
+    private boolean matches(Visit v, String query) {
+        EmrRecordVO r = v.getEmrRecord();
+        return contains(r != null ? r.getRecordCode() : null, query)
+                || contains(v.getVisitCode(), query)
+                || contains(v.getPatientProfile().getPatientCode(), query)
+                || contains(v.getPatientProfile().getFullName(), query);
     }
 
     private boolean contains(String value, String query) {

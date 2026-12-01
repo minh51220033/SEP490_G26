@@ -9,12 +9,27 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 @Repository
 public interface SystemAuditLogRepository extends JpaRepository<SystemAuditLog, Long> {
 
     List<SystemAuditLog> findByEntityTableAndEntityIdOrderByCreatedAtDesc(String entityTable, Long entityId);
+
+    List<SystemAuditLog> findByEntityTableAndEntityIdOrderByCreatedAtAscLogIdAsc(String entityTable, Long entityId);
+
+    List<SystemAuditLog> findByEntityTableAndEntityIdOrderByCreatedAtDescLogIdDesc(String entityTable, Long entityId);
+
+    List<SystemAuditLog> findByEntityTableOrderByCreatedAtDescLogIdDesc(String entityTable);
+
+    List<SystemAuditLog> findByEntityTableAndActionOrderByCreatedAtDescLogIdDesc(String entityTable, String action);
+
+    boolean existsByEntityTableAndEntityIdAndAction(String entityTable, Long entityId, String action);
+
+    long countByEntityTable(String entityTable);
+
+    long countByEntityTableAndAction(String entityTable, String action);
 
     @Query(
         value = """
@@ -104,6 +119,21 @@ public interface SystemAuditLogRepository extends JpaRepository<SystemAuditLog, 
         ORDER BY l.createdAt DESC, l.logId DESC
     """)
     List<SystemAuditLog> findLatestForEntities(@Param("entityTable") String entityTable,
-                                               @Param("entityIds") java.util.Collection<Long> entityIds,
+                                               @Param("entityIds") Collection<Long> entityIds,
                                                @Param("action") String action);
+
+    @Query("""
+        SELECT l FROM SystemAuditLog l
+        LEFT JOIN FETCH l.user u
+        LEFT JOIN FETCH l.branch b
+        WHERE l.entityTable = :entityTable
+          AND (:branchId IS NULL OR (b IS NOT NULL AND b.branchId = :branchId))
+          AND l.createdAt BETWEEN :fromDateTime AND :toDateTime
+        ORDER BY l.createdAt DESC, l.logId DESC
+    """)
+    List<SystemAuditLog> findByEntityTableAndBranchAndCreatedAtBetween(
+            @Param("entityTable") String entityTable,
+            @Param("branchId") Long branchId,
+            @Param("fromDateTime") LocalDateTime fromDateTime,
+            @Param("toDateTime") LocalDateTime toDateTime);
 }

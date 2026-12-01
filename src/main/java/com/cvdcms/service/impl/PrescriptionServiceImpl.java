@@ -38,15 +38,11 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.context.ApplicationEventPublisher careEventPublisher;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.EmrRecordRepository emrRecordRepository;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private CustomerCareTaskRepository customerCareTaskRepository;
+    private CrmTaskRepository crmTaskRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private InvoiceRepository invoiceRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private InvoiceItemRepository invoiceItemRepository;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private DoctorCoverGrantRepository doctorCoverGrantRepository;
     @jakarta.persistence.PersistenceContext
@@ -222,7 +218,6 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         // Quy tắc BR-EMR-02: Khóa bệnh án lâm sàng bất biến khi chuyển thanh toán, hoàn tất, hủy hoặc EMR khóa
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 visit,
-                emrRecordRepository,
                 "Bệnh án lâm sàng đã hoàn tất và khóa bất biến. Không thể tạo đơn thuốc mới");
 
         PatientProfile patient = visit.getPatientProfile() != null
@@ -497,14 +492,11 @@ public class PrescriptionServiceImpl implements PrescriptionService {
                 return;
             }
         }
-        if (staffBranchAssignmentRepository != null) {
-            List<Long> branchIds = staffBranchAssignmentRepository.findActiveBranchIdsByStaffId(
-                    doctor.getStaffId(), com.cvdcms.entity.enums.AssignmentStatus.ACTIVE);
-            if (branchIds != null && !branchIds.isEmpty()) {
-                hasBranchMetadata = true;
-                if (branchIds.contains(branchId)) {
-                    return;
-                }
+        java.util.Set<Long> branchIds = doctor.getActiveBranchIds();
+        if (!branchIds.isEmpty()) {
+            hasBranchMetadata = true;
+            if (branchIds.contains(branchId)) {
+                return;
             }
         }
         if (hasBranchMetadata) {
@@ -545,7 +537,6 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     private void assertPrescriptionMutableForEditOrCancel(Prescription prescription, String actionVerb) {
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 prescription.getVisit(),
-                emrRecordRepository,
                 "Bệnh án lâm sàng đã khóa bất biến. Không thể " + actionVerb + " đơn thuốc");
 
         if (prescription.getStatus() == PrescriptionStatus.CLINIC_PURCHASE_PARTIAL
@@ -1012,23 +1003,18 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         if (prescriptionId == null) {
             return;
         }
-        if (customerCareTaskRepository != null && prescription.getPatientProfile() != null) {
-            List<CustomerCareTask> patientTasks = customerCareTaskRepository.findByPatientProfileIdWithDetails(
-                    prescription.getPatientProfile().getProfileId());
+        if (crmTaskRepository != null && prescription.getPatientProfile() != null) {
+            List<CrmTask> patientTasks = crmTaskRepository.findByPatientProfileIdAndTypesWithDetails(
+                    prescription.getPatientProfile().getProfileId(), CrmTaskRepository.CUSTOMER_CARE_TYPES);
             if (patientTasks != null && !patientTasks.isEmpty()) {
-                List<CustomerCareTask> toDelete = patientTasks.stream()
-                        .filter(t -> t.getPrescription() != null && prescriptionId.equals(t.getPrescription().getPrescriptionId()))
+                List<CrmTask> toDelete = patientTasks.stream()
+                        .filter(t -> prescriptionId.equals(t.getPrescriptionId()))
                         .collect(Collectors.toList());
                 if (!toDelete.isEmpty()) {
-                    customerCareTaskRepository.deleteAll(toDelete);
-                    customerCareTaskRepository.flush();
+                    crmTaskRepository.deleteAll(toDelete);
+                    crmTaskRepository.flush();
                 }
             }
-        }
-        if (entityManager != null) {
-            entityManager.createQuery("DELETE FROM CustomerCareTask t WHERE t.prescription.prescriptionId = :pid")
-                    .setParameter("pid", prescriptionId)
-                    .executeUpdate();
         }
     }
 

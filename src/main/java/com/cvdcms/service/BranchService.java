@@ -3,24 +3,20 @@ package com.cvdcms.service;
 import com.cvdcms.DTO.BranchConfigDTO;
 import com.cvdcms.DTO.ManagerOptionDTO;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.DentalChair;
-import com.cvdcms.entity.StaffBranchAssignment;
+import com.cvdcms.entity.ClinicResource;
 import com.cvdcms.entity.StaffProfile;
-import com.cvdcms.entity.StaffSchedule;
+import com.cvdcms.entity.StaffShift;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.AppointmentStatus;
-import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.entity.enums.ChairStatus;
-import com.cvdcms.entity.enums.ScheduleStatus;
+import com.cvdcms.entity.enums.ClinicResourceType;
 import com.cvdcms.repository.AppointmentBookingLockRepository;
 import com.cvdcms.repository.AppointmentRepository;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.DentalChairRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
+import com.cvdcms.repository.ClinicResourceRepository;
 import com.cvdcms.repository.StaffProfileRepository;
-import com.cvdcms.repository.StaffScheduleRepository;
+import com.cvdcms.repository.StaffShiftRepository;
 import com.cvdcms.repository.UserRepository;
-import com.cvdcms.repository.WorkShiftRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Isolation;
 import tools.jackson.databind.ObjectMapper;
@@ -42,11 +38,9 @@ public class BranchService {
     private final BranchRepository branchRepository;
     private final UserRepository userRepository;
     private final StaffProfileRepository staffProfileRepository;
-    private final WorkShiftRepository workShiftRepository;
     private final AppointmentRepository appointmentRepository;
-    private final DentalChairRepository dentalChairRepository;
-    private final StaffScheduleRepository staffScheduleRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private final ClinicResourceRepository clinicResourceRepository;
+    private final StaffShiftRepository staffShiftRepository;
 
     @Autowired(required = false)
     private AppointmentBookingLockRepository bookingLockRepository;
@@ -56,19 +50,15 @@ public class BranchService {
             BranchRepository branchRepository,
             UserRepository userRepository,
             StaffProfileRepository staffProfileRepository,
-            WorkShiftRepository workShiftRepository,
             AppointmentRepository appointmentRepository,
-            DentalChairRepository dentalChairRepository,
-            StaffScheduleRepository staffScheduleRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository) {
+            ClinicResourceRepository clinicResourceRepository,
+            StaffShiftRepository staffShiftRepository) {
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
         this.staffProfileRepository = staffProfileRepository;
-        this.workShiftRepository = workShiftRepository;
         this.appointmentRepository = appointmentRepository;
-        this.dentalChairRepository = dentalChairRepository;
-        this.staffScheduleRepository = staffScheduleRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
+        this.clinicResourceRepository = clinicResourceRepository;
+        this.staffShiftRepository = staffShiftRepository;
     }
 
     // Danh sách tài khoản có thể đảm nhiệm vai trò Quản lý / Trưởng chi nhánh kèm Họ tên & Chức danh.
@@ -218,23 +208,27 @@ public class BranchService {
         }
 
         // 2. Tự động vô hiệu hóa toàn bộ ghế nha thuộc chi nhánh (chuyển sang trạng thái MAINTENANCE)
-        List<DentalChair> chairs = dentalChairRepository.findByBranchBranchIdOrderByChairCodeAsc(branchId);
-        for (DentalChair chair : chairs) {
-            if (chair.getStatus() != ChairStatus.MAINTENANCE) {
-                chair.setStatus(ChairStatus.MAINTENANCE);
+        List<ClinicResource> chairs = clinicResourceRepository
+                .findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(branchId, ClinicResourceType.DENTAL_CHAIR);
+        for (ClinicResource chair : chairs) {
+            if (chair.getChairStatus() != ChairStatus.MAINTENANCE) {
+                chair.setChairStatus(ChairStatus.MAINTENANCE);
             }
         }
-        dentalChairRepository.saveAll(chairs);
+        clinicResourceRepository.saveAll(chairs);
 
         // 3. Tự động hủy các ca trực tương lai đã xếp (từ ngày mai trở đi)
-        List<StaffSchedule> futureSchedules = staffScheduleRepository.findByBranchAndWorkDateGreaterThanEqualAndStatus(
-                branchId, today.plusDays(1), ScheduleStatus.SCHEDULED);
-        for (StaffSchedule schedule : futureSchedules) {
-            schedule.setStatus(ScheduleStatus.CANCELLED);
-            String note = schedule.getNote();
-            schedule.setNote((note != null && !note.isBlank() ? note + " - " : "") + "[Hệ thống: Chi nhánh tạm ngừng hoạt động]");
+        List<StaffShift> futureSchedules = staffShiftRepository
+                .findByBranchAndDateRangeWithDetails(branchId, today.plusDays(1), today.plusYears(2))
+                .stream()
+                .filter(s -> "ACTIVE".equalsIgnoreCase(s.getStatus()))
+                .toList();
+        for (StaffShift schedule : futureSchedules) {
+            schedule.setStatus("CANCELLED");
+            String note = schedule.getNotes();
+            schedule.setNotes((note != null && !note.isBlank() ? note + " - " : "") + "[Hệ thống: Chi nhánh tạm ngừng hoạt động]");
         }
-        staffScheduleRepository.saveAll(futureSchedules);
+        staffShiftRepository.saveAll(futureSchedules);
 
         // 4. Cập nhật ngừng hoạt động cơ sở
         branch.setIsActive(false);
@@ -248,29 +242,33 @@ public class BranchService {
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh."));
 
         // Khôi phục lại trạng thái ghế nha sang AVAILABLE (nếu đang ở trạng thái MAINTENANCE)
-        List<DentalChair> chairs = dentalChairRepository.findByBranchBranchIdOrderByChairCodeAsc(branchId);
-        for (DentalChair chair : chairs) {
-            if (chair.getStatus() == ChairStatus.MAINTENANCE) {
-                chair.setStatus(ChairStatus.AVAILABLE);
+        List<ClinicResource> chairs = clinicResourceRepository
+                .findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(branchId, ClinicResourceType.DENTAL_CHAIR);
+        for (ClinicResource chair : chairs) {
+            if (chair.getChairStatus() == ChairStatus.MAINTENANCE) {
+                chair.setChairStatus(ChairStatus.AVAILABLE);
             }
         }
-        dentalChairRepository.saveAll(chairs);
+        clinicResourceRepository.saveAll(chairs);
 
         // Khôi phục lại các ca trực tương lai bị hủy do tạm ngừng chi nhánh
         LocalDate today = LocalDate.now();
-        List<StaffSchedule> cancelledSchedules = staffScheduleRepository.findByBranchAndWorkDateGreaterThanEqualAndStatus(
-                branchId, today, ScheduleStatus.CANCELLED);
-        for (StaffSchedule schedule : cancelledSchedules) {
-            String note = schedule.getNote();
+        List<StaffShift> cancelledSchedules = staffShiftRepository
+                .findByBranchAndDateRangeWithDetails(branchId, today, today.plusYears(2))
+                .stream()
+                .filter(s -> "CANCELLED".equalsIgnoreCase(s.getStatus()))
+                .toList();
+        for (StaffShift schedule : cancelledSchedules) {
+            String note = schedule.getNotes();
             if (note != null && note.contains("[Hệ thống: Chi nhánh tạm ngừng hoạt động]")) {
-                schedule.setStatus(ScheduleStatus.SCHEDULED);
+                schedule.setStatus("ACTIVE");
                 String cleanNote = note.replace("[Hệ thống: Chi nhánh tạm ngừng hoạt động]", "")
                         .replace(" - ", "")
                         .trim();
-                schedule.setNote(cleanNote.isBlank() ? null : cleanNote);
+                schedule.setNotes(cleanNote.isBlank() ? null : cleanNote);
             }
         }
-        staffScheduleRepository.saveAll(cancelledSchedules);
+        staffShiftRepository.saveAll(cancelledSchedules);
 
         branch.setIsActive(true);
         branchRepository.save(branch);
@@ -439,16 +437,15 @@ public class BranchService {
         List<Branch> allActive = branchRepository.findByIsActiveTrueOrderByBranchNameAsc();
         Map<Long, Branch> branchMap = new LinkedHashMap<>();
 
+        Map<Long, Branch> activeById = allActive.stream()
+                .collect(Collectors.toMap(Branch::getBranchId, b -> b, (a, b) -> a));
+
         StaffProfile profile = staffProfileRepository.findByUser_UserId(userId).orElse(null);
         if (profile != null) {
-            List<StaffBranchAssignment> assignments = staffBranchAssignmentRepository.findByStaffId(profile.getStaffId());
-            if (assignments != null) {
-                for (StaffBranchAssignment a : assignments) {
-                    if ((a.getStatus() == null || a.getStatus() == AssignmentStatus.ACTIVE)
-                            && a.getBranch() != null
-                            && Boolean.TRUE.equals(a.getBranch().getIsActive())) {
-                        branchMap.put(a.getBranch().getBranchId(), a.getBranch());
-                    }
+            for (Long bId : profile.getActiveBranchIds()) {
+                Branch b = activeById.get(bId);
+                if (b != null) {
+                    branchMap.put(b.getBranchId(), b);
                 }
             }
         }
@@ -500,9 +497,6 @@ public class BranchService {
         if (refs > 0) {
             throw new IllegalArgumentException("Không thể xóa chi nhánh vì đã phát sinh dữ liệu (nhân sự, phòng khám, lịch hẹn, doanh thu...). Vui lòng chọn 'Ngừng hoạt động' để bảo toàn dữ liệu y tế.");
         }
-
-        // Xóa các ca làm việc mặc định của chi nhánh này (nếu có sinh ra)
-        workShiftRepository.deleteByBranchBranchId(branchId);
 
         // Xóa chi nhánh
         branchRepository.delete(branch);

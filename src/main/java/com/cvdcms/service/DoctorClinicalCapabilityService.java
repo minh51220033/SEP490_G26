@@ -1,26 +1,24 @@
 package com.cvdcms.service;
 
-import com.cvdcms.entity.ClinicEquipment;
-import com.cvdcms.entity.DentalChair;
-import com.cvdcms.entity.DoctorRoomAssignment;
-import com.cvdcms.entity.DoctorServicePermission;
-import com.cvdcms.entity.Room;
+import com.cvdcms.entity.ClinicResource;
 import com.cvdcms.entity.Service;
 import com.cvdcms.entity.ServiceResourceRequirement;
+import com.cvdcms.entity.StaffProfile;
+import com.cvdcms.entity.StaffShift;
 import com.cvdcms.entity.enums.ChairStatus;
-import com.cvdcms.entity.enums.DoctorAssignmentStatus;
+import com.cvdcms.entity.enums.ClinicResourceType;
 import com.cvdcms.entity.enums.DoctorServicePermissionStatus;
 import com.cvdcms.entity.enums.EquipmentAllocationMode;
 import com.cvdcms.entity.enums.EquipmentStatus;
 import com.cvdcms.entity.enums.RoomStatus;
 import com.cvdcms.entity.enums.RoomType;
 import com.cvdcms.entity.enums.ServiceType;
-import com.cvdcms.repository.ClinicEquipmentRepository;
-import com.cvdcms.repository.DoctorRoomAssignmentRepository;
-import com.cvdcms.repository.DoctorServicePermissionRepository;
-import com.cvdcms.repository.RoomRepository;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
+import com.cvdcms.repository.ClinicResourceRepository;
 import com.cvdcms.repository.ServiceRepository;
 import com.cvdcms.repository.ServiceResourceRequirementRepository;
+import com.cvdcms.repository.StaffProfileRepository;
+import com.cvdcms.repository.StaffShiftRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.LocalDate;
@@ -38,22 +36,19 @@ import java.util.Set;
 public class DoctorClinicalCapabilityService {
 
     @Autowired(required = false)
-    private DoctorServicePermissionRepository doctorServicePermissionRepo;
+    private StaffProfileRepository staffProfileRepo;
 
     @Autowired(required = false)
-    private DoctorRoomAssignmentRepository doctorRoomAssignmentRepo;
+    private StaffShiftRepository staffShiftRepo;
 
     @Autowired(required = false)
     private ServiceResourceRequirementRepository serviceResourceRequirementRepo;
 
     @Autowired(required = false)
-    private RoomRepository roomRepo;
+    private ClinicResourceRepository clinicResourceRepo;
 
     @Autowired(required = false)
     private ServiceRepository serviceRepo;
-
-    @Autowired(required = false)
-    private ClinicEquipmentRepository clinicEquipmentRepo;
 
     public record CapabilityCheckResult(
             boolean allowed,
@@ -152,17 +147,21 @@ public class DoctorClinicalCapabilityService {
     }
 
     public CapabilityCheckResult checkDoctorServicePermission(Long branchId, Long doctorId, Long serviceId) {
-        if (doctorId == null || serviceId == null || doctorServicePermissionRepo == null) {
+        if (doctorId == null || serviceId == null || staffProfileRepo == null) {
             return CapabilityCheckResult.ok();
         }
         LocalDate today = LocalDate.now();
-        List<DoctorServicePermission> allPerms = doctorServicePermissionRepo
-                .findByStaffStaffIdOrderByPermissionIdAsc(doctorId);
+        StaffProfile doctor = staffProfileRepo.findById(doctorId).orElse(null);
+        List<StaffEmploymentProfileVO.ServicePermissionVO> allPerms = doctor != null
+                ? doctor.getServicePermissionsList()
+                : List.of();
         if (allPerms == null || allPerms.isEmpty()) {
-            List<DoctorServicePermission> servicePerms = doctorServicePermissionRepo
-                    .findByServiceServiceIdAndStatusOrderByPermissionIdAsc(serviceId, DoctorServicePermissionStatus.ACTIVE);
-            boolean serviceIsExplicitlyRestricted = servicePerms != null && servicePerms.stream()
-                    .anyMatch(p -> (branchId == null || p.getBranch() == null || Objects.equals(branchId, p.getBranch().getBranchId()))
+            boolean serviceIsExplicitlyRestricted = staffProfileRepo.findAll().stream()
+                    .flatMap(sp -> sp.getServicePermissionsList().stream())
+                    .anyMatch(p -> p != null
+                            && p.getStatus() == DoctorServicePermissionStatus.ACTIVE
+                            && Objects.equals(serviceId, p.getServiceId())
+                            && (branchId == null || p.getBranchId() == null || Objects.equals(branchId, p.getBranchId()))
                             && isWithinEffectiveDates(p.getEffectiveFrom(), p.getEffectiveTo(), today));
             if (!serviceIsExplicitlyRestricted) {
                 return CapabilityCheckResult.ok();
@@ -176,10 +175,10 @@ public class DoctorClinicalCapabilityService {
             );
         }
         boolean permitted = allPerms.stream()
-                .anyMatch(p -> p.getStatus() == DoctorServicePermissionStatus.ACTIVE
-                        && p.getService() != null
-                        && Objects.equals(serviceId, p.getService().getServiceId())
-                        && (branchId == null || p.getBranch() == null || Objects.equals(branchId, p.getBranch().getBranchId()))
+                .anyMatch(p -> p != null
+                        && p.getStatus() == DoctorServicePermissionStatus.ACTIVE
+                        && Objects.equals(serviceId, p.getServiceId())
+                        && (branchId == null || p.getBranchId() == null || Objects.equals(branchId, p.getBranchId()))
                         && isWithinEffectiveDates(p.getEffectiveFrom(), p.getEffectiveTo(), today));
         if (permitted) {
             return CapabilityCheckResult.ok();
@@ -202,33 +201,41 @@ public class DoctorClinicalCapabilityService {
             return false;
         }
         LocalDate today = LocalDate.now();
-        if (doctorServicePermissionRepo != null) {
-            List<DoctorServicePermission> allPerms = doctorServicePermissionRepo
-                    .findByStaffStaffIdOrderByPermissionIdAsc(doctorId);
+        if (staffProfileRepo != null) {
+            StaffProfile doctor = staffProfileRepo.findById(doctorId).orElse(null);
+            List<StaffEmploymentProfileVO.ServicePermissionVO> allPerms = doctor != null
+                    ? doctor.getServicePermissionsList()
+                    : List.of();
             if (allPerms != null && !allPerms.isEmpty()) {
                 boolean hasClinicalNonParaclinicalPermission = allPerms.stream()
-                        .anyMatch(p -> p.getStatus() == DoctorServicePermissionStatus.ACTIVE
-                                && p.getService() != null
-                                && (branchId == null || p.getBranch() == null || Objects.equals(branchId, p.getBranch().getBranchId()))
-                                && isWithinEffectiveDates(p.getEffectiveFrom(), p.getEffectiveTo(), today)
-                                && !Boolean.TRUE.equals(p.getService().getIsParaclinical())
-                                && p.getService().getServiceType() != ServiceType.XRAY
-                                && p.getService().getServiceType() != ServiceType.LAB);
+                        .anyMatch(p -> {
+                            if (p == null || p.getStatus() != DoctorServicePermissionStatus.ACTIVE || p.getServiceId() == null) {
+                                return false;
+                            }
+                            if (branchId != null && p.getBranchId() != null && !Objects.equals(branchId, p.getBranchId())) {
+                                return false;
+                            }
+                            if (!isWithinEffectiveDates(p.getEffectiveFrom(), p.getEffectiveTo(), today)) {
+                                return false;
+                            }
+                            return !isParaclinicalOrLabService(p.getServiceId());
+                        });
                 if (!hasClinicalNonParaclinicalPermission) {
                     return false;
                 }
             }
         }
-        if (branchId != null && doctorRoomAssignmentRepo != null) {
-            List<DoctorRoomAssignment> allRooms = doctorRoomAssignmentRepo
-                    .findByBranchBranchIdAndStaffStaffIdOrderByAssignmentIdAsc(branchId, doctorId);
-            if (allRooms != null && !allRooms.isEmpty()) {
-                List<Room> activeRooms = allRooms.stream()
-                        .filter(a -> a.getStatus() == DoctorAssignmentStatus.ACTIVE
-                                && a.getRoom() != null
-                                && a.getRoom().getStatus() == RoomStatus.ACTIVE
-                                && isWithinEffectiveDates(a.getEffectiveFrom(), a.getEffectiveTo(), today))
-                        .map(DoctorRoomAssignment::getRoom)
+        if (branchId != null && staffShiftRepo != null && clinicResourceRepo != null) {
+            List<StaffShift> todayShifts = staffShiftRepo.findByStaffAndDateAndStatus(doctorId, today, "ACTIVE")
+                    .stream()
+                    .filter(s -> s.getBranch() != null && Objects.equals(branchId, s.getBranch().getBranchId()))
+                    .filter(s -> s.getRoomResourceId() != null)
+                    .toList();
+            if (!todayShifts.isEmpty()) {
+                List<Long> roomIds = todayShifts.stream().map(StaffShift::getRoomResourceId).distinct().toList();
+                List<ClinicResource> activeRooms = clinicResourceRepo
+                        .findByResourceIdInAndResourceType(roomIds, ClinicResourceType.ROOM).stream()
+                        .filter(r -> r.getRoomStatus() == RoomStatus.ACTIVE)
                         .toList();
                 if (!activeRooms.isEmpty() && activeRooms.stream()
                         .allMatch(r -> r.getRoomType() == RoomType.XRAY || r.getRoomType() == RoomType.LAB)) {
@@ -261,15 +268,15 @@ public class DoctorClinicalCapabilityService {
         LocalDate today = LocalDate.now();
 
         // 1. Kiểm tra bác sĩ có được phân công tại phòng này không (nếu bác sĩ đã có cấu hình phòng ở chi nhánh)
-        if (visitRoomId != null && branchId != null && doctorId != null && doctorRoomAssignmentRepo != null) {
-            List<DoctorRoomAssignment> allRoomAssignments = doctorRoomAssignmentRepo
-                    .findByBranchBranchIdAndStaffStaffIdOrderByAssignmentIdAsc(branchId, doctorId);
-            if (allRoomAssignments != null && !allRoomAssignments.isEmpty()) {
-                boolean roomAssigned = allRoomAssignments.stream()
-                        .anyMatch(a -> a.getStatus() == DoctorAssignmentStatus.ACTIVE
-                                && a.getRoom() != null
-                                && Objects.equals(visitRoomId, a.getRoom().getRoomId())
-                                && isWithinEffectiveDates(a.getEffectiveFrom(), a.getEffectiveTo(), today));
+        if (visitRoomId != null && branchId != null && doctorId != null && staffShiftRepo != null) {
+            List<StaffShift> todayRoomShifts = staffShiftRepo.findByStaffAndDateAndStatus(doctorId, today, "ACTIVE")
+                    .stream()
+                    .filter(s -> s.getBranch() != null && Objects.equals(branchId, s.getBranch().getBranchId()))
+                    .filter(s -> s.getRoomResourceId() != null)
+                    .toList();
+            if (!todayRoomShifts.isEmpty()) {
+                boolean roomAssigned = todayRoomShifts.stream()
+                        .anyMatch(s -> Objects.equals(visitRoomId, s.getRoomResourceId()));
                 if (!roomAssigned) {
                     return new CapabilityCheckResult(
                             false,
@@ -283,7 +290,7 @@ public class DoctorClinicalCapabilityService {
         }
 
         // 2. Kiểm tra phòng hiện tại có đáp ứng yêu cầu phòng và thiết bị chuyên dụng của dịch vụ không
-        if (serviceId != null && serviceResourceRequirementRepo != null && roomRepo != null) {
+        if (serviceId != null && serviceResourceRequirementRepo != null && clinicResourceRepo != null) {
             List<ServiceResourceRequirement> reqs = serviceResourceRequirementRepo
                     .findByServiceServiceIdOrderByRequirementIdAsc(serviceId);
             if (reqs != null && !reqs.isEmpty()) {
@@ -296,7 +303,9 @@ public class DoctorClinicalCapabilityService {
                                 && (r.getEquipment() != null || r.getEquipmentType() != null))
                         .toList();
                 if (!roomReqs.isEmpty() || !equipReqs.isEmpty()) {
-                    Room currentRoom = visitRoomId != null ? roomRepo.findById(visitRoomId).orElse(null) : null;
+                    ClinicResource currentRoom = visitRoomId != null
+                            ? clinicResourceRepo.findByResourceIdAndResourceType(visitRoomId, ClinicResourceType.ROOM).orElse(null)
+                            : null;
                     if (currentRoom == null) {
                         return new CapabilityCheckResult(
                                 false,
@@ -318,14 +327,14 @@ public class DoctorClinicalCapabilityService {
                                         + ") chưa đáp ứng yêu cầu phòng/thiết bị cho dịch vụ này. Vui lòng chuyển BS / phòng chuyên môn."
                         );
                     }
-                    if (!equipReqs.isEmpty() && clinicEquipmentRepo != null) {
+                    if (!equipReqs.isEmpty()) {
                         Long effectiveBranchId = branchId != null ? branchId
                                 : (currentRoom.getBranch() != null ? currentRoom.getBranch().getBranchId() : null);
-                        List<ClinicEquipment> activeEquipments = effectiveBranchId != null
-                                ? clinicEquipmentRepo.findByBranchBranchIdAndStatusOrderByEquipmentCodeAsc(
-                                        effectiveBranchId, EquipmentStatus.ACTIVE)
+                        List<ClinicResource> activeEquipments = effectiveBranchId != null
+                                ? clinicResourceRepo.findByBranchBranchIdAndResourceTypeAndStatusOrderByResourceCodeAsc(
+                                        effectiveBranchId, ClinicResourceType.EQUIPMENT, EquipmentStatus.ACTIVE.name())
                                 : List.of();
-                        if (!matchesEquipmentRequirements(currentRoom, equipReqs, activeEquipments)) {
+                        if (!matchesEquipmentRequirements(currentRoom.getRoomId(), equipReqs, activeEquipments)) {
                             return new CapabilityCheckResult(
                                     false,
                                     true,
@@ -353,24 +362,22 @@ public class DoctorClinicalCapabilityService {
         }
         LocalDate today = LocalDate.now();
         Set<Long> doctorRooms = null;
-        if (doctorId != null && doctorRoomAssignmentRepo != null) {
-            List<DoctorRoomAssignment> allAssigns = doctorRoomAssignmentRepo
-                    .findByBranchBranchIdAndStaffStaffIdOrderByAssignmentIdAsc(branchId, doctorId);
-            if (allAssigns != null && !allAssigns.isEmpty()) {
+        if (doctorId != null && staffShiftRepo != null) {
+            List<StaffShift> todayRoomShifts = staffShiftRepo.findByStaffAndDateAndStatus(doctorId, today, "ACTIVE")
+                    .stream()
+                    .filter(s -> s.getBranch() != null && Objects.equals(branchId, s.getBranch().getBranchId()))
+                    .filter(s -> s.getRoomResourceId() != null)
+                    .toList();
+            if (!todayRoomShifts.isEmpty()) {
                 doctorRooms = new LinkedHashSet<>();
-                for (DoctorRoomAssignment a : allAssigns) {
-                    if (a.getStatus() == DoctorAssignmentStatus.ACTIVE
-                            && a.getRoom() != null
-                            && a.getRoom().getRoomId() != null
-                            && isWithinEffectiveDates(a.getEffectiveFrom(), a.getEffectiveTo(), today)) {
-                        doctorRooms.add(a.getRoom().getRoomId());
-                    }
+                for (StaffShift s : todayRoomShifts) {
+                    doctorRooms.add(s.getRoomResourceId());
                 }
             }
         }
 
         Set<Long> serviceRooms = null;
-        if (serviceId != null && serviceResourceRequirementRepo != null && roomRepo != null) {
+        if (serviceId != null && serviceResourceRequirementRepo != null && clinicResourceRepo != null) {
             List<ServiceResourceRequirement> allReqs = serviceResourceRequirementRepo
                     .findByServiceServiceIdOrderByRequirementIdAsc(serviceId);
             List<ServiceResourceRequirement> roomReqs = allReqs.stream()
@@ -379,15 +386,17 @@ public class DoctorClinicalCapabilityService {
             List<ServiceResourceRequirement> equipReqs = allReqs.stream()
                     .filter(r -> Boolean.TRUE.equals(r.getIsRequired()) && (r.getEquipment() != null || r.getEquipmentType() != null))
                     .toList();
-            if (!roomReqs.isEmpty() || (!equipReqs.isEmpty() && clinicEquipmentRepo != null)) {
-                List<ClinicEquipment> activeEquipments = (!equipReqs.isEmpty() && clinicEquipmentRepo != null)
-                        ? clinicEquipmentRepo.findByBranchBranchIdAndStatusOrderByEquipmentCodeAsc(branchId, EquipmentStatus.ACTIVE)
+            if (!roomReqs.isEmpty() || !equipReqs.isEmpty()) {
+                List<ClinicResource> activeEquipments = !equipReqs.isEmpty()
+                        ? clinicResourceRepo.findByBranchBranchIdAndResourceTypeAndStatusOrderByResourceCodeAsc(
+                                branchId, ClinicResourceType.EQUIPMENT, EquipmentStatus.ACTIVE.name())
                         : List.of();
                 serviceRooms = new LinkedHashSet<>();
-                for (Room r : roomRepo.findByBranchBranchIdAndStatusOrderByRoomCodeAsc(branchId, RoomStatus.ACTIVE)) {
+                for (ClinicResource r : clinicResourceRepo.findByBranchBranchIdAndResourceTypeAndStatusOrderByResourceCodeAsc(
+                        branchId, ClinicResourceType.ROOM, RoomStatus.ACTIVE.name())) {
                     boolean roomOk = roomReqs.isEmpty() || roomReqs.stream().anyMatch(req -> matchesRoomRequirement(r, req));
-                    boolean equipOk = equipReqs.isEmpty() || clinicEquipmentRepo == null
-                            || matchesEquipmentRequirements(r, equipReqs, activeEquipments);
+                    boolean equipOk = equipReqs.isEmpty()
+                            || matchesEquipmentRequirements(r.getRoomId(), equipReqs, activeEquipments);
                     if (roomOk && equipOk) {
                         serviceRooms.add(r.getRoomId());
                     }
@@ -411,10 +420,15 @@ public class DoctorClinicalCapabilityService {
         return restricted != null ? restricted : Collections.emptySet();
     }
 
-    public boolean doesRoomMatchServiceRequirement(Room room, Long serviceId) {
+    public boolean doesRoomMatchServiceRequirement(ClinicResource room, Long serviceId) {
         if (room == null || serviceId == null || serviceResourceRequirementRepo == null) {
             return true;
         }
+        return doesRoomMatchServiceRequirement(room.getRoomId(), room.getRoomType(),
+                room.getBranch() != null ? room.getBranch().getBranchId() : null, serviceId);
+    }
+
+    private boolean doesRoomMatchServiceRequirement(Long roomId, RoomType roomType, Long branchId, Long serviceId) {
         List<ServiceResourceRequirement> allReqs = serviceResourceRequirementRepo
                 .findByServiceServiceIdOrderByRequirementIdAsc(serviceId);
         List<ServiceResourceRequirement> roomReqs = allReqs.stream()
@@ -423,32 +437,32 @@ public class DoctorClinicalCapabilityService {
         List<ServiceResourceRequirement> equipReqs = allReqs.stream()
                 .filter(r -> Boolean.TRUE.equals(r.getIsRequired()) && (r.getEquipment() != null || r.getEquipmentType() != null))
                 .toList();
-        if (!roomReqs.isEmpty() && roomReqs.stream().noneMatch(req -> matchesRoomRequirement(room, req))) {
+        if (!roomReqs.isEmpty() && roomReqs.stream().noneMatch(req -> matchesRoomRequirement(roomId, roomType, req))) {
             return false;
         }
-        if (!equipReqs.isEmpty() && clinicEquipmentRepo != null) {
-            Long branchId = room.getBranch() != null ? room.getBranch().getBranchId() : null;
+        if (!equipReqs.isEmpty() && clinicResourceRepo != null) {
             if (branchId == null) {
                 return false;
             }
-            List<ClinicEquipment> activeEquipments = clinicEquipmentRepo
-                    .findByBranchBranchIdAndStatusOrderByEquipmentCodeAsc(branchId, EquipmentStatus.ACTIVE);
-            return matchesEquipmentRequirements(room, equipReqs, activeEquipments);
+            List<ClinicResource> activeEquipments = clinicResourceRepo
+                    .findByBranchBranchIdAndResourceTypeAndStatusOrderByResourceCodeAsc(
+                            branchId, ClinicResourceType.EQUIPMENT, EquipmentStatus.ACTIVE.name());
+            return matchesEquipmentRequirements(roomId, equipReqs, activeEquipments);
         }
         return true;
     }
 
-    private boolean matchesEquipmentRequirements(Room room,
+    private boolean matchesEquipmentRequirements(Long roomId,
                                                  List<ServiceResourceRequirement> equipReqs,
-                                                 List<ClinicEquipment> activeBranchEquipments) {
+                                                 List<ClinicResource> activeBranchEquipments) {
         if (equipReqs == null || equipReqs.isEmpty()) {
             return true;
         }
-        if (room == null || activeBranchEquipments == null || activeBranchEquipments.isEmpty()) {
+        if (roomId == null || activeBranchEquipments == null || activeBranchEquipments.isEmpty()) {
             return false;
         }
         return equipReqs.stream().allMatch(req -> activeBranchEquipments.stream().anyMatch(eq -> {
-            if (eq.getStatus() != EquipmentStatus.ACTIVE) {
+            if (eq.getEquipmentStatus() != EquipmentStatus.ACTIVE) {
                 return false;
             }
             if (req.getEquipment() != null && !Objects.equals(eq.getEquipmentId(), req.getEquipment().getEquipmentId())) {
@@ -460,8 +474,8 @@ public class DoctorClinicalCapabilityService {
             if (eq.getAllocationMode() == EquipmentAllocationMode.BRANCH_SHARED) {
                 return true;
             }
-            Room eqRoom = eq.getCurrentRoom() != null ? eq.getCurrentRoom() : eq.getFixedRoom();
-            return eqRoom != null && Objects.equals(eqRoom.getRoomId(), room.getRoomId());
+            Long eqRoomId = eq.getCurrentRoomId();
+            return eqRoomId != null && Objects.equals(eqRoomId, roomId);
         }));
     }
 
@@ -488,23 +502,30 @@ public class DoctorClinicalCapabilityService {
         };
     }
 
-    private boolean matchesRoomRequirement(Room room, ServiceResourceRequirement req) {
+    private boolean matchesRoomRequirement(ClinicResource room, ServiceResourceRequirement req) {
         if (room == null || req == null) {
             return false;
         }
-        if (req.getRoom() != null && !Objects.equals(room.getRoomId(), req.getRoom().getRoomId())) {
+        return matchesRoomRequirement(room.getRoomId(), room.getRoomType(), req);
+    }
+
+    private boolean matchesRoomRequirement(Long roomId, RoomType roomType, ServiceResourceRequirement req) {
+        if (req == null) {
             return false;
         }
-        if (req.getRoomType() != null && room.getRoomType() != req.getRoomType()) {
+        if (req.getRoom() != null && !Objects.equals(roomId, req.getRoom().getRoomId())) {
+            return false;
+        }
+        if (req.getRoomType() != null && roomType != req.getRoomType()) {
             return false;
         }
         return true;
     }
 
-    public boolean isChairOperational(DentalChair chair) {
+    public boolean isChairOperational(ClinicResource chair) {
         return chair != null
-                && chair.getRoom() != null
-                && chair.getRoom().getStatus() == RoomStatus.ACTIVE
-                && chair.getStatus() == ChairStatus.AVAILABLE;
+                && chair.getParentResource() != null
+                && chair.getParentResource().getRoomStatus() == RoomStatus.ACTIVE
+                && chair.getChairStatus() == ChairStatus.AVAILABLE;
     }
 }

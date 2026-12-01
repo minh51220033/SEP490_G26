@@ -1,15 +1,16 @@
 package com.cvdcms.service.impl;
 
 import com.cvdcms.entity.Appointment;
-import com.cvdcms.entity.AppointmentHistory;
+import com.cvdcms.entity.SystemAuditLog;
 import com.cvdcms.entity.Visit;
 import com.cvdcms.entity.enums.AppointmentLifecycleAction;
 import com.cvdcms.entity.enums.AppointmentStatus;
 import com.cvdcms.entity.enums.VisitStatus;
-import com.cvdcms.repository.AppointmentHistoryRepository;
 import com.cvdcms.repository.AppointmentPolicyRepository;
+import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.repository.VisitRepository;
 import com.cvdcms.service.AppointmentLifecycleService;
+import com.cvdcms.service.AuditService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -26,12 +27,12 @@ public class AppointmentLifecycleServiceImpl implements AppointmentLifecycleServ
 
     private final VisitRepository visits;
     private final AppointmentPolicyRepository appointments;
-    private final AppointmentHistoryRepository histories;
+    private final SystemAuditLogRepository histories;
 
     @Autowired
     public AppointmentLifecycleServiceImpl(VisitRepository visits,
                                            AppointmentPolicyRepository appointments,
-                                           AppointmentHistoryRepository histories) {
+                                           SystemAuditLogRepository histories) {
         this.visits = visits;
         this.appointments = appointments;
         this.histories = histories;
@@ -94,13 +95,14 @@ public class AppointmentLifecycleServiceImpl implements AppointmentLifecycleServ
             appointments.saveAndFlush(appointment);
 
             if (histories != null) {
-                AppointmentHistory history = new AppointmentHistory();
-                history.setAppointment(appointment);
-                history.setActorUserId(actorUserId);
-                history.setAction("COMPLETE");
-                history.setOldValue(oldSnapshot);
-                history.setNewValue(snapshot(appointment));
-                history.setReason("Hoàn tất lịch hẹn theo lượt khám " + visit.getVisitCode());
+                SystemAuditLog history = AuditService.buildAppointmentHistory(
+                        appointment,
+                        actorUserId,
+                        "COMPLETE",
+                        oldSnapshot,
+                        snapshot(appointment),
+                        "Hoàn tất lịch hẹn theo lượt khám " + visit.getVisitCode()
+                );
                 histories.save(history);
             }
         }

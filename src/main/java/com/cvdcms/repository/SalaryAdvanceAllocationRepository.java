@@ -16,14 +16,14 @@ import java.util.List;
 @Repository
 public interface SalaryAdvanceAllocationRepository extends JpaRepository<SalaryAdvanceAllocation, Long> {
 
-    List<SalaryAdvanceAllocation> findByPayrollItem_ItemId(Long itemId);
+    List<SalaryAdvanceAllocation> findByPayroll_PayrollId(Long payrollId);
 
-    List<SalaryAdvanceAllocation> findByPayrollItem_ItemIdAndStatus(Long itemId, AdvanceAllocationStatus status);
+    List<SalaryAdvanceAllocation> findByPayroll_PayrollIdAndStatus(Long payrollId, AdvanceAllocationStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT a FROM SalaryAdvanceAllocation a WHERE a.payrollItem.itemId = :itemId AND a.status = :status ORDER BY a.allocationId ASC")
-    List<SalaryAdvanceAllocation> findByPayrollItem_ItemIdAndStatusForUpdate(
-            @Param("itemId") Long itemId,
+    @Query("SELECT a FROM SalaryAdvanceAllocation a WHERE a.payroll.payrollId = :payrollId AND a.status = :status ORDER BY a.allocationId ASC")
+    List<SalaryAdvanceAllocation> findByPayroll_PayrollIdAndStatusForUpdate(
+            @Param("payrollId") Long payrollId,
             @Param("status") AdvanceAllocationStatus status
     );
 
@@ -33,15 +33,15 @@ public interface SalaryAdvanceAllocationRepository extends JpaRepository<SalaryA
         SELECT COALESCE(SUM(a.allocatedAmount), 0) FROM SalaryAdvanceAllocation a
         WHERE a.advance.advanceId = :advanceId
           AND a.status = :status
-          AND (:excludeItemId IS NULL OR a.payrollItem.itemId != :excludeItemId)
+          AND (:excludePayrollId IS NULL OR a.payroll.payrollId != :excludePayrollId)
     """)
-    BigDecimal sumAllocatedByAdvanceAndStatusExcludingItem(
+    BigDecimal sumAllocatedByAdvanceAndStatusExcludingPayroll(
             @Param("advanceId") Long advanceId,
             @Param("status") AdvanceAllocationStatus status,
-            @Param("excludeItemId") Long excludeItemId
+            @Param("excludePayrollId") Long excludePayrollId
     );
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("DELETE FROM SalaryAdvanceAllocation a WHERE a.payrollItem.payrollPeriod.periodId = :periodId")
-    void deleteByPeriodId(@Param("periodId") Long periodId);
+    @Query("DELETE FROM SalaryAdvanceAllocation a WHERE a.payroll.branch.branchId = :branchId AND a.payroll.periodCode = :periodCode")
+    void deleteByBranchIdAndPeriodCode(@Param("branchId") Long branchId, @Param("periodCode") String periodCode);
 }

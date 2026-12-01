@@ -46,7 +46,7 @@ public class BranchBankAccountAndVietQrUnitTest {
     @Mock
     private InvoiceRepository invoiceRepository;
     @Mock
-    private InvoiceAuditLogRepository invoiceAuditLogRepository;
+    private SystemAuditLogRepository invoiceAuditLogRepository;
     @Mock
     private PatientProfileRepository patientProfileRepository;
     @Mock

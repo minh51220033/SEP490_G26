@@ -34,8 +34,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class CustomerCareUpgradeUnitTest {
 
-    @Mock private CustomerCareTaskRepository taskRepository;
-    @Mock private CustomerCareInteractionRepository interactionRepository;
+    @Mock private CrmTaskRepository taskRepository;
     @Mock private PatientProfileRepository patientRepository;
     @Mock private BranchRepository branchRepository;
     @Mock private StaffProfileRepository staffRepository;
@@ -95,7 +94,7 @@ class CustomerCareUpgradeUnitTest {
                 taskRepository, visitRepository, prescriptionRepository, appointmentRepository,
                 branchRepository, staffRepository, notificationService, leaveRequestRepository, installmentRepository);
         careService = new CustomerCareServiceImpl(
-                taskRepository, interactionRepository, patientRepository, branchRepository,
+                taskRepository, patientRepository, branchRepository,
                 staffRepository, visitRepository, appointmentRepository, prescriptionRepository, userRepository);
     }
 
@@ -158,11 +157,13 @@ class CustomerCareUpgradeUnitTest {
 
         when(leaveRequestRepository.findByStaffStaffIdOrderBySubmittedAtDesc(20L)).thenReturn(List.of(approved));
         when(appointmentRepository.findByBranchWithDetails(1L)).thenReturn(List.of(inShift, outOfShift));
-        when(taskRepository.existsByLeaveRequestIdAndAppointment_AppointmentIdAndTaskType(
-                55L, 101L, CustomerCareTaskType.DOCTOR_LEAVE_RESCHEDULE)).thenReturn(false, true);
-        when(taskRepository.save(any(CustomerCareTask.class))).thenAnswer(inv -> {
-            CustomerCareTask t = inv.getArgument(0);
+        CrmTask createdHolder[] = new CrmTask[1];
+        when(taskRepository.findByAppointment_AppointmentIdAndTaskTypeIn(eq(101L), any())).thenAnswer(inv ->
+                createdHolder[0] == null ? List.of() : List.of(createdHolder[0]));
+        when(taskRepository.save(any(CrmTask.class))).thenAnswer(inv -> {
+            CrmTask t = inv.getArgument(0);
             t.setTaskId(900L);
+            createdHolder[0] = t;
             return t;
         });
 
@@ -172,9 +173,9 @@ class CustomerCareUpgradeUnitTest {
         int secondRun = automationService.createDoctorLeaveTasksIfMissing(approved);
 
         assertEquals(0, secondRun);
-        ArgumentCaptor<CustomerCareTask> captor = ArgumentCaptor.forClass(CustomerCareTask.class);
+        ArgumentCaptor<CrmTask> captor = ArgumentCaptor.forClass(CrmTask.class);
         verify(taskRepository, times(1)).save(captor.capture());
-        assertEquals(CustomerCareTaskType.DOCTOR_LEAVE_RESCHEDULE, captor.getValue().getTaskType());
+        assertEquals(CustomerCareTaskType.DOCTOR_LEAVE_RESCHEDULE, captor.getValue().getCareTaskType());
         assertEquals(55L, captor.getValue().getLeaveRequestId());
         assertEquals(101L, captor.getValue().getAppointment().getAppointmentId());
     }
@@ -201,26 +202,24 @@ class CustomerCareUpgradeUnitTest {
         inst.setStatus(TreatmentPlanInstallmentStatus.PARTIAL);
 
         when(installmentRepository.findByPlan_PlanIdOrderByInstallmentOrderAsc(77L)).thenReturn(List.of(inst));
-        when(taskRepository.findFirstByInstallmentIdAndTaskType(88L, CustomerCareTaskType.PAYMENT_REMINDER))
-                .thenReturn(Optional.empty());
-        when(taskRepository.save(any(CustomerCareTask.class))).thenAnswer(inv -> {
-            CustomerCareTask t = inv.getArgument(0);
+        when(taskRepository.findByPatientProfileIdAndTypesWithDetails(eq(10L), any())).thenReturn(List.of());
+        when(taskRepository.save(any(CrmTask.class))).thenAnswer(inv -> {
+            CrmTask t = inv.getArgument(0);
             t.setTaskId(901L);
             return t;
         });
 
         automationService.onInstallmentPaymentRecorded(new InstallmentPaymentRecordedCareEvent(77L));
 
-        ArgumentCaptor<CustomerCareTask> savedCaptor = ArgumentCaptor.forClass(CustomerCareTask.class);
+        ArgumentCaptor<CrmTask> savedCaptor = ArgumentCaptor.forClass(CrmTask.class);
         verify(taskRepository).save(savedCaptor.capture());
-        CustomerCareTask created = savedCaptor.getValue();
-        assertEquals(CustomerCareTaskType.PAYMENT_REMINDER, created.getTaskType());
+        CrmTask created = savedCaptor.getValue();
+        assertEquals(CustomerCareTaskType.PAYMENT_REMINDER, created.getCareTaskType());
         assertEquals("T_MINUS_3", created.getReminderStage());
         assertEquals(88L, created.getInstallmentId());
 
         // Same stage again -> idempotent, no extra notification
-        when(taskRepository.findFirstByInstallmentIdAndTaskType(88L, CustomerCareTaskType.PAYMENT_REMINDER))
-                .thenReturn(Optional.of(created));
+        when(taskRepository.findByPatientProfileIdAndTypesWithDetails(eq(10L), any())).thenReturn(List.of(created));
         automationService.reconcileInstallmentsForPlan(77L);
         verify(taskRepository, times(1)).save(any());
 
@@ -228,18 +227,18 @@ class CustomerCareUpgradeUnitTest {
         inst.setPaidAmount(new BigDecimal("10000000"));
         inst.setStatus(TreatmentPlanInstallmentStatus.PAID);
         automationService.onInstallmentPaymentRecorded(new InstallmentPaymentRecordedCareEvent(77L));
-        assertEquals(CustomerCareTaskStatus.COMPLETED, created.getStatus());
+        assertEquals(CustomerCareTaskStatus.COMPLETED, created.getCareStatus());
     }
 
     @Test
     void failedContactResult_keepsTaskInProgress_neverAutoCompletes() {
-        CustomerCareTask task = new CustomerCareTask();
+        CrmTask task = new CrmTask();
         task.setTaskId(500L);
         task.setTaskCode("TASK500");
         task.setBranch(branch);
         task.setPatientProfile(patient);
-        task.setTaskType(CustomerCareTaskType.APPOINTMENT_REMINDER);
-        task.setStatus(CustomerCareTaskStatus.PENDING);
+        task.setCareTaskType(CustomerCareTaskType.APPOINTMENT_REMINDER);
+        task.setCareStatus(CustomerCareTaskStatus.PENDING);
         task.setDueDate(LocalDate.now());
 
         when(userRepository.findById(300L)).thenReturn(Optional.of(receptionist.getUser()));
@@ -248,7 +247,6 @@ class CustomerCareUpgradeUnitTest {
         when(branchRepository.findByIsActiveTrueOrderByBranchNameAsc()).thenReturn(List.of(branch));
         when(taskRepository.findByIdWithDetails(500L)).thenReturn(Optional.of(task));
         when(staffRepository.findByUser_UserId(300L)).thenReturn(Optional.of(receptionist));
-        when(interactionRepository.findByTaskIdWithDetails(500L)).thenReturn(List.of());
 
         CustomerCareInteractionCreateDTO dto = new CustomerCareInteractionCreateDTO();
         dto.setChannel("PHONE_CALL");
@@ -287,10 +285,10 @@ class CustomerCareUpgradeUnitTest {
 
     @Test
     void notificationService_computesPerUserTabUnreadCounts() {
-        CustomerCareTask t1 = new CustomerCareTask();
+        CrmTask t1 = new CrmTask();
         t1.setTaskId(1L);
-        t1.setTaskType(CustomerCareTaskType.DOCTOR_LEAVE_RESCHEDULE);
-        t1.setStatus(CustomerCareTaskStatus.PENDING);
+        t1.setCareTaskType(CustomerCareTaskType.DOCTOR_LEAVE_RESCHEDULE);
+        t1.setCareStatus(CustomerCareTaskStatus.PENDING);
         t1.setDueDate(LocalDate.now());
 
         SystemNotification n1 = new SystemNotification();

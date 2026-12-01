@@ -17,7 +17,7 @@ import com.cvdcms.repository.OperatingExpenseRepository;
 import com.cvdcms.repository.PatientProfileRepository;
 import com.cvdcms.repository.PaymentRepository;
 import com.cvdcms.repository.RefundRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
+import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.SupplierPaymentRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.DebtService;
@@ -60,7 +60,7 @@ public class PaymentPageController {
     private final PatientProfileRepository patientProfileRepository;
     private final PaymentRepository paymentRepository;
     private final UserRepository userRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private final StaffProfileRepository staffProfileRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.repository.TreatmentPlanRepository treatmentPlanRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -103,7 +103,7 @@ public class PaymentPageController {
             PatientProfileRepository patientProfileRepository,
             PaymentRepository paymentRepository,
             UserRepository userRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository
+            StaffProfileRepository staffProfileRepository
     ) {
         this.paymentService = paymentService;
         this.refundService = refundService;
@@ -113,7 +113,7 @@ public class PaymentPageController {
         this.patientProfileRepository = patientProfileRepository;
         this.paymentRepository = paymentRepository;
         this.userRepository = userRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
+        this.staffProfileRepository = staffProfileRepository;
     }
 
     /**
@@ -128,11 +128,11 @@ public class PaymentPageController {
             PatientProfileRepository patientProfileRepository,
             PaymentRepository paymentRepository,
             UserRepository userRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
+            StaffProfileRepository staffProfileRepository,
             com.cvdcms.repository.TreatmentPlanRepository treatmentPlanRepository
     ) {
         this(paymentService, refundService, debtService, branchRepository, invoiceRepository,
-                patientProfileRepository, paymentRepository, userRepository, staffBranchAssignmentRepository);
+                patientProfileRepository, paymentRepository, userRepository, staffProfileRepository);
         this.treatmentPlanRepository = treatmentPlanRepository;
     }
 
@@ -172,7 +172,9 @@ public class PaymentPageController {
         if (isFinanceAdminOrAccountant(userId)) {
             return branchRepository.findAll();
         }
-        List<Long> branchIds = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE);
+        List<Long> branchIds = staffProfileRepository.findByUserUserId(userId)
+                .map(sp -> (List<Long>) new java.util.ArrayList<>(sp.getActiveBranchIds()))
+                .orElseGet(List::of);
         if (branchIds.isEmpty()) {
             User u = userRepository.findById(userId).orElse(null);
             if (u != null && u.getBranch() != null && u.getBranch().getBranchId() != null) {
@@ -192,7 +194,9 @@ public class PaymentPageController {
         if (isFinanceAdminOrAccountant(userId)) {
             return requestedBranchId;
         }
-        List<Long> activeBranchIds = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE);
+        List<Long> activeBranchIds = staffProfileRepository.findByUserUserId(userId)
+                .map(sp -> (List<Long>) new java.util.ArrayList<>(sp.getActiveBranchIds()))
+                .orElseGet(List::of);
         if (activeBranchIds.isEmpty()) {
             User u = userRepository.findById(userId).orElse(null);
             if (u != null && u.getBranch() != null && u.getBranch().getBranchId() != null) {

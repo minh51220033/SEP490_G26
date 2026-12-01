@@ -1,10 +1,10 @@
 package com.cvdcms.controller;
 
-import com.cvdcms.entity.AttendanceRecord;
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
 import com.cvdcms.service.AttendanceService;
+import com.cvdcms.service.AttendanceService.AttendanceRecordView;
 import com.cvdcms.service.BranchService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -122,12 +122,12 @@ public class AttendanceController {
         model.addAttribute("staff", staff);
         if (staff != null) {
             LocalDate today = LocalDate.now();
-            AttendanceRecord todayRecord = attendanceService.findRecord(staff.getStaffId(), today);
+            AttendanceRecordView todayRecord = attendanceService.findRecord(staff.getStaffId(), today);
             var todayShifts = attendanceService.getTodayShifts(staff.getStaffId(), today);
             model.addAttribute("todayShifts", todayShifts);
             model.addAttribute("todayRecord", todayRecord);
 
-            List<AttendanceRecord> history = attendanceService.getMyHistory(staff.getStaffId(), selected);
+            List<AttendanceRecordView> history = attendanceService.getMyHistory(staff.getStaffId(), selected);
             model.addAttribute("history", history);
             model.addAttribute("summary", attendanceService.summarize(history));
             model.addAttribute("shiftLabelsByDate",
@@ -169,7 +169,7 @@ public class AttendanceController {
             return "redirect:/home";
         }
         try {
-            AttendanceRecord r = attendanceService.checkIn(user.getUserId(), clientIp(request));
+            AttendanceRecordView r = attendanceService.checkIn(user.getUserId(), clientIp(request));
             ra.addFlashAttribute("successMessage", r.getStatus().name().equals("LATE")
                     ? "Check-in thành công (đi muộn so với giờ bắt đầu ca)."
                     : "Check-in thành công. Chúc bạn một ngày làm việc tốt!");
@@ -249,7 +249,7 @@ public class AttendanceController {
             model.addAttribute("currentBranchName", null);
         }
 
-        List<AttendanceRecord> records = attendanceService.getBranchHistory(branchId, selected);
+        List<AttendanceRecordView> records = attendanceService.getBranchHistory(branchId, selected);
         model.addAttribute("records", records);
         model.addAttribute("summary", attendanceService.summarize(records));
         model.addAttribute("staffSummary", attendanceService.summarizeByStaff(branchId, selected, records));

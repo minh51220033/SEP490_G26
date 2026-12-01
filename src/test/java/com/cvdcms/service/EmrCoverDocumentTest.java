@@ -1,10 +1,9 @@
 package com.cvdcms.service;
 
-import com.cvdcms.entity.EmrDocument;
-import com.cvdcms.entity.EmrRecord;
-import com.cvdcms.entity.EmrRecordVersion;
+import com.cvdcms.entity.Visit;
 import com.cvdcms.entity.enums.EmrRecordStatus;
 import com.cvdcms.entity.enums.EmrVersionStatus;
+import com.cvdcms.entity.vo.EmrRecordVO;
 import com.cvdcms.security.EmrAccess;
 
 import com.cvdcms.entity.User;
@@ -32,11 +31,7 @@ class EmrCoverDocumentTest {
     @Mock
     private EmrAccess access;
     @Mock
-    private EmrRecordRepository records;
-    @Mock
-    private EmrRecordVersionRepository versions;
-    @Mock
-    private EmrAuditEventRepository audits;
+    private SystemAuditLogRepository audits;
     @Mock
     private VisitRepository visits;
     @Mock
@@ -48,15 +43,11 @@ class EmrCoverDocumentTest {
     @Mock
     private PrescriptionRepository prescriptions;
     @Mock
-    private ClinicalPhotoRepository photos;
-    @Mock
-    private NanopixXraySyncLogRepository xrays;
-    @Mock
     private LaboOrderRepository laboOrders;
     @Mock
     private TreatmentPlanRepository treatmentPlans;
     @Mock
-    private EmrAttachmentRepository attachments;
+    private MedicalAttachmentRepository attachments;
     @Mock
     private EmrAttachmentStorage attachmentStorage;
     @Mock
@@ -72,9 +63,9 @@ class EmrCoverDocumentTest {
     void setUp() {
         mapper = new ObjectMapper();
         service = new EmrModuleService(
-                access, records, versions, audits, visits, examinations,
-                diagnoses, performedServices, prescriptions, photos,
-                xrays, laboOrders, treatmentPlans, attachments, attachmentStorage,
+                access, audits, visits, examinations,
+                diagnoses, performedServices, prescriptions,
+                laboOrders, treatmentPlans, attachments, attachmentStorage,
                 staffProfiles, patientProfiles, mapper);
         emrViewText = new EmrViewText();
     }
@@ -140,28 +131,36 @@ class EmrCoverDocumentTest {
         EmrAccess.Scope scope = new EmrAccess.Scope(mockUser, true, true, Set.of(1L));
         when(access.require(session)).thenReturn(scope);
 
-        EmrRecord record = new EmrRecord();
-        record.setRecordId(3L);
-        record.setCurrentVersionNumber(1);
-        record.setStatus(EmrRecordStatus.DRAFT);
+        Visit visit = new Visit();
+        visit.setVisitId(3L);
+        visit.setVisitCode("KB-3");
         Branch branch = new Branch();
         branch.setBranchId(1L);
-        record.setBranch(branch);
+        visit.setBranch(branch);
+        com.cvdcms.entity.StaffProfile docStaff = new com.cvdcms.entity.StaffProfile();
+        docStaff.setStaffId(10L);
+        docStaff.setUser(mockUser);
+        visit.setPrimaryDoctor(docStaff);
 
-        EmrRecordVersion version = new EmrRecordVersion();
-        version.setVersionId(10L);
-        version.setVersionNumber(1);
-        version.setStatus(EmrVersionStatus.DRAFT);
-
-        EmrDocument coverDoc = new EmrDocument();
+        EmrRecordVO.EmrDocumentVO coverDoc = new EmrRecordVO.EmrDocumentVO();
         coverDoc.setDocumentCode("COVER");
         coverDoc.setTitle("Bìa hồ sơ bệnh án");
         coverDoc.setContentJson("{\"manual\":{}}");
-        version.getDocuments().add(coverDoc);
-        record.getVersions().add(version);
 
-        when(records.findDetailsById(3L)).thenReturn(Optional.of(record));
-        when(versions.findByRecord_RecordIdAndVersionNumber(3L, 1)).thenReturn(Optional.of(version));
+        EmrRecordVO.EmrVersionVO version = new EmrRecordVO.EmrVersionVO();
+        version.setVersionId(3001L);
+        version.setVersionNumber(1);
+        version.setStatus(EmrVersionStatus.DRAFT);
+        version.getDocuments().add(coverDoc);
+
+        EmrRecordVO record = new EmrRecordVO();
+        record.setRecordCode("EMR-3");
+        record.setCurrentVersionNumber(1);
+        record.setStatus(EmrRecordStatus.DRAFT);
+        record.getVersions().add(version);
+        visit.setEmrRecord(record);
+
+        when(visits.findWithDetailsById(3L)).thenReturn(Optional.of(visit));
 
         Map<String, String> submitted = new HashMap<>();
         submitted.put("archiveNo", "LT-2026-001");

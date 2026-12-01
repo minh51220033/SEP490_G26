@@ -2,10 +2,10 @@ package com.cvdcms.service;
 
 import com.cvdcms.DTO.FinancialMetricsDTO;
 import com.cvdcms.DTO.InvoiceAdjustmentRequestDTO;
+import com.cvdcms.DTO.InvoiceAuditLogView;
 import com.cvdcms.DTO.InvoiceCalculationPreviewDTO;
 import com.cvdcms.DTO.InvoiceCreateRequestDTO;
 import com.cvdcms.entity.Invoice;
-import com.cvdcms.entity.InvoiceAuditLog;
 import com.cvdcms.entity.PerformedService;
 import com.cvdcms.entity.enums.InvoicePaymentStatus;
 import com.cvdcms.entity.enums.InvoiceStatus;
@@ -39,7 +39,7 @@ public interface InvoiceService {
 
     Invoice cancelInvoice(Long invoiceId, String reason, Long staffUserId);
 
-    List<InvoiceAuditLog> getInvoiceAuditLogs(Long invoiceId);
+    List<InvoiceAuditLogView> getInvoiceAuditLogs(Long invoiceId);
 
     FinancialMetricsDTO getFinancialMetrics(Long branchId, LocalDateTime startDate, LocalDateTime endDate);
 

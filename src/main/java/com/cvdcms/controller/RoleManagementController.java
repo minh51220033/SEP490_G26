@@ -1,11 +1,11 @@
 package com.cvdcms.controller;
 
-import com.cvdcms.entity.Permission;
-import com.cvdcms.entity.Role;
 import com.cvdcms.entity.User;
-import com.cvdcms.repository.PermissionRepository;
-import com.cvdcms.repository.RoleRepository;
+import com.cvdcms.entity.vo.UserAccessControlVO;
 import com.cvdcms.repository.UserRepository;
+import com.cvdcms.security.RbacCatalog;
+import com.cvdcms.security.RbacCatalog.PermissionView;
+import com.cvdcms.security.RbacCatalog.RoleView;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -33,17 +33,9 @@ public class RoleManagementController {
 
     private static final Pattern ROLE_CODE_PATTERN = Pattern.compile("^[A-Z][A-Z0-9_]{1,49}$");
 
-    private final RoleRepository roleRepository;
-    private final PermissionRepository permissionRepository;
     private final UserRepository userRepository;
 
-    public RoleManagementController(
-            RoleRepository roleRepository,
-            PermissionRepository permissionRepository,
-            UserRepository userRepository
-    ) {
-        this.roleRepository = roleRepository;
-        this.permissionRepository = permissionRepository;
+    public RoleManagementController(UserRepository userRepository) {
         this.userRepository = userRepository;
     }
 
@@ -151,17 +143,15 @@ public class RoleManagementController {
         requireAdmin(session);
         addLayoutAttributes(session, model);
 
-        ensureStandardPermissionsExist();
-
-        List<Role> roles = roleRepository.findAllWithPermissions();
-        List<Permission> allPermissions = permissionRepository.findAllByOrderByModuleAscPermissionCodeAsc();
+        List<RoleView> roles = RbacCatalog.getAllSyntheticRoles();
+        List<PermissionView> allPermissions = RbacCatalog.getAllSyntheticPermissions();
 
         Map<String, String> moduleLabels = getOrderedModuleLabels();
-        Map<String, List<Permission>> permissionsByModule = new LinkedHashMap<>();
+        Map<String, List<PermissionView>> permissionsByModule = new LinkedHashMap<>();
         for (String modKey : moduleLabels.keySet()) {
             permissionsByModule.put(modKey, new ArrayList<>());
         }
-        for (Permission p : allPermissions) {
+        for (PermissionView p : allPermissions) {
             String mod = p.getModule() != null ? p.getModule().trim().toUpperCase() : "OTHER";
             permissionsByModule.computeIfAbsent(mod, k -> new ArrayList<>()).add(p);
         }
@@ -173,7 +163,7 @@ public class RoleManagementController {
 
         // Đếm số lượng tài khoản đang gắn với từng vai trò
         Map<Long, Integer> userCountByRoleId = new HashMap<>();
-        for (Role r : roles) {
+        for (RoleView r : roles) {
             if (r.getRoleId() != null) {
                 List<User> usersWithRole = userRepository.findByRole_RoleId(r.getRoleId().intValue());
                 userCountByRoleId.put(r.getRoleId(), usersWithRole.size());
@@ -181,7 +171,7 @@ public class RoleManagementController {
         }
 
         // Tự động đồng bộ: Tài khoản thuộc vai trò đang tạm ngưng thì chuyển sang Đã khóa (isActive = false)
-        for (Role r : roles) {
+        for (RoleView r : roles) {
             if (r.getRoleId() != null && Boolean.FALSE.equals(r.getIsActive()) && !isAdminRole(r)) {
                 List<User> usersWithRole = userRepository.findByRole_RoleId(r.getRoleId().intValue());
                 for (User u : usersWithRole) {
@@ -194,7 +184,7 @@ public class RoleManagementController {
         }
 
         // Xác định vai trò đang được chọn để xem/cấu hình quyền
-        Role selectedRole = null;
+        RoleView selectedRole = null;
         if (editRoleId != null) {
             selectedRole = roles.stream()
                     .filter(r -> r.getRoleId() != null && r.getRoleId().equals(editRoleId))
@@ -210,7 +200,7 @@ public class RoleManagementController {
 
         Set<Long> selectedPermissionIds = selectedRole != null && selectedRole.getPermissions() != null
                 ? selectedRole.getPermissions().stream()
-                        .map(Permission::getPermissionId)
+                        .map(PermissionView::getPermissionId)
                         .filter(Objects::nonNull)
                         .collect(Collectors.toSet())
                 : Set.of();
@@ -223,7 +213,7 @@ public class RoleManagementController {
             selectedPermissionIds = allPermissions.stream()
                     .filter(p -> p.getPermissionCode() == null
                             || !adminExcluded.contains(p.getPermissionCode().trim().toUpperCase()))
-                    .map(Permission::getPermissionId)
+                    .map(PermissionView::getPermissionId)
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
         }
@@ -274,23 +264,23 @@ public class RoleManagementController {
                 throw new IllegalArgumentException("Mã vai trò này thuộc nhóm đặc quyền hệ thống, không thể tạo trùng.");
             }
 
-            if (roleRepository.existsByRoleNameIgnoreCase(normalizedCode)) {
+            if (RbacCatalog.findRoleByCode(normalizedCode) != null) {
                 throw new IllegalArgumentException("Mã vai trò '" + normalizedCode + "' đã tồn tại trong hệ thống.");
             }
 
-            Role newRole = new Role();
-            newRole.setRoleName(normalizedCode);
-            newRole.setDisplayName(cleanDisplayName);
-            newRole.setDescription(description != null && !description.trim().isEmpty() ? description.trim() : null);
-            newRole.setIsSystem(false);
-            newRole.setIsActive(true);
+            List<String> permCodes = permissionIds == null ? List.of()
+                    : findPermissionsWithImpliedView(permissionIds).stream()
+                            .map(PermissionView::getPermissionCode)
+                            .filter(Objects::nonNull)
+                            .toList();
 
-            if (permissionIds != null && !permissionIds.isEmpty()) {
-                List<Permission> perms = findPermissionsWithImpliedView(permissionIds);
-                newRole.getPermissions().addAll(perms);
-            }
-
-            Role saved = roleRepository.save(newRole);
+            RbacCatalog.RoleDef savedDef = RbacCatalog.createCustomRole(
+                    normalizedCode,
+                    cleanDisplayName,
+                    description != null && !description.trim().isEmpty() ? description.trim() : null,
+                    permCodes
+            );
+            RoleView saved = RbacCatalog.toSyntheticRole(savedDef);
             redirectAttributes.addFlashAttribute(
                     "successMessage",
                     "Đã mở rộng thêm vai trò mới: " + saved.getDisplayName() + " (" + saved.getRoleName() + ") với "
@@ -317,8 +307,11 @@ public class RoleManagementController {
         requireAdmin(session);
 
         try {
-            Role role = roleRepository.findByIdWithPermissions(roleId)
-                    .orElseThrow(() -> new IllegalArgumentException("Vai trò không tồn tại."));
+            RbacCatalog.RoleDef roleDef = RbacCatalog.findRoleById(roleId);
+            if (roleDef == null) {
+                throw new IllegalArgumentException("Vai trò không tồn tại.");
+            }
+            RoleView role = RbacCatalog.toSyntheticRole(roleDef);
 
             if (isAdminRole(role)) {
                 throw new IllegalArgumentException("Vai trò Quản trị viên hệ thống có toàn quyền cố định, không thể thu hồi quyền.");
@@ -333,36 +326,40 @@ public class RoleManagementController {
                 throw new IllegalArgumentException("Tên hiển thị vai trò không được để trống.");
             }
 
-            role.setDisplayName(cleanDisplayName);
-            role.setDescription(description != null && !description.trim().isEmpty() ? description.trim() : null);
+            roleDef.setDisplayName(cleanDisplayName);
+            roleDef.setDescription(description != null && !description.trim().isEmpty() ? description.trim() : null);
 
-            Set<Permission> oldPerms = new HashSet<>(role.getPermissions());
-            Set<Permission> newPerms = new HashSet<>();
+            Set<String> oldCodes = new HashSet<>(roleDef.getPermissionCodes());
+            Set<String> newCodes = new LinkedHashSet<>();
             if (permissionIds != null && !permissionIds.isEmpty()) {
-                newPerms.addAll(findPermissionsWithImpliedView(permissionIds));
+                for (PermissionView p : findPermissionsWithImpliedView(permissionIds)) {
+                    if (p.getPermissionCode() != null) {
+                        newCodes.add(p.getPermissionCode().trim().toUpperCase());
+                    }
+                }
             }
 
-            Set<Permission> addedPerms = new HashSet<>(newPerms);
-            addedPerms.removeAll(oldPerms);
+            Set<String> addedCodes = new HashSet<>(newCodes);
+            addedCodes.removeAll(oldCodes);
 
-            role.getPermissions().clear();
-            role.getPermissions().addAll(newPerms);
+            RbacCatalog.updateRolePermissions(roleId, newCodes);
 
-            roleRepository.save(role);
-
-            // Đồng bộ sang các tài khoản thuộc vai trò này đang bật tùy chỉnh quyền riêng:
-            // - Gỡ bỏ các quyền đã bị thu hồi khỏi Vai trò
-            // - Tự động bổ sung các quyền mới được Admin cấp thêm cho Vai trò
-            List<User> roleUsers = userRepository.findAll();
+            // Đồng bộ sang các tài khoản thuộc vai trò này đang bật tùy chỉnh quyền riêng
+            List<User> roleUsers = userRepository.findByRole_RoleId(roleId.intValue());
             for (User u : roleUsers) {
-                boolean hasThisRole = u.getRoles() != null && u.getRoles().stream()
-                        .anyMatch(r -> r != null && Objects.equals(r.getRoleId(), roleId));
-                if (hasThisRole && Boolean.TRUE.equals(u.getCustomPermissionsEnabled())) {
-                    u.getCustomPermissions().retainAll(newPerms);
-                    u.getCustomPermissions().addAll(addedPerms);
-                    if (u.getCustomPermissions().size() == newPerms.size()) {
-                        u.setCustomPermissionsEnabled(false);
-                        u.getCustomPermissions().clear();
+                if (Boolean.TRUE.equals(u.getCustomPermissionsEnabled())) {
+                    UserAccessControlVO ac = u.getOrCreateAccessControl();
+                    Set<String> granted = new LinkedHashSet<>(ac.getOrCreateGrantedPermissions());
+                    granted.retainAll(newCodes);
+                    granted.addAll(addedCodes);
+                    if (granted.size() == newCodes.size()) {
+                        ac.setCustomPermissionsEnabled(false);
+                        ac.setGrantedPermissions(new ArrayList<>());
+                        ac.setRevokedPermissions(new ArrayList<>());
+                    } else {
+                        ac.setGrantedPermissions(new ArrayList<>(granted));
+                        List<String> revoked = newCodes.stream().filter(c -> !granted.contains(c)).toList();
+                        ac.setRevokedPermissions(new ArrayList<>(revoked));
                     }
                     userRepository.save(u);
                 }
@@ -370,8 +367,8 @@ public class RoleManagementController {
 
             redirectAttributes.addFlashAttribute(
                     "successMessage",
-                    "Đã cập nhật cấu hình tập quyền cho vai trò '" + role.getDisplayName() + "' ("
-                            + role.getPermissions().size() + " quyền)."
+                    "Đã cập nhật cấu hình tập quyền cho vai trò '" + roleDef.getDisplayName() + "' ("
+                            + roleDef.getPermissionCodes().size() + " quyền)."
             );
             return "redirect:/accounts/roles?editRoleId=" + roleId;
 
@@ -391,19 +388,21 @@ public class RoleManagementController {
         requireAdmin(session);
 
         try {
-            Role role = roleRepository.findById(roleId.intValue())
-                    .orElseThrow(() -> new IllegalArgumentException("Vai trò không tồn tại."));
+            RbacCatalog.RoleDef roleDef = RbacCatalog.findRoleById(roleId);
+            if (roleDef == null) {
+                throw new IllegalArgumentException("Vai trò không tồn tại.");
+            }
+            RoleView role = RbacCatalog.toSyntheticRole(roleDef);
 
-            if (Boolean.TRUE.equals(role.getIsSystem()) || isAdminRole(role) || isPatientRole(role)) {
+            if (roleDef.isSystem() || isAdminRole(role) || isPatientRole(role)) {
                 throw new IllegalArgumentException(
-                        "Vai trò cốt lõi của hệ thống (" + role.getRoleName() + ") được bảo vệ, không thể vô hiệu hóa."
+                        "Vai trò cốt lõi của hệ thống (" + roleDef.getCode() + ") được bảo vệ, không thể vô hiệu hóa."
                 );
             }
 
-            boolean currentlyActive = Boolean.TRUE.equals(role.getIsActive());
+            boolean currentlyActive = roleDef.isActive();
             boolean nextActiveState = !currentlyActive;
-            role.setIsActive(nextActiveState);
-            roleRepository.save(role);
+            roleDef.setActive(nextActiveState);
 
             // Đồng bộ trạng thái Đã khóa / Hoạt động cho toàn bộ tài khoản thuộc vai trò này:
             List<User> assignedUsers = userRepository.findByRole_RoleId(roleId.intValue());
@@ -413,7 +412,7 @@ public class RoleManagementController {
             }
             int userCount = assignedUsers.size();
 
-            String roleDisplay = role.getDisplayName() != null ? role.getDisplayName() : role.getRoleName();
+            String roleDisplay = roleDef.getDisplayName() != null ? roleDef.getDisplayName() : roleDef.getCode();
             String statusText = nextActiveState ? "Kích hoạt lại" : "Ngừng hoạt động";
             String extraMsg = "";
             if (nextActiveState) {
@@ -447,12 +446,15 @@ public class RoleManagementController {
         requireAdmin(session);
 
         try {
-            Role role = roleRepository.findById(roleId.intValue())
-                    .orElseThrow(() -> new IllegalArgumentException("Vai trò không tồn tại."));
+            RbacCatalog.RoleDef roleDef = RbacCatalog.findRoleById(roleId);
+            if (roleDef == null) {
+                throw new IllegalArgumentException("Vai trò không tồn tại.");
+            }
+            RoleView role = RbacCatalog.toSyntheticRole(roleDef);
 
-            if (Boolean.TRUE.equals(role.getIsSystem()) || isAdminRole(role) || isPatientRole(role)) {
+            if (roleDef.isSystem() || isAdminRole(role) || isPatientRole(role)) {
                 throw new IllegalArgumentException(
-                        "Vai trò cốt lõi của hệ thống (" + role.getRoleName() + ") được bảo vệ, không thể xóa."
+                        "Vai trò cốt lõi của hệ thống (" + roleDef.getCode() + ") được bảo vệ, không thể xóa."
                 );
             }
 
@@ -463,14 +465,8 @@ public class RoleManagementController {
                 );
             }
 
-            String roleDisplay = role.getDisplayName() != null ? role.getDisplayName() : role.getRoleName();
-
-            // Xóa liên kết quyền trong bảng trung gian role_permissions
-            role.getPermissions().clear();
-            roleRepository.save(role);
-
-            // Xóa vai trò
-            roleRepository.delete(role);
+            String roleDisplay = roleDef.getDisplayName() != null ? roleDef.getDisplayName() : roleDef.getCode();
+            RbacCatalog.deleteCustomRole(roleId);
 
             redirectAttributes.addFlashAttribute(
                     "successMessage",
@@ -495,56 +491,26 @@ public class RoleManagementController {
      * Đảm bảo nguyên tắc "Quản lý/Thao tác bao hàm quyền Xem" (Write implies Read) ở tầng Backend:
      * Nếu người dùng tích chọn quyền Tạo/Quản lý thì tự động đảm bảo quyền Xem tương ứng cũng được bật.
      */
-    private List<Permission> findPermissionsWithImpliedView(List<Long> permissionIds) {
-        return new ArrayList<>(permissionRepository.findAllById(permissionIds));
-    }
-
-    private void ensureStandardPermissionsExist() {
-        List<com.cvdcms.config.PermissionDataInitializer.PermissionSeed> seeds =
-                com.cvdcms.config.PermissionDataInitializer.getStandardPermissionSeeds();
-        boolean addedAny = false;
-        Map<String, Permission> allMap = new LinkedHashMap<>();
-        for (com.cvdcms.config.PermissionDataInitializer.PermissionSeed seed : seeds) {
-            Optional<Permission> existing = permissionRepository.findByPermissionCodeIgnoreCase(seed.code());
-            Permission perm;
-            if (existing.isPresent()) {
-                perm = existing.get();
-            } else {
-                perm = new Permission();
-                perm.setPermissionCode(seed.code());
-                perm.setModule(seed.module());
-                perm.setDescription(seed.description());
-                perm = permissionRepository.save(perm);
-                addedAny = true;
-            }
-            allMap.put(seed.code().toUpperCase(), perm);
+    private List<PermissionView> findPermissionsWithImpliedView(List<Long> permissionIds) {
+        if (permissionIds == null || permissionIds.isEmpty()) {
+            return List.of();
         }
-        Set<String> adminExcluded = Set.of("HR_MY_ATTENDANCE", "SCHEDULE_MY", "HR_LEAVE_REQUESTS");
-        List<Permission> adminPerms = allMap.values().stream()
-                .filter(p -> p.getPermissionCode() == null
-                        || !adminExcluded.contains(p.getPermissionCode().trim().toUpperCase()))
-                .toList();
-        List<Role> allRoles = roleRepository.findAllWithPermissions();
-        for (Role r : allRoles) {
-            if (isAdminRole(r)) {
-                boolean hasExcluded = r.getPermissions().stream()
-                        .anyMatch(p -> p.getPermissionCode() != null
-                                && adminExcluded.contains(p.getPermissionCode().trim().toUpperCase()));
-                if (addedAny || hasExcluded || r.getPermissions().size() != adminPerms.size()) {
-                    r.getPermissions().clear();
-                    r.getPermissions().addAll(adminPerms);
-                    roleRepository.save(r);
-                }
+        List<PermissionView> list = new ArrayList<>();
+        for (Long id : permissionIds) {
+            RbacCatalog.PermissionDef def = RbacCatalog.findPermissionById(id);
+            if (def != null) {
+                list.add(RbacCatalog.toSyntheticPermission(def));
             }
         }
+        return list;
     }
 
     /**
      * Xây dựng danh sách các Menu Sidebar nghiệp vụ (17 mục khớp 100% Sidebar bên trái và đầy đủ toàn bộ Tab ngang con).
      */
-    private List<FeaturePermissionGroup> buildSidebarGroups(List<Permission> allPermissions) {
-        Map<String, Permission> byCode = new HashMap<>();
-        for (Permission p : allPermissions) {
+    private List<FeaturePermissionGroup> buildSidebarGroups(List<PermissionView> allPermissions) {
+        Map<String, PermissionView> byCode = new HashMap<>();
+        for (PermissionView p : allPermissions) {
             if (p.getPermissionCode() != null) {
                 byCode.put(p.getPermissionCode().trim().toUpperCase(), p);
             }
@@ -1199,7 +1165,7 @@ public class RoleManagementController {
                 for (SubTabSpec sts : gs.subTabSpecs()) {
                     List<PermissionActionItem> tabActions = new ArrayList<>();
                     for (ActionSpec as : sts.actionSpecs()) {
-                        Permission p = byCode.get(as.code());
+                        PermissionView p = byCode.get(as.code());
                         if (p != null) {
                             tabActions.add(new PermissionActionItem(
                                     p.getPermissionId(),
@@ -1221,7 +1187,7 @@ public class RoleManagementController {
                 }
             } else {
                 for (ActionSpec as : gs.actionSpecs()) {
-                    Permission p = byCode.get(as.code());
+                    PermissionView p = byCode.get(as.code());
                     if (p != null) {
                         directActions.add(new PermissionActionItem(
                                 p.getPermissionId(),
@@ -1249,7 +1215,7 @@ public class RoleManagementController {
         return builtGroups;
     }
 
-    private List<ModulePermissionSection> buildModulePermissionSections(List<Permission> allPermissions) {
+    private List<ModulePermissionSection> buildModulePermissionSections(List<PermissionView> allPermissions) {
         List<FeaturePermissionGroup> groups = buildSidebarGroups(allPermissions);
         return List.of(new ModulePermissionSection(
                 "SIDEBAR",
@@ -1294,7 +1260,7 @@ public class RoleManagementController {
                 || "ROLE_PATIENT".equalsIgnoreCase(code);
     }
 
-    private boolean isAdminRole(Role r) {
+    private boolean isAdminRole(RoleView r) {
         if (r == null || r.getRoleName() == null) {
             return false;
         }
@@ -1302,7 +1268,7 @@ public class RoleManagementController {
         return "ADMIN".equalsIgnoreCase(name) || "ROLE_ADMIN".equalsIgnoreCase(name);
     }
 
-    private boolean isPatientRole(Role r) {
+    private boolean isPatientRole(RoleView r) {
         if (r == null || r.getRoleName() == null) {
             return false;
         }

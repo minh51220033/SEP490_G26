@@ -1,7 +1,7 @@
 package com.cvdcms.DTO;
 
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.StaffSchedule;
+import com.cvdcms.entity.StaffShift;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -23,7 +23,7 @@ public class PublicDoctorCardDTO {
     private Long primaryBranchId;
     private List<String> branchNames = new ArrayList<>();
     private List<Branch> activeBranches = new ArrayList<>();
-    private List<StaffSchedule> upcomingSchedules = new ArrayList<>();
+    private List<StaffShift> upcomingSchedules = new ArrayList<>();
 
     public PublicDoctorCardDTO() {
     }
@@ -140,11 +140,11 @@ public class PublicDoctorCardDTO {
         this.activeBranches = activeBranches != null ? activeBranches : new ArrayList<>();
     }
 
-    public List<StaffSchedule> getUpcomingSchedules() {
+    public List<StaffShift> getUpcomingSchedules() {
         return upcomingSchedules;
     }
 
-    public void setUpcomingSchedules(List<StaffSchedule> upcomingSchedules) {
+    public void setUpcomingSchedules(List<StaffShift> upcomingSchedules) {
         this.upcomingSchedules = upcomingSchedules != null ? upcomingSchedules : new ArrayList<>();
     }
 }

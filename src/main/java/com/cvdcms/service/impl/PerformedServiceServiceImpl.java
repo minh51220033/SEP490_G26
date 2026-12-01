@@ -4,6 +4,7 @@ import com.cvdcms.DTO.PerformedServiceRequestDTO;
 import com.cvdcms.DTO.PerformedServiceResponseDTO;
 import com.cvdcms.DTO.ServiceDTO;
 import com.cvdcms.entity.*;
+import com.cvdcms.entity.vo.WorkflowDefinitionVO;
 import com.cvdcms.entity.enums.PerformedServiceStatus;
 import com.cvdcms.entity.enums.ServiceStatus;
 import com.cvdcms.entity.enums.StaffStatus;
@@ -48,21 +49,12 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
     private final TreatmentPlanItemRepository treatmentPlanItemRepository;
     private final TreatmentPlanStageRepository treatmentPlanStageRepository;
     private final TreatmentPlanRepository treatmentPlanRepository;
-    private final com.cvdcms.repository.ClinicalWorkflowTemplateRepository workflowTemplateRepo;
-    private final com.cvdcms.repository.ClinicalWorkflowVersionRepository workflowVersionRepo;
-    private final com.cvdcms.repository.ClinicalWorkflowStepRepository workflowStepRepo;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.StaffBranchAssignmentRepository staffBranchAssignmentRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.repository.DoctorCoverGrantRepository doctorCoverGrantRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.repository.InvoiceItemRepository invoiceItemRepository;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.EmrRecordRepository emrRecordRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.repository.MaterialConsumptionRepository materialConsumptionRepository;
@@ -171,20 +163,8 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
         if (branchId == null) {
             return getAvailableDoctors();
         }
-        java.util.Set<Long> assignedStaffIds = new java.util.HashSet<>();
-        if (staffBranchAssignmentRepository != null) {
-            java.time.LocalDate today = java.time.LocalDate.now();
-            for (StaffBranchAssignment a : staffBranchAssignmentRepository.findByBranchAndStatus(
-                    branchId, com.cvdcms.entity.enums.AssignmentStatus.ACTIVE)) {
-                boolean started = a.getStartDate() == null || !a.getStartDate().isAfter(today);
-                boolean notEnded = a.getEndDate() == null || !a.getEndDate().isBefore(today);
-                if (started && notEnded && a.getStaff() != null && a.getStaff().getStaffId() != null) {
-                    assignedStaffIds.add(a.getStaff().getStaffId());
-                }
-            }
-        }
         return getAvailableDoctors().stream()
-                .filter(s -> assignedStaffIds.contains(s.getStaffId())
+                .filter(s -> s.getActiveBranchIds().contains(branchId)
                         || (s.getUser() != null && s.getUser().getBranch() != null
                             && branchId.equals(s.getUser().getBranch().getBranchId())))
                 .collect(Collectors.toList());
@@ -232,7 +212,6 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
         // Quy tắc BR-EMR-02: Khóa bệnh án lâm sàng bất biến khi chuyển thanh toán, hoàn tất, hủy hoặc EMR đã khóa
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 visit,
-                emrRecordRepository,
                 "Bệnh án lâm sàng đã hoàn tất và khóa bất biến. Không thể thêm dịch vụ thực hiện");
 
         com.cvdcms.entity.Service service = serviceRepository.findById(requestDTO.getServiceId())
@@ -452,9 +431,7 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
         if (stage != null && stage.getStageId() != null) {
             for (WorkflowExecution ex : workflowExecutionRepository.findByPlanStage_StageId(stage.getStageId())) {
                 if (ex.getExecutionId() == null) continue;
-                Long exSvcId = (ex.getVersion() != null && ex.getVersion().getTemplate() != null && ex.getVersion().getTemplate().getService() != null)
-                        ? ex.getVersion().getTemplate().getService().getServiceId()
-                        : null;
+                Long exSvcId = ex.getService() != null ? ex.getService().getServiceId() : null;
                 if (targetSvcId == null || exSvcId == null || java.util.Objects.equals(targetSvcId, exSvcId)) {
                     matchedExecs.put(ex.getExecutionId(), ex);
                 }
@@ -470,9 +447,7 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
                 continue;
             }
             TreatmentPlanStage exStage = ex.getPlanStage() != null ? ex.getPlanStage() : stage;
-            Long exSvcId = (ex.getVersion() != null && ex.getVersion().getTemplate() != null && ex.getVersion().getTemplate().getService() != null)
-                    ? ex.getVersion().getTemplate().getService().getServiceId()
-                    : targetSvcId;
+            Long exSvcId = ex.getService() != null ? ex.getService().getServiceId() : targetSvcId;
             List<TreatmentPlanItem> stageItems = new ArrayList<>();
             if (exStage != null && exStage.getStageId() != null) {
                 for (TreatmentPlanItem it : treatmentPlanItemRepository.findByStage_StageId(exStage.getStageId())) {
@@ -487,13 +462,13 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
             }
 
             List<WorkflowStepExecution> stepExecs = new ArrayList<>(
-                    workflowStepExecutionRepository.findByExecution_ExecutionIdOrderByStep_SequenceOrderAsc(ex.getExecutionId()));
+                    workflowStepExecutionRepository.findByExecution_ExecutionIdOrderBySequenceOrderAsc(ex.getExecutionId()));
             if (stepExecs.isEmpty()) continue;
             stepExecs.sort(java.util.Comparator.comparingInt(se -> se.getStepOrder() != null
                     ? se.getStepOrder()
-                    : (se.getStep() != null && se.getStep().getSequenceOrder() != null ? se.getStep().getSequenceOrder() : 999)));
+                    : (se.getSequenceOrder() != null ? se.getSequenceOrder() : 999)));
             List<WorkflowStepExecution> templateSteps = stepExecs.stream()
-                    .filter(se -> se.getStep() != null && se.getStep().getAdhocExecutionId() == null)
+                    .filter(se -> se.getAdhocExecutionId() == null)
                     .toList();
 
             java.util.Map<Long, TreatmentPlanItem> matchedByStepExecId = new java.util.LinkedHashMap<>();
@@ -509,7 +484,7 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
                 java.util.Set<Integer> usedItemIdx = new java.util.HashSet<>();
                 for (int i = 0; i < stageItems.size() && i < templateSteps.size(); i++) {
                     String in = normalizeStepNamePs(stageItems.get(i).getStepName());
-                    String sn = templateSteps.get(i).getStep() != null ? normalizeStepNamePs(templateSteps.get(i).getStep().getStepName()) : "";
+                    String sn = normalizeStepNamePs(templateSteps.get(i).getStepName());
                     if (!in.isEmpty() && in.equals(sn)) {
                         if (templateSteps.get(i).getStepExecutionId() != null) matchedByStepExecId.put(templateSteps.get(i).getStepExecutionId(), stageItems.get(i));
                         usedStep[i] = true;
@@ -522,7 +497,7 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
                     if (in.isEmpty()) continue;
                     for (int j = 0; j < templateSteps.size(); j++) {
                         if (usedStep[j]) continue;
-                        String sn = templateSteps.get(j).getStep() != null ? normalizeStepNamePs(templateSteps.get(j).getStep().getStepName()) : "";
+                        String sn = normalizeStepNamePs(templateSteps.get(j).getStepName());
                         if (in.equals(sn)) {
                             if (templateSteps.get(j).getStepExecutionId() != null) matchedByStepExecId.put(templateSteps.get(j).getStepExecutionId(), stageItems.get(i));
                             usedStep[j] = true;
@@ -576,14 +551,16 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
                     .findFirst().orElse(null);
             if (firstOpen == null) {
                 ex.setStatus(com.cvdcms.entity.enums.WorkflowExecutionStatus.COMPLETED);
-                ex.setCurrentStep(null);
+                ex.setCurrentStepId(null);
+                ex.setCurrentStepName(null);
                 if (ex.getCompletedAt() == null) ex.setCompletedAt(effectiveTime);
             } else {
                 ex.setStatus(firstOpen.getStatus() == com.cvdcms.entity.enums.WorkflowStepExecutionStatus.PAUSED
                         ? com.cvdcms.entity.enums.WorkflowExecutionStatus.PAUSED
                         : com.cvdcms.entity.enums.WorkflowExecutionStatus.IN_PROGRESS);
                 ex.setCompletedAt(null);
-                ex.setCurrentStep(firstOpen.getStep());
+                ex.setCurrentStepId(firstOpen.getStepId());
+                ex.setCurrentStepName(firstOpen.getStepName());
                 TreatmentPlanItem nextOpenItem = stageItems.stream()
                         .filter(it -> it.getStatus() != TreatmentPlanItemStatus.COMPLETED)
                         .findFirst().orElse(null);
@@ -623,7 +600,6 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
         // Quy tắc BR-EMR-02: Khóa bất biến theo VisitStatus & trạng thái EMR
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 ps.getVisit(),
-                emrRecordRepository,
                 "Bệnh án lâm sàng đã khóa bất biến. Không thể xóa hoặc hủy dịch vụ đã thực hiện");
 
         // Chặn xóa dịch vụ đã được Kế toán xuất hóa đơn còn hiệu lực
@@ -892,23 +868,16 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
         Integer wfStepCount = 0;
         String wfTemplateName = null;
 
-        if (ps.getService() != null && ps.getService().getServiceId() != null) {
-            Optional<com.cvdcms.entity.ClinicalWorkflowTemplate> optTpl = workflowTemplateRepo.findFirstByService_ServiceIdAndStatus(
-                    ps.getService().getServiceId(), com.cvdcms.entity.enums.WorkflowTemplateStatus.ACTIVE);
-            if (optTpl.isEmpty()) {
-                List<com.cvdcms.entity.ClinicalWorkflowTemplate> all = workflowTemplateRepo.findByService_ServiceId(ps.getService().getServiceId());
-                if (!all.isEmpty()) optTpl = Optional.of(all.get(0));
-            }
-
-            if (optTpl.isPresent()) {
-                hasWorkflow = true;
-                com.cvdcms.entity.ClinicalWorkflowTemplate tpl = optTpl.get();
-                wfTemplateId = tpl.getTemplateId();
-                wfTemplateName = tpl.getTemplateName();
-                com.cvdcms.entity.ClinicalWorkflowVersion v = workflowVersionRepo.findFirstByTemplate_TemplateIdOrderByVersionNumberDesc(tpl.getTemplateId()).orElse(null);
-                if (v != null) {
-                    wfStepCount = workflowStepRepo.findByVersion_VersionIdOrderBySequenceOrderAsc(v.getVersionId()).size();
-                }
+        if (ps.getService() != null && ps.getService().getWorkflowDefinition() != null) {
+            WorkflowDefinitionVO def = ps.getService().getWorkflowDefinition();
+            hasWorkflow = true;
+            wfTemplateId = def.getTemplateId() != null ? def.getTemplateId() : ps.getService().getServiceId();
+            wfTemplateName = def.getTemplateName();
+            WorkflowDefinitionVO.WorkflowVersionVO v = def.getActiveOrLatestVersion();
+            if (v != null && v.getSteps() != null) {
+                wfStepCount = (int) v.getSteps().stream()
+                        .filter(s -> s.getAdhocExecutionId() == null)
+                        .count();
             }
         }
 
@@ -987,14 +956,11 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
                 return;
             }
         }
-        if (staffBranchAssignmentRepository != null) {
-            List<Long> branchIds = staffBranchAssignmentRepository.findActiveBranchIdsByStaffId(
-                    doctor.getStaffId(), com.cvdcms.entity.enums.AssignmentStatus.ACTIVE);
-            if (branchIds != null && !branchIds.isEmpty()) {
-                hasBranchInfo = true;
-                if (branchIds.contains(visitBranchId)) {
-                    return;
-                }
+        java.util.Set<Long> branchIds = doctor.getActiveBranchIds();
+        if (!branchIds.isEmpty()) {
+            hasBranchInfo = true;
+            if (branchIds.contains(visitBranchId)) {
+                return;
             }
         }
         if (hasBranchInfo) {

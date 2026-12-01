@@ -10,8 +10,8 @@ import com.cvdcms.security.ReceptionAccess;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
 import com.cvdcms.repository.AppointmentBookingLockRepository;
-import com.cvdcms.repository.AppointmentHistoryRepository;
 import com.cvdcms.repository.BranchRepository;
+import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.service.AppointmentLifecycleService;
 import com.cvdcms.service.impl.AppointmentLifecycleServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,7 +44,7 @@ class ReceptionServiceTest {
     @Mock ReceptionAuditRepository audits;
     @Mock BranchRepository branches;
     @Mock AppointmentBookingLockRepository lockedBranches;
-    @Mock AppointmentHistoryRepository histories;
+    @Mock SystemAuditLogRepository histories;
     @Mock HttpSession session;
 
     AppointmentLifecycleService lifecycle = new AppointmentLifecycleServiceImpl();

@@ -4,36 +4,61 @@ import com.cvdcms.DTO.LinkableUserDTO;
 import com.cvdcms.DTO.StaffAssignmentDTO;
 import com.cvdcms.DTO.StaffFormDTO;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.Role;
-import com.cvdcms.entity.StaffBranchAssignment;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.entity.enums.UserType;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.RoleRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
+import com.cvdcms.security.RbacCatalog;
+import com.cvdcms.security.RbacCatalog.RoleView;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.time.LocalDateTime;
+import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 // Nghiệp vụ Quản lý hồ sơ nhân viên & Phân công chi nhánh - FT41 (UC-03).
 @Service
 public class StaffProfileService {
+
+    public static final class StaffBranchAssignmentView {
+        private Long assignmentId;
+        private StaffProfile staff;
+        private Branch branch;
+        private RoleView role;
+        private Boolean isPrimary = false;
+        private LocalDate startDate;
+        private LocalDate endDate;
+        private AssignmentStatus status = AssignmentStatus.ACTIVE;
+        private LocalDateTime createdAt;
+
+        public Long getAssignmentId() { return assignmentId; }
+        public void setAssignmentId(Long assignmentId) { this.assignmentId = assignmentId; }
+        public StaffProfile getStaff() { return staff; }
+        public void setStaff(StaffProfile staff) { this.staff = staff; }
+        public Branch getBranch() { return branch; }
+        public void setBranch(Branch branch) { this.branch = branch; }
+        public RoleView getRole() { return role; }
+        public void setRole(RoleView role) { this.role = role; }
+        public Boolean getIsPrimary() { return isPrimary; }
+        public void setIsPrimary(Boolean isPrimary) { this.isPrimary = isPrimary; }
+        public LocalDate getStartDate() { return startDate; }
+        public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
+        public LocalDate getEndDate() { return endDate; }
+        public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
+        public AssignmentStatus getStatus() { return status; }
+        public void setStatus(AssignmentStatus status) { this.status = status; }
+        public LocalDateTime getCreatedAt() { return createdAt; }
+        public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    }
 
     private static final String ROLE_DOCTOR = "BAC_SI";
     private static final String ROLE_PATIENT = "BENH_NHAN";
@@ -44,35 +69,25 @@ public class StaffProfileService {
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     private final StaffProfileRepository staffRepository;
-    private final StaffBranchAssignmentRepository assignmentRepository;
     private final BranchRepository branchRepository;
-    private final RoleRepository roleRepository;
     private final UserRepository userRepository;
 
     public StaffProfileService(
             StaffProfileRepository staffRepository,
-            StaffBranchAssignmentRepository assignmentRepository,
             BranchRepository branchRepository,
-            RoleRepository roleRepository,
             UserRepository userRepository) {
         this.staffRepository = staffRepository;
-        this.assignmentRepository = assignmentRepository;
         this.branchRepository = branchRepository;
-        this.roleRepository = roleRepository;
         this.userRepository = userRepository;
     }
 
     // ===================== TRA CỨU (SCR-41.1, 41.4) =====================
 
-    // Tìm kiếm theo Mã NV / Họ tên / CCCD / SĐT và lọc theo chuyên khoa, trạng
-    // thái, chi nhánh.
     @Transactional(readOnly = true)
     public List<StaffProfile> searchStaff(String keyword, String specialty, StaffStatus status, Long branchId) {
         return searchStaff(keyword, specialty, status, branchId, null, null, null, null, null);
     }
 
-    // Tra cứu nâng cao theo từ khóa, chuyên khoa, trạng thái, chi nhánh, vị trí
-    // công việc, CCHN, vai trò, sắp xếp
     @Transactional(readOnly = true)
     public List<StaffProfile> searchStaff(
             String keyword,
@@ -90,33 +105,15 @@ public class StaffProfileService {
         String spec = trimToNull(specialty);
         String pos = trimToNull(positionTitle);
 
-        Set<Long> staffInBranch = null;
-        if (branchId != null) {
-            staffInBranch = new HashSet<>();
-            for (StaffBranchAssignment a : assignmentRepository.findByBranchAndStatus(branchId,
-                    AssignmentStatus.ACTIVE)) {
-                staffInBranch.add(a.getStaff().getStaffId());
-            }
-        }
-
-        Set<Long> staffWithRole = null;
-        if (roleId != null) {
-            staffWithRole = new HashSet<>();
-            for (StaffBranchAssignment a : assignmentRepository.findAllByStatus(AssignmentStatus.ACTIVE)) {
-                if (a.getRole() != null && roleId.equals(a.getRole().getRoleId())) {
-                    staffWithRole.add(a.getStaff().getStaffId());
-                }
-            }
-        }
-
         List<StaffProfile> result = new ArrayList<>();
         for (StaffProfile s : staffRepository.findAllByOrderByStaffCodeAsc()) {
             if (s.getUser() != null && isPureAdminUser(s.getUser())) {
                 continue;
             }
-            boolean hasAdminAssignment = assignmentRepository.findByStaffId(s.getStaffId()).stream()
-                    .anyMatch(a -> a.getRole() != null && (ROLE_ADMIN.equalsIgnoreCase(a.getRole().getRoleName())
-                            || "ROLE_ADMIN".equalsIgnoreCase(a.getRole().getRoleName())));
+            boolean hasAdminAssignment = s.getBranchAssignmentsList().stream()
+                    .anyMatch(a -> a != null && a.getRoleCode() != null
+                            && (ROLE_ADMIN.equalsIgnoreCase(a.getRoleCode())
+                                    || "ROLE_ADMIN".equalsIgnoreCase(a.getRoleCode())));
             if (hasAdminAssignment) {
                 continue;
             }
@@ -133,10 +130,10 @@ public class StaffProfileService {
             if (status != null && s.getStatus() != status) {
                 continue;
             }
-            if (staffInBranch != null && !staffInBranch.contains(s.getStaffId())) {
+            if (branchId != null && !s.getActiveBranchIds().contains(branchId)) {
                 continue;
             }
-            if (staffWithRole != null && !staffWithRole.contains(s.getStaffId())) {
+            if (roleId != null && !staffHasActiveRole(s, roleId)) {
                 continue;
             }
             if ("YES".equalsIgnoreCase(hasLicense)
@@ -150,7 +147,6 @@ public class StaffProfileService {
             result.add(s);
         }
 
-        // Sắp xếp
         if ("fullName".equalsIgnoreCase(sort)) {
             result.sort((a, b) -> {
                 String nameA = a.getFullName() != null ? a.getFullName() : "";
@@ -160,8 +156,8 @@ public class StaffProfileService {
             });
         } else if ("createdAt".equalsIgnoreCase(sort)) {
             result.sort((a, b) -> {
-                java.time.LocalDateTime tA = a.getCreatedAt() != null ? a.getCreatedAt() : java.time.LocalDateTime.MIN;
-                java.time.LocalDateTime tB = b.getCreatedAt() != null ? b.getCreatedAt() : java.time.LocalDateTime.MIN;
+                LocalDateTime tA = a.getCreatedAt() != null ? a.getCreatedAt() : LocalDateTime.MIN;
+                LocalDateTime tB = b.getCreatedAt() != null ? b.getCreatedAt() : LocalDateTime.MIN;
                 return "desc".equalsIgnoreCase(direction) ? tB.compareTo(tA) : tA.compareTo(tB);
             });
         } else if ("positionTitle".equalsIgnoreCase(sort)) {
@@ -179,6 +175,17 @@ public class StaffProfileService {
         }
 
         return result;
+    }
+
+    private boolean staffHasActiveRole(StaffProfile staff, Long roleId) {
+        if (staff == null || roleId == null) return false;
+        RbacCatalog.RoleDef targetRole = RbacCatalog.findRoleById(roleId);
+        boolean inAssignments = staff.getBranchAssignmentsList().stream()
+                .filter(a -> a != null && (a.getStatus() == null || a.getStatus() == AssignmentStatus.ACTIVE))
+                .anyMatch(a -> Objects.equals(a.getRoleId(), roleId)
+                        || (targetRole != null && a.getRoleCode() != null && targetRole.getCode().equalsIgnoreCase(a.getRoleCode())));
+        if (inAssignments) return true;
+        return targetRole != null && staff.getUser() != null && RbacCatalog.hasRole(staff.getUser(), targetRole.getCode());
     }
 
     private boolean matchesKeyword(StaffProfile s, String kwLower) {
@@ -209,52 +216,116 @@ public class StaffProfileService {
         return staffRepository.findDistinctPositionTitles();
     }
 
-    // Các phân công đang hiệu lực gom theo nhân viên - để hiển thị chi nhánh/vai
-    // trò trong danh sách.
     @Transactional(readOnly = true)
-    public Map<Long, List<StaffBranchAssignment>> getActiveAssignmentsByStaff() {
-        Map<Long, List<StaffBranchAssignment>> map = new LinkedHashMap<>();
-        for (StaffBranchAssignment a : assignmentRepository.findAllByStatus(AssignmentStatus.ACTIVE)) {
-            map.computeIfAbsent(a.getStaff().getStaffId(), k -> new ArrayList<>()).add(a);
+    public Map<Long, List<StaffBranchAssignmentView>> getActiveAssignmentsByStaff() {
+        Map<Long, Branch> branchMap = branchRepository.findAll().stream()
+                .collect(Collectors.toMap(Branch::getBranchId, b -> b, (a, b) -> a));
+        Map<Long, List<StaffBranchAssignmentView>> map = new LinkedHashMap<>();
+        for (StaffProfile s : staffRepository.findAll()) {
+            List<StaffBranchAssignmentView> list = buildAssignments(s, branchMap, true);
+            if (!list.isEmpty()) {
+                list.sort((x, y) -> Boolean.compare(Boolean.TRUE.equals(y.getIsPrimary()),
+                        Boolean.TRUE.equals(x.getIsPrimary())));
+                map.put(s.getStaffId(), list);
+            }
         }
-        // Chi nhánh chính luôn đứng đầu.
-        map.values().forEach(list -> list.sort((x, y) -> Boolean.compare(Boolean.TRUE.equals(y.getIsPrimary()),
-                Boolean.TRUE.equals(x.getIsPrimary()))));
         return map;
     }
 
     @Transactional(readOnly = true)
-    public List<StaffBranchAssignment> getAssignments(Long staffId) {
-        return assignmentRepository.findByStaffId(staffId);
+    public List<StaffBranchAssignmentView> getAssignments(Long staffId) {
+        StaffProfile staff = getStaffById(staffId);
+        Map<Long, Branch> branchMap = branchRepository.findAll().stream()
+                .collect(Collectors.toMap(Branch::getBranchId, b -> b, (a, b) -> a));
+        return buildAssignments(staff, branchMap, false);
     }
 
-    // Bác sĩ/nhân viên đang công tác tại chi nhánh - dành cho các phân hệ khác (đặt
-    // lịch, phân công khám).
     @Transactional(readOnly = true)
-    public List<StaffBranchAssignment> getActiveStaffByBranch(Long branchId) {
-        return assignmentRepository.findByBranchAndStatus(branchId, AssignmentStatus.ACTIVE);
+    public List<StaffBranchAssignmentView> getActiveStaffByBranch(Long branchId) {
+        if (branchId == null) return List.of();
+        Map<Long, Branch> branchMap = branchRepository.findAll().stream()
+                .collect(Collectors.toMap(Branch::getBranchId, b -> b, (a, b) -> a));
+        List<StaffBranchAssignmentView> result = new ArrayList<>();
+        for (StaffProfile s : staffRepository.findAll()) {
+            for (StaffBranchAssignmentView a : buildAssignments(s, branchMap, true)) {
+                if (a.getBranch() != null && branchId.equals(a.getBranch().getBranchId())) {
+                    result.add(a);
+                }
+            }
+        }
+        return result;
+    }
+
+    private List<StaffBranchAssignmentView> buildAssignments(
+            StaffProfile staff, Map<Long, Branch> branchMap, boolean activeOnly) {
+        List<StaffBranchAssignmentView> list = new ArrayList<>();
+        for (StaffEmploymentProfileVO.BranchAssignmentVO vo : staff.getBranchAssignmentsList()) {
+            if (vo == null) continue;
+            AssignmentStatus st = vo.getStatus() != null ? vo.getStatus() : AssignmentStatus.ACTIVE;
+            if (activeOnly && st != AssignmentStatus.ACTIVE) continue;
+            list.add(toTransientAssignment(staff, vo, branchMap));
+        }
+        if (list.isEmpty() && staff.getPrimaryBranch() != null) {
+            StaffBranchAssignmentView fallback = new StaffBranchAssignmentView();
+            fallback.setAssignmentId(1L);
+            fallback.setStaff(staff);
+            fallback.setBranch(staff.getPrimaryBranch());
+            if (staff.getUser() != null) {
+                List<String> codes = RbacCatalog.getEffectiveRoleCodes(staff.getUser());
+                if (!codes.isEmpty()) {
+                    RbacCatalog.RoleDef rDef = RbacCatalog.findRoleByCode(codes.get(0));
+                    if (rDef != null) fallback.setRole(RbacCatalog.toSyntheticRole(rDef));
+                }
+            }
+            fallback.setIsPrimary(true);
+            fallback.setStartDate(staff.getHireDate() != null ? staff.getHireDate() : LocalDate.now());
+            fallback.setStatus(AssignmentStatus.ACTIVE);
+            list.add(fallback);
+        }
+        return list;
+    }
+
+    private StaffBranchAssignmentView toTransientAssignment(
+            StaffProfile staff,
+            StaffEmploymentProfileVO.BranchAssignmentVO vo,
+            Map<Long, Branch> branchMap) {
+        StaffBranchAssignmentView a = new StaffBranchAssignmentView();
+        a.setAssignmentId(vo.getAssignmentId());
+        a.setStaff(staff);
+        if (vo.getBranchId() != null) {
+            Branch b = branchMap != null ? branchMap.get(vo.getBranchId())
+                    : branchRepository.findById(vo.getBranchId()).orElse(null);
+            a.setBranch(b);
+        }
+        RbacCatalog.RoleDef rDef = vo.getRoleId() != null
+                ? RbacCatalog.findRoleById(vo.getRoleId())
+                : RbacCatalog.findRoleByCode(vo.getRoleCode());
+        if (rDef != null) {
+            a.setRole(RbacCatalog.toSyntheticRole(rDef));
+        }
+        a.setIsPrimary(Boolean.TRUE.equals(vo.getIsPrimary()));
+        a.setStartDate(vo.getStartDate());
+        a.setEndDate(vo.getEndDate());
+        a.setStatus(vo.getStatus() != null ? vo.getStatus() : AssignmentStatus.ACTIVE);
+        a.setCreatedAt(vo.getCreatedAt());
+        return a;
     }
 
     // ===================== DỮ LIỆU CHO FORM =====================
 
-    // Vai trò có thể phân công cho nhân sự (loại bỏ vai trò Bệnh nhân, Quản trị hệ
-    // thống và vai trò ngừng hoạt động).
     @Transactional(readOnly = true)
-    public List<Role> getAssignableRoles() {
-        List<Role> roles = new ArrayList<>();
-        for (Role r : roleRepository.findAll()) {
-            if (Boolean.TRUE.equals(r.getIsActive())
-                    && !isPatientOrAdminRoleName(r.getRoleName())) {
-                roles.add(r);
+    public List<RoleView> getAssignableRoles() {
+        List<RoleView> roles = new ArrayList<>();
+        for (RbacCatalog.RoleDef r : RbacCatalog.getAllRoles()) {
+            if (r.isActive() && !isPatientOrAdminRoleName(r.getCode())) {
+                roles.add(RbacCatalog.toSyntheticRole(r));
             }
         }
         return roles;
     }
 
     private boolean isPatientOrAdminRoleName(String roleName) {
-        if (roleName == null) {
-            return true;
-        }
+        if (roleName == null) return true;
         String name = roleName.trim();
         return ROLE_PATIENT.equalsIgnoreCase(name)
                 || "ROLE_BENH_NHAN".equalsIgnoreCase(name)
@@ -264,51 +335,41 @@ public class StaffProfileService {
                 || "ROLE_ADMIN".equalsIgnoreCase(name);
     }
 
-    // Xác định vai trò hiện tại của nhân sự: ưu tiên phân công ACTIVE -> vai trò
-    // trên tài khoản liên kết -> lịch sử phân công gần nhất.
     @Transactional(readOnly = true)
-    public Role resolveCurrentStaffRole(StaffProfile staff, List<StaffBranchAssignment> activeAssignments) {
+    public RoleView resolveCurrentStaffRole(StaffProfile staff, List<StaffBranchAssignmentView> activeAssignments) {
         if (activeAssignments != null && !activeAssignments.isEmpty()) {
-            Role primaryActive = activeAssignments.stream()
+            RoleView primaryActive = activeAssignments.stream()
                     .filter(a -> Boolean.TRUE.equals(a.getIsPrimary()) && a.getRole() != null)
-                    .map(StaffBranchAssignment::getRole)
+                    .map(StaffBranchAssignmentView::getRole)
                     .findFirst()
                     .orElse(null);
-            if (primaryActive != null) {
-                return primaryActive;
-            }
-            Role anyActive = activeAssignments.stream()
-                    .map(StaffBranchAssignment::getRole)
-                    .filter(r -> r != null)
+            if (primaryActive != null) return primaryActive;
+            RoleView anyActive = activeAssignments.stream()
+                    .map(StaffBranchAssignmentView::getRole)
+                    .filter(Objects::nonNull)
                     .findFirst()
                     .orElse(null);
-            if (anyActive != null) {
-                return anyActive;
+            if (anyActive != null) return anyActive;
+        }
+        if (staff != null && staff.getUser() != null) {
+            for (String code : RbacCatalog.getEffectiveRoleCodes(staff.getUser())) {
+                if (!isPatientOrAdminRoleName(code)) {
+                    RbacCatalog.RoleDef rDef = RbacCatalog.findRoleByCode(code);
+                    if (rDef != null) return RbacCatalog.toSyntheticRole(rDef);
+                }
             }
         }
-        if (staff != null && staff.getUser() != null && staff.getUser().getRoles() != null) {
-            Role userRole = staff.getUser().getRoles().stream()
-                    .filter(r -> r != null && !isPatientOrAdminRoleName(r.getRoleName()))
-                    .findFirst()
-                    .orElse(null);
-            if (userRole != null) {
-                return userRole;
+        if (staff != null) {
+            for (StaffEmploymentProfileVO.BranchAssignmentVO vo : staff.getBranchAssignmentsList()) {
+                if (vo != null && vo.getRoleCode() != null && !isPatientOrAdminRoleName(vo.getRoleCode())) {
+                    RbacCatalog.RoleDef rDef = RbacCatalog.findRoleByCode(vo.getRoleCode());
+                    if (rDef != null) return RbacCatalog.toSyntheticRole(rDef);
+                }
             }
-        }
-        if (staff != null && staff.getStaffId() != null) {
-            return assignmentRepository.findByStaffId(staff.getStaffId()).stream()
-                    .map(StaffBranchAssignment::getRole)
-                    .filter(r -> r != null && !isPatientOrAdminRoleName(r.getRoleName()))
-                    .findFirst()
-                    .orElse(null);
         }
         return null;
     }
 
-    // Tài khoản chưa gắn hồ sơ nhân sự nào (loại bỏ tài khoản Bệnh nhân thuần và
-    // Admin thuần).
-    // currentUserId: tài khoản đang gắn với hồ sơ đang sửa - vẫn phải được chọn
-    // lại.
     @Transactional(readOnly = true)
     public List<LinkableUserDTO> getLinkableUsers(Long currentUserId) {
         Set<Long> linked = new HashSet<>();
@@ -327,37 +388,33 @@ public class StaffProfileService {
             if (!isCurrent && u.getPatientProfiles() != null && !u.getPatientProfiles().isEmpty()) {
                 continue;
             }
-            boolean hasStaffRole = u.getRoles().stream()
-                    .anyMatch(r -> !ROLE_PATIENT.equalsIgnoreCase(r.getRoleName())
-                            && !ROLE_ADMIN.equalsIgnoreCase(r.getRoleName())
-                            && !"ROLE_ADMIN".equalsIgnoreCase(r.getRoleName()));
+            List<String> roleCodes = RbacCatalog.getEffectiveRoleCodes(u);
+            boolean hasStaffRole = roleCodes.stream().anyMatch(c -> !isPatientOrAdminRoleName(c));
             if (hasStaffRole || isCurrent) {
-                String roleIds = u.getRoles().stream()
+                Set<RoleView> syntheticRoles = RbacCatalog.toSyntheticRoles(u);
+                String roleIds = syntheticRoles.stream()
                         .map(r -> String.valueOf(r.getRoleId()))
                         .collect(Collectors.joining(","));
-                String roleNames = u.getRoles().stream()
-                        .map(Role::getRoleName)
+                String roleNames = syntheticRoles.stream()
+                        .map(RoleView::getRoleName)
                         .collect(Collectors.joining(","));
-                String roleDisplayNames = u.getRoles().stream()
+                String roleDisplayNames = syntheticRoles.stream()
                         .map(r -> r.getDisplayName() != null ? r.getDisplayName() : r.getRoleName())
                         .collect(Collectors.joining(", "));
 
                 String display = u.getUsername() + " (" + u.getEmail() + ")"
                         + (roleDisplayNames.isBlank() ? "" : " - " + roleDisplayNames);
-                users.add(
-                        new LinkableUserDTO(u.getUserId(), u.getUsername(), u.getEmail(), roleIds, roleNames, display));
+                users.add(new LinkableUserDTO(u.getUserId(), u.getUsername(), u.getEmail(), roleIds, roleNames, display));
             }
         }
         return users;
     }
 
     private boolean isPureAdminUser(User user) {
-        if (user == null || user.getRoles() == null || user.getRoles().isEmpty()) {
-            return false;
-        }
-        return user.getRoles().stream()
-                .allMatch(r -> ROLE_ADMIN.equalsIgnoreCase(r.getRoleName())
-                        || "ROLE_ADMIN".equalsIgnoreCase(r.getRoleName()));
+        if (user == null) return false;
+        List<String> codes = RbacCatalog.getEffectiveRoleCodes(user);
+        return !codes.isEmpty() && codes.stream()
+                .allMatch(c -> ROLE_ADMIN.equalsIgnoreCase(c) || "ROLE_ADMIN".equalsIgnoreCase(c));
     }
 
     // ===================== THÊM / SỬA HỒ SƠ (SCR-41.2) =====================
@@ -368,18 +425,20 @@ public class StaffProfileService {
 
         Branch branch = branchRepository.findById(requireId(dto.getBranchId(), "Chi nhánh chính"))
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh."));
-        Role role = findRole(requireId(dto.getRoleId(), "Vai trò"));
+        RbacCatalog.RoleDef roleDef = findRoleDef(requireId(dto.getRoleId(), "Vai trò"));
+        RoleView role = RbacCatalog.toSyntheticRole(roleDef);
 
-        if (ROLE_ADMIN.equalsIgnoreCase(role.getRoleName()) || "ROLE_ADMIN".equalsIgnoreCase(role.getRoleName())) {
+        if (ROLE_ADMIN.equalsIgnoreCase(roleDef.getCode())) {
             throw new IllegalArgumentException("Không thể tạo hồ sơ nhân viên cho vai trò Quản trị hệ thống (Admin).");
         }
 
-        boolean isDoctor = ROLE_DOCTOR.equalsIgnoreCase(role.getRoleName());
+        boolean isDoctor = ROLE_DOCTOR.equalsIgnoreCase(roleDef.getCode()) || "DOCTOR".equalsIgnoreCase(roleDef.getCode());
         if (isDoctor && trimToNull(dto.getPracticeLicenseNo()) == null) {
             throw new IllegalArgumentException("Bác sĩ bắt buộc phải có số chứng chỉ hành nghề (CCHN).");
         }
 
         StaffProfile staff = new StaffProfile();
+        staff.setPrimaryBranch(branch);
 
         String code = trimToNull(dto.getStaffCode());
         if (code == null) {
@@ -398,23 +457,28 @@ public class StaffProfileService {
         syncContactBetweenStaffAndUser(staff, user);
         staff.setUser(user);
 
+        // Phân công chi nhánh chính ban đầu lưu vào employment_profile_json.
+        List<StaffEmploymentProfileVO.BranchAssignmentVO> assignments =
+                staff.getOrCreateEmploymentProfile().getOrCreateBranchAssignments();
+        assignments.add(StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                .assignmentId(1L)
+                .branchId(branch.getBranchId())
+                .branchCode(branch.getBranchCode())
+                .branchName(branch.getBranchName())
+                .roleId(roleDef.getId())
+                .roleCode(roleDef.getCode())
+                .roleDisplayName(roleDef.getDisplayName())
+                .isPrimary(true)
+                .startDate(dto.getHireDate() != null ? dto.getHireDate() : LocalDate.now())
+                .status(AssignmentStatus.ACTIVE)
+                .createdAt(LocalDateTime.now())
+                .build());
+
         StaffProfile saved = staffRepository.save(staff);
 
-        // Phân công chi nhánh chính ban đầu.
-        StaffBranchAssignment assignment = new StaffBranchAssignment();
-        assignment.setStaff(saved);
-        assignment.setBranch(branch);
-        assignment.setRole(role);
-        assignment.setIsPrimary(true);
-        assignment.setStartDate(dto.getHireDate() != null ? dto.getHireDate() : LocalDate.now());
-        assignment.setStatus(AssignmentStatus.ACTIVE);
-        assignmentRepository.save(assignment);
-
-        // Đồng bộ tài khoản đăng nhập: là tài khoản nhân viên, thuộc chi nhánh chính,
-        // vai trò chuyên môn và trạng thái hoạt động.
         if (user != null) {
             syncUserStatusWithStaff(user, saved.getStatus());
-            syncUserWithStaff(user, branch, role);
+            syncUserWithStaff(user, branch, roleDef);
         }
         return saved;
     }
@@ -424,51 +488,46 @@ public class StaffProfileService {
         StaffProfile staff = getStaffById(staffId);
         validateProfile(dto, staff);
 
-        List<StaffBranchAssignment> activeAssignments = assignmentRepository.findByStaffStaffIdAndStatus(staffId,
-                AssignmentStatus.ACTIVE);
+        List<StaffEmploymentProfileVO.BranchAssignmentVO> allVos =
+                staff.getOrCreateEmploymentProfile().getOrCreateBranchAssignments();
+        List<StaffBranchAssignmentView> activeAssignments = buildAssignments(staff, null, true);
 
-        // Nếu người dùng chọn đổi vai trò chuyên môn trên form sửa
-        Role selectedRole = null;
+        RbacCatalog.RoleDef selectedRoleDef = null;
         if (dto.getRoleId() != null) {
-            selectedRole = findRole(dto.getRoleId());
-            if (ROLE_ADMIN.equalsIgnoreCase(selectedRole.getRoleName())
-                    || "ROLE_ADMIN".equalsIgnoreCase(selectedRole.getRoleName())) {
+            selectedRoleDef = findRoleDef(dto.getRoleId());
+            if (ROLE_ADMIN.equalsIgnoreCase(selectedRoleDef.getCode())) {
                 throw new IllegalArgumentException(
                         "Không thể gán vai trò Quản trị hệ thống (Admin) cho hồ sơ nhân sự.");
             }
         }
 
-        Role fixedRole = selectedRole != null ? selectedRole : resolveCurrentStaffRole(staff, activeAssignments);
-        boolean isDoctor = (fixedRole != null && ROLE_DOCTOR.equalsIgnoreCase(fixedRole.getRoleName()));
+        RoleView fixedRole = selectedRoleDef != null
+                ? RbacCatalog.toSyntheticRole(selectedRoleDef)
+                : resolveCurrentStaffRole(staff, activeAssignments);
+        boolean isDoctor = fixedRole != null && (ROLE_DOCTOR.equalsIgnoreCase(fixedRole.getRoleName())
+                || "DOCTOR".equalsIgnoreCase(fixedRole.getRoleName()));
 
-        // Nếu nhân viên đang là bác sĩ thì bắt buộc có CCHN.
         if (isDoctor && trimToNull(dto.getPracticeLicenseNo()) == null) {
             throw new IllegalArgumentException("Bác sĩ bắt buộc phải có số chứng chỉ hành nghề (CCHN).");
         }
 
-        boolean isFixedDoctor = isDoctor;
-        applyProfile(staff, dto, isFixedDoctor);
+        applyProfile(staff, dto, isDoctor);
 
-        // Cập nhật vai trò chuyên môn mới vào phân công chi nhánh chính đang hiệu lực
-        // (nếu có đổi vai trò)
-        if (selectedRole != null) {
-            StaffBranchAssignment primary = activeAssignments.stream()
-                    .filter(a -> Boolean.TRUE.equals(a.getIsPrimary()))
+        if (selectedRoleDef != null) {
+            final RbacCatalog.RoleDef targetRole = selectedRoleDef;
+            allVos.stream()
+                    .filter(a -> a != null && a.getStatus() == AssignmentStatus.ACTIVE && Boolean.TRUE.equals(a.getIsPrimary()))
                     .findFirst()
-                    .orElse(null);
-            if (primary != null
-                    && (primary.getRole() == null || !primary.getRole().getRoleId().equals(selectedRole.getRoleId()))) {
-                primary.setRole(selectedRole);
-                assignmentRepository.save(primary);
-            }
+                    .ifPresent(primary -> {
+                        primary.setRoleId(targetRole.getId());
+                        primary.setRoleCode(targetRole.getCode());
+                        primary.setRoleDisplayName(targetRole.getDisplayName());
+                    });
         }
 
         User previousUser = staff.getUser();
-        Long currentUserId = previousUser != null ? previousUser.getUserId() : null;
         User user = resolveLinkedUser(dto.getUserId(), staff, fixedRole);
 
-        // Nếu gỡ tài khoản cũ hoặc đổi sang tài khoản khác -> giải phóng chi nhánh trên
-        // tài khoản cũ.
         if (previousUser != null && (user == null || !previousUser.getUserId().equals(user.getUserId()))) {
             previousUser.setBranch(null);
             userRepository.save(previousUser);
@@ -478,22 +537,17 @@ public class StaffProfileService {
         staff.setUser(user);
         StaffProfile saved = staffRepository.save(staff);
 
-        // Đồng bộ tài khoản liên kết theo chi nhánh chính hiện tại, vai trò chuyên môn
-        // và trạng thái làm việc.
         if (user != null) {
             syncUserStatusWithStaff(user, saved.getStatus());
-            StaffBranchAssignment primary = activeAssignments.stream()
-                    .filter(a -> Boolean.TRUE.equals(a.getIsPrimary()))
-                    .findFirst()
-                    .orElse(null);
-            Branch primaryBranch = primary != null ? primary.getBranch() : null;
-            Role primaryRole = primary != null && primary.getRole() != null ? primary.getRole() : fixedRole;
-            syncUserWithStaff(user, primaryBranch, primaryRole);
+            Branch primaryBranch = saved.getPrimaryBranch();
+            RbacCatalog.RoleDef primaryRoleDef = selectedRoleDef != null
+                    ? selectedRoleDef
+                    : (fixedRole != null ? RbacCatalog.findRoleByCode(fixedRole.getRoleName()) : null);
+            syncUserWithStaff(user, primaryBranch, primaryRoleDef);
         }
         return saved;
     }
 
-    // Đổi trạng thái làm việc: ACTIVE / INACTIVE.
     @Transactional
     public void changeStatus(Long staffId, StaffStatus status) {
         if (status == null) {
@@ -512,21 +566,22 @@ public class StaffProfileService {
     // ===================== PHÂN CÔNG CHI NHÁNH (SCR-41.3) =====================
 
     @Transactional
-    public StaffBranchAssignment addAssignment(Long staffId, StaffAssignmentDTO dto) {
+    public StaffBranchAssignmentView addAssignment(Long staffId, StaffAssignmentDTO dto) {
         StaffProfile staff = getStaffById(staffId);
 
         Branch branch = branchRepository.findById(requireId(dto.getBranchId(), "Chi nhánh"))
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh."));
 
-        // Tự động lấy vai trò chuyên môn hiện tại của nhân sự này.
-        List<StaffBranchAssignment> active = assignmentRepository.findByStaffStaffIdAndStatus(staffId,
-                AssignmentStatus.ACTIVE);
-        Role role = resolveCurrentStaffRole(staff, active);
-        if (role == null) {
-            role = findRole(requireId(dto.getRoleId(), "Vai trò"));
-        }
+        List<StaffEmploymentProfileVO.BranchAssignmentVO> allVos =
+                staff.getOrCreateEmploymentProfile().getOrCreateBranchAssignments();
+        List<StaffBranchAssignmentView> active = buildAssignments(staff, null, true);
 
-        if (role != null && isPatientOrAdminRoleName(role.getRoleName())) {
+        RoleView role = resolveCurrentStaffRole(staff, active);
+        RbacCatalog.RoleDef roleDef = role != null
+                ? RbacCatalog.findRoleByCode(role.getRoleName())
+                : findRoleDef(requireId(dto.getRoleId(), "Vai trò"));
+
+        if (roleDef == null || isPatientOrAdminRoleName(roleDef.getCode())) {
             throw new IllegalArgumentException(
                     "Không thể phân công vai trò Quản trị hệ thống hoặc Bệnh nhân cho nhân sự chi nhánh.");
         }
@@ -537,162 +592,191 @@ public class StaffProfileService {
             throw new IllegalArgumentException("Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.");
         }
 
-        if (assignmentRepository.existsByStaffStaffIdAndBranchBranchIdAndRoleRoleIdAndStatus(
-                staffId, branch.getBranchId(), role.getRoleId(), AssignmentStatus.ACTIVE)) {
+        boolean dupActive = allVos.stream().anyMatch(a -> a != null
+                && a.getStatus() == AssignmentStatus.ACTIVE
+                && Objects.equals(a.getBranchId(), branch.getBranchId())
+                && Objects.equals(a.getRoleId(), roleDef.getId()));
+        if (dupActive) {
             throw new IllegalArgumentException("Nhân viên đã được phân công vai trò này tại chi nhánh này.");
         }
 
-        if (ROLE_DOCTOR.equalsIgnoreCase(role.getRoleName()) && trimToNull(staff.getPracticeLicenseNo()) == null) {
+        if ((ROLE_DOCTOR.equalsIgnoreCase(roleDef.getCode()) || "DOCTOR".equalsIgnoreCase(roleDef.getCode()))
+                && trimToNull(staff.getPracticeLicenseNo()) == null) {
             throw new IllegalArgumentException(
                     "Cần cập nhật số chứng chỉ hành nghề (CCHN) trong hồ sơ trước khi phân công vai trò Bác sĩ.");
         }
 
-        boolean hasPrimary = active.stream().anyMatch(a -> Boolean.TRUE.equals(a.getIsPrimary()));
+        boolean hasPrimary = allVos.stream()
+                .anyMatch(a -> a != null && a.getStatus() == AssignmentStatus.ACTIVE && Boolean.TRUE.equals(a.getIsPrimary()));
         boolean makePrimary = Boolean.TRUE.equals(dto.getIsPrimary()) || !hasPrimary;
 
-        // Mỗi nhân viên chỉ có một chi nhánh chính đang hiệu lực.
         if (makePrimary) {
-            for (StaffBranchAssignment a : active) {
-                if (Boolean.TRUE.equals(a.getIsPrimary())) {
+            for (StaffEmploymentProfileVO.BranchAssignmentVO a : allVos) {
+                if (a != null && a.getStatus() == AssignmentStatus.ACTIVE && Boolean.TRUE.equals(a.getIsPrimary())) {
                     a.setIsPrimary(false);
-                    assignmentRepository.save(a);
                 }
             }
+            staff.setPrimaryBranch(branch);
         }
 
-        StaffBranchAssignment assignment = assignmentRepository
-                .findByStaffStaffIdAndBranchBranchIdAndRoleRoleIdAndStartDate(
-                        staffId, branch.getBranchId(), role.getRoleId(), start)
-                .orElseGet(StaffBranchAssignment::new);
-        assignment.setStaff(staff);
-        assignment.setBranch(branch);
-        assignment.setRole(role);
-        assignment.setIsPrimary(makePrimary);
-        assignment.setStartDate(start);
-        assignment.setEndDate(end);
-        assignment.setStatus(end != null && end.isBefore(LocalDate.now())
+        AssignmentStatus computedStatus = (end != null && end.isBefore(LocalDate.now()))
                 ? AssignmentStatus.ENDED
-                : AssignmentStatus.ACTIVE);
-        StaffBranchAssignment saved = assignmentRepository.save(assignment);
+                : AssignmentStatus.ACTIVE;
+
+        StaffEmploymentProfileVO.BranchAssignmentVO target = allVos.stream()
+                .filter(a -> a != null
+                        && Objects.equals(a.getBranchId(), branch.getBranchId())
+                        && Objects.equals(a.getRoleId(), roleDef.getId())
+                        && Objects.equals(a.getStartDate(), start))
+                .findFirst()
+                .orElse(null);
+
+        if (target == null) {
+            target = StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                    .assignmentId(nextAssignmentId(allVos))
+                    .branchId(branch.getBranchId())
+                    .branchCode(branch.getBranchCode())
+                    .branchName(branch.getBranchName())
+                    .roleId(roleDef.getId())
+                    .roleCode(roleDef.getCode())
+                    .roleDisplayName(roleDef.getDisplayName())
+                    .createdAt(LocalDateTime.now())
+                    .build();
+            allVos.add(target);
+        }
+        target.setIsPrimary(makePrimary);
+        target.setStartDate(start);
+        target.setEndDate(end);
+        target.setStatus(computedStatus);
+
+        staffRepository.save(staff);
 
         if (staff.getUser() != null) {
-            syncUserWithStaff(staff.getUser(), makePrimary ? branch : null, role);
+            syncUserWithStaff(staff.getUser(), makePrimary ? branch : null, roleDef);
         }
-        return saved;
+        return toTransientAssignment(staff, target, null);
     }
 
-    // Kết thúc phân công (không xóa - giữ lịch sử điều động).
     @Transactional
     public void endAssignment(Long staffId, Long assignmentId) {
-        StaffBranchAssignment assignment = getAssignmentOfStaff(staffId, assignmentId);
-        if (assignment.getStatus() == AssignmentStatus.ENDED) {
+        StaffProfile staff = getStaffById(staffId);
+        StaffEmploymentProfileVO.BranchAssignmentVO vo = findAssignmentVo(staff, assignmentId);
+        if (vo.getStatus() == AssignmentStatus.ENDED) {
             throw new IllegalArgumentException("Phân công này đã kết thúc.");
         }
 
-        boolean wasPrimary = Boolean.TRUE.equals(assignment.getIsPrimary());
-        assignment.setStatus(AssignmentStatus.ENDED);
-        assignment.setIsPrimary(false);
+        boolean wasPrimary = Boolean.TRUE.equals(vo.getIsPrimary());
+        vo.setStatus(AssignmentStatus.ENDED);
+        vo.setIsPrimary(false);
         LocalDate today = LocalDate.now();
-        if (assignment.getEndDate() == null || assignment.getEndDate().isAfter(today)) {
-            assignment.setEndDate(today);
+        if (vo.getEndDate() == null || vo.getEndDate().isAfter(today)) {
+            vo.setEndDate(today);
         }
-        assignmentRepository.save(assignment);
 
-        // Nếu vừa kết thúc chi nhánh chính -> tự chuyển chi nhánh chính sang phân công
-        // còn hiệu lực sớm nhất (hoặc xóa chi nhánh trên tài khoản nếu hết phân công).
         if (wasPrimary) {
-            reassignNextPrimaryOrClearBranch(staffId, assignment.getStaff());
+            reassignNextPrimaryOrClearBranch(staff);
         }
+        staffRepository.save(staff);
     }
 
-    // Cập nhật phân công chi nhánh (ngày bắt đầu, kết thúc, đặt làm chính).
     @Transactional
-    public StaffBranchAssignment updateAssignment(Long staffId, Long assignmentId, StaffAssignmentDTO dto) {
-        StaffBranchAssignment assignment = getAssignmentOfStaff(staffId, assignmentId);
+    public StaffBranchAssignmentView updateAssignment(Long staffId, Long assignmentId, StaffAssignmentDTO dto) {
+        StaffProfile staff = getStaffById(staffId);
+        StaffEmploymentProfileVO.BranchAssignmentVO vo = findAssignmentVo(staff, assignmentId);
 
-        LocalDate start = dto.getStartDate() != null ? dto.getStartDate() : assignment.getStartDate();
+        LocalDate start = dto.getStartDate() != null ? dto.getStartDate() : vo.getStartDate();
         LocalDate end = dto.getEndDate();
         if (start != null && end != null && end.isBefore(start)) {
             throw new IllegalArgumentException("Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.");
         }
 
-        assignment.setStartDate(start);
-        assignment.setEndDate(end);
+        vo.setStartDate(start);
+        vo.setEndDate(end);
 
         LocalDate today = LocalDate.now();
-        boolean wasPrimary = Boolean.TRUE.equals(assignment.getIsPrimary());
+        boolean wasPrimary = Boolean.TRUE.equals(vo.getIsPrimary());
         if (end != null && end.isBefore(today)) {
-            assignment.setStatus(AssignmentStatus.ENDED);
-            assignment.setIsPrimary(false);
-            StaffBranchAssignment saved = assignmentRepository.save(assignment);
+            vo.setStatus(AssignmentStatus.ENDED);
+            vo.setIsPrimary(false);
             if (wasPrimary) {
-                reassignNextPrimaryOrClearBranch(staffId, assignment.getStaff());
+                reassignNextPrimaryOrClearBranch(staff);
             }
-            return saved;
         } else {
-            assignment.setStatus(AssignmentStatus.ACTIVE);
+            vo.setStatus(AssignmentStatus.ACTIVE);
             if (Boolean.TRUE.equals(dto.getIsPrimary())) {
-                assignment.setIsPrimary(true);
-                for (StaffBranchAssignment a : assignmentRepository.findByStaffStaffIdAndStatus(staffId,
-                        AssignmentStatus.ACTIVE)) {
-                    if (!a.getAssignmentId().equals(assignmentId) && Boolean.TRUE.equals(a.getIsPrimary())) {
+                vo.setIsPrimary(true);
+                for (StaffEmploymentProfileVO.BranchAssignmentVO a : staff.getBranchAssignmentsList()) {
+                    if (a != null && !Objects.equals(a.getAssignmentId(), assignmentId)
+                            && a.getStatus() == AssignmentStatus.ACTIVE && Boolean.TRUE.equals(a.getIsPrimary())) {
                         a.setIsPrimary(false);
-                        assignmentRepository.save(a);
                     }
                 }
-                if (assignment.getStaff().getUser() != null) {
-                    syncUserWithStaff(assignment.getStaff().getUser(), assignment.getBranch());
+                if (vo.getBranchId() != null) {
+                    branchRepository.findById(vo.getBranchId()).ifPresent(b -> {
+                        staff.setPrimaryBranch(b);
+                        if (staff.getUser() != null) {
+                            syncUserWithStaff(staff.getUser(), b, null);
+                        }
+                    });
                 }
             }
         }
 
-        return assignmentRepository.save(assignment);
+        staffRepository.save(staff);
+        return toTransientAssignment(staff, vo, null);
     }
 
-    // Đặt một phân công đang hiệu lực làm chi nhánh chính.
     @Transactional
     public void setPrimaryAssignment(Long staffId, Long assignmentId) {
-        StaffBranchAssignment target = getAssignmentOfStaff(staffId, assignmentId);
+        StaffProfile staff = getStaffById(staffId);
+        StaffEmploymentProfileVO.BranchAssignmentVO target = findAssignmentVo(staff, assignmentId);
         if (target.getStatus() != AssignmentStatus.ACTIVE) {
             throw new IllegalArgumentException("Chỉ có thể đặt chi nhánh chính cho phân công đang hiệu lực.");
         }
 
-        for (StaffBranchAssignment a : assignmentRepository.findByStaffStaffIdAndStatus(staffId,
-                AssignmentStatus.ACTIVE)) {
-            boolean isTarget = a.getAssignmentId().equals(assignmentId);
-            if (Boolean.TRUE.equals(a.getIsPrimary()) != isTarget) {
-                a.setIsPrimary(isTarget);
-                assignmentRepository.save(a);
+        for (StaffEmploymentProfileVO.BranchAssignmentVO a : staff.getBranchAssignmentsList()) {
+            if (a != null && a.getStatus() == AssignmentStatus.ACTIVE) {
+                a.setIsPrimary(Objects.equals(a.getAssignmentId(), assignmentId));
             }
         }
-
-        StaffProfile staff = target.getStaff();
-        if (staff.getUser() != null) {
-            syncUserWithStaff(staff.getUser(), target.getBranch());
+        if (target.getBranchId() != null) {
+            branchRepository.findById(target.getBranchId()).ifPresent(b -> {
+                staff.setPrimaryBranch(b);
+                if (staff.getUser() != null) {
+                    syncUserWithStaff(staff.getUser(), b, null);
+                }
+            });
         }
+        staffRepository.save(staff);
     }
 
     // ===================== HÀM HỖ TRỢ =====================
 
-    private StaffBranchAssignment getAssignmentOfStaff(Long staffId, Long assignmentId) {
-        StaffBranchAssignment assignment = assignmentRepository.findById(assignmentId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phân công."));
-        if (!assignment.getStaff().getStaffId().equals(staffId)) {
-            throw new IllegalArgumentException("Phân công không thuộc nhân viên này.");
-        }
-        return assignment;
-    }
-
-    private Role findRole(Long roleId) {
-        return roleRepository.findAll().stream()
-                .filter(r -> r.getRoleId() != null && r.getRoleId().equals(roleId))
+    private StaffEmploymentProfileVO.BranchAssignmentVO findAssignmentVo(StaffProfile staff, Long assignmentId) {
+        return staff.getBranchAssignmentsList().stream()
+                .filter(a -> a != null && Objects.equals(a.getAssignmentId(), assignmentId))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Vai trò không tồn tại."));
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phân công."));
     }
 
-    // Tài khoản liên kết: phải tồn tại, chưa gắn với hồ sơ khác, không phải
-    // Admin/Bệnh nhân và khớp vai trò chuyên môn.
-    private User resolveLinkedUser(Long userId, StaffProfile current, Role expectedRole) {
+    private long nextAssignmentId(List<StaffEmploymentProfileVO.BranchAssignmentVO> list) {
+        return list.stream()
+                .map(StaffEmploymentProfileVO.BranchAssignmentVO::getAssignmentId)
+                .filter(Objects::nonNull)
+                .mapToLong(Long::longValue)
+                .max()
+                .orElse(0L) + 1L;
+    }
+
+    private RbacCatalog.RoleDef findRoleDef(Long roleId) {
+        RbacCatalog.RoleDef def = RbacCatalog.findRoleById(roleId);
+        if (def == null) {
+            throw new IllegalArgumentException("Vai trò không tồn tại.");
+        }
+        return def;
+    }
+
+    private User resolveLinkedUser(Long userId, StaffProfile current, RoleView expectedRole) {
         if (userId == null) {
             return null;
         }
@@ -720,28 +804,18 @@ public class StaffProfileService {
                     "Tài khoản '" + user.getUsername() + "' đã có hồ sơ bệnh nhân nên không thể gắn cho nhân sự.");
         }
 
-        if (!isCurrentLinked && expectedRole != null && user.getRoles() != null && !user.getRoles().isEmpty()) {
-            boolean roleMatches = user.getRoles().stream()
-                    .anyMatch(r -> r.getRoleId() != null && r.getRoleId().equals(expectedRole.getRoleId()));
-            if (!roleMatches) {
-                throw new IllegalArgumentException(
-                        "Vai trò của tài khoản '" + user.getUsername()
-                                + "' không khớp với vai trò chuyên môn của hồ sơ nhân sự.");
-            }
+        if (!isCurrentLinked && expectedRole != null && !RbacCatalog.hasRole(user, expectedRole.getRoleName())) {
+            throw new IllegalArgumentException(
+                    "Vai trò của tài khoản '" + user.getUsername()
+                            + "' không khớp với vai trò chuyên môn của hồ sơ nhân sự.");
         }
 
         return user;
     }
 
-    // Đồng bộ 2 chiều Email và Số điện thoại giữa Hồ sơ nhân sự và Tài khoản liên
-    // kết.
     private void syncContactBetweenStaffAndUser(StaffProfile staff, User user) {
-        if (user == null) {
-            return;
-        }
+        if (user == null) return;
 
-        // Email: nếu hồ sơ nhân sự để trống -> lấy từ tài khoản; nếu có nhập -> cập
-        // nhật sang tài khoản (kiểm tra trùng).
         if (staff.getEmail() == null) {
             staff.setEmail(user.getEmail());
         } else {
@@ -756,8 +830,6 @@ public class StaffProfileService {
             user.setEmail(normalizedEmail);
         }
 
-        // Số điện thoại: nếu hồ sơ nhân sự để trống -> lấy từ tài khoản; nếu có nhập ->
-        // cập nhật sang tài khoản (kiểm tra trùng).
         if (staff.getPhoneNumber() == null) {
             staff.setPhoneNumber(user.getPhoneNumber());
         } else {
@@ -773,60 +845,51 @@ public class StaffProfileService {
         }
     }
 
-    // Đồng bộ trạng thái làm việc của nhân sự sang trạng thái khóa/mở khóa tài
-    // khoản đăng nhập.
     private void syncUserStatusWithStaff(User user, StaffStatus status) {
-        if (user == null || status == null) {
-            return;
-        }
+        if (user == null || status == null) return;
         if (status == StaffStatus.INACTIVE) {
-            user.setIsActive(false);
             user.setStatus("LOCKED");
         } else if (status == StaffStatus.ACTIVE) {
-            user.setIsActive(true);
             user.setStatus("ACTIVE");
         }
     }
 
-    // Chuyển chi nhánh chính sang phân công đang hiệu lực sớm nhất, hoặc xóa chi
-    // nhánh trên tài khoản nếu hết phân công.
-    private void reassignNextPrimaryOrClearBranch(Long staffId, StaffProfile staff) {
-        StaffBranchAssignment next = assignmentRepository.findByStaffStaffIdAndStatus(staffId, AssignmentStatus.ACTIVE)
-                .stream()
-                .min((x, y) -> x.getStartDate().compareTo(y.getStartDate()))
+    private void reassignNextPrimaryOrClearBranch(StaffProfile staff) {
+        StaffEmploymentProfileVO.BranchAssignmentVO next = staff.getBranchAssignmentsList().stream()
+                .filter(a -> a != null && a.getStatus() == AssignmentStatus.ACTIVE)
+                .min(Comparator.comparing(a -> a.getStartDate() != null ? a.getStartDate() : LocalDate.MAX))
                 .orElse(null);
 
         if (next != null) {
             next.setIsPrimary(true);
-            assignmentRepository.save(next);
-            if (staff != null && staff.getUser() != null) {
-                syncUserWithStaff(staff.getUser(), next.getBranch());
+            if (next.getBranchId() != null) {
+                branchRepository.findById(next.getBranchId()).ifPresent(b -> {
+                    staff.setPrimaryBranch(b);
+                    if (staff.getUser() != null) {
+                        syncUserWithStaff(staff.getUser(), b, null);
+                    }
+                });
             }
-        } else if (staff != null && staff.getUser() != null) {
+        } else if (staff.getUser() != null) {
             User user = staff.getUser();
             user.setBranch(null);
             userRepository.save(user);
         }
     }
 
-    // Tài khoản gắn với nhân sự -> loại STAFF và thuộc chi nhánh chính.
-    private void syncUserWithStaff(User user, Branch primaryBranch) {
-        syncUserWithStaff(user, primaryBranch, null);
-    }
-
-    private void syncUserWithStaff(User user, Branch primaryBranch, Role role) {
-        user.setUserType(UserType.STAFF);
+    private void syncUserWithStaff(User user, Branch primaryBranch, RbacCatalog.RoleDef roleDef) {
         if (primaryBranch != null) {
             user.setBranch(primaryBranch);
         }
-        if (role != null) {
-            user.getRoles().clear();
-            user.getRoles().add(role);
+        if (roleDef != null) {
+            RbacCatalog.applyRoleDefToUser(user, roleDef);
+        } else if (user.getUserType() == UserType.PATIENT) {
+            user.setUserType(UserType.STAFF);
         }
         userRepository.save(user);
     }
 
-    private String generateStaffCode(Role role) {
+    private String generateStaffCode(RoleView role) {
         String prefix = role != null && ROLE_DOCTOR.equalsIgnoreCase(role.getRoleName()) ? "BS" : "NV";
         long n = staffRepository.count() + 1;
         String code;
@@ -836,7 +899,6 @@ public class StaffProfileService {
         return code;
     }
 
-    // Kiểm tra dữ liệu hành chính / chuyên môn / lương và chống trùng CCCD, CCHN.
     private void validateProfile(StaffFormDTO dto, StaffProfile current) {
         if (trimToNull(dto.getFullName()) == null) {
             throw new IllegalArgumentException("Họ tên không được để trống.");
@@ -899,8 +961,6 @@ public class StaffProfileService {
         }
     }
 
-    // Chép dữ liệu form vào entity (không đụng tới mã nhân viên & tài khoản liên
-    // kết).
     private void applyProfile(StaffProfile staff, StaffFormDTO dto, boolean isDoctor) {
         staff.setFullName(dto.getFullName().trim());
         staff.setGender(dto.getGender());
@@ -929,9 +989,7 @@ public class StaffProfileService {
     }
 
     private String trimToNull(String value) {
-        if (value == null) {
-            return null;
-        }
+        if (value == null) return null;
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
     }

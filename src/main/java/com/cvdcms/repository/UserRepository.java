@@ -1,17 +1,20 @@
-
 package com.cvdcms.repository;
 
-import com.cvdcms.entity.Role;
 import com.cvdcms.entity.User;
+import com.cvdcms.entity.enums.PrimaryRole;
 import com.cvdcms.entity.enums.UserType;
+import com.cvdcms.security.RbacCatalog;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,525 +25,264 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // 1. CÁC HÀM PHỤC VỤ ĐĂNG NHẬP VÀ XÁC THỰC TÀI KHOẢN
     // =========================================================
 
-    // Tìm tài khoản theo username khi người dùng đăng nhập.
     Optional<User> findByUsername(String username);
 
-    // Tìm tài khoản theo email để xử lý OTP hoặc quên mật khẩu.
     Optional<User> findByEmail(String email);
 
-    // Kiểm tra email đã được tài khoản khác sử dụng hay chưa.
     boolean existsByEmail(String email);
 
-    // Kiểm tra số điện thoại đã được tài khoản khác sử dụng hay chưa.
     boolean existsByPhoneNumber(String phoneNumber);
 
     boolean existsByPhoneNumberIn(Collection<String> phoneNumbers);
 
-    // Kiểm tra username đã tồn tại hay chưa.
     boolean existsByUsername(String username);
 
     Optional<User> findByPhoneNumber(String phoneNumber);
 
-    long countByIsActive(Boolean isActive);
+    long countByStatusIgnoreCase(String status);
 
-    long countByUserType(UserType userType);
+    long countByPrimaryRole(PrimaryRole primaryRole);
+
+    long countByPrimaryRoleNot(PrimaryRole primaryRole);
+
+    List<User> findByStatusIgnoreCase(String status);
+
+    List<User> findByPrimaryRole(PrimaryRole primaryRole);
+
+    List<User> findByPrimaryRoleAndStatusIgnoreCase(PrimaryRole primaryRole, String status);
+
+    default long countByIsActive(Boolean isActive) {
+        if (Boolean.TRUE.equals(isActive)) {
+            return countByStatusIgnoreCase("ACTIVE");
+        }
+        return Math.max(0L, count() - countByStatusIgnoreCase("ACTIVE"));
+    }
+
+    default long countByUserType(UserType userType) {
+        if (userType == null) {
+            return count();
+        }
+        return userType == UserType.PATIENT
+                ? countByPrimaryRole(PrimaryRole.PATIENT)
+                : countByPrimaryRoleNot(PrimaryRole.PATIENT);
+    }
 
     // =========================================================
-    // 2. TÌM TÀI KHOẢN THEO VAI TRÒ
+    // 2. TÌM TÀI KHOẢN THEO VAI TRÒ (DỰA TRÊN primaryRole + accessControl)
     // =========================================================
 
-    // Một tài khoản có thể có nhiều vai trò.
-    // DISTINCT giúp tránh trả về tài khoản trùng lặp khi truy vấn quan hệ.
-    @Query("""
-            SELECT DISTINCT u
-            FROM User u
-            JOIN u.roles r
-            WHERE r = :role
-            """)
-    List<User> findByRole(@Param("role") Role role);
+    default List<User> findByRole(RbacCatalog.RoleView role) {
+        if (role == null || role.getRoleName() == null) {
+            return List.of();
+        }
+        return findAll().stream()
+                .filter(u -> RbacCatalog.hasRole(u, role.getRoleName()))
+                .toList();
+    }
 
-    // Tìm các tài khoản có một vai trò cụ thể theo ID.
-    @Query("""
-            SELECT DISTINCT u
-            FROM User u
-            JOIN u.roles r
-            WHERE r.roleId = :roleId
-            """)
-    List<User> findByRole_RoleId(@Param("roleId") Integer roleId);
+    default List<User> findByRole_RoleId(Integer roleId) {
+        if (roleId == null) {
+            return List.of();
+        }
+        RbacCatalog.RoleDef def = RbacCatalog.findRoleById(roleId.longValue());
+        if (def == null) {
+            return List.of();
+        }
+        return findAll().stream()
+                .filter(u -> RbacCatalog.hasRole(u, def.getCode()))
+                .toList();
+    }
 
-    // FT42: Tìm danh sách Lễ tân và Quản trị viên đang hoạt động tại chi nhánh
-    @Query("""
-                SELECT DISTINCT u
-                FROM User u
-                JOIN u.roles r
-                WHERE (r.roleName IN ('LE_TAN', 'ROLE_LE_TAN', 'ADMIN', 'ROLE_ADMIN'))
-                  AND (u.branch.branchId = :branchId OR u.branch IS NULL
-                       OR EXISTS (
-                           SELECT sba FROM StaffBranchAssignment sba
-                           WHERE sba.staff.user.userId = u.userId
-                             AND sba.branch.branchId = :branchId
-                             AND sba.status = com.cvdcms.entity.enums.AssignmentStatus.ACTIVE
-                       ))
-                  AND u.isActive = true
-            """)
-    List<User> findActiveReceptionistsAndAdminsByBranch(@Param("branchId") Long branchId);
+    default List<User> findActiveReceptionistsAndAdminsByBranch(Long branchId) {
+        return findByStatusIgnoreCase("ACTIVE").stream()
+                .filter(u -> RbacCatalog.hasRole(u, "ADMIN", "LE_TAN", "RECEPTIONIST"))
+                .filter(u -> u.getBranch() == null
+                        || branchId == null
+                        || branchId.equals(u.getBranch().getBranchId()))
+                .toList();
+    }
 
-    /**
-     * Lấy danh sách tài khoản Quản trị viên (ADMIN) đang hoạt động.
-     */
-    @Query("""
-            SELECT DISTINCT u
-            FROM User u
-            JOIN u.roles r
-            WHERE UPPER(TRIM(r.roleName)) IN ('ADMIN', 'ROLE_ADMIN')
-              AND (u.isActive = TRUE OR u.isActive IS NULL)
-              AND (r.isActive = TRUE OR r.isActive IS NULL)
-            """)
-    List<User> findActiveAdminUsers();
+    default List<User> findActiveAdminUsers() {
+        return findAll().stream()
+                .filter(RbacCatalog::isAdmin)
+                .toList();
+    }
 
-    // Tìm các tài khoản không được gán vai trò có ID đã chỉ định.
-    // Ví dụ: tìm tài khoản không có vai trò ADMIN.
-    @Query("""
-            SELECT DISTINCT u
-            FROM User u
-            WHERE NOT EXISTS (
-                SELECT r
-                FROM User u2
-                JOIN u2.roles r
-                WHERE u2 = u
-                  AND r.roleId = :roleId
-            )
-            """)
-    List<User> findByRole_RoleIdNot(@Param("roleId") Integer roleId);
+    default List<User> findByRole_RoleIdNot(Integer roleId) {
+        if (roleId == null) {
+            return findAll();
+        }
+        RbacCatalog.RoleDef def = RbacCatalog.findRoleById(roleId.longValue());
+        if (def == null) {
+            return findAll();
+        }
+        return findAll().stream()
+                .filter(u -> !RbacCatalog.hasRole(u, def.getCode()))
+                .toList();
+    }
 
-    // Tìm tài khoản theo một phần email và vai trò.
-    @Query("""
-            SELECT DISTINCT u
-            FROM User u
-            JOIN u.roles r
-            WHERE LOWER(u.email) LIKE LOWER(CONCAT('%', :email, '%'))
-              AND r.roleId = :roleId
-            """)
-    List<User> findByEmailContainingAndRole_RoleId(
-            @Param("email") String email,
-            @Param("roleId") Integer roleId);
+    default List<User> findByEmailContainingAndRole_RoleId(String email, Integer roleId) {
+        String kw = email == null ? "" : email.toLowerCase();
+        return findByRole_RoleId(roleId).stream()
+                .filter(u -> u.getEmail() != null && u.getEmail().toLowerCase().contains(kw))
+                .toList();
+    }
 
-    // Tìm tài khoản theo một phần email nhưng không có vai trò chỉ định.
-    @Query("""
-            SELECT DISTINCT u
-            FROM User u
-            WHERE LOWER(u.email) LIKE LOWER(CONCAT('%', :email, '%'))
-              AND NOT EXISTS (
-                  SELECT r
-                  FROM User u2
-                  JOIN u2.roles r
-                  WHERE u2 = u
-                    AND r.roleId = :roleId
-              )
-            """)
-    List<User> findByEmailContainingAndRole_RoleIdNot(
-            @Param("email") String email,
-            @Param("roleId") Integer roleId);
+    default List<User> findByEmailContainingAndRole_RoleIdNot(String email, Integer roleId) {
+        String kw = email == null ? "" : email.toLowerCase();
+        return findByRole_RoleIdNot(roleId).stream()
+                .filter(u -> u.getEmail() != null && u.getEmail().toLowerCase().contains(kw))
+                .toList();
+    }
 
     // =========================================================
     // 3. TÌM KIẾM, LỌC VÀ PHÂN TRANG TÀI KHOẢN
     // =========================================================
 
-    /*
-     * Tìm tài khoản theo:
-     * - Username
-     * - Họ tên trong hồ sơ bệnh nhân
-     * - Email
-     * - Số điện thoại tài khoản
-     *
-     * Có thể lọc thêm theo roleId, trạng thái isActive, chi nhánh và loại tài
-     * khoản.
-     *
-     * Lưu ý:
-     * fullName không còn nằm trong User.
-     * Vì vậy, muốn tìm theo họ tên phải JOIN PatientProfile.
-     */
-    @Query(value = """
+    @Query("""
             SELECT DISTINCT u
             FROM User u
             LEFT JOIN FETCH u.branch b
-            LEFT JOIN u.roles r
             LEFT JOIN u.patientProfiles p
             LEFT JOIN StaffProfile sp ON sp.user = u
-            WHERE
-                (
+            WHERE (
                     :keyword = ''
-                    OR LOWER(u.username)
-                        LIKE LOWER(CONCAT('%', :keyword, '%'))
-                    OR LOWER(COALESCE(p.fullName, ''))
-                        LIKE LOWER(CONCAT('%', :keyword, '%'))
-                    OR LOWER(COALESCE(sp.fullName, ''))
-                        LIKE LOWER(CONCAT('%', :keyword, '%'))
-                    OR LOWER(u.email)
-                        LIKE LOWER(CONCAT('%', :keyword, '%'))
-                    OR u.phoneNumber
-                        LIKE CONCAT('%', :keyword, '%')
+                    OR LOWER(u.username) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                    OR LOWER(COALESCE(p.fullName, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                    OR LOWER(COALESCE(sp.fullName, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                    OR LOWER(COALESCE(u.email, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                    OR COALESCE(u.phoneNumber, '') LIKE CONCAT('%', :keyword, '%')
                 )
-                AND (:roleId IS NULL OR r.roleId = :roleId)
-                AND (:active IS NULL OR u.isActive = :active)
-                AND (:branchId IS NULL OR b.branchId = :branchId)
-                AND (:userType IS NULL OR u.userType = :userType)
-                AND NOT EXISTS (
-                    SELECT 1
-                    FROM User ua
-                    JOIN ua.roles ra
-                    WHERE ua = u
-                      AND UPPER(ra.roleName) IN ('ADMIN', 'ROLE_ADMIN')
-                )
-            """, countQuery = """
-            SELECT COUNT(DISTINCT u.userId)
-            FROM User u
-            LEFT JOIN u.roles r
-            LEFT JOIN u.patientProfiles p
-            LEFT JOIN StaffProfile sp ON sp.user = u
-            LEFT JOIN u.branch b
-            WHERE
-                (
-                    :keyword = ''
-                    OR LOWER(u.username)
-                        LIKE LOWER(CONCAT('%', :keyword, '%'))
-                    OR LOWER(COALESCE(p.fullName, ''))
-                        LIKE LOWER(CONCAT('%', :keyword, '%'))
-                    OR LOWER(COALESCE(sp.fullName, ''))
-                        LIKE LOWER(CONCAT('%', :keyword, '%'))
-                    OR LOWER(u.email)
-                        LIKE LOWER(CONCAT('%', :keyword, '%'))
-                    OR u.phoneNumber
-                        LIKE CONCAT('%', :keyword, '%')
-                )
-                AND (:roleId IS NULL OR r.roleId = :roleId)
-                AND (:active IS NULL OR u.isActive = :active)
-                AND (:branchId IS NULL OR b.branchId = :branchId)
-                AND (:userType IS NULL OR u.userType = :userType)
-                AND NOT EXISTS (
-                    SELECT 1
-                    FROM User ua
-                    JOIN ua.roles ra
-                    WHERE ua = u
-                      AND UPPER(ra.roleName) IN ('ADMIN', 'ROLE_ADMIN')
-                )
+              AND (:branchId IS NULL OR b.branchId = :branchId)
+              AND u.primaryRole <> com.cvdcms.entity.enums.PrimaryRole.ADMIN
+            ORDER BY u.userId DESC
             """)
-    Page<User> searchUsers(
+    List<User> searchNonAdminUsersRaw(
             @Param("keyword") String keyword,
-            @Param("roleId") Integer roleId,
-            @Param("active") Boolean active,
-            @Param("branchId") Long branchId,
-            @Param("userType") UserType userType,
-            Pageable pageable);
+            @Param("branchId") Long branchId);
+
+    default Page<User> searchUsers(
+            String keyword,
+            Integer roleId,
+            Boolean active,
+            Long branchId,
+            UserType userType,
+            Pageable pageable) {
+        String kw = keyword == null ? "" : keyword.trim();
+        RbacCatalog.RoleDef roleDef = roleId != null ? RbacCatalog.findRoleById(roleId.longValue()) : null;
+
+        List<User> filtered = searchNonAdminUsersRaw(kw, branchId).stream()
+                .filter(u -> !RbacCatalog.hasRole(u, "ADMIN"))
+                .filter(u -> active == null || active.equals(u.getIsActive()))
+                .filter(u -> userType == null || userType == u.getUserType())
+                .filter(u -> roleId == null || (roleDef != null && RbacCatalog.hasRole(u, roleDef.getCode())))
+                .toList();
+
+        if (pageable == null || pageable.isUnpaged()) {
+            return new PageImpl<>(filtered);
+        }
+        int start = (int) pageable.getOffset();
+        if (start >= filtered.size()) {
+            return new PageImpl<>(List.of(), pageable, filtered.size());
+        }
+        int end = Math.min(start + pageable.getPageSize(), filtered.size());
+        return new PageImpl<>(filtered.subList(start, end), pageable, filtered.size());
+    }
 
     // =========================================================
     // 4. TÌM TÀI KHOẢN ĐẦU TIÊN THEO TÊN VAI TRÒ
     // =========================================================
 
-    // Giữ tên phương thức cũ để giảm thay đổi tại các Service đang gọi.
-    // Truy vấn mới tìm trong tập hợp roles thay vì u.role.
-    @Query("""
-            SELECT u
-            FROM User u
-            JOIN u.roles r
-            WHERE r.roleName = :roleName
-              AND u.isActive = :isActive
-            ORDER BY u.userId ASC
-            """)
-    User findFirstByRole_RoleNameAndIsActiveOrderByUserIdAsc(
-            @Param("roleName") String roleName,
-            @Param("isActive") Boolean isActive);
+    default User findFirstByRole_RoleNameAndIsActiveOrderByUserIdAsc(String roleName, Boolean isActive) {
+        return findAll().stream()
+                .filter(u -> RbacCatalog.hasRole(u, roleName))
+                .filter(u -> isActive == null || isActive.equals(u.getIsActive()))
+                .min(Comparator.comparing(User::getUserId))
+                .orElse(null);
+    }
 
-    // Phương án dự phòng: tìm tài khoản đầu tiên theo tên vai trò.
-    @Query("""
-            SELECT u
-            FROM User u
-            JOIN u.roles r
-            WHERE r.roleName = :roleName
-            ORDER BY u.userId ASC
-            """)
-    User findFirstByRole_RoleName(
-            @Param("roleName") String roleName);
+    default User findFirstByRole_RoleName(String roleName) {
+        return findAll().stream()
+                .filter(u -> RbacCatalog.hasRole(u, roleName))
+                .min(Comparator.comparing(User::getUserId))
+                .orElse(null);
+    }
 
-    // ...
+    // =========================================================
+    // 5. KIỂM TRA QUYỀN & VAI TRÒ TĨNH (RbacCatalog)
+    // =========================================================
 
-    /**
-     * Kiểm tra tài khoản có quyền Admin đang hoạt động hay không.
-     *
-     * Điều kiện:
-     * 1. Tài khoản đúng với userId truyền vào.
-     * 2. Tài khoản đang hoạt động.
-     * 3. Tài khoản có role ADMIN hoặc ROLE_ADMIN.
-     * 4. Role đó cũng đang hoạt động.
-     *
-     * Truy vấn dùng quan hệ User.roles đã khai báo trong entity User.
-     */
-    @Query("""
-            SELECT CASE WHEN COUNT(u) > 0 THEN TRUE ELSE FALSE END
-            FROM User u
-            LEFT JOIN u.roles r
-            WHERE u.userId = :userId
-              AND (u.isActive = TRUE OR u.isActive IS NULL)
-              AND (
-                  ( (r.isActive = TRUE OR r.isActive IS NULL) AND UPPER(TRIM(r.roleName)) IN ('ADMIN', 'ROLE_ADMIN') )
-                  OR LOWER(TRIM(u.username)) = 'admin'
-              )
-            """)
-    boolean hasActiveAdminRole(@Param("userId") Long userId);
+    default boolean hasActiveAdminRole(Long userId) {
+        if (userId == null) return false;
+        return findById(userId).map(RbacCatalog::isAdmin).orElse(false);
+    }
 
-    /**
-     * Lấy danh sách tên vai trò đang hoạt động của tài khoản.
-     */
-    @Query("""
-            SELECT DISTINCT r.roleName
-            FROM User u
-            JOIN u.roles r
-            WHERE u.userId = :userId
-              AND u.isActive = TRUE
-              AND r.isActive = TRUE
-            """)
-    List<String> findActiveRoleNamesByUserId(@Param("userId") Long userId);
+    default List<String> findActiveRoleNamesByUserId(Long userId) {
+        if (userId == null) return List.of();
+        return findById(userId)
+                .filter(RbacCatalog::isUserActive)
+                .map(RbacCatalog::getEffectiveRoleCodes)
+                .orElse(List.of());
+    }
 
-    /**
-     * Kiểm tra tài khoản có vai trò Tài chính (ADMIN, KE_TOAN hoặc Role mở rộng có
-     * quyền FINANCE) đang hoạt động hay không.
-     */
-    @Query("""
-            SELECT CASE WHEN COUNT(DISTINCT u) > 0 THEN TRUE ELSE FALSE END
-            FROM User u
-            JOIN u.roles r
-            LEFT JOIN r.permissions p
-            LEFT JOIN u.customPermissions cp
-            WHERE u.userId = :userId
-              AND u.isActive = TRUE
-              AND r.isActive = TRUE
-              AND (
-                  UPPER(TRIM(r.roleName)) IN ('ADMIN', 'ROLE_ADMIN', 'KE_TOAN', 'ROLE_KE_TOAN', 'ACCOUNTANT', 'ROLE_ACCOUNTANT')
-                  OR (
-                      (UPPER(COALESCE(p.module, '')) = 'FINANCE'
-                       OR UPPER(COALESCE(p.permissionCode, '')) IN (
-                           'INVOICE_VIEW', 'INVOICE_CREATE', 'PAYMENT_COLLECT', 'REFUND_MANAGE',
-                           'FINANCE_DASHBOARD', 'FINANCE_DEBT', 'FINANCE_DEPOSIT', 'FINANCE_EXPENSES',
-                           'FINANCE_PAYROLL', 'FINANCE_PAYROLL_ADVANCES', 'FINANCE_COMMISSION_CONFIG',
-                           'FINANCE_OWNER_DISTRIBUTIONS', 'FINANCE_REPORTS'
-                       ))
-                      AND (COALESCE(u.customPermissionsEnabled, FALSE) = FALSE OR cp = p)
-                  )
-              )
-            """)
-    boolean hasActiveFinanceRole(@Param("userId") Long userId);
+    default boolean hasActiveFinanceRole(Long userId) {
+        if (userId == null) return false;
+        return findById(userId).map(RbacCatalog::hasFinanceAccess).orElse(false);
+    }
 
-    /**
-     * Kiểm tra tài khoản có quyền quản lý tài khoản hay không.
-     */
-    @Query("""
-            SELECT CASE WHEN COUNT(u) > 0 THEN TRUE ELSE FALSE END
-            FROM User u
-            JOIN u.roles r
-            WHERE u.userId = :userId
-              AND u.isActive = TRUE
-              AND r.isActive = TRUE
-              AND UPPER(r.roleName) IN (
-                  'ADMIN',
-                  'ROLE_ADMIN',
-                  'LE_TAN',
-                  'ROLE_LE_TAN'
-              )
-            """)
-    boolean hasActiveAccountManagementRole(
-            @Param("userId") Long userId);
+    default boolean hasActiveAccountManagementRole(Long userId) {
+        if (userId == null) return false;
+        return findById(userId).map(RbacCatalog::hasAccountManagementAccess).orElse(false);
+    }
 
-    @Query("""
-                SELECT CASE WHEN COUNT(DISTINCT u) > 0
-                    THEN TRUE ELSE FALSE END
-                FROM User u
-                JOIN u.roles r
-                LEFT JOIN r.permissions p
-                LEFT JOIN u.customPermissions cp
-                WHERE u.userId = :userId
-                  AND u.isActive = TRUE
-                  AND r.isActive = TRUE
-                  AND (
-                      UPPER(r.roleName) IN ('ADMIN', 'ROLE_ADMIN', 'QUAN_LY_KHO', 'ROLE_QUAN_LY_KHO')
-                      OR (
-                          (UPPER(COALESCE(p.module, '')) = 'INVENTORY'
-                           OR UPPER(COALESCE(p.permissionCode, '')) IN (
-                               'INVENTORY_VIEW', 'INVENTORY_MANAGE', 'SUPPLIER_MANAGE',
-                               'INVENTORY_STOCK', 'INVENTORY_BATCHES', 'INVENTORY_RECEIPT',
-                               'INVENTORY_ISSUE', 'INVENTORY_TRANSFER', 'INVENTORY_MATERIALS',
-                               'INVENTORY_CATEGORIES', 'LABO_SUPPLIERS'
-                           ))
-                          AND (COALESCE(u.customPermissionsEnabled, FALSE) = FALSE OR cp = p)
-                      )
-                  )
-            """)
-    boolean hasActiveSupplierManagementRole(
-            @Param("userId") Long userId);
+    default boolean hasActiveSupplierManagementRole(Long userId) {
+        if (userId == null) return false;
+        return findById(userId).map(RbacCatalog::hasInventoryAccess).orElse(false);
+    }
 
-    /**
-     * Lấy tài khoản kèm tập vai trò, quyền của vai trò và quyền tùy chỉnh riêng của
-     * tài khoản.
-     */
-    @Query("""
-            SELECT DISTINCT u
-            FROM User u
-            LEFT JOIN FETCH u.roles r
-            LEFT JOIN FETCH r.permissions
-            LEFT JOIN FETCH u.customPermissions
-            WHERE u.userId = :userId
-            """)
-    Optional<User> findByIdWithRolesAndPermissions(@Param("userId") Long userId);
+    default Optional<User> findByIdWithRolesAndPermissions(Long userId) {
+        return userId == null ? Optional.empty() : findById(userId);
+    }
 
-    /**
-     * Lấy danh sách mã quyền tĩnh (permissionCode) đang hiệu lực của tài khoản:
-     * - Nếu tài khoản bật tùy chỉnh quyền riêng (customPermissionsEnabled = true):
-     * chỉ lấy các quyền vừa thuộc Role vừa được tích chọn trong customPermissions.
-     * - Nếu không bật tùy chỉnh riêng: kế thừa toàn bộ quyền của các Role đang hoạt
-     * động.
-     */
-    @Query("""
-            SELECT DISTINCT p.permissionCode
-            FROM User u
-            JOIN u.roles r
-            JOIN r.permissions p
-            LEFT JOIN u.customPermissions cp
-            WHERE u.userId = :userId
-              AND u.isActive = TRUE
-              AND r.isActive = TRUE
-              AND (
-                  UPPER(r.roleName) IN ('ADMIN', 'ROLE_ADMIN')
-                  OR COALESCE(u.customPermissionsEnabled, FALSE) = FALSE
-                  OR cp = p
-              )
-            """)
-    List<String> findActivePermissionCodesByUserId(@Param("userId") Long userId);
+    default List<String> findActivePermissionCodesByUserId(Long userId) {
+        if (userId == null) return List.of();
+        return findById(userId)
+                .map(u -> (List<String>) new ArrayList<>(RbacCatalog.getEffectivePermissions(u)))
+                .orElse(List.of());
+    }
 
-    /**
-     * Kiểm tra tài khoản có quyền cụ thể (hoặc là ADMIN) đang hoạt động hay không.
-     * Tôn trọng cấu hình tùy chỉnh quyền riêng của từng tài khoản
-     * (customPermissionsEnabled).
-     */
-    @Query("""
-            SELECT CASE WHEN COUNT(DISTINCT u) > 0 THEN TRUE ELSE FALSE END
-            FROM User u
-            JOIN u.roles r
-            LEFT JOIN r.permissions p
-            LEFT JOIN u.customPermissions cp
-            WHERE u.userId = :userId
-              AND u.isActive = TRUE
-              AND r.isActive = TRUE
-              AND (
-                  UPPER(r.roleName) IN ('ADMIN', 'ROLE_ADMIN')
-                  OR (
-                      UPPER(COALESCE(p.permissionCode, '')) = UPPER(:permissionCode)
-                      AND (
-                          COALESCE(u.customPermissionsEnabled, FALSE) = FALSE
-                          OR cp = p
-                      )
-                  )
-              )
-            """)
-    boolean hasActivePermission(
-            @Param("userId") Long userId,
-            @Param("permissionCode") String permissionCode);
+    default boolean hasActivePermission(Long userId, String permissionCode) {
+        if (userId == null || permissionCode == null) return false;
+        return findById(userId)
+                .map(u -> RbacCatalog.hasPermission(u, permissionCode))
+                .orElse(false);
+    }
 
-    @Query(value = """
-            SELECT EXISTS (
-                SELECT 1
-                FROM users u
-                JOIN user_roles ur
-                    ON ur.user_id = u.user_id
-                JOIN roles r
-                    ON r.role_id = ur.role_id
-                JOIN staff_profiles sp
-                    ON sp.user_id = u.user_id
-                JOIN staff_branch_assignments sba
-                    ON sba.staff_id = sp.staff_id
-                   AND sba.role_id = r.role_id
-                JOIN branches b
-                    ON b.branch_id = sba.branch_id
-                WHERE u.user_id = :userId
-                  AND sba.branch_id = :branchId
-                  AND UPPER(r.role_name) = 'QUAN_LY_KHO'
-                  AND r.is_active = 1
-                  AND u.is_active = 1
-                  AND UPPER(u.status) = 'ACTIVE'
-                  AND UPPER(sp.status) = 'ACTIVE'
-                  AND sba.status = 'ACTIVE'
-                  AND sba.start_date <= CURDATE()
-                  AND (
-                      sba.end_date IS NULL
-                      OR sba.end_date >= CURDATE()
-                  )
-                  AND b.is_active = 1
-            )
-            """, nativeQuery = true)
-    boolean hasActiveWarehouseAssignment(
-            @Param("userId") Long userId,
-            @Param("branchId") Long branchId);
+    default boolean hasActiveWarehouseAssignment(Long userId, Long branchId) {
+        return countActiveWarehouseAssignments(userId, branchId) > 0L;
+    }
 
-    @Query(value = """
-            SELECT COUNT(*)
-            FROM users u
-            JOIN user_roles ur ON ur.user_id = u.user_id
-            JOIN roles r ON r.role_id = ur.role_id
-            JOIN staff_profiles sp ON sp.user_id = u.user_id
-            JOIN staff_branch_assignments sba
-              ON sba.staff_id = sp.staff_id
-             AND sba.role_id = r.role_id
-            JOIN branches b ON b.branch_id = sba.branch_id
-            WHERE u.user_id = :userId
-              AND sba.branch_id = :branchId
-              AND UPPER(r.role_name) = 'QUAN_LY_KHO'
-              AND r.is_active = 1
-              AND u.is_active = 1
-              AND UPPER(u.status) = 'ACTIVE'
-              AND UPPER(sp.status) = 'ACTIVE'
-              AND UPPER(sba.status) = 'ACTIVE'
-              AND sba.start_date <= CURDATE()
-              AND (sba.end_date IS NULL OR sba.end_date >= CURDATE())
-              AND b.is_active = 1
-            """, nativeQuery = true)
-    Long countActiveWarehouseAssignments(
-            @Param("userId") Long userId,
-            @Param("branchId") Long branchId);
+    default Long countActiveWarehouseAssignments(Long userId, Long branchId) {
+        if (userId == null || branchId == null) return 0L;
+        return findById(userId)
+                .filter(RbacCatalog::isUserActive)
+                .filter(u -> RbacCatalog.hasRole(u, "QUAN_LY_KHO", "BRANCH_MANAGER"))
+                .filter(u -> u.getBranch() != null && branchId.equals(u.getBranch().getBranchId()))
+                .map(u -> 1L)
+                .orElse(0L);
+    }
 
-    @Query(value = """
-            SELECT COUNT(*)
-            FROM users u
-            JOIN user_roles ur ON ur.user_id = u.user_id
-            JOIN roles r ON r.role_id = ur.role_id
-            JOIN role_permissions rp ON rp.role_id = r.role_id
-            JOIN permissions p ON p.permission_id = rp.permission_id
-            JOIN branches b ON b.branch_id = :branchId
-            LEFT JOIN user_permissions up
-                   ON up.user_id = u.user_id AND up.permission_id = p.permission_id
-            LEFT JOIN staff_profiles sp ON sp.user_id = u.user_id
-            LEFT JOIN staff_branch_assignments sba
-                   ON sba.staff_id = sp.staff_id
-                  AND sba.branch_id = :branchId
-                  AND UPPER(sba.status) = 'ACTIVE'
-                  AND (sba.start_date IS NULL OR sba.start_date <= CURDATE())
-                  AND (sba.end_date IS NULL OR sba.end_date >= CURDATE())
-            WHERE u.user_id = :userId
-              AND u.is_active = 1
-              AND UPPER(u.status) = 'ACTIVE'
-              AND r.is_active = 1
-              AND b.is_active = 1
-              AND (
-                  UPPER(COALESCE(p.module, '')) = 'INVENTORY'
-                  OR UPPER(COALESCE(p.permission_code, '')) IN (
-                      'INVENTORY_VIEW', 'INVENTORY_MANAGE', 'SUPPLIER_MANAGE',
-                      'INVENTORY_STOCK', 'INVENTORY_BATCHES', 'INVENTORY_RECEIPT',
-                      'INVENTORY_ISSUE', 'INVENTORY_TRANSFER', 'INVENTORY_MATERIALS',
-                      'INVENTORY_CATEGORIES'
-                  )
-              )
-              AND (COALESCE(u.custom_permissions_enabled, 0) = 0 OR up.permission_id IS NOT NULL)
-              AND (sba.assignment_id IS NOT NULL OR u.branch_id = :branchId)
-            """, nativeQuery = true)
-    Long countActiveInventoryPermissionForBranch(
-            @Param("userId") Long userId,
-            @Param("branchId") Long branchId);
+    default Long countActiveInventoryPermissionForBranch(Long userId, Long branchId) {
+        if (userId == null || branchId == null) return 0L;
+        return findById(userId)
+                .filter(RbacCatalog::isUserActive)
+                .filter(RbacCatalog::hasInventoryAccess)
+                .filter(u -> RbacCatalog.isAdmin(u)
+                        || (u.getBranch() != null && branchId.equals(u.getBranch().getBranchId())))
+                .map(u -> 1L)
+                .orElse(0L);
+    }
 
+    @Query("SELECT u FROM User u WHERE u.accessControl IS NOT NULL")
+    List<User> findUsersWithAccessControl();
 }

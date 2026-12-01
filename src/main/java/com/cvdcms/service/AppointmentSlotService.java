@@ -2,32 +2,29 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.Appointment;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.ClinicEquipment;
-import com.cvdcms.entity.DentalChair;
+import com.cvdcms.entity.ClinicResource;
 import com.cvdcms.entity.LeaveRequest;
 import com.cvdcms.entity.ServiceResourceRequirement;
 import com.cvdcms.entity.StaffProfile;
-import com.cvdcms.entity.StaffSchedule;
+import com.cvdcms.entity.StaffShift;
 import com.cvdcms.entity.Visit;
-import com.cvdcms.entity.WorkShift;
 import com.cvdcms.entity.enums.AppointmentActorType;
 import com.cvdcms.entity.enums.AppointmentStatus;
 import com.cvdcms.entity.enums.ChairStatus;
+import com.cvdcms.entity.enums.ClinicResourceType;
 import com.cvdcms.entity.enums.EquipmentStatus;
 import com.cvdcms.entity.enums.LeaveStatus;
 import com.cvdcms.entity.enums.PreferredSession;
 import com.cvdcms.entity.enums.ResourceRequirementKind;
-import com.cvdcms.entity.enums.ScheduleStatus;
+import com.cvdcms.entity.enums.ShiftCode;
 import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.entity.enums.VisitStatus;
 import com.cvdcms.repository.AppointmentPolicyRepository;
-import com.cvdcms.repository.AppointmentSessionWindowRepository;
-import com.cvdcms.repository.ClinicEquipmentRepository;
-import com.cvdcms.repository.DentalChairRepository;
+import com.cvdcms.repository.ClinicResourceRepository;
 import com.cvdcms.repository.LeaveRequestRepository;
 import com.cvdcms.repository.ServiceResourceRequirementRepository;
 import com.cvdcms.repository.StaffProfileRepository;
-import com.cvdcms.repository.StaffScheduleRepository;
+import com.cvdcms.repository.StaffShiftRepository;
 import com.cvdcms.repository.VisitRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -77,9 +74,8 @@ public class AppointmentSlotService {
     );
 
     private final AppointmentPolicyRepository appointments;
-    private final AppointmentSessionWindowRepository windows;
     private final AppointmentPolicyService policy;
-    private final StaffScheduleRepository staffSchedules;
+    private final StaffShiftRepository staffShifts;
     private final LeaveRequestRepository leaveRequests;
     private final VisitRepository visits;
     private final StaffProfileRepository staffProfiles;
@@ -92,26 +88,23 @@ public class AppointmentSlotService {
 
     public AppointmentSlotService(
             AppointmentPolicyRepository appointments,
-            AppointmentSessionWindowRepository windows,
             AppointmentPolicyService policy
     ) {
-        this(appointments, windows, policy, null, null, null, null);
+        this(appointments, policy, null, null, null, null);
     }
 
     @Autowired
     public AppointmentSlotService(
             AppointmentPolicyRepository appointments,
-            AppointmentSessionWindowRepository windows,
             AppointmentPolicyService policy,
-            @Autowired(required = false) StaffScheduleRepository staffSchedules,
+            @Autowired(required = false) StaffShiftRepository staffShifts,
             @Autowired(required = false) LeaveRequestRepository leaveRequests,
             @Autowired(required = false) VisitRepository visits,
             @Autowired(required = false) StaffProfileRepository staffProfiles
     ) {
         this.appointments = appointments;
-        this.windows = windows;
         this.policy = policy;
-        this.staffSchedules = staffSchedules;
+        this.staffShifts = staffShifts;
         this.leaveRequests = leaveRequests;
         this.visits = visits;
         this.staffProfiles = staffProfiles;
@@ -128,10 +121,7 @@ public class AppointmentSlotService {
     }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.DentalChairRepository dentalChairs;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.ClinicEquipmentRepository clinicEquipments;
+    private ClinicResourceRepository clinicResources;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.repository.ServiceResourceRequirementRepository serviceRequirements;
@@ -196,7 +186,7 @@ public class AppointmentSlotService {
     ) {
         int duration = requiredDuration == null ? 30 : requiredDuration;
         validateDynamicDuration(duration);
-        if (doctorId == null || date == null || staffSchedules == null) {
+        if (doctorId == null || date == null || staffShifts == null) {
             return new DoctorAvailabilityResult(doctorId, date, duration, List.of(), List.of());
         }
         LocalDateTime nowDt = referenceNow != null ? referenceNow : LocalDateTime.now(clock);
@@ -205,12 +195,12 @@ public class AppointmentSlotService {
             return new DoctorAvailabilityResult(doctorId, date, duration, List.of(), List.of());
         }
 
-        // Query 1: Lấy toàn bộ ca trực SCHEDULED của bác sĩ trong ngày
-        List<StaffSchedule> rawSchedules = staffSchedules.findDoctorSchedulesForDate(doctorId, date, ScheduleStatus.SCHEDULED);
-        List<StaffSchedule> schedules = rawSchedules.stream()
+        // Query 1: Lấy toàn bộ ca trực ACTIVE của bác sĩ trong ngày
+        List<StaffShift> rawSchedules = staffShifts.findByStaffAndDateAndStatus(doctorId, date, "ACTIVE");
+        List<StaffShift> schedules = rawSchedules.stream()
                 .filter(s -> branchId == null || (s.getBranch() != null && branchId.equals(s.getBranch().getBranchId())))
                 .filter(s -> s.getBranch() != null && Boolean.TRUE.equals(s.getBranch().getIsActive()))
-                .filter(s -> s.getShift() != null && Boolean.TRUE.equals(s.getShift().getIsActive()))
+                .filter(s -> s.getStartTime() != null && s.getEndTime() != null)
                 .filter(s -> s.getStaff() == null || s.getStaff().getStatus() == null || s.getStaff().getStatus() == StaffStatus.ACTIVE)
                 .toList();
         if (schedules.isEmpty()) {
@@ -242,7 +232,7 @@ public class AppointmentSlotService {
             int duration,
             Long excludeAppointmentId,
             LocalDateTime nowDt,
-            List<StaffSchedule> schedules,
+            List<StaffShift> schedules,
             List<LeaveRequest> approvedLeaves,
             List<Appointment> occupyingAppointments,
             Map<Long, Visit> visitByApptId
@@ -253,21 +243,20 @@ public class AppointmentSlotService {
         List<TimeInterval> workingIntervals = new ArrayList<>();
         Map<Long, Long> intervalBranchMap = new HashMap<>();
 
-        for (StaffSchedule schedule : schedules) {
-            WorkShift shift = schedule.getShift();
+        for (StaffShift schedule : schedules) {
             Branch br = schedule.getBranch();
-            if (shift == null || shift.getStartTime() == null || shift.getEndTime() == null) {
+            if (schedule.getStartTime() == null || schedule.getEndTime() == null) {
                 continue;
             }
             Long schBranchId = br != null ? br.getBranchId() : branchId;
             boolean fullDayLeaveForBranch = approvedLeaves.stream().anyMatch(l ->
-                    l.getShift() == null && (l.getBranch() == null || schBranchId == null || schBranchId.equals(l.getBranch().getBranchId())));
+                    l.getShiftCode() == null && (l.getBranch() == null || schBranchId == null || schBranchId.equals(l.getBranch().getBranchId())));
             if (fullDayLeaveForBranch) {
                 continue;
             }
 
-            LocalTime sStart = shift.getStartTime();
-            LocalTime sEnd = shift.getEndTime();
+            LocalTime sStart = schedule.getStartTime();
+            LocalTime sEnd = schedule.getEndTime();
             if (br != null && br.getOpeningTime() != null && br.getOpeningTime().isAfter(sStart)) {
                 sStart = br.getOpeningTime();
             }
@@ -296,9 +285,10 @@ public class AppointmentSlotService {
 
         List<TimeInterval> leaveBlocks = new ArrayList<>();
         for (LeaveRequest leave : approvedLeaves) {
-            if (leave.getShift() != null && leave.getShift().getStartTime() != null && leave.getShift().getEndTime() != null) {
-                if (leave.getShift().getStartTime().isBefore(leave.getShift().getEndTime())) {
-                    leaveBlocks.add(new TimeInterval(leave.getShift().getStartTime(), leave.getShift().getEndTime()));
+            ShiftCode sc = leave.getShiftCode();
+            if (sc != null && sc.getDefaultStartTime() != null && sc.getDefaultEndTime() != null) {
+                if (sc.getDefaultStartTime().isBefore(sc.getDefaultEndTime())) {
+                    leaveBlocks.add(new TimeInterval(sc.getDefaultStartTime(), sc.getDefaultEndTime()));
                 }
             }
         }
@@ -404,19 +394,18 @@ public class AppointmentSlotService {
                 throw new SlotAlreadyTakenException("Bác sĩ hiện không ở trạng thái hoạt động.");
             }
         }
-        if (staffSchedules == null) {
+        if (staffShifts == null) {
             return requestedStart;
         }
         if (lockRows) {
-            // Khóa toàn bộ ca trực của bác sĩ trong ngày theo thứ tự scheduleId tăng dần để tránh deadlock
-            staffSchedules.lockDoctorSchedulesForDate(doctorId, date, ScheduleStatus.SCHEDULED);
+            staffShifts.lockByStaffAndDateAndStatusOrderByIdAsc(doctorId, date, "ACTIVE");
         }
 
         LocalDateTime nowDt = LocalDateTime.now(clock);
-        List<StaffSchedule> schedules = staffSchedules.findDoctorSchedulesForDate(doctorId, date, ScheduleStatus.SCHEDULED).stream()
+        List<StaffShift> schedules = staffShifts.findByStaffAndDateAndStatus(doctorId, date, "ACTIVE").stream()
                 .filter(s -> branchId == null || (s.getBranch() != null && branchId.equals(s.getBranch().getBranchId())))
                 .filter(s -> s.getBranch() != null && Boolean.TRUE.equals(s.getBranch().getIsActive()))
-                .filter(s -> s.getShift() != null && Boolean.TRUE.equals(s.getShift().getIsActive()))
+                .filter(s -> s.getStartTime() != null && s.getEndTime() != null)
                 .toList();
         if (schedules.isEmpty()) {
             throw new SlotAlreadyTakenException("Bác sĩ không có ca làm việc hợp lệ vào ngày " + date + ".");
@@ -475,7 +464,7 @@ public class AppointmentSlotService {
         if (branch == null || branch.getBranchId() == null || date == null || start == null || end == null || !start.isBefore(end)) {
             return;
         }
-        if (dentalChairs == null) {
+        if (clinicResources == null) {
             return;
         }
 
@@ -504,10 +493,11 @@ public class AppointmentSlotService {
                 .toList();
 
         if (needsChair) {
-            List<DentalChair> branchChairs = dentalChairs.findByBranchBranchIdOrderByChairCodeAsc(branchId);
+            List<ClinicResource> branchChairs = clinicResources.findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(
+                    branchId, ClinicResourceType.DENTAL_CHAIR);
             if (!branchChairs.isEmpty()) {
                 long operationalChairs = branchChairs.stream()
-                        .filter(c -> c.getStatus() != ChairStatus.MAINTENANCE && c.getStatus() != ChairStatus.INACTIVE)
+                        .filter(c -> c.getChairStatus() != ChairStatus.MAINTENANCE && c.getChairStatus() != ChairStatus.INACTIVE)
                         .count();
                 if (operationalChairs <= 0) {
                     throw new SlotAlreadyTakenException(
@@ -526,9 +516,10 @@ public class AppointmentSlotService {
             }
         }
 
-        if (!equipmentReqs.isEmpty() && clinicEquipments != null) {
-            List<ClinicEquipment> activeEquipments = clinicEquipments
-                    .findByBranchBranchIdAndStatusOrderByEquipmentCodeAsc(branchId, EquipmentStatus.ACTIVE);
+        if (!equipmentReqs.isEmpty()) {
+            List<ClinicResource> activeEquipments = clinicResources
+                    .findByBranchBranchIdAndResourceTypeAndStatusOrderByResourceCodeAsc(
+                            branchId, ClinicResourceType.EQUIPMENT, EquipmentStatus.ACTIVE.name());
             Map<Long, List<ServiceResourceRequirement>> reqCache = new HashMap<>();
 
             for (ServiceResourceRequirement req : equipmentReqs) {
@@ -623,15 +614,16 @@ public class AppointmentSlotService {
     }
 
     private Integer resolveOperationalChairCap(Long branchId) {
-        if (dentalChairs == null || branchId == null) {
+        if (clinicResources == null || branchId == null) {
             return null;
         }
-        List<DentalChair> branchChairs = dentalChairs.findByBranchBranchIdOrderByChairCodeAsc(branchId);
+        List<ClinicResource> branchChairs = clinicResources.findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(
+                branchId, ClinicResourceType.DENTAL_CHAIR);
         if (branchChairs.isEmpty()) {
             return null;
         }
         long operational = branchChairs.stream()
-                .filter(c -> c.getStatus() != ChairStatus.MAINTENANCE && c.getStatus() != ChairStatus.INACTIVE)
+                .filter(c -> c.getChairStatus() != ChairStatus.MAINTENANCE && c.getChairStatus() != ChairStatus.INACTIVE)
                 .count();
         return (int) operational;
     }
@@ -685,14 +677,14 @@ public class AppointmentSlotService {
                 throw new SlotAlreadyTakenException("Bác sĩ hiện không ở trạng thái hoạt động.");
             }
         }
-        if (staffSchedules == null) {
+        if (staffShifts == null) {
             return;
         }
-        staffSchedules.lockDoctorSchedulesForDate(doctorId, date, ScheduleStatus.SCHEDULED);
-        List<StaffSchedule> schedules = staffSchedules.findDoctorSchedulesForDate(doctorId, date, ScheduleStatus.SCHEDULED).stream()
+        staffShifts.lockByStaffAndDateAndStatusOrderByIdAsc(doctorId, date, "ACTIVE");
+        List<StaffShift> schedules = staffShifts.findByStaffAndDateAndStatus(doctorId, date, "ACTIVE").stream()
                 .filter(s -> s.getBranch() != null && branchId.equals(s.getBranch().getBranchId()))
                 .filter(s -> Boolean.TRUE.equals(s.getBranch().getIsActive()))
-                .filter(s -> s.getShift() != null && Boolean.TRUE.equals(s.getShift().getIsActive()))
+                .filter(s -> s.getStartTime() != null && s.getEndTime() != null)
                 .toList();
         if (schedules.isEmpty()) {
             throw new SlotAlreadyTakenException("Bác sĩ không có ca làm việc hợp lệ vào ngày " + date + ".");
@@ -710,29 +702,25 @@ public class AppointmentSlotService {
 
         LocalDateTime nowDt = LocalDateTime.now(clock);
         boolean hasWorkingShiftInSession = false;
-        for (StaffSchedule schedule : schedules) {
-            WorkShift shift = schedule.getShift();
-            if (shift == null || shift.getStartTime() == null || shift.getEndTime() == null
-                    || !shift.getEndTime().isAfter(shift.getStartTime())) {
+        for (StaffShift schedule : schedules) {
+            if (schedule.getStartTime() == null || schedule.getEndTime() == null
+                    || !schedule.getEndTime().isAfter(schedule.getStartTime())) {
                 continue;
             }
-            long shiftMinutes = Duration.between(shift.getStartTime(), shift.getEndTime()).toMinutes();
-            String shiftCode = shift.getShiftCode() != null ? shift.getShiftCode().toUpperCase(Locale.ROOT) : "";
-            if (shiftMinutes > WorkShiftService.MAX_SHIFT_MINUTES
-                    || shiftCode.contains("ALL") || shiftCode.contains("FULL")
-                    || shiftCode.contains("DEMO") || shiftCode.contains("SEED")) {
+            long shiftMinutes = Duration.between(schedule.getStartTime(), schedule.getEndTime()).toMinutes();
+            if (shiftMinutes > WorkShiftService.MAX_SHIFT_MINUTES || schedule.getShiftCode() == ShiftCode.FULL_DAY) {
                 continue;
             }
             boolean onLeave = approvedLeaves.stream().anyMatch(l ->
                     (l.getBranch() == null || branchId.equals(l.getBranch().getBranchId()))
-                            && (l.getShift() == null || l.getShift().getShiftId().equals(shift.getShiftId())));
+                            && (l.getShiftCode() == null || l.getShiftCode() == schedule.getShiftCode()));
             if (onLeave) {
                 continue;
             }
-            if (!shift.getStartTime().isBefore(sessionRange.end) || !shift.getEndTime().isAfter(sessionRange.start)) {
+            if (!schedule.getStartTime().isBefore(sessionRange.end) || !schedule.getEndTime().isAfter(sessionRange.start)) {
                 continue;
             }
-            LocalTime effectiveEnd = shift.getEndTime().isBefore(sessionRange.end) ? shift.getEndTime() : sessionRange.end;
+            LocalTime effectiveEnd = schedule.getEndTime().isBefore(sessionRange.end) ? schedule.getEndTime() : sessionRange.end;
             if (date.equals(nowDt.toLocalDate()) && !nowDt.toLocalTime().isBefore(effectiveEnd)) {
                 continue;
             }
@@ -817,7 +805,7 @@ public class AppointmentSlotService {
             Long excludeAppointmentId,
             Long serviceId
     ) {
-        if (branch == null || date == null || requestedStart == null || staffSchedules == null || staffProfiles == null) {
+        if (branch == null || date == null || requestedStart == null || staffShifts == null || staffProfiles == null) {
             return java.util.Optional.empty();
         }
         validateDynamicDuration(requiredDuration);
@@ -1002,7 +990,7 @@ public class AppointmentSlotService {
         }
 
         if (branch != null && date != null && session != null) {
-            if (doctorId != null && staffSchedules != null) {
+            if (doctorId != null && staffShifts != null) {
                 lockAndValidateDoctorSlot(branch.getBranchId(), doctorId, date, requested, durationMinutes, excludeId, allowSoftOverlap);
                 return requested;
             }
@@ -1080,7 +1068,7 @@ public class AppointmentSlotService {
         List<TimeInterval> defaultRangeInterval = List.of(new TimeInterval(range.start, range.end));
 
         for (AppointmentPolicyService.DoctorOption doc : doctors) {
-            if (staffSchedules == null) {
+            if (staffShifts == null) {
                 List<Appointment> docBooked = sessionBooked.stream()
                         .filter(a -> a.getDoctor() != null && doc.id().equals(a.getDoctor().getStaffId()))
                         .toList();
@@ -1089,26 +1077,25 @@ public class AppointmentSlotService {
                 continue;
             }
 
-            List<StaffSchedule> rawSchedules = staffSchedules.findDoctorSchedulesForDate(doc.id(), date, ScheduleStatus.SCHEDULED).stream()
+            List<StaffShift> rawSchedules = staffShifts.findByStaffAndDateAndStatus(doc.id(), date, "ACTIVE").stream()
                     .filter(s -> branchId == null || (s.getBranch() != null && branchId.equals(s.getBranch().getBranchId())))
                     .filter(s -> s.getBranch() != null && Boolean.TRUE.equals(s.getBranch().getIsActive()))
-                    .filter(s -> s.getShift() != null && Boolean.TRUE.equals(s.getShift().getIsActive()))
+                    .filter(s -> s.getStartTime() != null && s.getEndTime() != null)
                     .filter(s -> s.getStaff() == null || s.getStaff().getStatus() == null || s.getStaff().getStatus() == StaffStatus.ACTIVE)
                     .toList();
             List<LeaveRequest> approvedLeaves = leaveRequests != null
                     ? leaveRequests.findApprovedForStaffOnDate(doc.id(), date, LeaveStatus.APPROVED)
                     : List.of();
             List<TimeInterval> working = new ArrayList<>();
-            for (StaffSchedule schedule : rawSchedules) {
-                WorkShift shift = schedule.getShift();
+            for (StaffShift schedule : rawSchedules) {
                 Branch br = schedule.getBranch();
-                if (shift == null || shift.getStartTime() == null || shift.getEndTime() == null) continue;
+                if (schedule.getStartTime() == null || schedule.getEndTime() == null) continue;
                 Long schBranch = br != null ? br.getBranchId() : branchId;
                 boolean fullLeave = approvedLeaves.stream().anyMatch(l ->
-                        l.getShift() == null && (l.getBranch() == null || schBranch == null || schBranch.equals(l.getBranch().getBranchId())));
+                        l.getShiftCode() == null && (l.getBranch() == null || schBranch == null || schBranch.equals(l.getBranch().getBranchId())));
                 if (fullLeave) continue;
-                LocalTime sStart = shift.getStartTime().isBefore(range.start) ? range.start : shift.getStartTime();
-                LocalTime sEnd = shift.getEndTime().isAfter(range.end) ? range.end : shift.getEndTime();
+                LocalTime sStart = schedule.getStartTime().isBefore(range.start) ? range.start : schedule.getStartTime();
+                LocalTime sEnd = schedule.getEndTime().isAfter(range.end) ? range.end : schedule.getEndTime();
                 if (br != null && br.getOpeningTime() != null && br.getOpeningTime().isAfter(sStart)) sStart = br.getOpeningTime();
                 if (br != null && br.getClosingTime() != null && br.getClosingTime().isBefore(sEnd)) sEnd = br.getClosingTime();
                 if (date.equals(nowDt.toLocalDate()) && nowDt.toLocalTime().isAfter(sStart)) sStart = nowDt.toLocalTime();
@@ -1116,9 +1103,10 @@ public class AppointmentSlotService {
             }
             List<TimeInterval> leaveBlocks = new ArrayList<>();
             for (LeaveRequest leave : approvedLeaves) {
-                if (leave.getShift() != null && leave.getShift().getStartTime() != null && leave.getShift().getEndTime() != null
-                        && leave.getShift().getStartTime().isBefore(leave.getShift().getEndTime())) {
-                    leaveBlocks.add(new TimeInterval(leave.getShift().getStartTime(), leave.getShift().getEndTime()));
+                ShiftCode sc = leave.getShiftCode();
+                if (sc != null && sc.getDefaultStartTime() != null && sc.getDefaultEndTime() != null
+                        && sc.getDefaultStartTime().isBefore(sc.getDefaultEndTime())) {
+                    leaveBlocks.add(new TimeInterval(sc.getDefaultStartTime(), sc.getDefaultEndTime()));
                 }
             }
             List<TimeInterval> netWorking = subtractIntervals(mergeIntervals(working), leaveBlocks);
@@ -1402,11 +1390,11 @@ public class AppointmentSlotService {
         return LocalTime.of(alignedMinutes / 60, alignedMinutes % 60);
     }
 
-    private static Long resolveBranchForInterval(List<StaffSchedule> schedules, LocalTime start, LocalTime end, Long fallback) {
-        for (StaffSchedule s : schedules) {
-            if (s.getShift() != null && s.getBranch() != null
-                    && !start.isBefore(s.getShift().getStartTime())
-                    && !end.isAfter(s.getShift().getEndTime())) {
+    private static Long resolveBranchForInterval(List<StaffShift> schedules, LocalTime start, LocalTime end, Long fallback) {
+        for (StaffShift s : schedules) {
+            if (s.getStartTime() != null && s.getEndTime() != null && s.getBranch() != null
+                    && !start.isBefore(s.getStartTime())
+                    && !end.isAfter(s.getEndTime())) {
                 return s.getBranch().getBranchId();
             }
         }

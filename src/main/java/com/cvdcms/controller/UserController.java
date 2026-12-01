@@ -6,13 +6,14 @@ import com.cvdcms.DTO.OperationalReportDTO;
 import com.cvdcms.DTO.ReportDashboardDTO;
 import com.cvdcms.DTO.ReportFilterDTO;
 import com.cvdcms.entity.*;
+import com.cvdcms.entity.enums.PrimaryRole;
 import com.cvdcms.entity.enums.TokenType;
+import com.cvdcms.entity.vo.UserAccessControlVO;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.RoleRepository;
 import com.cvdcms.repository.StaffProfileRepository;
-import com.cvdcms.repository.TokenRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.repository.PatientProfileRepository;
+import com.cvdcms.security.RbacCatalog;
 import com.cvdcms.service.EmailService;
 import com.cvdcms.service.ReportService;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -46,12 +47,6 @@ public class UserController {
 
     @Autowired
     private UserRepository userRepository;
-
-    @Autowired
-    private RoleRepository roleRepository;
-
-    @Autowired
-    private TokenRepository tokenRepository;
 
     @Autowired
     private EmailService emailService;
@@ -223,53 +218,40 @@ public class UserController {
      * [Chức năng]: Thu hồi các Refresh Token cũ và cấp phát Refresh Token mới có thời hạn 24 giờ cho phiên đăng nhập.
      * [Mục đích]: Đảm bảo bảo mật vòng đời phiên đăng nhập bằng cách đánh dấu đã sử dụng toàn bộ TokenType.REFRESH cũ của user, lưu token mới vào bảng tokens và ghi vào HttpSession.
      */
-    private Token issueNewRefreshToken(User user, HttpSession session) {
+    private RbacCatalog.TokenView issueNewRefreshToken(User user, HttpSession session) {
         if (user == null || user.getUserId() == null) {
             return null;
         }
-        // Thu hồi các Refresh Token cũ chưa sử dụng của tài khoản này
-        List<Token> activeRefreshTokens = tokenRepository
-                .findByUser_UserIdAndTokenTypeAndIsUsedFalseOrderByCreatedAtDesc(
-                        user.getUserId(), TokenType.REFRESH);
-        for (Token oldToken : activeRefreshTokens) {
-            oldToken.setIsUsed(true);
-        }
-        if (!activeRefreshTokens.isEmpty()) {
-            tokenRepository.saveAll(activeRefreshTokens);
-        }
+        String rawToken = UUID.randomUUID().toString();
+        LocalDateTime expiresAt = LocalDateTime.now().plusHours(24);
+        user.setRefreshTokenHash(RbacCatalog.hashToken(rawToken));
+        user.setTokenExpiresAt(expiresAt);
+        userRepository.save(user);
 
-        // Cấp phát Refresh Token mới có thời hạn 24 giờ (chuẩn bảo mật hệ thống y tế)
-        Token refreshToken = new Token();
-        refreshToken.setToken(UUID.randomUUID().toString());
-        refreshToken.setTokenType(TokenType.REFRESH);
-        refreshToken.setIsUsed(false);
-        refreshToken.setExpiryDate(LocalDateTime.now().plusHours(24));
-        refreshToken.setUser(user);
-        Token savedToken = tokenRepository.save(refreshToken);
+        RbacCatalog.TokenView transientToken = new RbacCatalog.TokenView();
+        transientToken.setToken(rawToken);
+        transientToken.setTokenType(TokenType.REFRESH);
+        transientToken.setIsUsed(false);
+        transientToken.setExpiryDate(expiresAt);
+        transientToken.setUser(user);
 
         if (session != null) {
-            session.setAttribute("refreshToken", savedToken.getToken());
-            session.setAttribute("refreshTokenExpiry", savedToken.getExpiryDate());
+            session.setAttribute("refreshToken", rawToken);
+            session.setAttribute("refreshTokenExpiry", expiresAt);
         }
-        return savedToken;
+        return transientToken;
     }
 
     /**
-     * [Hàm hỗ trợ]: Thu hồi toàn bộ Refresh Token chưa sử dụng của tài khoản (đánh dấu isUsed = true) khi đăng xuất hoặc đổi mật khẩu.
+     * [Hàm hỗ trợ]: Thu hồi toàn bộ Refresh Token của tài khoản khi đăng xuất hoặc đổi mật khẩu.
      */
     private void revokeAllRefreshTokens(User user) {
         if (user == null || user.getUserId() == null) {
             return;
         }
-        List<Token> activeRefreshTokens = tokenRepository
-                .findByUser_UserIdAndTokenTypeAndIsUsedFalseOrderByCreatedAtDesc(
-                        user.getUserId(), TokenType.REFRESH);
-        for (Token t : activeRefreshTokens) {
-            t.setIsUsed(true);
-        }
-        if (!activeRefreshTokens.isEmpty()) {
-            tokenRepository.saveAll(activeRefreshTokens);
-        }
+        user.setRefreshTokenHash(null);
+        user.setTokenExpiresAt(null);
+        userRepository.save(user);
     }
 
     // =====================================================
@@ -313,7 +295,7 @@ public class UserController {
             if (user != null && Boolean.TRUE.equals(user.getIsActive())) {
                 session.setAttribute("loggedInUser", user);
                 List<String> roleNames = user.getRoles() != null
-                        ? user.getRoles().stream().map(Role::getRoleName).toList()
+                        ? user.getRoles().stream().map(RbacCatalog.RoleView::getRoleName).toList()
                         : List.of();
                 session.setAttribute("roleNames", roleNames);
                 model.addAttribute("roleNames", roleNames);
@@ -381,7 +363,7 @@ public class UserController {
         // 3. Lấy danh sách vai trò và tập quyền tĩnh của tài khoản
         List<String> roleNames = user.getRoles()
                 .stream()
-                .map(Role::getRoleName)
+                .map(RbacCatalog.RoleView::getRoleName)
                 .toList();
         List<String> permissionCodes = userRepository.findActivePermissionCodesByUserId(user.getUserId());
 
@@ -667,7 +649,7 @@ public class UserController {
         String inactiveRoleName = null;
 
         if (user.getRoles() != null && !user.getRoles().isEmpty()) {
-            for (Role r : user.getRoles()) {
+            for (RbacCatalog.RoleView r : user.getRoles()) {
                 if (r != null) {
                     if (Boolean.TRUE.equals(r.getIsActive())) {
                         hasActiveRole = true;
@@ -736,7 +718,7 @@ public class UserController {
                 "roleNames",
                 user.getRoles()
                         .stream()
-                        .map(Role::getRoleName)
+                        .map(RbacCatalog.RoleView::getRoleName)
                         .toList()
         );
         session.setAttribute(
@@ -952,30 +934,7 @@ public class UserController {
         }
 
         // =============================================
-        // LẤY VAI TRÒ BỆNH NHÂN
-        // =============================================
-
-        Role patientRole = roleRepository.findById(6)
-                .orElse(null);
-
-        // ID role thay đổi giữa các bộ seed; xác định vai trò bằng mã nghiệp vụ.
-        if (patientRole == null || !"BENH_NHAN".equalsIgnoreCase(patientRole.getRoleName())) {
-            patientRole = roleRepository.findByRoleName("BENH_NHAN").orElse(null);
-        }
-
-        if (patientRole == null
-                || !Boolean.TRUE.equals(patientRole.getIsActive())) {
-
-            model.addAttribute(
-                    "error",
-                    "Vai trò bệnh nhân chưa được cấu hình hoặc đang bị khóa."
-            );
-            model.addAttribute("registerDTO", dto);
-            return "user/register";
-        }
-
-        // =============================================
-        // TẠO TÀI KHOẢN
+        // TẠO TÀI KHOẢN BỆNH NHÂN (primary_role = PATIENT)
         // =============================================
 
         User user = new User();
@@ -987,12 +946,9 @@ public class UserController {
 
         user.setEmail(email);
         user.setPhoneNumber(phoneNumber);
-        user.setIsActive(true);
         user.setStatus("ACTIVE");
-        user.setUserType(com.cvdcms.entity.enums.UserType.PATIENT);
+        user.setPrimaryRole(PrimaryRole.PATIENT);
         user.setLastLoginAt(LocalDateTime.now());
-
-        user.getRoles().add(patientRole);
 
         user = userRepository.save(user);
 
@@ -1023,7 +979,7 @@ public class UserController {
 
         List<String> roleNames = user.getRoles()
                 .stream()
-                .map(Role::getRoleName)
+                .map(RbacCatalog.RoleView::getRoleName)
                 .toList();
 
         session.setAttribute("roleNames", roleNames);
@@ -1143,23 +1099,23 @@ public class UserController {
 
 
         // =================================================
-        // TẠO TOKEN
+        // TẠO TOKEN OTP TRONG access_control_json
         // =================================================
 
-        Token resetToken = new Token();
-
-        resetToken.setToken(otp);
-        resetToken.setTokenType(TokenType.OTP);
-        resetToken.setIsUsed(false);
-
-        resetToken.setExpiryDate(
-                LocalDateTime.now()
-                        .plusMinutes(5)
-        );
-
-        resetToken.setUser(user);
-
-        tokenRepository.save(resetToken);
+        List<UserAccessControlVO.ActiveTokenInfo> tokens = user.getOrCreateAccessControl().getOrCreateActiveTokens();
+        for (UserAccessControlVO.ActiveTokenInfo existing : tokens) {
+            if ("OTP".equalsIgnoreCase(existing.getTokenType())) {
+                existing.setUsed(true);
+            }
+        }
+        tokens.add(UserAccessControlVO.ActiveTokenInfo.builder()
+                .token(otp)
+                .tokenType("OTP")
+                .createdAt(LocalDateTime.now())
+                .expiresAt(LocalDateTime.now().plusMinutes(5))
+                .used(false)
+                .build());
+        userRepository.save(user);
 
 
         // =================================================
@@ -1303,15 +1259,21 @@ public class UserController {
         }
 
 
-        Optional<Token> tokenOpt =
-                tokenRepository
-                        .findByTokenAndUser(
-                                otp,
-                                user
-                        );
+        List<UserAccessControlVO.ActiveTokenInfo> activeTokens = user.getAccessControl() != null
+                && user.getAccessControl().getActiveTokens() != null
+                ? user.getAccessControl().getActiveTokens()
+                : List.of();
 
+        UserAccessControlVO.ActiveTokenInfo matchedToken = null;
+        for (int idx = activeTokens.size() - 1; idx >= 0; idx--) {
+            UserAccessControlVO.ActiveTokenInfo t = activeTokens.get(idx);
+            if (t != null && "OTP".equalsIgnoreCase(t.getTokenType()) && otp.equals(t.getToken())) {
+                matchedToken = t;
+                break;
+            }
+        }
 
-        if (tokenOpt.isEmpty() || Boolean.TRUE.equals(tokenOpt.get().getIsUsed())) {
+        if (matchedToken == null || Boolean.TRUE.equals(matchedToken.getUsed())) {
 
             model.addAttribute(
                     "error",
@@ -1326,15 +1288,11 @@ public class UserController {
             return "user/verify-otp";
         }
 
+        if (matchedToken.getExpiresAt() == null ||
+                matchedToken.getExpiresAt().isBefore(LocalDateTime.now())) {
 
-        Token token = tokenOpt.get();
-
-
-        if (token.getExpiryDate() == null ||
-                token.getExpiryDate()
-                        .isBefore(LocalDateTime.now())) {
-
-            tokenRepository.delete(token);
+            matchedToken.setUsed(true);
+            userRepository.save(user);
 
             model.addAttribute(
                     "error",
@@ -1350,8 +1308,8 @@ public class UserController {
         }
 
         // Đánh dấu OTP đã sử dụng
-        token.setIsUsed(true);
-        tokenRepository.save(token);
+        matchedToken.setUsed(true);
+        userRepository.save(user);
 
         session.setAttribute(
                 "resetVerified",
@@ -1544,7 +1502,7 @@ public class UserController {
         }
         return user.getRoles().stream()
                 .filter(Objects::nonNull)
-                .map(Role::getRoleName)
+                .map(RbacCatalog.RoleView::getRoleName)
                 .filter(Objects::nonNull)
                 .anyMatch(n -> n.equalsIgnoreCase("ADMIN") || n.equalsIgnoreCase("ROLE_ADMIN"));
     }

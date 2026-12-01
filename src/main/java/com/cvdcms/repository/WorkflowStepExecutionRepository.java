@@ -13,7 +13,7 @@ public interface WorkflowStepExecutionRepository extends JpaRepository<WorkflowS
     List<WorkflowStepExecution> findByExecution_ExecutionId(Long executionId);
 
     // FT43: danh sách bước thực thi theo đúng thứ tự bước của mẫu quy trình
-    List<WorkflowStepExecution> findByExecution_ExecutionIdOrderByStep_SequenceOrderAsc(Long executionId);
+    List<WorkflowStepExecution> findByExecution_ExecutionIdOrderBySequenceOrderAsc(Long executionId);
 
-    Optional<WorkflowStepExecution> findByExecution_ExecutionIdAndStep_StepId(Long executionId, Long stepId);
+    Optional<WorkflowStepExecution> findByExecution_ExecutionIdAndStepId(Long executionId, Long stepId);
 }

@@ -1,13 +1,15 @@
 package com.cvdcms.service;
 
-import com.cvdcms.entity.BookingConsultationRequest;
 import com.cvdcms.entity.Branch;
+import com.cvdcms.entity.CrmTask;
 import com.cvdcms.entity.Service;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.enums.ConsultationRequestStatus;
+import com.cvdcms.entity.enums.CrmTaskType;
 import com.cvdcms.entity.enums.PreferredSession;
+import com.cvdcms.entity.vo.CrmTaskPayloadVO;
 import com.cvdcms.repository.AppointmentBookingLockRepository;
-import com.cvdcms.repository.BookingConsultationRequestRepository;
+import com.cvdcms.repository.CrmTaskRepository;
 import com.cvdcms.repository.PatientProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,7 +22,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -29,10 +33,6 @@ import java.util.regex.Pattern;
 
 /**
  * Xử lý an toàn yêu cầu tư vấn đặt lịch của khách chưa đăng nhập (Guest Booking P0).
- * - SĐT đã tồn tại ở users hoặc patient_profiles: không gắn hồ sơ, không tạo Appointment/User/Profile,
- *   không chiếm slot, không tạo bản ghi tư vấn, trả thông báo trung lập chống dò SĐT.
- * - SĐT chưa tồn tại: tạo bản ghi trong booking_consultation_requests với idempotency theo requestKey
- *   và chống trùng mở trên (SĐT, chi nhánh, ngày, buổi), đảm bảo rollback hoàn toàn nếu lỗi giữa chừng.
  */
 @org.springframework.stereotype.Service
 public class PublicConsultationService {
@@ -45,14 +45,15 @@ public class PublicConsultationService {
     public static final String REQUEST_KEY_CONFLICT_MESSAGE =
             "Mã yêu cầu đã được sử dụng cho thông tin khác.";
 
+    private static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final Pattern VIETNAM_PHONE_PATTERN = Pattern.compile("^0\\d{9,10}$");
     private static final Pattern REQUEST_KEY_PATTERN = Pattern.compile("^[A-Za-z0-9_-]{16,64}$");
-    private static final List<ConsultationRequestStatus> OPEN_STATUSES =
-            List.of(ConsultationRequestStatus.NEW, ConsultationRequestStatus.CONTACTED);
+    private static final List<String> OPEN_STATUS_NAMES =
+            List.of(ConsultationRequestStatus.NEW.name(), ConsultationRequestStatus.CONTACTED.name());
 
     private final UserRepository userRepository;
     private final PatientProfileRepository patientProfileRepository;
-    private final BookingConsultationRequestRepository consultationRepository;
+    private final CrmTaskRepository crmTaskRepository;
     private final AppointmentBookingLockRepository lockedBranches;
     private final TransactionTemplate writeTx;
     private final TransactionTemplate readTx;
@@ -64,12 +65,12 @@ public class PublicConsultationService {
     public PublicConsultationService(
             UserRepository userRepository,
             PatientProfileRepository patientProfileRepository,
-            BookingConsultationRequestRepository consultationRepository,
+            CrmTaskRepository crmTaskRepository,
             AppointmentBookingLockRepository lockedBranches,
             @Autowired(required = false) PlatformTransactionManager transactionManager) {
         this.userRepository = userRepository;
         this.patientProfileRepository = patientProfileRepository;
-        this.consultationRepository = consultationRepository;
+        this.crmTaskRepository = crmTaskRepository;
         this.lockedBranches = lockedBranches;
         if (transactionManager != null) {
             this.writeTx = new TransactionTemplate(transactionManager);
@@ -150,71 +151,85 @@ public class PublicConsultationService {
             }
             return persistOrReuseInTransaction(normalizedKey, command);
         } catch (DataIntegrityViolationException raceEx) {
-            // Transaction ghi vừa bị rollback do đụng unique key đồng thời -> đọc lại ở transaction mới sạch sẽ
             return resolveConcurrentKeyReplay(normalizedKey, command);
         }
     }
 
     private GuestSubmissionOutcome persistOrReuseInTransaction(String requestKey, ConsultationCommand cmd) {
-        // 1. Khóa bi quan theo chi nhánh trước để tuần tự hóa kiểm tra trùng mở (khác requestKey) & ghi nhận
         if (lockedBranches != null) {
             lockedBranches.findByIdForBooking(cmd.branch().getBranchId());
         }
 
-        // 2. Idempotency theo requestKey
-        Optional<BookingConsultationRequest> byKey = consultationRepository.findByRequestKey(requestKey);
+        Optional<CrmTask> byKey = findByRequestKey(requestKey);
         if (byKey.isPresent()) {
-            BookingConsultationRequest existing = byKey.get();
+            CrmTask existing = byKey.get();
             if (!matchesPayload(existing, cmd)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, REQUEST_KEY_CONFLICT_MESSAGE);
             }
             return neutralOutcome(false);
         }
 
-        // 3. Kiểm tra SĐT đã tồn tại trong users hoặc patient_profiles -> tuyệt đối không tạo hồ sơ/lịch/tư vấn, trả thông báo trung lập
         if (phoneExistsInSystem(cmd.guestPhone())) {
             return neutralOutcome(false);
         }
 
-        // 4. Chống tạo nhiều bản ghi trùng thông tin khi gửi với requestKey khác nhau cho cùng khách hàng & ca đang mở
-        List<BookingConsultationRequest> existingOpen = consultationRepository
-                .findByGuestPhoneAndBranch_BranchIdAndPreferredDateAndPreferredSessionAndStatusInOrderByRequestIdDesc(
-                        cmd.guestPhone(),
-                        cmd.branch().getBranchId(),
-                        cmd.preferredDate(),
-                        cmd.preferredSession(),
-                        OPEN_STATUSES
-                );
-        if (existingOpen != null && !existingOpen.isEmpty()) {
+        List<CrmTask> openConsultations = crmTaskRepository.findByTaskTypeAndStatusIn(
+                CrmTaskType.BOOKING_CONSULTATION, OPEN_STATUS_NAMES);
+        boolean hasExistingOpen = openConsultations != null && openConsultations.stream().anyMatch(t -> {
+            CrmTaskPayloadVO p = t.getTaskPayload();
+            return p != null
+                    && Objects.equals(p.getGuestPhone(), cmd.guestPhone())
+                    && t.getBranch() != null && Objects.equals(t.getBranch().getBranchId(), cmd.branch().getBranchId())
+                    && Objects.equals(p.getPreferredDate(), cmd.preferredDate())
+                    && Objects.equals(p.getPreferredSession(), cmd.preferredSession().name());
+        });
+        if (hasExistingOpen) {
             return neutralOutcome(false);
         }
 
-        // 5. Tạo mới yêu cầu tư vấn riêng trong booking_consultation_requests
-        BookingConsultationRequest request = new BookingConsultationRequest();
-        request.setRequestCode("TV" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase());
-        request.setRequestKey(requestKey);
-        request.setBranch(cmd.branch());
-        request.setPreferredDoctor(cmd.preferredDoctor());
-        request.setService(cmd.service());
-        request.setGuestName(cmd.guestName().trim());
-        request.setGuestPhone(cmd.guestPhone());
-        request.setPreferredDate(cmd.preferredDate());
-        request.setPreferredSession(cmd.preferredSession());
-        request.setPreferredTime(cmd.preferredTime());
-        request.setNotes(cmd.notes());
-        request.setStatus(ConsultationRequestStatus.NEW);
+        LocalDateTime now = LocalDateTime.now(CLINIC_ZONE);
+        CrmTask task = new CrmTask();
+        task.setTaskCode("TV" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase());
+        task.setTaskType(CrmTaskType.BOOKING_CONSULTATION);
+        task.setBranch(cmd.branch());
+        task.setStatus(ConsultationRequestStatus.NEW.name());
+        task.setOutcomeNotes(cmd.notes());
+        task.setDueAt(cmd.preferredDate().atTime(cmd.preferredTime() != null ? cmd.preferredTime() : LocalTime.MIDNIGHT));
+        task.setTaskPayload(CrmTaskPayloadVO.builder()
+                .requestKey(requestKey)
+                .guestName(cmd.guestName().trim())
+                .guestPhone(cmd.guestPhone())
+                .preferredDoctorId(cmd.preferredDoctor() != null ? cmd.preferredDoctor().getStaffId() : null)
+                .preferredDoctorName(cmd.preferredDoctor() != null ? cmd.preferredDoctor().getFullName() : null)
+                .serviceId(cmd.service() != null ? cmd.service().getServiceId() : null)
+                .serviceName(cmd.service() != null ? cmd.service().getServiceName() : null)
+                .preferredDate(cmd.preferredDate())
+                .preferredSession(cmd.preferredSession().name())
+                .preferredTime(cmd.preferredTime())
+                .updatedAt(now)
+                .build());
 
-        BookingConsultationRequest saved = consultationRepository.saveAndFlush(request);
+        CrmTask saved = crmTaskRepository.saveAndFlush(task);
         if (eventPublisher != null) {
-            eventPublisher.publishEvent(new ConsultationCreatedEvent(saved.getRequestId(), cmd.branch().getBranchId()));
+            eventPublisher.publishEvent(new ConsultationCreatedEvent(saved.getTaskId(), cmd.branch().getBranchId()));
         }
         return neutralOutcome(true);
     }
 
+    private Optional<CrmTask> findByRequestKey(String requestKey) {
+        List<CrmTask> all = crmTaskRepository.findByTaskType(CrmTaskType.BOOKING_CONSULTATION);
+        if (all == null) {
+            return Optional.empty();
+        }
+        return all.stream()
+                .filter(t -> t.getTaskPayload() != null && Objects.equals(requestKey, t.getTaskPayload().getRequestKey()))
+                .findFirst();
+    }
+
     private GuestSubmissionOutcome resolveConcurrentKeyReplay(String requestKey, ConsultationCommand cmd) {
-        Optional<BookingConsultationRequest> existingOpt = readTx != null
-                ? readTx.execute(status -> consultationRepository.findByRequestKey(requestKey))
-                : consultationRepository.findByRequestKey(requestKey);
+        Optional<CrmTask> existingOpt = readTx != null
+                ? readTx.execute(status -> findByRequestKey(requestKey))
+                : findByRequestKey(requestKey);
         if (existingOpt != null && existingOpt.isPresent()) {
             if (!matchesPayload(existingOpt.get(), cmd)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, REQUEST_KEY_CONFLICT_MESSAGE);
@@ -233,22 +248,24 @@ public class PublicConsultationService {
                 || patientProfileRepository.existsByPhoneNumberIn(variants);
     }
 
-    private boolean matchesPayload(BookingConsultationRequest existing, ConsultationCommand cmd) {
+    private boolean matchesPayload(CrmTask existing, ConsultationCommand cmd) {
+        CrmTaskPayloadVO p = existing.getTaskPayload();
+        if (p == null) {
+            return false;
+        }
         Long existingBranchId = existing.getBranch() != null ? existing.getBranch().getBranchId() : null;
-        Long existingDoctorId = existing.getPreferredDoctor() != null ? existing.getPreferredDoctor().getStaffId() : null;
-        Long existingServiceId = existing.getService() != null ? existing.getService().getServiceId() : null;
         Long cmdDoctorId = cmd.preferredDoctor() != null ? cmd.preferredDoctor().getStaffId() : null;
         Long cmdServiceId = cmd.service() != null ? cmd.service().getServiceId() : null;
 
         return Objects.equals(existingBranchId, cmd.branch().getBranchId())
-                && Objects.equals(existingDoctorId, cmdDoctorId)
-                && Objects.equals(existingServiceId, cmdServiceId)
-                && Objects.equals(existing.getGuestName(), cmd.guestName().trim())
-                && Objects.equals(existing.getGuestPhone(), cmd.guestPhone())
-                && Objects.equals(existing.getPreferredDate(), cmd.preferredDate())
-                && existing.getPreferredSession() == cmd.preferredSession()
-                && Objects.equals(existing.getPreferredTime(), cmd.preferredTime())
-                && Objects.equals(existing.getNotes(), cmd.notes());
+                && Objects.equals(p.getPreferredDoctorId(), cmdDoctorId)
+                && Objects.equals(p.getServiceId(), cmdServiceId)
+                && Objects.equals(p.getGuestName(), cmd.guestName().trim())
+                && Objects.equals(p.getGuestPhone(), cmd.guestPhone())
+                && Objects.equals(p.getPreferredDate(), cmd.preferredDate())
+                && Objects.equals(p.getPreferredSession(), cmd.preferredSession().name())
+                && Objects.equals(p.getPreferredTime(), cmd.preferredTime())
+                && Objects.equals(existing.getOutcomeNotes(), cmd.notes());
     }
 
     private static GuestSubmissionOutcome neutralOutcome(boolean createdNewConsultation) {

@@ -36,9 +36,6 @@ public class LaboOrderServiceImpl implements LaboOrderService {
     private final BranchRepository branchRepository;
     private final StaffProfileRepository staffProfileRepository;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.EmrRecordRepository emrRecordRepository;
-
     @Value("${app.upload.dir:uploads}")
     private String uploadDir;
 
@@ -93,7 +90,6 @@ public class LaboOrderServiceImpl implements LaboOrderService {
             Visit visit = visitRepository.findById(dto.getVisitId()).orElse(null);
             com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                     visit,
-                    emrRecordRepository,
                     "Hồ sơ bệnh án đã khóa hoặc đã hủy. Không thể tạo phiếu đặt xưởng Labo mới");
             order.setVisit(visit);
             if (visit != null && visit.getPatientProfile() != null && dto.getProfileId() == null) {
@@ -192,7 +188,6 @@ public class LaboOrderServiceImpl implements LaboOrderService {
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu đặt xưởng ID: " + laboId));
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 order.getVisit(),
-                emrRecordRepository,
                 "Hồ sơ bệnh án đã khóa hoặc đã hủy. Không thể chỉnh sửa phiếu Labo");
 
         if (dto.getSupplierId() != null) {
@@ -258,7 +253,6 @@ public class LaboOrderServiceImpl implements LaboOrderService {
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu đặt xưởng ID: " + laboId));
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 order.getVisit(),
-                emrRecordRepository,
                 "Hồ sơ bệnh án đã khóa hoặc đã hủy. Không thể thay đổi ảnh phiếu Labo");
 
         if (file != null && !file.isEmpty()) {
@@ -279,7 +273,6 @@ public class LaboOrderServiceImpl implements LaboOrderService {
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu đặt xưởng ID: " + laboId));
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 order.getVisit(),
-                emrRecordRepository,
                 "Hồ sơ bệnh án đã khóa hoặc đã hủy. Không thể xóa phiếu Labo");
         laboOrderRepository.deleteById(laboId);
         log.info("Deleted LaboOrder ID: {}", laboId);

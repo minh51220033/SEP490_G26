@@ -38,8 +38,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class CustomerCareWorkflowUnitTest {
 
-    @Mock private CustomerCareTaskRepository taskRepository;
-    @Mock private CustomerCareInteractionRepository interactionRepository;
+    @Mock private CrmTaskRepository taskRepository;
     @Mock private PatientProfileRepository patientProfileRepository;
     @Mock private BranchRepository branchRepository;
     @Mock private StaffProfileRepository staffProfileRepository;
@@ -59,13 +58,12 @@ class CustomerCareWorkflowUnitTest {
     private PatientProfile patient100;
     private StaffProfile staffReceptionist;
     private StaffProfile staffDoctor;
-    private CustomerCareTask sampleTask;
+    private CrmTask sampleTask;
 
     @BeforeEach
     void setUp() {
         customerCareService = new CustomerCareServiceImpl(
                 taskRepository,
-                interactionRepository,
                 patientProfileRepository,
                 branchRepository,
                 staffProfileRepository,
@@ -133,15 +131,15 @@ class CustomerCareWorkflowUnitTest {
         staffDoctor.setPositionTitle("Bác sĩ Răng-Hàm-Mặt");
         staffDoctor.setStatus(StaffStatus.ACTIVE);
 
-        sampleTask = new CustomerCareTask();
+        sampleTask = new CrmTask();
         sampleTask.setTaskId(1L);
         sampleTask.setTaskCode("TASK001");
         sampleTask.setBranch(branch1);
         sampleTask.setPatientProfile(patient100);
         sampleTask.setAssignedStaff(staffReceptionist);
-        sampleTask.setTaskType(CustomerCareTaskType.POST_TREATMENT_FOLLOWUP);
+        sampleTask.setCareTaskType(CustomerCareTaskType.POST_TREATMENT_FOLLOWUP);
         sampleTask.setDueDate(LocalDate.now());
-        sampleTask.setStatus(CustomerCareTaskStatus.PENDING);
+        sampleTask.setCareStatus(CustomerCareTaskStatus.PENDING);
         sampleTask.setNotes("Hỏi thăm bệnh nhân sau khi cấy Implant 1 ngày");
     }
 
@@ -178,35 +176,34 @@ class CustomerCareWorkflowUnitTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(adminUser));
         when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);
 
-        CustomerCareTask t2 = new CustomerCareTask();
+        CrmTask t2 = new CrmTask();
         t2.setTaskId(2L);
         t2.setTaskCode("TASK002");
         t2.setBranch(branch1);
         t2.setPatientProfile(patient100);
-        t2.setTaskType(CustomerCareTaskType.APPOINTMENT_REMINDER);
-        t2.setStatus(CustomerCareTaskStatus.IN_PROGRESS);
+        t2.setCareTaskType(CustomerCareTaskType.APPOINTMENT_REMINDER);
+        t2.setCareStatus(CustomerCareTaskStatus.IN_PROGRESS);
         t2.setDueDate(LocalDate.now().minusDays(1));
 
-        CustomerCareTask t3 = new CustomerCareTask();
+        CrmTask t3 = new CrmTask();
         t3.setTaskId(3L);
         t3.setTaskCode("TASK003");
         t3.setBranch(branch1);
         t3.setPatientProfile(patient100);
-        t3.setTaskType(CustomerCareTaskType.MEDICATION_REMINDER);
-        t3.setStatus(CustomerCareTaskStatus.ESCALATED_TO_DOCTOR);
+        t3.setCareTaskType(CustomerCareTaskType.MEDICATION_REMINDER);
+        t3.setCareStatus(CustomerCareTaskStatus.ESCALATED_TO_DOCTOR);
         t3.setDueDate(LocalDate.now());
 
-        CustomerCareTask t4 = new CustomerCareTask();
+        CrmTask t4 = new CrmTask();
         t4.setTaskId(4L);
         t4.setTaskCode("TASK004");
         t4.setBranch(branch1);
         t4.setPatientProfile(patient100);
-        t4.setTaskType(CustomerCareTaskType.NO_SHOW_RECALL);
-        t4.setStatus(CustomerCareTaskStatus.COMPLETED);
+        t4.setCareTaskType(CustomerCareTaskType.NO_SHOW_RECALL);
+        t4.setCareStatus(CustomerCareTaskStatus.COMPLETED);
         t4.setDueDate(LocalDate.now());
 
-        when(taskRepository.findAllByBranchWithDetails(1L)).thenReturn(List.of(sampleTask, t2, t3, t4));
-        when(interactionRepository.findAllByBranchOrderByCreatedAtDesc(1L)).thenReturn(List.of());
+        when(taskRepository.findAllByBranchAndTypesWithDetails(eq(1L), any())).thenReturn(List.of(sampleTask, t2, t3, t4));
 
         Map<String, Object> summary = customerCareService.getSummary(1L, 1L);
 
@@ -236,8 +233,8 @@ class CustomerCareWorkflowUnitTest {
         when(branchRepository.findById(1L)).thenReturn(Optional.of(branch1));
         when(patientProfileRepository.findById(100L)).thenReturn(Optional.of(patient100));
         when(staffProfileRepository.findById(1L)).thenReturn(Optional.of(staffReceptionist));
-        when(taskRepository.save(any(CustomerCareTask.class))).thenAnswer(invocation -> {
-            CustomerCareTask saved = invocation.getArgument(0);
+        when(taskRepository.save(any(CrmTask.class))).thenAnswer(invocation -> {
+            CrmTask saved = invocation.getArgument(0);
             saved.setTaskId(99L);
             return saved;
         });
@@ -290,8 +287,7 @@ class CustomerCareWorkflowUnitTest {
 
         when(taskRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(sampleTask));
         when(staffProfileRepository.findById(2L)).thenReturn(Optional.of(staffDoctor));
-        when(taskRepository.save(any(CustomerCareTask.class))).thenAnswer(i -> i.getArgument(0));
-        when(interactionRepository.findByTaskIdWithDetails(1L)).thenReturn(List.of());
+        when(taskRepository.save(any(CrmTask.class))).thenAnswer(i -> i.getArgument(0));
 
         CustomerCareTaskDTO escalated = customerCareService.escalateToDoctor(1L, escalateDTO, 10L);
 

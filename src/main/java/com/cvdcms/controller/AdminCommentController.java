@@ -1,11 +1,13 @@
 package com.cvdcms.controller;
 
-import com.cvdcms.entity.Comment;
-import com.cvdcms.entity.CommentBan;
+import com.cvdcms.entity.Branch;
+import com.cvdcms.entity.CmsPost;
 import com.cvdcms.entity.User;
-import com.cvdcms.repository.CommentBanRepository;
-import com.cvdcms.repository.CommentRepository;
-import com.cvdcms.repository.NewsArticleRepository;
+import com.cvdcms.entity.enums.CmsPostType;
+import com.cvdcms.entity.vo.CmsPostMetaVO;
+import com.cvdcms.entity.vo.UserAccessControlVO;
+import com.cvdcms.repository.BranchRepository;
+import com.cvdcms.repository.CmsPostRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.SystemAuditLogService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,23 +29,20 @@ import java.util.Map;
 @RequestMapping("/admin")
 public class AdminCommentController {
 
-    private final CommentRepository commentRepository;
-    private final CommentBanRepository commentBanRepository;
+    private final CmsPostRepository cmsPostRepository;
     private final UserRepository userRepository;
-    private final NewsArticleRepository newsRepository;
+    private final BranchRepository branchRepository;
     private final SystemAuditLogService auditLogService;
 
     public AdminCommentController(
-            CommentRepository commentRepository,
-            CommentBanRepository commentBanRepository,
+            CmsPostRepository cmsPostRepository,
             UserRepository userRepository,
-            NewsArticleRepository newsRepository,
+            BranchRepository branchRepository,
             SystemAuditLogService auditLogService) {
 
-        this.commentRepository = commentRepository;
-        this.commentBanRepository = commentBanRepository;
+        this.cmsPostRepository = cmsPostRepository;
         this.userRepository = userRepository;
-        this.newsRepository = newsRepository;
+        this.branchRepository = branchRepository;
         this.auditLogService = auditLogService;
     }
 
@@ -92,16 +91,16 @@ public class AdminCommentController {
         }
 
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<Comment> commentPage = commentRepository.searchCommentsAdmin(
+        Page<CmsPost> commentPage = cmsPostRepository.searchCommentsAdmin(
                 keyword != null ? keyword.trim() : "",
                 status != null ? status.trim() : "",
                 newsId,
                 pageable
         );
 
-        long totalComments = commentRepository.count();
-        long activeComments = commentRepository.countByStatus("ACTIVE");
-        long deletedComments = commentRepository.countByStatus("DELETED");
+        long totalComments = cmsPostRepository.countByPostType(CmsPostType.COMMENT);
+        long activeComments = cmsPostRepository.countByPostTypeAndStatus(CmsPostType.COMMENT, "ACTIVE");
+        long deletedComments = cmsPostRepository.countByPostTypeAndStatus(CmsPostType.COMMENT, "DELETED");
 
         long totalItems = commentPage.getTotalElements();
         int currentPage = commentPage.getNumber();
@@ -124,7 +123,7 @@ public class AdminCommentController {
         model.addAttribute("totalComments", totalComments);
         model.addAttribute("activeComments", activeComments);
         model.addAttribute("deletedComments", deletedComments);
-        model.addAttribute("newsArticles", newsRepository.findAll());
+        model.addAttribute("newsArticles", cmsPostRepository.findByPostTypeOrderByPublishedAtDescCreatedAtDesc(CmsPostType.NEWS_ARTICLE));
 
         return "admin/comments/list";
     }
@@ -145,27 +144,29 @@ public class AdminCommentController {
             return "error/403";
         }
 
-        Comment comment = commentRepository.findById(id).orElse(null);
-        if (comment == null) return "redirect:/admin/comments";
+        CmsPost comment = cmsPostRepository.findById(id).orElse(null);
+        if (comment == null || comment.getPostType() != CmsPostType.COMMENT) return "redirect:/admin/comments";
 
         User admin = (User) session.getAttribute("loggedInUser");
 
         String oldStatus = comment.getStatus();
         comment.setStatus("DELETED");
-        comment.setDeletedAt(LocalDateTime.now());
-        comment.setDeletedBy(admin);
-        commentRepository.save(comment);
+        CmsPostMetaVO meta = comment.getOrCreateMeta();
+        meta.setDeletedAt(LocalDateTime.now());
+        meta.setDeletedByUserId(admin != null ? admin.getUserId() : null);
+        meta.setDeletedByUsername(admin != null ? admin.getUsername() : null);
+        cmsPostRepository.save(comment);
 
-        // Ghi nhận Audit Log (FT31)
+        CmsPost news = comment.getNews();
         auditLogService.logAction(
                 admin,
-                comment.getNews() != null ? comment.getNews().getBranch() : null,
+                resolveNewsBranch(news),
                 "DELETE_COMMENT",
                 "comments",
-                comment.getCommentId(),
+                comment.getPostId(),
                 request.getRemoteAddr(),
-                Map.of("status", oldStatus, "content", comment.getContent()),
-                Map.of("status", "DELETED", "deletedBy", admin.getUsername())
+                Map.of("status", oldStatus, "content", comment.getContentBody()),
+                Map.of("status", "DELETED", "deletedBy", admin != null ? admin.getUsername() : "")
         );
 
         redirectAttributes.addFlashAttribute("commentSuccess", "Đã xóa bình luận thành công.");
@@ -173,7 +174,7 @@ public class AdminCommentController {
         if (returnUrl != null && !returnUrl.isBlank()) {
             return "redirect:" + returnUrl;
         }
-        return "redirect:/news/" + comment.getNews().getSlug();
+        return news != null ? "redirect:/news/" + news.getSlug() : "redirect:/admin/comments";
     }
 
     // =====================================================
@@ -192,27 +193,29 @@ public class AdminCommentController {
             return "error/403";
         }
 
-        Comment comment = commentRepository.findById(id).orElse(null);
-        if (comment == null) return "redirect:/admin/comments";
+        CmsPost comment = cmsPostRepository.findById(id).orElse(null);
+        if (comment == null || comment.getPostType() != CmsPostType.COMMENT) return "redirect:/admin/comments";
 
         User admin = (User) session.getAttribute("loggedInUser");
 
         String oldStatus = comment.getStatus();
         comment.setStatus("ACTIVE");
-        comment.setDeletedAt(null);
-        comment.setDeletedBy(null);
-        commentRepository.save(comment);
+        CmsPostMetaVO meta = comment.getOrCreateMeta();
+        meta.setDeletedAt(null);
+        meta.setDeletedByUserId(null);
+        meta.setDeletedByUsername(null);
+        cmsPostRepository.save(comment);
 
-        // Ghi nhận Audit Log (FT31)
+        CmsPost news = comment.getNews();
         auditLogService.logAction(
                 admin,
-                comment.getNews() != null ? comment.getNews().getBranch() : null,
+                resolveNewsBranch(news),
                 "RESTORE_COMMENT",
                 "comments",
-                comment.getCommentId(),
+                comment.getPostId(),
                 request.getRemoteAddr(),
                 Map.of("status", oldStatus),
-                Map.of("status", "ACTIVE", "restoredBy", admin.getUsername())
+                Map.of("status", "ACTIVE", "restoredBy", admin != null ? admin.getUsername() : "")
         );
 
         redirectAttributes.addFlashAttribute("commentSuccess", "Đã khôi phục bình luận thành công.");
@@ -241,61 +244,65 @@ public class AdminCommentController {
             return "error/403";
         }
 
-        Comment comment = commentRepository.findById(id).orElse(null);
-        if (comment == null) return "redirect:/admin/comments";
+        CmsPost comment = cmsPostRepository.findById(id).orElse(null);
+        if (comment == null || comment.getPostType() != CmsPostType.COMMENT) return "redirect:/admin/comments";
 
-        User targetUser = comment.getUser();
+        User targetUserRef = comment.getAuthorUser();
         User admin = getLoggedInUser(session);
 
-        if (targetUser == null || admin == null) {
+        if (targetUserRef == null || admin == null) {
             return "redirect:/admin/comments";
         }
 
-        // Không cho phép cấm chính mình hoặc cấm tài khoản Admin khác
+        User targetUser = userRepository.findById(targetUserRef.getUserId()).orElse(targetUserRef);
+        CmsPost news = comment.getNews();
+        String fallbackUrl = news != null ? "redirect:/news/" + news.getSlug() : "redirect:/admin/comments";
+
         if (targetUser.getUserId().equals(admin.getUserId()) || hasRole(targetUser, "ADMIN")) {
             redirectAttributes.addFlashAttribute("commentError", "Không thể cấm tài khoản Quản trị viên.");
             if (returnUrl != null && !returnUrl.isBlank()) return "redirect:" + returnUrl;
-            return "redirect:/news/" + comment.getNews().getSlug();
+            return fallbackUrl;
         }
 
-        boolean alreadyBanned = commentBanRepository
-                .findFirstByUser_UserIdAndActiveTrueOrderByBannedAtDesc(targetUser.getUserId())
-                .isPresent();
+        UserAccessControlVO accessControl = targetUser.getOrCreateAccessControl();
+        UserAccessControlVO.CommentBanInfo existingBan = accessControl.getCommentBan();
+        boolean alreadyBanned = existingBan != null
+                && Boolean.TRUE.equals(existingBan.getActive())
+                && (existingBan.getExpiresAt() == null || existingBan.getExpiresAt().isAfter(LocalDateTime.now()));
 
         if (alreadyBanned) {
             redirectAttributes.addFlashAttribute("commentError", "Tài khoản này hiện đang trong thời gian bị cấm.");
             if (returnUrl != null && !returnUrl.isBlank()) return "redirect:" + returnUrl;
-            return "redirect:/news/" + comment.getNews().getSlug();
+            return fallbackUrl;
         }
 
         LocalDateTime expiresAt = durationDays > 0 ? LocalDateTime.now().plusDays(durationDays) : null;
+        UserAccessControlVO.CommentBanInfo banInfo = UserAccessControlVO.CommentBanInfo.builder()
+                .active(true)
+                .reason(reason.trim())
+                .bannedByUserId(admin.getUserId())
+                .bannedByUsername(admin.getUsername())
+                .bannedAt(LocalDateTime.now())
+                .expiresAt(expiresAt)
+                .build();
+        accessControl.setCommentBan(banInfo);
+        userRepository.save(targetUser);
 
-        CommentBan ban = commentBanRepository
-                .findFirstByUser_UserIdOrderByBannedAtDesc(targetUser.getUserId())
-                .orElseGet(CommentBan::new);
-        ban.setUser(targetUser);
-        ban.setBannedBy(admin);
-        ban.setReason(reason.trim());
-        ban.setBannedAt(LocalDateTime.now());
-        ban.setExpiresAt(expiresAt);
-        ban.setActive(true);
-        commentBanRepository.save(ban);
-
-        // Đồng thời ẩn bình luận vi phạm
         if ("ACTIVE".equals(comment.getStatus())) {
             comment.setStatus("DELETED");
-            comment.setDeletedAt(LocalDateTime.now());
-            comment.setDeletedBy(admin);
-            commentRepository.save(comment);
+            CmsPostMetaVO meta = comment.getOrCreateMeta();
+            meta.setDeletedAt(LocalDateTime.now());
+            meta.setDeletedByUserId(admin.getUserId());
+            meta.setDeletedByUsername(admin.getUsername());
+            cmsPostRepository.save(comment);
         }
 
-        // Ghi nhận Audit Log (FT31)
         auditLogService.logAction(
                 admin,
-                comment.getNews() != null ? comment.getNews().getBranch() : null,
+                resolveNewsBranch(news),
                 "BAN_USER_COMMENT",
                 "comment_bans",
-                ban.getBanId(),
+                targetUser.getUserId(),
                 request.getRemoteAddr(),
                 null,
                 Map.of(
@@ -310,6 +317,13 @@ public class AdminCommentController {
         if (returnUrl != null && !returnUrl.isBlank()) {
             return "redirect:" + returnUrl;
         }
-        return "redirect:/news/" + comment.getNews().getSlug();
+        return fallbackUrl;
+    }
+
+    private Branch resolveNewsBranch(CmsPost news) {
+        if (news == null || news.getPostMeta() == null || news.getPostMeta().getBranchId() == null) {
+            return null;
+        }
+        return branchRepository.findById(news.getPostMeta().getBranchId()).orElse(null);
     }
 }

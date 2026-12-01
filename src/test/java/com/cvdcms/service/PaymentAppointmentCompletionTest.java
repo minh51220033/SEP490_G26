@@ -13,8 +13,8 @@ import com.cvdcms.entity.enums.PaymentMethod;
 import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.entity.enums.VisitStatus;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.InvoiceAuditLogRepository;
 import com.cvdcms.repository.InvoiceRepository;
+import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.repository.MembershipTierRepository;
 import com.cvdcms.repository.PatientLoyaltyWalletRepository;
 import com.cvdcms.repository.PatientProfileRepository;
@@ -44,7 +44,7 @@ class PaymentAppointmentCompletionTest {
 
     @Mock PaymentRepository payments;
     @Mock InvoiceRepository invoices;
-    @Mock InvoiceAuditLogRepository auditLogs;
+    @Mock SystemAuditLogRepository auditLogs;
     @Mock PatientProfileRepository patients;
     @Mock BranchRepository branches;
     @Mock StaffProfileRepository staff;

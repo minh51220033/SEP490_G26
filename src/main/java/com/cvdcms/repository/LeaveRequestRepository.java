@@ -16,15 +16,15 @@ import java.util.Optional;
 public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long> {
 
     @Query("""
-        SELECT l FROM LeaveRequest l LEFT JOIN FETCH l.shift 
-        WHERE (l.branch.branchId = :branchId OR l.shift IS NULL) 
-          AND l.startDate <= :date AND l.endDate >= :date 
+        SELECT l FROM LeaveRequest l
+        WHERE (l.branch.branchId = :branchId OR l.shiftScope = 'FULL_DAY')
+          AND l.startDate <= :date AND l.endDate >= :date
           AND l.status = :status
     """)
     List<LeaveRequest> findApprovedOn(@Param("branchId") Long branchId, @Param("date") LocalDate date,
                                       @Param("status") LeaveStatus status);
 
-    @Query("SELECT l FROM LeaveRequest l JOIN FETCH l.branch LEFT JOIN FETCH l.shift LEFT JOIN FETCH l.reviewedBy WHERE l.staff.staffId = :staffId ORDER BY l.submittedAt DESC")
+    @Query("SELECT l FROM LeaveRequest l JOIN FETCH l.branch LEFT JOIN FETCH l.reviewedBy WHERE l.staff.staffId = :staffId ORDER BY l.submittedAt DESC")
     List<LeaveRequest> findByStaffStaffIdOrderBySubmittedAtDesc(@Param("staffId") Long staffId);
 
     long countByStatus(LeaveStatus status);
@@ -37,7 +37,10 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
           AND l.status IN :statuses
           AND l.startDate <= :endDate
           AND l.endDate >= :startDate
-          AND (:shiftId IS NULL OR l.shift IS NULL OR l.shift.shiftId = :shiftId)
+          AND (:shiftId IS NULL OR l.shiftScope = 'FULL_DAY'
+               OR (:shiftId = 1 AND l.shiftScope = 'MORNING')
+               OR (:shiftId = 2 AND l.shiftScope = 'AFTERNOON')
+               OR (:shiftId = 3 AND l.shiftScope = 'EVENING'))
     """)
     boolean existsOverlapping(
             @Param("staffId") Long staffId,
@@ -51,7 +54,6 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
         SELECT l FROM LeaveRequest l
         JOIN FETCH l.staff s
         JOIN FETCH l.branch b
-        LEFT JOIN FETCH l.shift sh
         LEFT JOIN FETCH l.reviewedBy rb
         WHERE (:branchId IS NULL OR b.branchId = :branchId)
           AND (:status IS NULL OR l.status = :status)
@@ -75,7 +77,6 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
         SELECT l FROM LeaveRequest l
         JOIN FETCH l.staff s
         JOIN FETCH l.branch b
-        LEFT JOIN FETCH l.shift sh
         LEFT JOIN FETCH l.reviewedBy rb
         WHERE l.leaveId = :leaveId
     """)
@@ -83,7 +84,6 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
 
     @Query("""
         SELECT l FROM LeaveRequest l
-        LEFT JOIN FETCH l.shift sh
         LEFT JOIN FETCH l.branch b
         WHERE l.staff.staffId = :staffId
           AND l.startDate <= :date

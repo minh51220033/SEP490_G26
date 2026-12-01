@@ -32,9 +32,6 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
     private final InvoiceItemRepository invoiceItemRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.EmrRecordRepository emrRecordRepository;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.ServiceCommissionService serviceCommissionService;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -51,6 +48,9 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private LabExternalOrderRepository labExternalOrderRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private MedicalAttachmentRepository medicalAttachmentRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.DoctorNotificationService doctorNotificationService;
@@ -166,7 +166,6 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         // Ràng buộc nghiệp vụ BR-EMR-02: Khóa bệnh án bất biến
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 visit,
-                emrRecordRepository,
                 "Hồ sơ bệnh án đã hoàn tất và bị khóa bất biến. Không thể tạo thêm chỉ định cận lâm sàng");
 
         // Khởi tạo các dịch vụ cận lâm sàng mẫu nếu chưa có
@@ -267,31 +266,29 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
             item.setLabExternalOrder(extOrder);
         }
 
+        ParaclinicalOrderItem savedItem = paraclinicalOrderItemRepository.save(item);
         if (dto.getImageUrl() != null && !dto.getImageUrl().isBlank()) {
             String trimmedUrl = dto.getImageUrl().trim();
             boolean isPdf = trimmedUrl.toLowerCase(Locale.ROOT).endsWith(".pdf");
-            ParaclinicalResultAttachment att = new ParaclinicalResultAttachment();
-            att.setOrderItem(item);
-            att.setFileName(externalLab ? "Phiếu kết quả xét nghiệm ngoài" : "Phim chụp / Kết quả CLS");
-            att.setFileUrl(trimmedUrl);
-            att.setFileType(isPdf ? ParaclinicalFileType.PDF : ParaclinicalFileType.IMAGE);
-            att.setCaption(service.getServiceName());
-            item.getAttachments().add(att);
-            item.setStatus(ParaclinicalOrderItemStatus.COMPLETED);
-            item.setPerformedAt(LocalDateTime.now());
-            if (item.getLabExternalOrder() != null) {
-                item.getLabExternalOrder().setLabStatus(LabExternalStatus.RESULT_RECEIVED);
-                item.getLabExternalOrder().setReceivedResultAt(LocalDateTime.now());
-                item.getLabExternalOrder().setResultFileUrl(trimmedUrl);
+            saveParaclinicalAttachment(savedItem,
+                    externalLab ? "Phiếu kết quả xét nghiệm ngoài" : "Phim chụp / Kết quả CLS",
+                    trimmedUrl,
+                    isPdf ? ParaclinicalFileType.PDF : ParaclinicalFileType.IMAGE,
+                    service.getServiceName());
+            savedItem.setStatus(ParaclinicalOrderItemStatus.COMPLETED);
+            savedItem.setPerformedAt(LocalDateTime.now());
+            if (savedItem.getLabExternalOrder() != null) {
+                savedItem.getLabExternalOrder().setLabStatus(LabExternalStatus.RESULT_RECEIVED);
+                savedItem.getLabExternalOrder().setReceivedResultAt(LocalDateTime.now());
+                savedItem.getLabExternalOrder().setResultFileUrl(trimmedUrl);
             }
+            savedItem = paraclinicalOrderItemRepository.save(savedItem);
         }
 
         // Xét nghiệm máu ngoài viện bệnh nhân làm ở ngoài nên không đồng bộ phí thủ thuật tại phòng khám
         if (!externalLab) {
-            syncOrderItemToPerformedService(item, false);
+            syncOrderItemToPerformedService(savedItem, false);
         }
-
-        ParaclinicalOrderItem savedItem = paraclinicalOrderItemRepository.save(item);
         if (savedItem != null && (savedItem.getExternalRefId() == null || savedItem.getExternalRefId().isBlank())) {
             savedItem.setExternalRefId(item.getExternalRefId());
         }
@@ -324,7 +321,6 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         Visit visit = item.getOrder().getVisit();
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 visit,
-                emrRecordRepository,
                 "Hồ sơ bệnh án đã hoàn tất và bị khóa bất biến");
 
         PerformedService existingPs = item.getPerformedService();
@@ -373,22 +369,25 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         if (dto.getImageUrl() != null) {
             String trimmedUrl = dto.getImageUrl().trim();
             if (trimmedUrl.isEmpty()) {
-                item.getAttachments().clear();
+                if (medicalAttachmentRepository != null && item.getOrderItemId() != null) {
+                    medicalAttachmentRepository.deleteByOwnerTypeAndOwnerId(AttachmentOwnerType.PARACLINICAL, item.getOrderItemId());
+                }
             } else {
                 ParaclinicalFileType fileType = trimmedUrl.toLowerCase(Locale.ROOT).endsWith(".pdf")
                         ? ParaclinicalFileType.PDF
                         : ParaclinicalFileType.IMAGE;
-                if (item.getAttachments().isEmpty()) {
-                    ParaclinicalResultAttachment att = new ParaclinicalResultAttachment();
-                    att.setOrderItem(item);
-                    att.setFileName("Phim chụp / Kết quả CLS");
-                    att.setFileUrl(trimmedUrl);
-                    att.setFileType(fileType);
-                    att.setCaption(item.getService() != null ? item.getService().getServiceName() : "Ảnh CLS");
-                    item.getAttachments().add(att);
-                } else {
-                    item.getAttachments().get(0).setFileUrl(trimmedUrl);
-                    item.getAttachments().get(0).setFileType(fileType);
+                if (medicalAttachmentRepository != null && item.getOrderItemId() != null) {
+                    List<MedicalAttachment> existingAtts = medicalAttachmentRepository
+                            .findByOwnerTypeAndOwnerIdOrderByAttachmentIdAsc(AttachmentOwnerType.PARACLINICAL, item.getOrderItemId());
+                    if (existingAtts.isEmpty()) {
+                        saveParaclinicalAttachment(item, "Phim chụp / Kết quả CLS", trimmedUrl, fileType,
+                                item.getService() != null ? item.getService().getServiceName() : "Ảnh CLS");
+                    } else {
+                        MedicalAttachment first = existingAtts.get(0);
+                        first.setFileUrl(trimmedUrl);
+                        first.getOrCreateMeta().setFileType(fileType.name());
+                        medicalAttachmentRepository.save(first);
+                    }
                 }
                 if (requestedStatus == null) {
                     item.setStatus(ParaclinicalOrderItemStatus.COMPLETED);
@@ -421,7 +420,6 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         Visit visit = item.getOrder().getVisit();
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 visit,
-                emrRecordRepository,
                 "Hồ sơ bệnh án đã hoàn tất và bị khóa bất biến");
 
         if (item.getPerformedService() != null
@@ -498,7 +496,6 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         }
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 checkVisit,
-                emrRecordRepository,
                 "Ca khám hiện tại đã khóa bệnh án. Không thể ghi nhận thêm kết quả.");
 
         if (originVisit != null && originVisit.getPatientProfile() != null
@@ -522,13 +519,11 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         }
         if (fileUrl != null && !fileUrl.isBlank()) {
             extOrder.setResultFileUrl(fileUrl.trim());
-            ParaclinicalResultAttachment att = new ParaclinicalResultAttachment();
-            att.setOrderItem(item);
-            att.setFileName(fileName != null && !fileName.isBlank() ? fileName.trim() : "Kết quả xét nghiệm ngoài viện");
-            att.setFileUrl(fileUrl.trim());
-            att.setFileType(isPdf ? ParaclinicalFileType.PDF : ParaclinicalFileType.IMAGE);
-            att.setCaption(extOrder.getLabPartnerName());
-            item.getAttachments().add(att);
+            saveParaclinicalAttachment(item,
+                    fileName != null && !fileName.isBlank() ? fileName.trim() : "Kết quả xét nghiệm ngoài viện",
+                    fileUrl.trim(),
+                    isPdf ? ParaclinicalFileType.PDF : ParaclinicalFileType.IMAGE,
+                    extOrder.getLabPartnerName());
         }
         if (resultSummary != null && !resultSummary.isBlank()) {
             item.setResultSummary(resultSummary.trim());
@@ -649,7 +644,6 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         Visit visit = parentOrder.getVisit();
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 visit,
-                emrRecordRepository,
                 "Hồ sơ bệnh án đã hoàn tất và bị khóa bất biến. Không thể xóa chỉ định");
 
         PerformedService ps = item.getPerformedService();
@@ -661,7 +655,9 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         boolean hasResultOrMedia = (item.getResultSummary() != null && !item.getResultSummary().isBlank())
                 || (item.getResultsJson() != null && !item.getResultsJson().isBlank())
                 || item.getPerformedAt() != null
-                || (item.getAttachments() != null && !item.getAttachments().isEmpty())
+                || (medicalAttachmentRepository != null && item.getOrderItemId() != null
+                        && !medicalAttachmentRepository.findByOwnerTypeAndOwnerIdOrderByAttachmentIdAsc(
+                                AttachmentOwnerType.PARACLINICAL, item.getOrderItemId()).isEmpty())
                 || item.getLabExternalOrder() != null
                 || item.getStatus() == ParaclinicalOrderItemStatus.COMPLETED
                 || item.getStatus() == ParaclinicalOrderItemStatus.IN_PROGRESS;
@@ -989,19 +985,24 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
 
         List<ParaclinicalOrderItemResponseDTO.AttachmentDTO> attachmentDTOs = new ArrayList<>();
         String primaryImageUrl = null;
-        if (item.getAttachments() != null && !item.getAttachments().isEmpty()) {
-            for (ParaclinicalResultAttachment att : item.getAttachments()) {
+        List<MedicalAttachment> itemAttachments = (medicalAttachmentRepository != null && item.getOrderItemId() != null)
+                ? medicalAttachmentRepository.findByOwnerTypeAndOwnerIdOrderByAttachmentIdAsc(
+                        AttachmentOwnerType.PARACLINICAL, item.getOrderItemId())
+                : Collections.emptyList();
+        if (itemAttachments != null && !itemAttachments.isEmpty()) {
+            for (MedicalAttachment att : itemAttachments) {
                 if (att == null || att.getFileUrl() == null) continue;
                 if (primaryImageUrl == null) {
                     primaryImageUrl = att.getFileUrl();
                 }
+                com.cvdcms.entity.vo.MedicalAttachmentMetaVO meta = att.getFileMeta();
                 attachmentDTOs.add(ParaclinicalOrderItemResponseDTO.AttachmentDTO.builder()
                         .attachmentId(att.getAttachmentId())
                         .fileName(att.getFileName())
                         .fileUrl(att.getFileUrl())
-                        .fileType(att.getFileType() != null ? att.getFileType().name() : "IMAGE")
-                        .caption(att.getCaption())
-                        .uploadedAt(att.getUploadedAt() != null ? att.getUploadedAt().format(DATE_TIME_FORMATTER) : performedAtStr)
+                        .fileType(meta != null && meta.getFileType() != null ? meta.getFileType() : "IMAGE")
+                        .caption(meta != null ? meta.getCaption() : null)
+                        .uploadedAt(att.getCreatedAt() != null ? att.getCreatedAt().format(DATE_TIME_FORMATTER) : performedAtStr)
                         .build());
             }
         }
@@ -1105,5 +1106,33 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         }
         return performedServiceRepository.findByPlanItem_PlanItemId(item.getPlanItemId()).stream()
                 .noneMatch(ps -> ps.getStatus() != PerformedServiceStatus.CANCELLED);
+    }
+
+    private void saveParaclinicalAttachment(ParaclinicalOrderItem item, String fileName, String fileUrl,
+                                            ParaclinicalFileType fileType, String caption) {
+        if (medicalAttachmentRepository == null || item == null || item.getOrderItemId() == null) {
+            return;
+        }
+        Visit orderVisit = item.getOrder() != null ? item.getOrder().getVisit() : null;
+        PatientProfile profile = orderVisit != null && orderVisit.getPatientProfile() != null
+                ? orderVisit.getPatientProfile()
+                : (item.getOrder() != null ? item.getOrder().getPatientProfile() : null);
+        if (profile == null) {
+            return;
+        }
+        MedicalAttachment att = new MedicalAttachment();
+        att.setOwnerType(AttachmentOwnerType.PARACLINICAL);
+        att.setOwnerId(item.getOrderItemId());
+        att.setPatientProfile(profile);
+        att.setVisit(orderVisit);
+        att.setCategoryTag(fileType != null ? fileType.name() : ParaclinicalFileType.IMAGE.name());
+        att.setToothNumbers(item.getToothNumbers());
+        att.setFileName(fileName);
+        att.setFileUrl(fileUrl);
+        att.setFileMeta(com.cvdcms.entity.vo.MedicalAttachmentMetaVO.builder()
+                .fileType(fileType != null ? fileType.name() : ParaclinicalFileType.IMAGE.name())
+                .caption(caption)
+                .build());
+        medicalAttachmentRepository.save(att);
     }
 }

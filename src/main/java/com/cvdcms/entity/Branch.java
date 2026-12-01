@@ -1,15 +1,22 @@
 package com.cvdcms.entity;
 
+import com.cvdcms.entity.vo.BranchBankAccountVO;
+import com.cvdcms.entity.vo.BranchRoomTransitionRuleVO;
+import com.cvdcms.entity.vo.BranchSessionPoliciesVO;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 @Entity
@@ -72,6 +79,18 @@ public class Branch {
     @Column(name = "tv_config_json", columnDefinition = "json")
     private String tvConfigJson;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "bank_accounts_json", columnDefinition = "json")
+    private List<BranchBankAccountVO> bankAccounts = new ArrayList<>();
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "session_policies_json", columnDefinition = "json")
+    private BranchSessionPoliciesVO sessionPolicies;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "room_transition_rules_json", columnDefinition = "json")
+    private List<BranchRoomTransitionRuleVO> roomTransitionRules = new ArrayList<>();
+
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
 
@@ -88,4 +107,28 @@ public class Branch {
 
     @OneToMany(mappedBy = "preferredBranch", fetch = FetchType.LAZY)
     private Set<PatientProfile> patientProfiles = new HashSet<>();
+
+    @Transient
+    public List<BranchBankAccountVO> getBankAccountsSafe() {
+        if (this.bankAccounts == null) {
+            this.bankAccounts = new ArrayList<>();
+        }
+        return this.bankAccounts;
+    }
+
+    @Transient
+    public BranchSessionPoliciesVO getSessionPoliciesSafe() {
+        if (this.sessionPolicies == null) {
+            this.sessionPolicies = new BranchSessionPoliciesVO();
+        }
+        return this.sessionPolicies;
+    }
+
+    @Transient
+    public List<BranchRoomTransitionRuleVO> getRoomTransitionRulesSafe() {
+        if (this.roomTransitionRules == null) {
+            this.roomTransitionRules = new ArrayList<>();
+        }
+        return this.roomTransitionRules;
+    }
 }

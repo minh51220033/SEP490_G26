@@ -8,7 +8,9 @@ import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.NanopixSyncStatus;
 import com.cvdcms.entity.enums.ParaclinicalOrderItemStatus;
 import com.cvdcms.entity.enums.VisitStatus;
+import com.cvdcms.entity.vo.NanopixSyncMetaVO;
 import com.cvdcms.repository.*;
+import com.cvdcms.service.AuditService;
 import com.cvdcms.service.NanoPixIntegrationService;
 import com.cvdcms.service.impl.NanoPixIntegrationServiceImpl;
 import com.cvdcms.service.impl.NanopixXrayServiceImpl;
@@ -52,12 +54,12 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class NanopixXrayWorkflowUnitTest {
 
-    @Mock private NanopixXraySyncLogRepository nanopixRepository;
+    @Mock private SystemAuditLogRepository auditLogRepository;
     @Mock private PatientProfileRepository patientProfileRepository;
     @Mock private VisitRepository visitRepository;
     @Mock private StaffProfileRepository staffProfileRepository;
     @Mock private ParaclinicalOrderItemRepository paraclinicalOrderItemRepository;
-    @Mock private ParaclinicalResultAttachmentRepository attachmentRepository;
+    @Mock private MedicalAttachmentRepository attachmentRepository;
     @Mock private UserRepository userRepository;
     @Mock private NanoPixIntegrationService nanoPixIntegrationService;
     @Mock private BranchRepository branchRepository;
@@ -71,13 +73,13 @@ class NanopixXrayWorkflowUnitTest {
     private StaffProfile doctorStaff;
     private PatientProfile patient1;
     private Visit visit1;
-    private NanopixXraySyncLog sampleSyncLog;
+    private SystemAuditLog sampleSyncLog;
 
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
         integrationService = new NanoPixIntegrationServiceImpl(
-                nanopixRepository,
+                auditLogRepository,
                 patientProfileRepository,
                 visitRepository,
                 staffProfileRepository,
@@ -87,7 +89,7 @@ class NanopixXrayWorkflowUnitTest {
         ReflectionTestUtils.setField(integrationService, "uploadDir", "target/test-uploads");
 
         xrayService = new NanopixXrayServiceImpl(
-                nanopixRepository,
+                auditLogRepository,
                 patientProfileRepository,
                 visitRepository,
                 staffProfileRepository,
@@ -143,14 +145,19 @@ class NanopixXrayWorkflowUnitTest {
         visit1.setStatus(VisitStatus.WAITING_PARACLINICAL);
 
         // Sample X-ray log
-        sampleSyncLog = new NanopixXraySyncLog();
-        sampleSyncLog.setSyncLogId(1L);
-        sampleSyncLog.setExternalStudyUid("20261025_193542_kim_ngoc");
-        sampleSyncLog.setRawPatientName("kim ngoc");
-        sampleSyncLog.setImageUrl("/uploads/nanopix/demo_xray.jpg");
-        sampleSyncLog.setSyncStatus(NanopixSyncStatus.UNMATCHED);
-        sampleSyncLog.setCapturedAt(LocalDateTime.now());
-        sampleSyncLog.setDeviceSerialNumber("EN1E0408A032");
+        sampleSyncLog = new SystemAuditLog();
+        sampleSyncLog.setLogId(1L);
+        sampleSyncLog.setEntityTable("NANOPIX_XRAY_SYNC");
+        sampleSyncLog.setEntityId(0L);
+        sampleSyncLog.setAction(NanopixSyncStatus.UNMATCHED.name());
+        sampleSyncLog.setMetadataJson(AuditService.serialize(NanopixSyncMetaVO.builder()
+                .externalStudyUid("20261025_193542_kim_ngoc")
+                .rawPatientName("kim ngoc")
+                .imageUrl("/uploads/nanopix/demo_xray.jpg")
+                .syncStatus(NanopixSyncStatus.UNMATCHED)
+                .capturedAt(LocalDateTime.now())
+                .deviceSerial("EN1E0408A032")
+                .build()));
     }
 
     @Test
@@ -166,16 +173,18 @@ class NanopixXrayWorkflowUnitTest {
                 "file", "test.jpg", "image/jpeg", new byte[]{1, 2, 3, 4}
         );
 
-        when(nanopixRepository.existsByExternalStudyUid("20261025_100101_test")).thenReturn(false);
-        when(nanopixRepository.save(any(NanopixXraySyncLog.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(auditLogRepository.findByEntityTableOrderByCreatedAtDescLogIdDesc("NANOPIX_XRAY_SYNC")).thenReturn(List.of());
+        when(auditLogRepository.save(any(SystemAuditLog.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        NanopixXraySyncLog result = integrationService.ingestXray(req, file, 100L);
+        SystemAuditLog result = integrationService.ingestXray(req, file, 100L);
 
         assertNotNull(result);
-        assertEquals("20261025_100101_test", result.getExternalStudyUid());
-        assertEquals("Tran Van Test", result.getRawPatientName());
-        assertTrue(result.getImageUrl().startsWith("/uploads/nanopix/"));
-        verify(nanopixRepository, times(1)).save(any(NanopixXraySyncLog.class));
+        NanopixSyncMetaVO meta = AuditService.deserialize(result.getMetadataJson(), NanopixSyncMetaVO.class);
+        assertNotNull(meta);
+        assertEquals("20261025_100101_test", meta.getExternalStudyUid());
+        assertEquals("Tran Van Test", meta.getRawPatientName());
+        assertTrue(meta.getImageUrl().startsWith("/uploads/nanopix/"));
+        verify(auditLogRepository, times(1)).save(any(SystemAuditLog.class));
     }
 
     @Test
@@ -189,14 +198,15 @@ class NanopixXrayWorkflowUnitTest {
                 "file", "test.jpg", "image/jpeg", new byte[]{1, 2, 3}
         );
 
-        when(nanopixRepository.existsByExternalStudyUid("20261025_193542_kim_ngoc")).thenReturn(true);
+        when(auditLogRepository.findByEntityTableOrderByCreatedAtDescLogIdDesc("NANOPIX_XRAY_SYNC"))
+                .thenReturn(List.of(sampleSyncLog));
 
         IllegalStateException ex = assertThrows(IllegalStateException.class, () ->
                 integrationService.ingestXray(req, file, 100L)
         );
 
         assertTrue(ex.getMessage().contains("đã tồn tại trên hệ thống"));
-        verify(nanopixRepository, never()).save(any());
+        verify(auditLogRepository, never()).save(any());
     }
 
     @Test
@@ -212,24 +222,26 @@ class NanopixXrayWorkflowUnitTest {
                 "file", "test.jpg", "image/jpeg", new byte[]{1, 2, 3}
         );
 
-        when(nanopixRepository.existsByExternalStudyUid("20261025_999999_unknown")).thenReturn(false);
+        when(auditLogRepository.findByEntityTableOrderByCreatedAtDescLogIdDesc("NANOPIX_XRAY_SYNC")).thenReturn(List.of());
         when(patientProfileRepository.findByPatientCode("BN_INVALID_999")).thenReturn(Optional.empty());
-        when(nanopixRepository.save(any(NanopixXraySyncLog.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(auditLogRepository.save(any(SystemAuditLog.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        NanopixXraySyncLog result = integrationService.ingestXray(req, file, null);
+        SystemAuditLog result = integrationService.ingestXray(req, file, null);
 
         assertNotNull(result);
-        assertEquals(NanopixSyncStatus.UNMATCHED, result.getSyncStatus());
-        assertNull(result.getMatchedProfile());
-        assertNull(result.getMatchedVisit());
-        assertNotNull(result.getErrorMessage());
+        NanopixSyncMetaVO meta = AuditService.deserialize(result.getMetadataJson(), NanopixSyncMetaVO.class);
+        assertNotNull(meta);
+        assertEquals(NanopixSyncStatus.UNMATCHED, meta.getSyncStatus());
+        assertNull(meta.getMatchedProfileId());
+        assertNull(meta.getMatchedVisitId());
+        assertNotNull(meta.getErrorMessage());
     }
 
     @Test
     @DisplayName("Case 4: Không thể liên kết nếu lượt khám không thuộc về bệnh nhân được chọn")
     void reconcile_visitNotBelongToPatient_throwsException() {
         when(userRepository.findById(10L)).thenReturn(Optional.of(doctorUser));
-        when(nanopixRepository.findById(1L)).thenReturn(Optional.of(sampleSyncLog));
+        when(auditLogRepository.findById(1L)).thenReturn(Optional.of(sampleSyncLog));
         when(patientProfileRepository.findById(200L)).thenReturn(Optional.of(patient1));
 
         // Lượt khám thuộc bệnh nhân khác (Profile ID 999L)
@@ -254,18 +266,18 @@ class NanopixXrayWorkflowUnitTest {
         );
 
         assertTrue(ex.getMessage().contains("không thuộc về bệnh nhân"));
-        verify(nanopixRepository, never()).save(any());
+        verify(auditLogRepository, never()).save(any());
     }
 
     @Test
     @DisplayName("Case 5: Liên kết thành công tạo vết truy vết (is_manual_linked, linked_by, linked_at)")
     void reconcile_validPatientAndVisit_successWithAudit() {
         when(userRepository.findById(10L)).thenReturn(Optional.of(doctorUser));
-        when(nanopixRepository.findById(1L)).thenReturn(Optional.of(sampleSyncLog));
+        when(auditLogRepository.findById(1L)).thenReturn(Optional.of(sampleSyncLog));
         when(patientProfileRepository.findById(200L)).thenReturn(Optional.of(patient1));
         when(visitRepository.findById(500L)).thenReturn(Optional.of(visit1));
         when(staffProfileRepository.findByUser_UserId(10L)).thenReturn(Optional.of(doctorStaff));
-        when(nanopixRepository.save(any(NanopixXraySyncLog.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(auditLogRepository.save(any(SystemAuditLog.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         NanopixReconciliationRequestDTO dto = NanopixReconciliationRequestDTO.builder()
                 .profileId(200L)
@@ -325,7 +337,7 @@ class NanopixXrayWorkflowUnitTest {
     @DisplayName("Case 8: Lỗi khi lưu đối chiếu với ID phim không tồn tại ném lỗi 404 NOT_FOUND")
     void reconcile_nonExistentSyncLog_throwsNotFound() {
         when(userRepository.findById(10L)).thenReturn(Optional.of(doctorUser));
-        when(nanopixRepository.findById(9999L)).thenReturn(Optional.empty());
+        when(auditLogRepository.findById(9999L)).thenReturn(Optional.empty());
 
         NanopixReconciliationRequestDTO dto = NanopixReconciliationRequestDTO.builder()
                 .profileId(200L)
@@ -343,7 +355,7 @@ class NanopixXrayWorkflowUnitTest {
     @DisplayName("Case 9: Đối chiếu gắn với Chỉ định CLS X-quang -> Tự động hoàn thành chỉ định và tạo Attachment")
     void reconcile_withParaclinicalOrderItem_createsAttachmentAndCompletes() {
         when(userRepository.findById(10L)).thenReturn(Optional.of(doctorUser));
-        when(nanopixRepository.findById(1L)).thenReturn(Optional.of(sampleSyncLog));
+        when(auditLogRepository.findById(1L)).thenReturn(Optional.of(sampleSyncLog));
         when(patientProfileRepository.findById(200L)).thenReturn(Optional.of(patient1));
         when(visitRepository.findById(500L)).thenReturn(Optional.of(visit1));
 
@@ -357,7 +369,7 @@ class NanopixXrayWorkflowUnitTest {
         item.setStatus(ParaclinicalOrderItemStatus.WAITING);
 
         when(paraclinicalOrderItemRepository.findById(701L)).thenReturn(Optional.of(item));
-        when(nanopixRepository.save(any(NanopixXraySyncLog.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(auditLogRepository.save(any(SystemAuditLog.class))).thenAnswer(inv -> inv.getArgument(0));
 
         NanopixReconciliationRequestDTO dto = NanopixReconciliationRequestDTO.builder()
                 .profileId(200L)
@@ -379,7 +391,7 @@ class NanopixXrayWorkflowUnitTest {
     @DisplayName("Case 10: Giới hạn cơ sở - Bác sĩ cơ sở 1 không thể đối chiếu ca khám thuộc cơ sở 2 (Chặn 403 FORBIDDEN)")
     void doctorFromBranch1_cannotReconcileVisitFromBranch2_throwsForbidden() {
         when(userRepository.findById(10L)).thenReturn(Optional.of(doctorUser));
-        when(nanopixRepository.findById(1L)).thenReturn(Optional.of(sampleSyncLog));
+        when(auditLogRepository.findById(1L)).thenReturn(Optional.of(sampleSyncLog));
         when(patientProfileRepository.findById(200L)).thenReturn(Optional.of(patient1));
 
         Branch branch2 = new Branch();

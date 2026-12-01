@@ -1,16 +1,19 @@
 package com.cvdcms.controller;
 
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.ClinicalPhoto;
-import com.cvdcms.entity.NanopixXraySyncLog;
+import com.cvdcms.entity.MedicalAttachment;
 import com.cvdcms.entity.PatientProfile;
-import com.cvdcms.entity.Role;
+import com.cvdcms.entity.SystemAuditLog;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.AssignmentStatus;
-import com.cvdcms.repository.ClinicalPhotoRepository;
-import com.cvdcms.repository.NanopixXraySyncLogRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
+import com.cvdcms.entity.enums.AttachmentOwnerType;
+import com.cvdcms.entity.vo.NanopixSyncMetaVO;
+import com.cvdcms.repository.MedicalAttachmentRepository;
+import com.cvdcms.repository.PatientProfileRepository;
+import com.cvdcms.repository.StaffProfileRepository;
+import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.repository.UserRepository;
+import com.cvdcms.service.AuditService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.servlet.http.HttpSession;
@@ -69,13 +72,16 @@ public class SecuredUploadResourceController {
     private UserRepository userRepository;
 
     @Autowired(required = false)
-    private NanopixXraySyncLogRepository nanopixRepository;
+    private SystemAuditLogRepository auditLogRepository;
 
     @Autowired(required = false)
-    private ClinicalPhotoRepository clinicalPhotoRepository;
+    private MedicalAttachmentRepository medicalAttachmentRepository;
 
     @Autowired(required = false)
-    private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private PatientProfileRepository patientProfileRepository;
+
+    @Autowired(required = false)
+    private StaffProfileRepository staffProfileRepository;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -83,9 +89,9 @@ public class SecuredUploadResourceController {
     public SecuredUploadResourceController() {
     }
 
-    public SecuredUploadResourceController(UserRepository userRepository, NanopixXraySyncLogRepository nanopixRepository) {
+    public SecuredUploadResourceController(UserRepository userRepository, SystemAuditLogRepository auditLogRepository) {
         this.userRepository = userRepository;
-        this.nanopixRepository = nanopixRepository;
+        this.auditLogRepository = auditLogRepository;
     }
 
     @GetMapping("/{category:nanopix|clinical_photos|invoices|signatures|labo}/{fileName:.+}")
@@ -237,7 +243,7 @@ public class SecuredUploadResourceController {
         }
 
         String imageUrl = "/uploads/clinical_photos/" + fileName;
-        ClinicalPhoto photo = findClinicalPhotoByImageUrl(imageUrl);
+        MedicalAttachment photo = findClinicalPhotoByImageUrl(imageUrl);
 
         if (isPatient && !isClinicalOrReceptionStaff) {
             if (photo == null || photo.getPatientProfile() == null || photo.getPatientProfile().getUser() == null
@@ -261,23 +267,24 @@ public class SecuredUploadResourceController {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                         "Bạn không có quyền xem ảnh lâm sàng thuộc cơ sở khác.");
             }
-        } else if (clinicalPhotoRepository != null || entityManager != null) {
+        } else if (medicalAttachmentRepository != null || entityManager != null) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Không thể xác minh quyền truy cập ảnh lâm sàng này.");
         }
     }
 
-    private ClinicalPhoto findClinicalPhotoByImageUrl(String imageUrl) {
+    private MedicalAttachment findClinicalPhotoByImageUrl(String imageUrl) {
         if (entityManager != null) {
-            List<ClinicalPhoto> results = entityManager.createQuery(
-                            "SELECT p FROM ClinicalPhoto p " +
+            List<MedicalAttachment> results = entityManager.createQuery(
+                            "SELECT p FROM MedicalAttachment p " +
                                     "LEFT JOIN FETCH p.patientProfile pp " +
                                     "LEFT JOIN FETCH pp.user " +
                                     "LEFT JOIN FETCH pp.preferredBranch " +
                                     "LEFT JOIN FETCH p.visit v " +
                                     "LEFT JOIN FETCH v.branch " +
-                                    "WHERE p.imageUrl = :imageUrl " +
-                                    "ORDER BY p.capturedAt DESC", ClinicalPhoto.class)
+                                    "WHERE p.ownerType = :ownerType AND p.fileUrl = :imageUrl " +
+                                    "ORDER BY p.createdAt DESC", MedicalAttachment.class)
+                    .setParameter("ownerType", AttachmentOwnerType.CLINICAL_PHOTO)
                     .setParameter("imageUrl", imageUrl)
                     .setMaxResults(1)
                     .getResultList();
@@ -285,10 +292,9 @@ public class SecuredUploadResourceController {
                 return results.get(0);
             }
         }
-        if (clinicalPhotoRepository != null) {
-            return clinicalPhotoRepository.findAll().stream()
-                    .filter(p -> imageUrl.equals(p.getImageUrl()))
-                    .findFirst()
+        if (medicalAttachmentRepository != null) {
+            return medicalAttachmentRepository
+                    .findFirstByOwnerTypeAndFileUrlOrderByCreatedAtDesc(AttachmentOwnerType.CLINICAL_PHOTO, imageUrl)
                     .orElse(null);
         }
         return null;
@@ -311,16 +317,9 @@ public class SecuredUploadResourceController {
         if (effectiveUser.getBranch() != null && effectiveUser.getBranch().getBranchId() != null) {
             ids.add(effectiveUser.getBranch().getBranchId());
         }
-        if (staffBranchAssignmentRepository != null && effectiveUser.getUserId() != null) {
-            List<Long> assigned = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(
-                    effectiveUser.getUserId(), AssignmentStatus.ACTIVE);
-            if (assigned != null) {
-                for (Long id : assigned) {
-                    if (id != null) {
-                        ids.add(id);
-                    }
-                }
-            }
+        if (staffProfileRepository != null && effectiveUser.getUserId() != null) {
+            staffProfileRepository.findByUserUserId(effectiveUser.getUserId())
+                    .ifPresent(sp -> ids.addAll(sp.getActiveBranchIds()));
         }
         return ids;
     }
@@ -344,16 +343,26 @@ public class SecuredUploadResourceController {
         }
 
         String imageUrl = "/uploads/nanopix/" + fileName;
-        NanopixXraySyncLog syncLog = nanopixRepository != null
-                ? nanopixRepository.findFirstByImageUrlOrderByCapturedAtDesc(imageUrl).orElse(null)
+        SystemAuditLog syncLog = findLatestNanopixLogByImageUrl(imageUrl);
+        NanopixSyncMetaVO meta = syncLog != null
+                ? AuditService.deserialize(syncLog.getMetadataJson(), NanopixSyncMetaVO.class)
                 : null;
 
         if (isPatient && !isAuthorizedStaff) {
-            if (syncLog == null || syncLog.getMatchedProfile() == null) {
+            if (syncLog == null || meta == null) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập phim X-quang này.");
             }
-            PatientProfile matchedProfile = syncLog.getMatchedProfile();
-            if (matchedProfile.getUser() == null || ! effectiveUser.getUserId().equals(matchedProfile.getUser().getUserId())) {
+            Long ownerUserId = meta.getMatchedUserId();
+            if (ownerUserId == null && patientProfileRepository != null && meta.getMatchedProfileId() != null) {
+                PatientProfile matchedProfile = patientProfileRepository.findById(meta.getMatchedProfileId()).orElse(null);
+                ownerUserId = (matchedProfile != null && matchedProfile.getUser() != null)
+                        ? matchedProfile.getUser().getUserId()
+                        : null;
+            }
+            if (ownerUserId == null && (meta.getMatchedProfileId() == null && meta.getMatchedUserId() == null)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập phim X-quang này.");
+            }
+            if (ownerUserId == null || !effectiveUser.getUserId().equals(ownerUserId)) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bệnh nhân chỉ được xem phim X-quang thuộc hồ sơ cá nhân của mình.");
             }
             return;
@@ -361,16 +370,32 @@ public class SecuredUploadResourceController {
 
         // Kiểm tra giới hạn cơ sở (Branch isolation) đối với nhân sự không phải Admin
         if (!isAdmin && syncLog != null) {
-            Branch xrayBranch = syncLog.getBranch() != null
-                    ? syncLog.getBranch()
-                    : (syncLog.getMatchedVisit() != null ? syncLog.getMatchedVisit().getBranch() : null);
+            Long xrayBranchId = (syncLog.getBranch() != null && syncLog.getBranch().getBranchId() != null)
+                    ? syncLog.getBranch().getBranchId()
+                    : (meta != null ? meta.getBranchId() : null);
             Set<Long> userBranchIds = resolveUserBranchIds(effectiveUser);
-            if (xrayBranch != null && xrayBranch.getBranchId() != null
-                    && !userBranchIds.contains(xrayBranch.getBranchId())) {
+            if (xrayBranchId != null && !userBranchIds.contains(xrayBranchId)) {
                 log.warn("Từ chối nhân sự cơ sở {} (User {}) xem phim X-quang thuộc cơ sở {}: {}",
-                        userBranchIds, effectiveUser.getUserId(), xrayBranch.getBranchId(), fileName);
+                        userBranchIds, effectiveUser.getUserId(), xrayBranchId, fileName);
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xem phim X-quang thuộc cơ sở khác.");
             }
         }
+    }
+
+    private SystemAuditLog findLatestNanopixLogByImageUrl(String imageUrl) {
+        if (auditLogRepository == null || imageUrl == null) {
+            return null;
+        }
+        List<SystemAuditLog> logs = auditLogRepository.findByEntityTableOrderByCreatedAtDescLogIdDesc("NANOPIX_XRAY_SYNC");
+        if (logs == null || logs.isEmpty()) {
+            return null;
+        }
+        for (SystemAuditLog entry : logs) {
+            NanopixSyncMetaVO meta = AuditService.deserialize(entry.getMetadataJson(), NanopixSyncMetaVO.class);
+            if (meta != null && imageUrl.equals(meta.getImageUrl())) {
+                return entry;
+            }
+        }
+        return null;
     }
 }

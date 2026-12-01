@@ -1,17 +1,15 @@
 package com.cvdcms.controller;
 
 import com.cvdcms.DTO.CommentCreateDTO;
-import com.cvdcms.entity.Comment;
-import com.cvdcms.entity.CommentLike;
-import com.cvdcms.entity.NewsArticle;
+import com.cvdcms.entity.CmsPost;
 import com.cvdcms.entity.User;
-import com.cvdcms.repository.CommentBanRepository;
-import com.cvdcms.repository.CommentLikeRepository;
-import com.cvdcms.repository.CommentRepository;
-import com.cvdcms.repository.NewsArticleRepository;
+import com.cvdcms.entity.enums.CmsPostType;
+import com.cvdcms.entity.vo.CmsPostMetaVO;
+import com.cvdcms.entity.vo.UserAccessControlVO;
+import com.cvdcms.repository.CmsPostRepository;
+import com.cvdcms.repository.UserRepository;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.BindingResult;
@@ -22,20 +20,14 @@ import java.time.LocalDateTime;
 @Controller
 public class CommentController {
 
-    private final CommentRepository commentRepository;
-    private final CommentLikeRepository commentLikeRepository;
-    private final CommentBanRepository commentBanRepository;
-    private final NewsArticleRepository newsRepository;
+    private final CmsPostRepository cmsPostRepository;
+    private final UserRepository userRepository;
 
     public CommentController(
-            CommentRepository commentRepository,
-            CommentLikeRepository commentLikeRepository,
-            CommentBanRepository commentBanRepository,
-            NewsArticleRepository newsRepository) {
-        this.commentRepository = commentRepository;
-        this.commentLikeRepository = commentLikeRepository;
-        this.commentBanRepository = commentBanRepository;
-        this.newsRepository = newsRepository;
+            CmsPostRepository cmsPostRepository,
+            UserRepository userRepository) {
+        this.cmsPostRepository = cmsPostRepository;
+        this.userRepository = userRepository;
     }
 
     // =====================================================
@@ -48,8 +40,8 @@ public class CommentController {
             BindingResult bindingResult,
             HttpSession session) {
 
-        NewsArticle news = newsRepository.findById(id).orElse(null);
-        if (news == null || !"PUBLISHED".equals(news.getStatus())) {
+        CmsPost news = cmsPostRepository.findById(id).orElse(null);
+        if (news == null || news.getPostType() != CmsPostType.NEWS_ARTICLE || !"PUBLISHED".equals(news.getStatus())) {
             session.setAttribute("commentError", "Bài viết không tồn tại hoặc chưa được xuất bản.");
             return "redirect:/news";
         }
@@ -73,14 +65,16 @@ public class CommentController {
             return detailUrl;
         }
 
-        Comment comment = new Comment();
-        comment.setNews(news);
-        comment.setUser(user);
-        comment.setParentComment(null);
-        comment.setContent(dto.getContent().trim());
+        CmsPost comment = new CmsPost();
+        comment.setPostType(CmsPostType.COMMENT);
+        comment.setParentPost(news);
+        comment.setAuthorUser(user);
+        comment.setContentBody(dto.getContent().trim());
         comment.setStatus("ACTIVE");
+        comment.setLikeCount(0);
+        comment.setPostMeta(new CmsPostMetaVO());
 
-        commentRepository.save(comment);
+        cmsPostRepository.save(comment);
 
         session.setAttribute("commentSuccess", "Đăng bình luận thành công.");
         return detailUrl;
@@ -99,10 +93,10 @@ public class CommentController {
         User user = getLoggedInUser(session);
         if (user == null) return "redirect:/login";
 
-        Comment parent = commentRepository.findById(id).orElse(null);
-        if (parent == null) return "redirect:/news";
+        CmsPost parent = cmsPostRepository.findById(id).orElse(null);
+        if (parent == null || parent.getPostType() != CmsPostType.COMMENT) return "redirect:/news";
 
-        NewsArticle news = parent.getNews();
+        CmsPost news = parent.getNews();
         if (news == null || !"PUBLISHED".equals(news.getStatus())) {
             session.setAttribute("commentError", "Bài viết không còn khả dụng.");
             return "redirect:/news";
@@ -110,7 +104,6 @@ public class CommentController {
 
         String detailUrl = "redirect:/news/" + news.getSlug();
 
-        // Không cho phép phản hồi bình luận đã bị xóa
         if (!"ACTIVE".equals(parent.getStatus())) {
             session.setAttribute("commentError", "Không thể phản hồi bình luận đã bị xóa.");
             return detailUrl;
@@ -126,14 +119,16 @@ public class CommentController {
             return detailUrl;
         }
 
-        Comment reply = new Comment();
-        reply.setNews(news);
-        reply.setUser(user);
-        reply.setParentComment(parent);
-        reply.setContent(dto.getContent().trim());
+        CmsPost reply = new CmsPost();
+        reply.setPostType(CmsPostType.COMMENT);
+        reply.setParentPost(parent);
+        reply.setAuthorUser(user);
+        reply.setContentBody(dto.getContent().trim());
         reply.setStatus("ACTIVE");
+        reply.setLikeCount(0);
+        reply.setPostMeta(new CmsPostMetaVO());
 
-        commentRepository.save(reply);
+        cmsPostRepository.save(reply);
         session.setAttribute("commentSuccess", "Gửi phản hồi thành công.");
         return detailUrl;
     }
@@ -150,18 +145,21 @@ public class CommentController {
         User user = getLoggedInUser(session);
         if (user == null) return "redirect:/login";
 
-        Comment comment = commentRepository.findById(id).orElse(null);
-        if (comment == null || !"ACTIVE".equals(comment.getStatus())) return "redirect:/news";
+        CmsPost comment = cmsPostRepository.findById(id).orElse(null);
+        if (comment == null || comment.getPostType() != CmsPostType.COMMENT || !"ACTIVE".equals(comment.getStatus())) {
+            return "redirect:/news";
+        }
 
-        String detailUrl = "redirect:/news/" + comment.getNews().getSlug();
+        CmsPost news = comment.getNews();
+        String detailUrl = news != null ? "redirect:/news/" + news.getSlug() : "redirect:/news";
 
         if (isCommentBanned(user)) {
             session.setAttribute("commentError", "Tài khoản của bạn đã bị cấm, không được phép chỉnh sửa bình luận!");
             return detailUrl;
         }
 
-        boolean isOwner = comment.getUser() != null
-                && comment.getUser().getUserId().equals(user.getUserId());
+        boolean isOwner = comment.getAuthorUser() != null
+                && comment.getAuthorUser().getUserId().equals(user.getUserId());
         boolean admin = isAdmin(user);
 
         if (!isOwner && !admin) {
@@ -169,8 +167,9 @@ public class CommentController {
         }
 
         if (content != null && !content.trim().isEmpty()) {
-            comment.setContent(content.trim());
-            commentRepository.save(comment);
+            comment.setContentBody(content.trim());
+            comment.getOrCreateMeta().setUpdatedAt(LocalDateTime.now());
+            cmsPostRepository.save(comment);
             session.setAttribute("commentSuccess", "Cập nhật bình luận thành công.");
         }
 
@@ -188,10 +187,11 @@ public class CommentController {
         User user = getLoggedInUser(session);
         if (user == null) return "redirect:/login";
 
-        Comment comment = commentRepository.findById(id).orElse(null);
-        if (comment == null) return "redirect:/news";
+        CmsPost comment = cmsPostRepository.findById(id).orElse(null);
+        if (comment == null || comment.getPostType() != CmsPostType.COMMENT) return "redirect:/news";
 
-        String detailUrl = "redirect:/news/" + comment.getNews().getSlug();
+        CmsPost news = comment.getNews();
+        String detailUrl = news != null ? "redirect:/news/" + news.getSlug() : "redirect:/news";
 
         boolean admin = isAdmin(user);
         if (!admin && isCommentBanned(user)) {
@@ -199,8 +199,8 @@ public class CommentController {
             return detailUrl;
         }
 
-        boolean isOwner = comment.getUser() != null
-                && comment.getUser().getUserId().equals(user.getUserId());
+        boolean isOwner = comment.getAuthorUser() != null
+                && comment.getAuthorUser().getUserId().equals(user.getUserId());
 
         if (!isOwner && !admin) {
             return detailUrl;
@@ -211,9 +211,11 @@ public class CommentController {
         }
 
         comment.setStatus("DELETED");
-        comment.setDeletedAt(LocalDateTime.now());
-        comment.setDeletedBy(user);
-        commentRepository.save(comment);
+        CmsPostMetaVO meta = comment.getOrCreateMeta();
+        meta.setDeletedAt(LocalDateTime.now());
+        meta.setDeletedByUserId(user.getUserId());
+        meta.setDeletedByUsername(user.getUsername());
+        cmsPostRepository.save(comment);
 
         session.setAttribute("commentSuccess", "Đã xóa bình luận.");
         return detailUrl;
@@ -221,7 +223,6 @@ public class CommentController {
 
     // =====================================================
     // 5. THÍCH / BỎ THÍCH BÌNH LUẬN (POST /comments/{id}/like)
-    // Bổ sung @Transactional, kiểm tra Ban và chống Race Condition
     // =====================================================
     @PostMapping("/comments/{id}/like")
     @Transactional
@@ -229,31 +230,21 @@ public class CommentController {
         User user = getLoggedInUser(session);
         if (user == null) return "redirect:/login";
 
-        Comment comment = commentRepository.findById(id).orElse(null);
-        if (comment == null || !"ACTIVE".equals(comment.getStatus())) return "redirect:/news";
+        CmsPost comment = cmsPostRepository.findById(id).orElse(null);
+        if (comment == null || comment.getPostType() != CmsPostType.COMMENT || !"ACTIVE".equals(comment.getStatus())) {
+            return "redirect:/news";
+        }
 
-        String detailUrl = "redirect:/news/" + comment.getNews().getSlug();
+        CmsPost news = comment.getNews();
+        String detailUrl = news != null ? "redirect:/news/" + news.getSlug() : "redirect:/news";
 
-        // Kiểm tra xem người dùng có bị cấm tương tác không
         if (isCommentBanned(user)) {
             session.setAttribute("commentError", "Tài khoản của bạn đang bị cấm tương tác.");
             return detailUrl;
         }
 
-        try {
-            boolean alreadyLiked = commentLikeRepository.existsByComment_CommentIdAndUser_UserId(id, user.getUserId());
-            if (alreadyLiked) {
-                commentLikeRepository.findByComment_CommentIdAndUser_UserId(id, user.getUserId())
-                        .ifPresent(commentLikeRepository::delete);
-            } else {
-                CommentLike like = new CommentLike();
-                like.setComment(comment);
-                like.setUser(user);
-                commentLikeRepository.save(like);
-            }
-        } catch (DataIntegrityViolationException ignored) {
-            // Chống lỗi đụng độ 500 khi click đúp nhanh
-        }
+        comment.toggleLike(user.getUserId());
+        cmsPostRepository.save(comment);
 
         return detailUrl;
     }
@@ -274,24 +265,37 @@ public class CommentController {
         return hasRole(user, "ADMIN");
     }
 
+    private UserAccessControlVO.CommentBanInfo getActiveBanInfo(User user) {
+        if (user == null || user.getUserId() == null) {
+            return null;
+        }
+        User freshUser = userRepository.findById(user.getUserId()).orElse(user);
+        if (freshUser.getAccessControl() == null || freshUser.getAccessControl().getCommentBan() == null) {
+            return null;
+        }
+        UserAccessControlVO.CommentBanInfo ban = freshUser.getAccessControl().getCommentBan();
+        if (!Boolean.TRUE.equals(ban.getActive())) {
+            return null;
+        }
+        if (ban.getExpiresAt() != null && !ban.getExpiresAt().isAfter(LocalDateTime.now())) {
+            ban.setActive(false);
+            userRepository.save(freshUser);
+            return null;
+        }
+        return ban;
+    }
+
     private boolean isCommentBanned(User user) {
-        return commentBanRepository
-                .findFirstByUser_UserIdAndActiveTrueOrderByBannedAtDesc(user.getUserId())
-                .map(ban -> {
-                    if (ban.getExpiresAt() != null
-                            && !ban.getExpiresAt().isAfter(LocalDateTime.now())) {
-                        ban.setActive(false);
-                        commentBanRepository.save(ban);
-                        return false;
-                    }
-                    return true;
-                })
-                .orElse(false);
+        return getActiveBanInfo(user) != null;
     }
 
     private String getBanMessage(User user) {
-        return commentBanRepository.findFirstByUser_UserIdAndActiveTrueOrderByBannedAtDesc(user.getUserId())
-                .map(ban -> ban.getExpiresAt() == null ? "Tài khoản của bạn đã bị cấm bình luận vĩnh viễn." : "Tài khoản của bạn đã bị cấm bình luận đến " + ban.getExpiresAt().toLocalDate() + ".")
-                .orElse("Tài khoản của bạn không thể bình luận.");
+        UserAccessControlVO.CommentBanInfo ban = getActiveBanInfo(user);
+        if (ban == null) {
+            return "Tài khoản của bạn không thể bình luận.";
+        }
+        return ban.getExpiresAt() == null
+                ? "Tài khoản của bạn đã bị cấm bình luận vĩnh viễn."
+                : "Tài khoản của bạn đã bị cấm bình luận đến " + ban.getExpiresAt().toLocalDate() + ".";
     }
 }

@@ -40,9 +40,6 @@ public class TreatmentPlanRestController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.security.DoctorVisitAccess doctorVisitAccess;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.EmrRecordRepository emrRecordRepository;
-
     /**
      * [Hàm hỗ trợ]: Lấy HttpSession hiện tại từ RequestContextHolder nếu đang nằm trong ngữ cảnh HTTP request.
      */
@@ -339,7 +336,6 @@ public class TreatmentPlanRestController {
             }
             com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                     visit,
-                    emrRecordRepository,
                     "Bệnh án lâm sàng đã hoàn tất và khóa bất biến. Không thể thêm dịch vụ thực hiện");
 
             if (item.getPlan() != null && item.getPlan().getPatientProfile() != null &&

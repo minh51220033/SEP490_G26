@@ -58,8 +58,7 @@ class TreatmentPlanLogicUnitTest {
     @Mock private VisitRepository visitRepository;
     @Mock private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     @Mock private UserRepository userRepository;
-    @Mock private CustomerCareInteractionRepository customerCareInteractionRepository;
-    @Mock private CustomerCareTaskRepository customerCareTaskRepository;
+    @Mock private CrmTaskRepository crmTaskRepository;
     @Mock private ClinicalWorkflowService clinicalWorkflowService;
 
     private TreatmentPlanServiceImpl treatmentPlanServiceImpl;
@@ -105,8 +104,7 @@ class TreatmentPlanLogicUnitTest {
                 staffProfileRepository,
                 staffBranchAssignmentRepository,
                 userRepository,
-                customerCareInteractionRepository,
-                customerCareTaskRepository,
+                crmTaskRepository,
                 org.mockito.Mockito.mock(com.cvdcms.security.DoctorVisitAccess.class),
                 clinicalWorkflowService
         );

@@ -5,6 +5,9 @@ import com.cvdcms.DTO.WorkflowHistoryEntryDTO;
 import com.cvdcms.DTO.WorkflowVisitOverviewDTO;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.WorkflowDefinitionVO;
+import com.cvdcms.entity.vo.WorkflowDefinitionVO.WorkflowStepVO;
+import com.cvdcms.entity.vo.WorkflowDefinitionVO.WorkflowVersionVO;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.GeminiAiService;
 import com.cvdcms.service.SystemAuditLogService;
@@ -28,9 +31,6 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class ClinicalWorkflowExecutionUnitTest {
 
-    @Mock private ClinicalWorkflowTemplateRepository templateRepo;
-    @Mock private ClinicalWorkflowVersionRepository versionRepo;
-    @Mock private ClinicalWorkflowStepRepository stepRepo;
     @Mock private WorkflowExecutionRepository executionRepo;
     @Mock private WorkflowStepExecutionRepository stepExecutionRepo;
     @Mock private ServiceRepository serviceRepo;
@@ -52,16 +52,16 @@ class ClinicalWorkflowExecutionUnitTest {
     private User doctorUser;
     private Visit visit;
     private com.cvdcms.entity.Service dentalService;
-    private ClinicalWorkflowTemplate template;
-    private ClinicalWorkflowVersion version;
-    private ClinicalWorkflowStep step1;
-    private ClinicalWorkflowStep step2OptionalParaclinical;
-    private ClinicalWorkflowStep step3Treatment;
+    private WorkflowDefinitionVO workflowDef;
+    private WorkflowVersionVO version;
+    private WorkflowStepVO step1;
+    private WorkflowStepVO step2OptionalParaclinical;
+    private WorkflowStepVO step3Treatment;
 
     @BeforeEach
     void setUp() {
         service = new ClinicalWorkflowServiceImpl(
-                templateRepo, versionRepo, stepRepo, executionRepo, stepExecutionRepo,
+                executionRepo, stepExecutionRepo,
                 serviceRepo, branchRepo, visitRepo, staffProfileRepo, geminiAiService,
                 userRepo, performedServiceRepo, paraclinicalItemRepo, auditRepo, auditService
         );
@@ -97,85 +97,94 @@ class ClinicalWorkflowExecutionUnitTest {
         dentalService.setServiceCode("SRV-WISDOM");
         dentalService.setServiceName("Nhổ răng khôn hàm dưới");
 
-        template = new ClinicalWorkflowTemplate();
-        template.setTemplateId(300L);
-        template.setTemplateCode("WF-WISDOM-01");
-        template.setTemplateName("Quy trình nhổ răng khôn chuẩn Bộ Y Tế");
-        template.setService(dentalService);
-        template.setStatus(WorkflowTemplateStatus.ACTIVE);
+        step1 = WorkflowStepVO.builder()
+                .stepId(1001L)
+                .sequenceOrder(1)
+                .stepCode("S1")
+                .stepName("Khám lâm sàng & Đo huyết áp")
+                .stepType(StepType.CLINICAL)
+                .isOptional(false)
+                .completionCriteria("Huyết áp ổn định dưới 140/90 mmHg")
+                .targetQueueType(QueueType.EXAM)
+                .status(StepStatus.ACTIVE)
+                .build();
 
-        version = new ClinicalWorkflowVersion();
-        version.setVersionId(400L);
-        version.setTemplate(template);
-        version.setVersionNumber(1);
-        version.setStatus(WorkflowVersionStatus.PUBLISHED);
-        version.setFlowMode(FlowMode.INTERRUPTIBLE);
+        step2OptionalParaclinical = WorkflowStepVO.builder()
+                .stepId(1002L)
+                .sequenceOrder(2)
+                .stepCode("S2")
+                .stepName("Chụp X-Quang Panorama")
+                .stepType(StepType.PARACLINICAL)
+                .isOptional(true)
+                .targetQueueType(QueueType.PARACLINICAL)
+                .status(StepStatus.ACTIVE)
+                .build();
 
-        step1 = new ClinicalWorkflowStep();
-        step1.setStepId(1001L);
-        step1.setVersion(version);
-        step1.setSequenceOrder(1);
-        step1.setStepCode("S1");
-        step1.setStepName("Khám lâm sàng & Đo huyết áp");
-        step1.setStepType(StepType.CLINICAL);
-        step1.setIsOptional(false);
-        step1.setCompletionCriteria("Huyết áp ổn định dưới 140/90 mmHg");
-        step1.setTargetQueueType(QueueType.EXAM);
+        step3Treatment = WorkflowStepVO.builder()
+                .stepId(1003L)
+                .sequenceOrder(3)
+                .stepCode("S3")
+                .stepName("Gây tê & Tiểu phẫu nhổ răng khôn")
+                .stepType(StepType.TREATMENT)
+                .isOptional(false)
+                .requiresClinicalApproval(true)
+                .targetQueueType(QueueType.TREATMENT)
+                .status(StepStatus.ACTIVE)
+                .build();
 
-        step2OptionalParaclinical = new ClinicalWorkflowStep();
-        step2OptionalParaclinical.setStepId(1002L);
-        step2OptionalParaclinical.setVersion(version);
-        step2OptionalParaclinical.setSequenceOrder(2);
-        step2OptionalParaclinical.setStepCode("S2");
-        step2OptionalParaclinical.setStepName("Chụp X-Quang Panorama");
-        step2OptionalParaclinical.setStepType(StepType.PARACLINICAL);
-        step2OptionalParaclinical.setIsOptional(true);
-        step2OptionalParaclinical.setTargetQueueType(QueueType.PARACLINICAL);
+        version = WorkflowVersionVO.builder()
+                .versionId(400L)
+                .versionNumber(1)
+                .status(WorkflowVersionStatus.PUBLISHED)
+                .flowMode(FlowMode.INTERRUPTIBLE)
+                .steps(new ArrayList<>(List.of(step1, step2OptionalParaclinical, step3Treatment)))
+                .build();
 
-        step3Treatment = new ClinicalWorkflowStep();
-        step3Treatment.setStepId(1003L);
-        step3Treatment.setVersion(version);
-        step3Treatment.setSequenceOrder(3);
-        step3Treatment.setStepCode("S3");
-        step3Treatment.setStepName("Gây tê & Tiểu phẫu nhổ răng khôn");
-        step3Treatment.setStepType(StepType.TREATMENT);
-        step3Treatment.setIsOptional(false);
-        step3Treatment.setRequiresClinicalApproval(true);
-        step3Treatment.setTargetQueueType(QueueType.TREATMENT);
+        workflowDef = WorkflowDefinitionVO.builder()
+                .templateId(200L)
+                .templateCode("WF-WISDOM-01")
+                .templateName("Quy trình nhổ răng khôn chuẩn Bộ Y Tế")
+                .status(WorkflowTemplateStatus.ACTIVE)
+                .versions(new ArrayList<>(List.of(version)))
+                .build();
+        dentalService.setWorkflowDefinition(workflowDef);
+    }
+
+    private WorkflowStepExecution toStepExec(WorkflowExecution ex, Long execStepId, WorkflowStepVO s) {
+        WorkflowStepExecution se = new WorkflowStepExecution();
+        se.setStepExecutionId(execStepId);
+        se.setExecution(ex);
+        se.setStepId(s.getStepId());
+        se.setStepCode(s.getStepCode());
+        se.setStepName(s.getStepName());
+        se.setStepType(s.getStepType());
+        se.setSequenceOrder(s.getSequenceOrder());
+        se.setStepOrder(s.getSequenceOrder());
+        se.setIsOptional(s.getIsOptional());
+        se.setRequiresClinicalApproval(s.getRequiresClinicalApproval());
+        se.setCompletionCriteria(s.getCompletionCriteria());
+        se.setTargetQueueType(s.getTargetQueueType());
+        se.setStatus(WorkflowStepExecutionStatus.PENDING);
+        return se;
     }
 
     private WorkflowExecution buildExecutionWithSteps(List<WorkflowStepExecution> stepExecs) {
         WorkflowExecution ex = new WorkflowExecution();
         ex.setExecutionId(900L);
-        ex.setVersion(version);
+        ex.setService(dentalService);
+        ex.setVersionId(400L);
+        ex.setVersionNumber(1);
         ex.setVisit(visit);
         ex.setPatientProfile(patient);
         ex.setBranch(branch);
-        ex.setCurrentStep(step1);
+        ex.setCurrentStepId(step1.getStepId());
+        ex.setCurrentStepName(step1.getStepName());
         ex.setStatus(WorkflowExecutionStatus.IN_PROGRESS);
         ex.setStartedAt(LocalDateTime.now().minusMinutes(10));
 
-        WorkflowStepExecution se1 = new WorkflowStepExecution();
-        se1.setStepExecutionId(2001L);
-        se1.setExecution(ex);
-        se1.setStep(step1);
-        se1.setStatus(WorkflowStepExecutionStatus.PENDING);
-
-        WorkflowStepExecution se2 = new WorkflowStepExecution();
-        se2.setStepExecutionId(2002L);
-        se2.setExecution(ex);
-        se2.setStep(step2OptionalParaclinical);
-        se2.setStatus(WorkflowStepExecutionStatus.PENDING);
-
-        WorkflowStepExecution se3 = new WorkflowStepExecution();
-        se3.setStepExecutionId(2003L);
-        se3.setExecution(ex);
-        se3.setStep(step3Treatment);
-        se3.setStatus(WorkflowStepExecutionStatus.PENDING);
-
-        stepExecs.add(se1);
-        stepExecs.add(se2);
-        stepExecs.add(se3);
+        stepExecs.add(toStepExec(ex, 2001L, step1));
+        stepExecs.add(toStepExec(ex, 2002L, step2OptionalParaclinical));
+        stepExecs.add(toStepExec(ex, 2003L, step3Treatment));
         return ex;
     }
 
@@ -184,14 +193,9 @@ class ClinicalWorkflowExecutionUnitTest {
     void startExecution_createsExecutionAndSteps() {
         List<WorkflowStepExecution> savedSteps = new ArrayList<>();
         when(visitRepo.findById(500L)).thenReturn(Optional.of(visit));
-        when(executionRepo.findFirstByVisit_VisitIdAndVersion_Template_Service_ServiceId(500L, 200L))
+        when(executionRepo.findFirstByVisit_VisitIdAndService_ServiceId(500L, 200L))
                 .thenReturn(Optional.empty());
-        when(templateRepo.findFirstByService_ServiceIdAndStatus(200L, WorkflowTemplateStatus.ACTIVE))
-                .thenReturn(Optional.of(template));
-        when(versionRepo.findFirstByTemplate_TemplateIdAndStatus(300L, WorkflowVersionStatus.PUBLISHED))
-                .thenReturn(Optional.of(version));
-        when(stepRepo.findByVersion_VersionIdOrderBySequenceOrderAsc(400L))
-                .thenReturn(List.of(step1, step2OptionalParaclinical, step3Treatment));
+        when(serviceRepo.findById(200L)).thenReturn(Optional.of(dentalService));
 
         when(executionRepo.save(any(WorkflowExecution.class))).thenAnswer(inv -> {
             WorkflowExecution e = inv.getArgument(0);
@@ -204,7 +208,7 @@ class ClinicalWorkflowExecutionUnitTest {
             savedSteps.add(se);
             return se;
         });
-        when(stepExecutionRepo.findByExecution_ExecutionIdOrderByStep_SequenceOrderAsc(900L))
+        when(stepExecutionRepo.findByExecution_ExecutionIdOrderBySequenceOrderAsc(900L))
                 .thenReturn(savedSteps);
 
         WorkflowExecutionDTO dto = service.startExecution(500L, 200L, 100L);
@@ -227,7 +231,7 @@ class ClinicalWorkflowExecutionUnitTest {
         WorkflowExecution ex = buildExecutionWithSteps(stepExecs);
 
         when(executionRepo.findForUpdate(900L)).thenReturn(Optional.of(ex));
-        when(stepExecutionRepo.findByExecution_ExecutionIdOrderByStep_SequenceOrderAsc(900L)).thenReturn(stepExecs);
+        when(stepExecutionRepo.findByExecution_ExecutionIdOrderBySequenceOrderAsc(900L)).thenReturn(stepExecs);
         when(staffProfileRepo.findByUserUserId(100L)).thenReturn(Optional.of(doctor));
 
         // 1. Thử bắt đầu Bước 2 khi Bước 1 chưa hoàn tất -> phải báo lỗi
@@ -259,7 +263,7 @@ class ClinicalWorkflowExecutionUnitTest {
         stepExecs.get(0).setStatus(WorkflowStepExecutionStatus.COMPLETED); // Bước 1 đã xong
 
         when(executionRepo.findForUpdate(900L)).thenReturn(Optional.of(ex));
-        when(stepExecutionRepo.findByExecution_ExecutionIdOrderByStep_SequenceOrderAsc(900L)).thenReturn(stepExecs);
+        when(stepExecutionRepo.findByExecution_ExecutionIdOrderBySequenceOrderAsc(900L)).thenReturn(stepExecs);
         when(staffProfileRepo.findByUserUserId(100L)).thenReturn(Optional.of(doctor));
         when(userRepo.hasActiveAdminRole(100L)).thenReturn(false);
         when(userRepo.hasActivePermission(100L, "CLINICAL_DAILY_VISITS")).thenReturn(true);
@@ -302,7 +306,7 @@ class ClinicalWorkflowExecutionUnitTest {
         stepExecs.get(1).setStatus(WorkflowStepExecutionStatus.IN_PROGRESS);
 
         when(executionRepo.findForUpdate(900L)).thenReturn(Optional.of(ex));
-        when(stepExecutionRepo.findByExecution_ExecutionIdOrderByStep_SequenceOrderAsc(900L)).thenReturn(stepExecs);
+        when(stepExecutionRepo.findByExecution_ExecutionIdOrderBySequenceOrderAsc(900L)).thenReturn(stepExecs);
 
         ParaclinicalOrderItem pendingItem = new ParaclinicalOrderItem();
         pendingItem.setStatus(ParaclinicalOrderItemStatus.WAITING);

@@ -1,7 +1,7 @@
 package com.cvdcms.security;
 
 import com.cvdcms.entity.Appointment;
-import com.cvdcms.entity.CustomerCareTask;
+import com.cvdcms.entity.CrmTask;
 import com.cvdcms.entity.LaboOrder;
 import com.cvdcms.entity.PatientProfile;
 import com.cvdcms.entity.StaffProfile;
@@ -12,12 +12,11 @@ import com.cvdcms.entity.TreatmentPlanItem;
 import com.cvdcms.entity.TreatmentPlanStage;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.Visit;
-import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.entity.enums.UserType;
 import com.cvdcms.repository.AppointmentRepository;
-import com.cvdcms.repository.ClinicalPhotoRepository;
-import com.cvdcms.repository.CustomerCareTaskRepository;
+import com.cvdcms.repository.MedicalAttachmentRepository;
+import com.cvdcms.repository.CrmTaskRepository;
 import com.cvdcms.repository.DoctorCoverGrantRepository;
 import com.cvdcms.repository.ExaminationDiagnosisRepository;
 import com.cvdcms.repository.LaboOrderRepository;
@@ -25,7 +24,6 @@ import com.cvdcms.repository.ParaclinicalOrderItemRepository;
 import com.cvdcms.repository.PatientProfileRepository;
 import com.cvdcms.repository.PerformedServiceRepository;
 import com.cvdcms.repository.PrescriptionRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.repository.TreatmentPlanInstallmentRepository;
@@ -62,7 +60,7 @@ public class DoctorVisitAccess {
     private final PerformedServiceRepository performedServices;
     private final ParaclinicalOrderItemRepository paraclinicalItems;
     private final DoctorCoverGrantRepository coverGrants;
-    private final ClinicalPhotoRepository photos;
+    private final MedicalAttachmentRepository photos;
     private final WorkflowExecutionRepository workflowExecutions;
     private final SystemAuditLogRepository audits;
 
@@ -82,13 +80,10 @@ public class DoctorVisitAccess {
     private AppointmentRepository appointments;
 
     @Autowired(required = false)
-    private CustomerCareTaskRepository careTasks;
+    private CrmTaskRepository careTasks;
 
     @Autowired(required = false)
     private PatientProfileRepository patients;
-
-    @Autowired(required = false)
-    private StaffBranchAssignmentRepository branchAssignments;
 
     @Autowired(required = false)
     private com.cvdcms.service.DoctorClinicalCapabilityService capabilityService;
@@ -348,16 +343,7 @@ public class DoctorVisitAccess {
             return null;
         }
         Set<Long> branchIds = new LinkedHashSet<>();
-        if (branchAssignments != null) {
-            List<Long> assigned = branchAssignments.findActiveBranchIdsByUserId(user.getUserId(), AssignmentStatus.ACTIVE);
-            if (assigned != null) {
-                for (Long id : assigned) {
-                    if (id != null) {
-                        branchIds.add(id);
-                    }
-                }
-            }
-        }
+        staff.findByUserUserId(user.getUserId()).ifPresent(sp -> branchIds.addAll(sp.getActiveBranchIds()));
         users.findById(user.getUserId()).ifPresentOrElse(fresh -> {
             if (fresh.getBranch() != null && fresh.getBranch().getBranchId() != null) {
                 branchIds.add(fresh.getBranch().getBranchId());
@@ -644,7 +630,7 @@ public class DoctorVisitAccess {
     }
 
     /**
-     * [Chức năng]: Kiểm tra quyền truy cập tác vụ chăm sóc khách hàng (`CustomerCareTask`) theo `taskId`.
+     * [Chức năng]: Kiểm tra quyền truy cập tác vụ chăm sóc khách hàng (`CrmTask`) theo `taskId`.
      * [Mục đích]: Xác định chi nhánh của tác vụ (hoặc chi nhánh ưu tiên bệnh nhân) và đối chiếu quyền chi nhánh qua `isBranchAllowed`.
      */
     public void requireCareTask(HttpSession session, Long taskId) {
@@ -652,7 +638,7 @@ public class DoctorVisitAccess {
         if (careTasks == null) {
             return;
         }
-        CustomerCareTask task = careTasks.findById(taskId)
+        CrmTask task = careTasks.findById(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tác vụ chăm sóc."));
         if (isAdmin(user)) {
             return;
@@ -791,13 +777,11 @@ public class DoctorVisitAccess {
                 }
             }
         }
-        if (branchAssignments != null) {
-            List<Long> staffBranches = branchAssignments.findActiveBranchIdsByStaffId(doctor.getStaffId(), AssignmentStatus.ACTIVE);
-            if (staffBranches != null && !staffBranches.isEmpty()) {
-                hasBranchMetadata = true;
-                if (staffBranches.contains(visitBranchId)) {
-                    return true;
-                }
+        java.util.Set<Long> staffBranches = doctor.getActiveBranchIds();
+        if (staffBranches != null && !staffBranches.isEmpty()) {
+            hasBranchMetadata = true;
+            if (staffBranches.contains(visitBranchId)) {
+                return true;
             }
         }
         return !hasBranchMetadata;
@@ -916,11 +900,10 @@ public class DoctorVisitAccess {
      * [Hàm hỗ trợ]: Trích `serviceId` gắn với mẫu quy trình của một `WorkflowExecution`.
      */
     private Long serviceIdOfExecution(com.cvdcms.entity.WorkflowExecution ex) {
-        if (ex == null || ex.getVersion() == null || ex.getVersion().getTemplate() == null
-                || ex.getVersion().getTemplate().getService() == null) {
+        if (ex == null || ex.getService() == null) {
             return null;
         }
-        return ex.getVersion().getTemplate().getService().getServiceId();
+        return ex.getService().getServiceId();
     }
 
     /**
@@ -956,9 +939,7 @@ public class DoctorVisitAccess {
                     if (ex == null || ex.getStatus() == com.cvdcms.entity.enums.WorkflowExecutionStatus.CANCELLED) {
                         continue;
                     }
-                    com.cvdcms.entity.Service srv = (ex.getVersion() != null && ex.getVersion().getTemplate() != null)
-                            ? ex.getVersion().getTemplate().getService()
-                            : null;
+                    com.cvdcms.entity.Service srv = ex.getService();
                     if (srv == null || srv.getServiceId() == null || Boolean.TRUE.equals(srv.getIsParaclinical())) {
                         continue;
                     }

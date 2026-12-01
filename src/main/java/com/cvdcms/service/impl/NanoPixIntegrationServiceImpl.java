@@ -4,7 +4,10 @@ import com.cvdcms.DTO.NanopixSyncRequestDTO;
 import com.cvdcms.DTO.NanopixSyncStatsDTO;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.MedicalAttachmentMetaVO;
+import com.cvdcms.entity.vo.NanopixSyncMetaVO;
 import com.cvdcms.repository.*;
+import com.cvdcms.service.AuditService;
 import com.cvdcms.service.NanoPixIntegrationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,12 +36,14 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService {
 
-    private final NanopixXraySyncLogRepository nanopixRepository;
+    private static final String ENTITY_TABLE_NANOPIX = "NANOPIX_XRAY_SYNC";
+
+    private final SystemAuditLogRepository auditLogRepository;
     private final PatientProfileRepository patientProfileRepository;
     private final VisitRepository visitRepository;
     private final StaffProfileRepository staffProfileRepository;
     private final ParaclinicalOrderItemRepository paraclinicalOrderItemRepository;
-    private final ParaclinicalResultAttachmentRepository attachmentRepository;
+    private final MedicalAttachmentRepository attachmentRepository;
 
     @Value("${app.upload.dir:uploads}")
     private String uploadDir;
@@ -61,7 +66,7 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
 
     @Override
     @Transactional
-    public NanopixXraySyncLog ingestXray(NanopixSyncRequestDTO request, MultipartFile file, Long staffId) throws IOException {
+    public SystemAuditLog ingestXray(NanopixSyncRequestDTO request, MultipartFile file, Long staffId) throws IOException {
         if (request == null) {
             throw new IllegalArgumentException("Dữ liệu nạp phim NanoPix không được để trống.");
         }
@@ -75,7 +80,7 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
             studyUid = studyUid.trim();
         }
 
-        if (nanopixRepository.existsByExternalStudyUid(studyUid)) {
+        if (existsByExternalStudyUid(studyUid)) {
             log.warn("Phát hiện nhập trùng kết quả NanoPix với Study UID: {}", studyUid);
             throw new IllegalStateException("Mã kết quả bên ngoài (external_study_uid) '" + studyUid + "' đã tồn tại trên hệ thống. Không được ghi đè hoặc nạp trùng.");
         }
@@ -119,28 +124,38 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
                 }
             }
 
-            // 4. Khởi tạo đối tượng log đồng bộ
-            NanopixXraySyncLog syncLog = new NanopixXraySyncLog();
-            syncLog.setExternalStudyUid(studyUid);
-            syncLog.setExternalPatientId(extPatientId != null ? extPatientId : orderCode);
-            syncLog.setRawPatientName(trimOrNull(request.getRawPatientName()));
-            syncLog.setImageUrl(imageUrl);
-            syncLog.setCapturedAt(request.getCapturedAt() != null ? request.getCapturedAt() : LocalDateTime.now());
-            syncLog.setDeviceSerialNumber(StringUtils.hasText(request.getDeviceSerialNumber()) ? request.getDeviceSerialNumber().trim() : "EN1E0408A032");
-            syncLog.setDeviceModel(StringUtils.hasText(request.getDeviceModel()) ? request.getDeviceModel().trim() : "NanoPix1");
-            syncLog.setToothNumbers(toothNumbers);
-            syncLog.setNotes(trimOrNull(request.getNotes()));
-            syncLog.setIsManualLinked(false);
+            // 4. Khởi tạo đối tượng log đồng bộ trên audit_logs + NanopixSyncMetaVO
+            SystemAuditLog syncLog = new SystemAuditLog();
+            syncLog.setEntityTable(ENTITY_TABLE_NANOPIX);
+            syncLog.setEntityId(0L);
+            syncLog.setAction(NanopixSyncStatus.UNMATCHED.name());
+
+            NanopixSyncMetaVO meta = NanopixSyncMetaVO.builder()
+                    .externalStudyUid(studyUid)
+                    .externalPatientId(extPatientId != null ? extPatientId : orderCode)
+                    .rawPatientName(trimOrNull(request.getRawPatientName()))
+                    .imageUrl(imageUrl)
+                    .syncStatus(NanopixSyncStatus.UNMATCHED)
+                    .branchId(request.getBranchId())
+                    .capturedAt(request.getCapturedAt() != null ? request.getCapturedAt() : LocalDateTime.now())
+                    .deviceSerial(StringUtils.hasText(request.getDeviceSerialNumber()) ? request.getDeviceSerialNumber().trim() : "EN1E0408A032")
+                    .deviceModel(StringUtils.hasText(request.getDeviceModel()) ? request.getDeviceModel().trim() : "NanoPix1")
+                    .toothNumbers(toothNumbers)
+                    .notes(trimOrNull(request.getNotes()))
+                    .isManualLinked(false)
+                    .build();
 
             // 5. Cơ chế đối chiếu tự động chính xác (Deterministic Matching)
-            // Nguyên tắc:
-            // - Tuyệt đối KHÔNG tự gắn ảnh chỉ dựa vào tên bệnh nhân (rawPatientName).
-            // - Tuyệt đối KHÔNG chọn bừa bệnh nhân theo thời gian.
-            // - Tuyệt đối KHÔNG chọn bừa khi có nhiều lần khám hoặc nhiều phiếu chỉ định cùng thỏa mãn.
-            applyDeterministicMatching(syncLog, orderItemId, orderCode, visitCode, extPatientId, request.getBranchId(), staffId);
+            applyDeterministicMatching(syncLog, meta, orderItemId, orderCode, visitCode, extPatientId, request.getBranchId(), staffId);
 
-            NanopixXraySyncLog saved = nanopixRepository.save(syncLog);
-            log.info("Ingested NanoPix X-ray Study UID: {}, Status: {}", saved.getExternalStudyUid(), saved.getSyncStatus());
+            syncLog.setAction(meta.getSyncStatus() != null ? meta.getSyncStatus().name() : NanopixSyncStatus.UNMATCHED.name());
+            if (meta.getMatchedProfileId() != null) {
+                syncLog.setEntityId(meta.getMatchedProfileId());
+            }
+            syncLog.setMetadataJson(AuditService.serialize(meta));
+
+            SystemAuditLog saved = auditLogRepository.save(syncLog);
+            log.info("Ingested NanoPix X-ray Study UID: {}, Status: {}", meta.getExternalStudyUid(), meta.getSyncStatus());
             return saved;
         } catch (RuntimeException | Error ex) {
             deleteFileQuietly(savedPhysicalPath);
@@ -148,8 +163,26 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
         }
     }
 
+    private boolean existsByExternalStudyUid(String studyUid) {
+        if (!StringUtils.hasText(studyUid)) {
+            return false;
+        }
+        List<SystemAuditLog> logs = auditLogRepository.findByEntityTableOrderByCreatedAtDescLogIdDesc(ENTITY_TABLE_NANOPIX);
+        if (logs == null || logs.isEmpty()) {
+            return false;
+        }
+        for (SystemAuditLog entry : logs) {
+            NanopixSyncMetaVO meta = AuditService.deserialize(entry.getMetadataJson(), NanopixSyncMetaVO.class);
+            if (meta != null && studyUid.equalsIgnoreCase(meta.getExternalStudyUid())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void applyDeterministicMatching(
-            NanopixXraySyncLog syncLog,
+            SystemAuditLog syncLog,
+            NanopixSyncMetaVO meta,
             Long orderItemId,
             String orderCode,
             String visitCode,
@@ -168,16 +201,16 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
                     : (parentOrder != null ? parentOrder.getPatientProfile() : null);
 
             if (itemVisit == null || itemPatient == null) {
-                syncLog.setSyncStatus(NanopixSyncStatus.UNMATCHED);
-                syncLog.setErrorMessage("Không thể xác định lượt khám hoặc hồ sơ bệnh nhân của mã chỉ định.");
+                meta.setSyncStatus(NanopixSyncStatus.UNMATCHED);
+                meta.setErrorMessage("Không thể xác định lượt khám hoặc hồ sơ bệnh nhân của mã chỉ định.");
                 return;
             }
 
             // Kiểm tra mâu thuẫn nếu nguồn gửi kèm mã bệnh nhân nhưng khác với bệnh nhân của phiếu chỉ định
             if (extPatientId != null && itemPatient.getPatientCode() != null
                     && !extPatientId.equalsIgnoreCase(itemPatient.getPatientCode())) {
-                syncLog.setSyncStatus(NanopixSyncStatus.UNMATCHED);
-                syncLog.setErrorMessage("Mâu thuẫn định danh: Phiếu chỉ định thuộc bệnh nhân "
+                meta.setSyncStatus(NanopixSyncStatus.UNMATCHED);
+                meta.setErrorMessage("Mâu thuẫn định danh: Phiếu chỉ định thuộc bệnh nhân "
                         + itemPatient.getPatientCode() + " nhưng máy chụp gửi mã " + extPatientId + ".");
                 return;
             }
@@ -185,37 +218,37 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
             // Kiểm tra mâu thuẫn nếu nguồn gửi kèm mã lượt khám nhưng khác với lượt khám của phiếu chỉ định
             if (visitCode != null && itemVisit.getVisitCode() != null
                     && !visitCode.equalsIgnoreCase(itemVisit.getVisitCode())) {
-                syncLog.setSyncStatus(NanopixSyncStatus.UNMATCHED);
-                syncLog.setErrorMessage("Mâu thuẫn lượt khám: Phiếu chỉ định thuộc ca khám "
+                meta.setSyncStatus(NanopixSyncStatus.UNMATCHED);
+                meta.setErrorMessage("Mâu thuẫn lượt khám: Phiếu chỉ định thuộc ca khám "
                         + itemVisit.getVisitCode() + " nhưng máy chụp gửi mã " + visitCode + ".");
                 return;
             }
 
             if (directItem.getStatus() == ParaclinicalOrderItemStatus.CANCELLED) {
-                syncLog.setMatchedProfile(itemPatient);
-                syncLog.setMatchedVisit(itemVisit);
-                syncLog.setSyncStatus(NanopixSyncStatus.UNMATCHED);
-                syncLog.setErrorMessage("Phiếu chỉ định X-quang đã bị hủy trước đó.");
+                meta.setMatchedProfileId(itemPatient.getProfileId());
+                meta.setMatchedVisitId(itemVisit.getVisitId());
+                meta.setSyncStatus(NanopixSyncStatus.UNMATCHED);
+                meta.setErrorMessage("Phiếu chỉ định X-quang đã bị hủy trước đó.");
                 return;
             }
 
             if (itemVisit.getStatus() == VisitStatus.COMPLETED || itemVisit.getStatus() == VisitStatus.CANCELLED
                     || itemVisit.getStatus() == VisitStatus.WAITING_PAYMENT) {
-                syncLog.setMatchedProfile(itemPatient);
-                syncLog.setMatchedVisit(itemVisit);
-                syncLog.setSyncStatus(NanopixSyncStatus.UNMATCHED);
-                syncLog.setErrorMessage("Hồ sơ ca khám " + itemVisit.getVisitCode() + " đã đóng hoặc khóa bệnh án.");
+                meta.setMatchedProfileId(itemPatient.getProfileId());
+                meta.setMatchedVisitId(itemVisit.getVisitId());
+                meta.setSyncStatus(NanopixSyncStatus.UNMATCHED);
+                meta.setErrorMessage("Hồ sơ ca khám " + itemVisit.getVisitCode() + " đã đóng hoặc khóa bệnh án.");
                 return;
             }
 
-            completeMatchedXrayLink(syncLog, itemPatient, itemVisit, directItem, staffId);
+            completeMatchedXrayLink(syncLog, meta, itemPatient, itemVisit, directItem, staffId);
             return;
         }
 
         // Nếu có gửi orderItemId hoặc mã XQ... nhưng không tìm thấy trong DB -> đưa vào UNMATCHED
         if (orderItemId != null || (orderCode != null && orderCode.toUpperCase().startsWith("XQ"))) {
-            syncLog.setSyncStatus(NanopixSyncStatus.UNMATCHED);
-            syncLog.setErrorMessage("Không tìm thấy phiếu chỉ định X-quang khớp với mã: "
+            meta.setSyncStatus(NanopixSyncStatus.UNMATCHED);
+            meta.setErrorMessage("Không tìm thấy phiếu chỉ định X-quang khớp với mã: "
                     + (orderCode != null ? orderCode : orderItemId));
             return;
         }
@@ -229,8 +262,8 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
         if (visitCode != null) {
             explicitVisit = visitRepository.findByVisitCode(visitCode).orElse(null);
             if (explicitVisit == null) {
-                syncLog.setSyncStatus(NanopixSyncStatus.UNMATCHED);
-                syncLog.setErrorMessage("Không tìm thấy ca khám có mã: " + visitCode);
+                meta.setSyncStatus(NanopixSyncStatus.UNMATCHED);
+                meta.setErrorMessage("Không tìm thấy ca khám có mã: " + visitCode);
                 return;
             }
         }
@@ -238,8 +271,8 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
         if (extPatientId != null) {
             matchedPatient = patientProfileRepository.findByPatientCode(extPatientId).orElse(null);
             if (matchedPatient == null) {
-                syncLog.setSyncStatus(NanopixSyncStatus.UNMATCHED);
-                syncLog.setErrorMessage("Chưa xác định được bệnh nhân hoặc lượt khám khớp từ thông tin máy chụp.");
+                meta.setSyncStatus(NanopixSyncStatus.UNMATCHED);
+                meta.setErrorMessage("Chưa xác định được bệnh nhân hoặc lượt khám khớp từ thông tin máy chụp.");
                 return;
             }
         }
@@ -247,8 +280,8 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
         if (explicitVisit != null) {
             if (matchedPatient != null && explicitVisit.getPatientProfile() != null
                     && !explicitVisit.getPatientProfile().getProfileId().equals(matchedPatient.getProfileId())) {
-                syncLog.setSyncStatus(NanopixSyncStatus.UNMATCHED);
-                syncLog.setErrorMessage("Mâu thuẫn dữ liệu: Ca khám " + visitCode + " không thuộc về bệnh nhân " + extPatientId);
+                meta.setSyncStatus(NanopixSyncStatus.UNMATCHED);
+                meta.setErrorMessage("Mâu thuẫn dữ liệu: Ca khám " + visitCode + " không thuộc về bệnh nhân " + extPatientId);
                 return;
             }
             if (matchedPatient == null) {
@@ -257,34 +290,33 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
         }
 
         if (matchedPatient == null) {
-            // Chỉ có tên bệnh nhân (rawPatientName) hoặc thiếu hoàn toàn mã định danh -> Bắt buộc UNMATCHED
-            syncLog.setSyncStatus(NanopixSyncStatus.UNMATCHED);
-            syncLog.setErrorMessage("Chưa xác định được bệnh nhân hoặc lượt khám khớp từ thông tin máy chụp.");
+            meta.setSyncStatus(NanopixSyncStatus.UNMATCHED);
+            meta.setErrorMessage("Chưa xác định được bệnh nhân hoặc lượt khám khớp từ thông tin máy chụp.");
             return;
         }
 
-        syncLog.setMatchedProfile(matchedPatient);
+        meta.setMatchedProfileId(matchedPatient.getProfileId());
 
         // Tìm danh sách các ca khám đang hoạt động của bệnh nhân
         List<Visit> activeVisits = findCandidateActiveVisits(matchedPatient.getProfileId(), explicitVisit, branchId);
         if (activeVisits.isEmpty()) {
-            syncLog.setSyncStatus(NanopixSyncStatus.UNMATCHED);
-            syncLog.setErrorMessage("Đã nhận diện bệnh nhân mã " + matchedPatient.getPatientCode() + " nhưng không có ca khám nào đang hoạt động.");
+            meta.setSyncStatus(NanopixSyncStatus.UNMATCHED);
+            meta.setErrorMessage("Đã nhận diện bệnh nhân mã " + matchedPatient.getPatientCode() + " nhưng không có ca khám nào đang hoạt động.");
             return;
         }
 
         if (activeVisits.size() > 1) {
-            // Có nhiều hơn 1 ca khám đang mở cùng lúc -> Không tự đoán ca khám
-            syncLog.setSyncStatus(NanopixSyncStatus.UNMATCHED);
-            syncLog.setErrorMessage("Bệnh nhân " + matchedPatient.getPatientCode() + " đang có "
+            meta.setSyncStatus(NanopixSyncStatus.UNMATCHED);
+            meta.setErrorMessage("Bệnh nhân " + matchedPatient.getPatientCode() + " đang có "
                     + activeVisits.size() + " lượt khám mở đồng thời. Vui lòng đối chiếu thủ công để chọn đúng lần khám.");
             return;
         }
 
         Visit activeVisit = activeVisits.get(0);
-        syncLog.setMatchedVisit(activeVisit);
+        meta.setMatchedVisitId(activeVisit.getVisitId());
         if (activeVisit.getBranch() != null) {
             syncLog.setBranch(activeVisit.getBranch());
+            meta.setBranchId(activeVisit.getBranch().getBranchId());
         }
 
         // Tìm các phiếu chỉ định X-quang đang chờ thực hiện trong ca khám này
@@ -304,9 +336,8 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
                     .collect(Collectors.toList());
         }
 
-        // Nếu có nhiều chỉ định X-quang trong cùng lần khám, thử phân biệt chính xác bằng vị trí răng (toothNumbers)
-        if (pendingXrayItems.size() > 1 && StringUtils.hasText(syncLog.getToothNumbers())) {
-            String normalizedTargetTooth = normalizeToothToken(syncLog.getToothNumbers());
+        if (pendingXrayItems.size() > 1 && StringUtils.hasText(meta.getToothNumbers())) {
+            String normalizedTargetTooth = normalizeToothToken(meta.getToothNumbers());
             List<ParaclinicalOrderItem> toothMatched = pendingXrayItems.stream()
                     .filter(i -> StringUtils.hasText(i.getToothNumbers())
                             && normalizeToothToken(i.getToothNumbers()).equals(normalizedTargetTooth))
@@ -317,16 +348,14 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
         }
 
         if (pendingXrayItems.size() == 1) {
-            completeMatchedXrayLink(syncLog, matchedPatient, activeVisit, pendingXrayItems.get(0), staffId);
+            completeMatchedXrayLink(syncLog, meta, matchedPatient, activeVisit, pendingXrayItems.get(0), staffId);
         } else if (pendingXrayItems.size() > 1) {
-            // Nhiều chỉ định X-quang cùng chờ nhưng không đủ thông tin phân biệt -> Đưa vào UNMATCHED, KHÔNG gắn bừa
-            syncLog.setSyncStatus(NanopixSyncStatus.UNMATCHED);
-            syncLog.setErrorMessage("Ca khám " + activeVisit.getVisitCode() + " có " + pendingXrayItems.size()
+            meta.setSyncStatus(NanopixSyncStatus.UNMATCHED);
+            meta.setErrorMessage("Ca khám " + activeVisit.getVisitCode() + " có " + pendingXrayItems.size()
                     + " chỉ định X-quang đang chờ thực hiện. Vui lòng đối chiếu thủ công vào đúng chỉ định.");
         } else {
-            // Không có chỉ định X-quang nào đang chờ trong ca khám -> Đưa vào UNMATCHED
-            syncLog.setSyncStatus(NanopixSyncStatus.UNMATCHED);
-            syncLog.setErrorMessage("Ca khám " + activeVisit.getVisitCode() + " của bệnh nhân "
+            meta.setSyncStatus(NanopixSyncStatus.UNMATCHED);
+            meta.setErrorMessage("Ca khám " + activeVisit.getVisitCode() + " của bệnh nhân "
                     + matchedPatient.getPatientCode() + " hiện không có phiếu chỉ định X-quang nào đang chờ chụp.");
         }
     }
@@ -380,27 +409,33 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
     }
 
     private void completeMatchedXrayLink(
-            NanopixXraySyncLog syncLog,
+            SystemAuditLog syncLog,
+            NanopixSyncMetaVO meta,
             PatientProfile patient,
             Visit visit,
             ParaclinicalOrderItem targetItem,
             Long staffId
     ) {
-        syncLog.setMatchedProfile(patient);
-        syncLog.setMatchedVisit(visit);
-        syncLog.setMatchedItem(targetItem);
+        meta.setMatchedProfileId(patient.getProfileId());
+        meta.setMatchedUserId(patient.getUser() != null ? patient.getUser().getUserId() : null);
+        meta.setMatchedVisitId(visit.getVisitId());
+        meta.setMatchedItemId(targetItem.getOrderItemId());
         if (visit.getBranch() != null) {
             syncLog.setBranch(visit.getBranch());
+            meta.setBranchId(visit.getBranch().getBranchId());
         }
-        if (!StringUtils.hasText(syncLog.getToothNumbers()) && StringUtils.hasText(targetItem.getToothNumbers())) {
-            syncLog.setToothNumbers(targetItem.getToothNumbers());
+        if (!StringUtils.hasText(meta.getToothNumbers()) && StringUtils.hasText(targetItem.getToothNumbers())) {
+            meta.setToothNumbers(targetItem.getToothNumbers());
         }
-        syncLog.setSyncStatus(NanopixSyncStatus.MATCHED);
-        syncLog.setLinkedAt(LocalDateTime.now());
-        syncLog.setErrorMessage(null);
+        meta.setSyncStatus(NanopixSyncStatus.MATCHED);
+        meta.setLinkedAt(LocalDateTime.now());
+        meta.setErrorMessage(null);
 
         if (staffId != null) {
-            staffProfileRepository.findById(staffId).ifPresent(syncLog::setLinkedBy);
+            staffProfileRepository.findById(staffId).ifPresent(staff -> {
+                meta.setLinkedByStaffId(staff.getStaffId());
+                meta.setLinkedByStaffName(staff.getFullName());
+            });
         }
 
         targetItem.setStatus(ParaclinicalOrderItemStatus.COMPLETED);
@@ -409,7 +444,7 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
             targetItem.setExternalRefId("XQ" + targetItem.getOrderItemId());
         }
         if (!StringUtils.hasText(targetItem.getResultSummary())) {
-            targetItem.setResultSummary("Đã đồng bộ ảnh X-quang từ máy NanoPix (" + syncLog.getExternalStudyUid() + ")");
+            targetItem.setResultSummary("Đã đồng bộ ảnh X-quang từ máy NanoPix (" + meta.getExternalStudyUid() + ")");
         }
         paraclinicalOrderItemRepository.save(targetItem);
 
@@ -431,27 +466,31 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
             }
         }
 
-        // Tạo file đính kèm kết quả để bác sĩ xem được ngay trong bệnh án
-        ParaclinicalResultAttachment attachment = new ParaclinicalResultAttachment();
-        attachment.setOrderItem(targetItem);
-        attachment.setFileName("XRAY_" + syncLog.getExternalStudyUid() + ".jpg");
-        attachment.setFileUrl(syncLog.getImageUrl());
-        attachment.setFileType(ParaclinicalFileType.IMAGE);
-        attachment.setCaption("Ảnh chụp từ cảm biến NanoPix1 ("
-                + (syncLog.getToothNumbers() != null ? "Răng: " + syncLog.getToothNumbers() : "Không rõ vị trí") + ")");
+        // Tạo file đính kèm kết quả trên medical_attachments để bác sĩ xem được ngay trong bệnh án
+        MedicalAttachment attachment = new MedicalAttachment();
+        attachment.setPatientProfile(patient);
+        attachment.setVisit(visit);
+        attachment.setOwnerType(AttachmentOwnerType.PARACLINICAL);
+        attachment.setOwnerId(targetItem.getOrderItemId() != null ? targetItem.getOrderItemId() : 0L);
+        attachment.setToothNumbers(meta.getToothNumbers());
+        attachment.setFileName("XRAY_" + meta.getExternalStudyUid() + ".jpg");
+        attachment.setFileUrl(meta.getImageUrl());
+        attachment.setFileMeta(MedicalAttachmentMetaVO.builder()
+                .performedServiceId(targetItem.getOrderItemId())
+                .fileType(ParaclinicalFileType.IMAGE.name())
+                .caption("Ảnh chụp từ cảm biến NanoPix1 ("
+                        + (meta.getToothNumbers() != null ? "Răng: " + meta.getToothNumbers() : "Không rõ vị trí") + ")")
+                .capturedAt(meta.getCapturedAt())
+                .build());
         attachmentRepository.save(attachment);
-
-        if (targetItem.getAttachments() != null && !targetItem.getAttachments().contains(attachment)) {
-            targetItem.getAttachments().add(attachment);
-        }
     }
 
     @Override
     public NanopixSyncStatsDTO checkAdapterHealth() {
-        long total = nanopixRepository.count();
-        long matched = nanopixRepository.countBySyncStatus(NanopixSyncStatus.MATCHED);
-        long unmatched = nanopixRepository.countBySyncStatus(NanopixSyncStatus.UNMATCHED);
-        long error = nanopixRepository.countBySyncStatus(NanopixSyncStatus.ERROR);
+        long total = auditLogRepository.countByEntityTable(ENTITY_TABLE_NANOPIX);
+        long matched = auditLogRepository.countByEntityTableAndAction(ENTITY_TABLE_NANOPIX, NanopixSyncStatus.MATCHED.name());
+        long unmatched = auditLogRepository.countByEntityTableAndAction(ENTITY_TABLE_NANOPIX, NanopixSyncStatus.UNMATCHED.name());
+        long error = auditLogRepository.countByEntityTableAndAction(ENTITY_TABLE_NANOPIX, NanopixSyncStatus.ERROR.name());
 
         Path storagePath = Paths.get(uploadDir, "nanopix").toAbsolutePath().normalize();
         boolean storageWritable = Files.isWritable(storagePath.getParent() != null ? storagePath.getParent() : storagePath);

@@ -62,12 +62,6 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
     private TreatmentPlanStageRepository treatmentPlanStageRepository;
     @Mock
     private TreatmentPlanRepository treatmentPlanRepository;
-    @Mock
-    private ClinicalWorkflowTemplateRepository workflowTemplateRepo;
-    @Mock
-    private ClinicalWorkflowVersionRepository workflowVersionRepo;
-    @Mock
-    private ClinicalWorkflowStepRepository workflowStepRepo;
 
     @InjectMocks
     private PerformedServiceServiceImpl performedServiceService;

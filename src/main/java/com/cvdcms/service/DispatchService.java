@@ -1,13 +1,12 @@
 package com.cvdcms.service;
 
+import com.cvdcms.repository.ClinicResourceRepository;
 import com.cvdcms.repository.DispatchBranchRepository;
-import com.cvdcms.repository.DispatchChairRepository;
 import com.cvdcms.repository.DispatchDoctorRepository;
-import com.cvdcms.repository.DispatchRoomRepository;
-import com.cvdcms.repository.DispatchScheduleRepository;
 import com.cvdcms.repository.DispatchTicketRepository;
 import com.cvdcms.repository.DispatchVisitRepository;
 import com.cvdcms.repository.ReceptionAuditRepository;
+import com.cvdcms.repository.StaffShiftRepository;
 import com.cvdcms.security.ReceptionAccess;
 
 import com.cvdcms.entity.*;
@@ -34,9 +33,8 @@ public class DispatchService {
     private final ReceptionAccess access;
     private final DispatchVisitRepository visits;
     private final DispatchDoctorRepository doctors;
-    private final DispatchScheduleRepository schedules;
-    private final DispatchRoomRepository rooms;
-    private final DispatchChairRepository chairs;
+    private final StaffShiftRepository staffShifts;
+    private final ClinicResourceRepository resources;
     private final DispatchTicketRepository tickets;
     private final DispatchBranchRepository branches;
     private final ReceptionAuditRepository audits;
@@ -53,31 +51,28 @@ public class DispatchService {
     @Autowired(required = false)
     private com.cvdcms.service.DoctorClinicalCapabilityService capabilityService;
 
-    @Autowired(required = false)
-    private com.cvdcms.repository.DoctorShiftAssignmentRepository doctorShiftAssignments;
-
     public void setClock(Clock clock) {
         this.clock = clock != null ? clock : Clock.system(ZONE);
     }
 
     @Autowired
     public DispatchService(ReceptionAccess access, DispatchVisitRepository visits, DispatchDoctorRepository doctors,
-            DispatchScheduleRepository schedules, DispatchRoomRepository rooms, DispatchChairRepository chairs,
+            StaffShiftRepository staffShifts, ClinicResourceRepository resources,
             DispatchTicketRepository tickets, DispatchBranchRepository branches, ReceptionAuditRepository audits,
             AppointmentRepository appointments, ClinicalExaminationBootstrapService examinations,
             @Autowired(required = false) ObjectMapper mapper) {
-        this.access = access; this.visits = visits; this.doctors = doctors; this.schedules = schedules;
-        this.rooms = rooms; this.chairs = chairs; this.tickets = tickets; this.branches = branches; this.audits = audits;
+        this.access = access; this.visits = visits; this.doctors = doctors; this.staffShifts = staffShifts;
+        this.resources = resources; this.tickets = tickets; this.branches = branches; this.audits = audits;
         this.appointments = appointments;
         this.examinations = examinations;
         this.mapper = mapper != null ? mapper : new ObjectMapper();
     }
 
     public DispatchService(ReceptionAccess access, DispatchVisitRepository visits, DispatchDoctorRepository doctors,
-            DispatchScheduleRepository schedules, DispatchRoomRepository rooms, DispatchChairRepository chairs,
+            StaffShiftRepository staffShifts, ClinicResourceRepository resources,
             DispatchTicketRepository tickets, DispatchBranchRepository branches, ReceptionAuditRepository audits,
             AppointmentRepository appointments, ClinicalExaminationBootstrapService examinations) {
-        this(access, visits, doctors, schedules, rooms, chairs, tickets, branches, audits, appointments, examinations, new ObjectMapper());
+        this(access, visits, doctors, staffShifts, resources, tickets, branches, audits, appointments, examinations, new ObjectMapper());
     }
 
     @Transactional
@@ -114,26 +109,26 @@ public class DispatchService {
         } else {
             dayVisits = visits.today(branchId, day.atStartOfDay(), day.plusDays(1).atStartOfDay());
         }
-        List<StaffSchedule> todaySchedules = schedules.findTodaySchedules(branchId, day);
+        List<StaffShift> todaySchedules = staffShifts.findByBranchAndDateAndStatus(branchId, day, "ACTIVE");
         Map<Long, LocalTime> shiftStarts = new HashMap<>();
-        Map<Long, List<StaffSchedule>> doctorSchedules = todaySchedules.stream()
-                .filter(s -> s.getStaff() != null && s.getShift() != null && s.getShift().getStartTime() != null)
+        Map<Long, List<StaffShift>> doctorSchedules = todaySchedules.stream()
+                .filter(s -> s.getStaff() != null && s.getStartTime() != null)
                 .collect(Collectors.groupingBy(s -> s.getStaff().getStaffId()));
-        for (Map.Entry<Long, List<StaffSchedule>> entry : doctorSchedules.entrySet()) {
-            List<StaffSchedule> list = entry.getValue();
-            StaffSchedule active = list.stream()
+        for (Map.Entry<Long, List<StaffShift>> entry : doctorSchedules.entrySet()) {
+            List<StaffShift> list = entry.getValue();
+            StaffShift active = list.stream()
                     .filter(s -> {
-                        LocalTime st = s.getShift().getStartTime();
-                        LocalTime et = s.getShift().getEndTime();
+                        LocalTime st = s.getStartTime();
+                        LocalTime et = s.getEndTime();
                         return st != null && et != null && !now.isBefore(st) && !now.isAfter(et);
                     })
                     .findFirst()
                     .orElseGet(() -> list.stream()
-                            .filter(s -> s.getShift().getStartTime() != null && s.getShift().getStartTime().isAfter(now))
-                            .min(Comparator.comparing(s -> s.getShift().getStartTime()))
+                            .filter(s -> s.getStartTime() != null && s.getStartTime().isAfter(now))
+                            .min(Comparator.comparing(StaffShift::getStartTime))
                             .orElse(list.get(0)));
-            if (active != null && active.getShift() != null && active.getShift().getStartTime() != null) {
-                shiftStarts.put(entry.getKey(), active.getShift().getStartTime());
+            if (active != null && active.getStartTime() != null) {
+                shiftStarts.put(entry.getKey(), active.getStartTime());
             }
         }
         List<StaffProfile> availableDoctors = findAvailableDoctors(branchId, day, now);
@@ -174,16 +169,18 @@ public class DispatchService {
         });
 
         List<TicketRow> queue = dayTickets.stream().map(this::ticketRow).toList();
-        List<Room> activeRooms = rooms.findByBranchBranchIdAndStatusOrderByRoomCode(branchId, RoomStatus.ACTIVE);
-        List<DentalChair> branchChairs = chairs.findByBranchBranchIdOrderByChairCode(branchId);
+        List<ClinicResource> activeRooms = resources.findByBranchBranchIdAndResourceTypeAndStatusOrderByResourceCodeAsc(
+                branchId, ClinicResourceType.ROOM, RoomStatus.ACTIVE.name());
+        List<ClinicResource> branchChairs = resources.findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(
+                branchId, ClinicResourceType.DENTAL_CHAIR);
 
         Map<Long, String> roomLookup = new HashMap<>();
-        for (Room r : activeRooms) {
+        for (ClinicResource r : activeRooms) {
             roomLookup.put(r.getRoomId(), r.getRoomName());
         }
         Map<Long, String> chairLookup = new HashMap<>();
         Map<Long, String> chairRoomLookup = new HashMap<>();
-        for (DentalChair c : branchChairs) {
+        for (ClinicResource c : branchChairs) {
             chairLookup.put(c.getChairId(), c.getChairName());
             if (c.getRoom() != null && c.getRoom().getRoomName() != null) {
                 chairRoomLookup.put(c.getChairId(), c.getRoom().getRoomName());
@@ -391,16 +388,17 @@ public class DispatchService {
         Long effectiveRoom = roomId;
         if (chairId == null) {
             // Tự động tìm ghế khả dụng tuân thủ phân ca ghế/phòng của bác sĩ và yêu cầu phòng của dịch vụ
-            DentalChair pickedChair = pickChairForDoctorAtDispatch(branchId, visitId, doctorId, effectiveRoom, targetServiceId, today, now);
+            ClinicResource pickedChair = pickChairForDoctorAtDispatch(branchId, visitId, doctorId, effectiveRoom, targetServiceId, today, now);
             if (pickedChair != null) {
                 chairId = pickedChair.getChairId();
                 effectiveRoom = pickedChair.getRoom().getRoomId();
             }
         }
         if (chairId != null) {
-            DentalChair chair = chairs.findById(chairId).orElseThrow(() -> fail(HttpStatus.NOT_FOUND, "Không tìm thấy ghế."));
+            ClinicResource chair = resources.findByResourceIdAndResourceType(chairId, ClinicResourceType.DENTAL_CHAIR)
+                    .orElseThrow(() -> fail(HttpStatus.NOT_FOUND, "Không tìm thấy ghế."));
             if (!chair.getBranch().getBranchId().equals(branchId) || chair.getRoom() == null
-                    || chair.getStatus() != ChairStatus.AVAILABLE)
+                    || chair.getChairStatus() != ChairStatus.AVAILABLE)
                 throw fail(HttpStatus.CONFLICT, "Ghế phải đang hoạt động và thuộc phòng tại chi nhánh.");
             if (effectiveRoom == null) effectiveRoom = chair.getRoom().getRoomId();
             if (!effectiveRoom.equals(chair.getRoom().getRoomId()))
@@ -410,8 +408,9 @@ public class DispatchService {
                 throw fail(HttpStatus.CONFLICT, "Ghế đang được sử dụng cho lượt khám khác.");
         }
         if (effectiveRoom != null) {
-            Room room = rooms.findById(effectiveRoom).orElseThrow(() -> fail(HttpStatus.NOT_FOUND, "Không tìm thấy phòng."));
-            if (!room.getBranch().getBranchId().equals(branchId) || room.getStatus() != RoomStatus.ACTIVE)
+            ClinicResource room = resources.findByResourceIdAndResourceType(effectiveRoom, ClinicResourceType.ROOM)
+                    .orElseThrow(() -> fail(HttpStatus.NOT_FOUND, "Không tìm thấy phòng."));
+            if (!room.getBranch().getBranchId().equals(branchId) || room.getRoomStatus() != RoomStatus.ACTIVE)
                 throw fail(HttpStatus.CONFLICT, "Phòng không hoạt động tại chi nhánh.");
         }
         String old = "doctor=" + (visit.getPrimaryDoctor() == null ? "" : visit.getPrimaryDoctor().getStaffId())
@@ -522,7 +521,7 @@ public class DispatchService {
         if (visit.getChairId() == null || visit.getRoomId() == null) {
             Long docIdForChair = visit.getPrimaryDoctor() != null ? visit.getPrimaryDoctor().getStaffId() : null;
             Long svcIdForChair = resolveServiceIdForVisit(visit);
-            DentalChair picked = pickChairForDoctorAtDispatch(
+            ClinicResource picked = pickChairForDoctorAtDispatch(
                     branchId, visit.getVisitId(), docIdForChair, visit.getRoomId(), svcIdForChair, day, LocalTime.now(clock));
             if (picked != null) {
                 visit.setChairId(picked.getChairId());
@@ -581,8 +580,8 @@ public class DispatchService {
     public ExamTicketPrintView printView(HttpSession session, Long id) {
         QueueTicket ticket = ticket(session, id);
         Visit visit = ticket.getVisit();
-        String roomName = visit.getRoomId() == null ? "Chờ phân phòng" : rooms.findById(visit.getRoomId()).map(Room::getRoomName).orElse("Chờ phân phòng");
-        String chairName = visit.getChairId() == null ? "Chờ phân ghế" : chairs.findById(visit.getChairId()).map(DentalChair::getChairName).orElse("Chờ phân ghế");
+        String roomName = visit.getRoomId() == null ? "Chờ phân phòng" : resources.findByResourceIdAndResourceType(visit.getRoomId(), ClinicResourceType.ROOM).map(ClinicResource::getRoomName).orElse("Chờ phân phòng");
+        String chairName = visit.getChairId() == null ? "Chờ phân ghế" : resources.findByResourceIdAndResourceType(visit.getChairId(), ClinicResourceType.DENTAL_CHAIR).map(ClinicResource::getChairName).orElse("Chờ phân ghế");
         return new ExamTicketPrintView(ticket.getBranch().getPhone(), roomName, chairName);
     }
 
@@ -651,10 +650,14 @@ public class DispatchService {
         if (available == null || available.isEmpty()) {
             return List.of();
         }
-        List<DoctorShiftAssignment> branchShifts = doctorShiftAssignments != null
-                ? doctorShiftAssignments.findActiveByBranchAndDateWithDetails(branchId, day)
-                : List.of();
-        boolean hasShiftRoomAssigns = branchShifts != null && !branchShifts.isEmpty();
+        List<StaffShift> branchShifts = staffShifts.findByBranchAndDateAndStatus(branchId, day, "ACTIVE").stream()
+                .filter(s -> s.getRoomResourceId() != null)
+                .toList();
+        boolean hasShiftRoomAssigns = !branchShifts.isEmpty();
+        Map<Long, ClinicResource> roomById = hasShiftRoomAssigns
+                ? resources.findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(branchId, ClinicResourceType.ROOM).stream()
+                        .collect(Collectors.toMap(ClinicResource::getRoomId, r -> r, (a, b) -> a))
+                : Map.of();
         return available.stream().filter(doc -> {
             Long docId = doc.getStaffId();
             if (capabilityService != null) {
@@ -667,19 +670,23 @@ public class DispatchService {
                 }
             }
             if (hasShiftRoomAssigns) {
-                DoctorShiftAssignment activeShift = findActiveShiftForDoctor(branchShifts, docId, now);
+                StaffShift activeShift = findActiveShiftForDoctor(branchShifts, docId, now);
                 if (activeShift == null) {
                     return false;
                 }
-                if (activeShift.getRoom() != null) {
-                    if (targetServiceId == null
-                            && (activeShift.getRoom().getRoomType() == RoomType.XRAY
-                            || activeShift.getRoom().getRoomType() == RoomType.LAB)) {
+                Long shiftRoomId = activeShift.getRoomResourceId();
+                if (shiftRoomId != null) {
+                    ClinicResource shiftRoom = roomById.get(shiftRoomId);
+                    if (targetServiceId == null && shiftRoom != null
+                            && (shiftRoom.getRoomType() == RoomType.XRAY
+                            || shiftRoom.getRoomType() == RoomType.LAB)) {
                         return false;
                     }
-                    if (targetServiceId != null && capabilityService != null
-                            && !capabilityService.doesRoomMatchServiceRequirement(activeShift.getRoom(), targetServiceId)) {
-                        return false;
+                    if (targetServiceId != null && capabilityService != null) {
+                        Set<Long> restricted = capabilityService.resolveRestrictedRoomIds(branchId, docId, targetServiceId);
+                        if (restricted != null && !restricted.contains(shiftRoomId)) {
+                            return false;
+                        }
                     }
                 }
             }
@@ -687,31 +694,31 @@ public class DispatchService {
         }).toList();
     }
 
-    private DoctorShiftAssignment findActiveShiftForDoctor(List<DoctorShiftAssignment> branchShifts, Long doctorId, LocalTime now) {
+    private StaffShift findActiveShiftForDoctor(List<StaffShift> branchShifts, Long doctorId, LocalTime now) {
         if (branchShifts == null || doctorId == null) {
             return null;
         }
-        for (DoctorShiftAssignment dsa : branchShifts) {
-            if (dsa.getStaff() == null || !Objects.equals(doctorId, dsa.getStaff().getStaffId())) {
+        for (StaffShift shift : branchShifts) {
+            if (shift.getStaff() == null || !Objects.equals(doctorId, shift.getStaff().getStaffId())) {
                 continue;
             }
-            WorkShift sh = dsa.getShift();
-            if (sh != null && sh.getStartTime() != null && sh.getEndTime() != null
-                    && sh.getStartTime().isBefore(sh.getEndTime())) {
-                if (!now.isBefore(sh.getStartTime()) && !now.isAfter(sh.getEndTime())) {
-                    return dsa;
+            if (shift.getStartTime() != null && shift.getEndTime() != null
+                    && shift.getStartTime().isBefore(shift.getEndTime())) {
+                if (!now.isBefore(shift.getStartTime()) && !now.isAfter(shift.getEndTime())) {
+                    return shift;
                 }
             } else {
-                return dsa;
+                return shift;
             }
         }
         return null;
     }
 
-    private DentalChair pickChairForDoctorAtDispatch(Long branchId, Long visitId, Long doctorId,
-                                                     Long preferredRoomId, Long targetServiceId,
-                                                     LocalDate day, LocalTime now) {
-        List<DentalChair> branchChairs = chairs.findByBranchBranchIdOrderByChairCode(branchId);
+    private ClinicResource pickChairForDoctorAtDispatch(Long branchId, Long visitId, Long doctorId,
+                                                        Long preferredRoomId, Long targetServiceId,
+                                                        LocalDate day, LocalTime now) {
+        List<ClinicResource> branchChairs = resources.findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(
+                branchId, ClinicResourceType.DENTAL_CHAIR);
         if (branchChairs.isEmpty()) {
             return null;
         }
@@ -721,35 +728,35 @@ public class DispatchService {
         if (restrictedRoomIds != null && restrictedRoomIds.isEmpty()) {
             return null;
         }
-        List<DoctorShiftAssignment> branchShifts = doctorShiftAssignments != null
-                ? doctorShiftAssignments.findActiveByBranchAndDateWithDetails(branchId, day)
-                : List.of();
-        boolean hasShiftRoomAssigns = branchShifts != null && !branchShifts.isEmpty();
+        List<StaffShift> branchShifts = staffShifts.findByBranchAndDateAndStatus(branchId, day, "ACTIVE").stream()
+                .filter(s -> s.getRoomResourceId() != null)
+                .toList();
+        boolean hasShiftRoomAssigns = !branchShifts.isEmpty();
         Set<Long> chairsPinnedToOtherDoctors = new HashSet<>();
-        for (DoctorShiftAssignment dsa : branchShifts) {
-            if (dsa.getChair() == null || dsa.getChair().getChairId() == null || dsa.getStaff() == null) {
+        for (StaffShift shift : branchShifts) {
+            if (shift.getChairResourceId() == null || shift.getStaff() == null) {
                 continue;
             }
-            if (Objects.equals(doctorId, dsa.getStaff().getStaffId())) {
+            if (Objects.equals(doctorId, shift.getStaff().getStaffId())) {
                 continue;
             }
-            WorkShift sh = dsa.getShift();
-            if (sh != null && sh.getStartTime() != null && sh.getEndTime() != null
-                    && sh.getStartTime().isBefore(sh.getEndTime())
-                    && (now.isBefore(sh.getStartTime()) || now.isAfter(sh.getEndTime()))) {
+            if (shift.getStartTime() != null && shift.getEndTime() != null
+                    && shift.getStartTime().isBefore(shift.getEndTime())
+                    && (now.isBefore(shift.getStartTime()) || now.isAfter(shift.getEndTime()))) {
                 continue;
             }
-            chairsPinnedToOtherDoctors.add(dsa.getChair().getChairId());
+            chairsPinnedToOtherDoctors.add(shift.getChairResourceId());
         }
         if (hasShiftRoomAssigns) {
-            DoctorShiftAssignment activeShift = findActiveShiftForDoctor(branchShifts, doctorId, now);
+            StaffShift activeShift = findActiveShiftForDoctor(branchShifts, doctorId, now);
             if (activeShift == null) {
                 return null;
             }
-            if (activeShift.getChair() != null && activeShift.getChair().getChairId() != null) {
-                DentalChair pinned = chairs.findById(activeShift.getChair().getChairId()).orElse(activeShift.getChair());
-                if (pinned.getStatus() == ChairStatus.AVAILABLE && pinned.getRoom() != null
-                        && pinned.getRoom().getStatus() == RoomStatus.ACTIVE
+            if (activeShift.getChairResourceId() != null) {
+                ClinicResource pinned = resources.findByResourceIdAndResourceType(
+                        activeShift.getChairResourceId(), ClinicResourceType.DENTAL_CHAIR).orElse(null);
+                if (pinned != null && pinned.getChairStatus() == ChairStatus.AVAILABLE && pinned.getRoom() != null
+                        && pinned.getRoom().getRoomStatus() == RoomStatus.ACTIVE
                         && (restrictedRoomIds == null || restrictedRoomIds.contains(pinned.getRoom().getRoomId()))
                         && visits.occupiedChair(pinned.getChairId(), visitId, Set.of(VisitStatus.IN_EXAM, VisitStatus.IN_TREATMENT)) == 0
                         && tickets.countHoldingChair(branchId, day, pinned.getChairId(), visitId) == 0) {
@@ -757,13 +764,13 @@ public class DispatchService {
                 }
                 return null;
             }
-            Long shiftRoomId = activeShift.getRoom() != null ? activeShift.getRoom().getRoomId() : null;
+            Long shiftRoomId = activeShift.getRoomResourceId();
             if (shiftRoomId == null || (restrictedRoomIds != null && !restrictedRoomIds.contains(shiftRoomId))) {
                 return null;
             }
-            for (DentalChair c : branchChairs) {
-                if (c.getStatus() == ChairStatus.AVAILABLE && c.getRoom() != null
-                        && c.getRoom().getStatus() == RoomStatus.ACTIVE
+            for (ClinicResource c : branchChairs) {
+                if (c.getChairStatus() == ChairStatus.AVAILABLE && c.getRoom() != null
+                        && c.getRoom().getRoomStatus() == RoomStatus.ACTIVE
                         && Objects.equals(shiftRoomId, c.getRoom().getRoomId())
                         && !chairsPinnedToOtherDoctors.contains(c.getChairId())
                         && visits.occupiedChair(c.getChairId(), visitId, Set.of(VisitStatus.IN_EXAM, VisitStatus.IN_TREATMENT)) == 0
@@ -773,9 +780,9 @@ public class DispatchService {
             }
             return null;
         }
-        for (DentalChair c : branchChairs) {
-            if (c.getStatus() == ChairStatus.AVAILABLE && c.getRoom() != null
-                    && c.getRoom().getStatus() == RoomStatus.ACTIVE
+        for (ClinicResource c : branchChairs) {
+            if (c.getChairStatus() == ChairStatus.AVAILABLE && c.getRoom() != null
+                    && c.getRoom().getRoomStatus() == RoomStatus.ACTIVE
                     && !chairsPinnedToOtherDoctors.contains(c.getChairId())
                     && (restrictedRoomIds == null || restrictedRoomIds.contains(c.getRoom().getRoomId()))
                     && (preferredRoomId == null || preferredRoomId.equals(c.getRoom().getRoomId()))
@@ -790,21 +797,33 @@ public class DispatchService {
     private List<StaffProfile> findAvailableDoctors(Long branchId, LocalDate day, LocalTime now) {
         List<StaffProfile> eligible = doctors.eligible(branchId, day);
         if (eligible.isEmpty()) return List.of();
+        List<StaffShift> todayActiveShifts = staffShifts.findByBranchAndDateAndStatus(branchId, day, "ACTIVE");
+        Set<Long> workingNowIds = new HashSet<>();
+        Set<Long> scheduledTodayIds = new HashSet<>();
+        for (StaffShift s : todayActiveShifts) {
+            if (s.getStaff() == null || s.getStaff().getStaffId() == null) continue;
+            Long sid = s.getStaff().getStaffId();
+            scheduledTodayIds.add(sid);
+            if (s.getStartTime() == null || s.getEndTime() == null
+                    || (!now.isBefore(s.getStartTime()) && !now.isAfter(s.getEndTime()))) {
+                workingNowIds.add(sid);
+            }
+        }
         List<StaffProfile> workingNow = eligible.stream()
-                .filter(d -> schedules.working(d.getStaffId(), branchId, day, now) > 0).toList();
+                .filter(d -> workingNowIds.contains(d.getStaffId())).toList();
         if (!workingNow.isEmpty()) {
             return workingNow;
         }
         return eligible.stream()
-                .filter(d -> schedules.scheduledToday(d.getStaffId(), branchId, day) > 0).toList();
+                .filter(d -> scheduledTodayIds.contains(d.getStaffId())).toList();
     }
 
     private Long findEmergencyDoctor(List<StaffProfile> available, Long branchId, LocalDate day, Long visitId) {
-        List<StaffSchedule> todayShifts = schedules.findTodaySchedules(branchId, day);
+        List<StaffShift> todayShifts = staffShifts.findByBranchAndDateAndStatus(branchId, day, "ACTIVE");
         Map<Long, LocalTime> startTimes = new HashMap<>();
-        for (StaffSchedule s : todayShifts) {
-            if (s.getStaff() != null && s.getShift() != null && s.getShift().getStartTime() != null) {
-                startTimes.putIfAbsent(s.getStaff().getStaffId(), s.getShift().getStartTime());
+        for (StaffShift s : todayShifts) {
+            if (s.getStaff() != null && s.getStartTime() != null) {
+                startTimes.putIfAbsent(s.getStaff().getStaffId(), s.getStartTime());
             }
         }
         return available.stream()
@@ -851,7 +870,7 @@ public class DispatchService {
         public String doctor() { return doctorName(); }
     }
     public record Board(Long branchId, List<Branch> branches, List<Visit> visits, List<DoctorOption> doctors,
-                        List<Room> rooms, List<DentalChair> chairs, List<TicketRow> queue, LocalDate day,
+                        List<ClinicResource> rooms, List<ClinicResource> chairs, List<TicketRow> queue, LocalDate day,
                         Map<Long, DoctorRequest> requests, Map<Long, String> issued,
                         List<Visit> unassignedVisits, Map<Long, List<Visit>> doctorVisits,
                         List<Visit> handedOverVisits, Map<Long, DoctorQueueInfo> queueInfo,
@@ -869,13 +888,13 @@ public class DispatchService {
         public List<DoctorOption> getDoctors() { return doctors(); }
         public List<Visit> getVisits() { return visits(); }
         public List<Branch> getBranches() { return branches(); }
-        public List<Room> getRooms() { return rooms(); }
-        public List<DentalChair> getChairs() { return chairs(); }
+        public List<ClinicResource> getRooms() { return rooms(); }
+        public List<ClinicResource> getChairs() { return chairs(); }
         public Long getBranchId() { return branchId(); }
         public LocalDate getDay() { return day(); }
 
         public Board(Long branchId, List<Branch> branches, List<Visit> visits, List<DoctorOption> doctors,
-                     List<Room> rooms, List<DentalChair> chairs, List<TicketRow> queue, LocalDate day,
+                     List<ClinicResource> rooms, List<ClinicResource> chairs, List<TicketRow> queue, LocalDate day,
                      Map<Long, DoctorRequest> requests, Map<Long, String> issued,
                      Map<Long, DoctorQueueInfo> queueInfo) {
             this(branchId, branches, visits, doctors, rooms, chairs, queue, day, requests, issued,
@@ -886,7 +905,7 @@ public class DispatchService {
         }
 
         public Board(Long branchId, List<Branch> branches, List<Visit> visits, List<DoctorOption> doctors,
-                     List<Room> rooms, List<DentalChair> chairs, List<TicketRow> queue, LocalDate day,
+                     List<ClinicResource> rooms, List<ClinicResource> chairs, List<TicketRow> queue, LocalDate day,
                      Map<Long, DoctorRequest> requests, Map<Long, String> issued) {
             this(branchId, branches, visits, doctors, rooms, chairs, queue, day, requests, issued,
                     visits.stream().filter(v -> v.getPrimaryDoctor() == null && isWaitingDispatchVisit(v)).toList(),

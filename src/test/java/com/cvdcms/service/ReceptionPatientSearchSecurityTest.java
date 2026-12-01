@@ -58,8 +58,8 @@ class ReceptionPatientSearchSecurityTest {
     @Mock private ServiceRepository services;
     @Mock private StaffProfileRepository staffRepo;
     @Mock private ReceptionAppointmentRules rules;
-    @Mock private AppointmentHistoryRepository histories;
-    @Mock private CustomerCareTaskRepository careTasks;
+    @Mock private SystemAuditLogRepository histories;
+    @Mock private CrmTaskRepository careTasks;
     @Mock private AppointmentLifecycleService lifecycle;
     @Mock private AppointmentConflictDetectionService conflictDetection;
     @Mock private AppointmentSlotService slotService;

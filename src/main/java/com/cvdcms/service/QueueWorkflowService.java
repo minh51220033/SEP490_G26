@@ -1,9 +1,8 @@
 package com.cvdcms.service;
 
+import com.cvdcms.repository.ClinicResourceRepository;
 import com.cvdcms.repository.DispatchBranchRepository;
-import com.cvdcms.repository.DispatchChairRepository;
 import com.cvdcms.repository.DispatchDoctorRepository;
-import com.cvdcms.repository.DispatchRoomRepository;
 import com.cvdcms.repository.DispatchVisitRepository;
 import com.cvdcms.repository.QueueWorkflowRepository;
 import com.cvdcms.repository.ReceptionAuditRepository;
@@ -33,8 +32,7 @@ public class QueueWorkflowService {
     private final DispatchBranchRepository branches;
     private final QueueWorkflowRepository tickets;
     private final DispatchVisitRepository visits;
-    private final DispatchRoomRepository rooms;
-    private final DispatchChairRepository chairs;
+    private final ClinicResourceRepository resources;
     private final DispatchDoctorRepository doctors;
     private final ReceptionAuditRepository audits;
     private final ClinicalExaminationBootstrapService examinations;
@@ -52,11 +50,11 @@ public class QueueWorkflowService {
     private com.cvdcms.repository.AppointmentRepository appointmentRepository;
 
     public QueueWorkflowService(ReceptionAccess access, DispatchBranchRepository branches,
-            QueueWorkflowRepository tickets, DispatchVisitRepository visits, DispatchRoomRepository rooms,
-            DispatchChairRepository chairs, DispatchDoctorRepository doctors, ReceptionAuditRepository audits,
+            QueueWorkflowRepository tickets, DispatchVisitRepository visits, ClinicResourceRepository resources,
+            DispatchDoctorRepository doctors, ReceptionAuditRepository audits,
             ClinicalExaminationBootstrapService examinations) {
         this.access = access; this.branches = branches; this.tickets = tickets; this.visits = visits;
-        this.rooms = rooms; this.chairs = chairs; this.doctors = doctors; this.audits = audits; this.examinations = examinations;
+        this.resources = resources; this.doctors = doctors; this.audits = audits; this.examinations = examinations;
     }
 
     @Transactional(readOnly = true)
@@ -120,11 +118,11 @@ public class QueueWorkflowService {
                         previous.called() + calledCount));
             }
         }
-        List<DentalChair> chairsList = chairs.findByBranchBranchIdOrderByChairCode(id);
-        Map<Long, String> roomLookup = rooms.findAll().stream()
-                .collect(Collectors.toMap(Room::getRoomId, Room::getRoomName, (a, b) -> a));
+        List<ClinicResource> chairsList = resources.findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(id, ClinicResourceType.DENTAL_CHAIR);
+        Map<Long, String> roomLookup = resources.findByResourceType(ClinicResourceType.ROOM).stream()
+                .collect(Collectors.toMap(ClinicResource::getRoomId, ClinicResource::getRoomName, (a, b) -> a));
         Map<Long, String> chairLookup = chairsList.stream()
-                .collect(Collectors.toMap(DentalChair::getChairId, DentalChair::getChairName, (a, b) -> a));
+                .collect(Collectors.toMap(ClinicResource::getChairId, ClinicResource::getChairName, (a, b) -> a));
         Map<Long, String> roomNames = new LinkedHashMap<>();
         Map<Long, String> chairNames = new LinkedHashMap<>();
         for (QueueTicket ticket : rows) {
@@ -191,10 +189,12 @@ public class QueueWorkflowService {
         if (!Boolean.TRUE.equals(branch.getIsActive())) throw error(HttpStatus.NOT_FOUND, "Chi nhánh không hoạt động.");
         List<QueueTicket> all = ordered(branchId);
         // Strictly branch-scoped room & chair lookups (prevents cross-branch leakage and eliminates N+1)
-        Map<Long, String> branchRoomLookup = rooms.findByBranchBranchIdAndStatusOrderByRoomCode(branchId, RoomStatus.ACTIVE).stream()
-                .collect(Collectors.toMap(Room::getRoomId, Room::getRoomName, (a, b) -> a));
-        Map<Long, String> branchChairLookup = chairs.findByBranchBranchIdOrderByChairCode(branchId).stream()
-                .collect(Collectors.toMap(DentalChair::getChairId, DentalChair::getChairName, (a, b) -> a));
+        Map<Long, String> branchRoomLookup = resources.findByBranchBranchIdAndResourceTypeAndStatusOrderByResourceCodeAsc(
+                        branchId, ClinicResourceType.ROOM, RoomStatus.ACTIVE.name()).stream()
+                .collect(Collectors.toMap(ClinicResource::getRoomId, ClinicResource::getRoomName, (a, b) -> a));
+        Map<Long, String> branchChairLookup = resources.findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(
+                        branchId, ClinicResourceType.DENTAL_CHAIR).stream()
+                .collect(Collectors.toMap(ClinicResource::getChairId, ClinicResource::getChairName, (a, b) -> a));
 
         List<PublicNumber> called = all.stream()
                 .filter(t -> t.getStatus() == QueueStatus.CALLED
@@ -236,8 +236,9 @@ public class QueueWorkflowService {
                 .limit(5).map(QueueTicket::getDisplayNumber).toList();
         List<PublicQueueRow> queueList = buildPublicQueueList(all, branchRoomLookup, branchChairLookup);
         long nowMs = System.currentTimeMillis();
-        List<ChairTurnoverItem> cleaningChairs = chairs.findByBranchBranchIdOrderByChairCode(branchId).stream()
-                .filter(c -> c.getStatus() == ChairStatus.TURNOVER)
+        List<ChairTurnoverItem> cleaningChairs = resources.findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(
+                        branchId, ClinicResourceType.DENTAL_CHAIR).stream()
+                .filter(c -> c.getChairStatus() == ChairStatus.TURNOVER)
                 .map(c -> {
                     long startedMs = c.getTurnoverStartedAt() != null
                             ? c.getTurnoverStartedAt().atZone(ZONE).toInstant().toEpochMilli()
@@ -259,10 +260,12 @@ public class QueueWorkflowService {
     public List<PublicQueueRow> publicQueueList(Long branchId) {
         Branch branch = branches.findById(branchId).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy chi nhánh."));
         if (!Boolean.TRUE.equals(branch.getIsActive())) throw error(HttpStatus.NOT_FOUND, "Chi nhánh không hoạt động.");
-        Map<Long, String> branchRoomLookup = rooms.findByBranchBranchIdAndStatusOrderByRoomCode(branchId, RoomStatus.ACTIVE).stream()
-                .collect(Collectors.toMap(Room::getRoomId, Room::getRoomName, (a, b) -> a));
-        Map<Long, String> branchChairLookup = chairs.findByBranchBranchIdOrderByChairCode(branchId).stream()
-                .collect(Collectors.toMap(DentalChair::getChairId, DentalChair::getChairName, (a, b) -> a));
+        Map<Long, String> branchRoomLookup = resources.findByBranchBranchIdAndResourceTypeAndStatusOrderByResourceCodeAsc(
+                        branchId, ClinicResourceType.ROOM, RoomStatus.ACTIVE.name()).stream()
+                .collect(Collectors.toMap(ClinicResource::getRoomId, ClinicResource::getRoomName, (a, b) -> a));
+        Map<Long, String> branchChairLookup = resources.findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(
+                        branchId, ClinicResourceType.DENTAL_CHAIR).stream()
+                .collect(Collectors.toMap(ClinicResource::getChairId, ClinicResource::getChairName, (a, b) -> a));
         List<QueueTicket> all = ordered(branchId).stream()
                 .filter(t -> t.getStatus() != QueueStatus.CANCELLED && t.getStatus() != QueueStatus.DONE)
                 .toList();
@@ -492,10 +495,11 @@ public class QueueWorkflowService {
                 require(visit.getPrimaryDoctor() != null, "Lượt khám chưa được phân bác sĩ.");
                 Long effectiveChairId = chairId != null ? chairId : visit.getChairId();
                 if (effectiveChairId == null || visit.getRoomId() == null) {
-                    List<DentalChair> branchChairs = chairs.findByBranchBranchIdOrderByChairCode(branchId);
-                    for (DentalChair c : branchChairs) {
-                        if (c.getStatus() == ChairStatus.AVAILABLE && c.getRoom() != null
-                                && c.getRoom().getStatus() == RoomStatus.ACTIVE
+                    List<ClinicResource> branchChairs = resources.findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(
+                            branchId, ClinicResourceType.DENTAL_CHAIR);
+                    for (ClinicResource c : branchChairs) {
+                        if (c.getChairStatus() == ChairStatus.AVAILABLE && c.getRoom() != null
+                                && c.getRoom().getRoomStatus() == RoomStatus.ACTIVE
                                 && (visit.getRoomId() == null || visit.getRoomId().equals(c.getRoom().getRoomId()))
                                 && visits.occupiedChair(c.getChairId(), visit.getVisitId(), Set.of(VisitStatus.IN_EXAM, VisitStatus.IN_TREATMENT)) == 0) {
                             effectiveChairId = c.getChairId();
@@ -509,18 +513,20 @@ public class QueueWorkflowService {
                         "Cần phân phòng và ghế tại bàn điều phối trước khi bắt đầu khám.");
                 examinations.ensureForAssignedVisit(visit.getVisitId());
                 if (visit.getRoomId() != null) {
-                    Room room = rooms.findById(visit.getRoomId()).orElseThrow(() -> error(HttpStatus.CONFLICT, "Phòng không còn tồn tại."));
-                    require(room.getBranch().getBranchId().equals(branchId) && room.getStatus() == RoomStatus.ACTIVE,
+                    ClinicResource room = resources.findByResourceIdAndResourceType(visit.getRoomId(), ClinicResourceType.ROOM)
+                            .orElseThrow(() -> error(HttpStatus.CONFLICT, "Phòng không còn tồn tại."));
+                    require(room.getBranch().getBranchId().equals(branchId) && room.getRoomStatus() == RoomStatus.ACTIVE,
                             "Phòng không khả dụng.");
                 }
                 if (effectiveChairId != null && visit.getStatus() != VisitStatus.IN_TREATMENT) {
-                    DentalChair chair = chairs.findById(effectiveChairId).orElseThrow(() -> error(HttpStatus.CONFLICT, "Ghế không còn tồn tại."));
-                    require(chair.getBranch().getBranchId().equals(branchId) && chair.getStatus() == ChairStatus.AVAILABLE
+                    ClinicResource chair = resources.findByResourceIdAndResourceType(effectiveChairId, ClinicResourceType.DENTAL_CHAIR)
+                            .orElseThrow(() -> error(HttpStatus.CONFLICT, "Ghế không còn tồn tại."));
+                    require(chair.getBranch().getBranchId().equals(branchId) && chair.getChairStatus() == ChairStatus.AVAILABLE
                             && chair.getRoom() != null && Objects.equals(visit.getRoomId(), chair.getRoom().getRoomId()),
                             "Ghế không khả dụng tại phòng đã phân.");
                     require(visits.occupiedChair(chair.getChairId(), visit.getVisitId(),
                             Set.of(VisitStatus.IN_EXAM, VisitStatus.IN_TREATMENT)) == 0, "Ghế đang có ca khám khác.");
-                    chair.setStatus(ChairStatus.IN_USE); chairs.save(chair); visit.setChairId(effectiveChairId);
+                    chair.setChairStatus(ChairStatus.IN_USE); resources.save(chair); visit.setChairId(effectiveChairId);
                 }
                 visit.setStatus(VisitStatus.IN_EXAM);
                 if (visit.getActualStartTime() == null) {
@@ -550,12 +556,12 @@ public class QueueWorkflowService {
                         .orElse(false);
                 if (visit.getChairId() != null) {
                     int turnMin = Math.max(5, resolveTurnoverMinutes(visit));
-                    chairs.findById(visit.getChairId()).ifPresent(chair -> {
-                        if (chair.getStatus() == ChairStatus.IN_USE) {
-                            chair.setStatus(ChairStatus.TURNOVER);
+                    resources.findByResourceIdAndResourceType(visit.getChairId(), ClinicResourceType.DENTAL_CHAIR).ifPresent(chair -> {
+                        if (chair.getChairStatus() == ChairStatus.IN_USE) {
+                            chair.setChairStatus(ChairStatus.TURNOVER);
                             chair.setTurnoverStartedAt(doneNow);
                             chair.setTurnoverDurationMinutes(turnMin);
-                            chairs.save(chair);
+                            resources.save(chair);
                         }
                     });
                 }
@@ -594,12 +600,12 @@ public class QueueWorkflowService {
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void completeChairTurnover(HttpSession session, Long chairId, Long appointmentId) {
         ReceptionAccess.Scope scope = access.require(session);
-        DentalChair chair = chairs.findById(chairId)
+        ClinicResource chair = resources.findByResourceIdAndResourceType(chairId, ClinicResourceType.DENTAL_CHAIR)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy ghế nha khoa."));
         Long branchId = chair.getBranch().getBranchId();
         require(scope.permits(branchId), "Không có quyền thao tác ghế tại chi nhánh này.");
         LocalDateTime now = LocalDateTime.now(ZONE);
-        if (chair.getStatus() == ChairStatus.TURNOVER && chair.getTurnoverStartedAt() != null) {
+        if (chair.getChairStatus() == ChairStatus.TURNOVER && chair.getTurnoverStartedAt() != null) {
             int requiredMin = chair.getTurnoverDurationMinutes() != null && chair.getTurnoverDurationMinutes() >= 5
                     ? chair.getTurnoverDurationMinutes() : 5;
             LocalDateTime unlockAt = chair.getTurnoverStartedAt().plusMinutes(requiredMin);
@@ -613,16 +619,16 @@ public class QueueWorkflowService {
         }
         if (resourceBookingTransactionService != null) {
             resourceBookingTransactionService.completeChairTurnover(chairId, appointmentId, now);
-            chairs.findById(chairId).ifPresent(c -> {
+            resources.findByResourceIdAndResourceType(chairId, ClinicResourceType.DENTAL_CHAIR).ifPresent(c -> {
                 c.setTurnoverStartedAt(null);
                 c.setTurnoverDurationMinutes(null);
-                chairs.save(c);
+                resources.save(c);
             });
-        } else if (chair.getStatus() == ChairStatus.TURNOVER) {
-            chair.setStatus(ChairStatus.AVAILABLE);
+        } else if (chair.getChairStatus() == ChairStatus.TURNOVER) {
+            chair.setChairStatus(ChairStatus.AVAILABLE);
             chair.setTurnoverStartedAt(null);
             chair.setTurnoverDurationMinutes(null);
-            chairs.save(chair);
+            resources.save(chair);
         }
         if (queueCoordinator != null) {
             queueCoordinator.autoCallNextForAnyIdleDoctor(branchId, scope.user().getUserId());
@@ -752,8 +758,8 @@ public class QueueWorkflowService {
                               Map<QueueStatus, List<QueueTicket>> lanes) { }
     public record Board(Long branchId, List<Branch> branches, List<QueueTicket> tickets,
                         List<DoctorQueue> doctors, List<DoctorBoard> doctorBoards,
-                        List<DentalChair> chairs, Map<Long, String> roomNames, Map<Long, String> chairNames) {
-        public Board(Long branchId, List<Branch> branches, List<QueueTicket> tickets, List<DoctorQueue> doctors, List<DentalChair> chairs) {
+                        List<ClinicResource> chairs, Map<Long, String> roomNames, Map<Long, String> chairNames) {
+        public Board(Long branchId, List<Branch> branches, List<QueueTicket> tickets, List<DoctorQueue> doctors, List<ClinicResource> chairs) {
             this(branchId, branches, tickets, doctors, List.of(), chairs, Map.of(), Map.of());
         }
         public Board(Long branchId, List<Branch> branches, List<QueueTicket> tickets, List<DoctorQueue> doctors) {

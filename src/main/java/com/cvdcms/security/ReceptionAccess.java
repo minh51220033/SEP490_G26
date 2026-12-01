@@ -1,9 +1,8 @@
 package com.cvdcms.security;
 
-import com.cvdcms.repository.ReceptionAssignmentRepository;
-
-import com.cvdcms.entity.Role;
+import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
+import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
@@ -12,16 +11,18 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @Component
 public class ReceptionAccess {
     private final UserRepository users;
-    private final ReceptionAssignmentRepository assignments;
+    private final StaffProfileRepository staffProfiles;
 
-    public ReceptionAccess(UserRepository users, ReceptionAssignmentRepository assignments) {
+    public ReceptionAccess(UserRepository users, StaffProfileRepository staffProfiles) {
         this.users = users;
-        this.assignments = assignments;
+        this.staffProfiles = staffProfiles;
     }
 
     public Scope require(HttpSession session) {
@@ -31,20 +32,25 @@ public class ReceptionAccess {
         }
         User user = users.findById(loggedIn.getUserId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Tài khoản không tồn tại."));
-        if (!Boolean.TRUE.equals(user.getIsActive()) || !"ACTIVE".equalsIgnoreCase(user.getStatus())) {
+        if (!RbacCatalog.isUserActive(user)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản không hoạt động.");
         }
-        boolean admin = hasRole(user, "ADMIN") || users.hasActiveAdminRole(user.getUserId());
-        boolean hasPermission = users.hasActivePermission(user.getUserId(), "APPOINTMENT_MANAGE")
-                || users.hasActivePermission(user.getUserId(), "APPOINTMENT_VIEW")
-                || users.hasActivePermission(user.getUserId(), "RECEPTION_CHECKIN")
-                || users.hasActivePermission(user.getUserId(), "RECEPTION_DISPATCH")
-                || users.hasActivePermission(user.getUserId(), "RECEPTION_MEMBERSHIPS");
+        boolean admin = RbacCatalog.isAdmin(user);
+        boolean hasPermission = RbacCatalog.hasPermission(user, "APPOINTMENT_MANAGE")
+                || RbacCatalog.hasPermission(user, "APPOINTMENT_VIEW")
+                || RbacCatalog.hasPermission(user, "RECEPTION_CHECKIN")
+                || RbacCatalog.hasPermission(user, "RECEPTION_DISPATCH")
+                || RbacCatalog.hasPermission(user, "RECEPTION_MEMBERSHIPS");
         if (!admin && !hasPermission) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản không có quyền tiếp đón & check-in.");
         }
-        List<Long> assignedIds = admin ? List.of() : assignments.activeReceptionBranchIds(user.getUserId(), LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")));
-        java.util.Set<Long> merged = new java.util.LinkedHashSet<>(assignedIds);
+        Set<Long> merged = new LinkedHashSet<>();
+        if (!admin && staffProfiles != null) {
+            LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+            staffProfiles.findByUser_UserId(user.getUserId())
+                    .map(sp -> sp.getActiveBranchIds(today))
+                    .ifPresent(merged::addAll);
+        }
         if (!admin && user.getBranch() != null && user.getBranch().getBranchId() != null
                 && !Boolean.FALSE.equals(user.getBranch().getIsActive())) {
             merged.add(user.getBranch().getBranchId());
@@ -53,7 +59,7 @@ public class ReceptionAccess {
         if (!admin && branchIds.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản chưa được phân công chi nhánh tiếp đón.");
         }
-        boolean canManage = admin || users.hasActivePermission(user.getUserId(), "APPOINTMENT_MANAGE");
+        boolean canManage = admin || RbacCatalog.hasPermission(user, "APPOINTMENT_MANAGE");
         return new Scope(user, admin, canManage, branchIds);
     }
 
@@ -65,24 +71,10 @@ public class ReceptionAccess {
             return true;
         }
         User user = scope.user();
-        if (user == null || hasRole(user, "LE_TAN")) {
+        if (user == null || RbacCatalog.hasRole(user, "LE_TAN", "RECEPTIONIST")) {
             return false;
         }
-        Long uid = user.getUserId();
-        return uid != null && users != null && users.hasActivePermission(uid, "CLINICAL_DISPATCH");
-    }
-
-    private boolean hasRole(User user, String name) {
-        if (user == null || user.getRoles() == null) {
-            return false;
-        }
-        for (Role role : user.getRoles()) {
-            if (role != null && Boolean.TRUE.equals(role.getIsActive()) && role.getRoleName() != null) {
-                String actual = role.getRoleName().toUpperCase();
-                if (actual.equals(name) || actual.equals("ROLE_" + name)) return true;
-            }
-        }
-        return false;
+        return RbacCatalog.hasPermission(user, "CLINICAL_DISPATCH");
     }
 
     public record Scope(User user, boolean admin, boolean canManage, List<Long> branchIds) {

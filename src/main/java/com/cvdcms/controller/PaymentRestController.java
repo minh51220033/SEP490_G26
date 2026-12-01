@@ -39,7 +39,7 @@ public class PaymentRestController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.repository.UserRepository userRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private com.cvdcms.repository.StaffProfileRepository staffProfileRepository;
 
     /**
      * [Hàm hỗ trợ]: Khởi tạo REST controller thanh toán với các service thanh toán, hoàn tiền và phân bổ thanh toán.
@@ -77,17 +77,18 @@ public class PaymentRestController {
      * [Hàm hỗ trợ]: Kiểm tra người dùng hiện tại có quyền truy cập dữ liệu tại `branchId` hay không (Admin hoặc nhân sự có phân công `ACTIVE` / chi nhánh gốc tương ứng).
      */
     private void verifyBranchAccess(Long userId, Long branchId) {
-        if (branchId == null || userRepository == null || staffBranchAssignmentRepository == null) {
+        if (branchId == null || userRepository == null || staffProfileRepository == null) {
             return;
         }
         if (userRepository.hasActiveAdminRole(userId)) {
             return;
         }
-        boolean hasAssignment = staffBranchAssignmentRepository.hasActiveUserAssignment(
-                userId, branchId, com.cvdcms.entity.enums.AssignmentStatus.ACTIVE);
+        java.util.Set<Long> activeBranchIds = staffProfileRepository.findByUserUserId(userId)
+                .map(com.cvdcms.entity.StaffProfile::getActiveBranchIds)
+                .orElseGet(java.util.Set::of);
+        boolean hasAssignment = activeBranchIds.contains(branchId);
         if (!hasAssignment) {
-            boolean matchesUserBranch = staffBranchAssignmentRepository
-                    .findActiveBranchIdsByUserId(userId, com.cvdcms.entity.enums.AssignmentStatus.ACTIVE).isEmpty()
+            boolean matchesUserBranch = activeBranchIds.isEmpty()
                     && userRepository.findById(userId)
                             .map(u -> u.getBranch() != null && branchId.equals(u.getBranch().getBranchId()))
                             .orElse(false);

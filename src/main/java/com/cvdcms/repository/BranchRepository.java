@@ -117,8 +117,7 @@ public interface BranchRepository extends JpaRepository<Branch, Long> {
      */
     @Query(value = """
         SELECT (
-            (SELECT COUNT(*) FROM rooms WHERE branch_id = :branchId) +
-            (SELECT COUNT(*) FROM dental_chairs WHERE branch_id = :branchId) +
+            (SELECT COUNT(*) FROM clinic_resources WHERE branch_id = :branchId) +
             (SELECT COUNT(*) FROM staff_branch_assignments WHERE branch_id = :branchId) +
             (SELECT COUNT(*) FROM staff_schedules WHERE branch_id = :branchId) +
             (SELECT COUNT(*) FROM appointments WHERE branch_id = :branchId) +

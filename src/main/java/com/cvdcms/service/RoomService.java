@@ -2,84 +2,83 @@ package com.cvdcms.service;
 
 import com.cvdcms.DTO.RoomDTO;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.Room;
+import com.cvdcms.entity.ClinicResource;
+import com.cvdcms.entity.enums.ClinicResourceType;
 import com.cvdcms.entity.enums.RoomStatus;
 import com.cvdcms.entity.enums.RoomType;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.DentalChairRepository;
-import com.cvdcms.repository.RoomRepository;
+import com.cvdcms.repository.ClinicResourceRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Locale;
 
-// Nghiệp vụ quản lý Phòng khám (rooms) theo từng chi nhánh - FT40.
+// Nghiệp vụ quản lý Phòng khám (clinic_resources type ROOM) theo từng chi nhánh - FT40.
 @Service
 public class RoomService {
 
-    private final RoomRepository roomRepository;
+    private final ClinicResourceRepository clinicResourceRepository;
     private final BranchRepository branchRepository;
-    private final DentalChairRepository dentalChairRepository;
 
     public RoomService(
-            RoomRepository roomRepository,
-            BranchRepository branchRepository,
-            DentalChairRepository dentalChairRepository) {
-        this.roomRepository = roomRepository;
+            ClinicResourceRepository clinicResourceRepository,
+            BranchRepository branchRepository) {
+        this.clinicResourceRepository = clinicResourceRepository;
         this.branchRepository = branchRepository;
-        this.dentalChairRepository = dentalChairRepository;
     }
 
     @Transactional(readOnly = true)
-    public List<Room> getRoomsByBranch(Long branchId) {
-        return roomRepository.findByBranchBranchIdOrderByRoomCodeAsc(branchId);
-    }
-
-    // Dùng cho các phân hệ khác (lễ tân, bác sĩ) khi cần chọn phòng đang hoạt động.
-    @Transactional(readOnly = true)
-    public List<Room> getActiveRoomsByBranch(Long branchId) {
-        return roomRepository.findByBranchBranchIdAndStatusOrderByRoomCodeAsc(branchId, RoomStatus.ACTIVE);
+    public List<ClinicResource> getRoomsByBranch(Long branchId) {
+        return clinicResourceRepository.findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(
+                branchId, ClinicResourceType.ROOM);
     }
 
     @Transactional(readOnly = true)
-    public Room getRoomById(Long roomId) {
-        return roomRepository.findById(roomId)
+    public List<ClinicResource> getActiveRoomsByBranch(Long branchId) {
+        return clinicResourceRepository.findByBranchBranchIdAndResourceTypeAndStatusOrderByResourceCodeAsc(
+                branchId, ClinicResourceType.ROOM, RoomStatus.ACTIVE.name());
+    }
+
+    @Transactional(readOnly = true)
+    public ClinicResource getRoomById(Long roomId) {
+        return clinicResourceRepository.findByResourceIdAndResourceType(roomId, ClinicResourceType.ROOM)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phòng."));
     }
 
     @Transactional
-    public Room createRoom(Long branchId, RoomDTO dto) {
+    public ClinicResource createRoom(Long branchId, RoomDTO dto) {
         Branch branch = branchRepository.findById(branchId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh."));
 
         String code = normalizeCode(dto.getRoomCode(), "Mã phòng");
         String name = requireText(dto.getRoomName(), "Tên phòng");
 
-        if (roomRepository.existsByBranchBranchIdAndRoomCode(branchId, code)) {
+        if (clinicResourceRepository.existsByBranchBranchIdAndResourceCode(branchId, code)) {
             throw new IllegalArgumentException("Mã phòng '" + code + "' đã tồn tại trong chi nhánh này.");
         }
 
-        Room room = new Room();
+        ClinicResource room = new ClinicResource();
         room.setBranch(branch);
+        room.setResourceType(ClinicResourceType.ROOM);
         room.setRoomCode(code);
         room.setRoomName(name);
         room.setRoomType(dto.getRoomType() != null ? dto.getRoomType() : RoomType.TREATMENT);
-        room.setStatus(dto.getStatus() != null ? dto.getStatus() : RoomStatus.ACTIVE);
+        room.setRoomStatus(dto.getStatus() != null ? dto.getStatus() : RoomStatus.ACTIVE);
         room.setFloorLabel(trimToNull(dto.getFloorLabel(), 50));
         room.setZoneLabel(trimToNull(dto.getZoneLabel(), 50));
         room.setFloorOrder(dto.getFloorOrder() != null ? dto.getFloorOrder() : 1);
-        return roomRepository.save(room);
+        return clinicResourceRepository.save(room);
     }
 
     @Transactional
-    public Room updateRoom(Long branchId, Long roomId, RoomDTO dto) {
-        Room room = getRoomOfBranch(branchId, roomId);
+    public ClinicResource updateRoom(Long branchId, Long roomId, RoomDTO dto) {
+        ClinicResource room = getRoomOfBranch(branchId, roomId);
 
         String code = normalizeCode(dto.getRoomCode(), "Mã phòng");
         String name = requireText(dto.getRoomName(), "Tên phòng");
 
-        if (roomRepository.existsByBranchBranchIdAndRoomCodeAndRoomIdNot(branchId, code, roomId)) {
+        if (clinicResourceRepository.existsByBranchBranchIdAndResourceCodeAndResourceIdNot(branchId, code, roomId)) {
             throw new IllegalArgumentException("Mã phòng '" + code + "' đã được dùng bởi phòng khác.");
         }
 
@@ -89,7 +88,7 @@ public class RoomService {
             room.setRoomType(dto.getRoomType());
         }
         if (dto.getStatus() != null) {
-            room.setStatus(dto.getStatus());
+            room.setRoomStatus(dto.getStatus());
         }
         if (dto.getFloorLabel() != null) {
             room.setFloorLabel(trimToNull(dto.getFloorLabel(), 50));
@@ -100,7 +99,7 @@ public class RoomService {
         if (dto.getFloorOrder() != null) {
             room.setFloorOrder(dto.getFloorOrder());
         }
-        return roomRepository.save(room);
+        return clinicResourceRepository.save(room);
     }
 
     private String trimToNull(String value, int maxLen) {
@@ -117,18 +116,19 @@ public class RoomService {
     // Chỉ cho xóa phòng khi không còn ghế nha gắn với phòng.
     @Transactional
     public void deleteRoom(Long branchId, Long roomId) {
-        Room room = getRoomOfBranch(branchId, roomId);
+        ClinicResource room = getRoomOfBranch(branchId, roomId);
 
-        long chairCount = dentalChairRepository.countByRoomRoomId(roomId);
+        long chairCount = clinicResourceRepository.countByParentResourceResourceIdAndResourceType(
+                roomId, ClinicResourceType.DENTAL_CHAIR);
         if (chairCount > 0) {
             throw new IllegalArgumentException(
                     "Phòng đang có " + chairCount + " ghế nha. Hãy chuyển hoặc xóa ghế trước khi xóa phòng.");
         }
-        roomRepository.delete(room);
+        clinicResourceRepository.delete(room);
     }
 
-    private Room getRoomOfBranch(Long branchId, Long roomId) {
-        Room room = getRoomById(roomId);
+    private ClinicResource getRoomOfBranch(Long branchId, Long roomId) {
+        ClinicResource room = getRoomById(roomId);
         if (!room.getBranch().getBranchId().equals(branchId)) {
             throw new IllegalArgumentException("Phòng không thuộc chi nhánh này.");
         }

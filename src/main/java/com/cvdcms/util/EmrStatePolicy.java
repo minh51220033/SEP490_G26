@@ -1,9 +1,8 @@
 package com.cvdcms.util;
 
-import com.cvdcms.entity.enums.EmrRecordStatus;
-import com.cvdcms.repository.EmrRecordRepository;
-
 import com.cvdcms.entity.Visit;
+import com.cvdcms.entity.enums.EmrCompactStatus;
+import com.cvdcms.entity.enums.EmrRecordStatus;
 import com.cvdcms.entity.enums.VisitStatus;
 
 import java.util.EnumSet;
@@ -46,9 +45,13 @@ public final class EmrStatePolicy {
 
     /**
      * Enforces BR-EMR-02 immutability on both visit lifecycle statuses (WAITING_PAYMENT, COMPLETED, CANCELLED)
-     * and locked/signed EMR records so clinical services cannot mutate frozen medical charts.
+     * and locked/signed EMR records stored on Visit so clinical services cannot mutate frozen medical charts.
      */
-    public static void assertMutableVisitAndEmr(Visit visit, EmrRecordRepository emrRecordRepository, String blockedMessage) {
+    public static void assertMutableVisitAndEmr(Visit visit, Object unusedLegacyRepo, String blockedMessage) {
+        assertMutableVisitAndEmr(visit, blockedMessage);
+    }
+
+    public static void assertMutableVisitAndEmr(Visit visit, String blockedMessage) {
         if (visit == null) {
             return;
         }
@@ -61,14 +64,15 @@ public final class EmrStatePolicy {
                 || visit.getStatus() == VisitStatus.CANCELLED) {
             throw new IllegalStateException(blockedMessage + " (BR-EMR-02).");
         }
-        if (emrRecordRepository != null && visit.getVisitId() != null) {
-            emrRecordRepository.findByVisit_VisitId(visit.getVisitId()).ifPresent(record -> {
-                if (isEmrLockedStatus(record.getStatus())) {
-                    throw new IllegalStateException(
-                            "Hồ sơ bệnh án điện tử (" + record.getRecordCode()
-                                    + ") đã khóa/ký xác thực. Không thể sửa trực tiếp dữ liệu lâm sàng (BR-EMR-02).");
-                }
-            });
+        boolean lockedByCompact = visit.getEmrStatus() == EmrCompactStatus.SIGNED_LOCKED;
+        boolean lockedByVo = visit.getEmrRecord() != null && isEmrLockedStatus(visit.getEmrRecord().getStatus());
+        if (lockedByCompact || lockedByVo) {
+            String code = (visit.getEmrRecord() != null && visit.getEmrRecord().getRecordCode() != null)
+                    ? visit.getEmrRecord().getRecordCode()
+                    : visit.getVisitCode();
+            throw new IllegalStateException(
+                    "Hồ sơ bệnh án điện tử (" + code
+                            + ") đã khóa/ký xác thực. Không thể sửa trực tiếp dữ liệu lâm sàng (BR-EMR-02).");
         }
     }
 }

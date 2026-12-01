@@ -28,20 +28,17 @@ public class OwnerDistributionServiceImpl implements OwnerDistributionService {
     private final StaffProfileRepository staffProfileRepository;
     private final BranchRepository branchRepository;
     private final UserRepository userRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
 
     public OwnerDistributionServiceImpl(
             OwnerDistributionRepository ownerDistributionRepository,
             StaffProfileRepository staffProfileRepository,
             BranchRepository branchRepository,
-            UserRepository userRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository
+            UserRepository userRepository
     ) {
         this.ownerDistributionRepository = ownerDistributionRepository;
         this.staffProfileRepository = staffProfileRepository;
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
     }
 
     /**
@@ -298,10 +295,14 @@ public class OwnerDistributionServiceImpl implements OwnerDistributionService {
         if (userRepository.hasActiveAdminRole(currentUserId)) {
             return;
         }
-        boolean hasAssignment = staffBranchAssignmentRepository.hasActiveUserAssignment(
-                currentUserId, branchId, com.cvdcms.entity.enums.AssignmentStatus.ACTIVE);
+        java.util.Set<Long> activeBranches = staffProfileRepository != null
+                ? staffProfileRepository.findByUser_UserId(currentUserId)
+                        .map(StaffProfile::getActiveBranchIds)
+                        .orElse(java.util.Collections.emptySet())
+                : java.util.Collections.emptySet();
+        boolean hasAssignment = activeBranches.contains(branchId);
         if (!hasAssignment) {
-            boolean isMultiBranch = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(currentUserId, com.cvdcms.entity.enums.AssignmentStatus.ACTIVE).isEmpty()
+            boolean isMultiBranch = activeBranches.isEmpty()
                     && userRepository.findById(currentUserId).map(u -> u.getBranch() == null || branchId.equals(u.getBranch().getBranchId())).orElse(false);
             if (!isMultiBranch) {
                 throw new AccessDeniedException("Bạn không có quyền truy cập dữ liệu của chi nhánh này");

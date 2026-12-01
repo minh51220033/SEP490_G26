@@ -1,9 +1,9 @@
 package com.cvdcms.service;
 
+import com.cvdcms.DTO.DoctorShiftReplacementLogView;
 import com.cvdcms.entity.Appointment;
 import com.cvdcms.entity.AppointmentResourceReservation;
 import com.cvdcms.entity.DoctorShiftAssignment;
-import com.cvdcms.entity.DoctorShiftReplacementLog;
 import com.cvdcms.entity.LeaveRequest;
 import com.cvdcms.entity.StaffSchedule;
 import com.cvdcms.entity.SystemAuditLog;
@@ -19,7 +19,6 @@ import com.cvdcms.entity.enums.ScheduleStatus;
 import com.cvdcms.repository.AppointmentRepository;
 import com.cvdcms.repository.AppointmentResourceReservationRepository;
 import com.cvdcms.repository.DoctorShiftAssignmentRepository;
-import com.cvdcms.repository.DoctorShiftReplacementLogRepository;
 import com.cvdcms.repository.LeaveRequestRepository;
 import com.cvdcms.repository.StaffScheduleRepository;
 import com.cvdcms.repository.SystemAuditLogRepository;
@@ -73,7 +72,6 @@ class Phase2Milestone2DoctorShiftIntegrationTest {
     @Autowired private DataSource dataSource;
     @Autowired private DoctorShiftAssignmentService doctorShiftAssignmentService;
     @Autowired private DoctorShiftAssignmentRepository shiftAssignmentRepository;
-    @Autowired private DoctorShiftReplacementLogRepository replacementLogRepository;
     @Autowired private StaffScheduleService staffScheduleService;
     @Autowired private StaffScheduleRepository staffScheduleRepository;
     @Autowired private LeaveRequestRepository leaveRequestRepository;
@@ -445,7 +443,7 @@ class Phase2Milestone2DoctorShiftIntegrationTest {
                 "Reservation CHAIR phải giữ nguyên RESERVED");
 
         // Kiểm tra replacement log & system audit log
-        List<DoctorShiftReplacementLog> logs = replacementLogRepository.findByBranchAndDateRangeOrderByReplacedAtDesc(1L, WORK_DATE_2, WORK_DATE_2);
+        List<DoctorShiftReplacementLogView> logs = doctorShiftAssignmentService.findReplacementLogs(1L, WORK_DATE_2, WORK_DATE_2);
         assertEquals(1, logs.size());
         assertTrue(Boolean.TRUE.equals(logs.get(0).getRoomPermissionOverridden()));
 

@@ -10,6 +10,8 @@ import com.cvdcms.entity.enums.ChatStatus;
 import com.cvdcms.entity.enums.SenderType;
 import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.entity.enums.UserType;
+import com.cvdcms.entity.vo.ChatConversationUserStateVO;
+import com.cvdcms.entity.vo.ChatMessageUserStateVO;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.ChatService;
 import org.springframework.data.domain.Page;
@@ -43,13 +45,10 @@ public class ChatServiceImpl implements ChatService {
 
     private final ChatConversationRepository conversationRepository;
     private final ChatMessageRepository messageRepository;
-    private final ChatMessageUserStateRepository messageUserStateRepository;
-    private final ChatConversationUserStateRepository conversationUserStateRepository;
     private final UserRepository userRepository;
     private final BranchRepository branchRepository;
     private final StaffProfileRepository staffProfileRepository;
     private final PatientProfileRepository patientProfileRepository;
-    private final CustomerCareTaskRepository customerCareTaskRepository;
 
     // Bộ nhớ đệm ngắn hạn chống gửi trùng tin nhắn khi người dùng bấm nút Gửi liên tiếp (clientMessageId)
     private final Map<String, ChatMessageDTO> recentClientMessages = new ConcurrentHashMap<>();
@@ -58,43 +57,16 @@ public class ChatServiceImpl implements ChatService {
     public ChatServiceImpl(
             ChatConversationRepository conversationRepository,
             ChatMessageRepository messageRepository,
-            ChatMessageUserStateRepository messageUserStateRepository,
-            ChatConversationUserStateRepository conversationUserStateRepository,
             UserRepository userRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
-            PatientProfileRepository patientProfileRepository,
-            CustomerCareTaskRepository customerCareTaskRepository) {
+            PatientProfileRepository patientProfileRepository) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
-        this.messageUserStateRepository = messageUserStateRepository;
-        this.conversationUserStateRepository = conversationUserStateRepository;
         this.userRepository = userRepository;
         this.branchRepository = branchRepository;
         this.staffProfileRepository = staffProfileRepository;
         this.patientProfileRepository = patientProfileRepository;
-        this.customerCareTaskRepository = customerCareTaskRepository;
-    }
-
-    public ChatServiceImpl(
-            ChatConversationRepository conversationRepository,
-            ChatMessageRepository messageRepository,
-            UserRepository userRepository,
-            BranchRepository branchRepository,
-            StaffProfileRepository staffProfileRepository,
-            PatientProfileRepository patientProfileRepository,
-            CustomerCareTaskRepository customerCareTaskRepository) {
-        this(
-                conversationRepository,
-                messageRepository,
-                null,
-                null,
-                userRepository,
-                branchRepository,
-                staffProfileRepository,
-                patientProfileRepository,
-                customerCareTaskRepository
-        );
     }
 
     // =========================================================================
@@ -436,13 +408,13 @@ public class ChatServiceImpl implements ChatService {
 
     /**
      * Kiểm tra một tin nhắn có bị ẩn/xóa ở phía tài khoản hiện tại hay không:
-     * trả về {@code true} nếu bản ghi {@link ChatMessageUserState} có {@code isDeleted = true}
+     * trả về {@code true} nếu trạng thái {@link ChatMessageUserStateVO} có {@code isDeleted = true}
      * hoặc {@code sentAt <= convState.clearedAt} (người dùng đã xóa toàn bộ hội thoại ở phía mình).
      */
     private boolean isMessageDeletedForUser(
             ChatMessage m,
-            ChatConversationUserState convState,
-            ChatMessageUserState msgState) {
+            ChatConversationUserStateVO convState,
+            ChatMessageUserStateVO msgState) {
         if (m == null) {
             return true;
         }
@@ -467,8 +439,8 @@ public class ChatServiceImpl implements ChatService {
             ChatConversation c,
             ChatMessage m,
             Long viewerUserId,
-            ChatConversationUserState convState,
-            ChatMessageUserState msgState) {
+            ChatConversationUserStateVO convState,
+            ChatMessageUserStateVO msgState) {
         if (c == null || m == null || viewerUserId == null) {
             return false;
         }
@@ -899,8 +871,8 @@ public class ChatServiceImpl implements ChatService {
     // =========================================================================
 
     /**
-     * Đếm tổng số tin nhắn chưa đọc độc lập theo từng tài khoản (sử dụng {@link ChatConversationUserState}
-     * và {@link ChatMessageUserState}, không phụ thuộc hay sửa đổi {@code ChatMessage.isRead}).
+     * Đếm tổng số tin nhắn chưa đọc độc lập theo từng tài khoản (sử dụng {@code user_states_json}
+     * và {@code read_by_json}, không phụ thuộc hay sửa đổi {@code ChatMessage.isRead}).
      */
     @Override
     @Transactional(readOnly = true)
@@ -919,15 +891,11 @@ public class ChatServiceImpl implements ChatService {
             }
             Long cid = conv.getConversationId();
             List<ChatMessage> rawMessages = messageRepository.findByConversationIdOrderBySentAtAsc(cid);
-            ChatConversationUserState convState = conversationUserStateRepository
-                    .findByConversationIdAndUserId(cid, currentUserId).orElse(null);
-            Map<Long, ChatMessageUserState> msgStateMap = messageUserStateRepository
-                    .findByConversationIdAndUserId(cid, currentUserId).stream()
-                    .collect(Collectors.toMap(ChatMessageUserState::getMessageId, s -> s, (a, b) -> a));
+            ChatConversationUserStateVO convState = conv.getUserState(currentUserId);
 
             long count = 0L;
             for (ChatMessage m : rawMessages) {
-                if (isMessageUnreadForUser(conv, m, currentUserId, convState, msgStateMap.get(m.getMessageId()))) {
+                if (isMessageUnreadForUser(conv, m, currentUserId, convState, m.getUserState(currentUserId))) {
                     count++;
                 }
             }
@@ -995,12 +963,6 @@ public class ChatServiceImpl implements ChatService {
         List<Long> convIds = accessible.stream().map(ChatConversation::getConversationId).toList();
         Map<Long, ChatConversation> convMap = accessible.stream()
                 .collect(Collectors.toMap(ChatConversation::getConversationId, c -> c, (a, b) -> a));
-        Map<Long, ChatConversationUserState> convStateMap = conversationUserStateRepository
-                .findByUserIdAndConversationIdIn(currentUserId, convIds).stream()
-                .collect(Collectors.toMap(ChatConversationUserState::getConversationId, s -> s, (a, b) -> a));
-        Map<Long, ChatMessageUserState> msgStateMap = messageUserStateRepository
-                .findByUserIdAndConversationIdIn(currentUserId, convIds).stream()
-                .collect(Collectors.toMap(ChatMessageUserState::getMessageId, s -> s, (a, b) -> a));
 
         List<ChatMessage> allMessages = messageRepository.findAllByConversationIdsOrderBySentAtAsc(convIds);
         long totalUnread = 0L;
@@ -1008,7 +970,7 @@ public class ChatServiceImpl implements ChatService {
             Long cid = m.getConversation() != null ? m.getConversation().getConversationId() : null;
             ChatConversation conv = cid != null ? convMap.get(cid) : null;
             if (conv != null && isMessageUnreadForUser(
-                    conv, m, currentUserId, convStateMap.get(cid), msgStateMap.get(m.getMessageId()))) {
+                    conv, m, currentUserId, conv.getUserState(currentUserId), m.getUserState(currentUserId))) {
                 totalUnread++;
             }
         }
@@ -1081,15 +1043,11 @@ public class ChatServiceImpl implements ChatService {
                 }
                 Long cid = conversation.getConversationId();
                 List<ChatMessage> rawMessages = messageRepository.findByConversationIdOrderBySentAtAsc(cid);
-                ChatConversationUserState convState = conversationUserStateRepository
-                        .findByConversationIdAndUserId(cid, userId).orElse(null);
-                Map<Long, ChatMessageUserState> msgStateMap = messageUserStateRepository
-                        .findByConversationIdAndUserId(cid, userId).stream()
-                        .collect(Collectors.toMap(ChatMessageUserState::getMessageId, s -> s, (a, b) -> a));
+                ChatConversationUserStateVO convState = conversation.getUserState(userId);
 
-                messages = mapMessagesToDTOsForViewer(conversation, rawMessages, userId, convState, msgStateMap);
+                messages = mapMessagesToDTOsForViewer(conversation, rawMessages, userId, convState);
                 for (ChatMessage m : rawMessages) {
-                    if (isMessageUnreadForUser(conversation, m, userId, convState, msgStateMap.get(m.getMessageId()))) {
+                    if (isMessageUnreadForUser(conversation, m, userId, convState, m.getUserState(userId))) {
                         unreadCount++;
                     }
                 }
@@ -1270,14 +1228,6 @@ public class ChatServiceImpl implements ChatService {
 
         List<Long> convIds = branchFiltered.stream().map(ChatConversation::getConversationId).toList();
 
-        // Tải trạng thái đọc & xóa riêng của tài khoản currentUserId
-        Map<Long, ChatConversationUserState> convStateMap = conversationUserStateRepository
-                .findByUserIdAndConversationIdIn(currentUserId, convIds).stream()
-                .collect(Collectors.toMap(ChatConversationUserState::getConversationId, s -> s, (a, b) -> a));
-        Map<Long, ChatMessageUserState> msgStateMap = messageUserStateRepository
-                .findByUserIdAndConversationIdIn(currentUserId, convIds).stream()
-                .collect(Collectors.toMap(ChatMessageUserState::getMessageId, s -> s, (a, b) -> a));
-
         List<ChatMessage> allMessagesForConvs = messageRepository.findAllByConversationIdsOrderBySentAtAsc(convIds);
         Map<Long, List<ChatMessage>> messagesByConvId = new HashMap<>();
         for (ChatMessage m : allMessagesForConvs) {
@@ -1299,7 +1249,7 @@ public class ChatServiceImpl implements ChatService {
         List<ChatConversationDTO> matchedDTOs = new ArrayList<>();
         for (ChatConversation c : branchFiltered) {
             Long cid = c.getConversationId();
-            ChatConversationUserState convState = convStateMap.get(cid);
+            ChatConversationUserStateVO convState = c.getUserState(currentUserId);
             List<ChatMessage> rawConvMessages = messagesByConvId.getOrDefault(cid, List.of());
 
             List<ChatMessage> visibleMessages = new ArrayList<>();
@@ -1307,7 +1257,7 @@ public class ChatServiceImpl implements ChatService {
             boolean keywordMatchedInVisibleMessages = false;
 
             for (ChatMessage m : rawConvMessages) {
-                ChatMessageUserState ms = msgStateMap.get(m.getMessageId());
+                ChatMessageUserStateVO ms = m.getUserState(currentUserId);
                 if (isMessageDeletedForUser(m, convState, ms)) {
                     continue;
                 }
@@ -1542,14 +1492,10 @@ public class ChatServiceImpl implements ChatService {
         ChatConversation conversation = requireConversationAccess(currentUserId, conversationId);
         List<ChatMessage> rawMessages = messageRepository.findByConversationIdOrderBySentAtAsc(conversationId);
 
-        ChatConversationUserState convState = conversationUserStateRepository
-                .findByConversationIdAndUserId(conversationId, currentUserId).orElse(null);
-        Map<Long, ChatMessageUserState> msgStateMap = messageUserStateRepository
-                .findByConversationIdAndUserId(conversationId, currentUserId).stream()
-                .collect(Collectors.toMap(ChatMessageUserState::getMessageId, s -> s, (a, b) -> a));
+        ChatConversationUserStateVO convState = conversation.getUserState(currentUserId);
 
         List<ChatMessageDTO> messageDTOs = mapMessagesToDTOsForViewer(
-                conversation, rawMessages, currentUserId, convState, msgStateMap
+                conversation, rawMessages, currentUserId, convState
         );
 
         User initiator = conversation.getUser();
@@ -1600,7 +1546,7 @@ public class ChatServiceImpl implements ChatService {
 
     /**
      * Lưu tin nhắn mới vào MySQL (chống trùng theo {@code clientMessageId} trong {@code recentClientMessages}),
-     * ghi nhận trạng thái đã đọc cho chính người gửi vào {@link ChatMessageUserState} và trả về
+     * ghi nhận trạng thái đã đọc cho chính người gửi vào {@code read_by_json} và trả về
      * {@link ChatMessageDTO} với {@code eventType = "NEW"} để phát realtime qua STOMP.
      */
     @Override
@@ -1699,17 +1645,13 @@ public class ChatServiceImpl implements ChatService {
         message.setIsEdited(false);
         message.setIsRecalled(false);
         message.setSentAt(now);
-        ChatMessage savedMessage = messageRepository.save(message);
-
         // Ghi nhận trạng thái đã đọc cho chính người gửi đối với tin nhắn vừa tạo
-        ChatMessageUserState senderMsgState = new ChatMessageUserState();
-        senderMsgState.setMessageId(savedMessage.getMessageId());
-        senderMsgState.setConversationId(conversation.getConversationId());
-        senderMsgState.setUserId(sender.getUserId());
-        senderMsgState.setIsRead(true);
-        senderMsgState.setReadAt(now);
-        senderMsgState.setIsDeleted(false);
-        messageUserStateRepository.save(senderMsgState);
+        message.putUserState(sender.getUserId(), ChatMessageUserStateVO.builder()
+                .isRead(true)
+                .readAt(now)
+                .isDeleted(false)
+                .build());
+        ChatMessage savedMessage = messageRepository.save(message);
 
         String initiatorRoleCode = resolvePrimaryRoleCode(initiator.getUserId());
         String recipientRoleCode = isDirect ? resolvePrimaryRoleCode(recipient.getUserId()) : null;
@@ -1761,7 +1703,7 @@ public class ChatServiceImpl implements ChatService {
 
     /**
      * Đánh dấu cuộc hội thoại là đã đọc chỉ riêng cho tài khoản {@code currentUserId} bằng cách cập nhật
-     * {@link ChatMessageUserState} và mốc {@code lastReadAt} trong {@link ChatConversationUserState}
+     * {@code read_by_json} trên tin nhắn và mốc {@code lastReadAt} trong {@code user_states_json} của cuộc hội thoại
      * (không thay đổi {@code ChatMessage.isRead} để không ảnh hưởng tới trạng thái chưa đọc của nhân viên khác).
      */
     @Override
@@ -1778,44 +1720,35 @@ public class ChatServiceImpl implements ChatService {
             }
         }
 
-        ChatConversationUserState convState = conversationUserStateRepository
-                .findByConversationIdAndUserId(conversationId, currentUserId)
-                .orElseGet(() -> {
-                    ChatConversationUserState s = new ChatConversationUserState();
-                    s.setConversationId(conversationId);
-                    s.setUserId(currentUserId);
-                    return s;
-                });
-
-        Map<Long, ChatMessageUserState> existingMsgStates = messageUserStateRepository
-                .findByConversationIdAndUserId(conversationId, currentUserId).stream()
-                .collect(Collectors.toMap(ChatMessageUserState::getMessageId, s -> s, (a, b) -> a));
+        ChatConversationUserStateVO convState = conversation.getUserState(currentUserId);
+        if (convState == null) {
+            convState = new ChatConversationUserStateVO();
+        }
 
         int updatedCount = 0;
-        List<ChatMessageUserState> toSave = new ArrayList<>();
+        List<ChatMessage> toSave = new ArrayList<>();
         for (ChatMessage m : rawMessages) {
-            ChatMessageUserState ms = existingMsgStates.get(m.getMessageId());
+            ChatMessageUserStateVO ms = m.getUserState(currentUserId);
             if (isMessageUnreadForUser(conversation, m, currentUserId, convState, ms)) {
                 if (ms == null) {
-                    ms = new ChatMessageUserState();
-                    ms.setMessageId(m.getMessageId());
-                    ms.setConversationId(conversationId);
-                    ms.setUserId(currentUserId);
+                    ms = new ChatMessageUserStateVO();
                     ms.setIsDeleted(false);
                 }
                 ms.setIsRead(true);
                 ms.setReadAt(now);
-                toSave.add(ms);
+                m.putUserState(currentUserId, ms);
+                toSave.add(m);
                 updatedCount++;
             }
         }
 
         if (!toSave.isEmpty()) {
-            messageUserStateRepository.saveAll(toSave);
+            messageRepository.saveAll(toSave);
         }
 
         convState.setLastReadAt(maxReadAt);
-        conversationUserStateRepository.save(convState);
+        conversation.putUserState(currentUserId, convState);
+        conversationRepository.save(conversation);
 
         long totalUnreadCount = getTotalUnreadCount(currentUserId);
 
@@ -1916,7 +1849,7 @@ public class ChatServiceImpl implements ChatService {
 
     /**
      * Xóa (ẩn) một tin nhắn chỉ ở phía tài khoản {@code currentUserId} bằng cách đặt {@code isDeleted = true}
-     * trong {@link ChatMessageUserState}, không ảnh hưởng tới dữ liệu hiển thị của các tài khoản khác.
+     * trong {@code read_by_json}, không ảnh hưởng tới dữ liệu hiển thị của các tài khoản khác.
      */
     @Override
     @Transactional
@@ -1932,22 +1865,18 @@ public class ChatServiceImpl implements ChatService {
         requireConversationAccess(currentUserId, conversationId);
 
         LocalDateTime now = LocalDateTime.now();
-        ChatMessageUserState state = messageUserStateRepository
-                .findByMessageIdAndUserId(messageId, currentUserId)
-                .orElseGet(() -> {
-                    ChatMessageUserState s = new ChatMessageUserState();
-                    s.setMessageId(messageId);
-                    s.setConversationId(conversationId);
-                    s.setUserId(currentUserId);
-                    return s;
-                });
+        ChatMessageUserStateVO state = message.getUserState(currentUserId);
+        if (state == null) {
+            state = new ChatMessageUserStateVO();
+        }
         state.setIsDeleted(true);
         state.setDeletedAt(now);
         state.setIsRead(true);
         if (state.getReadAt() == null) {
             state.setReadAt(now);
         }
-        messageUserStateRepository.save(state);
+        message.putUserState(currentUserId, state);
+        messageRepository.save(message);
 
         long totalUnreadCount = getTotalUnreadCount(currentUserId);
         Map<String, Object> res = new LinkedHashMap<>();
@@ -1960,7 +1889,7 @@ public class ChatServiceImpl implements ChatService {
 
     /**
      * Xóa (ẩn) toàn bộ cuộc hội thoại đến thời điểm hiện tại chỉ ở phía tài khoản {@code currentUserId}
-     * bằng cách cập nhật mốc {@code clearedAt} và {@code lastReadAt} trong {@link ChatConversationUserState}.
+     * bằng cách cập nhật mốc {@code clearedAt} và {@code lastReadAt} trong {@code user_states_json}.
      */
     @Override
     @Transactional
@@ -1969,7 +1898,7 @@ public class ChatServiceImpl implements ChatService {
         if (conversationId == null || conversationId <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mã cuộc hội thoại không hợp lệ.");
         }
-        requireConversationAccess(currentUserId, conversationId);
+        ChatConversation conversation = requireConversationAccess(currentUserId, conversationId);
 
         List<ChatMessage> rawMessages = messageRepository.findByConversationIdOrderBySentAtAsc(conversationId);
         LocalDateTime clearMark = LocalDateTime.now();
@@ -1979,17 +1908,14 @@ public class ChatServiceImpl implements ChatService {
             }
         }
 
-        ChatConversationUserState convState = conversationUserStateRepository
-                .findByConversationIdAndUserId(conversationId, currentUserId)
-                .orElseGet(() -> {
-                    ChatConversationUserState s = new ChatConversationUserState();
-                    s.setConversationId(conversationId);
-                    s.setUserId(currentUserId);
-                    return s;
-                });
+        ChatConversationUserStateVO convState = conversation.getUserState(currentUserId);
+        if (convState == null) {
+            convState = new ChatConversationUserStateVO();
+        }
         convState.setClearedAt(clearMark);
         convState.setLastReadAt(clearMark);
-        conversationUserStateRepository.save(convState);
+        conversation.putUserState(currentUserId, convState);
+        conversationRepository.save(conversation);
 
         long totalUnreadCount = getTotalUnreadCount(currentUserId);
         Map<String, Object> res = new LinkedHashMap<>();
@@ -2001,7 +1927,7 @@ public class ChatServiceImpl implements ChatService {
 
     private ChatMessageDTO toSingleMessageDTO(ChatConversation conversation, ChatMessage m, Long viewerUserId) {
         List<ChatMessageDTO> list = mapMessagesToDTOsForViewer(
-                conversation, List.of(m), viewerUserId, null, Collections.emptyMap()
+                conversation, List.of(m), viewerUserId, null
         );
         return list.isEmpty() ? null : list.get(0);
     }
@@ -2010,8 +1936,7 @@ public class ChatServiceImpl implements ChatService {
             ChatConversation conversation,
             List<ChatMessage> rawMessages,
             Long viewerUserId,
-            ChatConversationUserState convState,
-            Map<Long, ChatMessageUserState> msgStateMap) {
+            ChatConversationUserStateVO convState) {
         if (rawMessages == null || rawMessages.isEmpty()) {
             return List.of();
         }
@@ -2062,7 +1987,7 @@ public class ChatServiceImpl implements ChatService {
             if (m.getSenderType() == SenderType.BOT) {
                 continue;
             }
-            ChatMessageUserState ms = msgStateMap != null ? msgStateMap.get(m.getMessageId()) : null;
+            ChatMessageUserStateVO ms = viewerUserId != null ? m.getUserState(viewerUserId) : null;
             if (isMessageDeletedForUser(m, convState, ms)) {
                 continue;
             }

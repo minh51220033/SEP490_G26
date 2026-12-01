@@ -6,7 +6,6 @@ import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.VisitStatus;
 import com.cvdcms.repository.DoctorCoverGrantRepository;
 import com.cvdcms.repository.StaffProfileRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
 import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.repository.VisitRepository;
@@ -26,7 +25,6 @@ public class DoctorCoverController {
     private final DoctorCoverGrantRepository grants;
     private final VisitRepository visits;
     private final StaffProfileRepository staff;
-    private final StaffBranchAssignmentRepository assignments;
     private final UserRepository users;
     private final SystemAuditLogRepository audits;
 
@@ -50,8 +48,7 @@ public class DoctorCoverController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bác sĩ khám thay."));
         if (visit.getPrimaryDoctor() == null || doctor.getStaffId().equals(visit.getPrimaryDoctor().getStaffId()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bác sĩ khám thay phải khác bác sĩ chính.");
-        if (doctor.getUser() == null || !assignments.hasActiveDoctorAssignment(
-                doctor.getStaffId(), visit.getBranch().getBranchId()))
+        if (doctor.getUser() == null || !doctor.getActiveBranchIds().contains(visit.getBranch().getBranchId()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bác sĩ khám thay chưa được phân công tại chi nhánh.");
         DoctorCoverGrant grant = new DoctorCoverGrant();
         grant.setVisit(visit); grant.setCoveringDoctor(doctor); grant.setGrantedBy(actor);

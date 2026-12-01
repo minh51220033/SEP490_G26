@@ -15,8 +15,8 @@ import java.util.Map;
  * Service xử lý nghiệp vụ Nhắn tin trực tiếp Realtime theo Cơ sở (Branch-Scoped Realtime Chat).
  * <p>
  * Không sử dụng AI Chatbot hay trả lời tự động bằng bot; chỉ hỗ trợ chat văn bản thực tế giữa người dùng và nhân viên.
- * Quản lý trạng thái đọc/xóa độc lập theo từng tài khoản qua {@code ChatMessageUserState} và
- * {@code ChatConversationUserState} (không làm thay đổi {@code ChatMessage.isRead}), đồng thời cho phép
+ * Quản lý trạng thái đọc/xóa độc lập theo từng tài khoản qua cột JSON {@code read_by_json} và
+ * {@code user_states_json} (không làm thay đổi {@code ChatMessage.isRead}), đồng thời cho phép
  * chỉnh sửa/thu hồi tin nhắn chính chủ trong cửa sổ 10 phút ({@link #EDIT_RECALL_WINDOW_MINUTES}).
  */
 public interface ChatService {
@@ -106,9 +106,9 @@ public interface ChatService {
     /** Thu hồi (gỡ) tin nhắn chính chủ trong cửa sổ 10 phút và trả về DTO sự kiện {@code RECALL}. */
     ChatMessageDTO recallMessage(Long currentUserId, Long messageId);
 
-    /** Xóa (ẩn) một tin nhắn chỉ ở phía tài khoản hiện tại qua {@code ChatMessageUserState}. */
+    /** Xóa (ẩn) một tin nhắn chỉ ở phía tài khoản hiện tại qua {@code read_by_json}. */
     Map<String, Object> deleteMessageForUser(Long currentUserId, Long messageId);
 
-    /** Xóa (ẩn) toàn bộ cuộc hội thoại đến thời điểm hiện tại chỉ ở phía tài khoản hiện tại qua {@code ChatConversationUserState}. */
+    /** Xóa (ẩn) toàn bộ cuộc hội thoại đến thời điểm hiện tại chỉ ở phía tài khoản hiện tại qua {@code user_states_json}. */
     Map<String, Object> deleteConversationForUser(Long currentUserId, Long conversationId);
 }

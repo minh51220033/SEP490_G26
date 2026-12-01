@@ -1,9 +1,9 @@
 package com.cvdcms.controller;
 
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.Role;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
+import com.cvdcms.security.RbacCatalog;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.ChatService;
@@ -74,7 +74,7 @@ public class ChatPageController {
         User dbUser = userRepository.findById(sessionUser.getUserId()).orElse(sessionUser);
         List<String> roleNames = new ArrayList<>();
         if (dbUser.getRoles() != null) {
-            for (Role r : dbUser.getRoles()) {
+            for (RbacCatalog.RoleView r : dbUser.getRoles()) {
                 if (r.getRoleName() != null) {
                     roleNames.add(r.getRoleName().toUpperCase());
                 }

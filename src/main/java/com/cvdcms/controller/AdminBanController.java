@@ -1,38 +1,36 @@
 package com.cvdcms.controller;
 
-import com.cvdcms.entity.CommentBan;
+import com.cvdcms.DTO.CommentBanViewDTO;
 import com.cvdcms.entity.User;
-import com.cvdcms.repository.CommentBanRepository;
+import com.cvdcms.entity.vo.UserAccessControlVO;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.SystemAuditLogService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDateTime;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 // Quản lý danh sách tài khoản bị cấm & Gỡ cấm (FT39 - SCR-39.3 & SCR-39.4)
 @Controller
 @RequestMapping("/admin/bans")
 public class AdminBanController {
 
-    private final CommentBanRepository commentBanRepository;
     private final UserRepository userRepository;
     private final SystemAuditLogService auditLogService;
 
     public AdminBanController(
-            CommentBanRepository commentBanRepository,
             UserRepository userRepository,
             SystemAuditLogService auditLogService) {
-        this.commentBanRepository = commentBanRepository;
         this.userRepository = userRepository;
         this.auditLogService = auditLogService;
     }
@@ -78,17 +76,36 @@ public class AdminBanController {
         page = Math.max(page, 0);
         if (size != 10 && size != 25 && size != 50 && size != 100) size = 10;
 
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "bannedAt"));
+        List<CommentBanViewDTO> allBans = userRepository.findUsersWithAccessControl().stream()
+                .filter(u -> u.getAccessControl() != null && u.getAccessControl().getCommentBan() != null)
+                .map(this::toBanView)
+                .sorted(Comparator.comparing(
+                        CommentBanViewDTO::getBannedAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())
+                ))
+                .collect(Collectors.toList());
 
-        Page<CommentBan> banPage = commentBanRepository.searchBans(
-                keyword == null ? "" : keyword.trim(),
-                activeOnly,
-                pageable
-        );
+        long totalBans = allBans.size();
+        long activeBans = allBans.stream().filter(b -> Boolean.TRUE.equals(b.getActive())).count();
+        long revokedBans = totalBans - activeBans;
 
-        long totalBans = commentBanRepository.count();
-        long activeBans = commentBanRepository.countByActiveTrue();
-        long revokedBans = commentBanRepository.countByActiveFalse();
+        String lowerKeyword = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
+        List<CommentBanViewDTO> filtered = allBans.stream()
+                .filter(b -> activeOnly == null || Objects.equals(activeOnly, b.getActive()))
+                .filter(b -> {
+                    if (lowerKeyword.isEmpty()) return true;
+                    String uname = b.getUser() != null && b.getUser().getUsername() != null
+                            ? b.getUser().getUsername().toLowerCase(Locale.ROOT) : "";
+                    String email = b.getUser() != null && b.getUser().getEmail() != null
+                            ? b.getUser().getEmail().toLowerCase(Locale.ROOT) : "";
+                    return uname.contains(lowerKeyword) || email.contains(lowerKeyword);
+                })
+                .collect(Collectors.toList());
+
+        Pageable pageable = PageRequest.of(page, size);
+        int start = (int) Math.min(pageable.getOffset(), filtered.size());
+        int end = Math.min(start + pageable.getPageSize(), filtered.size());
+        Page<CommentBanViewDTO> banPage = new PageImpl<>(filtered.subList(start, end), pageable, filtered.size());
 
         long totalItems = banPage.getTotalElements();
         int currentPage = banPage.getNumber();
@@ -155,32 +172,31 @@ public class AdminBanController {
 
         LocalDateTime expiresAt = durationDays > 0 ? LocalDateTime.now().plusDays(durationDays) : null;
 
-        // Gom mỗi tài khoản 1 dòng duy nhất: nếu đã có bản ghi cấm trước đó thì cập nhật lại chính bản ghi đó
-        CommentBan ban = commentBanRepository
-                .findFirstByUser_UserIdOrderByBannedAtDesc(targetUser.getUserId())
-                .orElseGet(CommentBan::new);
-        boolean isUpdate = ban.getBanId() != null;
+        UserAccessControlVO accessControl = targetUser.getOrCreateAccessControl();
+        boolean isUpdate = accessControl.getCommentBan() != null;
+        String cleanReason = reason != null && !reason.isBlank() ? reason.trim() : "Vi phạm quy chế bình luận";
 
-        ban.setUser(targetUser);
-        ban.setBannedBy(admin);
-        ban.setReason(reason != null && !reason.isBlank() ? reason.trim() : "Vi phạm quy chế bình luận");
-        ban.setBannedAt(LocalDateTime.now());
-        ban.setExpiresAt(expiresAt);
-        ban.setActive(true);
-        commentBanRepository.save(ban);
+        accessControl.setCommentBan(UserAccessControlVO.CommentBanInfo.builder()
+                .active(true)
+                .reason(cleanReason)
+                .bannedByUserId(admin.getUserId())
+                .bannedByUsername(admin.getUsername())
+                .bannedAt(LocalDateTime.now())
+                .expiresAt(expiresAt)
+                .build());
+        userRepository.save(targetUser);
 
-        // Ghi nhận Audit Log (FT31)
         auditLogService.logAction(
                 admin,
                 admin.getBranch(),
                 "BAN_USER_COMMENT",
                 "comment_bans",
-                ban.getBanId(),
+                targetUser.getUserId(),
                 request.getRemoteAddr(),
                 null,
                 Map.of(
                         "targetUser", targetUser.getUsername(),
-                        "reason", ban.getReason(),
+                        "reason", cleanReason,
                         "expiresAt", expiresAt != null ? expiresAt.toString() : "Vĩnh viễn"
                 )
         );
@@ -207,27 +223,47 @@ public class AdminBanController {
             return "error/403";
         }
 
-        CommentBan ban = commentBanRepository.findById(id).orElse(null);
-        if (ban != null) {
+        User targetUser = userRepository.findById(id).orElse(null);
+        if (targetUser != null
+                && targetUser.getAccessControl() != null
+                && targetUser.getAccessControl().getCommentBan() != null) {
             User admin = getLoggedInUser(session);
-            ban.setActive(false);
-            commentBanRepository.save(ban);
+            targetUser.getAccessControl().getCommentBan().setActive(false);
+            userRepository.save(targetUser);
 
-            // Ghi nhận Audit Log (FT31)
             auditLogService.logAction(
                     admin,
                     admin.getBranch(),
                     "UNBAN_USER_COMMENT",
                     "comment_bans",
-                    ban.getBanId(),
+                    targetUser.getUserId(),
                     request.getRemoteAddr(),
-                    Map.of("active", true, "targetUser", ban.getUser().getUsername()),
+                    Map.of("active", true, "targetUser", targetUser.getUsername()),
                     Map.of("active", false, "unbannedBy", admin.getUsername())
             );
 
-            redirectAttributes.addFlashAttribute("banSuccess", "Đã gỡ cấm bình luận thành công cho tài khoản: " + ban.getUser().getUsername());
+            redirectAttributes.addFlashAttribute("banSuccess", "Đã gỡ cấm bình luận thành công cho tài khoản: " + targetUser.getUsername());
         }
 
         return "redirect:/admin/bans";
+    }
+
+    private CommentBanViewDTO toBanView(User user) {
+        UserAccessControlVO.CommentBanInfo info = user.getAccessControl().getCommentBan();
+        User bannedBy = null;
+        if (info.getBannedByUsername() != null || info.getBannedByUserId() != null) {
+            bannedBy = new User();
+            bannedBy.setUserId(info.getBannedByUserId());
+            bannedBy.setUsername(info.getBannedByUsername());
+        }
+        return CommentBanViewDTO.builder()
+                .banId(user.getUserId())
+                .user(user)
+                .bannedBy(bannedBy)
+                .reason(info.getReason())
+                .bannedAt(info.getBannedAt())
+                .expiresAt(info.getExpiresAt())
+                .active(Boolean.TRUE.equals(info.getActive()))
+                .build();
     }
 }

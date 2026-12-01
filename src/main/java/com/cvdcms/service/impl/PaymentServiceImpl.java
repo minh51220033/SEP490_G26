@@ -32,11 +32,10 @@ public class PaymentServiceImpl implements PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final InvoiceRepository invoiceRepository;
-    private final InvoiceAuditLogRepository invoiceAuditLogRepository;
+    private final SystemAuditLogRepository invoiceAuditLogRepository;
     private final PatientProfileRepository patientProfileRepository;
     private final BranchRepository branchRepository;
     private final StaffProfileRepository staffProfileRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     private final PatientLoyaltyWalletRepository patientLoyaltyWalletRepository;
     private final PointTransactionRepository pointTransactionRepository;
     private final MembershipTierRepository membershipTierRepository;
@@ -45,7 +44,6 @@ public class PaymentServiceImpl implements PaymentService {
     private final com.cvdcms.service.InvoiceService invoiceService;
     private final VisitRepository visitRepository;
     private final AppointmentLifecycleService appointmentLifecycleService;
-    private final BranchBankAccountRepository branchBankAccountRepository;
     private com.cvdcms.service.PaymentAllocationService paymentAllocationService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.context.ApplicationEventPublisher careEventPublisher;
@@ -59,11 +57,10 @@ public class PaymentServiceImpl implements PaymentService {
     public PaymentServiceImpl(
             PaymentRepository paymentRepository,
             InvoiceRepository invoiceRepository,
-            InvoiceAuditLogRepository invoiceAuditLogRepository,
+            SystemAuditLogRepository invoiceAuditLogRepository,
             PatientProfileRepository patientProfileRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
             PatientLoyaltyWalletRepository patientLoyaltyWalletRepository,
             PointTransactionRepository pointTransactionRepository,
             MembershipTierRepository membershipTierRepository,
@@ -72,7 +69,6 @@ public class PaymentServiceImpl implements PaymentService {
             @org.springframework.context.annotation.Lazy com.cvdcms.service.InvoiceService invoiceService,
             VisitRepository visitRepository,
             AppointmentLifecycleService appointmentLifecycleService,
-            BranchBankAccountRepository branchBankAccountRepository,
             com.cvdcms.service.PaymentAllocationService paymentAllocationService
     ) {
         this.paymentRepository = paymentRepository;
@@ -81,7 +77,6 @@ public class PaymentServiceImpl implements PaymentService {
         this.patientProfileRepository = patientProfileRepository;
         this.branchRepository = branchRepository;
         this.staffProfileRepository = staffProfileRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
         this.patientLoyaltyWalletRepository = patientLoyaltyWalletRepository;
         this.pointTransactionRepository = pointTransactionRepository;
         this.membershipTierRepository = membershipTierRepository;
@@ -90,7 +85,6 @@ public class PaymentServiceImpl implements PaymentService {
         this.invoiceService = invoiceService;
         this.visitRepository = visitRepository;
         this.appointmentLifecycleService = appointmentLifecycleService;
-        this.branchBankAccountRepository = branchBankAccountRepository;
         this.paymentAllocationService = paymentAllocationService;
     }
 
@@ -100,24 +94,22 @@ public class PaymentServiceImpl implements PaymentService {
     public PaymentServiceImpl(
             PaymentRepository paymentRepository,
             InvoiceRepository invoiceRepository,
-            InvoiceAuditLogRepository invoiceAuditLogRepository,
+            SystemAuditLogRepository invoiceAuditLogRepository,
             PatientProfileRepository patientProfileRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
             PatientLoyaltyWalletRepository patientLoyaltyWalletRepository,
             PointTransactionRepository pointTransactionRepository,
             MembershipTierRepository membershipTierRepository,
             UserRepository userRepository,
             com.cvdcms.service.LoyaltyService loyaltyService,
-            com.cvdcms.service.InvoiceService invoiceService,
-            BranchBankAccountRepository branchBankAccountRepository
+            com.cvdcms.service.InvoiceService invoiceService
     ) {
         this(paymentRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
-                staffBranchAssignmentRepository, patientLoyaltyWalletRepository,
+                patientLoyaltyWalletRepository,
                 pointTransactionRepository, membershipTierRepository, userRepository,
-                loyaltyService, invoiceService, null, null, branchBankAccountRepository, null);
+                loyaltyService, invoiceService, null, null, null);
     }
 
     /**
@@ -126,11 +118,10 @@ public class PaymentServiceImpl implements PaymentService {
     public PaymentServiceImpl(
             PaymentRepository paymentRepository,
             InvoiceRepository invoiceRepository,
-            InvoiceAuditLogRepository invoiceAuditLogRepository,
+            SystemAuditLogRepository invoiceAuditLogRepository,
             PatientProfileRepository patientProfileRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
             PatientLoyaltyWalletRepository patientLoyaltyWalletRepository,
             PointTransactionRepository pointTransactionRepository,
             MembershipTierRepository membershipTierRepository,
@@ -142,9 +133,9 @@ public class PaymentServiceImpl implements PaymentService {
     ) {
         this(paymentRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
-                staffBranchAssignmentRepository, patientLoyaltyWalletRepository,
+                patientLoyaltyWalletRepository,
                 pointTransactionRepository, membershipTierRepository, userRepository,
-                loyaltyService, invoiceService, visitRepository, appointmentLifecycleService, null, null);
+                loyaltyService, invoiceService, visitRepository, appointmentLifecycleService, null);
     }
 
     /**
@@ -153,11 +144,10 @@ public class PaymentServiceImpl implements PaymentService {
     public PaymentServiceImpl(
             PaymentRepository paymentRepository,
             InvoiceRepository invoiceRepository,
-            InvoiceAuditLogRepository invoiceAuditLogRepository,
+            SystemAuditLogRepository invoiceAuditLogRepository,
             PatientProfileRepository patientProfileRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
             PatientLoyaltyWalletRepository patientLoyaltyWalletRepository,
             PointTransactionRepository pointTransactionRepository,
             MembershipTierRepository membershipTierRepository,
@@ -166,9 +156,9 @@ public class PaymentServiceImpl implements PaymentService {
     ) {
         this(paymentRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
-                staffBranchAssignmentRepository, patientLoyaltyWalletRepository,
+                patientLoyaltyWalletRepository,
                 pointTransactionRepository, membershipTierRepository, userRepository, loyaltyService,
-                null, null, null, null, null);
+                null, null, null, null);
     }
 
     /**
@@ -177,11 +167,10 @@ public class PaymentServiceImpl implements PaymentService {
     public PaymentServiceImpl(
             PaymentRepository paymentRepository,
             InvoiceRepository invoiceRepository,
-            InvoiceAuditLogRepository invoiceAuditLogRepository,
+            SystemAuditLogRepository invoiceAuditLogRepository,
             PatientProfileRepository patientProfileRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
             PatientLoyaltyWalletRepository patientLoyaltyWalletRepository,
             PointTransactionRepository pointTransactionRepository,
             MembershipTierRepository membershipTierRepository,
@@ -189,9 +178,9 @@ public class PaymentServiceImpl implements PaymentService {
     ) {
         this(paymentRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
-                staffBranchAssignmentRepository, patientLoyaltyWalletRepository,
+                patientLoyaltyWalletRepository,
                 pointTransactionRepository, membershipTierRepository, userRepository, null,
-                null, null, null, null, null);
+                null, null, null, null);
     }
 
     /**
@@ -231,9 +220,10 @@ public class PaymentServiceImpl implements PaymentService {
 
         boolean isAdmin = userRepository.hasActiveAdminRole(userId);
         if (!isAdmin && branchId != null) {
-            boolean hasAssignment = staffBranchAssignmentRepository.hasActiveAssignment(staff.getStaffId(), branchId, AssignmentStatus.ACTIVE);
+            java.util.Set<Long> activeBranches = staff.getActiveBranchIds();
+            boolean hasAssignment = activeBranches.contains(branchId);
             if (!hasAssignment) {
-                boolean matchesUserBranch = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE).isEmpty()
+                boolean matchesUserBranch = activeBranches.isEmpty()
                         && user.getBranch() != null && branchId.equals(user.getBranch().getBranchId());
                 if (!matchesUserBranch) {
                     throw new IllegalStateException("Nhân sự (" + staff.getFullName() + ") không có phân công hoạt động hợp lệ tại chi nhánh ID: " + branchId);
@@ -390,14 +380,19 @@ public class PaymentServiceImpl implements PaymentService {
         invoiceRepository.save(invoice);
 
         // 10. Ghi Audit Log
-        InvoiceAuditLog log = new InvoiceAuditLog();
-        log.setInvoice(invoice);
-        log.setActionType("PAYMENT");
-        log.setOldPaidAmount(oldPaid);
-        log.setNewPaidAmount(newPaid);
-        log.setReason("Thanh toán hóa đơn (" + savedPayment.getPaymentCode() + ")");
-        log.setDetails("Phương thức: " + savedPayment.getPaymentMethod() + ", Số tiền: " + savedPayment.getAmount() + " đ, Nợ còn lại: " + invoice.getRemainingDebt() + " đ");
-        log.setPerformedBy(cashier);
+        SystemAuditLog log = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
+                invoice,
+                "PAYMENT",
+                null,
+                null,
+                null,
+                null,
+                oldPaid,
+                newPaid,
+                "Thanh toán hóa đơn (" + savedPayment.getPaymentCode() + ")",
+                "Phương thức: " + savedPayment.getPaymentMethod() + ", Số tiền: " + savedPayment.getAmount() + " đ, Nợ còn lại: " + invoice.getRemainingDebt() + " đ",
+                cashier
+        );
         invoiceAuditLogRepository.save(log);
 
         // 11. Tích điểm và nâng hạng thành viên (chỉ khi không dùng ví tạm ứng để tránh cộng trùng điểm)
@@ -478,37 +473,49 @@ public class PaymentServiceImpl implements PaymentService {
      */
     private void attachBankTransferSnapshot(Payment payment, PaymentRequestDTO request,
                                             Branch branch, String expectedContentPrefix) {
-        if (payment.getPaymentMethod() != PaymentMethod.BANK_TRANSFER || branchBankAccountRepository == null) {
+        if (payment.getPaymentMethod() != PaymentMethod.BANK_TRANSFER || branch == null) {
             return;
         }
 
-        BranchBankAccount chosenAccount = null;
+        com.cvdcms.entity.vo.BranchBankAccountVO chosenAccount = null;
         Long requestedAccountId = request.getBankAccountId();
+        List<com.cvdcms.entity.vo.BranchBankAccountVO> branchAccounts = branch.getBankAccountsSafe();
         if (requestedAccountId != null) {
-            BranchBankAccount account = branchBankAccountRepository.findById(requestedAccountId)
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "Không tìm thấy tài khoản ngân hàng ID: " + requestedAccountId));
-            if (branch != null && account.getBranch() != null
-                    && !account.getBranch().getBranchId().equals(branch.getBranchId())) {
-                throw new IllegalArgumentException("Tài khoản nhận tiền không thuộc chi nhánh giao dịch.");
+            com.cvdcms.entity.vo.BranchBankAccountVO account = branchAccounts.stream()
+                    .filter(a -> java.util.Objects.equals(a.getAccountId(), requestedAccountId))
+                    .findFirst()
+                    .orElse(null);
+            if (account == null) {
+                boolean existsElsewhere = branchRepository.findAll().stream()
+                        .anyMatch(b -> !java.util.Objects.equals(b.getBranchId(), branch.getBranchId())
+                                && b.getBankAccountsSafe().stream()
+                                .anyMatch(a -> java.util.Objects.equals(a.getAccountId(), requestedAccountId)));
+                if (existsElsewhere) {
+                    throw new IllegalArgumentException("Tài khoản nhận tiền không thuộc chi nhánh giao dịch.");
+                }
+                throw new IllegalArgumentException(
+                        "Không tìm thấy tài khoản ngân hàng ID: " + requestedAccountId);
             }
             if (!Boolean.TRUE.equals(account.getIsActive())) {
                 throw new IllegalStateException("Tài khoản ngân hàng nhận tiền đã ngừng sử dụng.");
             }
             chosenAccount = account;
-        } else if (branch != null) {
-            chosenAccount = branchBankAccountRepository
-                    .findByBranch_BranchIdAndIsDefaultTrueAndIsActiveTrue(branch.getBranchId())
-                    .orElseGet(() -> branchBankAccountRepository
-                            .findByBranch_BranchIdAndIsActiveTrueOrderByIsDefaultDescCreatedAtDesc(branch.getBranchId())
-                            .stream().findFirst().orElse(null));
+        } else {
+            chosenAccount = branchAccounts.stream()
+                    .filter(a -> Boolean.TRUE.equals(a.getIsActive()))
+                    .sorted(java.util.Comparator
+                            .comparing((com.cvdcms.entity.vo.BranchBankAccountVO a) -> !Boolean.TRUE.equals(a.getIsDefault()))
+                            .thenComparing(a -> a.getCreatedAt() != null ? a.getCreatedAt() : LocalDateTime.MIN,
+                                    java.util.Comparator.reverseOrder()))
+                    .findFirst()
+                    .orElse(null);
         }
 
         if (chosenAccount == null) {
             throw new IllegalStateException("Chi nhánh chưa có tài khoản ngân hàng hoạt động để nhận chuyển khoản.");
         }
 
-        payment.setBankAccount(chosenAccount);
+        payment.setBankAccountId(chosenAccount.getAccountId());
         payment.setBankBin(chosenAccount.getBankBin());
         payment.setBankName(chosenAccount.getBankName());
         payment.setBankAccountNumber(chosenAccount.getAccountNumber());

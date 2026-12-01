@@ -6,9 +6,11 @@ import com.cvdcms.DTO.PatientProfileFormDTO;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.entity.enums.TokenType;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.entity.AccountPatientProfile;
 import com.cvdcms.repository.AccountPatientProfileRepository;
 import com.cvdcms.repository.*;
+import com.cvdcms.security.RbacCatalog;
 import com.cvdcms.service.PatientProfileService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -49,9 +51,7 @@ public class ProfileController {
     private final PatientProfileRepository patientProfileRepository;
     private final PatientProfileService patientProfileService;
     private final StaffProfileRepository staffProfileRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     private final AccountPatientProfileRepository accountPatientProfileRepository;
-    private final TokenRepository tokenRepository;
 
     @Autowired(required = false)
     private SystemAuditLogRepository systemAuditLogRepository;
@@ -66,9 +66,7 @@ public class ProfileController {
             PatientProfileRepository patientProfileRepository,
             PatientProfileService patientProfileService,
             StaffProfileRepository staffProfileRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
-            AccountPatientProfileRepository accountPatientProfileRepository,
-            TokenRepository tokenRepository) {
+            AccountPatientProfileRepository accountPatientProfileRepository) {
 
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -76,9 +74,7 @@ public class ProfileController {
         this.patientProfileRepository = patientProfileRepository;
         this.patientProfileService = patientProfileService;
         this.staffProfileRepository = staffProfileRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
         this.accountPatientProfileRepository = accountPatientProfileRepository;
-        this.tokenRepository = tokenRepository;
     }
 
     // =========================================================
@@ -104,21 +100,11 @@ public class ProfileController {
     }
 
     private boolean isPatientUser(User user) {
-        return user != null
-                && user.getRoles() != null
-                && user.getRoles().stream().anyMatch(role -> role != null
-                        && role.getRoleName() != null
-                        && ("BENH_NHAN".equalsIgnoreCase(role.getRoleName().trim())
-                                || "ROLE_BENH_NHAN".equalsIgnoreCase(role.getRoleName().trim())));
+        return RbacCatalog.isPatient(user);
     }
 
     private boolean isAdminUser(User user) {
-        return user != null
-                && user.getRoles() != null
-                && user.getRoles().stream().anyMatch(role -> role != null
-                        && role.getRoleName() != null
-                        && ("ADMIN".equalsIgnoreCase(role.getRoleName().trim())
-                                || "ROLE_ADMIN".equalsIgnoreCase(role.getRoleName().trim())));
+        return RbacCatalog.isAdmin(user);
     }
 
     private static final Pattern EMAIL_PATTERN = Pattern.compile(
@@ -177,59 +163,56 @@ public class ProfileController {
     /**
      * Cấp mới Refresh Token (TokenType.REFRESH) và thu hồi các Refresh Token cũ.
      */
-    private Token rotateRefreshToken(User user, HttpSession session) {
+    private RbacCatalog.TokenView rotateRefreshToken(User user, HttpSession session) {
         if (user == null || user.getUserId() == null) {
             return null;
         }
-        List<Token> oldTokens = tokenRepository
-                .findByUser_UserIdAndTokenTypeAndIsUsedFalseOrderByCreatedAtDesc(
-                        user.getUserId(), TokenType.REFRESH);
-        for (Token old : oldTokens) {
-            old.setIsUsed(true);
-        }
-        if (!oldTokens.isEmpty()) {
-            tokenRepository.saveAll(oldTokens);
-        }
+        String rawToken = UUID.randomUUID().toString();
+        LocalDateTime expiresAt = LocalDateTime.now().plusHours(24);
+        user.setRefreshTokenHash(RbacCatalog.hashToken(rawToken));
+        user.setTokenExpiresAt(expiresAt);
+        userRepository.save(user);
 
-        Token newToken = new Token();
-        newToken.setToken(UUID.randomUUID().toString());
-        newToken.setTokenType(TokenType.REFRESH);
-        newToken.setIsUsed(false);
-        newToken.setExpiryDate(LocalDateTime.now().plusHours(24));
-        newToken.setUser(user);
-        Token saved = tokenRepository.save(newToken);
+        RbacCatalog.TokenView transientToken = new RbacCatalog.TokenView();
+        transientToken.setToken(rawToken);
+        transientToken.setTokenType(TokenType.REFRESH);
+        transientToken.setIsUsed(false);
+        transientToken.setExpiryDate(expiresAt);
+        transientToken.setUser(user);
 
         if (session != null) {
-            session.setAttribute("refreshToken", saved.getToken());
-            session.setAttribute("refreshTokenExpiry", saved.getExpiryDate());
+            session.setAttribute("refreshToken", rawToken);
+            session.setAttribute("refreshTokenExpiry", expiresAt);
         }
-        return saved;
+        return transientToken;
     }
 
     /**
      * Lấy Refresh Token đang hoạt động của tài khoản (nếu chưa có thì tự động cấp
      * mới cho phiên hiện tại).
      */
-    private Token getOrIssueActiveRefreshToken(User user, HttpSession session) {
+    private RbacCatalog.TokenView getOrIssueActiveRefreshToken(User user, HttpSession session) {
         if (user == null || user.getUserId() == null) {
             return null;
         }
         LocalDateTime now = LocalDateTime.now();
-        List<Token> activeTokens = tokenRepository
-                .findByUser_UserIdAndTokenTypeAndIsUsedFalseOrderByCreatedAtDesc(
-                        user.getUserId(), TokenType.REFRESH);
-
-        for (Token t : activeTokens) {
-            if (t.getExpiryDate() != null && t.getExpiryDate().isAfter(now)) {
-                if (session != null) {
-                    session.setAttribute("refreshToken", t.getToken());
-                    session.setAttribute("refreshTokenExpiry", t.getExpiryDate());
-                }
-                return t;
-            } else {
-                t.setIsUsed(true);
-                tokenRepository.save(t);
+        if (user.getRefreshTokenHash() != null
+                && !user.getRefreshTokenHash().isBlank()
+                && user.getTokenExpiresAt() != null
+                && user.getTokenExpiresAt().isAfter(now)) {
+            String displayToken = session != null && session.getAttribute("refreshToken") instanceof String s && !s.isBlank()
+                    ? s
+                    : user.getRefreshTokenHash();
+            RbacCatalog.TokenView transientToken = new RbacCatalog.TokenView();
+            transientToken.setToken(displayToken);
+            transientToken.setTokenType(TokenType.REFRESH);
+            transientToken.setIsUsed(false);
+            transientToken.setExpiryDate(user.getTokenExpiresAt());
+            transientToken.setUser(user);
+            if (session != null) {
+                session.setAttribute("refreshTokenExpiry", user.getTokenExpiresAt());
             }
+            return transientToken;
         }
         return rotateRefreshToken(user, session);
     }
@@ -248,20 +231,8 @@ public class ProfileController {
         model.addAttribute("isPatient", isPatient);
         model.addAttribute("isAdmin", isAdmin);
 
-        List<String> roleNames = user.getRoles() == null ? Collections.emptyList()
-                : user.getRoles().stream()
-                        .filter(Objects::nonNull)
-                        .map(Role::getRoleName)
-                        .filter(Objects::nonNull)
-                        .toList();
-        List<String> roleDisplayNames = user.getRoles() == null ? Collections.emptyList()
-                : user.getRoles().stream()
-                        .filter(Objects::nonNull)
-                        .map(r -> r.getDisplayName() != null && !r.getDisplayName().isBlank()
-                                ? r.getDisplayName()
-                                : r.getRoleName())
-                        .filter(Objects::nonNull)
-                        .toList();
+        List<String> roleNames = RbacCatalog.getEffectiveRoleCodes(user);
+        List<String> roleDisplayNames = RbacCatalog.getEffectiveRoleDisplayNames(user);
 
         model.addAttribute("roleNames", roleNames);
         model.addAttribute("roleDisplayNames", roleDisplayNames);
@@ -272,12 +243,40 @@ public class ProfileController {
         StaffProfile staffProfile = staffProfileRepository
                 .findByUser_UserId(user.getUserId())
                 .orElse(null);
-        List<StaffBranchAssignment> staffBranches = Collections.emptyList();
+        List<com.cvdcms.service.StaffProfileService.StaffBranchAssignmentView> staffBranches = Collections.emptyList();
         if (staffProfile != null) {
-            staffBranches = staffBranchAssignmentRepository.findByStaffId(staffProfile.getStaffId())
-                    .stream()
-                    .filter(a -> a.getStatus() == null || a.getStatus() == AssignmentStatus.ACTIVE)
-                    .toList();
+            List<com.cvdcms.service.StaffProfileService.StaffBranchAssignmentView> converted = new ArrayList<>();
+            for (StaffEmploymentProfileVO.BranchAssignmentVO vo : staffProfile.getBranchAssignmentsList()) {
+                if (vo == null || (vo.getStatus() != null && vo.getStatus() != AssignmentStatus.ACTIVE)) {
+                    continue;
+                }
+                com.cvdcms.service.StaffProfileService.StaffBranchAssignmentView item = new com.cvdcms.service.StaffProfileService.StaffBranchAssignmentView();
+                item.setAssignmentId(vo.getAssignmentId());
+                item.setStaff(staffProfile);
+                if (vo.getBranchId() != null) {
+                    branchRepository.findById(vo.getBranchId()).ifPresent(item::setBranch);
+                }
+                if (vo.getRoleCode() != null) {
+                    RbacCatalog.RoleDef rDef = RbacCatalog.findRoleByCode(vo.getRoleCode());
+                    if (rDef != null) {
+                        item.setRole(RbacCatalog.toSyntheticRole(rDef));
+                    }
+                }
+                item.setIsPrimary(Boolean.TRUE.equals(vo.getIsPrimary()));
+                item.setStartDate(vo.getStartDate());
+                item.setEndDate(vo.getEndDate());
+                item.setStatus(vo.getStatus() != null ? vo.getStatus() : AssignmentStatus.ACTIVE);
+                converted.add(item);
+            }
+            if (converted.isEmpty() && staffProfile.getPrimaryBranch() != null) {
+                com.cvdcms.service.StaffProfileService.StaffBranchAssignmentView primaryItem = new com.cvdcms.service.StaffProfileService.StaffBranchAssignmentView();
+                primaryItem.setStaff(staffProfile);
+                primaryItem.setBranch(staffProfile.getPrimaryBranch());
+                primaryItem.setIsPrimary(true);
+                primaryItem.setStatus(AssignmentStatus.ACTIVE);
+                converted.add(primaryItem);
+            }
+            staffBranches = converted;
         }
         model.addAttribute("staffProfile", staffProfile);
         model.addAttribute("staffBranches", staffBranches);
@@ -387,7 +386,7 @@ public class ProfileController {
         }
 
         // Thông tin Refresh Token bảo mật
-        Token activeRefreshToken = getOrIssueActiveRefreshToken(user, session);
+        RbacCatalog.TokenView activeRefreshToken = getOrIssueActiveRefreshToken(user, session);
         model.addAttribute("activeRefreshToken", activeRefreshToken);
 
         return patientProfiles;

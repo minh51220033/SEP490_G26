@@ -1,12 +1,14 @@
 package com.cvdcms.service;
 
 import com.cvdcms.DTO.ClinicalPhotoResponseDTO;
-import com.cvdcms.entity.ClinicalPhoto;
+import com.cvdcms.entity.MedicalAttachment;
 import com.cvdcms.entity.PatientProfile;
 import com.cvdcms.entity.Visit;
+import com.cvdcms.entity.enums.AttachmentOwnerType;
 import com.cvdcms.entity.enums.PhotoCategory;
 import com.cvdcms.entity.enums.PhotoStage;
-import com.cvdcms.repository.ClinicalPhotoRepository;
+import com.cvdcms.entity.vo.MedicalAttachmentMetaVO;
+import com.cvdcms.repository.MedicalAttachmentRepository;
 import com.cvdcms.repository.PatientProfileRepository;
 import com.cvdcms.repository.VisitRepository;
 import com.cvdcms.service.impl.ClinicalPhotoServiceImpl;
@@ -40,7 +42,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class ClinicalPhotoServiceTest {
 
-    @Mock private ClinicalPhotoRepository clinicalPhotoRepository;
+    @Mock private MedicalAttachmentRepository medicalAttachmentRepository;
     @Mock private PatientProfileRepository patientProfileRepository;
     @Mock private VisitRepository visitRepository;
 
@@ -51,12 +53,12 @@ class ClinicalPhotoServiceTest {
 
     private PatientProfile mockPatient;
     private Visit mockVisit;
-    private ClinicalPhoto mockPhoto;
+    private MedicalAttachment mockPhoto;
 
     @BeforeEach
     void setUp() {
         clinicalPhotoServiceImpl = new ClinicalPhotoServiceImpl(
-                clinicalPhotoRepository,
+                medicalAttachmentRepository,
                 patientProfileRepository,
                 visitRepository
         );
@@ -71,16 +73,23 @@ class ClinicalPhotoServiceTest {
         mockVisit.setVisitId(300L);
         mockVisit.setVisitCode("KB-300");
         mockVisit.setPatientProfile(mockPatient);
+        mockVisit.setStatus(com.cvdcms.entity.enums.VisitStatus.IN_EXAM);
 
-        mockPhoto = new ClinicalPhoto();
-        mockPhoto.setPhotoId(50L);
+        mockPhoto = new MedicalAttachment();
+        mockPhoto.setAttachmentId(50L);
         mockPhoto.setPatientProfile(mockPatient);
         mockPhoto.setVisit(mockVisit);
-        mockPhoto.setPhotoStage(PhotoStage.BEFORE);
-        mockPhoto.setPhotoCategory(PhotoCategory.INTRAORAL);
-        mockPhoto.setImageUrl("/uploads/clinical_photos/cp_before_sample.jpg");
-        mockPhoto.setCaption("Ảnh trước khi chỉnh nha");
-        mockPhoto.setCapturedAt(LocalDateTime.now());
+        mockPhoto.setOwnerType(AttachmentOwnerType.CLINICAL_PHOTO);
+        mockPhoto.setOwnerId(300L);
+        mockPhoto.setCategoryTag(PhotoCategory.INTRAORAL.name());
+        mockPhoto.setFileName("cp_before_sample.jpg");
+        mockPhoto.setFileUrl("/uploads/clinical_photos/cp_before_sample.jpg");
+        mockPhoto.setFileMeta(MedicalAttachmentMetaVO.builder()
+                .photoStage(PhotoStage.BEFORE.name())
+                .photoCategory(PhotoCategory.INTRAORAL.name())
+                .caption("Ảnh trước khi chỉnh nha")
+                .capturedAt(LocalDateTime.now())
+                .build());
     }
 
     @Test
@@ -92,9 +101,9 @@ class ClinicalPhotoServiceTest {
 
         when(patientProfileRepository.findById(1L)).thenReturn(Optional.of(mockPatient));
         when(visitRepository.findById(300L)).thenReturn(Optional.of(mockVisit));
-        when(clinicalPhotoRepository.save(any(ClinicalPhoto.class))).thenAnswer(invocation -> {
-            ClinicalPhoto photo = invocation.getArgument(0);
-            photo.setPhotoId(100L);
+        when(medicalAttachmentRepository.save(any(MedicalAttachment.class))).thenAnswer(invocation -> {
+            MedicalAttachment photo = invocation.getArgument(0);
+            photo.setAttachmentId(100L);
             return photo;
         });
 
@@ -108,7 +117,7 @@ class ClinicalPhotoServiceTest {
         assertEquals(PhotoCategory.INTRAORAL, result.getPhotoCategory());
         assertEquals("Ảnh khớp cắn trước điều trị", result.getCaption());
         assertTrue(result.getImageUrl().startsWith("/uploads/clinical_photos/cp_"));
-        verify(clinicalPhotoRepository, times(1)).save(any(ClinicalPhoto.class));
+        verify(medicalAttachmentRepository, times(1)).save(any(MedicalAttachment.class));
     }
 
     @Test
@@ -119,9 +128,9 @@ class ClinicalPhotoServiceTest {
         );
 
         when(patientProfileRepository.findById(1L)).thenReturn(Optional.of(mockPatient));
-        when(clinicalPhotoRepository.save(any(ClinicalPhoto.class))).thenAnswer(inv -> {
-            ClinicalPhoto p = inv.getArgument(0);
-            p.setPhotoId(101L);
+        when(medicalAttachmentRepository.save(any(MedicalAttachment.class))).thenAnswer(inv -> {
+            MedicalAttachment p = inv.getArgument(0);
+            p.setAttachmentId(101L);
             return p;
         });
 
@@ -144,7 +153,7 @@ class ClinicalPhotoServiceTest {
                 clinicalPhotoServiceImpl.uploadPhoto(1L, 300L, PhotoStage.BEFORE, PhotoCategory.INTRAORAL, null, emptyFile));
 
         assertEquals("Vui lòng chọn file hình ảnh.", ex.getMessage());
-        verify(clinicalPhotoRepository, never()).save(any());
+        verify(medicalAttachmentRepository, never()).save(any());
     }
 
     @Test
@@ -157,7 +166,7 @@ class ClinicalPhotoServiceTest {
                 clinicalPhotoServiceImpl.uploadPhoto(1L, 300L, PhotoStage.BEFORE, PhotoCategory.INTRAORAL, null, largeFile));
 
         assertEquals("Dung lượng ảnh không được vượt quá 10MB.", ex.getMessage());
-        verify(clinicalPhotoRepository, never()).save(any());
+        verify(medicalAttachmentRepository, never()).save(any());
     }
 
     @Test
@@ -173,7 +182,8 @@ class ClinicalPhotoServiceTest {
     @Test
     @DisplayName("getPhotosByProfile - Lọc danh sách ảnh theo hồ sơ bệnh nhân")
     void getPhotosByProfile_Success() {
-        when(clinicalPhotoRepository.findByPatientProfile_ProfileIdOrderByCapturedAtDesc(1L))
+        when(medicalAttachmentRepository.findByOwnerTypeAndPatientProfile_ProfileIdOrderByCreatedAtDesc(
+                AttachmentOwnerType.CLINICAL_PHOTO, 1L))
                 .thenReturn(List.of(mockPhoto));
 
         List<ClinicalPhotoResponseDTO> photos = clinicalPhotoServiceImpl.getPhotosByProfile(1L);
@@ -186,7 +196,8 @@ class ClinicalPhotoServiceTest {
     @Test
     @DisplayName("getPhotosByVisit - Lọc danh sách ảnh theo lượt khám")
     void getPhotosByVisit_Success() {
-        when(clinicalPhotoRepository.findByVisit_VisitIdOrderByCapturedAtDesc(300L))
+        when(medicalAttachmentRepository.findByOwnerTypeAndVisit_VisitIdOrderByCreatedAtDesc(
+                AttachmentOwnerType.CLINICAL_PHOTO, 300L))
                 .thenReturn(List.of(mockPhoto));
 
         List<ClinicalPhotoResponseDTO> photos = clinicalPhotoServiceImpl.getPhotosByVisit(300L);
@@ -199,8 +210,8 @@ class ClinicalPhotoServiceTest {
     @Test
     @DisplayName("updatePhoto - Cập nhật caption, stage và category thành công")
     void updatePhoto_Success() {
-        when(clinicalPhotoRepository.findById(50L)).thenReturn(Optional.of(mockPhoto));
-        when(clinicalPhotoRepository.save(any(ClinicalPhoto.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(medicalAttachmentRepository.findById(50L)).thenReturn(Optional.of(mockPhoto));
+        when(medicalAttachmentRepository.save(any(MedicalAttachment.class))).thenAnswer(inv -> inv.getArgument(0));
 
         ClinicalPhotoResponseDTO updated = clinicalPhotoServiceImpl.updatePhoto(
                 50L, "Ảnh sau 3 tháng chỉnh nha", PhotoStage.DURING, PhotoCategory.INTRAORAL
@@ -209,7 +220,7 @@ class ClinicalPhotoServiceTest {
         assertNotNull(updated);
         assertEquals("Ảnh sau 3 tháng chỉnh nha", updated.getCaption());
         assertEquals(PhotoStage.DURING, updated.getPhotoStage());
-        verify(clinicalPhotoRepository, times(1)).save(mockPhoto);
+        verify(medicalAttachmentRepository, times(1)).save(mockPhoto);
     }
 
     @Test
@@ -220,22 +231,27 @@ class ClinicalPhotoServiceTest {
         Path filePath = dir.resolve("cp_to_delete.jpg");
         Files.write(filePath, "fake image".getBytes());
 
-        mockPhoto.setImageUrl("/uploads/clinical_photos/cp_to_delete.jpg");
-        when(clinicalPhotoRepository.findById(50L)).thenReturn(Optional.of(mockPhoto));
+        mockPhoto.setFileUrl("/uploads/clinical_photos/cp_to_delete.jpg");
+        when(medicalAttachmentRepository.findById(50L)).thenReturn(Optional.of(mockPhoto));
 
         clinicalPhotoServiceImpl.deletePhoto(50L);
 
-        verify(clinicalPhotoRepository, times(1)).delete(mockPhoto);
+        verify(medicalAttachmentRepository, times(1)).delete(mockPhoto);
         assertFalse(Files.exists(filePath));
     }
 
     @Test
     @DisplayName("getPhotoStatistics - Thống kê chính xác số lượng ảnh theo các giai đoạn BEFORE/DURING/AFTER")
     void getPhotoStatistics_AccurateCounts() {
-        when(clinicalPhotoRepository.countByPatientProfile_ProfileId(1L)).thenReturn(5L);
-        when(clinicalPhotoRepository.countByPatientProfile_ProfileIdAndPhotoStage(1L, PhotoStage.BEFORE)).thenReturn(2L);
-        when(clinicalPhotoRepository.countByPatientProfile_ProfileIdAndPhotoStage(1L, PhotoStage.DURING)).thenReturn(1L);
-        when(clinicalPhotoRepository.countByPatientProfile_ProfileIdAndPhotoStage(1L, PhotoStage.AFTER)).thenReturn(2L);
+        List<MedicalAttachment> items = List.of(
+                photoWithStage(PhotoStage.BEFORE),
+                photoWithStage(PhotoStage.BEFORE),
+                photoWithStage(PhotoStage.DURING),
+                photoWithStage(PhotoStage.AFTER),
+                photoWithStage(PhotoStage.AFTER)
+        );
+        when(medicalAttachmentRepository.findByOwnerTypeAndPatientProfile_ProfileIdOrderByCreatedAtDesc(
+                AttachmentOwnerType.CLINICAL_PHOTO, 1L)).thenReturn(items);
 
         Map<String, Object> stats = clinicalPhotoServiceImpl.getPhotoStatistics(1L);
 
@@ -244,6 +260,13 @@ class ClinicalPhotoServiceTest {
         assertEquals(2L, stats.get("before"));
         assertEquals(1L, stats.get("during"));
         assertEquals(2L, stats.get("after"));
+    }
+
+    private MedicalAttachment photoWithStage(PhotoStage stage) {
+        MedicalAttachment att = new MedicalAttachment();
+        att.setOwnerType(AttachmentOwnerType.CLINICAL_PHOTO);
+        att.setFileMeta(MedicalAttachmentMetaVO.builder().photoStage(stage.name()).build());
+        return att;
     }
 }
 

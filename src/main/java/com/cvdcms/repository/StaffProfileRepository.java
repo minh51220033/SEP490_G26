@@ -20,8 +20,6 @@ public interface StaffProfileRepository extends JpaRepository<StaffProfile, Long
 
     boolean existsByStaffCode(String staffCode);
 
-    boolean existsByIdCardNumber(String idCardNumber);
-
     boolean existsByPracticeLicenseNo(String practiceLicenseNo);
 
     boolean existsByUserUserId(Long userId);
@@ -30,7 +28,9 @@ public interface StaffProfileRepository extends JpaRepository<StaffProfile, Long
 
     List<StaffProfile> findByStatus(StaffStatus status);
 
-    Optional<StaffProfile> findByIdCardNumber(String idCardNumber);
+    List<StaffProfile> findByPrimaryBranchBranchId(Long branchId);
+
+    List<StaffProfile> findByPrimaryBranchBranchIdAndStatus(Long branchId, StaffStatus status);
 
     Optional<StaffProfile> findByPracticeLicenseNo(String practiceLicenseNo);
 
@@ -40,10 +40,30 @@ public interface StaffProfileRepository extends JpaRepository<StaffProfile, Long
 
     List<StaffProfile> findAllByOrderByStaffCodeAsc();
 
-    // Danh sách chuyên khoa đang có để đổ vào bộ lọc.
-    @Query("SELECT DISTINCT s.specialty FROM StaffProfile s "
-            + "WHERE s.specialty IS NOT NULL AND s.specialty <> '' ORDER BY s.specialty")
-    List<String> findDistinctSpecialties();
+    default boolean existsByIdCardNumber(String idCardNumber) {
+        return findByIdCardNumber(idCardNumber).isPresent();
+    }
+
+    default Optional<StaffProfile> findByIdCardNumber(String idCardNumber) {
+        if (idCardNumber == null || idCardNumber.isBlank()) {
+            return Optional.empty();
+        }
+        String target = idCardNumber.trim();
+        return findAll().stream()
+                .filter(s -> s.getIdCardNumber() != null && target.equalsIgnoreCase(s.getIdCardNumber().trim()))
+                .findFirst();
+    }
+
+    // Danh sách chuyên khoa đang có (đọc từ employment_profile_json) để đổ vào bộ lọc.
+    default List<String> findDistinctSpecialties() {
+        return findAll().stream()
+                .map(StaffProfile::getSpecialty)
+                .filter(sp -> sp != null && !sp.isBlank())
+                .map(String::trim)
+                .distinct()
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+    }
 
     // Danh sách vị trí công việc đang có để đổ vào bộ lọc nâng cao
     @Query("SELECT DISTINCT s.positionTitle FROM StaffProfile s WHERE s.positionTitle IS NOT NULL AND s.positionTitle != '' ORDER BY s.positionTitle")

@@ -122,12 +122,12 @@ public class Appointment {
     private Boolean doctorRequiredInTurnoverSnapshot = false;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "assigned_room_id")
-    private Room assignedRoom;
+    @JoinColumn(name = "room_resource_id")
+    private ClinicResource assignedRoom;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "assigned_chair_id")
-    private DentalChair assignedChair;
+    @JoinColumn(name = "chair_resource_id")
+    private ClinicResource assignedChair;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "resource_status", length = 30)

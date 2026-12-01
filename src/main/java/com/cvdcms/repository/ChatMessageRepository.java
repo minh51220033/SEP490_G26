@@ -14,9 +14,10 @@ import java.util.Optional;
 /**
  * Repository truy vấn bảng tin nhắn chat ({@code chat_messages}).
  * <p>
- * Lưu ý kiến trúc: Trạng thái đã đọc/đã xóa riêng cho từng tài khoản hiện tại được quản lý tách biệt
- * qua {@link ChatMessageUserStateRepository} và {@link ChatConversationUserStateRepository} nhằm
- * không làm thay đổi cột {@code ChatMessage.isRead} dùng chung giữa các nhân viên trong cùng cơ sở.
+ * Lưu ý kiến trúc: Trạng thái đã đọc/đã xóa riêng cho từng tài khoản hiện tại được quản lý
+ * qua cột JSON {@code read_by_json} trên {@link ChatMessage} và {@code user_states_json} trên
+ * {@link com.cvdcms.entity.ChatConversation} nhằm không làm thay đổi cột {@code ChatMessage.isRead}
+ * dùng chung giữa các nhân viên trong cùng cơ sở.
  */
 @Repository
 public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> {

@@ -1,10 +1,9 @@
 package com.cvdcms.security;
 
-import com.cvdcms.entity.Role;
+import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
-import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
+import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,13 +13,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 @Component
 public class PatientAccess {
     private final UserRepository users;
-    private final StaffBranchAssignmentRepository staffBranchAssignments;
+    private final StaffProfileRepository staffProfiles;
 
     @Autowired(required = false)
     public void setBranchRepository(BranchRepository branchRepository) {
@@ -32,9 +30,9 @@ public class PatientAccess {
     }
 
     @Autowired
-    public PatientAccess(UserRepository users, StaffBranchAssignmentRepository staffBranchAssignments) {
+    public PatientAccess(UserRepository users, StaffProfileRepository staffProfiles) {
         this.users = users;
-        this.staffBranchAssignments = staffBranchAssignments;
+        this.staffProfiles = staffProfiles;
     }
 
     public Scope require(HttpSession session) {
@@ -54,20 +52,20 @@ public class PatientAccess {
         User user = users.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         session.setAttribute("loggedInUser", user);
-        if (!Boolean.TRUE.equals(user.getIsActive()) || !"ACTIVE".equalsIgnoreCase(user.getStatus())) {
+        if (!RbacCatalog.isUserActive(user)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản không hoạt động.");
         }
-        boolean admin = hasRole(user, "ADMIN") || users.hasActiveAdminRole(user.getUserId());
-        boolean doctor = hasRole(user, "BAC_SI");
+        boolean admin = RbacCatalog.isAdmin(user);
+        boolean doctor = RbacCatalog.hasRole(user, "BAC_SI", "DOCTOR");
         boolean hasReceptionPermission = doctor
-                || users.hasActivePermission(user.getUserId(), "APPOINTMENT_MANAGE")
-                || users.hasActivePermission(user.getUserId(), "APPOINTMENT_VIEW")
-                || users.hasActivePermission(user.getUserId(), "RECEPTION_CHECKIN")
-                || users.hasActivePermission(user.getUserId(), "RECEPTION_DISPATCH")
-                || users.hasActivePermission(user.getUserId(), "RECEPTION_MEMBERSHIPS")
-                || users.hasActivePermission(user.getUserId(), "PATIENT_PROFILE_MANAGE")
-                || users.hasActivePermission(user.getUserId(), "CUSTOMER_CARE_MANAGE")
-                || users.hasActivePermission(user.getUserId(), "MEDICAL_RECORD_VIEW");
+                || RbacCatalog.hasPermission(user, "APPOINTMENT_MANAGE")
+                || RbacCatalog.hasPermission(user, "APPOINTMENT_VIEW")
+                || RbacCatalog.hasPermission(user, "RECEPTION_CHECKIN")
+                || RbacCatalog.hasPermission(user, "RECEPTION_DISPATCH")
+                || RbacCatalog.hasPermission(user, "RECEPTION_MEMBERSHIPS")
+                || RbacCatalog.hasPermission(user, "PATIENT_PROFILE_MANAGE")
+                || RbacCatalog.hasPermission(user, "CUSTOMER_CARE_MANAGE")
+                || RbacCatalog.hasPermission(user, "MEDICAL_RECORD_VIEW");
         if (!admin && !hasReceptionPermission) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản của bạn không được cấp quyền truy cập chức năng này.");
         }
@@ -76,11 +74,10 @@ public class PatientAccess {
                 && !Boolean.FALSE.equals(user.getBranch().getIsActive())) {
             accessibleBranchIds.add(user.getBranch().getBranchId());
         }
-        if (!admin && staffBranchAssignments != null) {
-            List<Long> activeBranches = staffBranchAssignments.findActiveBranchIdsByUserId(user.getUserId(), AssignmentStatus.ACTIVE);
-            if (activeBranches != null && !activeBranches.isEmpty()) {
-                accessibleBranchIds.addAll(activeBranches);
-            }
+        if (!admin && staffProfiles != null) {
+            staffProfiles.findByUser_UserId(user.getUserId())
+                    .map(StaffProfile::getActiveBranchIds)
+                    .ifPresent(accessibleBranchIds::addAll);
         }
 
         if (!admin && accessibleBranchIds.isEmpty()) {
@@ -100,16 +97,6 @@ public class PatientAccess {
             branchId = accessibleBranchIds.iterator().next();
         }
         return new Scope(user, branchId, admin, Collections.unmodifiableSet(accessibleBranchIds));
-    }
-
-    private boolean hasRole(User user, String name) {
-        return user.getRoles().stream().anyMatch(role -> activeRole(role, name));
-    }
-
-    private boolean activeRole(Role role, String name) {
-        if (role == null || !Boolean.TRUE.equals(role.getIsActive()) || role.getRoleName() == null) return false;
-        String actual = role.getRoleName().toUpperCase();
-        return actual.equals(name) || actual.equals("ROLE_" + name);
     }
 
     public record Scope(User user, Long branchId, boolean admin, Set<Long> branchIds) {
@@ -132,7 +119,6 @@ public class PatientAccess {
     public boolean canAssignDoctor(Scope scope) {
         if (scope == null || scope.user() == null) return false;
         if (scope.admin()) return true;
-        Long uid = scope.user().getUserId();
-        return uid != null && users != null && users.hasActivePermission(uid, "CLINICAL_DISPATCH");
+        return RbacCatalog.hasPermission(scope.user(), "CLINICAL_DISPATCH");
     }
 }

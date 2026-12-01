@@ -40,7 +40,7 @@ public class ServiceResourceRequirement {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "room_id")
-    private Room room;
+    private ClinicResource room;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "equipment_type", length = 50)
@@ -48,7 +48,7 @@ public class ServiceResourceRequirement {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "equipment_id")
-    private ClinicEquipment equipment;
+    private ClinicResource equipment;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "usage_phase", nullable = false, length = 20)

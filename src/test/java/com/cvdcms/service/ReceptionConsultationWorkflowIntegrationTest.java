@@ -95,11 +95,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
     @Autowired private StaffScheduleRepository staffScheduleRepository;
     @Autowired private AppointmentSessionPolicyRepository sessionPolicyRepository;
     @Autowired private AppointmentRepository appointmentRepository;
-    @Autowired private AppointmentHistoryRepository appointmentHistoryRepository;
-    @Autowired private BookingConsultationRequestRepository consultationRepository;
-    @Autowired private BookingConsultationLogRepository consultationLogRepository;
-    @Autowired private CustomerCareInteractionRepository careInteractionRepository;
-    @Autowired private CustomerCareTaskRepository careTaskRepository;
+    @Autowired private CrmTaskRepository crmTaskRepository;
     @Autowired private SystemNotificationRepository notificationRepository;
     @Autowired private SystemAuditLogRepository auditLogRepository;
 
@@ -134,12 +130,8 @@ class ReceptionConsultationWorkflowIntegrationTest {
         } catch (Exception ignored) {
         }
 
-        consultationLogRepository.deleteAll();
-        consultationRepository.deleteAll();
+        crmTaskRepository.deleteAll();
         notificationRepository.deleteAll();
-        careInteractionRepository.deleteAll();
-        careTaskRepository.deleteAll();
-        appointmentHistoryRepository.deleteAll();
         appointmentRepository.deleteAll();
         auditLogRepository.deleteAll();
 
@@ -200,7 +192,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
         return "09" + i + String.format("%07d", hash);
     }
 
-    private BookingConsultationRequest createConsultation(
+    private CrmTask createConsultation(
             Branch branch,
             String name,
             String phone,
@@ -208,20 +200,25 @@ class ReceptionConsultationWorkflowIntegrationTest {
             StaffProfile preferredDoc,
             com.cvdcms.entity.Service svc
     ) {
-        BookingConsultationRequest r = new BookingConsultationRequest();
-        r.setRequestCode("TV" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase());
-        r.setRequestKey(UUID.randomUUID().toString());
+        CrmTask r = new CrmTask();
+        r.setTaskCode("TV" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase());
+        r.setTaskType(CrmTaskType.BOOKING_CONSULTATION);
         r.setBranch(branch);
-        r.setGuestName(name);
-        r.setGuestPhone(phone);
-        r.setPreferredDate(futureDate);
-        r.setPreferredSession(PreferredSession.AFTERNOON);
-        r.setPreferredTime(LocalTime.of(15, 0));
-        r.setPreferredDoctor(preferredDoc);
-        r.setService(svc);
-        r.setNotes("Khách cần tư vấn " + name);
-        r.setStatus(status);
-        return consultationRepository.saveAndFlush(r);
+        r.setOutcomeNotes("Khách cần tư vấn " + name);
+        r.setStatus(status.name());
+        r.setTaskPayload(com.cvdcms.entity.vo.CrmTaskPayloadVO.builder()
+                .requestKey(UUID.randomUUID().toString())
+                .guestName(name)
+                .guestPhone(phone)
+                .preferredDate(futureDate)
+                .preferredSession(PreferredSession.AFTERNOON.name())
+                .preferredTime(LocalTime.of(15, 0))
+                .preferredDoctorId(preferredDoc != null ? preferredDoc.getStaffId() : null)
+                .preferredDoctorName(preferredDoc != null ? preferredDoc.getFullName() : null)
+                .serviceId(svc != null ? svc.getServiceId() : null)
+                .serviceName(svc != null ? svc.getServiceName() : null)
+                .build());
+        return crmTaskRepository.saveAndFlush(r);
     }
 
     // =========================================================================
@@ -230,7 +227,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
     @Test
     @DisplayName("1. Guest không thể gọi API lễ tân; POST thiếu CSRF bị 403")
     void guestCannotAccessReceptionConsultationApisAndCsrfRequired() throws Exception {
-        BookingConsultationRequest req = createConsultation(
+        CrmTask req = createConsultation(
                 branchA, "Khách A", phoneSeq(1), ConsultationRequestStatus.NEW, doctorA, activeOnlineService);
 
         mockMvc.perform(get("/reception/consultations/api"))
@@ -238,14 +235,14 @@ class ReceptionConsultationWorkflowIntegrationTest {
         mockMvc.perform(get("/reception/consultations/api/summary"))
                 .andExpect(status().is3xxRedirection());
 
-        mockMvc.perform(post("/reception/consultations/api/" + req.getRequestId() + "/claim")
+        mockMvc.perform(post("/reception/consultations/api/" + req.getTaskId() + "/claim")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().is3xxRedirection());
 
         // Đã đăng nhập nhưng thiếu CSRF -> 403 FORBIDDEN
-        mockMvc.perform(post("/reception/consultations/api/" + req.getRequestId() + "/claim")
+        mockMvc.perform(post("/reception/consultations/api/" + req.getTaskId() + "/claim")
                         .session(sessionFor(receptionistA1))
                         .with(user(receptionistA1.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -278,7 +275,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
     @Test
     @DisplayName("3 & 17. Nhân viên chi nhánh A không đọc/sửa yêu cầu chi nhánh B và không sửa branchId vượt quyền")
     void crossBranchAccessAndBranchIdTamperingRejectedWith403() throws Exception {
-        BookingConsultationRequest reqB = createConsultation(
+        CrmTask reqB = createConsultation(
                 branchB, "Khách B", phoneSeq(2), ConsultationRequestStatus.NEW, doctorB, activeOnlineService);
         MockHttpSession sessA = sessionFor(receptionistA1);
 
@@ -290,17 +287,17 @@ class ReceptionConsultationWorkflowIntegrationTest {
                 .andExpect(status().isForbidden());
 
         // Đọc chi tiết, xác minh bệnh nhân, hoặc thao tác trên yêu cầu chi nhánh B -> 403
-        mockMvc.perform(get("/reception/consultations/api/" + reqB.getRequestId())
+        mockMvc.perform(get("/reception/consultations/api/" + reqB.getTaskId())
                         .session(sessA)
                         .with(user(receptionistA1.getUsername()).roles("USER")))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(get("/reception/consultations/api/" + reqB.getRequestId() + "/verify-patient")
+        mockMvc.perform(get("/reception/consultations/api/" + reqB.getTaskId() + "/verify-patient")
                         .session(sessA)
                         .with(user(receptionistA1.getUsername()).roles("USER")))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(post("/reception/consultations/api/" + reqB.getRequestId() + "/claim")
+        mockMvc.perform(post("/reception/consultations/api/" + reqB.getTaskId() + "/claim")
                         .with(csrf())
                         .session(sessA)
                         .with(user(receptionistA1.getUsername()).roles("USER"))
@@ -309,7 +306,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
                 .andExpect(status().isForbidden());
 
         // Thử sửa branchId trong body convert của yêu cầu thuộc branchA để trỏ sang branchB -> 403
-        BookingConsultationRequest reqA = createConsultation(
+        CrmTask reqA = createConsultation(
                 branchA, "Khách A", phoneSeq(3), ConsultationRequestStatus.NEW, doctorA, activeOnlineService);
         Map<String, Object> tamperBody = Map.of(
                 "requestKey", UUID.randomUUID().toString(),
@@ -320,7 +317,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
                 "patientDob", "1995-05-10",
                 "patientGender", "Nam"
         );
-        mockMvc.perform(post("/reception/consultations/api/" + reqA.getRequestId() + "/convert")
+        mockMvc.perform(post("/reception/consultations/api/" + reqA.getTaskId() + "/convert")
                         .with(csrf())
                         .session(sessA)
                         .with(user(receptionistA1.getUsername()).roles("USER"))
@@ -335,7 +332,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
     @Test
     @DisplayName("4. APPOINTMENT_VIEW chỉ đọc, mọi thao tác sửa trả 403; Bác sĩ thuần túy bị chặn 403")
     void appointmentViewReadOnlyAndPureDoctorDenied() throws Exception {
-        BookingConsultationRequest reqA = createConsultation(
+        CrmTask reqA = createConsultation(
                 branchA, "Khách Xem", phoneSeq(1), ConsultationRequestStatus.NEW, null, activeOnlineService);
 
         MockHttpSession viewSess = sessionFor(viewerA);
@@ -345,19 +342,19 @@ class ReceptionConsultationWorkflowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1));
 
-        mockMvc.perform(get("/reception/consultations/api/" + reqA.getRequestId())
+        mockMvc.perform(get("/reception/consultations/api/" + reqA.getTaskId())
                         .session(viewSess)
                         .with(user(viewerA.getUsername()).roles("USER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.canManage").value(false));
 
         // Chỉ có VIEW -> bị chặn ở claim/contact/close/convert
-        mockMvc.perform(post("/reception/consultations/api/" + reqA.getRequestId() + "/claim")
+        mockMvc.perform(post("/reception/consultations/api/" + reqA.getTaskId() + "/claim")
                         .with(csrf()).session(viewSess).with(user(viewerA.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(post("/reception/consultations/api/" + reqA.getRequestId() + "/close")
+        mockMvc.perform(post("/reception/consultations/api/" + reqA.getTaskId() + "/close")
                         .with(csrf()).session(viewSess).with(user(viewerA.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Thử đóng\"}"))
                 .andExpect(status().isForbidden());
@@ -376,7 +373,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
     @Test
     @DisplayName("5 & 6. Hai lễ tân cùng nhận xử lý đồng thời: chỉ 1 người thành công, không thể ghi đè phụ trách")
     void concurrentClaimAllowsOnlyOneAndPreventsOverwrite() throws Exception {
-        BookingConsultationRequest reqA = createConsultation(
+        CrmTask reqA = createConsultation(
                 branchA, "Khách Tranh Chấp", phoneSeq(4), ConsultationRequestStatus.NEW, null, activeOnlineService);
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -386,7 +383,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
 
         Callable<Void> c1 = () -> {
             barrier.await(5, TimeUnit.SECONDS);
-            int code = mockMvc.perform(post("/reception/consultations/api/" + reqA.getRequestId() + "/claim")
+            int code = mockMvc.perform(post("/reception/consultations/api/" + reqA.getTaskId() + "/claim")
                             .with(csrf()).session(sessionFor(receptionistA1))
                             .with(user(receptionistA1.getUsername()).roles("USER"))
                             .contentType(MediaType.APPLICATION_JSON).content("{}"))
@@ -397,7 +394,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
         };
         Callable<Void> c2 = () -> {
             barrier.await(5, TimeUnit.SECONDS);
-            int code = mockMvc.perform(post("/reception/consultations/api/" + reqA.getRequestId() + "/claim")
+            int code = mockMvc.perform(post("/reception/consultations/api/" + reqA.getTaskId() + "/claim")
                             .with(csrf()).session(sessionFor(receptionistA2))
                             .with(user(receptionistA2.getUsername()).roles("USER"))
                             .contentType(MediaType.APPLICATION_JSON).content("{}"))
@@ -420,17 +417,17 @@ class ReceptionConsultationWorkflowIntegrationTest {
         assertEquals(1, conflictCount.get());
 
         // Thử claim lại trực tiếp bởi người còn lại hoặc ADMIN -> 409 CONFLICT
-        mockMvc.perform(post("/reception/consultations/api/" + reqA.getRequestId() + "/claim")
+        mockMvc.perform(post("/reception/consultations/api/" + reqA.getTaskId() + "/claim")
                         .with(csrf()).session(sessionFor(adminUser))
                         .with(user(adminUser.getUsername()).roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"handledByUserId\":" + receptionistB.getUserId() + "}"))
                 .andExpect(status().isConflict());
 
-        BookingConsultationRequest reloaded = consultationRepository.findDetailById(reqA.getRequestId()).orElseThrow();
-        assertNotNull(reloaded.getHandledByUser());
-        assertNotNull(reloaded.getClaimedAt());
-        Long ownerId = reloaded.getHandledByUser().getUserId();
+        CrmTask reloaded = crmTaskRepository.findByIdWithDetails(reqA.getTaskId()).orElseThrow();
+        assertNotNull(reloaded.getTaskPayload().getHandledByUserId());
+        assertNotNull(reloaded.getTaskPayload().getClaimedAt());
+        Long ownerId = reloaded.getTaskPayload().getHandledByUserId();
         assertTrue(ownerId.equals(receptionistA1.getUserId()) || ownerId.equals(receptionistA2.getUserId()));
     }
 
@@ -440,36 +437,37 @@ class ReceptionConsultationWorkflowIntegrationTest {
     @Test
     @DisplayName("7. Bàn giao hợp lệ ghi đủ log HANDOVER & SystemAuditLog; chặn bàn giao sang nhân sự chi nhánh khác")
     void handoverUpdatesAssigneeWithLogsAndBlocksCrossBranchTarget() throws Exception {
-        BookingConsultationRequest reqA = createConsultation(
+        CrmTask reqA = createConsultation(
                 branchA, "Khách Bàn Giao", phoneSeq(5), ConsultationRequestStatus.NEW, null, activeOnlineService);
         MockHttpSession sessA1 = sessionFor(receptionistA1);
 
-        mockMvc.perform(post("/reception/consultations/api/" + reqA.getRequestId() + "/claim")
+        mockMvc.perform(post("/reception/consultations/api/" + reqA.getTaskId() + "/claim")
                         .with(csrf()).session(sessA1).with(user(receptionistA1.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isOk());
 
         // Bàn giao sang lễ tân chi nhánh B -> 403 FORBIDDEN
-        mockMvc.perform(post("/reception/consultations/api/" + reqA.getRequestId() + "/handover")
+        mockMvc.perform(post("/reception/consultations/api/" + reqA.getTaskId() + "/handover")
                         .with(csrf()).session(sessA1).with(user(receptionistA1.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"targetUserId\":" + receptionistB.getUserId() + ",\"reason\":\"Đổi ca\"}"))
                 .andExpect(status().isForbidden());
 
         // Bàn giao sang lễ tân A2 cùng chi nhánh -> 200 OK + ghi log & audit
-        mockMvc.perform(post("/reception/consultations/api/" + reqA.getRequestId() + "/handover")
+        mockMvc.perform(post("/reception/consultations/api/" + reqA.getTaskId() + "/handover")
                         .with(csrf()).session(sessA1).with(user(receptionistA1.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"targetUserId\":" + receptionistA2.getUserId() + ",\"reason\":\"Hết ca sáng\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.item.handledByUserId").value(receptionistA2.getUserId()));
 
-        List<BookingConsultationLog> logs = consultationLogRepository.findHistoryByRequestId(reqA.getRequestId());
+        CrmTask reloadedHandover = crmTaskRepository.findByIdWithDetails(reqA.getTaskId()).orElseThrow();
+        List<com.cvdcms.entity.vo.CrmInteractionVO> logs = reloadedHandover.getInteractionsLog();
         assertEquals(2, logs.size());
-        assertEquals(ConsultationLogAction.HANDOVER, logs.get(1).getAction());
-        assertEquals(receptionistA1.getUserId(), logs.get(1).getActorUser().getUserId());
-        assertEquals(receptionistA2.getUserId(), logs.get(1).getTargetUser().getUserId());
-        assertFalse(auditLogRepository.findByEntityTableAndEntityIdOrderByCreatedAtDesc("booking_consultation_requests", reqA.getRequestId()).isEmpty());
+        assertEquals(ConsultationLogAction.HANDOVER.name(), logs.get(1).getAction());
+        assertEquals(receptionistA1.getUserId(), logs.get(1).getActorUserId());
+        assertEquals(receptionistA2.getUserId(), logs.get(1).getTargetUserId());
+        assertFalse(auditLogRepository.findByEntityTableAndEntityIdOrderByCreatedAtDesc("crm_tasks", reqA.getTaskId()).isEmpty());
     }
 
     // =========================================================================
@@ -478,12 +476,12 @@ class ReceptionConsultationWorkflowIntegrationTest {
     @Test
     @DisplayName("8, 9, 10, 19. Liên hệ không ghi đè lịch sử; CLOSED, CANCELLED cũ và CONVERTED bị chặn liên hệ/chuyển đổi")
     void contactLogsAppendWithoutOverwriteAndTerminalStatesAreBlocked() throws Exception {
-        BookingConsultationRequest req = createConsultation(
+        CrmTask req = createConsultation(
                 branchA, "Khách Liên Hệ", phoneSeq(6), ConsultationRequestStatus.NEW, null, activeOnlineService);
         MockHttpSession sessA1 = sessionFor(receptionistA1);
 
         // Lần gọi 1: NO_ANSWER -> NEW chuyển CONTACTED
-        mockMvc.perform(post("/reception/consultations/api/" + req.getRequestId() + "/contact")
+        mockMvc.perform(post("/reception/consultations/api/" + req.getTaskId() + "/contact")
                         .with(csrf()).session(sessA1).with(user(receptionistA1.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"contactResult\":\"NO_ANSWER\",\"notes\":\"Thuê bao không nghe máy lần 1\"}"))
@@ -491,21 +489,21 @@ class ReceptionConsultationWorkflowIntegrationTest {
                 .andExpect(jsonPath("$.item.status").value("CONTACTED"));
 
         // Lần gọi 2: CONNECTED -> giữ CONTACTED, lưu thêm bản ghi log thứ 2
-        mockMvc.perform(post("/reception/consultations/api/" + req.getRequestId() + "/contact")
+        mockMvc.perform(post("/reception/consultations/api/" + req.getTaskId() + "/contact")
                         .with(csrf()).session(sessA1).with(user(receptionistA1.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"contactResult\":\"CONNECTED\",\"notes\":\"Khách hẹn gọi lại chiều mai\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.logs.length()").value(2));
 
-        List<BookingConsultationLog> contactLogs = consultationLogRepository.findHistoryByRequestId(req.getRequestId());
+        List<BookingConsultationLog> contactLogs = consultationLogRepository.findHistoryByRequestId(req.getTaskId());
         assertEquals("Thuê bao không nghe máy lần 1", contactLogs.get(0).getNotes());
         assertEquals(ConsultationContactResult.NO_ANSWER, contactLogs.get(0).getContactResult());
         assertEquals("Khách hẹn gọi lại chiều mai", contactLogs.get(1).getNotes());
         assertEquals(ConsultationContactResult.CONNECTED, contactLogs.get(1).getContactResult());
 
         // Đóng yêu cầu -> CLOSED
-        mockMvc.perform(post("/reception/consultations/api/" + req.getRequestId() + "/close")
+        mockMvc.perform(post("/reception/consultations/api/" + req.getTaskId() + "/close")
                         .with(csrf()).session(sessA1).with(user(receptionistA1.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reason\":\"Khách báo đã khám nơi khác\"}"))
@@ -513,7 +511,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
                 .andExpect(jsonPath("$.item.status").value("CLOSED"));
 
         // Test #8 & #9: Không thể liên hệ hoặc chuyển đổi yêu cầu CLOSED
-        mockMvc.perform(post("/reception/consultations/api/" + req.getRequestId() + "/contact")
+        mockMvc.perform(post("/reception/consultations/api/" + req.getTaskId() + "/contact")
                         .with(csrf()).session(sessA1).with(user(receptionistA1.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"contactResult\":\"CONNECTED\",\"notes\":\"Gọi lại\"}"))
@@ -527,21 +525,21 @@ class ReceptionConsultationWorkflowIntegrationTest {
                 "patientDob", "1992-01-01",
                 "patientGender", "Nam"
         );
-        mockMvc.perform(post("/reception/consultations/api/" + req.getRequestId() + "/convert")
+        mockMvc.perform(post("/reception/consultations/api/" + req.getTaskId() + "/convert")
                         .with(csrf()).session(sessA1).with(user(receptionistA1.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(convertPayload)))
                 .andExpect(status().isConflict());
 
         // Test #19: Dữ liệu CANCELLED cũ từ Đợt 2 được xử lý tương đương CLOSED
-        BookingConsultationRequest legacyCancelled = createConsultation(
+        CrmTask legacyCancelled = createConsultation(
                 branchA, "Khách Legacy Cancelled", phoneSeq(8), ConsultationRequestStatus.CANCELLED, null, activeOnlineService);
-        mockMvc.perform(get("/reception/consultations/api/" + legacyCancelled.getRequestId())
+        mockMvc.perform(get("/reception/consultations/api/" + legacyCancelled.getTaskId())
                         .session(sessA1).with(user(receptionistA1.getUsername()).roles("USER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.item.status").value("CLOSED"));
 
-        mockMvc.perform(post("/reception/consultations/api/" + legacyCancelled.getRequestId() + "/convert")
+        mockMvc.perform(post("/reception/consultations/api/" + legacyCancelled.getTaskId() + "/convert")
                         .with(csrf()).session(sessA1).with(user(receptionistA1.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(convertPayload)))
@@ -558,19 +556,19 @@ class ReceptionConsultationWorkflowIntegrationTest {
         createPatientProfileWithCode("BN1_" + uid, "Nguyễn Văn Trùng 1", sharedPhone, branchA);
         createPatientProfileWithCode("BN2_" + uid, "Nguyễn Văn Trùng 2", "+84" + sharedPhone.substring(1), branchB);
 
-        BookingConsultationRequest dupReq = createConsultation(
+        CrmTask dupReq = createConsultation(
                 branchA, "Khách Trùng SĐT", sharedPhone, ConsultationRequestStatus.NEW, null, activeOfflineService);
         MockHttpSession sessA1 = sessionFor(receptionistA1);
 
         // Bắt buộc verify trả AMBIGUOUS_CONFLICT với 2 ứng viên, không auto-pick
-        mockMvc.perform(get("/reception/consultations/api/" + dupReq.getRequestId() + "/verify-patient")
+        mockMvc.perform(get("/reception/consultations/api/" + dupReq.getTaskId() + "/verify-patient")
                         .session(sessA1).with(user(receptionistA1.getUsername()).roles("USER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("AMBIGUOUS_CONFLICT"))
                 .andExpect(jsonPath("$.candidates.length()").value(2));
 
         // Thử convert mà không truyền profileId hay createNewPatient -> 400 BAD_REQUEST
-        mockMvc.perform(post("/reception/consultations/api/" + dupReq.getRequestId() + "/convert")
+        mockMvc.perform(post("/reception/consultations/api/" + dupReq.getTaskId() + "/convert")
                         .with(csrf()).session(sessA1).with(user(receptionistA1.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"requestKey\":\"" + UUID.randomUUID() + "\"}"))
@@ -579,10 +577,10 @@ class ReceptionConsultationWorkflowIntegrationTest {
 
         // Test #12: Khách chưa có hồ sơ -> verify NOT_FOUND -> convert với createNewPatient = true + dịch vụ offline ACTIVE
         String brandNewPhone = phoneSeq(9);
-        BookingConsultationRequest newGuestReq = createConsultation(
+        CrmTask newGuestReq = createConsultation(
                 branchA, "Trần Khách Mới", brandNewPhone, ConsultationRequestStatus.NEW, null, activeOfflineService);
 
-        mockMvc.perform(get("/reception/consultations/api/" + newGuestReq.getRequestId() + "/verify-patient")
+        mockMvc.perform(get("/reception/consultations/api/" + newGuestReq.getTaskId() + "/verify-patient")
                         .session(sessA1).with(user(receptionistA1.getUsername()).roles("USER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("NOT_FOUND"));
@@ -596,7 +594,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
         convertNew.put("patientGender", "Nữ");
         convertNew.put("patientAddress", "Quận 1, TP.HCM");
 
-        mockMvc.perform(post("/reception/consultations/api/" + newGuestReq.getRequestId() + "/convert")
+        mockMvc.perform(post("/reception/consultations/api/" + newGuestReq.getTaskId() + "/convert")
                         .with(csrf()).session(sessA1).with(user(receptionistA1.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(convertNew)))
@@ -618,7 +616,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
         MockHttpSession dispatchSess = sessionFor(dispatchReceptionistA);
 
         // Test #13: Guest chọn bác sĩ ngừng hoạt động (inactiveDoctor) -> nếu gán đích danh thất bại 409; nếu không gán đích danh tuyệt đối không gán inactiveDoctor
-        BookingConsultationRequest reqInvalidDoc = createConsultation(
+        CrmTask reqInvalidDoc = createConsultation(
                 branchA, "Khách Chọn BS Lỗi", phoneSeq(3), ConsultationRequestStatus.NEW, inactiveDoctor, activeOnlineService);
 
         Map<String, Object> explicitInvalidDoc = Map.of(
@@ -626,7 +624,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
                 "profileId", existingPatient.getProfileId(),
                 "doctorId", inactiveDoctor.getStaffId()
         );
-        mockMvc.perform(post("/reception/consultations/api/" + reqInvalidDoc.getRequestId() + "/convert")
+        mockMvc.perform(post("/reception/consultations/api/" + reqInvalidDoc.getTaskId() + "/convert")
                         .with(csrf()).session(dispatchSess).with(user(dispatchReceptionistA.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(explicitInvalidDoc)))
@@ -638,7 +636,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
                 "requestKey", UUID.randomUUID().toString(),
                 "profileId", existingPatient.getProfileId()
         );
-        MvcResult okDocRes = mockMvc.perform(post("/reception/consultations/api/" + reqInvalidDoc.getRequestId() + "/convert")
+        MvcResult okDocRes = mockMvc.perform(post("/reception/consultations/api/" + reqInvalidDoc.getTaskId() + "/convert")
                         .with(csrf()).session(dispatchSess).with(user(dispatchReceptionistA.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(autoDoctorPayload)))
@@ -650,18 +648,18 @@ class ReceptionConsultationWorkflowIntegrationTest {
 
         // Test #14: Dịch vụ ngừng hoạt động -> 400 BAD_REQUEST
         PatientProfile p2 = createPatientProfileWithCode("BN4_" + uid, "Phạm Văn B", phoneSeq(4), branchA);
-        BookingConsultationRequest reqBadSvc = createConsultation(
+        CrmTask reqBadSvc = createConsultation(
                 branchA, "Khách DV Ngừng", phoneSeq(5), ConsultationRequestStatus.NEW, doctorA, inactiveService);
-        mockMvc.perform(post("/reception/consultations/api/" + reqBadSvc.getRequestId() + "/convert")
+        mockMvc.perform(post("/reception/consultations/api/" + reqBadSvc.getTaskId() + "/convert")
                         .with(csrf()).session(dispatchSess).with(user(dispatchReceptionistA.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"requestKey\":\"" + UUID.randomUUID() + "\",\"profileId\":" + p2.getProfileId() + "}"))
                 .andExpect(status().isBadRequest());
 
         // Test #15a: Đặt trùng cùng buổi cho existingPatient -> 409 CONFLICT
-        BookingConsultationRequest reqDupAppt = createConsultation(
+        CrmTask reqDupAppt = createConsultation(
                 branchA, "Khách Trùng Buổi", existingPatient.getPhoneNumber(), ConsultationRequestStatus.NEW, doctorA, activeOnlineService);
-        mockMvc.perform(post("/reception/consultations/api/" + reqDupAppt.getRequestId() + "/convert")
+        mockMvc.perform(post("/reception/consultations/api/" + reqDupAppt.getTaskId() + "/convert")
                         .with(csrf()).session(dispatchSess).with(user(dispatchReceptionistA.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"requestKey\":\"" + UUID.randomUUID() + "\",\"profileId\":" + existingPatient.getProfileId() + "}"))
@@ -676,14 +674,14 @@ class ReceptionConsultationWorkflowIntegrationTest {
         capPolicy.setDoctorCapacity(1);
         sessionPolicyRepository.saveAndFlush(capPolicy);
 
-        BookingConsultationRequest reqFull = createConsultation(
+        CrmTask reqFull = createConsultation(
                 branchA, "Khách Hết Chỗ", p2.getPhoneNumber(), ConsultationRequestStatus.NEW, doctorA, activeOnlineService);
-        mockMvc.perform(post("/reception/consultations/api/" + reqFull.getRequestId() + "/convert")
+        mockMvc.perform(post("/reception/consultations/api/" + reqFull.getTaskId() + "/convert")
                         .with(csrf()).session(dispatchSess).with(user(dispatchReceptionistA.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"requestKey\":\"" + UUID.randomUUID() + "\",\"profileId\":" + p2.getProfileId() + "}"))
                 .andExpect(status().isConflict());
-        assertEquals(ConsultationRequestStatus.NEW, consultationRepository.findDetailById(reqFull.getRequestId()).orElseThrow().getStatus());
+        assertEquals(ConsultationRequestStatus.NEW.name(), crmTaskRepository.findByIdWithDetails(reqFull.getTaskId()).orElseThrow().getStatus());
     }
 
     // =========================================================================
@@ -693,7 +691,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
     @DisplayName("10, 16, 17. Chuyển đổi đồng thời chỉ tạo 1 Appointment; gửi lại cùng requestKey không tạo lịch thứ hai")
     void concurrentConvertAndIdempotentReplayCreateExactlyOneAppointment() throws Exception {
         PatientProfile p1 = createPatientProfileWithCode("BN5_" + uid, "Hoàng Thị Concurrent", phoneSeq(6), branchA);
-        BookingConsultationRequest req = createConsultation(
+        CrmTask req = createConsultation(
                 branchA, "Khách Đồng Thời", p1.getPhoneNumber(), ConsultationRequestStatus.NEW, null, activeOnlineService);
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -705,7 +703,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
 
         Callable<Void> t1 = () -> {
             barrier.await(5, TimeUnit.SECONDS);
-            int code = mockMvc.perform(post("/reception/consultations/api/" + req.getRequestId() + "/convert")
+            int code = mockMvc.perform(post("/reception/consultations/api/" + req.getTaskId() + "/convert")
                             .with(csrf()).session(sessionFor(receptionistA1))
                             .with(user(receptionistA1.getUsername()).roles("USER"))
                             .contentType(MediaType.APPLICATION_JSON)
@@ -717,7 +715,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
         };
         Callable<Void> t2 = () -> {
             barrier.await(5, TimeUnit.SECONDS);
-            int code = mockMvc.perform(post("/reception/consultations/api/" + req.getRequestId() + "/convert")
+            int code = mockMvc.perform(post("/reception/consultations/api/" + req.getTaskId() + "/convert")
                             .with(csrf()).session(sessionFor(receptionistA2))
                             .with(user(receptionistA2.getUsername()).roles("USER"))
                             .contentType(MediaType.APPLICATION_JSON)
@@ -741,13 +739,13 @@ class ReceptionConsultationWorkflowIntegrationTest {
         assertEquals(1, conflictCount.get());
         assertEquals(1, appointmentRepository.count());
 
-        BookingConsultationRequest converted = consultationRepository.findDetailById(req.getRequestId()).orElseThrow();
-        assertEquals(ConsultationRequestStatus.CONVERTED, converted.getStatus());
-        String usedKey = converted.getConvertRequestKey();
-        User winningOwner = converted.getHandledByUser();
+        CrmTask converted = crmTaskRepository.findByIdWithDetails(req.getTaskId()).orElseThrow();
+        assertEquals(ConsultationRequestStatus.CONVERTED.name(), converted.getStatus());
+        String usedKey = converted.getTaskPayload().getConvertRequestKey();
+        User winningOwner = userRepository.findById(converted.getTaskPayload().getHandledByUserId()).orElseThrow();
 
         // Gửi lại đúng convertRequestKey đã thắng -> trả idempotent 200 replayed=true, vẫn 1 Appointment
-        mockMvc.perform(post("/reception/consultations/api/" + req.getRequestId() + "/convert")
+        mockMvc.perform(post("/reception/consultations/api/" + req.getTaskId() + "/convert")
                         .with(csrf()).session(sessionFor(winningOwner))
                         .with(user(winningOwner.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -757,7 +755,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
         assertEquals(1, appointmentRepository.count());
 
         // Gửi lại với requestKey mới sau khi đã CONVERTED -> 409 CONFLICT (Test #10)
-        mockMvc.perform(post("/reception/consultations/api/" + req.getRequestId() + "/convert")
+        mockMvc.perform(post("/reception/consultations/api/" + req.getTaskId() + "/convert")
                         .with(csrf()).session(sessionFor(winningOwner))
                         .with(user(winningOwner.getUsername()).roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -773,7 +771,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
     @DisplayName("18. Lỗi giữa chừng khi convert: rollback sạch PatientProfile mới, Appointment và giữ nguyên trạng thái Consultation")
     void midTransactionFailureRollsBackPatientAppointmentAndConsultation() throws Exception {
         String brandNewPhone = phoneSeq(7);
-        BookingConsultationRequest req = createConsultation(
+        CrmTask req = createConsultation(
                 branchA, "Khách Rollback", brandNewPhone, ConsultationRequestStatus.NEW, null, activeOnlineService);
         long profilesBefore = patientProfileRepository.count();
 
@@ -788,7 +786,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
                     "patientGender", "Nam"
             );
             assertThrows(Exception.class, () ->
-                    mockMvc.perform(post("/reception/consultations/api/" + req.getRequestId() + "/convert")
+                    mockMvc.perform(post("/reception/consultations/api/" + req.getTaskId() + "/convert")
                             .with(csrf()).session(sessionFor(receptionistA1))
                             .with(user(receptionistA1.getUsername()).roles("USER"))
                             .contentType(MediaType.APPLICATION_JSON)
@@ -800,11 +798,11 @@ class ReceptionConsultationWorkflowIntegrationTest {
         entityManager.clear();
         assertEquals(profilesBefore, patientProfileRepository.count(), "Không được để lại PatientProfile dở dang");
         assertEquals(0, appointmentRepository.count(), "Không được để lại Appointment dở dang");
-        BookingConsultationRequest untouched = consultationRepository.findDetailById(req.getRequestId()).orElseThrow();
-        assertEquals(ConsultationRequestStatus.NEW, untouched.getStatus());
-        assertNull(untouched.getConvertedAppointment());
-        assertNull(untouched.getConvertRequestKey());
-        assertEquals(0, consultationLogRepository.findHistoryByRequestId(req.getRequestId()).size());
+        CrmTask untouched = crmTaskRepository.findByIdWithDetails(req.getTaskId()).orElseThrow();
+        assertEquals(ConsultationRequestStatus.NEW.name(), untouched.getStatus());
+        assertNull(untouched.getAppointment());
+        assertNull(untouched.getTaskPayload().getConvertRequestKey());
+        assertTrue(untouched.getInteractionsLog() == null || untouched.getInteractionsLog().isEmpty());
     }
 
     // =========================================================================

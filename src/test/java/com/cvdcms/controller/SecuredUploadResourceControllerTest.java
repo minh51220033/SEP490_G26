@@ -1,12 +1,14 @@
 package com.cvdcms.controller;
 
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.NanopixXraySyncLog;
 import com.cvdcms.entity.PatientProfile;
 import com.cvdcms.entity.Role;
+import com.cvdcms.entity.SystemAuditLog;
 import com.cvdcms.entity.User;
-import com.cvdcms.repository.NanopixXraySyncLogRepository;
+import com.cvdcms.entity.vo.NanopixSyncMetaVO;
+import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.repository.UserRepository;
+import com.cvdcms.service.AuditService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -31,7 +33,7 @@ class SecuredUploadResourceControllerTest {
 
     private SecuredUploadResourceController controller;
     private UserRepository userRepository;
-    private NanopixXraySyncLogRepository nanopixRepository;
+    private SystemAuditLogRepository auditLogRepository;
     private MockHttpSession sessionWithDoctor;
     private MockHttpSession sessionWithPatient;
     private MockHttpSession sessionWithAdmin;
@@ -47,9 +49,9 @@ class SecuredUploadResourceControllerTest {
     @BeforeEach
     void setUp() throws IOException {
         userRepository = mock(UserRepository.class);
-        nanopixRepository = mock(NanopixXraySyncLogRepository.class);
+        auditLogRepository = mock(SystemAuditLogRepository.class);
 
-        controller = new SecuredUploadResourceController(userRepository, nanopixRepository);
+        controller = new SecuredUploadResourceController(userRepository, auditLogRepository);
         ReflectionTestUtils.setField(controller, "uploadDir", tempDir.toString());
 
         Branch branch1 = new Branch();
@@ -201,14 +203,20 @@ class SecuredUploadResourceControllerTest {
         Files.writeString(testFile, "PATIENT_XRAY");
 
         PatientProfile ownProfile = new PatientProfile();
+        ownProfile.setProfileId(101L);
         ownProfile.setUser(patientUser);
 
-        NanopixXraySyncLog syncLog = new NanopixXraySyncLog();
-        syncLog.setImageUrl("/uploads/nanopix/own_xray.jpg");
-        syncLog.setMatchedProfile(ownProfile);
+        SystemAuditLog syncLog = new SystemAuditLog();
+        syncLog.setEntityTable("NANOPIX_XRAY_SYNC");
+        syncLog.setEntityId(ownProfile.getProfileId());
+        syncLog.setMetadataJson(AuditService.serialize(NanopixSyncMetaVO.builder()
+                .imageUrl("/uploads/nanopix/own_xray.jpg")
+                .matchedProfileId(ownProfile.getProfileId())
+                .matchedUserId(patientUser.getUserId())
+                .build()));
 
-        when(nanopixRepository.findFirstByImageUrlOrderByCapturedAtDesc("/uploads/nanopix/own_xray.jpg"))
-                .thenReturn(Optional.of(syncLog));
+        when(auditLogRepository.findByEntityTableOrderByCreatedAtDescLogIdDesc("NANOPIX_XRAY_SYNC"))
+                .thenReturn(java.util.List.of(syncLog));
 
         ResponseEntity<Resource> response = controller.getSecuredFile("nanopix", "own_xray.jpg", sessionWithPatient);
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -225,14 +233,20 @@ class SecuredUploadResourceControllerTest {
         User otherPatient = new User();
         otherPatient.setUserId(999L);
         PatientProfile otherProfile = new PatientProfile();
+        otherProfile.setProfileId(999L);
         otherProfile.setUser(otherPatient);
 
-        NanopixXraySyncLog syncLog = new NanopixXraySyncLog();
-        syncLog.setImageUrl("/uploads/nanopix/other_xray.jpg");
-        syncLog.setMatchedProfile(otherProfile);
+        SystemAuditLog syncLog = new SystemAuditLog();
+        syncLog.setEntityTable("NANOPIX_XRAY_SYNC");
+        syncLog.setEntityId(otherProfile.getProfileId());
+        syncLog.setMetadataJson(AuditService.serialize(NanopixSyncMetaVO.builder()
+                .imageUrl("/uploads/nanopix/other_xray.jpg")
+                .matchedProfileId(otherProfile.getProfileId())
+                .matchedUserId(otherPatient.getUserId())
+                .build()));
 
-        when(nanopixRepository.findFirstByImageUrlOrderByCapturedAtDesc("/uploads/nanopix/other_xray.jpg"))
-                .thenReturn(Optional.of(syncLog));
+        when(auditLogRepository.findByEntityTableOrderByCreatedAtDescLogIdDesc("NANOPIX_XRAY_SYNC"))
+                .thenReturn(java.util.List.of(syncLog));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
                 controller.getSecuredFile("nanopix", "other_xray.jpg", sessionWithPatient)
@@ -248,12 +262,14 @@ class SecuredUploadResourceControllerTest {
         Path testFile = categoryDir.resolve("unmatched_xray.jpg");
         Files.writeString(testFile, "UNMATCHED_XRAY");
 
-        NanopixXraySyncLog syncLog = new NanopixXraySyncLog();
-        syncLog.setImageUrl("/uploads/nanopix/unmatched_xray.jpg");
-        syncLog.setMatchedProfile(null); // Chưa khớp hồ sơ nào
+        SystemAuditLog syncLog = new SystemAuditLog();
+        syncLog.setEntityTable("NANOPIX_XRAY_SYNC");
+        syncLog.setMetadataJson(AuditService.serialize(NanopixSyncMetaVO.builder()
+                .imageUrl("/uploads/nanopix/unmatched_xray.jpg")
+                .build()));
 
-        when(nanopixRepository.findFirstByImageUrlOrderByCapturedAtDesc("/uploads/nanopix/unmatched_xray.jpg"))
-                .thenReturn(Optional.of(syncLog));
+        when(auditLogRepository.findByEntityTableOrderByCreatedAtDescLogIdDesc("NANOPIX_XRAY_SYNC"))
+                .thenReturn(java.util.List.of(syncLog));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
                 controller.getSecuredFile("nanopix", "unmatched_xray.jpg", sessionWithPatient)
@@ -272,12 +288,16 @@ class SecuredUploadResourceControllerTest {
         Branch branch2 = new Branch();
         branch2.setBranchId(2L);
 
-        NanopixXraySyncLog syncLog = new NanopixXraySyncLog();
-        syncLog.setImageUrl("/uploads/nanopix/branch2_xray.jpg");
+        SystemAuditLog syncLog = new SystemAuditLog();
+        syncLog.setEntityTable("NANOPIX_XRAY_SYNC");
         syncLog.setBranch(branch2);
+        syncLog.setMetadataJson(AuditService.serialize(NanopixSyncMetaVO.builder()
+                .imageUrl("/uploads/nanopix/branch2_xray.jpg")
+                .branchId(2L)
+                .build()));
 
-        when(nanopixRepository.findFirstByImageUrlOrderByCapturedAtDesc("/uploads/nanopix/branch2_xray.jpg"))
-                .thenReturn(Optional.of(syncLog));
+        when(auditLogRepository.findByEntityTableOrderByCreatedAtDescLogIdDesc("NANOPIX_XRAY_SYNC"))
+                .thenReturn(java.util.List.of(syncLog));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
                 controller.getSecuredFile("nanopix", "branch2_xray.jpg", sessionWithDoctor)
@@ -296,12 +316,16 @@ class SecuredUploadResourceControllerTest {
         Branch branch2 = new Branch();
         branch2.setBranchId(2L);
 
-        NanopixXraySyncLog syncLog = new NanopixXraySyncLog();
-        syncLog.setImageUrl("/uploads/nanopix/branch2_xray_admin.jpg");
+        SystemAuditLog syncLog = new SystemAuditLog();
+        syncLog.setEntityTable("NANOPIX_XRAY_SYNC");
         syncLog.setBranch(branch2);
+        syncLog.setMetadataJson(AuditService.serialize(NanopixSyncMetaVO.builder()
+                .imageUrl("/uploads/nanopix/branch2_xray_admin.jpg")
+                .branchId(2L)
+                .build()));
 
-        when(nanopixRepository.findFirstByImageUrlOrderByCapturedAtDesc("/uploads/nanopix/branch2_xray_admin.jpg"))
-                .thenReturn(Optional.of(syncLog));
+        when(auditLogRepository.findByEntityTableOrderByCreatedAtDescLogIdDesc("NANOPIX_XRAY_SYNC"))
+                .thenReturn(java.util.List.of(syncLog));
 
         ResponseEntity<Resource> response = controller.getSecuredFile("nanopix", "branch2_xray_admin.jpg", sessionWithAdmin);
         assertEquals(HttpStatus.OK, response.getStatusCode());

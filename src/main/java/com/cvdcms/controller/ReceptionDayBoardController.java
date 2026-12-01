@@ -2,9 +2,10 @@ package com.cvdcms.controller;
 
 import com.cvdcms.security.PatientAccess;
 import com.cvdcms.repository.ReceptionVisitRepository;
-import com.cvdcms.repository.DentalChairRepository;
+import com.cvdcms.repository.ClinicResourceRepository;
 import com.cvdcms.entity.Visit;
-import com.cvdcms.entity.DentalChair;
+import com.cvdcms.entity.ClinicResource;
+import com.cvdcms.entity.enums.ClinicResourceType;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -28,13 +29,13 @@ import java.util.stream.Collectors;
 public class ReceptionDayBoardController {
     private final PatientAccess access;
     private final ReceptionVisitRepository visits;
-    private final DentalChairRepository chairs;
+    private final ClinicResourceRepository clinicResources;
 
     public ReceptionDayBoardController(PatientAccess access, ReceptionVisitRepository visits,
-            DentalChairRepository chairs) {
+            ClinicResourceRepository clinicResources) {
         this.access = access;
         this.visits = visits;
-        this.chairs = chairs;
+        this.clinicResources = clinicResources;
     }
 
     @GetMapping
@@ -53,9 +54,13 @@ public class ReceptionDayBoardController {
         PatientAccess.Scope scope = access.require(session);
         if (branchId == null || !scope.permits(branchId)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         List<Visit> day = visits.forDay(branchId, date.atStartOfDay(), date.plusDays(1).atStartOfDay());
-        Map<Long, DentalChair> byChair = chairs.findAllById(day.stream().map(Visit::getChairId)
-                .filter(Objects::nonNull).distinct().toList()).stream()
-                .collect(Collectors.toMap(DentalChair::getChairId, Function.identity()));
+        List<Long> chairIds = day.stream().map(Visit::getChairId)
+                .filter(Objects::nonNull).distinct().toList();
+        Map<Long, ClinicResource> byChair = chairIds.isEmpty()
+                ? Map.of()
+                : clinicResources.findByResourceIdInAndResourceType(chairIds, ClinicResourceType.DENTAL_CHAIR)
+                        .stream()
+                        .collect(Collectors.toMap(ClinicResource::getChairId, Function.identity()));
         return day.stream().filter(v -> v.getAppointmentId() != null).map(v -> new Assignment(
                 v.getAppointmentId(), v.getPrimaryDoctor() == null ? null : v.getPrimaryDoctor().getFullName(),
                 v.getChairId() == null || !byChair.containsKey(v.getChairId()) ? null

@@ -3,7 +3,6 @@ package com.cvdcms.controller;
 import com.cvdcms.DTO.OperatingExpenseRequestDTO;
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.OperatingExpense;
-import com.cvdcms.entity.StaffBranchAssignment;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.AssignmentStatus;
@@ -12,7 +11,7 @@ import com.cvdcms.entity.enums.RefundMethod;
 import com.cvdcms.repository.BranchRepository;
 import com.cvdcms.repository.OperatingExpenseRepository;
 import com.cvdcms.repository.RefundRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
+import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.SupplierPaymentRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.OperatingExpenseService;
@@ -55,7 +54,7 @@ public class ExpensePageController {
     private final OperatingExpenseService operatingExpenseService;
     private final BranchRepository branchRepository;
     private final UserRepository userRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private final StaffProfileRepository staffProfileRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private OperatingExpenseRepository operatingExpenseRepository;
@@ -68,12 +67,12 @@ public class ExpensePageController {
             OperatingExpenseService operatingExpenseService,
             BranchRepository branchRepository,
             UserRepository userRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository
+            StaffProfileRepository staffProfileRepository
     ) {
         this.operatingExpenseService = operatingExpenseService;
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
+        this.staffProfileRepository = staffProfileRepository;
     }
 
     /**
@@ -112,7 +111,9 @@ public class ExpensePageController {
         if (isFinanceAdminOrAccountant(userId)) {
             return branchRepository.findAll();
         }
-        List<Long> branchIds = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE);
+        List<Long> branchIds = staffProfileRepository.findByUserUserId(userId)
+                .map(sp -> (List<Long>) new ArrayList<>(sp.getActiveBranchIds()))
+                .orElseGet(List::of);
         if (branchIds.isEmpty()) {
             User u = userRepository.findById(userId).orElse(null);
             if (u != null && u.getBranch() != null && u.getBranch().getBranchId() != null) {
@@ -279,20 +280,20 @@ public class ExpensePageController {
                 allowedBranchIdSet.add(b.getBranchId());
             }
         }
-        List<StaffBranchAssignment> activeAssignments = staffBranchAssignmentRepository.findAllByStatus(AssignmentStatus.ACTIVE);
+        List<StaffProfile> activeStaff = staffProfileRepository.findByStatus(com.cvdcms.entity.enums.StaffStatus.ACTIVE);
         Map<Long, StaffProfile> staffMap = new LinkedHashMap<>();
         Map<Long, Set<Long>> staffBranchesMap = new LinkedHashMap<>();
-        for (StaffBranchAssignment a : activeAssignments) {
-            if (a.getStaff() == null || a.getBranch() == null || a.getBranch().getBranchId() == null) {
+        for (StaffProfile sp : activeStaff) {
+            if (sp == null || sp.getStaffId() == null) {
                 continue;
             }
-            Long branchId = a.getBranch().getBranchId();
-            if (!allowedBranchIdSet.contains(branchId)) {
-                continue;
+            for (Long branchId : sp.getActiveBranchIds()) {
+                if (branchId == null || !allowedBranchIdSet.contains(branchId)) {
+                    continue;
+                }
+                staffMap.putIfAbsent(sp.getStaffId(), sp);
+                staffBranchesMap.computeIfAbsent(sp.getStaffId(), k -> new LinkedHashSet<>()).add(branchId);
             }
-            Long staffId = a.getStaff().getStaffId();
-            staffMap.putIfAbsent(staffId, a.getStaff());
-            staffBranchesMap.computeIfAbsent(staffId, k -> new LinkedHashSet<>()).add(branchId);
         }
         List<StaffRecipientOption> options = new ArrayList<>();
         for (Map.Entry<Long, StaffProfile> entry : staffMap.entrySet()) {

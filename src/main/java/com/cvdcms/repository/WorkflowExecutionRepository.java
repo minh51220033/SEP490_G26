@@ -18,7 +18,7 @@ public interface WorkflowExecutionRepository extends JpaRepository<WorkflowExecu
 
     List<WorkflowExecution> findByVisit_VisitId(Long visitId);
 
-    Optional<WorkflowExecution> findFirstByVisit_VisitIdAndVersion_Template_Service_ServiceId(Long visitId, Long serviceId);
+    Optional<WorkflowExecution> findFirstByVisit_VisitIdAndService_ServiceId(Long visitId, Long serviceId);
 
     List<WorkflowExecution> findByPatientProfile_ProfileIdOrderByStartedAtDesc(Long profileId);
 
@@ -28,7 +28,7 @@ public interface WorkflowExecutionRepository extends JpaRepository<WorkflowExecu
 
     List<WorkflowExecution> findByPlanStage_StageId(Long stageId);
 
-    Optional<WorkflowExecution> findFirstByPlanStage_StageIdAndVersion_Template_Service_ServiceId(Long stageId, Long serviceId);
+    Optional<WorkflowExecution> findFirstByPlanStage_StageIdAndService_ServiceId(Long stageId, Long serviceId);
 
     // FT43: khóa bản ghi khi cập nhật bước để tránh hai thao tác đồng thời làm sai thứ tự bước
     @Lock(LockModeType.PESSIMISTIC_WRITE)

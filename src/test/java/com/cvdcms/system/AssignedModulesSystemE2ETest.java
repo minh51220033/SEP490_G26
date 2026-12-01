@@ -84,7 +84,7 @@ public class AssignedModulesSystemE2ETest {
     @Autowired private SupplierPaymentRepository supplierPaymentRepository;
     @Autowired private VisitRepository visitRepository;
     @Autowired private PrescriptionRepository prescriptionRepository;
-    @Autowired private CustomerCareTaskRepository careTaskRepository;
+    @Autowired private CrmTaskRepository careTaskRepository;
     @Autowired private SystemAuditLogRepository auditLogRepository;
     @Autowired private ChatMessageRepository chatMessageRepository;
     @Autowired private ChatWebSocketController chatWebSocketController;

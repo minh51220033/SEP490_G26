@@ -1,25 +1,22 @@
 package com.cvdcms.service;
 
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.StaffBranchAssignment;
-import com.cvdcms.entity.StaffProfile;
-import com.cvdcms.entity.StaffSchedule;
-import com.cvdcms.entity.WorkShift;
-import com.cvdcms.entity.enums.AssignmentStatus;
-import com.cvdcms.entity.enums.ScheduleStatus;
-import com.cvdcms.entity.enums.StaffStatus;
-import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
-import com.cvdcms.repository.StaffProfileRepository;
-import com.cvdcms.repository.StaffScheduleRepository;
-import com.cvdcms.repository.AttendanceRecordRepository;
-import com.cvdcms.repository.LeaveRequestRepository;
-import com.cvdcms.entity.enums.LeaveStatus;
-import com.cvdcms.entity.AttendanceRecord;
 import com.cvdcms.entity.LeaveRequest;
-import java.util.Locale;
-import java.util.Optional;
-import com.cvdcms.repository.WorkShiftRepository;
+import com.cvdcms.entity.StaffProfile;
+import com.cvdcms.entity.StaffShift;
+import com.cvdcms.entity.enums.AssignmentStatus;
+import com.cvdcms.entity.enums.LeaveStatus;
+import com.cvdcms.entity.enums.ScheduleStatus;
+import com.cvdcms.entity.enums.ShiftCode;
+import com.cvdcms.entity.enums.StaffStatus;
+import com.cvdcms.repository.AppointmentRepository;
+import com.cvdcms.repository.BranchRepository;
+import com.cvdcms.repository.LeaveRequestRepository;
+import com.cvdcms.repository.StaffProfileRepository;
+import com.cvdcms.repository.StaffShiftRepository;
+import com.cvdcms.security.RbacCatalog;
+import com.cvdcms.service.StaffProfileService.StaffBranchAssignmentView;
+import com.cvdcms.service.WorkShiftService.WorkShiftView;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -29,123 +26,145 @@ import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
-// FT33 - Phân ca làm việc theo tuần & chi nhánh (SCR-33.1, SCR-33.3).
+// FT33 - Phân ca làm việc theo tuần & chi nhánh (SCR-33.1, SCR-33.3) trên bảng staff_shifts.
 @Service
 public class StaffScheduleService {
 
-    private final WorkShiftRepository shiftRepository;
-    private final StaffScheduleRepository scheduleRepository;
-    private final StaffBranchAssignmentRepository assignmentRepository;
+    public static final class StaffScheduleView {
+        private Long scheduleId;
+        private StaffProfile staff;
+        private Branch branch;
+        private LocalDate workDate;
+        private WorkShiftView shift;
+        private ScheduleStatus status = ScheduleStatus.SCHEDULED;
+        private String note;
+        private java.time.LocalDateTime createdAt;
+
+        public Long getScheduleId() { return scheduleId; }
+        public void setScheduleId(Long scheduleId) { this.scheduleId = scheduleId; }
+        public StaffProfile getStaff() { return staff; }
+        public void setStaff(StaffProfile staff) { this.staff = staff; }
+        public Branch getBranch() { return branch; }
+        public void setBranch(Branch branch) { this.branch = branch; }
+        public LocalDate getWorkDate() { return workDate; }
+        public void setWorkDate(LocalDate workDate) { this.workDate = workDate; }
+        public WorkShiftView getShift() { return shift; }
+        public void setShift(WorkShiftView shift) { this.shift = shift; }
+        public ScheduleStatus getStatus() { return status; }
+        public void setStatus(ScheduleStatus status) { this.status = status; }
+        public String getNote() { return note; }
+        public void setNote(String note) { this.note = note; }
+        public java.time.LocalDateTime getCreatedAt() { return createdAt; }
+        public void setCreatedAt(java.time.LocalDateTime createdAt) { this.createdAt = createdAt; }
+    }
+
+    private final StaffShiftRepository staffShiftRepository;
     private final StaffProfileRepository staffRepository;
     private final BranchRepository branchRepository;
-    private final AttendanceRecordRepository attendanceRepository;
     private final LeaveRequestRepository leaveRequestRepository;
 
     @Autowired(required = false)
-    private com.cvdcms.repository.AppointmentRepository appointmentRepository;
-
-    @Autowired(required = false)
-    private com.cvdcms.repository.DoctorShiftAssignmentRepository doctorShiftAssignmentRepository;
+    private AppointmentRepository appointmentRepository;
 
     @Autowired(required = false)
     private DoctorShiftAssignmentService doctorShiftAssignmentService;
 
-    public StaffScheduleService(WorkShiftRepository shiftRepository,
-                                StaffScheduleRepository scheduleRepository,
-                                StaffBranchAssignmentRepository assignmentRepository,
+    @Autowired(required = false)
+    private WorkShiftService workShiftService;
+
+    public StaffScheduleService(StaffShiftRepository staffShiftRepository,
                                 StaffProfileRepository staffRepository,
                                 BranchRepository branchRepository,
-                                AttendanceRecordRepository attendanceRepository,
                                 LeaveRequestRepository leaveRequestRepository) {
-        this.leaveRequestRepository = leaveRequestRepository;
-        this.shiftRepository = shiftRepository;
-        this.scheduleRepository = scheduleRepository;
-        this.assignmentRepository = assignmentRepository;
+        this.staffShiftRepository = staffShiftRepository;
         this.staffRepository = staffRepository;
         this.branchRepository = branchRepository;
-        this.attendanceRepository = attendanceRepository;
+        this.leaveRequestRepository = leaveRequestRepository;
     }
 
-    // Thứ Hai của tuần chứa ngày được chọn.
     public static LocalDate mondayOf(LocalDate date) {
         return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
     // ===================== CA LÀM VIỆC =====================
 
-    // Chi nhánh chưa có ca nào -> tạo 3 ca chuẩn Sáng / Chiều / Tối.
-    @Transactional
-    public List<WorkShift> getShifts(Long branchId) {
+    @Transactional(readOnly = true)
+    public List<WorkShiftView> getShifts(Long branchId) {
+        if (workShiftService != null) {
+            return workShiftService.getShiftsByBranch(branchId).stream()
+                    .filter(s -> Boolean.TRUE.equals(s.getIsActive()))
+                    .toList();
+        }
         Branch branch = branchRepository.findById(branchId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh."));
-        if (shiftRepository.countByBranchBranchId(branchId) == 0) {
-            createShift(branch, "SANG", "Ca sáng", LocalTime.of(8, 0), LocalTime.of(12, 0));
-            createShift(branch, "CHIEU", "Ca chiều", LocalTime.of(13, 30), LocalTime.of(17, 30));
-            createShift(branch, "TOI", "Ca tối", LocalTime.of(18, 0), LocalTime.of(20, 30));
-        }
-        return shiftRepository.findByBranchBranchIdAndIsActiveTrueOrderByStartTimeAsc(branchId);
-    }
-
-    private void createShift(Branch branch, String code, String name, LocalTime start, LocalTime end) {
-        WorkShift s = new WorkShift();
-        s.setBranch(branch);
-        s.setShiftCode(code);
-        s.setShiftName(name);
-        s.setStartTime(start);
-        s.setEndTime(end);
-        s.setIsActive(true);
-        shiftRepository.save(s);
+        return List.of(
+                buildShiftView(branch, ShiftCode.MORNING, ShiftCode.MORNING.getDefaultStartTime(), ShiftCode.MORNING.getDefaultEndTime()),
+                buildShiftView(branch, ShiftCode.AFTERNOON, ShiftCode.AFTERNOON.getDefaultStartTime(), ShiftCode.AFTERNOON.getDefaultEndTime()),
+                buildShiftView(branch, ShiftCode.EVENING, ShiftCode.EVENING.getDefaultStartTime(), ShiftCode.EVENING.getDefaultEndTime())
+        );
     }
 
     // ===================== SCR-33.1: MA TRẬN TUẦN =====================
 
-    // Ma trận: ngày -> (shiftId -> danh sách lịch).
     @Transactional(readOnly = true)
-    public Map<LocalDate, Map<Long, List<StaffSchedule>>> buildWeekMatrix(Long branchId,
-                                                                        LocalDate monday,
-                                                                        List<WorkShift> shifts) {
-        Map<LocalDate, Map<Long, List<StaffSchedule>>> matrix = new LinkedHashMap<>();
+    public Map<LocalDate, Map<Long, List<StaffScheduleView>>> buildWeekMatrix(Long branchId,
+                                                                          LocalDate monday,
+                                                                          List<WorkShiftView> shifts) {
+        Map<LocalDate, Map<Long, List<StaffScheduleView>>> matrix = new LinkedHashMap<>();
         for (int i = 0; i < 7; i++) {
-            Map<Long, List<StaffSchedule>> row = new LinkedHashMap<>();
-            for (WorkShift sh : shifts) {
+            Map<Long, List<StaffScheduleView>> row = new LinkedHashMap<>();
+            for (WorkShiftView sh : shifts) {
                 row.put(sh.getShiftId(), new ArrayList<>());
             }
             matrix.put(monday.plusDays(i), row);
         }
-        for (StaffSchedule s : scheduleRepository.findByBranchAndRange(branchId, monday, monday.plusDays(6))) {
-            if (s.getStatus() == ScheduleStatus.CANCELLED) {
+        for (StaffShift s : staffShiftRepository.findByBranchAndDateRangeWithDetails(branchId, monday, monday.plusDays(6))) {
+            if ("CANCELLED".equalsIgnoreCase(s.getStatus())) {
                 continue;
             }
-            Map<Long, List<StaffSchedule>> row = matrix.get(s.getWorkDate());
-            if (row != null && row.containsKey(s.getShift().getShiftId())) {
-                row.get(s.getShift().getShiftId()).add(s);
+            Map<Long, List<StaffScheduleView>> row = matrix.get(s.getShiftDate());
+            Long canonicalShiftId = s.getShiftCode() != null ? s.getShiftCode().getCanonicalId() : ShiftCode.MORNING.getCanonicalId();
+            if (row != null && row.containsKey(canonicalShiftId)) {
+                row.get(canonicalShiftId).add(toScheduleView(s));
             }
         }
         return matrix;
     }
 
-    // Nhân sự đang được phân công đang hiệu lực tại chi nhánh (để chọn xếp ca).
     @Transactional(readOnly = true)
-    public List<StaffBranchAssignment> getAssignableStaff(Long branchId) {
-        List<StaffBranchAssignment> result = new ArrayList<>();
+    public List<StaffBranchAssignmentView> getAssignableStaff(Long branchId) {
+        List<StaffBranchAssignmentView> result = new ArrayList<>();
         Set<Long> seen = new LinkedHashSet<>();
         LocalDate today = LocalDate.now();
-        for (StaffBranchAssignment a : assignmentRepository.findByBranchAndStatus(branchId, AssignmentStatus.ACTIVE)) {
-            boolean notExpired = (a.getStartDate() == null || !a.getStartDate().isAfter(today))
-                    && (a.getEndDate() == null || !a.getEndDate().isBefore(today));
-            boolean isOperationalRole = a.getRole() != null
-                    && !"ADMIN".equalsIgnoreCase(a.getRole().getRoleName())
-                    && !"ROLE_ADMIN".equalsIgnoreCase(a.getRole().getRoleName());
-            if (notExpired && isOperationalRole && a.getStaff().getStatus() == StaffStatus.ACTIVE && seen.add(a.getStaff().getStaffId())) {
-                result.add(a);
+        Branch branch = branchRepository.findById(branchId).orElse(null);
+        for (StaffProfile staff : staffRepository.findByStatus(StaffStatus.ACTIVE)) {
+            if (staff == null || staff.getStaffId() == null) continue;
+            if (!staff.getActiveBranchIds(today).contains(branchId)) continue;
+            if (RbacCatalog.isAdmin(staff.getUser())) continue;
+            if (seen.add(staff.getStaffId())) {
+                StaffBranchAssignmentView view = new StaffBranchAssignmentView();
+                view.setStaff(staff);
+                view.setBranch(branch != null ? branch : staff.getPrimaryBranch());
+                view.setStatus(AssignmentStatus.ACTIVE);
+                if (staff.getUser() != null && staff.getUser().getPrimaryRole() != null) {
+                    RbacCatalog.RoleDef roleDef = RbacCatalog.findRoleById(staff.getUser().getPrimaryRole().getStableId());
+                    if (roleDef != null) {
+                        view.setRole(RbacCatalog.toSyntheticRole(roleDef));
+                    }
+                }
+                result.add(view);
             }
         }
         return result;
@@ -163,35 +182,32 @@ public class StaffScheduleService {
         StaffProfile staff = staffRepository.lockById(staffId)
                 .or(() -> staffRepository.findById(staffId))
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân viên."));
-        WorkShift shift = shiftRepository.findById(shiftId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ca làm việc."));
 
-        if (shift.getBranch() != null && !shift.getBranch().getBranchId().equals(branchId)) {
-            throw new IllegalArgumentException("Ca làm việc không thuộc chi nhánh đã chọn.");
-        }
+        WorkShiftView shift = resolveShiftTemplate(branch, shiftId);
+        ShiftCode shiftCode = ShiftCode.fromLegacyShiftId(shiftId);
+
         if (staff.getStatus() != StaffStatus.ACTIVE) {
             throw new IllegalArgumentException("Nhân viên không ở trạng thái đang làm việc.");
         }
-        if (!assignmentRepository.hasActiveAssignment(staffId, branchId, AssignmentStatus.ACTIVE)) {
+        if (!staff.getActiveBranchIds(workDate).contains(branchId)) {
             throw new IllegalArgumentException("Nhân viên chưa được phân công làm việc tại chi nhánh này.");
         }
-        boolean isStaffAdmin = assignmentRepository.findByStaffStaffIdAndStatus(staffId, AssignmentStatus.ACTIVE)
-                .stream()
-                .anyMatch(a -> a.getRole() != null && ("ADMIN".equalsIgnoreCase(a.getRole().getRoleName()) || "ROLE_ADMIN".equalsIgnoreCase(a.getRole().getRoleName())));
+        boolean isStaffAdmin = RbacCatalog.isAdmin(staff.getUser());
         if (isStaffAdmin) {
             throw new IllegalArgumentException("Không thể xếp ca làm việc cho nhân sự có vai trò Quản trị hệ thống.");
         }
-        // FT42: Chặn phân ca nếu nhân sự/bác sĩ đã được phê duyệt nghỉ phép
-        boolean isOnApprovedLeave = leaveRequestRepository.existsOverlapping(
-                staffId, workDate, workDate, shiftId, List.of(LeaveStatus.APPROVED)
-        );
+
+        boolean isOnApprovedLeave = leaveRequestRepository.findByStaffStaffIdOrderBySubmittedAtDesc(staffId).stream()
+                .anyMatch(l -> l.getStatus() == LeaveStatus.APPROVED
+                        && l.getStartDate() != null && l.getEndDate() != null
+                        && !workDate.isBefore(l.getStartDate()) && !workDate.isAfter(l.getEndDate())
+                        && (l.getShiftCode() == null || l.getShiftCode() == shiftCode));
         if (isOnApprovedLeave) {
             throw new IllegalArgumentException(staff.getFullName() + " (" + staff.getStaffCode()
-                    + ") đã được phê duyệt nghỉ phép vào ngày " + workDate.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    + ") đã được phê duyệt nghỉ phép vào ngày " + workDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
                     + ". Không thể phân ca làm việc vào ngày nghỉ phép!");
         }
 
-        // Chống xếp trùng giờ & kiểm tra giới hạn 12h/ngày theo Điều 105 & 107 Bộ luật Lao động.
         LocalTime newStart = shift.getStartTime();
         LocalTime newEnd = shift.getEndTime();
         long newShiftMinutes = (newStart != null && newEnd != null) ? Duration.between(newStart, newEnd).toMinutes() : 0;
@@ -200,24 +216,22 @@ public class StaffScheduleService {
                     + "' vì thời lượng vượt quá 12 giờ/ngày theo Điều 105 & 107 Bộ luật Lao động.");
         }
 
-        List<StaffSchedule> existingSchedules = scheduleRepository
-                .findByStaffStaffIdAndWorkDateAndStatusNot(staffId, workDate, ScheduleStatus.CANCELLED);
+        List<StaffShift> existingShifts = staffShiftRepository
+                .findByStaffAndDateAndStatusNot(staffId, workDate, "CANCELLED");
 
         long existingMinutes = 0;
-        for (StaffSchedule ex : existingSchedules) {
-            WorkShift exShift = ex.getShift();
-            LocalTime exStart = exShift.getStartTime();
-            LocalTime exEnd = exShift.getEndTime();
-
-            // Hai khoảng thời gian [start, end] giao nhau khi: newStart < exEnd && newEnd > exStart
+        for (StaffShift ex : existingShifts) {
+            LocalTime exStart = ex.getStartTime();
+            LocalTime exEnd = ex.getEndTime();
             if (newStart.isBefore(exEnd) && newEnd.isAfter(exStart)) {
                 String timeRange = exStart + " - " + exEnd;
+                String exName = ex.getShiftCode() != null ? ex.getShiftCode().getDefaultName() : "Ca trực";
                 if (ex.getBranch().getBranchId().equals(branchId)) {
-                    throw new IllegalArgumentException("Nhân viên đã được xếp vào \"" + exShift.getShiftName()
+                    throw new IllegalArgumentException("Nhân viên đã được xếp vào \"" + exName
                             + "\" (" + timeRange + ") tại chi nhánh này.");
                 } else {
                     throw new IllegalArgumentException("Nhân viên đã có lịch làm việc tại chi nhánh \""
-                            + ex.getBranch().getBranchName() + "\" trong ca \"" + exShift.getShiftName()
+                            + ex.getBranch().getBranchName() + "\" trong ca \"" + exName
                             + "\" (" + timeRange + "). Không thể xếp trùng giờ ở hai chi nhánh.");
                 }
             }
@@ -228,52 +242,54 @@ public class StaffScheduleService {
 
         if (existingMinutes + newShiftMinutes > WorkShiftService.MAX_SHIFT_MINUTES) {
             throw new IllegalArgumentException("Theo Điều 107 Bộ luật Lao động, tổng thời giờ làm việc của nhân sự trong ngày "
-                    + workDate.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    + workDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
                     + " không được vượt quá 12 giờ (kể cả làm thêm giờ).");
         }
 
-        StaffSchedule s = new StaffSchedule();
-        s.setStaff(staff);
-        s.setBranch(branch);
-        s.setShift(shift);
-        s.setWorkDate(workDate);
-        s.setStatus(ScheduleStatus.SCHEDULED);
-        s.setNote(note == null || note.isBlank() ? null : note.trim());
-        scheduleRepository.save(s);
+        StaffShift ss = new StaffShift();
+        ss.setStaff(staff);
+        ss.setBranch(branch);
+        ss.setShiftDate(workDate);
+        ss.setShiftCode(shiftCode);
+        ss.setStartTime(newStart);
+        ss.setEndTime(newEnd);
+        ss.setStatus("ACTIVE");
+        ss.setAttendanceStatus("SCHEDULED");
+        ss.setNotes(note == null || note.isBlank() ? null : note.trim());
+        staffShiftRepository.save(ss);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean remove(Long scheduleId) {
-        StaffSchedule s = scheduleRepository.findById(scheduleId)
+        StaffShift s = staffShiftRepository.findById(scheduleId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy lịch phân ca."));
-        if (s.getWorkDate().isBefore(LocalDate.now())) {
+        if (s.getShiftDate().isBefore(LocalDate.now())) {
             throw new IllegalArgumentException("Không thể xóa ca đã qua.");
         }
         Long staffId = s.getStaff() != null ? s.getStaff().getStaffId() : null;
         if (staffId != null) {
-            // Global lock hierarchy: StaffProfile -> StaffSchedule -> Appointment
             staffRepository.lockById(staffId);
-            scheduleRepository.lockDoctorSchedulesForDate(staffId, s.getWorkDate(), ScheduleStatus.SCHEDULED);
-            s = scheduleRepository.findById(scheduleId)
+            staffShiftRepository.lockByStaffAndDateAndStatusOrderByIdAsc(staffId, s.getShiftDate(), "ACTIVE");
+            s = staffShiftRepository.findById(scheduleId)
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy lịch phân ca."));
         }
 
-        if (s.getStatus() == ScheduleStatus.SCHEDULED && appointmentRepository != null && staffId != null) {
+        if ("ACTIVE".equalsIgnoreCase(s.getStatus()) && appointmentRepository != null && staffId != null) {
             List<com.cvdcms.entity.Appointment> activeAppts = appointmentRepository.findAffectedAppointments(
-                    staffId, s.getWorkDate(), s.getWorkDate(),
+                    staffId, s.getShiftDate(), s.getShiftDate(),
                     List.of(com.cvdcms.entity.enums.AppointmentStatus.PENDING,
                             com.cvdcms.entity.enums.AppointmentStatus.CONFIRMED,
                             com.cvdcms.entity.enums.AppointmentStatus.CHECKED_IN));
             if (activeAppts != null && !activeAppts.isEmpty()) {
                 Long branchId = s.getBranch() != null ? s.getBranch().getBranchId() : null;
-                Long removedScheduleId = s.getScheduleId();
-                List<StaffSchedule> remainingScheduled = scheduleRepository.findDoctorSchedulesForDate(
-                                staffId, s.getWorkDate(), ScheduleStatus.SCHEDULED).stream()
-                        .filter(other -> !other.getScheduleId().equals(removedScheduleId))
+                Long removedId = s.getShiftId();
+                List<StaffShift> remainingActive = staffShiftRepository.findByStaffAndDateAndStatus(staffId, s.getShiftDate(), "ACTIVE")
+                        .stream()
+                        .filter(other -> !Objects.equals(other.getShiftId(), removedId))
                         .filter(other -> branchId == null || (other.getBranch() != null && branchId.equals(other.getBranch().getBranchId())))
                         .toList();
-                LocalTime removedStart = s.getShift() != null ? s.getShift().getStartTime() : null;
-                LocalTime removedEnd = s.getShift() != null ? s.getShift().getEndTime() : null;
+                LocalTime removedStart = s.getStartTime();
+                LocalTime removedEnd = s.getEndTime();
                 for (com.cvdcms.entity.Appointment app : activeAppts) {
                     if (branchId != null && app.getBranch() != null && !branchId.equals(app.getBranch().getBranchId())) {
                         continue;
@@ -281,14 +297,10 @@ public class StaffScheduleService {
                     LocalTime apptTime = app.getExpectedTime();
                     boolean fallsInRemoved = apptTime == null || removedStart == null || removedEnd == null
                             || (!apptTime.isBefore(removedStart) && apptTime.isBefore(removedEnd));
-                    if (!fallsInRemoved) {
-                        continue;
-                    }
-                    boolean coveredByOther = remainingScheduled.stream().anyMatch(other -> {
-                        WorkShift sh = other.getShift();
-                        if (sh == null || sh.getStartTime() == null || sh.getEndTime() == null) return false;
-                        return apptTime == null || (!apptTime.isBefore(sh.getStartTime()) && apptTime.isBefore(sh.getEndTime()));
-                    });
+                    if (!fallsInRemoved) continue;
+                    boolean coveredByOther = remainingActive.stream().anyMatch(other ->
+                            other.getStartTime() != null && other.getEndTime() != null
+                                    && (apptTime == null || (!apptTime.isBefore(other.getStartTime()) && apptTime.isBefore(other.getEndTime()))));
                     if (!coveredByOther) {
                         throw new IllegalStateException(
                                 "Không thể xóa ca trực vì bác sĩ vẫn còn lịch hẹn #" + app.getAppointmentCode()
@@ -298,102 +310,50 @@ public class StaffScheduleService {
             }
         }
 
-        Long currentScheduleId = s.getScheduleId();
-        boolean hasOtherActiveShiftOnDay = staffId != null && scheduleRepository
-                .findByStaffStaffIdAndWorkDateAndStatusNot(staffId, s.getWorkDate(), ScheduleStatus.CANCELLED)
-                .stream()
-                .anyMatch(other -> other.getScheduleId() != null
-                        && !other.getScheduleId().equals(currentScheduleId)
-                        && other.getStatus() == ScheduleStatus.SCHEDULED);
-        boolean removedAttendance = false;
-        // Chỉ tự động xóa bản ghi chấm công trong ngày khi nhân viên không còn ca trực nào khác trong ngày đó
-        if (!hasOtherActiveShiftOnDay && staffId != null) {
-            Optional<AttendanceRecord> attendanceOpt = attendanceRepository.findByStaffStaffIdAndWorkDate(
-                    staffId, s.getWorkDate());
-            if (attendanceOpt.isPresent()) {
-                attendanceRepository.delete(attendanceOpt.get());
-                removedAttendance = true;
-            }
-        }
-
-        boolean hasShiftRoomHistory = false;
-        if (doctorShiftAssignmentRepository != null) {
-            List<com.cvdcms.entity.DoctorShiftAssignment> linkedAssignments = doctorShiftAssignmentRepository
-                    .findByStaffSchedule_ScheduleIdAndStatusInOrderByShiftAssignmentIdAsc(
-                            s.getScheduleId(),
-                            List.of(com.cvdcms.entity.enums.DoctorShiftAssignmentStatus.values()));
-            if (!linkedAssignments.isEmpty()) {
-                hasShiftRoomHistory = true;
-                for (com.cvdcms.entity.DoctorShiftAssignment dsa : linkedAssignments) {
-                    if (dsa.getStatus() == com.cvdcms.entity.enums.DoctorShiftAssignmentStatus.ACTIVE) {
-                        dsa.setStatus(com.cvdcms.entity.enums.DoctorShiftAssignmentStatus.CANCELLED);
-                        dsa.syncActiveSlotKey();
-                        doctorShiftAssignmentRepository.save(dsa);
-                    }
-                }
-            }
-        }
-
-        if (hasShiftRoomHistory) {
-            s.setStatus(ScheduleStatus.CANCELLED);
-            scheduleRepository.save(s);
+        boolean hadAttendance = s.getActualCheckIn() != null;
+        if (s.getRoomResourceId() != null || hadAttendance) {
+            s.setStatus("CANCELLED");
+            s.setActualCheckIn(null);
+            s.setActualCheckOut(null);
+            staffShiftRepository.save(s);
         } else {
-            scheduleRepository.delete(s);
+            staffShiftRepository.delete(s);
         }
-        return removedAttendance;
+        return hadAttendance;
     }
 
-    // Sao chép lịch tuần trước sang tuần đang xem; bỏ qua ca trùng và nhân viên không còn hiệu lực.
     @Transactional
     public int copyWeek(Long branchId, LocalDate fromMonday, LocalDate toMonday) {
         int copied = 0;
-        Set<Long> doctorShiftScheduleIds = new java.util.HashSet<>();
-        if (doctorShiftAssignmentRepository != null && doctorShiftAssignmentService != null) {
-            for (com.cvdcms.entity.DoctorShiftAssignment src : doctorShiftAssignmentRepository
-                    .findByBranchAndDateRangeWithDetails(branchId, fromMonday, fromMonday.plusDays(6))) {
-                if (src.getStaffSchedule() != null && src.getStaffSchedule().getScheduleId() != null) {
-                    doctorShiftScheduleIds.add(src.getStaffSchedule().getScheduleId());
-                }
-                if (src.getStatus() != com.cvdcms.entity.enums.DoctorShiftAssignmentStatus.ACTIVE) {
-                    continue;
-                }
-                LocalDate target = toMonday.plusDays(java.time.temporal.ChronoUnit.DAYS.between(fromMonday, src.getWorkDate()));
-                if (target.isBefore(LocalDate.now())) {
-                    continue;
-                }
-                try {
-                    doctorShiftAssignmentService.assignDoctorsToRoomIsolated(
-                            branchId,
-                            target,
-                            src.getShift().getShiftId(),
-                            src.getRoom().getRoomId(),
-                            src.getChair() != null ? src.getChair().getChairId() : null,
-                            List.of(src.getStaff().getStaffId()),
-                            null,
-                            src.getNote(),
-                            null);
-                    copied++;
-                } catch (IllegalArgumentException | IllegalStateException ignored) {
-                    // Trùng ca, hết quyền phòng hoặc nghỉ phép -> bỏ qua
-                }
-            }
-        }
-        for (StaffSchedule src : scheduleRepository.findByBranchAndRange(branchId, fromMonday, fromMonday.plusDays(6))) {
-            if (src.getStatus() != ScheduleStatus.SCHEDULED) {
+        List<StaffShift> sourceShifts = staffShiftRepository.findByBranchAndDateRangeWithDetails(
+                branchId, fromMonday, fromMonday.plusDays(6));
+        for (StaffShift src : sourceShifts) {
+            if (!"ACTIVE".equalsIgnoreCase(src.getStatus())) {
                 continue;
             }
-            if (src.getScheduleId() != null && doctorShiftScheduleIds.contains(src.getScheduleId())) {
-                continue;
-            }
-            LocalDate target = toMonday.plusDays(java.time.temporal.ChronoUnit.DAYS.between(fromMonday, src.getWorkDate()));
+            LocalDate target = toMonday.plusDays(ChronoUnit.DAYS.between(fromMonday, src.getShiftDate()));
             if (target.isBefore(LocalDate.now())) {
                 continue;
             }
+            Long canonicalShiftId = src.getShiftCode() != null ? src.getShiftCode().getCanonicalId() : ShiftCode.MORNING.getCanonicalId();
             try {
-                assign(branchId, src.getStaff().getStaffId(), src.getShift().getShiftId(), target, src.getNote());
+                if (src.getRoomResourceId() != null && doctorShiftAssignmentService != null) {
+                    doctorShiftAssignmentService.assignDoctorsToRoomIsolated(
+                            branchId,
+                            target,
+                            canonicalShiftId,
+                            src.getRoomResourceId(),
+                            src.getChairResourceId(),
+                            List.of(src.getStaff().getStaffId()),
+                            null,
+                            src.getNotes(),
+                            null);
+                } else {
+                    assign(branchId, src.getStaff().getStaffId(), canonicalShiftId, target, src.getNotes());
+                }
                 copied++;
             } catch (IllegalArgumentException | IllegalStateException ignored) {
-                // Trùng ca hoặc nhân viên không còn phù hợp -> bỏ qua.
+                // Trùng ca, hết quyền phòng hoặc nghỉ phép -> bỏ qua
             }
         }
         return copied;
@@ -407,47 +367,44 @@ public class StaffScheduleService {
     }
 
     @Transactional(readOnly = true)
-    public Map<LocalDate, List<StaffSchedule>> getMyWeek(Long staffId, LocalDate monday) {
-        Map<LocalDate, List<StaffSchedule>> week = new LinkedHashMap<>();
+    public Map<LocalDate, List<StaffScheduleView>> getMyWeek(Long staffId, LocalDate monday) {
+        Map<LocalDate, List<StaffScheduleView>> week = new LinkedHashMap<>();
         for (int i = 0; i < 7; i++) {
             week.put(monday.plusDays(i), new ArrayList<>());
         }
-        for (StaffSchedule s : scheduleRepository.findByStaffAndRange(staffId, monday, monday.plusDays(6))) {
-            week.get(s.getWorkDate()).add(s);
+        for (StaffShift s : staffShiftRepository.findByStaffAndDateRangeWithDetails(staffId, monday, monday.plusDays(6))) {
+            List<StaffScheduleView> dayList = week.get(s.getShiftDate());
+            if (dayList != null) {
+                dayList.add(toScheduleView(s));
+            }
         }
         return week;
     }
 
     // ===================== API: BÁC SĨ KHẢ DỤNG =====================
 
-    // Bác sĩ có ca SCHEDULED tại chi nhánh trong ngày (bàn giao cho luồng đặt lịch).
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getAvailableDoctors(Long branchId, LocalDate date) {
         Set<Long> doctorIds = new LinkedHashSet<>();
-        for (StaffBranchAssignment a : assignmentRepository.findByBranchAndStatus(branchId, AssignmentStatus.ACTIVE)) {
-            if (a.getStartDate() != null && a.getStartDate().isAfter(date)) continue;
-            if (a.getEndDate() != null && a.getEndDate().isBefore(date)) continue;
-            if (a.getStaff() == null || a.getStaff().getStatus() != StaffStatus.ACTIVE) continue;
-            if (a.getRole() != null && Boolean.TRUE.equals(a.getRole().getIsActive()) && a.getRole().getRoleName() != null) {
-                String rUpper = a.getRole().getRoleName().trim().toUpperCase(Locale.ROOT);
-                if (rUpper.contains("BAC_SI") || rUpper.contains("DOCTOR") || rUpper.contains("BÁC SĨ")) {
-                    doctorIds.add(a.getStaff().getStaffId());
-                }
+        for (StaffProfile staff : staffRepository.findByStatus(StaffStatus.ACTIVE)) {
+            if (staff == null || staff.getStaffId() == null) continue;
+            if (!staff.getActiveBranchIds(date).contains(branchId)) continue;
+            if (RbacCatalog.hasRole(staff.getUser(), "DOCTOR", "BAC_SI")
+                    || (staff.getStaffCode() != null && staff.getStaffCode().toUpperCase(Locale.ROOT).startsWith("BS"))) {
+                doctorIds.add(staff.getStaffId());
             }
         }
         List<LeaveRequest> approvedLeaves = leaveRequestRepository.findApprovedOn(branchId, date, LeaveStatus.APPROVED);
         List<Map<String, Object>> result = new ArrayList<>();
-        for (StaffSchedule s : scheduleRepository.findByBranchAndDateAndStatus(branchId, date, ScheduleStatus.SCHEDULED)) {
+        for (StaffShift s : staffShiftRepository.findByBranchAndDateAndStatus(branchId, date, "ACTIVE")) {
             if (s.getStaff() == null || !doctorIds.contains(s.getStaff().getStaffId())) {
                 continue;
             }
-            WorkShift shift = s.getShift();
-            if (shift == null || !Boolean.TRUE.equals(shift.getIsActive())) {
-                continue;
-            }
+            ShiftCode shiftCode = s.getShiftCode() != null ? s.getShiftCode() : ShiftCode.MORNING;
+            Long canonicalShiftId = shiftCode.getCanonicalId();
             boolean onLeave = approvedLeaves.stream().anyMatch(l ->
                     l.getStaff() != null && s.getStaff().getStaffId().equals(l.getStaff().getStaffId())
-                            && (l.getShift() == null || l.getShift().getShiftId().equals(shift.getShiftId())));
+                            && (l.getShiftCode() == null || l.getShiftCode() == shiftCode));
             if (onLeave) {
                 continue;
             }
@@ -456,12 +413,61 @@ public class StaffScheduleService {
             m.put("staffCode", s.getStaff().getStaffCode());
             m.put("fullName", s.getStaff().getFullName());
             m.put("specialty", s.getStaff().getSpecialty());
-            m.put("shiftId", shift.getShiftId());
-            m.put("shiftName", shift.getShiftName());
-            m.put("startTime", shift.getStartTime().toString());
-            m.put("endTime", shift.getEndTime().toString());
+            m.put("shiftId", canonicalShiftId);
+            m.put("shiftName", s.getShiftCode() != null ? s.getShiftCode().getDefaultName() : "Ca làm việc");
+            m.put("startTime", s.getStartTime().toString());
+            m.put("endTime", s.getEndTime().toString());
             result.add(m);
         }
         return result;
+    }
+
+    // ===================== HELPERS =====================
+
+    private WorkShiftView resolveShiftTemplate(Branch branch, Long shiftId) {
+        ShiftCode code = ShiftCode.fromLegacyShiftId(shiftId);
+        if (workShiftService != null) {
+            for (WorkShiftView ws : workShiftService.getShiftsByBranch(branch.getBranchId())) {
+                if (Objects.equals(ws.getShiftId(), code.getCanonicalId())) {
+                    return ws;
+                }
+            }
+        }
+        return buildShiftView(branch, code, code.getDefaultStartTime(), code.getDefaultEndTime());
+    }
+
+    private StaffScheduleView toScheduleView(StaffShift ss) {
+        StaffScheduleView sc = new StaffScheduleView();
+        sc.setScheduleId(ss.getShiftId());
+        sc.setStaff(ss.getStaff());
+        sc.setBranch(ss.getBranch());
+        sc.setWorkDate(ss.getShiftDate());
+        sc.setStatus(parseScheduleStatus(ss.getStatus()));
+        sc.setNote(ss.getNotes());
+        sc.setCreatedAt(ss.getCreatedAt());
+        ShiftCode code = ss.getShiftCode() != null ? ss.getShiftCode() : ShiftCode.MORNING;
+        sc.setShift(buildShiftView(ss.getBranch(), code, ss.getStartTime(), ss.getEndTime()));
+        return sc;
+    }
+
+    private static WorkShiftView buildShiftView(Branch branch, ShiftCode code, LocalTime start, LocalTime end) {
+        WorkShiftView ws = new WorkShiftView();
+        ws.setShiftId(code.getCanonicalId());
+        ws.setBranch(branch);
+        ws.setShiftCode(code.name());
+        ws.setShiftName(code.getDefaultName());
+        ws.setStartTime(start != null ? start : code.getDefaultStartTime());
+        ws.setEndTime(end != null ? end : code.getDefaultEndTime());
+        ws.setIsActive(true);
+        return ws;
+    }
+
+    private static ScheduleStatus parseScheduleStatus(String status) {
+        if (status == null) return ScheduleStatus.SCHEDULED;
+        return switch (status.trim().toUpperCase(Locale.ROOT)) {
+            case "ON_LEAVE" -> ScheduleStatus.ON_LEAVE;
+            case "CANCELLED" -> ScheduleStatus.CANCELLED;
+            default -> ScheduleStatus.SCHEDULED;
+        };
     }
 }

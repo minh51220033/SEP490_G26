@@ -8,6 +8,7 @@ import com.cvdcms.controller.BranchInventoryController;
 import com.cvdcms.controller.ChatWebSocketController;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.*;
 import com.cvdcms.event.CustomerCareDomainEvents.CustomerCareRealtimeBroadcastEvent;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.*;
@@ -2141,13 +2142,10 @@ class HieuUtReportTest {
     class ChatAccessAndRooms {
         @Mock ChatConversationRepository conversationRepository;
         @Mock ChatMessageRepository messageRepository;
-        @Mock ChatMessageUserStateRepository messageUserStateRepository;
-        @Mock ChatConversationUserStateRepository conversationUserStateRepository;
         @Mock UserRepository userRepository;
         @Mock BranchRepository branchRepository;
         @Mock StaffProfileRepository staffProfileRepository;
         @Mock PatientProfileRepository patientProfileRepository;
-        @Mock CustomerCareTaskRepository customerCareTaskRepository;
 
         ChatServiceImpl chatService;
         Branch cn1; Branch cn2;
@@ -2158,9 +2156,8 @@ class HieuUtReportTest {
         @BeforeEach
         void setUp() {
             chatService = new ChatServiceImpl(
-                    conversationRepository, messageRepository, messageUserStateRepository,
-                    conversationUserStateRepository, userRepository, branchRepository,
-                    staffProfileRepository, patientProfileRepository, customerCareTaskRepository);
+                    conversationRepository, messageRepository, userRepository, branchRepository,
+                    staffProfileRepository, patientProfileRepository);
             cn1 = branch(1L, "CN01", "Cơ sở 1", true);
             cn2 = branch(2L, "CN02", "Cơ sở 2", true);
             adminUser = activeUser(1L, "admin", UserType.STAFF, null);
@@ -2347,13 +2344,10 @@ class HieuUtReportTest {
     class ChatMessagingAndHistory {
         @Mock ChatConversationRepository conversationRepository;
         @Mock ChatMessageRepository messageRepository;
-        @Mock ChatMessageUserStateRepository messageUserStateRepository;
-        @Mock ChatConversationUserStateRepository conversationUserStateRepository;
         @Mock UserRepository userRepository;
         @Mock BranchRepository branchRepository;
         @Mock StaffProfileRepository staffProfileRepository;
         @Mock PatientProfileRepository patientProfileRepository;
-        @Mock CustomerCareTaskRepository customerCareTaskRepository;
 
         ChatServiceImpl chatService;
         Branch cn1; Branch cn2;
@@ -2364,9 +2358,8 @@ class HieuUtReportTest {
         @BeforeEach
         void setUp() {
             chatService = new ChatServiceImpl(
-                    conversationRepository, messageRepository, messageUserStateRepository,
-                    conversationUserStateRepository, userRepository, branchRepository,
-                    staffProfileRepository, patientProfileRepository, customerCareTaskRepository);
+                    conversationRepository, messageRepository, userRepository, branchRepository,
+                    staffProfileRepository, patientProfileRepository);
             cn1 = branch(1L, "CN01", "Cơ sở 1", true);
             cn2 = branch(2L, "CN02", "Cơ sở 2", true);
             adminUser = activeUser(1L, "admin", UserType.STAFF, null);
@@ -2474,8 +2467,6 @@ class HieuUtReportTest {
             ChatConversation c2 = conv(2L, patUser, null, cn2);
             ChatMessage m1 = msg(10L, c1, 40L, SenderType.PATIENT, "Tư vấn niềng răng", LocalDateTime.now().minusMinutes(2));
             when(conversationRepository.findAllConversationsWithUserAndBranch()).thenReturn(List.of(c1, c2));
-            when(conversationUserStateRepository.findByUserIdAndConversationIdIn(eq(10L), anyList())).thenReturn(List.of());
-            when(messageUserStateRepository.findByUserIdAndConversationIdIn(eq(10L), anyList())).thenReturn(List.of());
             when(messageRepository.findAllByConversationIdsOrderBySentAtAsc(anyList())).thenReturn(List.of(m1));
 
             Page<ChatConversationDTO> page = chatService.searchInboxConversations(10L, "niềng răng", "BENH_NHAN", 1L, true, PageRequest.of(0, 10));
@@ -2493,11 +2484,9 @@ class HieuUtReportTest {
             LocalDateTime now = LocalDateTime.now();
             ChatMessage oldM = msg(1L, direct, 20L, SenderType.STAFF, "Old msg", now.minusMinutes(20));
             ChatMessage newM = msg(2L, direct, 10L, SenderType.STAFF, "Tin mới sau khi xóa", now.minusMinutes(1));
-            ChatConversationUserState cs = new ChatConversationUserState(); cs.setConversationId(10L); cs.setUserId(1L); cs.setClearedAt(now.minusMinutes(10));
+            direct.putUserState(1L, ChatConversationUserStateVO.builder().clearedAt(now.minusMinutes(10)).build());
 
             when(conversationRepository.findAllConversationsWithUserAndBranch()).thenReturn(List.of(direct));
-            when(conversationUserStateRepository.findByUserIdAndConversationIdIn(1L, List.of(10L))).thenReturn(List.of(cs));
-            when(messageUserStateRepository.findByUserIdAndConversationIdIn(1L, List.of(10L))).thenReturn(List.of());
             when(messageRepository.findAllByConversationIdsOrderBySentAtAsc(List.of(10L))).thenReturn(List.of(oldM, newM));
 
             Page<ChatConversationDTO> page = chatService.searchInboxConversations(1L, null, null, null, null, PageRequest.of(0, 10));
@@ -2550,13 +2539,11 @@ class HieuUtReportTest {
             ChatMessage m1 = msg(1L, c1, 40L, SenderType.PATIENT, "Old", now.minusMinutes(10));
             ChatMessage m2 = msg(2L, c1, 10L, SenderType.STAFF, "Deleted", now.minusMinutes(3));
             ChatMessage m3 = msg(3L, c1, 10L, SenderType.STAFF, "Visible", now.minusMinutes(1));
-            ChatConversationUserState cs = new ChatConversationUserState(); cs.setClearedAt(now.minusMinutes(5));
-            ChatMessageUserState ms = new ChatMessageUserState(); ms.setMessageId(2L); ms.setIsDeleted(true);
+            c1.putUserState(40L, ChatConversationUserStateVO.builder().clearedAt(now.minusMinutes(5)).build());
+            m2.putUserState(40L, ChatMessageUserStateVO.builder().isDeleted(true).build());
 
             when(conversationRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(c1));
             when(messageRepository.findByConversationIdOrderBySentAtAsc(1L)).thenReturn(List.of(m1, m2, m3));
-            when(conversationUserStateRepository.findByConversationIdAndUserId(1L, 40L)).thenReturn(Optional.of(cs));
-            when(messageUserStateRepository.findByConversationIdAndUserId(1L, 40L)).thenReturn(List.of(ms));
 
             @SuppressWarnings("unchecked")
             List<ChatMessageDTO> dtos = (List<ChatMessageDTO>) chatService.getConversationMessages(40L, 1L).get("messages");
@@ -2610,16 +2597,18 @@ class HieuUtReportTest {
             ChatMessage m = msg(30L, c1, 10L, SenderType.STAFF, "Hi", LocalDateTime.now().minusMinutes(1));
             when(messageRepository.findByIdWithConversation(30L)).thenReturn(Optional.of(m));
             when(conversationRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(c1));
-            when(messageUserStateRepository.findByMessageIdAndUserId(30L, 40L)).thenReturn(Optional.empty());
             when(conversationRepository.findActiveByUserIdAndBranchId(40L, 1L)).thenReturn(List.of());
 
             assertEquals(40L, chatService.deleteMessageForUser(40L, 30L).get("deletedForUserId"));
-            verify(messageUserStateRepository).save(argThat(s -> Boolean.TRUE.equals(s.getIsDeleted()) && Long.valueOf(40L).equals(s.getUserId())));
+            assertNotNull(m.getUserState(40L));
+            assertTrue(Boolean.TRUE.equals(m.getUserState(40L).getIsDeleted()));
+            verify(messageRepository).save(m);
 
             when(messageRepository.findByConversationIdOrderBySentAtAsc(1L)).thenReturn(List.of(m));
-            when(conversationUserStateRepository.findByConversationIdAndUserId(1L, 40L)).thenReturn(Optional.empty());
             assertEquals(40L, chatService.deleteConversationForUser(40L, 1L).get("deletedForUserId"));
-            verify(conversationUserStateRepository).save(argThat(s -> s.getClearedAt() != null && Long.valueOf(40L).equals(s.getUserId())));
+            assertNotNull(c1.getUserState(40L));
+            assertNotNull(c1.getUserState(40L).getClearedAt());
+            verify(conversationRepository).save(c1);
         }
     }
 
@@ -2631,13 +2620,10 @@ class HieuUtReportTest {
     class ChatUnreadAndRealtime {
         @Mock ChatConversationRepository conversationRepository;
         @Mock ChatMessageRepository messageRepository;
-        @Mock ChatMessageUserStateRepository messageUserStateRepository;
-        @Mock ChatConversationUserStateRepository conversationUserStateRepository;
         @Mock UserRepository userRepository;
         @Mock BranchRepository branchRepository;
         @Mock StaffProfileRepository staffProfileRepository;
         @Mock PatientProfileRepository patientProfileRepository;
-        @Mock CustomerCareTaskRepository customerCareTaskRepository;
         @Mock ChatService chatServiceMock;
         @Mock SimpMessagingTemplate messagingTemplate;
         @Mock CustomerCareService customerCareServiceMock;
@@ -2655,9 +2641,8 @@ class HieuUtReportTest {
         @BeforeEach
         void setUp() {
             chatService = new ChatServiceImpl(
-                    conversationRepository, messageRepository, messageUserStateRepository,
-                    conversationUserStateRepository, userRepository, branchRepository,
-                    staffProfileRepository, patientProfileRepository, customerCareTaskRepository);
+                    conversationRepository, messageRepository, userRepository, branchRepository,
+                    staffProfileRepository, patientProfileRepository);
             handshakeInterceptor = new ChatWebSocketHandshakeInterceptor();
             stompInterceptor = new ChatStompChannelInterceptor(chatServiceMock);
             stompInterceptor.setCustomerCareService(customerCareServiceMock);
@@ -2715,11 +2700,7 @@ class HieuUtReportTest {
             when(conversationRepository.findAllConversationsWithUserAndBranch()).thenReturn(List.of(c));
             when(messageRepository.findAllByConversationIdsOrderBySentAtAsc(List.of(1L))).thenReturn(List.of(mBot, mPat));
 
-            ChatConversationUserState recState = new ChatConversationUserState(); recState.setConversationId(1L); recState.setUserId(10L); recState.setLastReadAt(LocalDateTime.now());
-            when(conversationUserStateRepository.findByUserIdAndConversationIdIn(10L, List.of(1L))).thenReturn(List.of(recState));
-            when(messageUserStateRepository.findByUserIdAndConversationIdIn(10L, List.of(1L))).thenReturn(List.of());
-            when(conversationUserStateRepository.findByUserIdAndConversationIdIn(20L, List.of(1L))).thenReturn(List.of());
-            when(messageUserStateRepository.findByUserIdAndConversationIdIn(20L, List.of(1L))).thenReturn(List.of());
+            c.putUserState(10L, ChatConversationUserStateVO.builder().lastReadAt(LocalDateTime.now()).build());
 
             assertEquals(0L, chatService.getTotalUnreadCount(10L));
             assertEquals(1L, chatService.getTotalUnreadCount(20L));
@@ -2735,12 +2716,10 @@ class HieuUtReportTest {
             ChatMessage m3 = msg(3L, c, 10L, SenderType.STAFF, "Rec", LocalDateTime.now().minusMinutes(3)); m3.setIsRecalled(true);
             ChatMessage m4 = msg(4L, c, 10L, SenderType.STAFF, "Del", LocalDateTime.now().minusMinutes(2));
             ChatMessage m5 = msg(5L, c, 10L, SenderType.STAFF, "Unread", LocalDateTime.now().minusMinutes(1));
-            ChatMessageUserState del = new ChatMessageUserState(); del.setMessageId(4L); del.setIsDeleted(true);
+            m4.putUserState(40L, ChatMessageUserStateVO.builder().isDeleted(true).build());
 
             when(conversationRepository.findActiveByUserIdAndBranchId(40L, 1L)).thenReturn(List.of(c));
             when(messageRepository.findByConversationIdOrderBySentAtAsc(1L)).thenReturn(List.of(m1, m2, m3, m4, m5));
-            when(conversationUserStateRepository.findByConversationIdAndUserId(1L, 40L)).thenReturn(Optional.empty());
-            when(messageUserStateRepository.findByConversationIdAndUserId(1L, 40L)).thenReturn(List.of(del));
 
             assertEquals(1L, chatService.getTotalUnreadCount(40L));
         }
@@ -2756,8 +2735,6 @@ class HieuUtReportTest {
             ChatMessage mDoc = msg(2L, directConv, 20L, SenderType.STAFF, "Check gloves", LocalDateTime.now().minusMinutes(1));
 
             when(conversationRepository.findAllConversationsWithUserAndBranch()).thenReturn(List.of(patConv, directConv));
-            when(conversationUserStateRepository.findByUserIdAndConversationIdIn(30L, List.of(2L))).thenReturn(List.of());
-            when(messageUserStateRepository.findByUserIdAndConversationIdIn(30L, List.of(2L))).thenReturn(List.of());
             when(messageRepository.findAllByConversationIdsOrderBySentAtAsc(List.of(2L))).thenReturn(List.of(mDoc));
 
             assertEquals(1L, chatService.getTotalUnreadCount(30L));
@@ -2774,15 +2751,17 @@ class HieuUtReportTest {
 
             when(conversationRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(c));
             when(messageRepository.findByConversationIdOrderBySentAtAsc(1L)).thenReturn(List.of(patMsg, ownMsg));
-            when(conversationUserStateRepository.findByConversationIdAndUserId(1L, 20L)).thenReturn(Optional.empty());
-            when(messageUserStateRepository.findByConversationIdAndUserId(1L, 20L)).thenReturn(List.of());
             when(conversationRepository.findAllConversationsWithUserAndBranch()).thenReturn(List.of());
 
             Map<String, Object> res = chatService.markConversationAsRead(20L, 1L);
             assertEquals(1, res.get("updatedCount"));
             assertEquals(0, res.get("unreadCount"));
-            verify(messageUserStateRepository).saveAll(any());
-            verify(conversationUserStateRepository).save(any(ChatConversationUserState.class));
+            verify(messageRepository).saveAll(any());
+            verify(conversationRepository).save(c);
+            assertNotNull(c.getUserState(20L));
+            assertNotNull(c.getUserState(20L).getLastReadAt());
+            assertNotNull(patMsg.getUserState(20L));
+            assertTrue(Boolean.TRUE.equals(patMsg.getUserState(20L).getIsRead()));
         }
 
         @Test

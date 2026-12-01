@@ -62,10 +62,8 @@ public class DiagnosisController {
     private final PatientProfileRepository patientProfileRepository;
     private final BranchRepository branchRepository;
     private final StaffProfileRepository staffProfileRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     private final UserRepository userRepository;
-    private final CustomerCareInteractionRepository customerCareInteractionRepository;
-    private final CustomerCareTaskRepository customerCareTaskRepository;
+    private final CrmTaskRepository crmTaskRepository;
     private final com.cvdcms.security.DoctorVisitAccess doctorVisitAccess;
     private final com.cvdcms.service.ClinicalWorkflowService clinicalWorkflowService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -73,13 +71,13 @@ public class DiagnosisController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.repository.ClinicalQueueTicketRepository clinicalQueueTicketRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private NanopixXraySyncLogRepository nanopixXraySyncLogRepository;
+    private com.cvdcms.repository.SystemAuditLogRepository systemAuditLogRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.repository.ParaclinicalOrderItemRepository paraclinicalOrderItemRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.security.UrlIdCodec urlIdCodec = new com.cvdcms.security.UrlIdCodec();
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.context.ApplicationEventPublisher eventPublisher;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.EmrRecordRepository emrRecordRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.OverdueVisitCleanupService overdueVisitCleanupService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -102,10 +100,10 @@ public class DiagnosisController {
     }
 
     /**
-     * [Hàm hỗ trợ]: Tiêm dependency tùy chọn `NanopixXraySyncLogRepository` (hỗ trợ đồng bộ phim X-quang NanoPix).
+     * [Hàm hỗ trợ]: Tiêm dependency tùy chọn `SystemAuditLogRepository` (hỗ trợ đồng bộ phim X-quang NanoPix).
      */
-    public void setNanopixXraySyncLogRepository(NanopixXraySyncLogRepository nanopixXraySyncLogRepository) {
-        this.nanopixXraySyncLogRepository = nanopixXraySyncLogRepository;
+    public void setSystemAuditLogRepository(com.cvdcms.repository.SystemAuditLogRepository systemAuditLogRepository) {
+        this.systemAuditLogRepository = systemAuditLogRepository;
     }
 
     /**
@@ -204,12 +202,13 @@ public class DiagnosisController {
         if (user.getBranch() != null) {
             return user.getBranch();
         }
-        List<Long> activeBranchIds = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(user.getUserId(),
-                AssignmentStatus.ACTIVE);
+        List<Long> activeBranchIds = staffProfileRepository.findByUserUserId(user.getUserId())
+                .map(sp -> (List<Long>) new ArrayList<>(sp.getActiveBranchIds()))
+                .orElse(Collections.emptyList());
         if (activeBranchIds != null && !activeBranchIds.isEmpty()) {
             return branchRepository.findById(activeBranchIds.get(0)).orElse(null);
         }
-        List<Long> explicitIds = customerCareTaskRepository.findExplicitBranchIdsByUserId(user.getUserId());
+        List<Long> explicitIds = crmTaskRepository.findExplicitBranchIdsByUserId(user.getUserId());
         if (explicitIds != null && !explicitIds.isEmpty()) {
             return branchRepository.findById(explicitIds.get(0)).orElse(null);
         }
@@ -921,20 +920,18 @@ public class DiagnosisController {
         model.addAttribute("laboSuppliers", laboSuppliers);
 
         // Lịch sử chăm sóc bệnh nhân sau điều trị (SCR-44.6 & doctor/fragments/patient-care-tab)
-        List<CustomerCareInteraction> careInteractions = (profileId != null)
-                ? customerCareInteractionRepository.findByProfileIdWithDetails(profileId)
-                : Collections.emptyList();
-        List<CustomerCareTask> careTasks = (profileId != null)
-                ? customerCareTaskRepository.findByPatientProfileIdWithDetails(profileId)
-                : Collections.emptyList();
-        model.addAttribute("careInteractions", careInteractions);
-        model.addAttribute("careTasks", careTasks);
+        populateCareTabAttributes(model, profileId);
 
-        com.cvdcms.entity.EmrRecord visitEmrRecord = (emrRecordRepository != null && visitId != null)
-                ? emrRecordRepository.findByVisit_VisitId(visitId).orElse(null)
+        com.cvdcms.DTO.EmrRecordSummaryView visitEmrRecord = visitId != null
+                ? visitRepository.findWithDetailsById(visitId)
+                        .map(com.cvdcms.DTO.EmrRecordSummaryView::fromVisit)
+                        .orElse(null)
                 : null;
-        List<com.cvdcms.entity.EmrRecord> patientEmrRecords = (emrRecordRepository != null && profileId != null)
-                ? emrRecordRepository.findAllByPatientProfileId(profileId)
+        List<com.cvdcms.DTO.EmrRecordSummaryView> patientEmrRecords = profileId != null
+                ? visitRepository.findAllWithDetailsByPatientProfileId(profileId).stream()
+                        .map(com.cvdcms.DTO.EmrRecordSummaryView::fromVisit)
+                        .filter(java.util.Objects::nonNull)
+                        .toList()
                 : Collections.emptyList();
         model.addAttribute("visitEmrRecord", visitEmrRecord);
         model.addAttribute("patientEmrRecords", patientEmrRecords);
@@ -1221,8 +1218,11 @@ public class DiagnosisController {
                 .getOrdersByVisit(visitId);
         model.addAttribute("paraclinicalOrders", paraclinicalOrders);
 
-        List<com.cvdcms.entity.EmrRecord> patientEmrRecords = (emrRecordRepository != null && profileId != null)
-                ? emrRecordRepository.findAllByPatientProfileId(profileId)
+        List<com.cvdcms.DTO.EmrRecordSummaryView> patientEmrRecords = profileId != null
+                ? visitRepository.findAllWithDetailsByPatientProfileId(profileId).stream()
+                        .map(com.cvdcms.DTO.EmrRecordSummaryView::fromVisit)
+                        .filter(java.util.Objects::nonNull)
+                        .toList()
                 : Collections.emptyList();
         model.addAttribute("patientEmrRecords", patientEmrRecords);
 
@@ -1234,14 +1234,7 @@ public class DiagnosisController {
                 : Collections.emptyList();
         model.addAttribute("reExaminations", reExaminations);
 
-        List<CustomerCareTask> careTasks = (profileId != null)
-                ? customerCareTaskRepository.findByPatientProfileIdWithDetails(profileId)
-                : Collections.emptyList();
-        List<CustomerCareInteraction> careInteractions = (profileId != null)
-                ? customerCareInteractionRepository.findByProfileIdWithDetails(profileId)
-                : Collections.emptyList();
-        model.addAttribute("careTasks", careTasks);
-        model.addAttribute("careInteractions", careInteractions);
+        populateCareTabAttributes(model, profileId);
 
         List<PerformedServiceResponseDTO> performedServices = performedServiceService
                 .getPerformedServicesByVisitId(visitId);
@@ -1480,39 +1473,49 @@ public class DiagnosisController {
             }
         }
 
-        if (nanopixXraySyncLogRepository != null && profileId != null) {
+        if (systemAuditLogRepository != null && profileId != null) {
             try {
                 java.time.format.DateTimeFormatter dtf = java.time.format.DateTimeFormatter
                         .ofPattern("dd/MM/yyyy HH:mm");
-                List<NanopixXraySyncLog> synced = nanopixXraySyncLogRepository
-                        .findByMatchedProfile_ProfileIdOrderByCapturedAtDesc(profileId);
-                for (NanopixXraySyncLog logItem : synced) {
-                    if (logItem == null || logItem.getImageUrl() == null || logItem.getImageUrl().isBlank())
+                List<SystemAuditLog> synced = systemAuditLogRepository
+                        .findByEntityTableAndEntityIdOrderByCreatedAtDescLogIdDesc("NANOPIX_XRAY_SYNC", profileId);
+                for (SystemAuditLog entry : synced) {
+                    if (entry == null)
                         continue;
-                    String u = logItem.getImageUrl().trim();
+                    com.cvdcms.entity.vo.NanopixSyncMetaVO meta = com.cvdcms.service.AuditService
+                            .deserialize(entry.getMetadataJson(), com.cvdcms.entity.vo.NanopixSyncMetaVO.class);
+                    if (meta == null || meta.getImageUrl() == null || meta.getImageUrl().isBlank())
+                        continue;
+                    String u = meta.getImageUrl().trim();
                     if (!seenUrls.add(u))
                         continue;
 
                     Map<String, Object> item = new java.util.LinkedHashMap<>();
-                    item.put("id", "npx-" + logItem.getSyncLogId());
+                    item.put("id", "npx-" + entry.getLogId());
                     item.put("imageUrl", u);
-                    String svcName = (logItem.getMatchedItem() != null && logItem.getMatchedItem().getService() != null)
-                            ? logItem.getMatchedItem().getService().getServiceName()
+                    ParaclinicalOrderItem matchedItem = (meta.getMatchedItemId() != null && paraclinicalOrderItemRepository != null)
+                            ? paraclinicalOrderItemRepository.findById(meta.getMatchedItemId()).orElse(null)
+                            : null;
+                    Visit matchedVisit = (meta.getMatchedVisitId() != null && visitRepository != null)
+                            ? visitRepository.findById(meta.getMatchedVisitId()).orElse(null)
+                            : null;
+                    String svcName = (matchedItem != null && matchedItem.getService() != null)
+                            ? matchedItem.getService().getServiceName()
                             : ("Phim X-quang "
-                                    + (logItem.getDeviceModel() != null ? logItem.getDeviceModel() : "NanoPix"));
+                                    + (meta.getDeviceModel() != null ? meta.getDeviceModel() : "NanoPix"));
                     item.put("serviceName", svcName);
                     item.put("serviceType", "XRAY");
-                    item.put("refCode", logItem.getExternalStudyUid() != null ? logItem.getExternalStudyUid() : "");
-                    item.put("toothNumbers", logItem.getToothNumbers() != null && !logItem.getToothNumbers().isBlank()
-                            ? logItem.getToothNumbers()
+                    item.put("refCode", meta.getExternalStudyUid() != null ? meta.getExternalStudyUid() : "");
+                    item.put("toothNumbers", meta.getToothNumbers() != null && !meta.getToothNumbers().isBlank()
+                            ? meta.getToothNumbers()
                             : "Toàn hàm");
-                    item.put("resultSummary", logItem.getNotes() != null ? logItem.getNotes() : "");
+                    item.put("resultSummary", meta.getNotes() != null ? meta.getNotes() : "");
                     item.put("capturedAtFormatted",
-                            logItem.getCapturedAt() != null ? logItem.getCapturedAt().format(dtf) : "");
+                            meta.getCapturedAt() != null ? meta.getCapturedAt().format(dtf) : "");
                     item.put("visitId",
-                            logItem.getMatchedVisit() != null ? logItem.getMatchedVisit().getVisitId() : null);
+                            matchedVisit != null ? matchedVisit.getVisitId() : meta.getMatchedVisitId());
                     item.put("visitCode",
-                            logItem.getMatchedVisit() != null ? logItem.getMatchedVisit().getVisitCode() : "");
+                            matchedVisit != null ? matchedVisit.getVisitCode() : "");
                     item.put("source", "NANOPIX");
                     result.add(item);
                 }
@@ -1616,6 +1619,94 @@ public class DiagnosisController {
      * [Chức năng]: Xử lý ngoại lệ `IllegalArgumentException` khi ca khám không tồn tại trong `DiagnosisController`.
      * [Mục đích]: Ghi log cảnh báo, đính kèm thông báo lỗi flash và chuyển hướng bác sĩ về trang `/doctor/daily-visits`.
      */
+    private void populateCareTabAttributes(Model model, Long profileId) {
+        if (profileId == null) {
+            model.addAttribute("careTasks", Collections.emptyList());
+            model.addAttribute("careInteractions", Collections.emptyList());
+            return;
+        }
+        List<CrmTask> rawTasks = crmTaskRepository.findByPatientProfileIdAndTypesWithDetails(
+                profileId, CrmTaskRepository.CUSTOMER_CARE_TYPES);
+        if (rawTasks == null || rawTasks.isEmpty()) {
+            model.addAttribute("careTasks", Collections.emptyList());
+            model.addAttribute("careInteractions", Collections.emptyList());
+            return;
+        }
+        List<DoctorCareTaskView> careTasks = new ArrayList<>();
+        List<DoctorCareInteractionView> careInteractions = new ArrayList<>();
+        for (CrmTask t : rawTasks) {
+            DoctorCareTaskView tv = new DoctorCareTaskView(
+                    t.getTaskCode(),
+                    t.getCareStatus(),
+                    t.getCareTaskType(),
+                    t.getDueDate(),
+                    t.getAssignedStaff(),
+                    t.getNotes(),
+                    t.getDoctorResponse()
+            );
+            careTasks.add(tv);
+            if (t.getInteractionsLog() != null) {
+                for (com.cvdcms.entity.vo.CrmInteractionVO ci : t.getInteractionsLog()) {
+                    InteractionChannel ch = null;
+                    if (ci.getChannel() != null) {
+                        try { ch = InteractionChannel.valueOf(ci.getChannel()); } catch (IllegalArgumentException ignored) {}
+                    }
+                    ContactResult res = null;
+                    if (ci.getContactResult() != null) {
+                        try { res = ContactResult.valueOf(ci.getContactResult()); } catch (IllegalArgumentException ignored) {}
+                    }
+                    DoctorCareStaffView staffView = ci.getStaffName() != null && !ci.getStaffName().isBlank()
+                            ? new DoctorCareStaffView(ci.getStaffName())
+                            : (t.getAssignedStaff() != null ? new DoctorCareStaffView(t.getAssignedStaff().getFullName()) : null);
+                    careInteractions.add(new DoctorCareInteractionView(
+                            ci.getCreatedAt(),
+                            ch,
+                            staffView,
+                            tv,
+                            ci.getNotes(),
+                            ci.getNextRetryAt(),
+                            res
+                    ));
+                }
+            }
+        }
+        careInteractions.sort(java.util.Comparator.comparing(
+                DoctorCareInteractionView::getCreatedAt,
+                java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())));
+        model.addAttribute("careTasks", careTasks);
+        model.addAttribute("careInteractions", careInteractions);
+    }
+
+    @lombok.Getter
+    @lombok.AllArgsConstructor
+    public static class DoctorCareStaffView {
+        private final String fullName;
+    }
+
+    @lombok.Getter
+    @lombok.AllArgsConstructor
+    public static class DoctorCareTaskView {
+        private final String taskCode;
+        private final CustomerCareTaskStatus status;
+        private final CustomerCareTaskType taskType;
+        private final LocalDate dueDate;
+        private final StaffProfile assignedStaff;
+        private final String notes;
+        private final String doctorResponse;
+    }
+
+    @lombok.Getter
+    @lombok.AllArgsConstructor
+    public static class DoctorCareInteractionView {
+        private final LocalDateTime createdAt;
+        private final InteractionChannel channel;
+        private final DoctorCareStaffView staff;
+        private final DoctorCareTaskView task;
+        private final String notes;
+        private final LocalDateTime nextRetryAt;
+        private final ContactResult contactResult;
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public String handleVisitNotFound(IllegalArgumentException ex, RedirectAttributes redirectAttributes) {
         log.warn("Lỗi ca khám không tồn tại trong DiagnosisController: {}", ex.getMessage());

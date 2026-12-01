@@ -1,10 +1,9 @@
 package com.cvdcms.security;
 
-import com.cvdcms.entity.Branch;
+import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
-import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
+import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,7 +17,7 @@ import java.util.Set;
 @Component
 public class EmrAccess {
     private final UserRepository users;
-    private final StaffBranchAssignmentRepository assignments;
+    private final StaffProfileRepository staffProfiles;
     private BranchRepository branchRepository;
 
     @Autowired(required = false)
@@ -26,9 +25,9 @@ public class EmrAccess {
         this.branchRepository = branchRepository;
     }
 
-    public EmrAccess(UserRepository users, StaffBranchAssignmentRepository assignments) {
+    public EmrAccess(UserRepository users, StaffProfileRepository staffProfiles) {
         this.users = users;
-        this.assignments = assignments;
+        this.staffProfiles = staffProfiles;
     }
 
     public Scope require(HttpSession session) {
@@ -48,19 +47,25 @@ public class EmrAccess {
         User user = users.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
         session.setAttribute("loggedInUser", user);
-        if (!Boolean.TRUE.equals(user.getIsActive()) || !"ACTIVE".equalsIgnoreCase(user.getStatus())) {
+        if (!RbacCatalog.isUserActive(user)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản đã bị khóa.");
         }
-        boolean admin = hasRole(user, "ADMIN", "ROLE_ADMIN") || users.hasActiveAdminRole(user.getUserId());
-        boolean doctor = hasRole(user, "BAC_SI", "ROLE_BAC_SI")
-                || users.hasActivePermission(user.getUserId(), "MEDICAL_RECORD_VIEW");
+        boolean admin = RbacCatalog.isAdmin(user);
+        boolean doctor = RbacCatalog.hasRole(user, "BAC_SI", "DOCTOR")
+                || RbacCatalog.hasPermission(user, "MEDICAL_RECORD_VIEW");
         if (!admin && !doctor) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Tài khoản không có quyền truy cập module bệnh án điện tử.");
         }
-        Set<Long> branchIds = new HashSet<>(assignments.findActiveBranchIdsByUserId(
-                user.getUserId(), AssignmentStatus.ACTIVE));
-        if (user.getBranch() != null) branchIds.add(user.getBranch().getBranchId());
+        Set<Long> branchIds = new HashSet<>();
+        if (staffProfiles != null) {
+            staffProfiles.findByUser_UserId(user.getUserId())
+                    .map(StaffProfile::getActiveBranchIds)
+                    .ifPresent(branchIds::addAll);
+        }
+        if (user.getBranch() != null && user.getBranch().getBranchId() != null) {
+            branchIds.add(user.getBranch().getBranchId());
+        }
         if (!admin && branchIds.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Tài khoản chưa được phân chi nhánh hợp lệ.");
@@ -72,11 +77,6 @@ public class EmrAccess {
         if (!scope.admin() && (branchId == null || !scope.branchIds().contains(branchId))) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ trong phạm vi được phân công.");
         }
-    }
-
-    private boolean hasRole(User user, String... names) {
-        return user.getRoles().stream().anyMatch(role -> Boolean.TRUE.equals(role.getIsActive())
-                && java.util.Arrays.stream(names).anyMatch(name -> name.equalsIgnoreCase(role.getRoleName())));
     }
 
     public record Scope(User user, boolean admin, boolean doctor, Set<Long> branchIds) {

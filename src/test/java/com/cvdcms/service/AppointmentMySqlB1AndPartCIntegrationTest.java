@@ -70,14 +70,11 @@ class AppointmentMySqlB1AndPartCIntegrationTest {
     @Autowired private StaffScheduleRepository staffScheduleRepository;
     @Autowired private LeaveRequestRepository leaveRequestRepository;
     @Autowired private AppointmentRepository appointmentRepository;
-    @Autowired private AppointmentHistoryRepository appointmentHistoryRepository;
-    @Autowired private CustomerCareTaskRepository careTaskRepository;
+    @Autowired private CrmTaskRepository crmTaskRepository;
     @Autowired private SystemNotificationRepository notificationRepository;
     @Autowired private ReceptionVisitRepository visitRepository;
     @Autowired private ReceptionCheckInKeyRepository checkInKeyRepository;
     @Autowired private ClinicalQueueTicketRepository queueTicketRepository;
-    @Autowired private BookingConsultationRequestRepository consultationRequestRepository;
-    @Autowired private BookingConsultationLogRepository consultationLogRepository;
     @Autowired private SystemAuditLogRepository auditLogRepository;
 
     private static final ZoneId CLINIC_ZONE = AppointmentPolicyService.CLINIC_ZONE;
@@ -239,18 +236,21 @@ class AppointmentMySqlB1AndPartCIntegrationTest {
                     "Khám răng", UUID.randomUUID().toString());
             assertEquals(VisitStatus.WAITING, v.status());
 
-            // 4. Part C: Race claim BookingConsultationRequest trên MySQL InnoDB -> 1 thắng, 1 nhận 409
-            BookingConsultationRequest bcr = new BookingConsultationRequest();
-            bcr.setRequestCode("MBCR_" + uid);
-            bcr.setRequestKey(UUID.randomUUID().toString());
+            // 4. Part C: Race claim BOOKING_CONSULTATION trên MySQL InnoDB -> 1 thắng, 1 nhận 409
+            CrmTask bcr = new CrmTask();
+            bcr.setTaskCode("MBCR_" + uid);
+            bcr.setTaskType(CrmTaskType.BOOKING_CONSULTATION);
             bcr.setBranch(branchA);
-            bcr.setGuestName("Guest MySQL");
-            bcr.setGuestPhone(phone10());
-            bcr.setPreferredDate(futureDate);
-            bcr.setPreferredSession(PreferredSession.MORNING);
-            bcr.setStatus(ConsultationRequestStatus.NEW);
-            bcr = consultationRequestRepository.saveAndFlush(bcr);
-            final Long bcrId = bcr.getRequestId();
+            bcr.setStatus(ConsultationRequestStatus.NEW.name());
+            bcr.setTaskPayload(com.cvdcms.entity.vo.CrmTaskPayloadVO.builder()
+                    .requestKey(UUID.randomUUID().toString())
+                    .guestName("Guest MySQL")
+                    .guestPhone(phone10())
+                    .preferredDate(futureDate)
+                    .preferredSession(PreferredSession.MORNING.name())
+                    .build());
+            bcr = crmTaskRepository.saveAndFlush(bcr);
+            final Long bcrId = bcr.getTaskId();
 
             CyclicBarrier claimBarrier = new CyclicBarrier(2);
             AtomicInteger claimOk = new AtomicInteger();
@@ -290,14 +290,11 @@ class AppointmentMySqlB1AndPartCIntegrationTest {
 
     private void cleanAll() {
         jdbcTemplate.execute("DELETE FROM portal_booking_requests");
-        consultationLogRepository.deleteAll();
-        consultationRequestRepository.deleteAll();
+        crmTaskRepository.deleteAll();
         jdbcTemplate.execute("DELETE FROM clinical_examinations");
         queueTicketRepository.deleteAll();
         checkInKeyRepository.deleteAll();
         visitRepository.deleteAll();
-        careTaskRepository.deleteAll();
-        appointmentHistoryRepository.deleteAll();
         appointmentRepository.deleteAll();
         leaveRequestRepository.deleteAll();
         staffScheduleRepository.deleteAll();

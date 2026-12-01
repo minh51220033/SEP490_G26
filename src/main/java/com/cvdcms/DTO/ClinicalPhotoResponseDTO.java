@@ -1,8 +1,9 @@
 package com.cvdcms.DTO;
 
-import com.cvdcms.entity.ClinicalPhoto;
+import com.cvdcms.entity.MedicalAttachment;
 import com.cvdcms.entity.enums.PhotoCategory;
 import com.cvdcms.entity.enums.PhotoStage;
+import com.cvdcms.entity.vo.MedicalAttachmentMetaVO;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -32,68 +33,82 @@ public class ClinicalPhotoResponseDTO {
     private LocalDateTime capturedAt;
     private String capturedAtFormatted;
 
-    public static ClinicalPhotoResponseDTO fromEntity(ClinicalPhoto photo) {
+    public static ClinicalPhotoResponseDTO fromEntity(MedicalAttachment photo) {
         if (photo == null) return null;
+
+        MedicalAttachmentMetaVO meta = photo.getFileMeta();
+        PhotoStage stage = parseStage(meta != null ? meta.getPhotoStage() : null);
+        PhotoCategory category = parseCategory(meta != null ? meta.getPhotoCategory() : photo.getCategoryTag());
 
         String stageText = "Trước điều trị";
         String badgeClass = "badge-success";
-        if (photo.getPhotoStage() != null) {
-            switch (photo.getPhotoStage()) {
-                case BEFORE:
+        if (stage != null) {
+            switch (stage) {
+                case BEFORE -> {
                     stageText = "Trước điều trị (Before)";
                     badgeClass = "bg-warning text-dark";
-                    break;
-                case DURING:
+                }
+                case DURING -> {
                     stageText = "Trong quá trình (During)";
                     badgeClass = "bg-info text-white";
-                    break;
-                case AFTER:
+                }
+                case AFTER -> {
                     stageText = "Sau điều trị (After)";
                     badgeClass = "bg-success text-white";
-                    break;
+                }
             }
         }
 
         String catText = "Khác";
-        if (photo.getPhotoCategory() != null) {
-            switch (photo.getPhotoCategory()) {
-                case SMILE:
-                    catText = "Nụ cười";
-                    break;
-                case INTRAORAL:
-                    catText = "Trong miệng";
-                    break;
-                case OCCLUSAL:
-                    catText = "Mặt nhai";
-                    break;
-                case EXTRAORAL:
-                    catText = "Ngoài mặt / Chân dung";
-                    break;
-                case OTHER:
-                default:
-                    catText = "Phim X-Quang / Panorama / CT";
-                    break;
-            }
+        if (category != null) {
+            catText = switch (category) {
+                case SMILE -> "Nụ cười";
+                case INTRAORAL -> "Trong miệng";
+                case OCCLUSAL -> "Mặt nhai";
+                case EXTRAORAL -> "Ngoài mặt / Chân dung";
+                case OTHER -> "Phim X-Quang / Panorama / CT";
+            };
         }
 
+        LocalDateTime capturedAt = meta != null && meta.getCapturedAt() != null
+                ? meta.getCapturedAt()
+                : photo.getCreatedAt();
         DateTimeFormatter dtf = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-        String formattedDate = photo.getCapturedAt() != null ? photo.getCapturedAt().format(dtf) : "";
+        String formattedDate = capturedAt != null ? capturedAt.format(dtf) : "";
 
         return ClinicalPhotoResponseDTO.builder()
-                .photoId(photo.getPhotoId())
+                .photoId(photo.getAttachmentId())
                 .profileId(photo.getPatientProfile() != null ? photo.getPatientProfile().getProfileId() : null)
                 .patientName(photo.getPatientProfile() != null ? photo.getPatientProfile().getFullName() : null)
                 .visitId(photo.getVisit() != null ? photo.getVisit().getVisitId() : null)
                 .visitCode(photo.getVisit() != null ? photo.getVisit().getVisitCode() : null)
-                .photoStage(photo.getPhotoStage())
+                .photoStage(stage)
                 .photoStageText(stageText)
                 .photoStageBadgeClass(badgeClass)
-                .photoCategory(photo.getPhotoCategory())
+                .photoCategory(category)
                 .photoCategoryText(catText)
-                .imageUrl(photo.getImageUrl())
-                .caption(photo.getCaption())
-                .capturedAt(photo.getCapturedAt())
+                .imageUrl(photo.getFileUrl())
+                .caption(meta != null && meta.getCaption() != null ? meta.getCaption() : photo.getFileName())
+                .capturedAt(capturedAt)
                 .capturedAtFormatted(formattedDate)
                 .build();
+    }
+
+    private static PhotoStage parseStage(String raw) {
+        if (raw == null || raw.isBlank()) return PhotoStage.BEFORE;
+        try {
+            return PhotoStage.valueOf(raw.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            return PhotoStage.BEFORE;
+        }
+    }
+
+    private static PhotoCategory parseCategory(String raw) {
+        if (raw == null || raw.isBlank()) return PhotoCategory.INTRAORAL;
+        try {
+            return PhotoCategory.valueOf(raw.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            return PhotoCategory.INTRAORAL;
+        }
     }
 }

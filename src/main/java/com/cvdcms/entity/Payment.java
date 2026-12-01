@@ -51,9 +51,8 @@ public class Payment {
     @Column(name = "payment_method", nullable = false, length = 30)
     private PaymentMethod paymentMethod = PaymentMethod.CASH;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "bank_account_id")
-    private BranchBankAccount bankAccount;
+    @Column(name = "bank_account_id")
+    private Long bankAccountId;
 
     @Column(name = "bank_bin", length = 20)
     private String bankBin;

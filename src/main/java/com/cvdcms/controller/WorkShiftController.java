@@ -1,9 +1,7 @@
 package com.cvdcms.controller;
 
-import com.cvdcms.entity.AppointmentSessionWindow;
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.User;
-import com.cvdcms.entity.WorkShift;
 import com.cvdcms.entity.enums.PreferredSession;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.BranchService;
@@ -95,10 +93,10 @@ public class WorkShiftController {
             model.addAttribute("currentBranch", selectedBranch);
             model.addAttribute("selectedBranch", selectedBranch);
             session.setAttribute("currentBranchId", selectedBranchId);
-            List<WorkShift> shifts = workShiftService.getShiftsByBranch(selectedBranchId);
-            List<AppointmentSessionWindow> sessionWindows = workShiftService.getSessionWindowsByBranch(selectedBranchId);
+            var shifts = workShiftService.getShiftsByBranch(selectedBranchId);
+            var sessionWindows = workShiftService.getSessionWindowsByBranch(selectedBranchId);
             Map<Long, String> shiftSessionLabels = new LinkedHashMap<>();
-            for (WorkShift ws : shifts) {
+            for (var ws : shifts) {
                 PreferredSession mapped = workShiftService.resolveSession(ws);
                 if (mapped != null) {
                     shiftSessionLabels.put(ws.getShiftId(), switch (mapped) {
@@ -168,7 +166,7 @@ public class WorkShiftController {
         if (!isLoggedIn(session)) return "redirect:/login";
         requireAdmin(session);
         try {
-            WorkShift s = workShiftService.toggleActive(id);
+            var s = workShiftService.toggleActive(id);
             ra.addFlashAttribute("successMessage",
                     "Ca '" + s.getShiftName() + "' đã được " +
                     (Boolean.TRUE.equals(s.getIsActive()) ? "bật" : "tắt") + ".");
@@ -221,7 +219,7 @@ public class WorkShiftController {
         if (!isLoggedIn(session)) return "redirect:/login";
         requireAdmin(session);
         try {
-            AppointmentSessionWindow w = workShiftService.toggleSessionWindow(id);
+            var w = workShiftService.toggleSessionWindow(id);
             String label = switch (w.getPreferredSession()) {
                 case MORNING -> "Ca Sáng";
                 case AFTERNOON -> "Ca Chiều";

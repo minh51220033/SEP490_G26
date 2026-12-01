@@ -2,12 +2,11 @@ package com.cvdcms.service.impl;
 
 import com.cvdcms.DTO.CommissionPolicyDTO;
 import com.cvdcms.entity.CommissionPolicy;
-import com.cvdcms.entity.Role;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.repository.CommissionPolicyRepository;
-import com.cvdcms.repository.RoleRepository;
 import com.cvdcms.repository.ServiceRepository;
 import com.cvdcms.repository.StaffProfileRepository;
+import com.cvdcms.security.RbacCatalog;
 import com.cvdcms.service.CommissionPolicyService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,20 +23,17 @@ public class CommissionPolicyServiceImpl implements CommissionPolicyService {
 
     private final CommissionPolicyRepository commissionPolicyRepository;
     private final ServiceRepository serviceRepository;
-    private final RoleRepository roleRepository;
     private final StaffProfileRepository staffProfileRepository;
     private final com.cvdcms.repository.UserRepository userRepository;
 
     public CommissionPolicyServiceImpl(
             CommissionPolicyRepository commissionPolicyRepository,
             ServiceRepository serviceRepository,
-            RoleRepository roleRepository,
             StaffProfileRepository staffProfileRepository,
             com.cvdcms.repository.UserRepository userRepository
     ) {
         this.commissionPolicyRepository = commissionPolicyRepository;
         this.serviceRepository = serviceRepository;
-        this.roleRepository = roleRepository;
         this.staffProfileRepository = staffProfileRepository;
         this.userRepository = userRepository;
     }
@@ -130,8 +126,11 @@ public class CommissionPolicyServiceImpl implements CommissionPolicyService {
         }
 
         if (dto.getRoleId() != null) {
-            policy.setRole(roleRepository.findById(dto.getRoleId().intValue())
-                    .orElseThrow(() -> new IllegalArgumentException("Vai trò với ID " + dto.getRoleId() + " không tồn tại.")));
+            RbacCatalog.RoleDef roleDef = RbacCatalog.findRoleById(dto.getRoleId());
+            if (roleDef == null) {
+                throw new IllegalArgumentException("Vai trò với ID " + dto.getRoleId() + " không tồn tại.");
+            }
+            policy.setRole(RbacCatalog.toSyntheticRole(roleDef));
         } else {
             policy.setRole(null);
         }

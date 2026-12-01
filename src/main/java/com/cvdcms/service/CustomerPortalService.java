@@ -3,7 +3,7 @@ package com.cvdcms.service;
 import com.cvdcms.DTO.PublicDoctorCardDTO;
 import com.cvdcms.DTO.ServicePromotionViewDTO;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.NewsArticle;
+import com.cvdcms.entity.CmsPost;
 import com.cvdcms.entity.Service;
 
 import java.util.List;
@@ -39,9 +39,9 @@ public interface CustomerPortalService {
 
     PublicDoctorCardDTO getPublicDoctorById(Long staffId);
 
-    List<NewsArticle> getLatestPublishedNews(int limit);
+    List<CmsPost> getLatestPublishedNews(int limit);
 
-    default List<NewsArticle> getLatestPublishedNews(int limit, Long branchId) {
+    default List<CmsPost> getLatestPublishedNews(int limit, Long branchId) {
         return getLatestPublishedNews(limit);
     }
 

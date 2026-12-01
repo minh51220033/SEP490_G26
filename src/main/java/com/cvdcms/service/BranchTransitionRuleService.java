@@ -1,16 +1,18 @@
 package com.cvdcms.service;
 
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.BranchRoomTransitionRule;
-import com.cvdcms.entity.Room;
+import com.cvdcms.entity.ClinicResource;
+import com.cvdcms.entity.enums.ClinicResourceType;
 import com.cvdcms.entity.enums.TransitionRuleScope;
+import com.cvdcms.entity.vo.BranchRoomTransitionRuleVO;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.BranchRoomTransitionRuleRepository;
-import com.cvdcms.repository.RoomRepository;
+import com.cvdcms.repository.ClinicResourceRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -18,17 +20,26 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class BranchTransitionRuleService {
 
-    private final BranchRoomTransitionRuleRepository ruleRepository;
     private final BranchRepository branchRepository;
-    private final RoomRepository roomRepository;
+    private final ClinicResourceRepository clinicResourceRepository;
 
     @Transactional(readOnly = true)
-    public List<BranchRoomTransitionRule> getActiveRules(Long branchId) {
-        return ruleRepository.findByBranchBranchIdAndIsActiveTrueOrderByRuleScopeAscRuleIdAsc(branchId);
+    public List<BranchRoomTransitionRuleVO> getActiveRules(Long branchId) {
+        if (branchId == null) {
+            return List.of();
+        }
+        return branchRepository.findById(branchId)
+                .map(branch -> branch.getRoomTransitionRulesSafe().stream()
+                        .filter(r -> Boolean.TRUE.equals(r.getIsActive()))
+                        .sorted(Comparator
+                                .comparing((BranchRoomTransitionRuleVO r) -> r.getRuleScope() != null ? r.getRuleScope().name() : "")
+                                .thenComparing(r -> r.getRuleId() != null ? r.getRuleId() : 0L))
+                        .toList())
+                .orElse(List.of());
     }
 
     @Transactional
-    public BranchRoomTransitionRule createRule(
+    public BranchRoomTransitionRuleVO createRule(
             Long branchId,
             TransitionRuleScope scope,
             Long fromRoomId,
@@ -47,26 +58,28 @@ public class BranchTransitionRuleService {
             throw new IllegalArgumentException("Thời gian di chuyển phải từ 0 đến 120 phút.");
         }
 
-        BranchRoomTransitionRule rule = new BranchRoomTransitionRule();
-        rule.setBranch(branch);
-        rule.setRuleScope(scope);
-        rule.setTravelBufferMinutes(buffer);
-        rule.setIsActive(true);
+        BranchRoomTransitionRuleVO rule = BranchRoomTransitionRuleVO.builder()
+                .ruleScope(scope)
+                .travelBufferMinutes(buffer)
+                .isActive(true)
+                .build();
 
         if (scope == TransitionRuleScope.SPECIFIC_PAIR) {
             if (fromRoomId == null || toRoomId == null || Objects.equals(fromRoomId, toRoomId)) {
                 throw new IllegalArgumentException("Cặp phòng di chuyển (SPECIFIC_PAIR) phải chọn hai phòng khác nhau.");
             }
-            Room fromRoom = roomRepository.findById(fromRoomId)
+            ClinicResource fromRoom = clinicResourceRepository
+                    .findByResourceIdAndResourceType(fromRoomId, ClinicResourceType.ROOM)
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phòng xuất phát."));
-            Room toRoom = roomRepository.findById(toRoomId)
+            ClinicResource toRoom = clinicResourceRepository
+                    .findByResourceIdAndResourceType(toRoomId, ClinicResourceType.ROOM)
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phòng đích."));
             if (!Objects.equals(fromRoom.getBranch().getBranchId(), branchId)
                     || !Objects.equals(toRoom.getBranch().getBranchId(), branchId)) {
                 throw new IllegalArgumentException("Cả hai phòng phải thuộc cùng chi nhánh.");
             }
-            rule.setFromRoom(fromRoom);
-            rule.setToRoom(toRoom);
+            rule.setFromRoomId(fromRoom.getResourceId());
+            rule.setToRoomId(toRoom.getResourceId());
         } else {
             if (fromRoomId != null || toRoomId != null) {
                 throw new IllegalArgumentException("Quy tắc chung theo tầng không được gắn phòng cụ thể.");
@@ -75,41 +88,57 @@ public class BranchTransitionRuleService {
             rule.setToFloorLabel(trimToNull(toFloorLabel));
         }
 
-        rule.computeSignatureAndGuard();
-        if (ruleRepository.existsByRuleSignatureAndActiveGuard(rule.getRuleSignature(), (byte) 1)) {
+        String signature = rule.computeSignature(branchId);
+        List<BranchRoomTransitionRuleVO> rules = new ArrayList<>(branch.getRoomTransitionRulesSafe());
+        boolean duplicate = rules.stream()
+                .anyMatch(r -> Boolean.TRUE.equals(r.getIsActive()) && Objects.equals(signature, r.getRuleSignature()));
+        if (duplicate) {
             throw new IllegalArgumentException("Quy tắc di chuyển tương ứng đã tồn tại trong chi nhánh.");
         }
-        return ruleRepository.save(rule);
+
+        long nextId = rules.stream()
+                .map(BranchRoomTransitionRuleVO::getRuleId)
+                .filter(Objects::nonNull)
+                .mapToLong(Long::longValue)
+                .max()
+                .orElse(0L) + 1L;
+        rule.setRuleId(nextId);
+
+        rules.add(rule);
+        branch.setRoomTransitionRules(rules);
+        branchRepository.save(branch);
+        return rule;
     }
 
     @Transactional
     public void deactivateRule(Long branchId, Long ruleId) {
-        BranchRoomTransitionRule rule = ruleRepository.findById(ruleId)
+        Branch branch = branchRepository.findById(branchId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh."));
+        List<BranchRoomTransitionRuleVO> rules = new ArrayList<>(branch.getRoomTransitionRulesSafe());
+        BranchRoomTransitionRuleVO rule = rules.stream()
+                .filter(r -> Objects.equals(r.getRuleId(), ruleId))
+                .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy quy tắc di chuyển."));
-        if (!Objects.equals(rule.getBranch().getBranchId(), branchId)) {
-            throw new IllegalArgumentException("Quy tắc không thuộc chi nhánh này.");
-        }
         rule.setIsActive(false);
-        rule.computeSignatureAndGuard();
-        ruleRepository.save(rule);
+        branch.setRoomTransitionRules(rules);
+        branchRepository.save(branch);
     }
 
     /**
      * Resolve buffer di chuyển theo thứ tự ưu tiên: SPECIFIC_PAIR > DIFF_FLOOR > SAME_FLOOR_DIFF_ROOM.
      */
     @Transactional(readOnly = true)
-    public int resolveBufferMinutes(Long branchId, Room fromRoom, Room toRoom) {
+    public int resolveBufferMinutes(Long branchId, ClinicResource fromRoom, ClinicResource toRoom) {
         if (branchId == null || fromRoom == null || toRoom == null
-                || Objects.equals(fromRoom.getRoomId(), toRoom.getRoomId())) {
+                || Objects.equals(fromRoom.getResourceId(), toRoom.getResourceId())) {
             return 0;
         }
-        List<BranchRoomTransitionRule> activeRules = getActiveRules(branchId);
+        List<BranchRoomTransitionRuleVO> activeRules = getActiveRules(branchId);
 
-        for (BranchRoomTransitionRule rule : activeRules) {
+        for (BranchRoomTransitionRuleVO rule : activeRules) {
             if (rule.getRuleScope() == TransitionRuleScope.SPECIFIC_PAIR
-                    && rule.getFromRoom() != null && rule.getToRoom() != null
-                    && Objects.equals(rule.getFromRoom().getRoomId(), fromRoom.getRoomId())
-                    && Objects.equals(rule.getToRoom().getRoomId(), toRoom.getRoomId())) {
+                    && Objects.equals(rule.getFromRoomId(), fromRoom.getResourceId())
+                    && Objects.equals(rule.getToRoomId(), toRoom.getResourceId())) {
                 return safeMinutes(rule.getTravelBufferMinutes());
             }
         }
@@ -123,7 +152,7 @@ public class BranchTransitionRuleService {
                 : TransitionRuleScope.SAME_FLOOR_DIFF_ROOM;
 
         if (differentFloor) {
-            for (BranchRoomTransitionRule rule : activeRules) {
+            for (BranchRoomTransitionRuleVO rule : activeRules) {
                 if (rule.getRuleScope() == TransitionRuleScope.DIFF_FLOOR
                         && matchesFloorLabel(rule.getFromFloorLabel(), fromRoom.getFloorLabel())
                         && matchesFloorLabel(rule.getToFloorLabel(), toRoom.getFloorLabel())
@@ -133,7 +162,7 @@ public class BranchTransitionRuleService {
             }
         }
 
-        for (BranchRoomTransitionRule rule : activeRules) {
+        for (BranchRoomTransitionRuleVO rule : activeRules) {
             if (rule.getRuleScope() == targetScope
                     && rule.getFromFloorLabel() == null && rule.getToFloorLabel() == null) {
                 return safeMinutes(rule.getTravelBufferMinutes());

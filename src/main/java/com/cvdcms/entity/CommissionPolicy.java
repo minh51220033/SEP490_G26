@@ -1,6 +1,7 @@
 package com.cvdcms.entity;
 
 import com.cvdcms.entity.enums.CommissionType;
+import com.cvdcms.security.RbacCatalog;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -27,9 +28,19 @@ public class CommissionPolicy {
     @JoinColumn(name = "service_id")
     private Service service;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "role_id")
-    private Role role;
+    @Column(name = "role_id")
+    private Long roleId;
+
+    @Transient
+    public RbacCatalog.RoleView getRole() {
+        if (roleId == null) return null;
+        RbacCatalog.RoleDef def = RbacCatalog.findRoleById(roleId);
+        return def != null ? RbacCatalog.toSyntheticRole(def) : null;
+    }
+
+    public void setRole(RbacCatalog.RoleView role) {
+        this.roleId = role != null ? role.getRoleId() : null;
+    }
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "staff_id")

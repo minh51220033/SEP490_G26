@@ -7,7 +7,7 @@ import com.cvdcms.DTO.PatientView;
 import com.cvdcms.DTO.ReceptionVisitView;
 import com.cvdcms.security.PatientAccess;
 
-import com.cvdcms.repository.EmrRecordRepository;
+import com.cvdcms.entity.vo.EmrRecordVO;
 import com.cvdcms.entity.*;
 import com.cvdcms.repository.*;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -42,9 +42,7 @@ public class PatientService {
     private final AppointmentRepository appointments;
     private final PatientDocumentStorageService documentStorage;
     private final ObjectMapper mapper;
-    private final ClinicalPhotoRepository photos;
-    private final EmrRecordRepository emrRecords;
-    private final PatientDocumentRepository documentRepository;
+    private final MedicalAttachmentRepository attachments;
     @Autowired(required = false)
     private PatientOverviewService overviewService;
 
@@ -58,7 +56,7 @@ public class PatientService {
                           PatientDocumentStorageService documentStorage,
                           ObjectMapper mapper) {
         this(access, profiles, search, visits, branches, auditRepository, examinations, diagnoses,
-                performedServices, prescriptions, appointments, documentStorage, mapper, null, null, null);
+                performedServices, prescriptions, appointments, documentStorage, mapper, null);
     }
 
     @Autowired
@@ -71,9 +69,7 @@ public class PatientService {
                           PrescriptionRepository prescriptions, AppointmentRepository appointments,
                           PatientDocumentStorageService documentStorage,
                           ObjectMapper mapper,
-                          ClinicalPhotoRepository photos,
-                          EmrRecordRepository emrRecords,
-                          PatientDocumentRepository documentRepository) {
+                          MedicalAttachmentRepository attachments) {
         this.access = access;
         this.profiles = profiles;
         this.search = search;
@@ -87,9 +83,7 @@ public class PatientService {
         this.appointments = appointments;
         this.documentStorage = documentStorage;
         this.mapper = mapper;
-        this.photos = photos;
-        this.emrRecords = emrRecords;
-        this.documentRepository = documentRepository;
+        this.attachments = attachments;
     }
 
     @Transactional(readOnly = true)
@@ -196,18 +190,23 @@ public class PatientService {
     public List<DoctorRecordService.PhotoView> photos(HttpSession session, Long patientId) {
         var scope = access.require(session);
         visibleProfile(scope, patientId);
-        if (photos == null) return List.of();
-        return photos.findByPatientProfile_ProfileIdOrderByCapturedAtDesc(patientId).stream()
-                .map(photo -> new DoctorRecordService.PhotoView(
-                        photo.getPhotoId(),
-                        photo.getImageUrl(),
-                        photo.getCaption() != null ? photo.getCaption() : "",
-                        photo.getPhotoStage() != null ? photo.getPhotoStage().name() : "BEFORE",
-                        photo.getPhotoCategory() != null ? photo.getPhotoCategory().name() : "INTRAORAL",
-                        photo.getCapturedAt(),
-                        photo.getVisit() != null ? photo.getVisit().getVisitId() : null,
-                        photo.getVisit() != null ? photo.getVisit().getVisitCode() : null
-                ))
+        if (attachments == null) return List.of();
+        return attachments.findByOwnerTypeAndPatientProfile_ProfileIdOrderByCreatedAtDesc(
+                        com.cvdcms.entity.enums.AttachmentOwnerType.CLINICAL_PHOTO, patientId).stream()
+                .map(photo -> {
+                    com.cvdcms.entity.vo.MedicalAttachmentMetaVO meta = photo.getFileMeta();
+                    return new DoctorRecordService.PhotoView(
+                            photo.getAttachmentId(),
+                            photo.getFileUrl(),
+                            meta != null && meta.getCaption() != null ? meta.getCaption() : "",
+                            meta != null && meta.getPhotoStage() != null ? meta.getPhotoStage() : "BEFORE",
+                            meta != null && meta.getPhotoCategory() != null ? meta.getPhotoCategory()
+                                    : (photo.getCategoryTag() != null ? photo.getCategoryTag() : "INTRAORAL"),
+                            meta != null && meta.getCapturedAt() != null ? meta.getCapturedAt() : photo.getCreatedAt(),
+                            photo.getVisit() != null ? photo.getVisit().getVisitId() : null,
+                            photo.getVisit() != null ? photo.getVisit().getVisitCode() : null
+                    );
+                })
                 .toList();
     }
 
@@ -215,23 +214,21 @@ public class PatientService {
     public List<DoctorRecordService.EmrView> emrRecords(HttpSession session, Long patientId) {
         var scope = access.require(session);
         visibleProfile(scope, patientId);
-        if (emrRecords == null) return List.of();
-        return emrRecords.findAllByPatientProfileId(patientId).stream()
-                .filter(record -> scope.permits(record.getBranch().getBranchId()))
-                .map(record -> {
-                    Visit visit = record.getVisit();
-                    String doctorName = (visit != null && visit.getPrimaryDoctor() != null) ? visit.getPrimaryDoctor().getFullName() : null;
-                    String diagnosis = null;
-                    if (visit != null) {
-                        diagnosis = diagnoses.findByVisit_VisitId(visit.getVisitId()).stream()
-                                .map(ExaminationDiagnosis::getDiagnosisText)
-                                .findFirst().orElse(null);
-                    }
+        return visits.forPatient(patientId).stream()
+                .filter(visit -> visit.getEmrRecord() != null && (visit.getEmrRecord().getVersions() == null
+                        || visit.getEmrRecord().getVersions().stream().noneMatch(v -> Boolean.TRUE.equals(v.getIsDeleted()))))
+                .filter(visit -> visit.getBranch() == null || scope.permits(visit.getBranch().getBranchId()))
+                .map(visit -> {
+                    EmrRecordVO record = visit.getEmrRecord();
+                    String doctorName = visit.getPrimaryDoctor() != null ? visit.getPrimaryDoctor().getFullName() : null;
+                    String diagnosis = diagnoses.findByVisit_VisitId(visit.getVisitId()).stream()
+                            .map(ExaminationDiagnosis::getDiagnosisText)
+                            .findFirst().orElse(null);
                     return new DoctorRecordService.EmrView(
-                            record.getRecordId(), record.getRecordCode(),
-                            visit != null ? visit.getVisitId() : null,
-                            visit != null ? visit.getVisitCode() : "—",
-                            visit != null ? visit.getCheckInAt() : null,
+                            visit.getVisitId(), record.getRecordCode(),
+                            visit.getVisitId(),
+                            visit.getVisitCode() != null ? visit.getVisitCode() : "—",
+                            visit.getCheckInAt(),
                             record.getStatus(), record.getCurrentVersionNumber(), record.getUpdatedAt(),
                             doctorName, diagnosis
                     );
@@ -262,15 +259,12 @@ public class PatientService {
                             p.getStatus() != null ? p.getStatus().name() : "COMPLETED"
                     )).toList();
 
-            Long emrId = null;
-            String emrCode = null;
-            String emrStatus = null;
-            if (emrRecords != null) {
-                Optional<com.cvdcms.entity.EmrRecord> emrOpt = emrRecords.findByVisit_VisitId(vid);
-                emrId = emrOpt.map(com.cvdcms.entity.EmrRecord::getRecordId).orElse(null);
-                emrCode = emrOpt.map(com.cvdcms.entity.EmrRecord::getRecordCode).orElse(null);
-                emrStatus = emrOpt.map(e -> e.getStatus().getDisplayName()).orElse(null);
-            }
+            EmrRecordVO emrVo = v.getEmrRecord();
+            boolean activeEmr = emrVo != null && (emrVo.getVersions() == null
+                    || emrVo.getVersions().stream().noneMatch(ver -> Boolean.TRUE.equals(ver.getIsDeleted())));
+            Long emrId = activeEmr ? vid : null;
+            String emrCode = activeEmr ? emrVo.getRecordCode() : null;
+            String emrStatus = (activeEmr && emrVo.getStatus() != null) ? emrVo.getStatus().getDisplayName() : null;
 
             timeline.add(new DoctorRecordService.TreatmentTimelineItem(
                     v.getVisitId(),
@@ -367,20 +361,25 @@ public class PatientService {
     public void updateDocumentType(HttpSession session, Long patientId, Long documentId, com.cvdcms.entity.enums.DocumentType newType) {
         var scope = access.require(session);
         visibleProfile(scope, patientId);
-        if (documentRepository == null) return;
-        PatientDocument doc = documentRepository.findByDocumentIdAndPatientProfile_ProfileId(documentId, patientId)
+        if (attachments == null) return;
+        MedicalAttachment doc = attachments.findByAttachmentIdAndOwnerTypeAndPatientProfile_ProfileId(
+                        documentId, com.cvdcms.entity.enums.AttachmentOwnerType.PATIENT_DOCUMENT, patientId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tài liệu scan."));
-        doc.setDocumentType(newType);
-        documentRepository.saveAndFlush(doc);
+        if (newType != null) {
+            doc.setCategoryTag(newType.name());
+            doc.getOrCreateMeta().setDocumentType(newType.name());
+        }
+        attachments.saveAndFlush(doc);
     }
 
     public void deleteDocument(HttpSession session, Long patientId, Long documentId) {
         var scope = access.require(session);
         visibleProfile(scope, patientId);
-        if (documentRepository == null) return;
-        PatientDocument doc = documentRepository.findByDocumentIdAndPatientProfile_ProfileId(documentId, patientId)
+        if (attachments == null) return;
+        MedicalAttachment doc = attachments.findByAttachmentIdAndOwnerTypeAndPatientProfile_ProfileId(
+                        documentId, com.cvdcms.entity.enums.AttachmentOwnerType.PATIENT_DOCUMENT, patientId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tài liệu scan."));
-        documentRepository.delete(doc);
+        attachments.delete(doc);
     }
 
     @Transactional(readOnly = true)

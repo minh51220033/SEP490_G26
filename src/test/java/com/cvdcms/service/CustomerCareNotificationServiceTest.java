@@ -6,7 +6,7 @@ import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.CustomerCareTaskStatus;
 import com.cvdcms.entity.enums.NotificationType;
 import com.cvdcms.event.CustomerCareDomainEvents.CustomerCareRealtimeBroadcastEvent;
-import com.cvdcms.repository.CustomerCareTaskRepository;
+import com.cvdcms.repository.CrmTaskRepository;
 import com.cvdcms.repository.SystemNotificationRepository;
 import com.cvdcms.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,7 +39,7 @@ class CustomerCareNotificationServiceTest {
     private SystemNotificationRepository notificationRepository;
 
     @Mock
-    private CustomerCareTaskRepository taskRepository;
+    private CrmTaskRepository taskRepository;
 
     @Mock
     private UserRepository userRepository;
@@ -55,7 +55,7 @@ class CustomerCareNotificationServiceTest {
 
     private Branch branch;
     private PatientProfile patient;
-    private CustomerCareTask task;
+    private CrmTask task;
     private User staffUser;
     private StaffProfile assignedStaff;
     private User otherBranchUser;
@@ -90,20 +90,20 @@ class CustomerCareNotificationServiceTest {
         assignedStaff.setStaffId(50L);
         assignedStaff.setUser(staffUser);
 
-        task = new CustomerCareTask();
+        task = new CrmTask();
         task.setTaskId(500L);
         task.setTaskCode("CSKH-500");
         task.setBranch(branch);
         task.setPatientProfile(patient);
         task.setAssignedStaff(assignedStaff);
         task.setDueDate(LocalDate.of(2026, 5, 10));
-        task.setStatus(CustomerCareTaskStatus.PENDING);
+        task.setCareStatus(CustomerCareTaskStatus.PENDING);
     }
 
     @Test
     void notifyTaskCreated_DoesNothing_WhenTaskOrBranchNull() {
         notificationService.notifyTaskCreated(null, 1L, "Admin", false);
-        CustomerCareTask noBranch = new CustomerCareTask();
+        CrmTask noBranch = new CrmTask();
         notificationService.notifyTaskCreated(noBranch, 1L, "Admin", false);
 
         verifyNoInteractions(notificationRepository, eventPublisher);
@@ -149,7 +149,7 @@ class CustomerCareNotificationServiceTest {
     @Test
     void notifyTaskUpdated_PublishesCompletedOrUpdatedEventDependingOnStatus() {
         notificationService.notifyTaskUpdated(task, 10L, "Lễ tân");
-        task.setStatus(CustomerCareTaskStatus.COMPLETED);
+        task.setCareStatus(CustomerCareTaskStatus.COMPLETED);
         notificationService.notifyTaskUpdated(task, 10L, "Lễ tân");
 
         ArgumentCaptor<CustomerCareRealtimeBroadcastEvent> captor =
@@ -172,7 +172,7 @@ class CustomerCareNotificationServiceTest {
         doctor.setStaffId(300L);
         doctor.setUser(docUser);
 
-        task.setStatus(CustomerCareTaskStatus.ESCALATED_TO_DOCTOR);
+        task.setCareStatus(CustomerCareTaskStatus.ESCALATED_TO_DOCTOR);
         when(userRepository.findById(30L)).thenReturn(Optional.of(docUser));
 
         notificationService.notifyEscalatedToDoctor(task, doctor, 10L, "Lễ tân");
@@ -191,7 +191,7 @@ class CustomerCareNotificationServiceTest {
 
     @Test
     void notifyDoctorResponded_VariesTitleAndPriorityByStatusAndFallsBackToBranchStaff() {
-        task.setStatus(CustomerCareTaskStatus.COMPLETED);
+        task.setCareStatus(CustomerCareTaskStatus.COMPLETED);
         when(userRepository.findById(10L)).thenReturn(Optional.of(staffUser));
 
         notificationService.notifyDoctorResponded(task, 30L, "BS Hùng");
@@ -203,7 +203,7 @@ class CustomerCareNotificationServiceTest {
 
         // When doctorUserId == assignedStaff userId, fall back to branch care staff
         clearInvocations(notificationRepository);
-        task.setStatus(CustomerCareTaskStatus.ESCALATED_TO_DOCTOR);
+        task.setCareStatus(CustomerCareTaskStatus.ESCALATED_TO_DOCTOR);
         User branchRec = new User();
         branchRec.setUserId(40L);
         branchRec.setIsActive(true);
@@ -368,7 +368,7 @@ class CustomerCareNotificationServiceTest {
 
     @Test
     void notifyDoctorResponded_InProgressStatusProducesHighPriorityFollowupNotification() {
-        task.setStatus(CustomerCareTaskStatus.IN_PROGRESS);
+        task.setCareStatus(CustomerCareTaskStatus.IN_PROGRESS);
         when(userRepository.findById(10L)).thenReturn(Optional.of(staffUser));
 
         notificationService.notifyDoctorResponded(task, 30L, "BS Minh");

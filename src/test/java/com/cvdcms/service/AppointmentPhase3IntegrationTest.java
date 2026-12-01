@@ -1,9 +1,9 @@
 package com.cvdcms.service;
 
 import com.cvdcms.entity.Appointment;
-import com.cvdcms.entity.AppointmentHistory;
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.PatientProfile;
+import com.cvdcms.entity.SystemAuditLog;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.AppointmentSource;
 import com.cvdcms.entity.enums.AppointmentStatus;
@@ -17,9 +17,9 @@ import com.cvdcms.repository.ReceptionCheckInAppointmentRepository;
 import com.cvdcms.repository.ReceptionCheckInKeyRepository;
 import com.cvdcms.service.ReceptionService;
 import com.cvdcms.repository.ReceptionVisitRepository;
-import com.cvdcms.repository.AppointmentHistoryRepository;
 import com.cvdcms.repository.BranchRepository;
 import com.cvdcms.repository.PatientProfileRepository;
+import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.impl.AppointmentLifecycleServiceImpl;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -82,7 +82,7 @@ class AppointmentPhase3IntegrationTest {
     @jakarta.annotation.Resource ReceptionCheckInAppointmentRepository appointments;
     @jakarta.annotation.Resource ReceptionVisitRepository visits;
     @jakarta.annotation.Resource ReceptionCheckInKeyRepository keys;
-    @jakarta.annotation.Resource AppointmentHistoryRepository histories;
+    @jakarta.annotation.Resource SystemAuditLogRepository histories;
     @jakarta.annotation.Resource PortalBookingRequestRepository bookingRequests;
 
     @BeforeEach
@@ -105,8 +105,8 @@ class AppointmentPhase3IntegrationTest {
         assertEquals(AppointmentStatus.CHECKED_IN, saved.getStatus());
         assertEquals(fixture.appointmentId(), visits.findById(result.id()).orElseThrow().getAppointmentId());
         assertEquals(List.of("CONFIRM", "CHECK_IN"), histories
-                .findByAppointment_AppointmentIdOrderByCreatedAtAscHistoryIdAsc(fixture.appointmentId())
-                .stream().map(AppointmentHistory::getAction).toList());
+                .findByEntityTableAndEntityIdOrderByCreatedAtAscLogIdAsc("APPOINTMENT", fixture.appointmentId())
+                .stream().map(SystemAuditLog::getAction).toList());
     }
 
     @Test
@@ -122,8 +122,8 @@ class AppointmentPhase3IntegrationTest {
         assertEquals(AppointmentStatus.PENDING,
                 appointments.findById(fixture.appointmentId()).orElseThrow().getStatus());
         assertEquals(0, visitCountFor(fixture.appointmentId()));
-        assertTrue(histories.findByAppointment_AppointmentIdOrderByCreatedAtAscHistoryIdAsc(
-                fixture.appointmentId()).isEmpty());
+        assertTrue(histories.findByEntityTableAndEntityIdOrderByCreatedAtAscLogIdAsc(
+                "APPOINTMENT", fixture.appointmentId()).isEmpty());
         assertEquals(0, keys.findAll().stream()
                 .filter(key -> requestKey.equals(key.getRequestKey())).count());
     }
@@ -153,7 +153,7 @@ class AppointmentPhase3IntegrationTest {
             assertEquals(1, keys.findAll().stream()
                     .filter(key -> requestKey.equals(key.getRequestKey())).count());
             assertEquals(1, histories
-                    .findByAppointment_AppointmentIdOrderByCreatedAtAscHistoryIdAsc(fixture.appointmentId())
+                    .findByEntityTableAndEntityIdOrderByCreatedAtAscLogIdAsc("APPOINTMENT", fixture.appointmentId())
                     .stream().filter(h -> "CHECK_IN".equals(h.getAction())).count());
         } finally {
             executor.shutdownNow();
@@ -208,7 +208,7 @@ class AppointmentPhase3IntegrationTest {
         assertEquals(newDate, result.date());
         assertEquals(1, result.rescheduleCount());
         assertEquals("RESCHEDULE", histories
-                .findByAppointment_AppointmentIdOrderByCreatedAtAscHistoryIdAsc(fixture.appointmentId())
+                .findByEntityTableAndEntityIdOrderByCreatedAtAscLogIdAsc("APPOINTMENT", fixture.appointmentId())
                 .get(0).getAction());
     }
 

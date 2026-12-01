@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
         name = "salary_advance_allocations",
         indexes = {
                 @Index(name = "idx_saa_advance", columnList = "advance_id"),
-                @Index(name = "idx_saa_item", columnList = "item_id")
+                @Index(name = "idx_saa_payroll", columnList = "payroll_id")
         }
 )
 @Getter
@@ -34,8 +34,8 @@ public class SalaryAdvanceAllocation {
     private SalaryAdvance advance;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "item_id", nullable = false)
-    private PayrollItem payrollItem;
+    @JoinColumn(name = "payroll_id", nullable = false)
+    private Payroll payroll;
 
     @Column(name = "allocated_amount", nullable = false, precision = 15, scale = 2)
     private BigDecimal allocatedAmount = BigDecimal.ZERO;

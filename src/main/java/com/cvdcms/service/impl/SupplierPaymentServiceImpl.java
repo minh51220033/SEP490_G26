@@ -57,7 +57,7 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
     private final UserRepository userRepository;
     private final BranchAccessService accessService;
     @Autowired(required = false)
-    private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private StaffProfileRepository staffProfileRepository;
 
     public SupplierPaymentServiceImpl(
             SupplierRepository supplierRepository,
@@ -533,12 +533,15 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
         if (!hasFinancePerm) {
             return false;
         }
-        if (staffBranchAssignmentRepository != null
-                && staffBranchAssignmentRepository.hasActiveUserAssignment(userId, branchId, AssignmentStatus.ACTIVE)) {
+        java.util.Set<Long> activeBranches = staffProfileRepository != null
+                ? staffProfileRepository.findByUser_UserId(userId)
+                        .map(StaffProfile::getActiveBranchIds)
+                        .orElse(java.util.Collections.emptySet())
+                : java.util.Collections.emptySet();
+        if (activeBranches.contains(branchId)) {
             return true;
         }
-        if (staffBranchAssignmentRepository != null
-                && !staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE).isEmpty()) {
+        if (!activeBranches.isEmpty()) {
             return false;
         }
         return userRepository.findById(userId)

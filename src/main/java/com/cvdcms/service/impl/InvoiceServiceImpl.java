@@ -34,12 +34,11 @@ public class InvoiceServiceImpl implements InvoiceService {
 
     private final InvoiceRepository invoiceRepository;
     private final InvoiceItemRepository invoiceItemRepository;
-    private final InvoiceAuditLogRepository invoiceAuditLogRepository;
+    private final SystemAuditLogRepository invoiceAuditLogRepository;
     private final VisitRepository visitRepository;
     private final PatientProfileRepository patientProfileRepository;
     private final BranchRepository branchRepository;
     private final StaffProfileRepository staffProfileRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     private final ServiceRepository serviceRepository;
     private final PerformedServiceRepository performedServiceRepository;
     private final PromotionRepository promotionRepository;
@@ -81,12 +80,11 @@ public class InvoiceServiceImpl implements InvoiceService {
     public InvoiceServiceImpl(
             InvoiceRepository invoiceRepository,
             InvoiceItemRepository invoiceItemRepository,
-            InvoiceAuditLogRepository invoiceAuditLogRepository,
+            SystemAuditLogRepository invoiceAuditLogRepository,
             VisitRepository visitRepository,
             PatientProfileRepository patientProfileRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
             ServiceRepository serviceRepository,
             PerformedServiceRepository performedServiceRepository,
             PromotionRepository promotionRepository,
@@ -110,7 +108,6 @@ public class InvoiceServiceImpl implements InvoiceService {
         this.patientProfileRepository = patientProfileRepository;
         this.branchRepository = branchRepository;
         this.staffProfileRepository = staffProfileRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
         this.serviceRepository = serviceRepository;
         this.performedServiceRepository = performedServiceRepository;
         this.promotionRepository = promotionRepository;
@@ -152,9 +149,10 @@ public class InvoiceServiceImpl implements InvoiceService {
 
         boolean isAdmin = userRepository.hasActiveAdminRole(userId);
         if (!isAdmin && branchId != null) {
-            boolean hasAssignment = staffBranchAssignmentRepository.hasActiveAssignment(staff.getStaffId(), branchId, AssignmentStatus.ACTIVE);
+            java.util.Set<Long> activeBranches = staff.getActiveBranchIds();
+            boolean hasAssignment = activeBranches.contains(branchId);
             if (!hasAssignment) {
-                boolean matchesUserBranch = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE).isEmpty()
+                boolean matchesUserBranch = activeBranches.isEmpty()
                         && user.getBranch() != null && branchId.equals(user.getBranch().getBranchId());
                 if (!matchesUserBranch) {
                     throw new IllegalStateException("Nhân sự (" + staff.getFullName() + ") không có phân công hoạt động hợp lệ tại chi nhánh ID: " + branchId);
@@ -585,15 +583,19 @@ public class InvoiceServiceImpl implements InvoiceService {
         }
 
         // Ghi Audit log
-        InvoiceAuditLog log = new InvoiceAuditLog();
-        log.setInvoice(saved);
-        log.setActionType("CREATE");
-        log.setNewTotalAmount(saved.getTotalAmount());
-        log.setNewDiscountAmount(saved.getDiscountAmount());
-        log.setNewPaidAmount(saved.getPaidAmount());
-        log.setReason("Lập hóa đơn mới từ lượt khám " + visit.getVisitCode());
-        log.setDetails("Loại: " + saved.getInvoiceType() + ", Dịch vụ: " + totalServiceAmount + " đ, Thuốc: " + totalMedicineAmount + " đ, Thực thu: " + saved.getTotalAmount() + " đ");
-        log.setPerformedBy(cashier);
+        SystemAuditLog log = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
+                saved,
+                "CREATE",
+                null,
+                saved.getTotalAmount(),
+                null,
+                saved.getDiscountAmount(),
+                null,
+                saved.getPaidAmount(),
+                "Lập hóa đơn mới từ lượt khám " + visit.getVisitCode(),
+                "Loại: " + saved.getInvoiceType() + ", Dịch vụ: " + totalServiceAmount + " đ, Thuốc: " + totalMedicineAmount + " đ, Thực thu: " + saved.getTotalAmount() + " đ",
+                cashier
+        );
         invoiceAuditLogRepository.save(log);
 
         return saved;
@@ -966,23 +968,24 @@ public class InvoiceServiceImpl implements InvoiceService {
             tryCompleteVisitIfEligible(saved, staffUserId);
         }
 
-        InvoiceAuditLog log = new InvoiceAuditLog();
-        log.setInvoice(saved);
-        log.setActionType("ADJUST");
-        log.setOldTotalAmount(oldTotal);
-        log.setNewTotalAmount(total);
-        log.setOldDiscountAmount(oldDiscount);
-        log.setNewDiscountAmount(discount);
-        log.setOldPaidAmount(oldPaid);
-        log.setNewPaidAmount(oldPaid);
-        log.setReason(request.getReason().trim());
-        log.setDetails("Tổng hóa đơn: " + oldTotal + " -> " + total
-                + " đ; Giảm giá: " + oldDiscount + " -> " + discount
-                + " đ; Phụ thu: " + oldSurcharge + " -> " + surcharge
-                + " đ; Nội dung phụ thu cũ: [" + oldDescription
-                + "]; Nội dung phụ thu mới: [" + Objects.toString(description, "")
-                + "]; Ghi chú: " + Objects.toString(request.getNotes(), ""));
-        log.setPerformedBy(staff);
+        SystemAuditLog log = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
+                saved,
+                "ADJUST",
+                oldTotal,
+                total,
+                oldDiscount,
+                discount,
+                oldPaid,
+                oldPaid,
+                request.getReason().trim(),
+                "Tổng hóa đơn: " + oldTotal + " -> " + total
+                        + " đ; Giảm giá: " + oldDiscount + " -> " + discount
+                        + " đ; Phụ thu: " + oldSurcharge + " -> " + surcharge
+                        + " đ; Nội dung phụ thu cũ: [" + oldDescription
+                        + "]; Nội dung phụ thu mới: [" + Objects.toString(description, "")
+                        + "]; Ghi chú: " + Objects.toString(request.getNotes(), ""),
+                staff
+        );
         invoiceAuditLogRepository.save(log);
         return saved;
     }
@@ -1123,8 +1126,10 @@ public class InvoiceServiceImpl implements InvoiceService {
                     patientVoucherRepository.save(voucher);
                 }
             }
-            boolean voucherWasApplied = invoiceAuditLogRepository.existsByInvoice_InvoiceIdAndActionType(invoice.getInvoiceId(), "VOUCHER_APPLIED");
-            boolean promoAlreadyReverted = invoiceAuditLogRepository.existsByInvoice_InvoiceIdAndActionType(invoice.getInvoiceId(), "PROMOTION_REVERTED");
+            boolean voucherWasApplied = invoiceAuditLogRepository.existsByEntityTableAndEntityIdAndAction(
+                    com.cvdcms.DTO.InvoiceAuditLogView.ENTITY_TABLE, invoice.getInvoiceId(), "VOUCHER_APPLIED");
+            boolean promoAlreadyReverted = invoiceAuditLogRepository.existsByEntityTableAndEntityIdAndAction(
+                    com.cvdcms.DTO.InvoiceAuditLogView.ENTITY_TABLE, invoice.getInvoiceId(), "PROMOTION_REVERTED");
             if (voucherWasApplied && !promoAlreadyReverted && voucher.getPromotion() != null) {
                 Promotion vPromo = promotionRepository.findByIdForUpdate(voucher.getPromotion().getPromotionId())
                         .orElse(voucher.getPromotion());
@@ -1132,18 +1137,19 @@ public class InvoiceServiceImpl implements InvoiceService {
                     vPromo.setUsedCount(vPromo.getUsedCount() - 1);
                     promotionRepository.save(vPromo);
                 }
-                InvoiceAuditLog promoRevLog = new InvoiceAuditLog();
-                promoRevLog.setInvoice(invoice);
-                promoRevLog.setActionType("PROMOTION_REVERTED");
-                promoRevLog.setReason("Hoàn trả lượt khuyến mãi voucher do hủy hóa đơn");
+                SystemAuditLog promoRevLog = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
+                        invoice, "PROMOTION_REVERTED", null, null, null, null, null, null,
+                        "Hoàn trả lượt khuyến mãi voucher do hủy hóa đơn", null, null);
                 invoiceAuditLogRepository.save(promoRevLog);
             }
         }
 
         // Hoàn nguyên số lượt dùng khuyến mãi nếu đã từng tính và chưa từng hoàn lại
         if (invoice.getPromotion() != null) {
-            boolean promoWasApplied = invoiceAuditLogRepository.existsByInvoice_InvoiceIdAndActionType(invoice.getInvoiceId(), "PROMOTION_APPLIED");
-            boolean promoAlreadyReverted = invoiceAuditLogRepository.existsByInvoice_InvoiceIdAndActionType(invoice.getInvoiceId(), "PROMOTION_REVERTED");
+            boolean promoWasApplied = invoiceAuditLogRepository.existsByEntityTableAndEntityIdAndAction(
+                    com.cvdcms.DTO.InvoiceAuditLogView.ENTITY_TABLE, invoice.getInvoiceId(), "PROMOTION_APPLIED");
+            boolean promoAlreadyReverted = invoiceAuditLogRepository.existsByEntityTableAndEntityIdAndAction(
+                    com.cvdcms.DTO.InvoiceAuditLogView.ENTITY_TABLE, invoice.getInvoiceId(), "PROMOTION_REVERTED");
             if (promoWasApplied && !promoAlreadyReverted) {
                 Promotion promo = promotionRepository.findByIdForUpdate(invoice.getPromotion().getPromotionId())
                         .orElse(invoice.getPromotion());
@@ -1151,10 +1157,9 @@ public class InvoiceServiceImpl implements InvoiceService {
                     promo.setUsedCount(promo.getUsedCount() - 1);
                     promotionRepository.save(promo);
                 }
-                InvoiceAuditLog promoRevLog = new InvoiceAuditLog();
-                promoRevLog.setInvoice(invoice);
-                promoRevLog.setActionType("PROMOTION_REVERTED");
-                promoRevLog.setReason("Hoàn trả lượt khuyến mãi do hủy hóa đơn");
+                SystemAuditLog promoRevLog = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
+                        invoice, "PROMOTION_REVERTED", null, null, null, null, null, null,
+                        "Hoàn trả lượt khuyến mãi do hủy hóa đơn", null, null);
                 invoiceAuditLogRepository.save(promoRevLog);
             }
         }
@@ -1170,31 +1175,41 @@ public class InvoiceServiceImpl implements InvoiceService {
 
         Invoice saved = invoiceRepository.save(invoice);
 
-        InvoiceAuditLog cancelAudit = new InvoiceAuditLog();
-        cancelAudit.setInvoice(saved);
-        cancelAudit.setActionType("CANCEL");
-        cancelAudit.setOldTotalAmount(oldTotal);
-        cancelAudit.setNewTotalAmount(BigDecimal.ZERO);
-        cancelAudit.setOldPaidAmount(oldPaid);
-        cancelAudit.setNewPaidAmount(oldPaid);
-        cancelAudit.setReason(reason);
-        cancelAudit.setDetails(invoice.getInvoiceType() == InvoiceType.MEDICINE || invoice.getInvoiceType() == InvoiceType.MIXED
-                ? "Hủy hóa đơn tài chính. Giữ nguyên số lượng thuốc đã xuất (boughtQuantity) để bảo vệ đơn thuốc lâm sàng và dữ liệu kho."
-                : "Hóa đơn dịch vụ bị hủy, các ưu đãi và điểm tích lũy được hoàn nguyên an toàn.");
-        cancelAudit.setPerformedBy(staff);
+        SystemAuditLog cancelAudit = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
+                saved,
+                "CANCEL",
+                oldTotal,
+                BigDecimal.ZERO,
+                null,
+                null,
+                oldPaid,
+                oldPaid,
+                reason,
+                invoice.getInvoiceType() == InvoiceType.MEDICINE || invoice.getInvoiceType() == InvoiceType.MIXED
+                        ? "Hủy hóa đơn tài chính. Giữ nguyên số lượng thuốc đã xuất (boughtQuantity) để bảo vệ đơn thuốc lâm sàng và dữ liệu kho."
+                        : "Hóa đơn dịch vụ bị hủy, các ưu đãi và điểm tích lũy được hoàn nguyên an toàn.",
+                staff
+        );
         invoiceAuditLogRepository.save(cancelAudit);
 
         return saved;
     }
 
     /**
-     * [Chức năng]: Lấy toàn bộ lịch sử kiểm toán (`InvoiceAuditLog`) kèm thông tin nhân viên thực hiện của một hóa đơn theo `invoiceId`.
-     * [Mục đích]: Hiển thị dấu vết các thao tác `CREATE`, `CREATE_MEDICINE`, `ADJUST`, `CANCEL`, `VOUCHER_APPLIED`, `PROMOTION_APPLIED`, `PROMOTION_REVERTED` trên màn hình chi tiết và điều chỉnh hóa đơn.
+     * [Chức năng]: Lấy toàn bộ lịch sử kiểm toán (`InvoiceAuditLogView` trên `audit_logs`) kèm thông tin nhân viên thực hiện của một hóa đơn theo `invoiceId`.
      */
     @Override
     @Transactional(readOnly = true)
-    public List<InvoiceAuditLog> getInvoiceAuditLogs(Long invoiceId) {
-        return invoiceAuditLogRepository.findByInvoiceIdWithStaff(invoiceId);
+    public List<com.cvdcms.DTO.InvoiceAuditLogView> getInvoiceAuditLogs(Long invoiceId) {
+        if (invoiceId == null) {
+            return List.of();
+        }
+        return invoiceAuditLogRepository
+                .findByEntityTableAndEntityIdOrderByCreatedAtDescLogIdDesc(
+                        com.cvdcms.DTO.InvoiceAuditLogView.ENTITY_TABLE, invoiceId)
+                .stream()
+                .map(entry -> com.cvdcms.DTO.InvoiceAuditLogView.fromAuditLog(entry, null))
+                .toList();
     }
 
     /**
@@ -1272,7 +1287,8 @@ public class InvoiceServiceImpl implements InvoiceService {
         // 1. Chốt sử dụng voucher nếu có (khóa bi quan chống 2 hóa đơn cùng chốt 1 voucher)
         if (invoice.getVoucher() != null) {
             boolean voucherAlreadyApplied = invoice.getInvoiceId() != null
-                    && invoiceAuditLogRepository.existsByInvoice_InvoiceIdAndActionType(invoice.getInvoiceId(), "VOUCHER_APPLIED");
+                    && invoiceAuditLogRepository.existsByEntityTableAndEntityIdAndAction(
+                            com.cvdcms.DTO.InvoiceAuditLogView.ENTITY_TABLE, invoice.getInvoiceId(), "VOUCHER_APPLIED");
             if (!voucherAlreadyApplied) {
                 PatientVoucher voucher = patientVoucherRepository.findByIdForUpdate(invoice.getVoucher().getVoucherId())
                         .orElse(invoice.getVoucher());
@@ -1294,18 +1310,18 @@ public class InvoiceServiceImpl implements InvoiceService {
                     promotionRepository.save(promo);
                 }
 
-                InvoiceAuditLog voucherLog = new InvoiceAuditLog();
-                voucherLog.setInvoice(invoice);
-                voucherLog.setActionType("VOUCHER_APPLIED");
-                voucherLog.setReason("Chốt sử dụng voucher " + voucher.getVoucherCode() + " của chương trình " + (voucher.getPromotion() != null ? voucher.getPromotion().getPromoName() : ""));
+                SystemAuditLog voucherLog = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
+                        invoice, "VOUCHER_APPLIED", null, null, null, null, null, null,
+                        "Chốt sử dụng voucher " + voucher.getVoucherCode() + " của chương trình " + (voucher.getPromotion() != null ? voucher.getPromotion().getPromoName() : ""),
+                        null, null);
                 invoiceAuditLogRepository.save(voucherLog);
             }
         }
 
         // 2. Chốt lượt sử dụng promotion chung nếu có (khóa bi quan PESSIMISTIC_WRITE và chống ghi nhận trùng lặp)
         if (invoice.getPromotion() != null) {
-            boolean alreadyApplied = invoiceAuditLogRepository.existsByInvoice_InvoiceIdAndActionType(
-                    invoice.getInvoiceId(), "PROMOTION_APPLIED");
+            boolean alreadyApplied = invoiceAuditLogRepository.existsByEntityTableAndEntityIdAndAction(
+                    com.cvdcms.DTO.InvoiceAuditLogView.ENTITY_TABLE, invoice.getInvoiceId(), "PROMOTION_APPLIED");
             if (!alreadyApplied) {
                 Long promoId = invoice.getPromotion().getPromotionId();
                 Promotion promo = promotionRepository.findByIdForUpdate(promoId)
@@ -1316,10 +1332,10 @@ public class InvoiceServiceImpl implements InvoiceService {
                 promo.setUsedCount((promo.getUsedCount() != null ? promo.getUsedCount() : 0) + 1);
                 promotionRepository.save(promo);
 
-                InvoiceAuditLog promoLog = new InvoiceAuditLog();
-                promoLog.setInvoice(invoice);
-                promoLog.setActionType("PROMOTION_APPLIED");
-                promoLog.setReason("Ghi nhận lượt sử dụng khuyến mãi " + promo.getPromoCode());
+                SystemAuditLog promoLog = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
+                        invoice, "PROMOTION_APPLIED", null, null, null, null, null, null,
+                        "Ghi nhận lượt sử dụng khuyến mãi " + promo.getPromoCode(),
+                        null, null);
                 invoiceAuditLogRepository.save(promoLog);
             }
         }
@@ -1904,15 +1920,19 @@ public class InvoiceServiceImpl implements InvoiceService {
         }
 
         // Audit log
-        InvoiceAuditLog audit = new InvoiceAuditLog();
-        audit.setInvoice(saved);
-        audit.setActionType("CREATE_MEDICINE");
-        audit.setNewTotalAmount(saved.getTotalAmount());
-        audit.setNewDiscountAmount(BigDecimal.ZERO);
-        audit.setNewPaidAmount(BigDecimal.ZERO);
-        audit.setReason("Lập hóa đơn thuốc riêng & Xác nhận xuất kho từ đơn thuốc " + prescription.getPrescriptionCode());
-        audit.setDetails("Tổng tiền thuốc: " + totalMedicineAmount + " đ, Số dòng xuất (theo lô): " + invoiceItems.size() + ", Mã phiếu xuất kho: " + stockIssue.getIssueCode());
-        audit.setPerformedBy(cashier);
+        SystemAuditLog audit = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
+                saved,
+                "CREATE_MEDICINE",
+                null,
+                saved.getTotalAmount(),
+                null,
+                BigDecimal.ZERO,
+                null,
+                BigDecimal.ZERO,
+                "Lập hóa đơn thuốc riêng & Xác nhận xuất kho từ đơn thuốc " + prescription.getPrescriptionCode(),
+                "Tổng tiền thuốc: " + totalMedicineAmount + " đ, Số dòng xuất (theo lô): " + invoiceItems.size() + ", Mã phiếu xuất kho: " + stockIssue.getIssueCode(),
+                cashier
+        );
         invoiceAuditLogRepository.save(audit);
 
         return saved;

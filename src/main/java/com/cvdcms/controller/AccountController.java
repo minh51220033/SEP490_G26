@@ -3,20 +3,20 @@ package com.cvdcms.controller;
 import com.cvdcms.DTO.AccountCreateDTO;
 import com.cvdcms.DTO.AccountUpdateDTO;
 import com.cvdcms.DTO.RoleUpdateDTO;
-import com.cvdcms.entity.Permission;
 import com.cvdcms.entity.User;
-import com.cvdcms.entity.Role;
-import com.cvdcms.entity.StaffBranchAssignment;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.PatientProfile;
 import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.entity.enums.UserType;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
 import com.cvdcms.repository.StaffProfileRepository;
-import com.cvdcms.repository.RoleRepository;
 import com.cvdcms.repository.UserRepository;
+import com.cvdcms.security.RbacCatalog;
+import com.cvdcms.security.RbacCatalog.PermissionView;
+import com.cvdcms.security.RbacCatalog.RoleView;
 import com.cvdcms.service.AccountService;
+import com.cvdcms.service.StaffProfileService;
+import com.cvdcms.service.StaffProfileService.StaffBranchAssignmentView;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -48,10 +48,9 @@ import org.springframework.web.bind.annotation.*;
 public class AccountController {
 
         private final AccountService accountService;
-        private final RoleRepository roleRepository;
         private final BranchRepository branchRepository;
         private final StaffProfileRepository staffProfileRepository;
-        private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+        private final StaffProfileService staffProfileService;
         private final UserRepository userRepository;
 
         // Đưa thông tin người dùng từ session vào model để layout chung (sidebar,
@@ -70,16 +69,14 @@ public class AccountController {
 
         public AccountController(
                         AccountService accountService,
-                        RoleRepository roleRepository,
                         BranchRepository branchRepository,
                         StaffProfileRepository staffProfileRepository,
-                        StaffBranchAssignmentRepository staffBranchAssignmentRepository,
+                        StaffProfileService staffProfileService,
                         UserRepository userRepository) {
                 this.accountService = accountService;
-                this.roleRepository = roleRepository;
                 this.branchRepository = branchRepository;
                 this.staffProfileRepository = staffProfileRepository;
-                this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
+                this.staffProfileService = staffProfileService;
                 this.userRepository = userRepository;
         }
 
@@ -233,7 +230,7 @@ public class AccountController {
                 // Danh sách role
                 model.addAttribute(
                                 "roles",
-                                roleRepository.findAll());
+                                RbacCatalog.getAllSyntheticRoles());
 
                 // Bộ lọc chi nhánh / loại tài khoản
                 model.addAttribute("branches", branchRepository.findAllByOrderByBranchNameAsc());
@@ -284,8 +281,8 @@ public class AccountController {
                                 if (linkedStaff.getStaffCode() != null) {
                                         dto.setUsername(linkedStaff.getStaffCode().toLowerCase());
                                 }
-                                List<StaffBranchAssignment> assignments = staffBranchAssignmentRepository.findByStaffId(staffId);
-                                StaffBranchAssignment primary = assignments.stream()
+                                List<StaffBranchAssignmentView> assignments = staffProfileService.getAssignments(staffId);
+                                StaffBranchAssignmentView primary = assignments.stream()
                                                 .filter(a -> Boolean.TRUE.equals(a.getIsPrimary()) && a.getStatus() == AssignmentStatus.ACTIVE)
                                                 .findFirst()
                                                 .orElse(null);
@@ -305,7 +302,7 @@ public class AccountController {
 
                 model.addAttribute(
                                 "roles",
-                                roleRepository.findAllWithPermissions().stream()
+                                RbacCatalog.getAllSyntheticRoles().stream()
                                         .filter(r -> Boolean.TRUE.equals(r.getIsActive()))
                                         .toList());
 
@@ -338,7 +335,7 @@ public class AccountController {
 
                 try {
                         // Tìm role được chọn trong form.
-                        Role selectedRole = roleRepository.findAll().stream()
+                        RoleView selectedRole = RbacCatalog.getAllSyntheticRoles().stream()
                                         .filter(role -> dto.getRoleId() != null
                                                         && role.getRoleId() != null
                                                         && role.getRoleId().longValue() == dto.getRoleId().longValue())
@@ -376,7 +373,7 @@ public class AccountController {
                         model.addAttribute("error", e.getMessage());
                         model.addAttribute("accountCreateDTO", dto);
                         model.addAttribute("linkedStaff", staffId != null ? staffProfileRepository.findById(staffId).orElse(null) : null);
-                        model.addAttribute("roles", roleRepository.findAllWithPermissions());
+                        model.addAttribute("roles", RbacCatalog.getAllSyntheticRoles());
                         model.addAttribute("isAdmin", isAdmin(currentUser));
                         model.addAttribute("branches", branchRepository.findByIsActiveTrueOrderByBranchNameAsc());
 
@@ -437,13 +434,13 @@ public class AccountController {
                         roleLockedReason = "Tài khoản bệnh nhân được cố định, không thể chuyển đổi sang vai trò nhân sự.";
                 }
 
-                List<StaffBranchAssignment> staffAssignments = linkedStaff != null
-                                ? staffBranchAssignmentRepository.findByStaffId(linkedStaff.getStaffId())
+                List<StaffBranchAssignmentView> staffAssignments = linkedStaff != null
+                                ? staffProfileService.getAssignments(linkedStaff.getStaffId())
                                 : List.of();
 
                 // Tính danh sách quyền hạn thực tế đang áp dụng cho tài khoản (từ Role hoặc đã
                 // tùy chỉnh riêng)
-                List<Permission> rolePermissions = user.getRoles() == null
+                List<PermissionView> rolePermissions = user.getRoles() == null
                                 ? List.of()
                                 : user.getRoles().stream()
                                                 .filter(Objects::nonNull)
@@ -453,7 +450,7 @@ public class AccountController {
                                                 .filter(Objects::nonNull)
                                                 .distinct()
                                                 .sorted(Comparator
-                                                                .comparing((Permission p) -> p.getModule() == null ? ""
+                                                                .comparing((PermissionView p) -> p.getModule() == null ? ""
                                                                                 : p.getModule())
                                                                 .thenComparing(p -> p.getPermissionCode() == null ? ""
                                                                                 : p.getPermissionCode()))
@@ -463,11 +460,11 @@ public class AccountController {
                                 ? Set.of()
                                 : user.getCustomPermissions().stream()
                                                 .filter(Objects::nonNull)
-                                                .map(Permission::getPermissionId)
+                                                .map(PermissionView::getPermissionId)
                                                 .filter(Objects::nonNull)
                                                 .collect(Collectors.toSet());
 
-                List<Permission> effectivePermissions = Boolean.TRUE.equals(user.getCustomPermissionsEnabled())
+                List<PermissionView> effectivePermissions = Boolean.TRUE.equals(user.getCustomPermissionsEnabled())
                                 ? rolePermissions.stream()
                                                 .filter(p -> p.getPermissionId() != null
                                                                 && customPermIds.contains(p.getPermissionId()))
@@ -475,7 +472,7 @@ public class AccountController {
                                 : rolePermissions;
 
                 Set<Long> effectivePermissionIds = effectivePermissions.stream()
-                                .map(Permission::getPermissionId)
+                                .map(PermissionView::getPermissionId)
                                 .filter(Objects::nonNull)
                                 .collect(Collectors.toSet());
 
@@ -494,7 +491,7 @@ public class AccountController {
 
                 model.addAttribute(
                                 "roles",
-                                roleRepository.findAllWithPermissions().stream()
+                                RbacCatalog.getAllSyntheticRoles().stream()
                                         .filter(r -> Boolean.TRUE.equals(r.getIsActive()))
                                         .toList());
 
@@ -529,7 +526,7 @@ public class AccountController {
                 dto.setPhoneNumber(user.getPhoneNumber());
                 dto.setBranchId(user.getBranch() != null ? user.getBranch().getBranchId() : null);
 
-                Role currentRole = (user.getRoles() != null && !user.getRoles().isEmpty())
+                RoleView currentRole = (user.getRoles() != null && !user.getRoles().isEmpty())
                                 ? user.getRoles().iterator().next()
                                 : null;
                 if (currentRole != null && currentRole.getRoleId() != null) {
@@ -556,9 +553,9 @@ public class AccountController {
 
                 // Quản trị viên không được tự hạ vai trò của chính mình.
                 if (currentUser != null && id.equals(currentUser.getUserId()) && dto.getRoleId() != null) {
-                        Role selectedRole = roleRepository.findById(dto.getRoleId()).orElse(null);
-                        if (selectedRole != null) {
-                                String rName = selectedRole.getRoleName();
+                        RbacCatalog.RoleDef selectedRoleDef = RbacCatalog.findRoleById(dto.getRoleId().longValue());
+                        if (selectedRoleDef != null) {
+                                String rName = selectedRoleDef.getCode();
                                 boolean isTargetAdmin = rName != null && (rName.equalsIgnoreCase("ADMIN") || rName.equalsIgnoreCase("ROLE_ADMIN"));
                                 if (!isTargetAdmin) {
                                         User user = accountService.getAccountById(id);
@@ -606,7 +603,7 @@ public class AccountController {
                         roleLockedReason = "Tài khoản bệnh nhân được cố định, không thể chuyển đổi sang vai trò nhân sự.";
                 }
 
-                List<Permission> rolePermissions = user.getRoles() == null
+                List<PermissionView> rolePermissions = user.getRoles() == null
                                 ? List.of()
                                 : user.getRoles().stream()
                                                 .filter(Objects::nonNull)
@@ -614,7 +611,7 @@ public class AccountController {
                                                 .filter(Objects::nonNull)
                                                 .distinct()
                                                 .sorted(Comparator
-                                                                .comparing((Permission p) -> p.getModule() == null ? "" : p.getModule())
+                                                                .comparing((PermissionView p) -> p.getModule() == null ? "" : p.getModule())
                                                                 .thenComparing(p -> p.getPermissionCode() == null ? "" : p.getPermissionCode()))
                                                 .collect(Collectors.toList());
 
@@ -622,18 +619,18 @@ public class AccountController {
                                 ? Set.of()
                                 : user.getCustomPermissions().stream()
                                                 .filter(Objects::nonNull)
-                                                .map(Permission::getPermissionId)
+                                                .map(PermissionView::getPermissionId)
                                                 .filter(Objects::nonNull)
                                                 .collect(Collectors.toSet());
 
-                List<Permission> effectivePermissions = Boolean.TRUE.equals(user.getCustomPermissionsEnabled())
+                List<PermissionView> effectivePermissions = Boolean.TRUE.equals(user.getCustomPermissionsEnabled())
                                 ? rolePermissions.stream()
                                                 .filter(p -> p.getPermissionId() != null && customPermIds.contains(p.getPermissionId()))
                                                 .collect(Collectors.toList())
                                 : rolePermissions;
 
                 Set<Long> effectivePermissionIds = effectivePermissions.stream()
-                                .map(Permission::getPermissionId)
+                                .map(PermissionView::getPermissionId)
                                 .filter(Objects::nonNull)
                                 .collect(Collectors.toSet());
 
@@ -641,7 +638,7 @@ public class AccountController {
                 model.addAttribute("account", user);
                 model.addAttribute("accountUpdateDTO", dto);
                 model.addAttribute("branches", branchRepository.findByIsActiveTrueOrderByBranchNameAsc());
-                model.addAttribute("roles", roleRepository.findAllWithPermissions());
+                model.addAttribute("roles", RbacCatalog.getAllSyntheticRoles());
                 model.addAttribute("rolePermissions", rolePermissions);
                 model.addAttribute("effectivePermissions", effectivePermissions);
                 model.addAttribute("effectivePermissionIds", effectivePermissionIds);
@@ -673,7 +670,7 @@ public class AccountController {
 
                 requireAdmin(session);
 
-                Role selectedRole = roleRepository.findAll().stream()
+                RoleView selectedRole = RbacCatalog.getAllSyntheticRoles().stream()
                                 .filter(role -> dto.getRoleId() != null
                                                 && role.getRoleId() != null
                                                 && role.getRoleId().longValue() == dto.getRoleId().longValue())
@@ -829,7 +826,7 @@ public class AccountController {
                 boolean adminAccount = account.getRoles() != null
                                 && account.getRoles().stream()
                                                 .filter(Objects::nonNull)
-                                                .map(Role::getRoleName)
+                                                .map(RoleView::getRoleName)
                                                 .filter(Objects::nonNull)
                                                 .anyMatch(n -> n.equalsIgnoreCase("ADMIN")
                                                                 || n.equalsIgnoreCase("ROLE_ADMIN"));

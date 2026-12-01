@@ -2,8 +2,6 @@ package com.cvdcms.service;
 
 import com.cvdcms.DTO.*;
 import com.cvdcms.service.EmrModuleService;
-import com.cvdcms.entity.EmrRecord;
-import com.cvdcms.repository.EmrRecordRepository;
 import com.cvdcms.entity.enums.EmrRecordStatus;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
@@ -65,12 +63,11 @@ public class DoctorClinicalWorkflowIntegrationTest {
     @Autowired private ServiceRepository serviceRepository;
     @Autowired private MedicationRepository medicationRepository;
     @Autowired private SupplierRepository supplierRepository;
-    @Autowired private NanopixXraySyncLogRepository nanopixXraySyncLogRepository;
+    @Autowired private SystemAuditLogRepository systemAuditLogRepository;
     @Autowired private ExaminationDiagnosisRepository diagnosisRepository;
     @Autowired private PerformedServiceRepository performedServiceRepository;
     @Autowired private PrescriptionRepository prescriptionRepository;
     @Autowired private AppointmentRepository appointmentRepository;
-    @Autowired private EmrRecordRepository emrRecordRepository;
 
     @Autowired private DiagnosisService diagnosisService;
     @Autowired private PerformedServiceService performedServiceService;
@@ -354,27 +351,32 @@ public class DoctorClinicalWorkflowIntegrationTest {
         assertEquals("MÃ£o toÃ n sá»© Cercon HT", laboOrder.getMaterialType());
 
         // 3.2. ÄÃ­nh kÃ¨m vÃ  Ä‘á»‘i chiáº¿u káº¿t quáº£ phim chá»¥p X-quang NanoPix
-        NanopixXraySyncLog xRayLog = new NanopixXraySyncLog();
-        xRayLog.setExternalStudyUid("STUDY-XRAY-" + System.currentTimeMillis());
-        xRayLog.setRawPatientName(patient.getFullName());
-        xRayLog.setImageUrl("/uploads/xray/2026/periapical_46.png");
-        xRayLog.setSyncStatus(NanopixSyncStatus.UNMATCHED);
-        xRayLog.setDeviceSerialNumber("EN1E0408A032");
-        xRayLog.setDeviceModel("NanoPix1");
-        xRayLog.setToothNumbers("46");
-        xRayLog.setCapturedAt(LocalDateTime.now());
-        xRayLog.setSyncTime(LocalDateTime.now());
-        xRayLog = nanopixXraySyncLogRepository.save(xRayLog);
+        SystemAuditLog xRayLog = new SystemAuditLog();
+        xRayLog.setEntityTable("NANOPIX_XRAY_SYNC");
+        xRayLog.setEntityId(0L);
+        xRayLog.setAction(NanopixSyncStatus.UNMATCHED.name());
+        xRayLog.setMetadataJson(com.cvdcms.service.AuditService.serialize(
+                com.cvdcms.entity.vo.NanopixSyncMetaVO.builder()
+                        .externalStudyUid("STUDY-XRAY-" + System.currentTimeMillis())
+                        .rawPatientName(patient.getFullName())
+                        .imageUrl("/uploads/xray/2026/periapical_46.png")
+                        .syncStatus(NanopixSyncStatus.UNMATCHED)
+                        .deviceSerial("EN1E0408A032")
+                        .deviceModel("NanoPix1")
+                        .toothNumbers("46")
+                        .capturedAt(LocalDateTime.now())
+                        .build()));
+        xRayLog = systemAuditLogRepository.save(xRayLog);
 
         NanopixReconciliationRequestDTO reconcileReq = NanopixReconciliationRequestDTO.builder()
                 .profileId(patient.getProfileId())
                 .visitId(visit.getVisitId())
                 .toothNumbers("46")
-                .notes("Phim cáº­n chÃ³p rÄƒng 46: Tháº¥u quang ngÃ  sÃ¢u sÃ¡t tá»§y, vÃ¹ng cuá»‘ng chÆ°a cÃ³ tá»•n thÆ°Æ¡ng quanh chÃ³p")
+                .notes("Phim cận chóp răng 46: Thấu quang ngà sâu sát tủy, vùng cuống chưa có tổn thương quanh chóp")
                 .build();
 
         NanopixXrayResponseDTO reconciledXRay = nanopixXrayService.reconcileXray(
-                xRayLog.getSyncLogId(), reconcileReq, doctorUser.getUserId());
+                xRayLog.getLogId(), reconcileReq, doctorUser.getUserId());
         assertNotNull(reconciledXRay);
         assertEquals(NanopixSyncStatus.MATCHED.name(), reconciledXRay.getSyncStatus(),
                 "Phim X-quang pháº£i Ä‘Æ°á»£c Ä‘á»•i tráº¡ng thÃ¡i MATCHED sau khi Ä‘á»‘i chiáº¿u");
@@ -524,10 +526,11 @@ public class DoctorClinicalWorkflowIntegrationTest {
         Long emrRecordId = emrModuleService.create(doctorSession, visit.getVisitId());
         assertNotNull(emrRecordId, "Bá»‡nh Ã¡n Ä‘iá»‡n tá»­ EMR pháº£i Ä‘Æ°á»£c táº¡o thÃ nh cÃ´ng");
 
-        EmrRecord emrRecord = emrRecordRepository.findById(emrRecordId).orElseThrow();
-        assertEquals(EmrRecordStatus.DRAFT, emrRecord.getStatus());
-        assertEquals(visit.getVisitId(), emrRecord.getVisit().getVisitId());
-        assertEquals(patient.getProfileId(), emrRecord.getPatientProfile().getProfileId());
+        Visit visitWithEmr = visitRepository.findWithDetailsById(visit.getVisitId()).orElseThrow();
+        assertNotNull(visitWithEmr.getEmrRecord());
+        assertEquals(EmrRecordStatus.DRAFT, visitWithEmr.getEmrRecord().getStatus());
+        assertEquals(visit.getVisitId(), emrRecordId);
+        assertEquals(patient.getProfileId(), visitWithEmr.getPatientProfile().getProfileId());
 
         // 7.4. Kiá»ƒm tra tÃ­nh báº¥t biáº¿n (BR-EMR-02): KhÃ³a toÃ n bá»™ chá»‰nh sá»­a lÃ¢m sÃ ng sau khi hoÃ n táº¥t
         assertThrows(IllegalStateException.class, () -> {

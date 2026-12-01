@@ -1,6 +1,7 @@
 package com.cvdcms.controller;
 
 import com.cvdcms.DTO.InvoiceAdjustmentRequestDTO;
+import com.cvdcms.DTO.InvoiceAuditLogView;
 import com.cvdcms.DTO.InvoiceCreateRequestDTO;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.AssignmentStatus;
@@ -53,7 +54,7 @@ public class InvoicePageController {
     private final PatientVoucherRepository patientVoucherRepository;
     private final PatientLoyaltyWalletRepository patientLoyaltyWalletRepository;
     private final UserRepository userRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private final StaffProfileRepository staffProfileRepository;
     private final PrescriptionRepository prescriptionRepository;
     private final TreatmentPlanRepository treatmentPlanRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -72,7 +73,7 @@ public class InvoicePageController {
             PatientVoucherRepository patientVoucherRepository,
             PatientLoyaltyWalletRepository patientLoyaltyWalletRepository,
             UserRepository userRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
+            StaffProfileRepository staffProfileRepository,
             PrescriptionRepository prescriptionRepository,
             TreatmentPlanRepository treatmentPlanRepository
     ) {
@@ -86,7 +87,7 @@ public class InvoicePageController {
         this.patientVoucherRepository = patientVoucherRepository;
         this.patientLoyaltyWalletRepository = patientLoyaltyWalletRepository;
         this.userRepository = userRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
+        this.staffProfileRepository = staffProfileRepository;
         this.prescriptionRepository = prescriptionRepository;
         this.treatmentPlanRepository = treatmentPlanRepository;
     }
@@ -127,7 +128,9 @@ public class InvoicePageController {
         if (isFinanceAdminOrAccountant(userId)) {
             return branchRepository.findAll();
         }
-        List<Long> branchIds = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE);
+        List<Long> branchIds = staffProfileRepository.findByUserUserId(userId)
+                .map(sp -> (List<Long>) new java.util.ArrayList<>(sp.getActiveBranchIds()))
+                .orElseGet(List::of);
         if (branchIds.isEmpty()) {
             User u = userRepository.findById(userId).orElse(null);
             if (u != null && u.getBranch() != null && u.getBranch().getBranchId() != null) {
@@ -147,7 +150,9 @@ public class InvoicePageController {
         if (isFinanceAdminOrAccountant(userId)) {
             return requestedBranchId;
         }
-        List<Long> activeBranchIds = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE);
+        List<Long> activeBranchIds = staffProfileRepository.findByUserUserId(userId)
+                .map(sp -> (List<Long>) new java.util.ArrayList<>(sp.getActiveBranchIds()))
+                .orElseGet(List::of);
         if (activeBranchIds.isEmpty()) {
             User u = userRepository.findById(userId).orElse(null);
             if (u != null && u.getBranch() != null && u.getBranch().getBranchId() != null) {
@@ -566,7 +571,7 @@ public class InvoicePageController {
 
         List<Payment> payments = paymentService.getPaymentsByInvoiceId(id);
         List<Refund> refunds = refundService.getRefundsByInvoiceId(id);
-        List<InvoiceAuditLog> auditLogs = invoiceService.getInvoiceAuditLogs(id);
+        List<InvoiceAuditLogView> auditLogs = invoiceService.getInvoiceAuditLogs(id);
 
         model.addAttribute("invoice", invoice);
         model.addAttribute("payments", payments);
@@ -639,7 +644,7 @@ public class InvoicePageController {
         Long branchId = (invoice.getBranch() != null) ? invoice.getBranch().getBranchId() : null;
         resolveBranchId(branchId, currentUserId);
 
-        List<InvoiceAuditLog> auditLogs = invoiceService.getInvoiceAuditLogs(id);
+        List<InvoiceAuditLogView> auditLogs = invoiceService.getInvoiceAuditLogs(id);
 
         model.addAttribute("invoice", invoice);
         model.addAttribute("auditLogs", auditLogs);

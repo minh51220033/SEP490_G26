@@ -24,7 +24,7 @@ class DoctorVisitAccessTest {
             mock(com.cvdcms.repository.PrescriptionRepository.class),
             mock(com.cvdcms.repository.PerformedServiceRepository.class),
             mock(com.cvdcms.repository.ParaclinicalOrderItemRepository.class),
-            grants, mock(com.cvdcms.repository.ClinicalPhotoRepository.class),
+            grants, mock(com.cvdcms.repository.MedicalAttachmentRepository.class),
             mock(com.cvdcms.repository.WorkflowExecutionRepository.class),
             mock(com.cvdcms.repository.SystemAuditLogRepository.class));
 

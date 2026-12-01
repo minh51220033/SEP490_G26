@@ -30,7 +30,7 @@ class DoctorPatientRestControllerTest {
     @Mock StaffProfileRepository staffProfileRepository;
     @Mock StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     @Mock UserRepository userRepository;
-    @Mock CustomerCareTaskRepository customerCareTaskRepository;
+    @Mock CrmTaskRepository customerCareTaskRepository;
     @Mock ClinicalExaminationBootstrapService examinations;
     @Mock ClinicalQueueTicketRepository clinicalQueueTicketRepository;
     @Mock HttpSession session;

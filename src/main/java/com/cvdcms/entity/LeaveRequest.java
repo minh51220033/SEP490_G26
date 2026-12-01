@@ -2,6 +2,7 @@ package com.cvdcms.entity;
 
 import com.cvdcms.entity.enums.LeaveStatus;
 import com.cvdcms.entity.enums.LeaveType;
+import com.cvdcms.entity.enums.ShiftCode;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -10,6 +11,7 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 @Entity
 @Table(name = "leave_requests")
@@ -31,15 +33,14 @@ public class LeaveRequest {
     @JoinColumn(name = "branch_id", nullable = false)
     private Branch branch;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "shift_id")
-    private WorkShift shift;
+    @Column(name = "shift_scope", nullable = false, length = 30)
+    private String shiftScope = "FULL_DAY";
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "leave_type", nullable = false, length = 20)
+    @Column(name = "leave_type", nullable = false, length = 40)
     private LeaveType leaveType = LeaveType.ANNUAL;
 
-    @Column(name = "is_emergency", nullable = false)
+    @Transient
     private Boolean isEmergency = false;
 
     @Column(name = "start_date", nullable = false)
@@ -48,24 +49,40 @@ public class LeaveRequest {
     @Column(name = "end_date", nullable = false)
     private LocalDate endDate;
 
-    @Column(name = "reason", nullable = false, length = 500)
+    @Column(name = "reason", columnDefinition = "TEXT")
     private String reason;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 20)
+    @Column(name = "status", nullable = false, length = 30)
     private LeaveStatus status = LeaveStatus.PENDING;
 
     @CreationTimestamp
-    @Column(name = "submitted_at", nullable = false, updatable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime submittedAt;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "reviewed_by")
+    @JoinColumn(name = "approved_by_user_id")
     private User reviewedBy;
 
-    @Column(name = "reviewed_at")
+    @Column(name = "approved_at")
     private LocalDateTime reviewedAt;
 
-    @Column(name = "review_note", length = 500)
+    @Column(name = "rejection_reason", length = 255)
     private String reviewNote;
+
+    @Transient
+    public ShiftCode getShiftCode() {
+        if (shiftScope == null || shiftScope.isBlank() || "FULL_DAY".equalsIgnoreCase(shiftScope.trim())) {
+            return null;
+        }
+        try {
+            return ShiftCode.valueOf(shiftScope.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    public void setShiftCode(ShiftCode shiftCode) {
+        this.shiftScope = shiftCode != null ? shiftCode.name() : "FULL_DAY";
+    }
 }

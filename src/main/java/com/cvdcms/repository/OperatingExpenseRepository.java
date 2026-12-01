@@ -21,11 +21,11 @@ public interface OperatingExpenseRepository extends JpaRepository<OperatingExpen
 
     Optional<OperatingExpense> findByExpenseCode(String expenseCode);
 
-    boolean existsByPayrollPeriod_PeriodId(Long periodId);
+    boolean existsByPayrollId(Long payrollId);
 
     boolean existsBySalaryAdvance_AdvanceId(Long advanceId);
 
-    Optional<OperatingExpense> findByPayrollPeriod_PeriodId(Long periodId);
+    Optional<OperatingExpense> findByPayrollId(Long payrollId);
 
     Optional<OperatingExpense> findBySalaryAdvance_AdvanceId(Long advanceId);
 
@@ -34,7 +34,6 @@ public interface OperatingExpenseRepository extends JpaRepository<OperatingExpen
         JOIN FETCH e.branch b
         JOIN FETCH e.createdBy u
         LEFT JOIN FETCH e.cancelledBy cb
-        LEFT JOIN FETCH e.payrollPeriod pp
         LEFT JOIN FETCH e.salaryAdvance sa
         WHERE e.expenseId = :expenseId
     """)

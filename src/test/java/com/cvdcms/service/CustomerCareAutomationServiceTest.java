@@ -26,7 +26,7 @@ import static org.mockito.Mockito.*;
 class CustomerCareAutomationServiceTest {
 
     @Mock
-    private CustomerCareTaskRepository taskRepository;
+    private CrmTaskRepository taskRepository;
 
     @Mock
     private VisitRepository visitRepository;
@@ -79,9 +79,9 @@ class CustomerCareAutomationServiceTest {
         doctor.setStatus(StaffStatus.ACTIVE);
 
         lenient().when(taskRepository.existsByTaskCode(anyString())).thenReturn(false);
-        lenient().when(taskRepository.save(any(CustomerCareTask.class)))
+        lenient().when(taskRepository.save(any(CrmTask.class)))
                 .thenAnswer(inv -> {
-                    CustomerCareTask t = inv.getArgument(0);
+                    CrmTask t = inv.getArgument(0);
                     t.setTaskId(99L);
                     return t;
                 });
@@ -122,8 +122,11 @@ class CustomerCareAutomationServiceTest {
         completed.setPatientProfile(patient);
         completed.setBranch(branch);
         when(visitRepository.findWithDetailsById(3L)).thenReturn(Optional.of(completed));
-        when(taskRepository.existsByVisit_VisitIdAndTaskType(3L, CustomerCareTaskType.POST_TREATMENT_FOLLOWUP))
-                .thenReturn(true);
+        CrmTask existingVisitTask = new CrmTask();
+        existingVisitTask.setCareTaskType(CustomerCareTaskType.POST_TREATMENT_FOLLOWUP);
+        existingVisitTask.getOrCreatePayload().setVisitId(3L);
+        when(taskRepository.findByPatientProfileIdAndTypesWithDetails(eq(10L), any()))
+                .thenReturn(List.of(existingVisitTask));
         assertFalse(automationService.createPostTreatmentTaskIfMissing(3L));
     }
 
@@ -140,8 +143,7 @@ class CustomerCareAutomationServiceTest {
         visit.setNotes("Nhổ răng khôn");
 
         when(visitRepository.findWithDetailsById(10L)).thenReturn(Optional.of(visit));
-        when(taskRepository.existsByVisit_VisitIdAndTaskType(10L, CustomerCareTaskType.POST_TREATMENT_FOLLOWUP))
-                .thenReturn(false);
+        when(taskRepository.findByPatientProfileIdAndTypesWithDetails(eq(10L), any())).thenReturn(List.of());
         when(taskRepository.findActiveStaffIdsByBranch(1L)).thenReturn(List.of(21L, 20L));
         when(staffRepository.findById(21L)).thenReturn(Optional.of(doctor));
         when(staffRepository.findById(20L)).thenReturn(Optional.of(receptionist));
@@ -149,10 +151,10 @@ class CustomerCareAutomationServiceTest {
         boolean created = automationService.createPostTreatmentTaskIfMissing(10L);
 
         assertTrue(created);
-        ArgumentCaptor<CustomerCareTask> captor = ArgumentCaptor.forClass(CustomerCareTask.class);
+        ArgumentCaptor<CrmTask> captor = ArgumentCaptor.forClass(CrmTask.class);
         verify(taskRepository).save(captor.capture());
-        CustomerCareTask saved = captor.getValue();
-        assertEquals(CustomerCareTaskType.POST_TREATMENT_FOLLOWUP, saved.getTaskType());
+        CrmTask saved = captor.getValue();
+        assertEquals(CustomerCareTaskType.POST_TREATMENT_FOLLOWUP, saved.getCareTaskType());
         assertEquals(receptionist, saved.getAssignedStaff());
         assertEquals(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")), saved.getDueDate());
         assertTrue(saved.getNotes().contains("Đau răng số 8"));
@@ -185,15 +187,14 @@ class CustomerCareAutomationServiceTest {
         pr.setAdviceNotes("Súc miệng nước muối");
 
         when(prescriptionRepository.findByIdWithDetails(2L)).thenReturn(Optional.of(pr));
-        when(taskRepository.existsByPrescription_PrescriptionIdAndTaskType(2L, CustomerCareTaskType.MEDICATION_REMINDER))
-                .thenReturn(false);
+        when(taskRepository.findByPatientProfileIdAndTypesWithDetails(eq(10L), any())).thenReturn(List.of());
         when(taskRepository.findActiveStaffIdsByBranch(1L)).thenReturn(List.of());
         when(staffRepository.findByStatus(StaffStatus.ACTIVE)).thenReturn(List.of(receptionist));
 
         assertTrue(automationService.createMedicationReminderIfMissing(2L));
-        ArgumentCaptor<CustomerCareTask> captor = ArgumentCaptor.forClass(CustomerCareTask.class);
+        ArgumentCaptor<CrmTask> captor = ArgumentCaptor.forClass(CrmTask.class);
         verify(taskRepository).save(captor.capture());
-        assertEquals(CustomerCareTaskType.MEDICATION_REMINDER, captor.getValue().getTaskType());
+        assertEquals(CustomerCareTaskType.MEDICATION_REMINDER, captor.getValue().getCareTaskType());
         assertEquals(LocalDate.of(2026, 6, 1), captor.getValue().getDueDate());
         assertTrue(captor.getValue().getNotes().contains("Viêm nướu"));
         verify(notificationService).notifyTaskCreated(captor.getValue(), null, "Hệ thống tự động", true);
@@ -221,15 +222,14 @@ class CustomerCareAutomationServiceTest {
         pendingAppt.setService(srv);
 
         when(appointmentRepository.findById(2L)).thenReturn(Optional.of(pendingAppt));
-        when(taskRepository.existsByAppointment_AppointmentIdAndTaskType(2L, CustomerCareTaskType.APPOINTMENT_REMINDER))
-                .thenReturn(false);
+        when(taskRepository.findByAppointment_AppointmentIdAndTaskTypeIn(eq(2L), any())).thenReturn(List.of());
         when(taskRepository.findActiveStaffIdsByBranch(1L)).thenReturn(List.of(20L));
         when(staffRepository.findById(20L)).thenReturn(Optional.of(receptionist));
 
         assertTrue(automationService.createAppointmentReminderIfMissing(2L));
-        ArgumentCaptor<CustomerCareTask> captor = ArgumentCaptor.forClass(CustomerCareTask.class);
+        ArgumentCaptor<CrmTask> captor = ArgumentCaptor.forClass(CrmTask.class);
         verify(taskRepository).save(captor.capture());
-        assertEquals(CustomerCareTaskType.APPOINTMENT_REMINDER, captor.getValue().getTaskType());
+        assertEquals(CustomerCareTaskType.APPOINTMENT_REMINDER, captor.getValue().getCareTaskType());
         assertEquals(LocalDate.of(2026, 7, 14), captor.getValue().getDueDate());
         assertTrue(captor.getValue().getNotes().contains("Cạo vôi răng"));
     }
@@ -251,15 +251,14 @@ class CustomerCareAutomationServiceTest {
         noShow.setBranch(branch);
         noShow.setStatus(AppointmentStatus.NO_SHOW);
         when(appointmentRepository.findById(2L)).thenReturn(Optional.of(noShow));
-        when(taskRepository.existsByAppointment_AppointmentIdAndTaskType(2L, CustomerCareTaskType.NO_SHOW_RECALL))
-                .thenReturn(false);
+        when(taskRepository.findByAppointment_AppointmentIdAndTaskTypeIn(eq(2L), any())).thenReturn(List.of());
         when(taskRepository.findActiveStaffIdsByBranch(1L)).thenReturn(List.of(20L));
         when(staffRepository.findById(20L)).thenReturn(Optional.of(receptionist));
 
         assertTrue(automationService.createNoShowRecallIfMissing(2L));
-        ArgumentCaptor<CustomerCareTask> captor = ArgumentCaptor.forClass(CustomerCareTask.class);
+        ArgumentCaptor<CrmTask> captor = ArgumentCaptor.forClass(CrmTask.class);
         verify(taskRepository).save(captor.capture());
-        assertEquals(CustomerCareTaskType.NO_SHOW_RECALL, captor.getValue().getTaskType());
+        assertEquals(CustomerCareTaskType.NO_SHOW_RECALL, captor.getValue().getCareTaskType());
         assertEquals(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")), captor.getValue().getDueDate());
     }
 
@@ -285,8 +284,7 @@ class CustomerCareAutomationServiceTest {
 
         automationService.catchUpMissedTasks();
 
-        // Scheduler chỉ tạo bù nhắc lịch hẹn / lịch lỡ hẹn, KHÔNG tự tạo POST_TREATMENT_FOLLOWUP hay MEDICATION_REMINDER
-        verify(taskRepository, times(1)).save(any(CustomerCareTask.class));
+        verify(taskRepository, times(1)).save(any(CrmTask.class));
         verify(notificationService, times(1)).notifyTaskCreated(any(), isNull(), eq("Hệ thống tự động"), eq(true));
         verify(taskRepository, never()).findCompletedVisitsByBranchForCare(anyLong());
         verify(taskRepository, never()).findValidPrescriptionsByBranchForCare(anyLong());
@@ -320,12 +318,12 @@ class CustomerCareAutomationServiceTest {
         visit.setBranch(branch);
 
         when(visitRepository.findWithDetailsById(15L)).thenReturn(Optional.of(visit));
-        when(taskRepository.existsByVisit_VisitIdAndTaskType(15L, CustomerCareTaskType.POST_TREATMENT_FOLLOWUP)).thenReturn(false);
+        when(taskRepository.findByPatientProfileIdAndTypesWithDetails(eq(10L), any())).thenReturn(List.of());
         when(taskRepository.findActiveStaffIdsByBranch(1L)).thenReturn(List.of(21L));
         when(staffRepository.findById(21L)).thenReturn(Optional.of(doctor));
 
         assertTrue(automationService.createPostTreatmentTaskIfMissing(15L));
-        ArgumentCaptor<CustomerCareTask> captor = ArgumentCaptor.forClass(CustomerCareTask.class);
+        ArgumentCaptor<CrmTask> captor = ArgumentCaptor.forClass(CrmTask.class);
         verify(taskRepository).save(captor.capture());
         assertEquals(doctor, captor.getValue().getAssignedStaff());
     }
@@ -340,8 +338,11 @@ class CustomerCareAutomationServiceTest {
         pr.setPatientProfile(patient);
         pr.setBranch(branch);
         when(prescriptionRepository.findByIdWithDetails(5L)).thenReturn(Optional.of(pr));
-        when(taskRepository.existsByPrescription_PrescriptionIdAndTaskType(5L, CustomerCareTaskType.MEDICATION_REMINDER))
-                .thenReturn(true);
+        CrmTask existingPrescTask = new CrmTask();
+        existingPrescTask.setCareTaskType(CustomerCareTaskType.MEDICATION_REMINDER);
+        existingPrescTask.getOrCreatePayload().setPrescriptionId(5L);
+        when(taskRepository.findByPatientProfileIdAndTypesWithDetails(eq(10L), any()))
+                .thenReturn(List.of(existingPrescTask));
         assertFalse(automationService.createMedicationReminderIfMissing(5L));
     }
 

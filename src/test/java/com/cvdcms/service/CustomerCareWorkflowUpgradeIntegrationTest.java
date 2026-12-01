@@ -69,8 +69,7 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
     @Autowired private ClinicalExaminationRepository clinicalExaminationRepository;
     @Autowired private ExaminationDiagnosisRepository diagnosisRepository;
     @Autowired private AppointmentRepository appointmentRepository;
-    @Autowired private CustomerCareTaskRepository taskRepository;
-    @Autowired private CustomerCareInteractionRepository interactionRepository;
+    @Autowired private CrmTaskRepository taskRepository;
     @Autowired private PrescriptionRepository prescriptionRepository;
     @Autowired private TreatmentPlanRepository treatmentPlanRepository;
 
@@ -129,20 +128,18 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
         // Scheduler & manual auto-generate MUST NOT create POST_TREATMENT_FOLLOWUP for opt-out visit
         automationService.catchUpMissedTasks();
         customerCareService.autoGenerateTasks(branch1.getBranchId(), adminUser.getUserId());
-        assertFalse(taskRepository.existsByVisit_VisitIdAndTaskType(
-                visitOptOut.getVisitId(), CustomerCareTaskType.POST_TREATMENT_FOLLOWUP));
+        assertFalse(existsByVisitAndCareType(visitOptOut.getVisitId(), CustomerCareTaskType.POST_TREATMENT_FOLLOWUP));
 
         // Opt-in creates exactly 1 POST_TREATMENT_FOLLOWUP task
         Visit visitOptIn = createExamReadyVisit("V_OPT_IN");
         Visit completedIn = diagnosisService.completeClinicalExamination(visitOptIn.getVisitId(), "Cần CSKH hỏi thăm", true);
         assertEquals(VisitStatus.COMPLETED, completedIn.getStatus());
-        assertTrue(taskRepository.existsByVisit_VisitIdAndTaskType(
-                visitOptIn.getVisitId(), CustomerCareTaskType.POST_TREATMENT_FOLLOWUP));
+        assertTrue(existsByVisitAndCareType(visitOptIn.getVisitId(), CustomerCareTaskType.POST_TREATMENT_FOLLOWUP));
 
         // Calling again must NOT duplicate
         assertFalse(automationService.createPostTreatmentTaskIfMissing(visitOptIn.getVisitId()));
-        long count = taskRepository.findByVisit_VisitId(visitOptIn.getVisitId()).stream()
-                .filter(t -> t.getTaskType() == CustomerCareTaskType.POST_TREATMENT_FOLLOWUP)
+        long count = taskRepository.findByTaskTypeIn(CrmTaskRepository.CUSTOMER_CARE_TYPES).stream()
+                .filter(t -> visitOptIn.getVisitId().equals(t.getVisitId()) && t.getCareTaskType() == CustomerCareTaskType.POST_TREATMENT_FOLLOWUP)
                 .count();
         assertEquals(1, count);
 
@@ -159,8 +156,7 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
 
         automationService.catchUpMissedTasks();
         customerCareService.autoGenerateTasks(branch1.getBranchId(), adminUser.getUserId());
-        assertFalse(taskRepository.existsByPrescription_PrescriptionIdAndTaskType(
-                prOptOut.getPrescriptionId(), CustomerCareTaskType.MEDICATION_REMINDER));
+        assertFalse(existsByPrescriptionAndCareType(prOptOut.getPrescriptionId(), CustomerCareTaskType.MEDICATION_REMINDER));
 
         // Prescription opt-in: creates exactly 1 MEDICATION_REMINDER and never duplicates
         Prescription prOptIn = new Prescription();
@@ -175,25 +171,24 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
 
         assertTrue(automationService.createMedicationReminderIfMissing(prOptIn.getPrescriptionId()));
         assertFalse(automationService.createMedicationReminderIfMissing(prOptIn.getPrescriptionId()));
-        assertTrue(taskRepository.existsByPrescription_PrescriptionIdAndTaskType(
-                prOptIn.getPrescriptionId(), CustomerCareTaskType.MEDICATION_REMINDER));
+        assertTrue(existsByPrescriptionAndCareType(prOptIn.getPrescriptionId(), CustomerCareTaskType.MEDICATION_REMINDER));
     }
 
     // ==================== TEST B: ESCALATION RESTRICTIONS ====================
 
     @Test
     void testB_escalationAllowedOnlyForClinicalTasks_blockedForReminderInstallmentAndNoShow() {
-        CustomerCareTask apptReminder = createTask("T_ESC_APPT", CustomerCareTaskType.APPOINTMENT_REMINDER, "Nhắc lịch", null);
-        CustomerCareTask paymentReminder = createTask("T_ESC_PAY", CustomerCareTaskType.PAYMENT_REMINDER, "Nhắc trả góp", null);
-        CustomerCareTask installmentTag = createTask("T_ESC_INST", CustomerCareTaskType.APPOINTMENT_REMINDER, "[TRA_GOP] Đợt 1", null);
-        CustomerCareTask noShowTask = createTask("T_ESC_NS", CustomerCareTaskType.NO_SHOW_RECALL, "Lịch lỡ hẹn", null);
-        CustomerCareTask postExamTask = createTask("T_ESC_POST", CustomerCareTaskType.POST_TREATMENT_FOLLOWUP, "Hỏi thăm sau khám", null);
+        CrmTask apptReminder = createTask("T_ESC_APPT", CustomerCareTaskType.APPOINTMENT_REMINDER, "Nhắc lịch", null);
+        CrmTask paymentReminder = createTask("T_ESC_PAY", CustomerCareTaskType.PAYMENT_REMINDER, "Nhắc trả góp", null);
+        CrmTask installmentTag = createTask("T_ESC_INST", CustomerCareTaskType.APPOINTMENT_REMINDER, "[TRA_GOP] Đợt 1", null);
+        CrmTask noShowTask = createTask("T_ESC_NS", CustomerCareTaskType.NO_SHOW_RECALL, "Lịch lỡ hẹn", null);
+        CrmTask postExamTask = createTask("T_ESC_POST", CustomerCareTaskType.POST_TREATMENT_FOLLOWUP, "Hỏi thăm sau khám", null);
 
         CustomerCareEscalateDTO req = new CustomerCareEscalateDTO();
         req.setEscalatedToDoctorId(doctorStaff.getStaffId());
         req.setEscalationReason("Bệnh nhân phản hồi đau nhức sau nhổ răng khôn");
 
-        for (CustomerCareTask disallowed : List.of(apptReminder, paymentReminder, installmentTag, noShowTask)) {
+        for (CrmTask disallowed : List.of(apptReminder, paymentReminder, installmentTag, noShowTask)) {
             CustomerCareTaskDTO detail = customerCareService.getTaskDetail(disallowed.getTaskId(), receptionistBranch1.getUserId());
             assertFalse(detail.isCanEscalateToDoctor(), "Task " + disallowed.getTaskCode() + " must not allow escalation");
             ResponseStatusException ex = assertThrows(ResponseStatusException.class,
@@ -215,7 +210,7 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
     void testC_appointmentStateGuards_andNoShowRebookSynchronization() {
         // 1. CHECKED_IN appointment must NOT allow reschedule/cancel
         Appointment checkedIn = createAppointment("LH_CI_01", AppointmentStatus.CHECKED_IN, LocalDate.now().plusDays(1));
-        CustomerCareTask checkedInTask = createTask("T_CI_01", CustomerCareTaskType.APPOINTMENT_REMINDER, "Nhắc lịch đã check-in", checkedIn);
+        CrmTask checkedInTask = createTask("T_CI_01", CustomerCareTaskType.APPOINTMENT_REMINDER, "Nhắc lịch đã check-in", checkedIn);
         CustomerCareTaskDTO ciDetail = customerCareService.getTaskDetail(checkedInTask.getTaskId(), receptionistBranch1.getUserId());
         assertFalse(ciDetail.isCanRescheduleAppointment());
         assertFalse(ciDetail.isCanCancelAppointment());
@@ -231,7 +226,7 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
         // 2. NO_SHOW_RECALL allows rebooking when no newer appointment exists, then auto-closes when new appointment is created
         PatientProfile noShowPatient = createExtraPatient("pat_ns_c", "BN_NS_C", "0919000288");
         Appointment noShow = createAppointmentFor("LH_NS_01", AppointmentStatus.NO_SHOW, LocalDate.now().minusDays(1), noShowPatient);
-        CustomerCareTask noShowTask = createTaskFor("T_NS_01", CustomerCareTaskType.NO_SHOW_RECALL, "Gọi lại lịch lỡ hẹn", noShow, noShowPatient);
+        CrmTask noShowTask = createTaskFor("T_NS_01", CustomerCareTaskType.NO_SHOW_RECALL, "Gọi lại lịch lỡ hẹn", noShow, noShowPatient);
         CustomerCareTaskDTO nsDetail = customerCareService.getTaskDetail(noShowTask.getTaskId(), receptionistBranch1.getUserId());
         assertTrue(nsDetail.isCanRebookMissedAppointment());
         assertFalse(nsDetail.isCanCancelAppointment());
@@ -239,8 +234,8 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
         Appointment replacement = createAppointmentFor("LH_NEW_01", AppointmentStatus.CONFIRMED, LocalDate.now().plusDays(3), noShowPatient);
         assertTrue(automationService.createAppointmentReminderIfMissing(replacement.getAppointmentId()));
 
-        CustomerCareTask syncedNoShow = taskRepository.findById(noShowTask.getTaskId()).orElseThrow();
-        assertEquals(CustomerCareTaskStatus.COMPLETED, syncedNoShow.getStatus());
+        CrmTask syncedNoShow = taskRepository.findById(noShowTask.getTaskId()).orElseThrow();
+        assertEquals(CustomerCareTaskStatus.COMPLETED, syncedNoShow.getCareStatus());
         assertTrue(syncedNoShow.getNotes().contains("LH_NEW_01"));
     }
 
@@ -249,7 +244,7 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
     @Test
     void testD_httpSecurity_reproducesOriginalCsrf403_andVerifiesRoleBranchAndSuccess() throws Exception {
         Appointment appt = createAppointment("LH_SEC_01", AppointmentStatus.CONFIRMED, LocalDate.now().plusDays(4));
-        CustomerCareTask task = createTask("T_SEC_01", CustomerCareTaskType.APPOINTMENT_REMINDER, "Nhắc lịch test bảo mật", appt);
+        CrmTask task = createTask("T_SEC_01", CustomerCareTaskType.APPOINTMENT_REMINDER, "Nhắc lịch test bảo mật", appt);
 
         String cancelUrl = "http://localhost:" + port + "/api/customer-care/tasks/" + task.getTaskId() + "/cancel-appointment";
         String legacyUrl = "http://localhost:" + port + "/api/reception/appointments/" + appt.getAppointmentId() + "/cancel";
@@ -293,9 +288,9 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
 
         Appointment cancelledAppt = appointmentRepository.findById(appt.getAppointmentId()).orElseThrow();
         assertEquals(AppointmentStatus.CANCELLED, cancelledAppt.getStatus());
-        CustomerCareTask closedTask = taskRepository.findById(task.getTaskId()).orElseThrow();
-        assertTrue(closedTask.getStatus() == CustomerCareTaskStatus.COMPLETED || closedTask.getStatus() == CustomerCareTaskStatus.CANCELLED);
-        assertFalse(interactionRepository.findByTaskIdWithDetails(task.getTaskId()).isEmpty());
+        CrmTask closedTask = taskRepository.findById(task.getTaskId()).orElseThrow();
+        assertTrue(closedTask.getCareStatus() == CustomerCareTaskStatus.COMPLETED || closedTask.getCareStatus() == CustomerCareTaskStatus.CANCELLED);
+        assertFalse(closedTask.getInteractionsLog() == null || closedTask.getInteractionsLog().isEmpty());
     }
 
     // ==================== HELPERS ====================
@@ -470,21 +465,31 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
         return appointmentRepository.save(a);
     }
 
-    private CustomerCareTask createTask(String code, CustomerCareTaskType type, String notes, Appointment appt) {
+    private boolean existsByVisitAndCareType(Long visitId, CustomerCareTaskType type) {
+        return taskRepository.findByTaskTypeIn(CrmTaskRepository.CUSTOMER_CARE_TYPES).stream()
+                .anyMatch(t -> visitId.equals(t.getVisitId()) && t.getCareTaskType() == type);
+    }
+
+    private boolean existsByPrescriptionAndCareType(Long prescriptionId, CustomerCareTaskType type) {
+        return taskRepository.findByTaskTypeIn(CrmTaskRepository.CUSTOMER_CARE_TYPES).stream()
+                .anyMatch(t -> prescriptionId.equals(t.getPrescriptionId()) && t.getCareTaskType() == type);
+    }
+
+    private CrmTask createTask(String code, CustomerCareTaskType type, String notes, Appointment appt) {
         return createTaskFor(code, type, notes, appt, patient);
     }
 
-    private CustomerCareTask createTaskFor(String code, CustomerCareTaskType type, String notes, Appointment appt, PatientProfile target) {
-        CustomerCareTask t = new CustomerCareTask();
+    private CrmTask createTaskFor(String code, CustomerCareTaskType type, String notes, Appointment appt, PatientProfile target) {
+        CrmTask t = new CrmTask();
         t.setTaskCode(code);
         t.setBranch(branch1);
         t.setPatientProfile(target);
-        t.setTaskType(type);
+        t.setNotes(notes);
+        t.setCareTaskType(type);
         t.setAppointment(appt);
         t.setAssignedStaff(recStaff1);
         t.setDueDate(LocalDate.now());
-        t.setStatus(CustomerCareTaskStatus.PENDING);
-        t.setNotes(notes);
+        t.setCareStatus(CustomerCareTaskStatus.PENDING);
         return taskRepository.save(t);
     }
 }

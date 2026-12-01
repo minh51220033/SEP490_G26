@@ -4,10 +4,9 @@ import com.cvdcms.DTO.BranchBankAccountOptionDTO;
 import com.cvdcms.DTO.PaymentQrInfoDTO;
 import com.cvdcms.entity.Invoice;
 import com.cvdcms.entity.User;
-import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.repository.BranchRepository;
 import com.cvdcms.repository.InvoiceRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
+import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.BranchBankAccountService;
 import jakarta.servlet.http.HttpSession;
@@ -31,7 +30,7 @@ public class PaymentQrRestController {
 
     private final BranchBankAccountService branchBankAccountService;
     private final UserRepository userRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private final StaffProfileRepository staffProfileRepository;
     private final InvoiceRepository invoiceRepository;
     private final BranchRepository branchRepository;
 
@@ -42,13 +41,13 @@ public class PaymentQrRestController {
     public PaymentQrRestController(
             BranchBankAccountService branchBankAccountService,
             UserRepository userRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
+            StaffProfileRepository staffProfileRepository,
             InvoiceRepository invoiceRepository,
             BranchRepository branchRepository
     ) {
         this.branchBankAccountService = branchBankAccountService;
         this.userRepository = userRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
+        this.staffProfileRepository = staffProfileRepository;
         this.invoiceRepository = invoiceRepository;
         this.branchRepository = branchRepository;
     }
@@ -74,7 +73,9 @@ public class PaymentQrRestController {
             return;
         }
 
-        List<Long> activeBranchIds = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE);
+        List<Long> activeBranchIds = staffProfileRepository.findByUserUserId(userId)
+                .map(sp -> (List<Long>) new java.util.ArrayList<>(sp.getActiveBranchIds()))
+                .orElseGet(List::of);
         if (activeBranchIds == null || activeBranchIds.isEmpty()) {
             User dbUser = userRepository.findById(userId).orElse(null);
             if (dbUser != null && dbUser.getBranch() != null && dbUser.getBranch().getBranchId() != null) {

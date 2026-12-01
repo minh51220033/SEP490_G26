@@ -1,16 +1,18 @@
 package com.cvdcms.service;
 
 import com.cvdcms.entity.*;
+import com.cvdcms.entity.enums.AppointmentResourceStatus;
 import com.cvdcms.entity.enums.AppointmentStatus;
 import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.entity.enums.LeaveStatus;
 import com.cvdcms.entity.enums.LeaveType;
 import com.cvdcms.entity.enums.NotificationType;
-import com.cvdcms.entity.enums.ScheduleStatus;
+import com.cvdcms.entity.enums.ShiftCode;
 import com.cvdcms.repository.*;
-import com.cvdcms.entity.SystemAuditLog;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -23,45 +25,36 @@ import java.util.*;
 public class LeaveRequestService {
 
     private final LeaveRequestRepository leaveRequestRepository;
-    private final StaffScheduleRepository scheduleRepository;
+    private final StaffShiftRepository staffShiftRepository;
     private final AppointmentRepository appointmentRepository;
     private final StaffProfileRepository staffRepository;
     private final BranchRepository branchRepository;
-    private final WorkShiftRepository workShiftRepository;
     private final UserRepository userRepository;
     private final SystemNotificationRepository notificationRepository;
-    private final StaffBranchAssignmentRepository assignmentRepository;
 
     @Autowired(required = false)
     private SystemAuditLogRepository systemAuditLogRepository;
 
     @Autowired(required = false)
-    private org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private ApplicationEventPublisher eventPublisher;
 
     @Autowired(required = false)
-    private AppointmentHistoryRepository appointmentHistoryRepository;
-
-    @Autowired(required = false)
-    private DoctorShiftAssignmentRepository doctorShiftAssignmentRepository;
+    private WorkShiftService workShiftService;
 
     public LeaveRequestService(LeaveRequestRepository leaveRequestRepository,
-                               StaffScheduleRepository scheduleRepository,
+                               StaffShiftRepository staffShiftRepository,
                                AppointmentRepository appointmentRepository,
                                StaffProfileRepository staffRepository,
                                BranchRepository branchRepository,
-                               WorkShiftRepository workShiftRepository,
                                UserRepository userRepository,
-                               SystemNotificationRepository notificationRepository,
-                               StaffBranchAssignmentRepository assignmentRepository) {
+                               SystemNotificationRepository notificationRepository) {
         this.leaveRequestRepository = leaveRequestRepository;
-        this.scheduleRepository = scheduleRepository;
+        this.staffShiftRepository = staffShiftRepository;
         this.appointmentRepository = appointmentRepository;
         this.staffRepository = staffRepository;
         this.branchRepository = branchRepository;
-        this.workShiftRepository = workShiftRepository;
         this.userRepository = userRepository;
         this.notificationRepository = notificationRepository;
-        this.assignmentRepository = assignmentRepository;
     }
 
     // =========================================================================
@@ -94,31 +87,28 @@ public class LeaveRequestService {
             throw new IllegalArgumentException("Ngày kết thúc không được trước ngày bắt đầu.");
         }
 
-        WorkShift shift = null;
+        ShiftCode shiftCode = null;
         if (shiftId != null && shiftId > 0) {
-            shift = workShiftRepository.findById(shiftId)
-                    .orElseThrow(() -> new IllegalArgumentException("Ca làm việc đã chọn không hợp lệ."));
+            shiftCode = ShiftCode.fromLegacyShiftId(shiftId);
             if (!startDate.isEqual(endDate)) {
                 throw new IllegalArgumentException("Nếu xin nghỉ theo ca làm việc cụ thể, ngày bắt đầu và kết thúc phải cùng một ngày.");
             }
-            if (startDate.isEqual(today) && shift.getEndTime() != null && shift.getEndTime().isBefore(LocalTime.now())) {
-                throw new IllegalArgumentException("Ca làm việc này trong ngày hôm nay đã kết thúc (" + shift.getEndTime() + "). Không thể nộp đơn xin nghỉ cho ca đã qua.");
+            if (startDate.isEqual(today) && shiftCode.getDefaultEndTime() != null && shiftCode.getDefaultEndTime().isBefore(LocalTime.now())) {
+                throw new IllegalArgumentException("Ca làm việc này trong ngày hôm nay đã kết thúc (" + shiftCode.getDefaultEndTime() + "). Không thể nộp đơn xin nghỉ cho ca đã qua.");
             }
         }
 
         if (leaveType == null) {
             leaveType = LeaveType.ANNUAL;
         }
-
         if (reason == null || reason.trim().length() < 5) {
             throw new IllegalArgumentException("Vui lòng nhập lý do xin nghỉ rõ ràng (tối thiểu 5 ký tự).");
         }
 
-        // QUY TẮC R8: Phải báo trước ít nhất 3 ngày (tính từ ngày nộp tới startDate)
         long daysNotice = ChronoUnit.DAYS.between(today, startDate);
         if (daysNotice < 3) {
             if (!isEmergency) {
-                throw new IllegalArgumentException("Theo quy định R8, đơn nghỉ phép phải gửi trước ít nhất 3 ngày (bạn đang gửi trước " 
+                throw new IllegalArgumentException("Theo quy định R8, đơn nghỉ phép phải gửi trước ít nhất 3 ngày (bạn đang gửi trước "
                         + daysNotice + " ngày). Nếu là trường hợp khẩn cấp/đột xuất, vui lòng đánh dấu chọn 'Nghỉ đột xuất' và giải trình rõ lý do.");
             }
             if (reason.trim().length() < 10) {
@@ -126,12 +116,8 @@ public class LeaveRequestService {
             }
         }
 
-        // KIỂM TRA TRÙNG LẶP ĐƠN NGHỈ (bao gồm trùng khoảng giờ giữa các ca khác nhau)
-        boolean isOverlapping = leaveRequestRepository.existsOverlapping(
-                staff.getStaffId(), startDate, endDate, shift != null ? shift.getShiftId() : null,
-                List.of(LeaveStatus.PENDING, LeaveStatus.APPROVED)
-        ) || hasOverlappingLeave(
-                staff.getStaffId(), startDate, endDate, shift,
+        boolean isOverlapping = hasOverlappingLeave(
+                staff.getStaffId(), startDate, endDate, shiftCode,
                 List.of(LeaveStatus.PENDING, LeaveStatus.APPROVED), null
         );
         if (isOverlapping) {
@@ -141,7 +127,7 @@ public class LeaveRequestService {
         LeaveRequest leave = new LeaveRequest();
         leave.setStaff(staff);
         leave.setBranch(branch);
-        leave.setShift(shift);
+        leave.setShiftCode(shiftCode);
         leave.setStartDate(startDate);
         leave.setEndDate(endDate);
         leave.setLeaveType(leaveType);
@@ -151,13 +137,11 @@ public class LeaveRequestService {
 
         LeaveRequest saved = leaveRequestRepository.save(leave);
 
-        // Gửi thông báo đơn nghỉ phép mới tới các Quản trị viên đang hoạt động
         List<User> admins = userRepository.findActiveAdminUsers();
         if (admins != null && !admins.isEmpty()) {
             String rawTitle = (isEmergency ? "[Khẩn cấp] " : "") + "Đơn xin nghỉ phép mới: " + staff.getFullName();
             String safeTitle = rawTitle.length() > 195 ? rawTitle.substring(0, 195) : rawTitle;
-            String branchSuffix = branch != null && branch.getBranchName() != null
-                    ? " (" + branch.getBranchName() + ")" : "";
+            String branchSuffix = branch.getBranchName() != null ? " (" + branch.getBranchName() + ")" : "";
             String msg = staff.getFullName() + " gửi đơn xin nghỉ từ " + startDate + " đến " + endDate
                     + branchSuffix + ". Lý do: " + reason.trim();
             for (User admin : admins) {
@@ -170,7 +154,7 @@ public class LeaveRequestService {
                 adminNotif.setMessage(msg);
                 adminNotif.setNotificationType(NotificationType.LEAVE_APPROVAL);
                 adminNotif.setIsRead(false);
-                adminNotif.setBranchId(branch != null ? branch.getBranchId() : null);
+                adminNotif.setBranchId(branch.getBranchId());
                 adminNotif.setPriorityLevel(isEmergency ? "HIGH" : "NORMAL");
                 adminNotif.setActionUrl("/admin/leave-requests");
                 notificationRepository.save(adminNotif);
@@ -187,9 +171,7 @@ public class LeaveRequestService {
     @Transactional(readOnly = true)
     public List<LeaveRequest> getDoctorLeaveRequests(Long userId) {
         StaffProfile staff = staffRepository.findByUser_UserId(userId).orElse(null);
-        if (staff == null) {
-            return Collections.emptyList();
-        }
+        if (staff == null) return Collections.emptyList();
         return leaveRequestRepository.findByStaffStaffIdOrderBySubmittedAtDesc(staff.getStaffId());
     }
 
@@ -204,16 +186,11 @@ public class LeaveRequestService {
             summary.put("rejected", 0L);
             return summary;
         }
-        Long staffId = staff.getStaffId();
-        List<LeaveRequest> list = leaveRequestRepository.findByStaffStaffIdOrderBySubmittedAtDesc(staffId);
-        long pending = list.stream().filter(l -> l.getStatus() == LeaveStatus.PENDING).count();
-        long approved = list.stream().filter(l -> l.getStatus() == LeaveStatus.APPROVED).count();
-        long rejected = list.stream().filter(l -> l.getStatus() == LeaveStatus.REJECTED).count();
-
+        List<LeaveRequest> list = leaveRequestRepository.findByStaffStaffIdOrderBySubmittedAtDesc(staff.getStaffId());
         summary.put("total", (long) list.size());
-        summary.put("pending", pending);
-        summary.put("approved", approved);
-        summary.put("rejected", rejected);
+        summary.put("pending", list.stream().filter(l -> l.getStatus() == LeaveStatus.PENDING).count());
+        summary.put("approved", list.stream().filter(l -> l.getStatus() == LeaveStatus.APPROVED).count());
+        summary.put("rejected", list.stream().filter(l -> l.getStatus() == LeaveStatus.REJECTED).count());
         return summary;
     }
 
@@ -221,16 +198,13 @@ public class LeaveRequestService {
     public void cancelLeaveRequest(Long leaveId, Long userId) {
         LeaveRequest leave = leaveRequestRepository.findById(leaveId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn xin nghỉ."));
-
         StaffProfile staff = staffRepository.findByUser_UserId(userId).orElse(null);
         if (staff == null || !leave.getStaff().getStaffId().equals(staff.getStaffId())) {
             throw new IllegalArgumentException("Bạn không có quyền thao tác trên đơn nghỉ này.");
         }
-
         if (leave.getStatus() != LeaveStatus.PENDING) {
             throw new IllegalArgumentException("Chỉ có thể hủy đơn nghỉ phép khi đang ở trạng thái 'Chờ duyệt'.");
         }
-
         leave.setStatus(LeaveStatus.CANCELLED);
         leaveRequestRepository.save(leave);
     }
@@ -241,7 +215,7 @@ public class LeaveRequestService {
 
     @Transactional(readOnly = true)
     public List<LeaveRequest> filterAdminLeaveRequests(Long branchId, LeaveStatus status, Long staffId,
-                                                      LocalDate startDate, LocalDate endDate, String keyword) {
+                                                       LocalDate startDate, LocalDate endDate, String keyword) {
         String kw = (keyword != null && !keyword.isBlank()) ? keyword.trim() : null;
         return leaveRequestRepository.filterAdmin(branchId, status, staffId, startDate, endDate, kw);
     }
@@ -263,10 +237,10 @@ public class LeaveRequestService {
     }
 
     // =========================================================================
-    // 4. ADMIN: PHÊ DUYỆT / TỪ CHỐI & TỰ ĐỘNG KHÓA LỊCH (SCR-42.4)
+    // 4. ADMIN: PHÊ DUYỆT / TỪ CHỐI & TỰ ĐỘNG KHÓA LỊCH TRÊN staff_shifts (SCR-42.4)
     // =========================================================================
 
-    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public int approveLeaveRequest(Long leaveId, Long reviewerUserId, String reviewNote) {
         LeaveRequest leave = leaveRequestRepository.findByIdWithDetails(leaveId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn xin nghỉ."));
@@ -274,8 +248,7 @@ public class LeaveRequestService {
         if (leave.getStatus() != LeaveStatus.PENDING) {
             throw new IllegalArgumentException("Đơn nghỉ này đã được xử lý từ trước (Trạng thái: " + leave.getStatus() + ").");
         }
-
-        if (leave.getStaff() != null && leave.getStaff().getUser() != null 
+        if (leave.getStaff() != null && leave.getStaff().getUser() != null
                 && leave.getStaff().getUser().getUserId().equals(reviewerUserId)) {
             throw new IllegalArgumentException("Bạn không thể tự phê duyệt đơn xin nghỉ của chính mình.");
         }
@@ -284,30 +257,19 @@ public class LeaveRequestService {
                 .orElseThrow(() -> new IllegalArgumentException("Người duyệt không hợp lệ."));
 
         Long staffId = leave.getStaff() != null ? leave.getStaff().getStaffId() : null;
+        List<StaffShift> lockedShifts = Collections.emptyList();
         if (staffId != null) {
-            // Chuẩn hóa thứ tự khóa toàn cục: StaffProfile -> StaffSchedule -> Appointment
             staffRepository.lockById(staffId);
             if (leave.getStartDate() != null && leave.getEndDate() != null
                     && !leave.getEndDate().isBefore(leave.getStartDate())) {
-                LocalDate cursor = leave.getStartDate();
-                int guard = 0;
-                while (!cursor.isAfter(leave.getEndDate()) && guard++ < 366) {
-                    scheduleRepository.lockDoctorSchedulesForDate(staffId, cursor, ScheduleStatus.SCHEDULED);
-                    cursor = cursor.plusDays(1);
-                }
-                if (doctorShiftAssignmentRepository != null) {
-                    doctorShiftAssignmentRepository.lockByStaffAndDateRangeAndStatusOrderByIdAsc(
-                            staffId,
-                            leave.getStartDate(),
-                            leave.getEndDate(),
-                            com.cvdcms.entity.enums.DoctorShiftAssignmentStatus.ACTIVE);
-                }
+                lockedShifts = staffShiftRepository.lockByStaffAndDateRangeAndStatusOrderByIdAsc(
+                        staffId, leave.getStartDate(), leave.getEndDate(), "ACTIVE");
             }
         }
 
         if (staffId != null
                 && hasOverlappingLeave(staffId, leave.getStartDate(), leave.getEndDate(),
-                leave.getShift(), List.of(LeaveStatus.APPROVED), leave.getLeaveId())) {
+                leave.getShiftCode(), List.of(LeaveStatus.APPROVED), leave.getLeaveId())) {
             throw new IllegalStateException("Bác sĩ đã có đơn nghỉ phép được phê duyệt trùng khoảng thời gian/ca làm việc này.");
         }
 
@@ -332,79 +294,40 @@ public class LeaveRequestService {
                 audit.setNewValuesJson(mapper.writeValueAsString(newVal));
                 audit.setIpAddress("127.0.0.1");
                 systemAuditLogRepository.save(audit);
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
 
-        // 1. TỰ ĐỘNG KHÓA LỊCH TRỰC: Cập nhật các ca làm việc của bác sĩ trong khoảng ngày sang ON_LEAVE (đúng chi nhánh xin nghỉ)
+        // 1. TỰ ĐỘNG KHÓA CA TRỰC TRÊN staff_shifts
         Long leaveBranchId = leave.getBranch() != null ? leave.getBranch().getBranchId() : null;
-        List<StaffSchedule> schedules;
-        if (leave.getShift() != null) {
-            schedules = scheduleRepository.findByStaffStaffIdAndShiftShiftIdAndWorkDateBetween(
-                    leave.getStaff().getStaffId(), leave.getShift().getShiftId(), leave.getStartDate(), leave.getEndDate()
-            );
-        } else {
-            schedules = scheduleRepository.findByStaffStaffIdAndWorkDateBetween(
-                    leave.getStaff().getStaffId(), leave.getStartDate(), leave.getEndDate()
-            );
-        }
+        ShiftCode leaveShiftCode = leave.getShiftCode();
 
-        List<StaffSchedule> schedulesToLock = new ArrayList<>();
-        if (schedules != null) {
-            for (StaffSchedule s : schedules) {
-                if (leave.getShift() == null && leaveBranchId != null
-                        && s.getBranch() != null && s.getBranch().getBranchId() != null
-                        && !leaveBranchId.equals(s.getBranch().getBranchId())) {
-                    continue;
+        List<StaffShift> shiftsToLock = new ArrayList<>();
+        for (StaffShift ss : lockedShifts) {
+            boolean branchMatches = leaveBranchId == null
+                    || (ss.getBranch() != null && leaveBranchId.equals(ss.getBranch().getBranchId()));
+            boolean shiftMatches = leaveShiftCode == null || leaveShiftCode == ss.getShiftCode();
+            if (branchMatches && shiftMatches && "ACTIVE".equalsIgnoreCase(ss.getStatus())) {
+                ss.setStatus("ON_LEAVE");
+                ss.setAttendanceStatus("ON_LEAVE");
+                String note = "Nghỉ phép #LR-" + leave.getLeaveId();
+                if (reviewNote != null && !reviewNote.isBlank()) {
+                    note += ": " + reviewNote.trim();
                 }
-                if (s.getStatus() == ScheduleStatus.SCHEDULED) {
-                    s.setStatus(ScheduleStatus.ON_LEAVE);
-                    String note = "Nghỉ phép #LR-" + leave.getLeaveId();
-                    if (reviewNote != null && !reviewNote.isBlank()) {
-                        note += ": " + reviewNote.trim();
-                    }
-                    s.setNote(note);
-                    schedulesToLock.add(s);
-                }
+                ss.setNotes(note.length() > 255 ? note.substring(0, 255) : note);
+                shiftsToLock.add(ss);
             }
         }
-        if (!schedulesToLock.isEmpty()) {
-            scheduleRepository.saveAll(schedulesToLock);
+        if (!shiftsToLock.isEmpty()) {
+            staffShiftRepository.saveAll(shiftsToLock);
         }
 
-        // Đồng bộ khóa các phân công bác sĩ theo phòng/ca (chỉ đánh dấu bác sĩ nghỉ, giữ nguyên đồng nghiệp cùng phòng)
-        if (doctorShiftAssignmentRepository != null && staffId != null) {
-            List<DoctorShiftAssignment> activeShiftAssignments = doctorShiftAssignmentRepository
-                    .lockByStaffAndDateRangeAndStatusOrderByIdAsc(
-                            staffId, leave.getStartDate(), leave.getEndDate(),
-                            com.cvdcms.entity.enums.DoctorShiftAssignmentStatus.ACTIVE);
-            List<DoctorShiftAssignment> dsaToLeave = new ArrayList<>();
-            for (DoctorShiftAssignment dsa : activeShiftAssignments) {
-                boolean branchMatches = leaveBranchId == null
-                        || (dsa.getBranch() != null && leaveBranchId.equals(dsa.getBranch().getBranchId()));
-                boolean shiftMatches = leave.getShift() == null
-                        || (dsa.getShift() != null && Objects.equals(leave.getShift().getShiftId(), dsa.getShift().getShiftId()));
-                if (branchMatches && shiftMatches) {
-                    dsa.setStatus(com.cvdcms.entity.enums.DoctorShiftAssignmentStatus.ON_LEAVE);
-                    dsa.setLeaveRequest(leave);
-                    dsa.syncActiveSlotKey();
-                    dsaToLeave.add(dsa);
-                }
-            }
-            if (!dsaToLeave.isEmpty()) {
-                doctorShiftAssignmentRepository.saveAll(dsaToLeave);
-            }
-        }
-
-        // 2. GIỮ NGUYÊN CÁC LỊCH HẸN BỊ ẢNH HƯỞNG (PENDING & CONFIRMED) Ở TRẠNG THÁI CẦN ĐIỀU PHỐI (NEEDS_REASSIGNMENT)
-        // Không tự động hủy hàng loạt khi duyệt nghỉ phép để tránh mất lịch hẹn hợp lệ của bệnh nhân.
+        // 2. Đánh dấu lịch hẹn bị ảnh hưởng -> NEEDS_REASSIGNMENT
         List<Appointment> affectedAppointments = Collections.emptyList();
         if (staffId != null) {
             List<Appointment> potential = appointmentRepository.findAffectedAppointments(
-                    staffId,
-                    leave.getStartDate(),
-                    leave.getEndDate(),
-                    List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED)
-            );
+                    staffId, leave.getStartDate(), leave.getEndDate(),
+                    List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED));
             if (potential != null && !potential.isEmpty()) {
                 List<Appointment> sortedPotential = potential.stream()
                         .sorted(Comparator.comparing(Appointment::getAppointmentId, Comparator.nullsLast(Comparator.naturalOrder())))
@@ -427,30 +350,24 @@ public class LeaveRequestService {
 
         if (!affectedAppointments.isEmpty()) {
             for (Appointment app : affectedAppointments) {
-                app.setResourceStatus(com.cvdcms.entity.enums.AppointmentResourceStatus.NEEDS_REASSIGNMENT);
+                app.setResourceStatus(AppointmentResourceStatus.NEEDS_REASSIGNMENT);
                 app.setResourceConflictNote("Bác sĩ " + doctorName + " nghỉ phép (#LR-" + leave.getLeaveId() + "); chờ điều phối thay thế.");
                 appointmentRepository.save(app);
-                if (appointmentHistoryRepository != null && app.getAppointmentId() != null) {
+                if (systemAuditLogRepository != null && app.getAppointmentId() != null) {
                     String baseSnap = app.getAppointmentDate() + "|" + app.getPreferredSession()
                             + "|doctor=" + (app.getDoctor() != null ? app.getDoctor().getStaffId() : null)
                             + "|time=" + app.getExpectedTime() + "|status=" + app.getStatus();
-                    AppointmentHistory hist = new AppointmentHistory();
-                    hist.setAppointment(app);
-                    hist.setActorUserId(reviewerUserId);
-                    hist.setAction("NEEDS_REASSIGNMENT");
-                    hist.setOldValue(baseSnap);
-                    hist.setNewValue(baseSnap + "|NEEDS_REASSIGNMENT");
-                    hist.setReason("Bác sĩ " + doctorName + " nghỉ phép theo đơn #LR-" + leave.getLeaveId()
-                            + " — cần đổi bác sĩ hoặc đề xuất dời lịch.");
-                    appointmentHistoryRepository.save(hist);
+                    systemAuditLogRepository.save(AuditService.buildAppointmentHistory(
+                            app, reviewerUserId, "NEEDS_REASSIGNMENT", baseSnap, baseSnap + "|NEEDS_REASSIGNMENT",
+                            "Bác sĩ " + doctorName + " nghỉ phép theo đơn #LR-" + leave.getLeaveId()
+                                    + " — cần đổi bác sĩ hoặc đề xuất dời lịch."));
                 }
 
-                // Gửi thông báo cho bệnh nhân có tài khoản User (lịch vẫn giữ, chờ lễ tân điều phối)
                 if (app.getPatientProfile() != null && app.getPatientProfile().getUser() != null) {
                     SystemNotification patientNotif = new SystemNotification();
                     patientNotif.setUser(app.getPatientProfile().getUser());
                     patientNotif.setTitle("Thông báo điều phối lại lịch hẹn #" + app.getAppointmentCode());
-                    String timeStr = (app.getExpectedTime() != null ? " lúc " + app.getExpectedTime().toString() : "");
+                    String timeStr = (app.getExpectedTime() != null ? " lúc " + app.getExpectedTime() : "");
                     patientNotif.setMessage("Lịch hẹn khám mã " + app.getAppointmentCode() + " ngày " + app.getAppointmentDate() + timeStr
                             + " với Bác sĩ " + doctorName + " chưa bị hủy nhưng đang chờ điều phối lại do bác sĩ có lịch nghỉ phép đột xuất. "
                             + "Lễ tân sẽ liên hệ hỗ trợ đổi bác sĩ phù hợp hoặc đề xuất khung giờ khám mới cho quý khách.");
@@ -463,15 +380,12 @@ public class LeaveRequestService {
                 }
             }
 
-            // Bắn thông báo cho Lễ tân chi nhánh để chủ động đổi bác sĩ hoặc đề xuất dời lịch cho bệnh nhân
             if (leave.getBranch() != null && leave.getBranch().getBranchId() != null) {
                 try {
                     List<User> receptionists = userRepository.findActiveReceptionistsAndAdminsByBranch(leave.getBranch().getBranchId());
                     if (receptionists != null) {
                         for (User rec : receptionists) {
-                            if (rec.getUserId().equals(reviewerUserId)) {
-                                continue;
-                            }
+                            if (rec.getUserId().equals(reviewerUserId)) continue;
                             SystemNotification recNotif = new SystemNotification();
                             recNotif.setUser(rec);
                             recNotif.setTitle("Cần điều phối (NEEDS_REASSIGNMENT): " + affectedAppointments.size() + " lịch hẹn trùng lịch nghỉ bác sĩ");
@@ -483,11 +397,11 @@ public class LeaveRequestService {
                             extraNotifications.add(recNotif);
                         }
                     }
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                }
             }
         }
 
-        // 3. Gửi thông báo hệ thống cho Bác sĩ
         if (leave.getStaff() != null && leave.getStaff().getUser() != null) {
             SystemNotification notif = new SystemNotification();
             notif.setUser(leave.getStaff().getUser());
@@ -502,7 +416,6 @@ public class LeaveRequestService {
             notificationRepository.save(notif);
         }
 
-        // Lưu các thông báo bổ sung cho bệnh nhân và lễ tân
         for (SystemNotification extra : extraNotifications) {
             notificationRepository.save(extra);
         }
@@ -528,12 +441,10 @@ public class LeaveRequestService {
         if (leave.getStatus() != LeaveStatus.PENDING) {
             throw new IllegalArgumentException("Đơn nghỉ này đã được xử lý từ trước.");
         }
-
-        if (leave.getStaff() != null && leave.getStaff().getUser() != null 
+        if (leave.getStaff() != null && leave.getStaff().getUser() != null
                 && leave.getStaff().getUser().getUserId().equals(reviewerUserId)) {
             throw new IllegalArgumentException("Bạn không thể tự từ chối đơn xin nghỉ của chính mình.");
         }
-
         if (reviewNote == null || reviewNote.trim().isBlank()) {
             throw new IllegalArgumentException("Vui lòng nhập lý do từ chối đơn nghỉ phép.");
         }
@@ -547,7 +458,6 @@ public class LeaveRequestService {
         leave.setReviewNote(reviewNote.trim());
         leaveRequestRepository.save(leave);
 
-        // Gửi thông báo từ chối cho Bác sĩ
         if (leave.getStaff() != null && leave.getStaff().getUser() != null) {
             SystemNotification notif = new SystemNotification();
             notif.setUser(leave.getStaff().getUser());
@@ -574,8 +484,7 @@ public class LeaveRequestService {
 
         List<Appointment> allInDateRange = appointmentRepository.findAffectedAppointments(
                 leave.getStaff().getStaffId(), leave.getStartDate(), leave.getEndDate(),
-                List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED)
-        );
+                List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED));
 
         List<Appointment> affected = new ArrayList<>();
         if (allInDateRange != null) {
@@ -588,11 +497,8 @@ public class LeaveRequestService {
         return affected;
     }
 
-    /**
-     * Kiểm tra trùng lịch nghỉ phép theo khoảng ngày và khung giờ ca làm việc (hỗ trợ phát hiện trùng chéo ca).
-     */
     private boolean hasOverlappingLeave(Long staffId, LocalDate startDate, LocalDate endDate,
-                                        WorkShift shift, Collection<LeaveStatus> statuses, Long excludeLeaveId) {
+                                        ShiftCode shiftCode, Collection<LeaveStatus> statuses, Long excludeLeaveId) {
         if (staffId == null || startDate == null || endDate == null || statuses == null || statuses.isEmpty()) {
             return false;
         }
@@ -601,28 +507,17 @@ public class LeaveRequestService {
             return false;
         }
         for (LeaveRequest other : existingLeaves) {
-            if (other == null || (excludeLeaveId != null && excludeLeaveId.equals(other.getLeaveId()))) {
-                continue;
-            }
-            if (other.getStatus() == null || !statuses.contains(other.getStatus())) {
-                continue;
-            }
-            if (other.getStartDate() == null || other.getEndDate() == null) {
-                continue;
-            }
-            if (other.getStartDate().isAfter(endDate) || other.getEndDate().isBefore(startDate)) {
-                continue;
-            }
-            if (shift == null || other.getShift() == null) {
-                return true;
-            }
-            if (Objects.equals(shift.getShiftId(), other.getShift().getShiftId())) {
-                return true;
-            }
-            LocalTime s1 = shift.getStartTime();
-            LocalTime e1 = shift.getEndTime();
-            LocalTime s2 = other.getShift().getStartTime();
-            LocalTime e2 = other.getShift().getEndTime();
+            if (other == null || (excludeLeaveId != null && excludeLeaveId.equals(other.getLeaveId()))) continue;
+            if (other.getStatus() == null || !statuses.contains(other.getStatus())) continue;
+            if (other.getStartDate() == null || other.getEndDate() == null) continue;
+            if (other.getStartDate().isAfter(endDate) || other.getEndDate().isBefore(startDate)) continue;
+            ShiftCode otherCode = other.getShiftCode();
+            if (shiftCode == null || otherCode == null) return true;
+            if (shiftCode == otherCode) return true;
+            LocalTime s1 = shiftCode.getDefaultStartTime();
+            LocalTime e1 = shiftCode.getDefaultEndTime();
+            LocalTime s2 = otherCode.getDefaultStartTime();
+            LocalTime e2 = otherCode.getDefaultEndTime();
             if (s1 != null && e1 != null && s2 != null && e2 != null && s1.isBefore(e2) && s2.isBefore(e1)) {
                 return true;
             }
@@ -630,21 +525,17 @@ public class LeaveRequestService {
         return false;
     }
 
-    /**
-     * Kiểm tra lịch hẹn có nằm trong phạm vi chi nhánh và khung giờ [shiftStart, shiftEnd) của đơn nghỉ hay không.
-     */
     private boolean isAppointmentAffectedByLeave(Appointment app, LeaveRequest leave) {
-        if (app == null || leave == null) {
-            return false;
-        }
+        if (app == null || leave == null) return false;
         Long leaveBranchId = leave.getBranch() != null ? leave.getBranch().getBranchId() : null;
         if (leaveBranchId != null && app.getBranch() != null && app.getBranch().getBranchId() != null
                 && !leaveBranchId.equals(app.getBranch().getBranchId())) {
             return false;
         }
-        if (leave.getShift() != null && app.getExpectedTime() != null) {
-            LocalTime shiftStart = leave.getShift().getStartTime();
-            LocalTime shiftEnd = leave.getShift().getEndTime();
+        ShiftCode leaveShiftCode = leave.getShiftCode();
+        if (leaveShiftCode != null && app.getExpectedTime() != null) {
+            LocalTime shiftStart = leaveShiftCode.getDefaultStartTime();
+            LocalTime shiftEnd = leaveShiftCode.getDefaultEndTime();
             LocalTime apptTime = app.getExpectedTime();
             if (shiftStart != null && shiftEnd != null) {
                 return !apptTime.isBefore(shiftStart) && apptTime.isBefore(shiftEnd);
@@ -660,18 +551,11 @@ public class LeaveRequestService {
     @Transactional(readOnly = true)
     public List<Branch> getDoctorBranches(Long userId) {
         StaffProfile staff = staffRepository.findByUser_UserId(userId).orElse(null);
-        if (staff == null) {
-            return Collections.emptyList();
-        }
-        List<StaffBranchAssignment> assignments = assignmentRepository.findByStaffStaffIdAndStatus(
-                staff.getStaffId(), AssignmentStatus.ACTIVE
-        );
-        List<Branch> branches = new ArrayList<>();
-        for (StaffBranchAssignment a : assignments) {
-            if (a.getBranch() != null && !branches.contains(a.getBranch())) {
-                branches.add(a.getBranch());
-            }
-        }
+        if (staff == null) return Collections.emptyList();
+        Set<Long> branchIds = staff.getActiveBranchIds();
+        List<Branch> branches = branchIds.isEmpty()
+                ? Collections.emptyList()
+                : branchRepository.findAllById(branchIds);
         if (branches.isEmpty()) {
             return branchRepository.findByIsActiveTrueOrderByBranchNameAsc();
         }
@@ -679,11 +563,19 @@ public class LeaveRequestService {
     }
 
     @Transactional(readOnly = true)
-    public List<WorkShift> getShiftsByBranch(Long branchId) {
-        if (branchId == null) {
-            return Collections.emptyList();
+    public List<WorkShiftService.WorkShiftView> getShiftsByBranch(Long branchId) {
+        if (branchId == null) return Collections.emptyList();
+        if (workShiftService != null) {
+            return workShiftService.getShiftsByBranch(branchId).stream()
+                    .filter(s -> Boolean.TRUE.equals(s.getIsActive()))
+                    .toList();
         }
-        return workShiftRepository.findByBranchBranchIdAndIsActiveTrueOrderByStartTimeAsc(branchId);
+        Branch branch = branchRepository.findById(branchId).orElse(null);
+        return List.of(
+                buildShiftView(branch, ShiftCode.MORNING),
+                buildShiftView(branch, ShiftCode.AFTERNOON),
+                buildShiftView(branch, ShiftCode.EVENING)
+        );
     }
 
     @Transactional(readOnly = true)
@@ -697,5 +589,16 @@ public class LeaveRequestService {
     public StaffProfile getStaffByUserId(Long userId) {
         return staffRepository.findByUser_UserId(userId).orElse(null);
     }
-}
 
+    private static WorkShiftService.WorkShiftView buildShiftView(Branch branch, ShiftCode code) {
+        WorkShiftService.WorkShiftView ws = new WorkShiftService.WorkShiftView();
+        ws.setShiftId(code.getCanonicalId());
+        ws.setBranch(branch);
+        ws.setShiftCode(code.name());
+        ws.setShiftName(code.getDefaultName());
+        ws.setStartTime(code.getDefaultStartTime());
+        ws.setEndTime(code.getDefaultEndTime());
+        ws.setIsActive(true);
+        return ws;
+    }
+}

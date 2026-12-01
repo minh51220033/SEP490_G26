@@ -13,10 +13,10 @@ import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
 import com.cvdcms.util.PatientSearchPolicy;
 import com.cvdcms.repository.AppointmentBookingLockRepository;
-import com.cvdcms.repository.AppointmentHistoryRepository;
 import com.cvdcms.repository.AppointmentLockSnapshot;
 import com.cvdcms.repository.BranchRepository;
 import com.cvdcms.repository.StaffProfileRepository;
+import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.service.AppointmentLifecycleService;
 import com.cvdcms.service.AppointmentPolicyService;
 import com.cvdcms.service.ClinicalExaminationBootstrapService;
@@ -50,7 +50,7 @@ public class ReceptionService {
     private final ObjectMapper mapper;
     private final AppointmentBookingLockRepository lockedBranches;
     private final AppointmentLifecycleService lifecycle;
-    private final AppointmentHistoryRepository histories;
+    private final SystemAuditLogRepository histories;
     private final AppointmentPolicyService policyService;
     private final ClinicalExaminationBootstrapService examinations;
     @Autowired(required = false)
@@ -63,22 +63,19 @@ public class ReceptionService {
     private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.StaffScheduleRepository staffSchedules;
+    private com.cvdcms.repository.StaffShiftRepository staffShifts;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.repository.LeaveRequestRepository leaveRequests;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.StaffBranchAssignmentRepository branchAssignments;
+    private com.cvdcms.repository.ClinicResourceRepository clinicResources;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.ClinicQueueCoordinatorService queueCoordinator;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.DoctorClinicalCapabilityService capabilityService;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.DoctorShiftAssignmentRepository doctorShiftAssignments;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private StaffProfileRepository staffProfiles;
@@ -134,7 +131,7 @@ public class ReceptionService {
                             ReceptionVisitRepository visits, ReceptionCheckInKeyRepository keys,
                             ReceptionAuditRepository audits, BranchRepository branches,
                             ObjectMapper mapper, AppointmentBookingLockRepository lockedBranches,
-                            AppointmentLifecycleService lifecycle, AppointmentHistoryRepository histories,
+                            AppointmentLifecycleService lifecycle, SystemAuditLogRepository histories,
                             AppointmentPolicyService policyService,
                             ClinicalExaminationBootstrapService examinations) {
         this.access = access;
@@ -157,7 +154,7 @@ public class ReceptionService {
                             ReceptionVisitRepository visits, ReceptionCheckInKeyRepository keys,
                             ReceptionAuditRepository audits, BranchRepository branches,
                             ObjectMapper mapper, AppointmentBookingLockRepository lockedBranches,
-                            AppointmentLifecycleService lifecycle, AppointmentHistoryRepository histories) {
+                            AppointmentLifecycleService lifecycle, SystemAuditLogRepository histories) {
         this(access, profiles, appointments, visits, keys, audits, branches, mapper,
                 lockedBranches, lifecycle, histories, null, null);
     }
@@ -790,9 +787,9 @@ public class ReceptionService {
                 throw error(HttpStatus.CONFLICT, "Bác sĩ phụ trách lịch hẹn không còn tồn tại hoặc đã thay đổi.");
             }
         }
-        if (snap.doctorId() != null && staffSchedules != null && snap.appointmentDate() != null) {
-            // Global lock hierarchy: StaffProfile -> StaffSchedule -> Appointment
-            staffSchedules.lockDoctorSchedulesForDate(snap.doctorId(), snap.appointmentDate(), ScheduleStatus.SCHEDULED);
+        if (snap.doctorId() != null && staffShifts != null && snap.appointmentDate() != null) {
+            // Global lock hierarchy: StaffProfile -> StaffShift -> Appointment
+            staffShifts.lockByStaffAndDateAndStatusOrderByIdAsc(snap.doctorId(), snap.appointmentDate(), "ACTIVE");
         }
         Appointment appointment = appointments.lockById(appointmentId)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy lịch hẹn."));
@@ -835,7 +832,7 @@ public class ReceptionService {
                 if (approvedLeaves != null) {
                     boolean leaveBlocked = approvedLeaves.stream().anyMatch(l ->
                             (l.getBranch() == null || branchId == null || branchId.equals(l.getBranch().getBranchId()))
-                                    && shiftMatchesAppointment(l.getShift(), appt, ctx.branch()));
+                                    && shiftCodeMatchesAppointment(l.getShiftCode(), appt, ctx.branch()));
                     if (leaveBlocked) {
                         throw error(HttpStatus.CONFLICT,
                                 "Bác sĩ phụ trách đang nghỉ phép trong ca khám này (NEEDS_REASSIGNMENT). Vui lòng đổi bác sĩ hoặc đề xuất dời lịch trước khi check-in.");
@@ -843,23 +840,22 @@ public class ReceptionService {
                 }
             }
 
-            if (staffSchedules != null && branchId != null) {
-                List<StaffSchedule> allDoctorDaySchedules = staffSchedules.findByStaffStaffIdAndWorkDateBetween(doctorId, date, date);
+            if (staffShifts != null && branchId != null) {
+                List<StaffShift> allDoctorDaySchedules = staffShifts.findByStaff_StaffIdAndShiftDateBetween(doctorId, date, date);
                 boolean hasOnLeaveShift = allDoctorDaySchedules != null && allDoctorDaySchedules.stream().anyMatch(s ->
-                        s.getStatus() == ScheduleStatus.ON_LEAVE
+                        "ON_LEAVE".equalsIgnoreCase(s.getStatus())
                                 && s.getBranch() != null && branchId.equals(s.getBranch().getBranchId())
-                                && shiftMatchesAppointment(s.getShift(), appt, ctx.branch()));
+                                && shiftRangeMatchesAppointment(s.getStartTime(), s.getEndTime(), appt, ctx.branch()));
                 if (hasOnLeaveShift) {
                     throw error(HttpStatus.CONFLICT,
                             "Ca làm việc của bác sĩ phụ trách đã chuyển sang Nghỉ phép (NEEDS_REASSIGNMENT). Vui lòng đổi bác sĩ hoặc đề xuất dời lịch trước khi check-in.");
                 }
 
-                List<StaffSchedule> scheduledShifts = staffSchedules.findDoctorSchedulesForDate(doctorId, date, ScheduleStatus.SCHEDULED);
+                List<StaffShift> scheduledShifts = staffShifts.findByStaffAndDateAndStatus(doctorId, date, "ACTIVE");
                 boolean hasMatchingActiveShift = scheduledShifts != null && scheduledShifts.stream().anyMatch(s ->
                         s.getBranch() != null && branchId.equals(s.getBranch().getBranchId())
                                 && Boolean.TRUE.equals(s.getBranch().getIsActive())
-                                && s.getShift() != null && Boolean.TRUE.equals(s.getShift().getIsActive())
-                                && shiftMatchesAppointment(s.getShift(), appt, ctx.branch()));
+                                && shiftRangeMatchesAppointment(s.getStartTime(), s.getEndTime(), appt, ctx.branch()));
                 if (!hasMatchingActiveShift) {
                     throw error(HttpStatus.CONFLICT,
                             "Bác sĩ phụ trách không có ca trực hợp lệ cho lịch hẹn này (NEEDS_REASSIGNMENT). Vui lòng đổi bác sĩ hoặc đề xuất dời lịch trước khi check-in.");
@@ -868,12 +864,14 @@ public class ReceptionService {
         }
     }
 
-    private boolean shiftMatchesAppointment(WorkShift shift, Appointment appt, Branch branch) {
-        if (shift == null) {
+    private boolean shiftCodeMatchesAppointment(ShiftCode shiftCode, Appointment appt, Branch branch) {
+        if (shiftCode == null) {
             return true;
         }
-        LocalTime shiftStart = shift.getStartTime();
-        LocalTime shiftEnd = shift.getEndTime();
+        return shiftRangeMatchesAppointment(shiftCode.getDefaultStartTime(), shiftCode.getDefaultEndTime(), appt, branch);
+    }
+
+    private boolean shiftRangeMatchesAppointment(LocalTime shiftStart, LocalTime shiftEnd, Appointment appt, Branch branch) {
         if (shiftStart == null || shiftEnd == null) {
             return true;
         }
@@ -971,35 +969,19 @@ public class ReceptionService {
     }
 
     private void autoAssignDoctorOnCheckIn(Branch branch, Visit visit, LocalDateTime nowDateTime) {
-        if (staffSchedules == null || branch == null || visit == null || visit.getPrimaryDoctor() != null) {
+        if (staffShifts == null || branch == null || visit == null || visit.getPrimaryDoctor() != null) {
             return;
         }
         try {
             LocalDate day = nowDateTime.toLocalDate();
             LocalTime now = nowDateTime.toLocalTime();
-            List<StaffSchedule> todaySchedules = staffSchedules.findForBooking(branch.getBranchId(), day, ScheduleStatus.SCHEDULED);
+            List<StaffShift> todaySchedules = staffShifts.findByBranchAndDateAndStatus(branch.getBranchId(), day, "ACTIVE");
             if (todaySchedules == null || todaySchedules.isEmpty()) {
                 return;
             }
             List<LeaveRequest> approvedLeaves = leaveRequests != null
                     ? leaveRequests.findApprovedOn(branch.getBranchId(), day, LeaveStatus.APPROVED)
                     : List.of();
-            Set<Long> activeDoctorIds = new HashSet<>();
-            boolean hasAnyBranchAssignments = false;
-            if (branchAssignments != null) {
-                List<StaffBranchAssignment> allActiveAssigns = branchAssignments.findByBranchAndStatus(branch.getBranchId(), AssignmentStatus.ACTIVE);
-                hasAnyBranchAssignments = allActiveAssigns != null && !allActiveAssigns.isEmpty();
-                if (allActiveAssigns != null) {
-                    for (StaffBranchAssignment sba : allActiveAssigns) {
-                        if (sba.getStaff() != null && sba.getStaff().getStatus() == StaffStatus.ACTIVE && sba.getRole() != null) {
-                            String rName = sba.getRole().getRoleName() != null ? sba.getRole().getRoleName().toUpperCase(Locale.ROOT) : "";
-                            if (rName.equals("BAC_SI") || rName.equals("ROLE_BAC_SI") || rName.equals("DOCTOR") || rName.equals("ROLE_DOCTOR")) {
-                                activeDoctorIds.add(sba.getStaff().getStaffId());
-                            }
-                        }
-                    }
-                }
-            }
             Long targetServiceId = null;
             if (visit.getAppointmentId() != null) {
                 targetServiceId = appointments.findById(visit.getAppointmentId())
@@ -1007,34 +989,32 @@ public class ReceptionService {
                         .map(com.cvdcms.entity.Service::getServiceId)
                         .orElse(null);
             }
-            List<DoctorShiftAssignment> branchShiftAssigns = doctorShiftAssignments != null
-                    ? doctorShiftAssignments.findActiveByBranchAndDateWithDetails(branch.getBranchId(), day)
-                    : List.of();
-            boolean hasShiftRoomAssigns = branchShiftAssigns != null && !branchShiftAssigns.isEmpty();
+            boolean hasShiftRoomAssigns = todaySchedules.stream().anyMatch(s -> s.getRoomResourceId() != null);
             Map<Long, StaffProfile> onDutyDoctors = new LinkedHashMap<>();
-            for (StaffSchedule s : todaySchedules) {
+            for (StaffShift s : todaySchedules) {
                 StaffProfile doc = s.getStaff();
-                WorkShift sh = s.getShift();
-                if (doc == null || sh == null || !Boolean.TRUE.equals(sh.getIsActive())) continue;
+                if (doc == null || s.getStartTime() == null || s.getEndTime() == null) continue;
                 if (doc.getStatus() != null && doc.getStatus() != StaffStatus.ACTIVE) continue;
-                if (hasAnyBranchAssignments && !activeDoctorIds.contains(doc.getStaffId())) continue;
-                if (now.isBefore(sh.getStartTime()) || now.isAfter(sh.getEndTime())) continue;
+                if (!doc.getActiveBranchIds(day).contains(branch.getBranchId())) continue;
+                boolean isDoc = com.cvdcms.security.RbacCatalog.hasRole(doc.getUser(), "DOCTOR", "BAC_SI")
+                        || (doc.getStaffCode() != null && doc.getStaffCode().toUpperCase(Locale.ROOT).startsWith("BS"));
+                if (!isDoc) continue;
+                if (now.isBefore(s.getStartTime()) || now.isAfter(s.getEndTime())) continue;
                 boolean onLeave = approvedLeaves.stream().anyMatch(l ->
                         l.getStaff() != null && doc.getStaffId().equals(l.getStaff().getStaffId())
-                                && (l.getShift() == null || l.getShift().getShiftId().equals(sh.getShiftId())));
+                                && (l.getShiftCode() == null || l.getShiftCode() == s.getShiftCode()));
                 if (onLeave) continue;
                 if (hasShiftRoomAssigns) {
-                    DoctorShiftAssignment dsa = branchShiftAssigns.stream()
-                            .filter(a -> a.getStaff() != null && doc.getStaffId().equals(a.getStaff().getStaffId())
-                                    && a.getShift() != null && a.getShift().getShiftId().equals(sh.getShiftId()))
-                            .findFirst().orElse(null);
-                    if (dsa == null) continue;
-                    if (dsa.getRoom() != null && targetServiceId == null
-                            && (dsa.getRoom().getRoomType() == RoomType.XRAY || dsa.getRoom().getRoomType() == RoomType.LAB)) {
+                    if (s.getRoomResourceId() == null) continue;
+                    ClinicResource room = clinicResources != null
+                            ? clinicResources.findByResourceIdAndResourceType(s.getRoomResourceId(), ClinicResourceType.ROOM).orElse(null)
+                            : null;
+                    if (room != null && targetServiceId == null
+                            && (room.getRoomType() == RoomType.XRAY || room.getRoomType() == RoomType.LAB)) {
                         continue;
                     }
-                    if (dsa.getRoom() != null && targetServiceId != null && capabilityService != null
-                            && !capabilityService.doesRoomMatchServiceRequirement(dsa.getRoom(), targetServiceId)) {
+                    if (room != null && targetServiceId != null && capabilityService != null
+                            && !capabilityService.doesRoomMatchServiceRequirement(room, targetServiceId)) {
                         continue;
                     }
                 }
@@ -1110,14 +1090,8 @@ public class ReceptionService {
 
     private void recordHistory(Appointment a, Long actorId, String action, String oldVal, String newVal, String reason) {
         if (histories == null) return;
-        AppointmentHistory h = new AppointmentHistory();
-        h.setAppointment(a);
-        h.setActorUserId(actorId != null ? actorId : 1L);
-        h.setAction(action);
-        h.setOldValue(oldVal);
-        h.setNewValue(newVal);
-        h.setReason(reason);
-        histories.save(h);
+        histories.save(AuditService.buildAppointmentHistory(
+                a, actorId != null ? actorId : 1L, action, oldVal, newVal, reason));
     }
 
     private String snapshot(Appointment a) {

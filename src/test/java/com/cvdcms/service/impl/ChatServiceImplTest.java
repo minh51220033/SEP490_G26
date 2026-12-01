@@ -7,6 +7,8 @@ import com.cvdcms.entity.enums.ChatStatus;
 import com.cvdcms.entity.enums.SenderType;
 import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.entity.enums.UserType;
+import com.cvdcms.entity.vo.ChatConversationUserStateVO;
+import com.cvdcms.entity.vo.ChatMessageUserStateVO;
 import com.cvdcms.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,13 +33,10 @@ class ChatServiceImplTest {
 
     @Mock private ChatConversationRepository conversationRepository;
     @Mock private ChatMessageRepository messageRepository;
-    @Mock private ChatMessageUserStateRepository messageUserStateRepository;
-    @Mock private ChatConversationUserStateRepository conversationUserStateRepository;
     @Mock private UserRepository userRepository;
     @Mock private BranchRepository branchRepository;
     @Mock private StaffProfileRepository staffProfileRepository;
     @Mock private PatientProfileRepository patientProfileRepository;
-    @Mock private CustomerCareTaskRepository customerCareTaskRepository;
 
     private ChatServiceImpl chatService;
 
@@ -58,13 +57,10 @@ class ChatServiceImplTest {
         chatService = new ChatServiceImpl(
                 conversationRepository,
                 messageRepository,
-                messageUserStateRepository,
-                conversationUserStateRepository,
                 userRepository,
                 branchRepository,
                 staffProfileRepository,
-                patientProfileRepository,
-                customerCareTaskRepository
+                patientProfileRepository
         );
 
         branch1 = new Branch();
@@ -395,18 +391,9 @@ class ChatServiceImplTest {
         when(messageRepository.findAllByConversationIdsOrderBySentAtAsc(List.of(1L))).thenReturn(List.of(fromBot, fromPatient));
 
         // Receptionist already read conv at now -> unread = 0
-        ChatConversationUserState recReadState = new ChatConversationUserState();
-        recReadState.setConversationId(1L);
-        recReadState.setUserId(10L);
-        recReadState.setLastReadAt(LocalDateTime.now());
-        when(conversationUserStateRepository.findByUserIdAndConversationIdIn(10L, List.of(1L)))
-                .thenReturn(List.of(recReadState));
-        when(messageUserStateRepository.findByUserIdAndConversationIdIn(10L, List.of(1L))).thenReturn(List.of());
+        conv.putUserState(10L, ChatConversationUserStateVO.builder().lastReadAt(LocalDateTime.now()).build());
 
         // Doctor has NOT read yet -> unread = 1 even though receptionist already read
-        when(conversationUserStateRepository.findByUserIdAndConversationIdIn(20L, List.of(1L))).thenReturn(List.of());
-        when(messageUserStateRepository.findByUserIdAndConversationIdIn(20L, List.of(1L))).thenReturn(List.of());
-
         assertEquals(0L, chatService.getTotalUnreadCount(10L));
         assertEquals(1L, chatService.getTotalUnreadCount(20L));
     }
@@ -421,17 +408,12 @@ class ChatServiceImplTest {
         ChatMessage recalled = msg(3L, conv, 10L, SenderType.STAFF, "Gỡ", LocalDateTime.now().minusMinutes(3));
         recalled.setIsRecalled(true);
         ChatMessage deleted = msg(4L, conv, 10L, SenderType.STAFF, "Xóa riêng", LocalDateTime.now().minusMinutes(2));
+        deleted.putUserState(40L, ChatMessageUserStateVO.builder().isDeleted(true).build());
         ChatMessage unreadStaff = msg(5L, conv, 10L, SenderType.STAFF, "Chào bạn", LocalDateTime.now().minusMinutes(1));
-
-        ChatMessageUserState deletedState = new ChatMessageUserState();
-        deletedState.setMessageId(4L);
-        deletedState.setIsDeleted(true);
 
         when(conversationRepository.findActiveByUserIdAndBranchId(40L, 1L)).thenReturn(List.of(conv));
         when(messageRepository.findByConversationIdOrderBySentAtAsc(1L))
                 .thenReturn(List.of(bot, own, recalled, deleted, unreadStaff));
-        when(conversationUserStateRepository.findByConversationIdAndUserId(1L, 40L)).thenReturn(Optional.empty());
-        when(messageUserStateRepository.findByConversationIdAndUserId(1L, 40L)).thenReturn(List.of(deletedState));
 
         assertEquals(1L, chatService.getTotalUnreadCount(40L));
     }
@@ -483,17 +465,10 @@ class ChatServiceImplTest {
         ChatMessage patientMsg = msg(10L, b1PatientConv, 40L, SenderType.PATIENT, "Tư vấn niềng răng", now.minusMinutes(2));
         ChatMessage oldDirectMsg = msg(11L, clearedConv, 20L, SenderType.STAFF, "Tin cũ", now.minusMinutes(30));
 
-        ChatConversationUserState clearedState = new ChatConversationUserState();
-        clearedState.setConversationId(3L);
-        clearedState.setUserId(10L);
-        clearedState.setClearedAt(now.minusMinutes(10));
+        clearedConv.putUserState(10L, ChatConversationUserStateVO.builder().clearedAt(now.minusMinutes(10)).build());
 
         when(conversationRepository.findAllConversationsWithUserAndBranch())
                 .thenReturn(List.of(b1PatientConv, b2PatientConv, clearedConv));
-        when(conversationUserStateRepository.findByUserIdAndConversationIdIn(eq(10L), anyList()))
-                .thenReturn(List.of(clearedState));
-        when(messageUserStateRepository.findByUserIdAndConversationIdIn(eq(10L), anyList()))
-                .thenReturn(List.of());
         when(messageRepository.findAllByConversationIdsOrderBySentAtAsc(anyList()))
                 .thenReturn(List.of(oldDirectMsg, patientMsg));
 
@@ -584,7 +559,10 @@ class ChatServiceImplTest {
         assertTrue(first.isFirstMessageInConversation());
         assertNotNull(first.getSystemNotice());
         assertEquals("PATIENT", first.getSenderType());
-        verify(messageUserStateRepository, times(1)).save(any(ChatMessageUserState.class));
+        ArgumentCaptor<ChatMessage> msgCaptor = ArgumentCaptor.forClass(ChatMessage.class);
+        verify(messageRepository, times(1)).save(msgCaptor.capture());
+        assertNotNull(msgCaptor.getValue().getUserState(40L));
+        assertTrue(Boolean.TRUE.equals(msgCaptor.getValue().getUserState(40L).getIsRead()));
 
         // Duplicate clientMessageId returns cached DTO without another DB save
         ChatMessageDTO dup = chatService.sendMessage(40L, req);
@@ -604,18 +582,20 @@ class ChatServiceImplTest {
 
         when(conversationRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(conv));
         when(messageRepository.findByConversationIdOrderBySentAtAsc(1L)).thenReturn(List.of(patientUnread, doctorOwn));
-        when(conversationUserStateRepository.findByConversationIdAndUserId(1L, 20L)).thenReturn(Optional.empty());
-        when(messageUserStateRepository.findByConversationIdAndUserId(1L, 20L)).thenReturn(List.of());
         when(conversationRepository.findAllConversationsWithUserAndBranch()).thenReturn(List.of());
 
         Map<String, Object> res = chatService.markConversationAsRead(20L, 1L);
         assertEquals(1, res.get("updatedCount"));
         assertEquals(0, res.get("unreadCount"));
-        verify(messageUserStateRepository).saveAll(argThat(iterable -> {
-            List<ChatMessageUserState> list = (List<ChatMessageUserState>) iterable;
-            return list.size() == 1 && list.get(0).getMessageId().equals(1L) && Boolean.TRUE.equals(list.get(0).getIsRead());
+        verify(messageRepository).saveAll(argThat(iterable -> {
+            List<ChatMessage> list = (List<ChatMessage>) iterable;
+            return list.size() == 1 && list.get(0).getMessageId().equals(1L)
+                    && list.get(0).getUserState(20L) != null
+                    && Boolean.TRUE.equals(list.get(0).getUserState(20L).getIsRead());
         }));
-        verify(conversationUserStateRepository).save(any(ChatConversationUserState.class));
+        verify(conversationRepository).save(conv);
+        assertNotNull(conv.getUserState(20L));
+        assertNotNull(conv.getUserState(20L).getLastReadAt());
     }
 
     // ==================== 5. Edit, Recall, Delete Message & Delete Conversation ====================
@@ -680,23 +660,25 @@ class ChatServiceImplTest {
 
         when(messageRepository.findByIdWithConversation(30L)).thenReturn(Optional.of(m));
         when(conversationRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(conv));
-        when(messageUserStateRepository.findByMessageIdAndUserId(30L, 40L)).thenReturn(Optional.empty());
         when(conversationRepository.findActiveByUserIdAndBranchId(40L, 1L)).thenReturn(List.of());
 
         Map<String, Object> msgDel = chatService.deleteMessageForUser(40L, 30L);
         assertEquals(30L, msgDel.get("messageId"));
         assertEquals(40L, msgDel.get("deletedForUserId"));
-        verify(messageUserStateRepository).save(argThat(s ->
-                Boolean.TRUE.equals(s.getIsDeleted()) && Boolean.TRUE.equals(s.getIsRead()) && s.getUserId().equals(40L)));
+        assertNotNull(m.getUserState(40L));
+        assertTrue(Boolean.TRUE.equals(m.getUserState(40L).getIsDeleted()));
+        assertTrue(Boolean.TRUE.equals(m.getUserState(40L).getIsRead()));
+        verify(messageRepository).save(m);
 
         when(messageRepository.findByConversationIdOrderBySentAtAsc(1L)).thenReturn(List.of(m));
-        when(conversationUserStateRepository.findByConversationIdAndUserId(1L, 40L)).thenReturn(Optional.empty());
 
         Map<String, Object> convDel = chatService.deleteConversationForUser(40L, 1L);
         assertEquals(1L, convDel.get("conversationId"));
         assertEquals(40L, convDel.get("deletedForUserId"));
-        verify(conversationUserStateRepository).save(argThat(s ->
-                s.getClearedAt() != null && s.getLastReadAt() != null && s.getUserId().equals(40L)));
+        assertNotNull(conv.getUserState(40L));
+        assertNotNull(conv.getUserState(40L).getClearedAt());
+        assertNotNull(conv.getUserState(40L).getLastReadAt());
+        verify(conversationRepository).save(conv);
     }
 
     // ==================== 6. Additional Atomic Branch & Edge-Case Tests ====================
@@ -752,11 +734,9 @@ class ChatServiceImplTest {
         User staffUser = activeUser(12L, "lt12", UserType.STAFF, null);
         stubRole(staffUser, "LE_TAN", receptionistStaff, null);
         when(conversationRepository.findExplicitBranchIdsByUserId(12L)).thenReturn(List.of());
-        lenient().when(customerCareTaskRepository.findInferredBranchIdsByStaffId(100L)).thenReturn(List.of(2L));
 
         List<Branch> resolved = chatService.getAccessibleBranchesForInbox(12L);
         assertTrue(resolved.isEmpty());
-        verify(customerCareTaskRepository, never()).findInferredBranchIdsByStaffId(100L);
 
         when(branchRepository.findByIsActiveTrueOrderByBranchNameAsc()).thenReturn(List.of());
         when(branchRepository.findAllByOrderByBranchNameAsc()).thenReturn(List.of(branch1, branch2));
@@ -821,8 +801,6 @@ class ChatServiceImplTest {
         ChatMessage mDoc = msg(2L, staffDirectConv, 20L, SenderType.STAFF, "Kiểm tra tồn kho găng tay", LocalDateTime.now().minusMinutes(1));
 
         when(conversationRepository.findAllConversationsWithUserAndBranch()).thenReturn(List.of(generalPatientConv, staffDirectConv));
-        when(conversationUserStateRepository.findByUserIdAndConversationIdIn(30L, List.of(2L))).thenReturn(List.of());
-        when(messageUserStateRepository.findByUserIdAndConversationIdIn(30L, List.of(2L))).thenReturn(List.of());
         when(messageRepository.findAllByConversationIdsOrderBySentAtAsc(List.of(2L))).thenReturn(List.of(mDoc));
 
         assertEquals(1L, chatService.getTotalUnreadCount(30L));
@@ -839,14 +817,9 @@ class ChatServiceImplTest {
         ChatMessage oldMsg = msg(1L, direct, 20L, SenderType.STAFF, "Tin cũ", now.minusMinutes(20));
         ChatMessage newMsg = msg(2L, direct, 10L, SenderType.STAFF, "Tin mới sau khi xóa", now.minusMinutes(1));
 
-        ChatConversationUserState clearedEarlier = new ChatConversationUserState();
-        clearedEarlier.setConversationId(10L);
-        clearedEarlier.setUserId(1L);
-        clearedEarlier.setClearedAt(now.minusMinutes(10));
+        direct.putUserState(1L, ChatConversationUserStateVO.builder().clearedAt(now.minusMinutes(10)).build());
 
         when(conversationRepository.findAllConversationsWithUserAndBranch()).thenReturn(List.of(direct));
-        when(conversationUserStateRepository.findByUserIdAndConversationIdIn(1L, List.of(10L))).thenReturn(List.of(clearedEarlier));
-        when(messageUserStateRepository.findByUserIdAndConversationIdIn(1L, List.of(10L))).thenReturn(List.of());
         when(messageRepository.findAllByConversationIdsOrderBySentAtAsc(List.of(10L))).thenReturn(List.of(oldMsg, newMsg));
 
         Page<ChatConversationDTO> page = chatService.searchInboxConversations(1L, null, null, null, null, PageRequest.of(0, 10));
@@ -864,8 +837,6 @@ class ChatServiceImplTest {
         recalled.setIsRecalled(true);
 
         when(conversationRepository.findAllConversationsWithUserAndBranch()).thenReturn(List.of(conv));
-        when(conversationUserStateRepository.findByUserIdAndConversationIdIn(1L, List.of(1L))).thenReturn(List.of());
-        when(messageUserStateRepository.findByUserIdAndConversationIdIn(1L, List.of(1L))).thenReturn(List.of());
         when(messageRepository.findAllByConversationIdsOrderBySentAtAsc(List.of(1L))).thenReturn(List.of(recalled));
 
         Page<ChatConversationDTO> res = chatService.searchInboxConversations(1L, "nhạy cảm", null, null, null, PageRequest.of(0, 10));
@@ -902,16 +873,11 @@ class ChatServiceImplTest {
         ChatMessage mSingleDeleted = msg(2L, conv, 10L, SenderType.STAFF, "Tin bị xóa đơn", now.minusMinutes(3));
         ChatMessage mVisible = msg(3L, conv, 10L, SenderType.STAFF, "Tin hiển thị", now.minusMinutes(1));
 
-        ChatConversationUserState convState = new ChatConversationUserState();
-        convState.setClearedAt(now.minusMinutes(5));
-        ChatMessageUserState msgState = new ChatMessageUserState();
-        msgState.setMessageId(2L);
-        msgState.setIsDeleted(true);
+        conv.putUserState(40L, ChatConversationUserStateVO.builder().clearedAt(now.minusMinutes(5)).build());
+        mSingleDeleted.putUserState(40L, ChatMessageUserStateVO.builder().isDeleted(true).build());
 
         when(conversationRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(conv));
         when(messageRepository.findByConversationIdOrderBySentAtAsc(1L)).thenReturn(List.of(mBeforeClear, mSingleDeleted, mVisible));
-        when(conversationUserStateRepository.findByConversationIdAndUserId(1L, 40L)).thenReturn(Optional.of(convState));
-        when(messageUserStateRepository.findByConversationIdAndUserId(1L, 40L)).thenReturn(List.of(msgState));
 
         Map<String, Object> res = chatService.getConversationMessages(40L, 1L);
         @SuppressWarnings("unchecked")
@@ -1018,12 +984,13 @@ class ChatServiceImplTest {
         ChatMessage patientMsg = msg(30L, conv, 40L, SenderType.PATIENT, "Xin chào", LocalDateTime.now());
         when(messageRepository.findByIdWithConversation(30L)).thenReturn(Optional.of(patientMsg));
         when(conversationRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(conv));
-        when(messageUserStateRepository.findByMessageIdAndUserId(30L, 10L)).thenReturn(Optional.empty());
         when(conversationRepository.findAllConversationsWithUserAndBranch()).thenReturn(List.of());
 
         Map<String, Object> res = chatService.deleteMessageForUser(10L, 30L);
         assertEquals(10L, res.get("deletedForUserId"));
-        verify(messageUserStateRepository).save(argThat(s -> s.getUserId().equals(10L) && Boolean.TRUE.equals(s.getIsDeleted())));
+        assertNotNull(patientMsg.getUserState(10L));
+        assertTrue(Boolean.TRUE.equals(patientMsg.getUserState(10L).getIsDeleted()));
+        verify(messageRepository).save(patientMsg);
     }
 
     @Test
@@ -1051,7 +1018,6 @@ class ChatServiceImplTest {
 
         stubRole(unassigned, "LE_TAN", sp, null);
         lenient().when(conversationRepository.findExplicitBranchIdsByUserId(77L)).thenReturn(List.of());
-        lenient().when(customerCareTaskRepository.findInferredBranchIdsByStaffId(700L)).thenReturn(List.of());
 
         assertTrue(chatService.getAccessibleBranchesForInbox(77L).isEmpty());
         assertFalse(chatService.canAccessBranchTopic(77L, 1L));
@@ -1095,7 +1061,6 @@ class ChatServiceImplTest {
 
         stubRole(unassignedWithHistory, "LE_TAN", sp, null);
         when(conversationRepository.findExplicitBranchIdsByUserId(78L)).thenReturn(List.of());
-        lenient().when(customerCareTaskRepository.findInferredBranchIdsByStaffId(701L)).thenReturn(List.of(2L));
 
         assertFalse(chatService.canAccessBranchTopic(78L, 1L));
         assertFalse(chatService.canAccessBranchTopic(78L, 2L));
@@ -1144,8 +1109,6 @@ class ChatServiceImplTest {
         assertEquals(HttpStatus.FORBIDDEN,
                 assertThrows(ResponseStatusException.class,
                         () -> chatService.recallMessage(78L, 502L)).getStatusCode());
-
-        verify(customerCareTaskRepository, never()).findInferredBranchIdsByStaffId(701L);
 
         // Multi-branch explicit scope: user.branch=1L + StaffBranchAssignment=2L
         stubRole(receptionistUser, "LE_TAN", receptionistStaff, null);

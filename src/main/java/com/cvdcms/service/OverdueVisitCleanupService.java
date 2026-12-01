@@ -1,6 +1,6 @@
 package com.cvdcms.service;
 
-import com.cvdcms.entity.DentalChair;
+import com.cvdcms.entity.ClinicResource;
 import com.cvdcms.entity.Invoice;
 import com.cvdcms.entity.PerformedService;
 import com.cvdcms.entity.Prescription;
@@ -12,8 +12,8 @@ import com.cvdcms.entity.enums.PrescriptionStatus;
 import com.cvdcms.entity.enums.QueueStatus;
 import com.cvdcms.entity.enums.ReservationStatus;
 import com.cvdcms.entity.enums.VisitStatus;
+import com.cvdcms.repository.ClinicResourceRepository;
 import com.cvdcms.repository.ClinicalQueueTicketRepository;
-import com.cvdcms.repository.DentalChairRepository;
 import com.cvdcms.repository.InvoiceRepository;
 import com.cvdcms.repository.PerformedServiceRepository;
 import com.cvdcms.repository.PrescriptionRepository;
@@ -58,7 +58,7 @@ public class OverdueVisitCleanupService {
     private ClinicalQueueTicketRepository tickets;
 
     @Autowired(required = false)
-    private DentalChairRepository chairs;
+    private ClinicResourceRepository chairs;
 
     @Autowired(required = false)
     private PerformedServiceRepository performedServices;
@@ -251,8 +251,8 @@ public class OverdueVisitCleanupService {
             return;
         }
         Long chairId = visit.getChairId();
-        DentalChair chair = chairs.findById(chairId).orElse(null);
-        if (chair == null || (chair.getStatus() != ChairStatus.IN_USE && chair.getStatus() != ChairStatus.TURNOVER)) {
+        ClinicResource chair = chairs.findById(chairId).orElse(null);
+        if (chair == null || (chair.getChairStatus() != ChairStatus.IN_USE && chair.getChairStatus() != ChairStatus.TURNOVER)) {
             return;
         }
         long occupiedToday = visits.countOccupiedChairOnDay(
@@ -271,7 +271,7 @@ public class OverdueVisitCleanupService {
                         visit.getVisitId())
                 : 0L;
         if (occupiedToday == 0 && heldByTodayTicket == 0) {
-            chair.setStatus(ChairStatus.AVAILABLE);
+            chair.setChairStatus(ChairStatus.AVAILABLE);
             chairs.saveAndFlush(chair);
         }
     }

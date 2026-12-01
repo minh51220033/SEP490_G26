@@ -1,6 +1,5 @@
 package com.cvdcms.security;
 
-import com.cvdcms.entity.Role;
 import com.cvdcms.entity.User;
 import com.cvdcms.repository.UserRepository;
 import org.springframework.context.annotation.Bean;
@@ -184,20 +183,23 @@ public class SecurityConfig {
                     .orElseThrow(() -> new UsernameNotFoundException("Không tìm thấy người dùng: " + username));
 
             List<SimpleGrantedAuthority> authorities = new ArrayList<>();
-            if (user.getRoles() != null) {
-                for (Role role : user.getRoles()) {
-                    if (role != null && role.getRoleName() != null) {
-                        String rName = role.getRoleName().trim();
-                        authorities.add(new SimpleGrantedAuthority("ROLE_" + rName));
-                        authorities.add(new SimpleGrantedAuthority(rName));
-                    }
+            for (String roleCode : RbacCatalog.getEffectiveRoleCodes(user)) {
+                if (roleCode != null && !roleCode.isBlank()) {
+                    String rName = roleCode.trim();
+                    authorities.add(new SimpleGrantedAuthority("ROLE_" + rName));
+                    authorities.add(new SimpleGrantedAuthority(rName));
+                }
+            }
+            for (String permCode : RbacCatalog.getEffectivePermissions(user)) {
+                if (permCode != null && !permCode.isBlank()) {
+                    authorities.add(new SimpleGrantedAuthority(permCode.trim()));
                 }
             }
             if (authorities.isEmpty()) {
                 authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
             }
 
-            boolean active = Boolean.TRUE.equals(user.getIsActive());
+            boolean active = RbacCatalog.isUserActive(user);
             return org.springframework.security.core.userdetails.User.builder()
                     .username(user.getUsername())
                     .password(user.getPassword() != null ? user.getPassword() : "")

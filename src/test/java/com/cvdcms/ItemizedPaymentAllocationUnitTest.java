@@ -54,7 +54,7 @@ public class ItemizedPaymentAllocationUnitTest {
     @Mock
     private MembershipTierRepository membershipTierRepository;
     @Mock
-    private InvoiceAuditLogRepository invoiceAuditLogRepository;
+    private SystemAuditLogRepository invoiceAuditLogRepository;
     @Mock
     private BranchBankAccountRepository branchBankAccountRepository;
 

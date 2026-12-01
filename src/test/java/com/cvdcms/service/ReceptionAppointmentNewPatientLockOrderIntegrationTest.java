@@ -108,10 +108,7 @@ class ReceptionAppointmentNewPatientLockOrderIntegrationTest {
     @Autowired private StaffScheduleRepository staffScheduleRepository;
     @Autowired private AppointmentSessionPolicyRepository sessionPolicyRepository;
     @Autowired private AppointmentRepository appointmentRepository;
-    @Autowired private AppointmentHistoryRepository appointmentHistoryRepository;
-    @Autowired private BookingConsultationRequestRepository consultationRepository;
-    @Autowired private BookingConsultationLogRepository consultationLogRepository;
-    @Autowired private CustomerCareTaskRepository careTaskRepository;
+    @Autowired private CrmTaskRepository crmTaskRepository;
     @Autowired private SystemAuditLogRepository auditLogRepository;
 
     private MockMvc mockMvc;
@@ -132,10 +129,7 @@ class ReceptionAppointmentNewPatientLockOrderIntegrationTest {
         } catch (Exception ignored) {
         }
 
-        consultationLogRepository.deleteAll();
-        consultationRepository.deleteAll();
-        careTaskRepository.deleteAll();
-        appointmentHistoryRepository.deleteAll();
+        crmTaskRepository.deleteAll();
         appointmentRepository.deleteAll();
         auditLogRepository.deleteAll();
 
@@ -328,7 +322,7 @@ class ReceptionAppointmentNewPatientLockOrderIntegrationTest {
     @DisplayName("6b. Guest Convert (createNewPatient=true) khóa Branch trước INSERT patient_profiles và rollback sạch nếu lỗi slot")
     void consultationConvertNewPatientFollowsLockOrderAndRollsBackOnFailure() {
         String okPhone = phoneSeq(7);
-        BookingConsultationRequest okConsult = createConsultation(branchA, "Khách Tư Vấn", okPhone);
+        CrmTask okConsult = createConsultation(branchA, "Khách Tư Vấn", okPhone);
 
         var okConvert = new ReceptionConsultationService.ConvertRequest(
                 UUID.randomUUID().toString(), branchA.getBranchId(),
@@ -340,22 +334,22 @@ class ReceptionAppointmentNewPatientLockOrderIntegrationTest {
 
         SqlCaptureInspector.start();
         ReceptionConsultationService.ConvertResult res = receptionConsultationService.convertToAppointment(
-                sessionFor(receptionistA), okConsult.getRequestId(), okConvert, null);
+                sessionFor(receptionistA), okConsult.getTaskId(), okConvert, null);
         List<String> sqls = SqlCaptureInspector.stopAndGet();
 
         assertFalse(res.replayed());
         assertNotNull(res.appointment().id());
         assertFalse(patientProfileRepository.findByPhoneNumber(okPhone).isEmpty());
 
-        int reqLockIdx = firstIndexMatching(sqls, s -> s.contains("from booking_consultation_requests") && s.contains("for update"));
+        int reqLockIdx = firstIndexMatching(sqls, s -> s.contains("from crm_tasks") && s.contains("for update"));
         int branchLockIdx = firstIndexMatching(sqls, s -> s.contains("from branches") && s.contains("for update"));
         int insertProfileIdx = firstIndexMatching(sqls, s -> s.contains("insert into patient_profiles"));
         assertTrue(reqLockIdx >= 0 && branchLockIdx > reqLockIdx && insertProfileIdx > branchLockIdx,
-                "Thứ tự SQL bắt buộc: booking_consultation_requests FOR UPDATE -> branches FOR UPDATE -> INSERT patient_profiles; sqls=" + sqls);
+                "Thứ tự SQL bắt buộc: crm_tasks FOR UPDATE -> branches FOR UPDATE -> INSERT patient_profiles; sqls=" + sqls);
 
         // Rollback khi slot thất bại sau tạo hồ sơ
         String failPhone = phoneSeq(8);
-        BookingConsultationRequest failConsult = createConsultation(branchA, "Khách Lỗi Slot", failPhone);
+        CrmTask failConsult = createConsultation(branchA, "Khách Lỗi Slot", failPhone);
         var failConvert = new ReceptionConsultationService.ConvertRequest(
                 UUID.randomUUID().toString(), branchA.getBranchId(),
                 null, true, "Khách Lỗi Slot", failPhone, LocalDate.of(1994, 7, 7), "Nam",
@@ -364,19 +358,19 @@ class ReceptionAppointmentNewPatientLockOrderIntegrationTest {
                 null, false, null, "Đau răng", false, "Giờ vượt ca"
         );
         assertThrows(ResponseStatusException.class, () ->
-                receptionConsultationService.convertToAppointment(sessionFor(receptionistA), failConsult.getRequestId(), failConvert, null));
+                receptionConsultationService.convertToAppointment(sessionFor(receptionistA), failConsult.getTaskId(), failConvert, null));
 
         assertTrue(patientProfileRepository.findByPhoneNumber(failPhone).isEmpty());
-        BookingConsultationRequest reloaded = consultationRepository.findById(failConsult.getRequestId()).orElseThrow();
-        assertEquals(ConsultationRequestStatus.NEW, reloaded.getStatus());
-        assertNull(reloaded.getConvertedAppointment());
+        CrmTask reloaded = crmTaskRepository.findById(failConsult.getTaskId()).orElseThrow();
+        assertEquals(ConsultationRequestStatus.NEW.name(), reloaded.getStatus());
+        assertNull(reloaded.getAppointment());
     }
 
     @Test
     @DisplayName("7. Không tạo trùng PatientProfile theo SĐT (uk_patient_phone) khi tạo đồng thời và rollback sạch qua HTTP")
     void duplicatePhoneBlockedAndConcurrentDistinctNewPatientsAtSameBranchSucceedWithoutDeadlock() throws Exception {
         // A. Trùng SĐT trên hồ sơ mới qua ReceptionConsultationRestController bị 409 CONFLICT, không tạo hồ sơ thứ 2
-        BookingConsultationRequest consultDup = createConsultation(branchA, "Trùng SĐT", existingProfileA.getPhoneNumber());
+        CrmTask consultDup = createConsultation(branchA, "Trùng SĐT", existingProfileA.getPhoneNumber());
         String dupPayload = String.format("""
                 {
                   "requestKey": "%s",
@@ -394,7 +388,7 @@ class ReceptionAppointmentNewPatientLockOrderIntegrationTest {
                 }
                 """, UUID.randomUUID(), branchA.getBranchId(), existingProfileA.getPhoneNumber(), futureDate);
 
-        MvcResult dupResult = mockMvc.perform(post("/reception/consultations/api/" + consultDup.getRequestId() + "/convert")
+        MvcResult dupResult = mockMvc.perform(post("/reception/consultations/api/" + consultDup.getTaskId() + "/convert")
                         .session(sessionFor(receptionistA))
                         .with(user(receptionistA.getUsername()).roles("USER"))
                         .with(csrf())
@@ -410,8 +404,8 @@ class ReceptionAppointmentNewPatientLockOrderIntegrationTest {
         final String phone1 = phoneSeq(3);
         final String phone2 = phoneSeq(4);
 
-        BookingConsultationRequest c1 = createConsultation(branchA, "Song Song 1", phone1);
-        BookingConsultationRequest c2 = createConsultation(branchA, "Song Song 2", phone2);
+        CrmTask c1 = createConsultation(branchA, "Song Song 1", phone1);
+        CrmTask c2 = createConsultation(branchA, "Song Song 2", phone2);
 
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
@@ -421,7 +415,7 @@ class ReceptionAppointmentNewPatientLockOrderIntegrationTest {
                 ready.countDown();
                 start.await(5, TimeUnit.SECONDS);
                 return receptionConsultationService.convertToAppointment(
-                        sessionFor(receptionistA), c1.getRequestId(),
+                        sessionFor(receptionistA), c1.getTaskId(),
                         new ReceptionConsultationService.ConvertRequest(
                                 UUID.randomUUID().toString(), branchA.getBranchId(), null, true,
                                 "Song Song 1", phone1, LocalDate.of(1993, 1, 1), "Nam", "Hà Nội",
@@ -433,7 +427,7 @@ class ReceptionAppointmentNewPatientLockOrderIntegrationTest {
                 ready.countDown();
                 start.await(5, TimeUnit.SECONDS);
                 return receptionConsultationService.convertToAppointment(
-                        sessionFor(receptionistA), c2.getRequestId(),
+                        sessionFor(receptionistA), c2.getTaskId(),
                         new ReceptionConsultationService.ConvertRequest(
                                 UUID.randomUUID().toString(), branchA.getBranchId(), null, true,
                                 "Song Song 2", phone2, LocalDate.of(1994, 2, 2), "Nữ", "Hà Nội",
@@ -476,18 +470,21 @@ class ReceptionAppointmentNewPatientLockOrderIntegrationTest {
         return "09" + String.format("%08d", PHONE_COUNTER.addAndGet(1 + Math.max(0, i)));
     }
 
-    private BookingConsultationRequest createConsultation(Branch branch, String name, String phone) {
-        BookingConsultationRequest r = new BookingConsultationRequest();
-        r.setRequestCode("TV" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase());
-        r.setRequestKey(UUID.randomUUID().toString());
+    private CrmTask createConsultation(Branch branch, String name, String phone) {
+        CrmTask r = new CrmTask();
+        r.setTaskCode("TV" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase());
+        r.setTaskType(CrmTaskType.BOOKING_CONSULTATION);
         r.setBranch(branch);
-        r.setGuestName(name);
-        r.setGuestPhone(phone);
-        r.setPreferredDate(futureDate);
-        r.setPreferredSession(PreferredSession.MORNING);
-        r.setPreferredTime(LocalTime.of(9, 0));
-        r.setStatus(ConsultationRequestStatus.NEW);
-        return consultationRepository.saveAndFlush(r);
+        r.setStatus(ConsultationRequestStatus.NEW.name());
+        r.setTaskPayload(com.cvdcms.entity.vo.CrmTaskPayloadVO.builder()
+                .requestKey(UUID.randomUUID().toString())
+                .guestName(name)
+                .guestPhone(phone)
+                .preferredDate(futureDate)
+                .preferredSession(PreferredSession.MORNING.name())
+                .preferredTime(LocalTime.of(9, 0))
+                .build());
+        return crmTaskRepository.saveAndFlush(r);
     }
 
     private Permission ensurePermission(String code, String description, String module) {

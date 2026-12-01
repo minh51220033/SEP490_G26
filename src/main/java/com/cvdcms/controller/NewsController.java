@@ -1,23 +1,19 @@
 package com.cvdcms.controller;
 
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.Comment;
-import com.cvdcms.entity.NewsArticle;
-import com.cvdcms.entity.NewsArticleLike;
+import com.cvdcms.entity.CmsPost;
 import com.cvdcms.entity.PatientProfile;
 import com.cvdcms.entity.User;
+import com.cvdcms.entity.enums.CmsPostType;
+import com.cvdcms.entity.vo.UserAccessControlVO;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.CommentBanRepository;
-import com.cvdcms.repository.CommentLikeRepository;
-import com.cvdcms.repository.CommentRepository;
-import com.cvdcms.repository.NewsArticleLikeRepository;
-import com.cvdcms.repository.NewsArticleRepository;
+import com.cvdcms.repository.CmsPostRepository;
 import com.cvdcms.repository.PatientProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -28,38 +24,27 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/news")
 public class NewsController {
 
-    private final NewsArticleRepository newsRepository;
-    private final CommentRepository commentRepository;
-    private final CommentLikeRepository commentLikeRepository;
-    private final CommentBanRepository commentBanRepository;
+    private final CmsPostRepository cmsPostRepository;
     private final BranchRepository branchRepository;
     private final UserRepository userRepository;
     private final PatientProfileRepository patientProfileRepository;
-    private final NewsArticleLikeRepository newsArticleLikeRepository;
 
     public NewsController(
-            NewsArticleRepository newsRepository,
-            CommentRepository commentRepository,
-            CommentLikeRepository commentLikeRepository,
-            CommentBanRepository commentBanRepository,
+            CmsPostRepository cmsPostRepository,
             BranchRepository branchRepository,
             UserRepository userRepository,
-            PatientProfileRepository patientProfileRepository,
-            NewsArticleLikeRepository newsArticleLikeRepository
+            PatientProfileRepository patientProfileRepository
     ) {
-        this.newsRepository = newsRepository;
-        this.commentRepository = commentRepository;
-        this.commentLikeRepository = commentLikeRepository;
-        this.commentBanRepository = commentBanRepository;
+        this.cmsPostRepository = cmsPostRepository;
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
         this.patientProfileRepository = patientProfileRepository;
-        this.newsArticleLikeRepository = newsArticleLikeRepository;
     }
 
     // =====================================================
@@ -80,8 +65,9 @@ public class NewsController {
             size = 6;
         }
 
-        // Tải danh sách tất cả cơ sở đang hoạt động để người dùng lọc
         List<Branch> activeBranches = branchRepository.findByIsActiveTrueOrderByBranchNameAsc();
+        Map<Long, Branch> activeBranchMap = activeBranches.stream()
+                .collect(Collectors.toMap(Branch::getBranchId, b -> b, (a, b) -> a));
 
         String searchKeyword = keyword == null ? "" : keyword.trim();
         User sessionUser = session != null ? (User) session.getAttribute("loggedInUser") : null;
@@ -105,30 +91,49 @@ public class NewsController {
             userScopedBranchId = sessBranchId;
         }
 
-        // Khi người dùng đã chọn cơ sở, chỉ hiển thị tin tức của cơ sở đó
         Long targetBranchId = userScopedBranchId != null ? userScopedBranchId : branchId;
 
-        // Lấy thông tin cơ sở hiển thị
         String currentBranchName = "Tất cả cơ sở";
         String currentBranchAddress = "";
         if (targetBranchId != null) {
-            for (Branch b : activeBranches) {
-                if (b.getBranchId().equals(targetBranchId)) {
-                    currentBranchName = b.getBranchName();
-                    currentBranchAddress = b.getAddress() != null ? b.getAddress() : "";
-                    break;
-                }
+            Branch matched = activeBranchMap.get(targetBranchId);
+            if (matched != null) {
+                currentBranchName = matched.getBranchName();
+                currentBranchAddress = matched.getAddress() != null ? matched.getAddress() : "";
             }
         }
 
-        Pageable pageable = PageRequest.of(page, size);
+        String lowerKeyword = searchKeyword.toLowerCase(Locale.ROOT);
+        List<CmsPost> filtered = cmsPostRepository
+                .findByPostTypeAndStatusOrderByPublishedAtDescCreatedAtDesc(CmsPostType.NEWS_ARTICLE, "PUBLISHED")
+                .stream()
+                .filter(post -> {
+                    Long postBranchId = post.getPostMeta() != null ? post.getPostMeta().getBranchId() : null;
+                    if (postBranchId != null && !activeBranchMap.containsKey(postBranchId)) {
+                        return false;
+                    }
+                    if (targetBranchId != null && !Objects.equals(postBranchId, targetBranchId)) {
+                        return false;
+                    }
+                    if (!lowerKeyword.isEmpty()) {
+                        String title = post.getTitle() != null ? post.getTitle().toLowerCase(Locale.ROOT) : "";
+                        String summary = post.getSummary() != null ? post.getSummary().toLowerCase(Locale.ROOT) : "";
+                        return title.contains(lowerKeyword) || summary.contains(lowerKeyword);
+                    }
+                    return true;
+                })
+                .peek(post -> {
+                    Long postBranchId = post.getPostMeta() != null ? post.getPostMeta().getBranchId() : null;
+                    if (postBranchId != null) {
+                        post.setBranch(activeBranchMap.get(postBranchId));
+                    }
+                })
+                .collect(Collectors.toList());
 
-        // Truy vấn tin tức đã xuất bản
-        Page<NewsArticle> newsPage = newsRepository.searchPublishedPublic(
-                searchKeyword,
-                targetBranchId,
-                pageable
-        );
+        Pageable pageable = PageRequest.of(page, size);
+        int start = (int) Math.min(pageable.getOffset(), filtered.size());
+        int end = Math.min(start + pageable.getPageSize(), filtered.size());
+        Page<CmsPost> newsPage = new PageImpl<>(filtered.subList(start, end), pageable, filtered.size());
 
         model.addAttribute("activeNav", "news");
         model.addAttribute("newsPage", newsPage);
@@ -145,7 +150,6 @@ public class NewsController {
 
     // =====================================================
     // 2. TRANG CHI TIẾT BÀI VIẾT (GET /news/{slug})
-    // Tối ưu Query và bảo toàn cây bình luận
     // =====================================================
     @GetMapping("/{slug}")
     public String newsDetail(
@@ -157,10 +161,16 @@ public class NewsController {
     ) {
         model.addAttribute("activeNav", "news");
 
-        NewsArticle news = newsRepository.findBySlug(slug).orElse(null);
+        CmsPost news = cmsPostRepository.findBySlugAndPostType(slug, CmsPostType.NEWS_ARTICLE).orElse(null);
+        Branch newsBranch = null;
+        if (news != null && news.getPostMeta() != null && news.getPostMeta().getBranchId() != null) {
+            newsBranch = branchRepository.findById(news.getPostMeta().getBranchId()).orElse(null);
+            news.setBranch(newsBranch);
+        }
+
         if (news == null
                 || !"PUBLISHED".equalsIgnoreCase(news.getStatus())
-                || (news.getBranch() != null && !Boolean.TRUE.equals(news.getBranch().getIsActive()))) {
+                || (newsBranch != null && !Boolean.TRUE.equals(newsBranch.getIsActive()))) {
             if (response != null) {
                 response.setStatus(HttpServletResponse.SC_NOT_FOUND);
             }
@@ -185,22 +195,17 @@ public class NewsController {
         String banMessage = null;
 
         if (loggedInUser != null) {
-            var banOpt = commentBanRepository.findFirstByUser_UserIdAndActiveTrueOrderByBannedAtDesc(loggedInUser.getUserId());
-            if (banOpt.isPresent()) {
-                var ban = banOpt.get();
-                if (ban.getExpiresAt() != null && ban.getExpiresAt().isBefore(LocalDateTime.now())) {
-                    ban.setActive(false);
-                    commentBanRepository.save(ban);
+            User freshUser = userRepository.findById(loggedInUser.getUserId()).orElse(loggedInUser);
+            UserAccessControlVO.CommentBanInfo ban = getActiveBanInfo(freshUser);
+            if (ban != null) {
+                isBanned = true;
+                if (ban.getExpiresAt() == null) {
+                    banMessage = "Tài khoản của bạn đã bị cấm bình luận vĩnh viễn. Lý do: "
+                            + (ban.getReason() != null ? ban.getReason() : "Vi phạm quy định.");
                 } else {
-                    isBanned = true;
-                    if (ban.getExpiresAt() == null) {
-                        banMessage = "Tài khoản của bạn đã bị cấm bình luận vĩnh viễn. Lý do: "
-                                + (ban.getReason() != null ? ban.getReason() : "Vi phạm quy định.");
-                    } else {
-                        banMessage = "Tài khoản của bạn đang bị cấm bình luận đến "
-                                + ban.getExpiresAt().toLocalDate() + ". Lý do: "
-                                + (ban.getReason() != null ? ban.getReason() : "Vi phạm quy định.");
-                    }
+                    banMessage = "Tài khoản của bạn đang bị cấm bình luận đến "
+                            + ban.getExpiresAt().toLocalDate() + ". Lý do: "
+                            + (ban.getReason() != null ? ban.getReason() : "Vi phạm quy định.");
                 }
             }
         }
@@ -208,42 +213,49 @@ public class NewsController {
         model.addAttribute("isBanned", isBanned);
         model.addAttribute("banMessage", banMessage);
 
-        // Lấy trạng thái Like của bài viết (FT38 SCR-38.3)
-        long articleLikesCount = newsArticleLikeRepository.countByNews_NewsId(news.getNewsId());
-        boolean isArticleLiked = loggedInUser != null && newsArticleLikeRepository.existsByNews_NewsIdAndUser_UserId(news.getNewsId(), loggedInUser.getUserId());
+        long articleLikesCount = news.getEffectiveLikeCount();
+        boolean isArticleLiked = loggedInUser != null && news.hasUserLiked(loggedInUser.getUserId());
         model.addAttribute("articleLikesCount", articleLikesCount);
         model.addAttribute("isArticleLiked", isArticleLiked);
 
-        // Tải bình luận gốc
         Pageable commentPageable = PageRequest.of(
                 Math.max(commentPage, 0),
                 10,
                 Sort.by(Sort.Direction.ASC, "createdAt")
         );
-        Page<Comment> commentPageResult = commentRepository.findByNews_NewsIdAndParentCommentIsNullAndStatus(
-                news.getNewsId(),
+        Page<CmsPost> commentPageResult = cmsPostRepository.findByPostTypeAndParentPost_PostIdAndStatus(
+                CmsPostType.COMMENT,
+                news.getPostId(),
                 "ACTIVE",
                 commentPageable
         );
-        List<Comment> comments = commentPageResult.getContent();
+        List<CmsPost> comments = commentPageResult.getContent();
 
-        Map<Long, List<Comment>> repliesByComment = new HashMap<>();
+        Map<Long, List<CmsPost>> repliesByComment = new HashMap<>();
         Map<Long, Long> likeCounts = new HashMap<>();
+        Set<Long> likedCommentIds = new HashSet<>();
 
-        for (Comment comment : comments) {
-            List<Comment> replies = commentRepository.findByParentComment_CommentIdAndStatusOrderByCreatedAtAsc(
-                    comment.getCommentId(),
+        for (CmsPost comment : comments) {
+            List<CmsPost> replies = cmsPostRepository.findByPostTypeAndParentPost_PostIdAndStatusOrderByCreatedAtAsc(
+                    CmsPostType.COMMENT,
+                    comment.getPostId(),
                     "ACTIVE"
             );
-            repliesByComment.put(comment.getCommentId(), replies);
-            likeCounts.put(comment.getCommentId(), commentLikeRepository.countByComment_CommentId(comment.getCommentId()));
+            repliesByComment.put(comment.getPostId(), replies);
+            likeCounts.put(comment.getPostId(), comment.getEffectiveLikeCount());
+            if (loggedInUser != null && comment.hasUserLiked(loggedInUser.getUserId())) {
+                likedCommentIds.add(comment.getPostId());
+            }
 
-            for (Comment reply : replies) {
-                likeCounts.put(reply.getCommentId(), commentLikeRepository.countByComment_CommentId(reply.getCommentId()));
+            for (CmsPost reply : replies) {
+                likeCounts.put(reply.getPostId(), reply.getEffectiveLikeCount());
+                if (loggedInUser != null && reply.hasUserLiked(loggedInUser.getUserId())) {
+                    likedCommentIds.add(reply.getPostId());
+                }
             }
         }
 
-        Long relatedBranchId = news.getBranch() != null ? news.getBranch().getBranchId() : null;
+        Long relatedBranchId = newsBranch != null ? newsBranch.getBranchId() : null;
         if (loggedInUser != null) {
             User currentUser = userRepository.findById(loggedInUser.getUserId()).orElse(null);
             if (currentUser != null) {
@@ -260,9 +272,31 @@ public class NewsController {
             relatedBranchId = sessBranchId;
         }
 
-        List<NewsArticle> relatedNews = relatedBranchId != null
-                ? newsRepository.findRelatedPublishedByBranch(news.getNewsId(), relatedBranchId, PageRequest.of(0, 3))
-                : newsRepository.findRelatedPublished(news.getNewsId(), PageRequest.of(0, 3));
+        Map<Long, Branch> activeBranchMap = branchRepository.findByIsActiveTrueOrderByBranchNameAsc()
+                .stream()
+                .collect(Collectors.toMap(Branch::getBranchId, b -> b, (a, b) -> a));
+
+        Long finalRelatedBranchId = relatedBranchId;
+        Long excludePostId = news.getPostId();
+        List<CmsPost> relatedNews = cmsPostRepository
+                .findByPostTypeAndStatusOrderByPublishedAtDescCreatedAtDesc(CmsPostType.NEWS_ARTICLE, "PUBLISHED")
+                .stream()
+                .filter(post -> !Objects.equals(post.getPostId(), excludePostId))
+                .filter(post -> {
+                    Long postBranchId = post.getPostMeta() != null ? post.getPostMeta().getBranchId() : null;
+                    if (postBranchId != null && !activeBranchMap.containsKey(postBranchId)) {
+                        return false;
+                    }
+                    return finalRelatedBranchId == null || Objects.equals(postBranchId, finalRelatedBranchId);
+                })
+                .peek(post -> {
+                    Long postBranchId = post.getPostMeta() != null ? post.getPostMeta().getBranchId() : null;
+                    if (postBranchId != null) {
+                        post.setBranch(activeBranchMap.get(postBranchId));
+                    }
+                })
+                .limit(3)
+                .collect(Collectors.toList());
 
         model.addAttribute("news", news);
         model.addAttribute("relatedNews", relatedNews);
@@ -270,13 +304,13 @@ public class NewsController {
         model.addAttribute("commentPage", commentPageResult);
         model.addAttribute("repliesByComment", repliesByComment);
         model.addAttribute("likeCounts", likeCounts);
+        model.addAttribute("likedCommentIds", likedCommentIds);
 
         return "news/detail";
     }
 
     // =====================================================
     // 3. THÍCH / BỎ THÍCH BÀI VIẾT (POST /news/{id}/like)
-    // FT38 - SCR-38.3
     // =====================================================
     @PostMapping("/{id}/like")
     @Transactional
@@ -286,42 +320,36 @@ public class NewsController {
             return "redirect:/login";
         }
 
-        NewsArticle news = newsRepository.findById(id).orElse(null);
-        if (news == null || !"PUBLISHED".equalsIgnoreCase(news.getStatus())) {
+        CmsPost news = cmsPostRepository.findById(id).orElse(null);
+        if (news == null || news.getPostType() != CmsPostType.NEWS_ARTICLE || !"PUBLISHED".equalsIgnoreCase(news.getStatus())) {
             return "redirect:/news";
         }
 
-        // Kiểm tra xem tài khoản có đang bị ban tương tác hay không
-        boolean isBanned = commentBanRepository
-                .findFirstByUser_UserIdAndActiveTrueOrderByBannedAtDesc(user.getUserId())
-                .map(ban -> {
-                    if (ban.getExpiresAt() != null && !ban.getExpiresAt().isAfter(LocalDateTime.now())) {
-                        ban.setActive(false);
-                        commentBanRepository.save(ban);
-                        return false;
-                    }
-                    return true;
-                }).orElse(false);
-
-        if (isBanned) {
+        User freshUser = userRepository.findById(user.getUserId()).orElse(user);
+        if (getActiveBanInfo(freshUser) != null) {
             session.setAttribute("commentError", "Tài khoản của bạn đang bị hạn chế tương tác.");
             return "redirect:/news/" + news.getSlug();
         }
 
-        try {
-            var existingLike = newsArticleLikeRepository.findByNews_NewsIdAndUser_UserId(id, user.getUserId());
-            if (existingLike.isPresent()) {
-                newsArticleLikeRepository.delete(existingLike.get());
-            } else {
-                NewsArticleLike newLike = new NewsArticleLike();
-                newLike.setNews(news);
-                newLike.setUser(user);
-                newsArticleLikeRepository.save(newLike);
-            }
-        } catch (DataIntegrityViolationException ignored) {
-            // Tránh đụng độ race condition khi click nhanh
-        }
+        news.toggleLike(user.getUserId());
+        cmsPostRepository.save(news);
 
         return "redirect:/news/" + news.getSlug();
+    }
+
+    private UserAccessControlVO.CommentBanInfo getActiveBanInfo(User user) {
+        if (user == null || user.getAccessControl() == null || user.getAccessControl().getCommentBan() == null) {
+            return null;
+        }
+        UserAccessControlVO.CommentBanInfo ban = user.getAccessControl().getCommentBan();
+        if (!Boolean.TRUE.equals(ban.getActive())) {
+            return null;
+        }
+        if (ban.getExpiresAt() != null && !ban.getExpiresAt().isAfter(LocalDateTime.now())) {
+            ban.setActive(false);
+            userRepository.save(user);
+            return null;
+        }
+        return ban;
     }
 }

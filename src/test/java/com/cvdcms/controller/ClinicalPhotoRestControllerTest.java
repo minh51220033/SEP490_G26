@@ -1,9 +1,11 @@
 package com.cvdcms.controller;
 
 import com.cvdcms.DTO.ClinicalPhotoResponseDTO;
-import com.cvdcms.entity.ClinicalPhoto;
+import com.cvdcms.entity.MedicalAttachment;
+import com.cvdcms.entity.enums.AttachmentOwnerType;
 import com.cvdcms.entity.enums.PhotoCategory;
 import com.cvdcms.entity.enums.PhotoStage;
+import com.cvdcms.entity.vo.MedicalAttachmentMetaVO;
 import com.cvdcms.service.ClinicalPhotoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -38,20 +40,26 @@ class ClinicalPhotoRestControllerTest {
 
     private ClinicalPhotoRestController clinicalPhotoRestController;
 
-    private ClinicalPhoto mockPhoto;
+    private MedicalAttachment mockPhoto;
 
     @BeforeEach
     void setUp() {
         clinicalPhotoRestController = new ClinicalPhotoRestController(clinicalPhotoService,
                 org.mockito.Mockito.mock(com.cvdcms.security.DoctorVisitAccess.class));
 
-        mockPhoto = new ClinicalPhoto();
-        mockPhoto.setPhotoId(50L);
-        mockPhoto.setPhotoStage(PhotoStage.BEFORE);
-        mockPhoto.setPhotoCategory(PhotoCategory.INTRAORAL);
-        mockPhoto.setImageUrl("/uploads/clinical_photos/cp_sample.jpg");
-        mockPhoto.setCaption("Ảnh trước khi chỉnh nha");
-        mockPhoto.setCapturedAt(LocalDateTime.now());
+        mockPhoto = new MedicalAttachment();
+        mockPhoto.setAttachmentId(50L);
+        mockPhoto.setOwnerType(AttachmentOwnerType.CLINICAL_PHOTO);
+        mockPhoto.setOwnerId(0L);
+        mockPhoto.setCategoryTag(PhotoCategory.INTRAORAL.name());
+        mockPhoto.setFileName("cp_sample.jpg");
+        mockPhoto.setFileUrl("/uploads/clinical_photos/cp_sample.jpg");
+        mockPhoto.setFileMeta(MedicalAttachmentMetaVO.builder()
+                .photoStage(PhotoStage.BEFORE.name())
+                .photoCategory(PhotoCategory.INTRAORAL.name())
+                .caption("Ảnh trước khi chỉnh nha")
+                .capturedAt(LocalDateTime.now())
+                .build());
     }
 
     @Test

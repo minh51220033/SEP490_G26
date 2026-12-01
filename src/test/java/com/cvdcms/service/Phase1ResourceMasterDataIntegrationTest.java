@@ -133,7 +133,7 @@ class Phase1ResourceMasterDataIntegrationTest {
 
         // Điều chuyển sang chi nhánh khác
         Room p201 = createRoom(b2, "P201", "Phòng X-quang CS2", "Tầng 1", 1);
-        EquipmentTransferLog log = transferService.transferEquipment(
+        com.cvdcms.DTO.EquipmentTransferLogView log = transferService.transferEquipment(
                 activated.getEquipmentId(), b2.getBranchId(), p201.getRoomId(), "Điều chuyển máy sang CS2", 1L);
         assertEquals(EquipmentTransferType.BRANCH_TRANSFER, log.getTransferType());
         assertEquals(b2.getBranchId(), log.getToBranchId());

@@ -1,13 +1,13 @@
 package com.cvdcms.service;
 
 import com.cvdcms.entity.Appointment;
-import com.cvdcms.entity.AppointmentHistory;
+import com.cvdcms.entity.SystemAuditLog;
 import com.cvdcms.entity.Visit;
 import com.cvdcms.entity.enums.AppointmentStatus;
 import com.cvdcms.entity.enums.PreferredSession;
 import com.cvdcms.entity.enums.VisitStatus;
-import com.cvdcms.repository.AppointmentHistoryRepository;
 import com.cvdcms.repository.AppointmentPolicyRepository;
+import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.repository.VisitRepository;
 import com.cvdcms.service.impl.AppointmentLifecycleServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,7 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
 class AppointmentLifecycleCompletionTest {
     @Mock VisitRepository visits;
     @Mock AppointmentPolicyRepository appointments;
-    @Mock AppointmentHistoryRepository histories;
+    @Mock SystemAuditLogRepository histories;
 
     AppointmentLifecycleService lifecycle;
 
@@ -59,7 +59,7 @@ class AppointmentLifecycleCompletionTest {
 
         assertEquals(AppointmentStatus.COMPLETED, appointment.getStatus());
         verify(appointments).saveAndFlush(appointment);
-        verify(histories).save(any(AppointmentHistory.class));
+        verify(histories).save(any(SystemAuditLog.class));
     }
 
     @Test

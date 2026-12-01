@@ -28,13 +28,13 @@ public interface ServiceCommissionRepository extends JpaRepository<ServiceCommis
     @Query("SELECT sc FROM ServiceCommission sc WHERE sc.performedService.performedId = :performedId ORDER BY sc.commissionId ASC")
     List<ServiceCommission> findByPerformedService_PerformedIdForUpdate(@Param("performedId") Long performedId);
 
-    List<ServiceCommission> findByPayrollItem_ItemId(Long itemId);
+    List<ServiceCommission> findByPayroll_PayrollId(Long payrollId);
 
-    List<ServiceCommission> findByPayrollItem_PayrollPeriod_PeriodId(Long periodId);
+    List<ServiceCommission> findByPayroll_Branch_BranchIdAndPayroll_PeriodCode(Long branchId, String periodCode);
 
     /**
      * Khóa và tải duy nhất một danh sách hoa hồng PENDING chưa gắn kỳ lương, thuộc dịch vụ COMPLETED
-     * trong nửa khoảng [startDate, endDateExclusive) để vừa tính tổng vừa gắn vào PayrollItem trong cùng transaction.
+     * trong nửa khoảng [startDate, endDateExclusive) để vừa tính tổng vừa gắn vào Payroll trong cùng transaction.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
@@ -42,7 +42,7 @@ public interface ServiceCommissionRepository extends JpaRepository<ServiceCommis
         JOIN sc.performedService ps
         JOIN ps.service s
         WHERE sc.staff.staffId = :staffId
-          AND sc.payrollItem IS NULL
+          AND sc.payroll IS NULL
           AND sc.status = com.cvdcms.entity.enums.CommissionStatus.PENDING
           AND ps.status = com.cvdcms.entity.enums.PerformedServiceStatus.COMPLETED
           AND sc.calculatedAt >= :startDate
@@ -63,7 +63,7 @@ public interface ServiceCommissionRepository extends JpaRepository<ServiceCommis
         JOIN FETCH sc.performedService ps
         JOIN FETCH ps.service s
         JOIN FETCH sc.staff st
-        WHERE sc.payrollItem IS NULL
+        WHERE sc.payroll IS NULL
           AND sc.status = com.cvdcms.entity.enums.CommissionStatus.PENDING
           AND ps.status = com.cvdcms.entity.enums.PerformedServiceStatus.COMPLETED
           AND sc.staff.staffId IN :staffIds
@@ -78,10 +78,10 @@ public interface ServiceCommissionRepository extends JpaRepository<ServiceCommis
     );
 
     @Modifying(flushAutomatically = true)
-    @Query("UPDATE ServiceCommission sc SET sc.payrollItem = null WHERE sc.payrollItem.payrollPeriod.periodId = :periodId")
-    void unbindCommissionsFromPeriod(@Param("periodId") Long periodId);
+    @Query("UPDATE ServiceCommission sc SET sc.payroll = null WHERE sc.payroll.branch.branchId = :branchId AND sc.payroll.periodCode = :periodCode")
+    void unbindCommissionsFromPeriod(@Param("branchId") Long branchId, @Param("periodCode") String periodCode);
 
     @Modifying(flushAutomatically = true)
-    @Query("UPDATE ServiceCommission sc SET sc.status = com.cvdcms.entity.enums.CommissionStatus.PAID WHERE sc.payrollItem.payrollPeriod.periodId = :periodId")
-    void markCommissionsAsPaidForPeriod(@Param("periodId") Long periodId);
+    @Query("UPDATE ServiceCommission sc SET sc.status = com.cvdcms.entity.enums.CommissionStatus.PAID WHERE sc.payroll.branch.branchId = :branchId AND sc.payroll.periodCode = :periodCode")
+    void markCommissionsAsPaidForPeriod(@Param("branchId") Long branchId, @Param("periodCode") String periodCode);
 }

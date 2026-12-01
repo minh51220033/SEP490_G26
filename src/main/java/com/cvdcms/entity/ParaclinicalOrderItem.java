@@ -53,9 +53,6 @@ public class ParaclinicalOrderItem {
     @Column(name = "external_ref_id", length = 100, unique = true)
     private String externalRefId;
 
-    @OneToMany(mappedBy = "orderItem", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<ParaclinicalResultAttachment> attachments = new ArrayList<>();
-
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "performed_id")
     private PerformedService performedService;

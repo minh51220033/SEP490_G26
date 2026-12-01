@@ -101,13 +101,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private UserRepository userRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.LoyaltyService loyaltyService;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private BranchBankAccountRepository branchBankAccountRepository;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.EmrRecordRepository emrRecordRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     @org.springframework.context.annotation.Lazy
     private com.cvdcms.service.PerformedServiceService performedServiceService;
@@ -119,10 +113,6 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
     private WorkflowExecutionRepository workflowExecutionRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private WorkflowStepExecutionRepository workflowStepExecutionRepository;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private ClinicalWorkflowStepRepository clinicalWorkflowStepRepository;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private ClinicalWorkflowTemplateRepository clinicalWorkflowTemplateRepository;
 
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
@@ -157,8 +147,8 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                 || visit.getStatus() == com.cvdcms.entity.enums.VisitStatus.CANCELLED) {
             return null;
         }
-        if (emrRecordRepository != null && emrRecordRepository.findByVisit_VisitId(visitId)
-                .map(e -> com.cvdcms.util.EmrStatePolicy.isEmrLockedStatus(e.getStatus())).orElse(false)) {
+        if (visit.getEmrStatus() == com.cvdcms.entity.enums.EmrCompactStatus.SIGNED_LOCKED
+                || (visit.getEmrRecord() != null && com.cvdcms.util.EmrStatePolicy.isEmrLockedStatus(visit.getEmrRecord().getStatus()))) {
             return null;
         }
         Appointment appt = appointmentRepository.findById(visit.getAppointmentId()).orElse(null);
@@ -370,7 +360,6 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ca khám phù hợp."));
             com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                     linkedVisit,
-                    emrRecordRepository,
                     "Ca khám đã khóa/hoàn tất lâm sàng, không thể lập kế hoạch điều trị");
             if (linkedVisit.getPatientProfile() != null && !linkedVisit.getPatientProfile().getProfileId().equals(patient.getProfileId())) {
                 throw new IllegalArgumentException("Ca khám không khớp với hồ sơ bệnh nhân.");
@@ -510,7 +499,6 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ca khám phù hợp."));
             com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                     visit,
-                    emrRecordRepository,
                     "Ca khám đã khóa/hoàn tất lâm sàng, không thể chỉnh sửa kế hoạch điều trị");
             if (visit.getPatientProfile() != null && plan.getPatientProfile() != null
                     && !visit.getPatientProfile().getProfileId().equals(plan.getPatientProfile().getProfileId())) {
@@ -652,7 +640,8 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                         if (ex.getStatus() != com.cvdcms.entity.enums.WorkflowExecutionStatus.COMPLETED
                                 && ex.getStatus() != com.cvdcms.entity.enums.WorkflowExecutionStatus.CANCELLED) {
                             ex.setStatus(com.cvdcms.entity.enums.WorkflowExecutionStatus.CANCELLED);
-                            ex.setCurrentStep(null);
+                            ex.setCurrentStepId(null);
+                            ex.setCurrentStepName(null);
                             ex.setCompletedAt(LocalDateTime.now());
                         }
                         executionsToSave.add(ex);
@@ -691,7 +680,8 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                             if (ex.getStatus() != com.cvdcms.entity.enums.WorkflowExecutionStatus.COMPLETED
                                     && ex.getStatus() != com.cvdcms.entity.enums.WorkflowExecutionStatus.CANCELLED) {
                                 ex.setStatus(com.cvdcms.entity.enums.WorkflowExecutionStatus.CANCELLED);
-                                ex.setCurrentStep(null);
+                                ex.setCurrentStepId(null);
+                                ex.setCurrentStepName(null);
                                 ex.setCompletedAt(LocalDateTime.now());
                             }
                             executionsToSave.add(ex);
@@ -772,7 +762,6 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                         for (PerformedService ps : activeServices) {
                             com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                                     ps.getVisit(),
-                                    emrRecordRepository,
                                     "Bệnh án lâm sàng đã khóa/hủy, không thể đặt lại trạng thái giai đoạn phác đồ");
                             if (performedServiceService != null && ps.getPerformedId() != null) {
                                 performedServiceService.cancelPerformedService(ps.getPerformedId());
@@ -831,7 +820,6 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
             for (PerformedService ps : activeServices) {
                 com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                         ps.getVisit(),
-                        emrRecordRepository,
                         "Bệnh án lâm sàng đã khóa/hủy, không thể hoàn tác bước thủ thuật phác đồ");
                 if (performedServiceService != null && ps.getPerformedId() != null) {
                     performedServiceService.cancelPerformedService(ps.getPerformedId());
@@ -917,11 +905,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                     continue;
                 }
                 if (targetServiceId != null) {
-                    Long exServiceId = (ex.getVersion() != null
-                            && ex.getVersion().getTemplate() != null
-                            && ex.getVersion().getTemplate().getService() != null)
-                            ? ex.getVersion().getTemplate().getService().getServiceId()
-                            : null;
+                    Long exServiceId = ex.getService() != null ? ex.getService().getServiceId() : null;
                     boolean sameItem = ex.getPlanItem() != null && Objects.equals(ex.getPlanItem().getPlanItemId(), targetItemId);
                     if (!sameItem && exServiceId != null && !Objects.equals(exServiceId, targetServiceId)) {
                         continue;
@@ -939,11 +923,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
             TreatmentPlanStage exStage = ex.getPlanStage() != null
                     ? ex.getPlanStage()
                     : (stage != null ? stage : (ex.getPlanItem() != null ? ex.getPlanItem().getStage() : null));
-            Long exServiceId = (ex.getVersion() != null
-                    && ex.getVersion().getTemplate() != null
-                    && ex.getVersion().getTemplate().getService() != null)
-                    ? ex.getVersion().getTemplate().getService().getServiceId()
-                    : targetServiceId;
+            Long exServiceId = ex.getService() != null ? ex.getService().getServiceId() : targetServiceId;
 
             List<TreatmentPlanItem> stageServiceItems = new ArrayList<>();
             if (exStage != null && exStage.getStageId() != null) {
@@ -970,21 +950,13 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                     .count();
 
             List<WorkflowStepExecution> stepExecs = workflowStepExecutionRepository != null
-                    ? new ArrayList<>(workflowStepExecutionRepository.findByExecution_ExecutionIdOrderByStep_SequenceOrderAsc(ex.getExecutionId()))
+                    ? new ArrayList<>(workflowStepExecutionRepository.findByExecution_ExecutionIdOrderBySequenceOrderAsc(ex.getExecutionId()))
                     : new ArrayList<>();
 
             if (completedItemCount == 0 && inProgressItemCount == 0) {
-                List<ClinicalWorkflowStep> adhocSteps = stepExecs.stream()
-                        .map(WorkflowStepExecution::getStep)
-                        .filter(s -> s != null && Objects.equals(ex.getExecutionId(), s.getAdhocExecutionId()))
-                        .toList();
                 if (!stepExecs.isEmpty() && workflowStepExecutionRepository != null) {
                     workflowStepExecutionRepository.deleteAll(stepExecs);
                     workflowStepExecutionRepository.flush();
-                }
-                if (!adhocSteps.isEmpty() && clinicalWorkflowStepRepository != null) {
-                    clinicalWorkflowStepRepository.deleteAll(adhocSteps);
-                    clinicalWorkflowStepRepository.flush();
                 }
                 workflowExecutionRepository.delete(ex);
                 workflowExecutionRepository.flush();
@@ -993,10 +965,10 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
 
             stepExecs.sort(Comparator.comparingInt(se -> se.getStepOrder() != null
                     ? se.getStepOrder()
-                    : (se.getStep() != null && se.getStep().getSequenceOrder() != null ? se.getStep().getSequenceOrder() : 999)));
+                    : (se.getSequenceOrder() != null ? se.getSequenceOrder() : 999)));
 
             List<WorkflowStepExecution> templateSteps = stepExecs.stream()
-                    .filter(se -> se.getStep() != null && se.getStep().getAdhocExecutionId() == null)
+                    .filter(se -> se.getAdhocExecutionId() == null)
                     .toList();
 
             Map<Long, TreatmentPlanItem> matchedByStepExecId = mapPlanItemsToTemplateStepsForSync(stageServiceItems, templateSteps);
@@ -1043,7 +1015,8 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
             }
             ex.setStatus(com.cvdcms.entity.enums.WorkflowExecutionStatus.IN_PROGRESS);
             ex.setCompletedAt(null);
-            ex.setCurrentStep(firstOpen != null ? firstOpen.getStep() : null);
+            ex.setCurrentStepId(firstOpen != null ? firstOpen.getStepId() : null);
+            ex.setCurrentStepName(firstOpen != null ? firstOpen.getStepName() : null);
             workflowExecutionRepository.save(ex);
             workflowExecutionRepository.flush();
         }
@@ -1146,11 +1119,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
             TreatmentPlanStage exStage = ex.getPlanStage() != null
                     ? ex.getPlanStage()
                     : (stage != null ? stage : (ex.getPlanItem() != null ? ex.getPlanItem().getStage() : null));
-            Long exServiceId = (ex.getVersion() != null
-                    && ex.getVersion().getTemplate() != null
-                    && ex.getVersion().getTemplate().getService() != null)
-                    ? ex.getVersion().getTemplate().getService().getServiceId()
-                    : null;
+            Long exServiceId = ex.getService() != null ? ex.getService().getServiceId() : null;
 
             List<TreatmentPlanItem> stageServiceItems = new ArrayList<>();
             if (exStage != null && exStage.getStageId() != null) {
@@ -1173,15 +1142,15 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
             }
 
             List<WorkflowStepExecution> stepExecs = new ArrayList<>(
-                    workflowStepExecutionRepository.findByExecution_ExecutionIdOrderByStep_SequenceOrderAsc(ex.getExecutionId()));
+                    workflowStepExecutionRepository.findByExecution_ExecutionIdOrderBySequenceOrderAsc(ex.getExecutionId()));
             if (stepExecs.isEmpty()) {
                 continue;
             }
             stepExecs.sort(Comparator.comparingInt(se -> se.getStepOrder() != null
                     ? se.getStepOrder()
-                    : (se.getStep() != null && se.getStep().getSequenceOrder() != null ? se.getStep().getSequenceOrder() : 999)));
+                    : (se.getSequenceOrder() != null ? se.getSequenceOrder() : 999)));
             List<WorkflowStepExecution> templateSteps = stepExecs.stream()
-                    .filter(se -> se.getStep() != null && se.getStep().getAdhocExecutionId() == null)
+                    .filter(se -> se.getAdhocExecutionId() == null)
                     .toList();
 
             Map<Long, TreatmentPlanItem> matchedByStepExecId = mapPlanItemsToTemplateStepsForSync(stageServiceItems, templateSteps);
@@ -1214,9 +1183,10 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                     .orElse(null);
 
             if (firstOpen == null) {
-                if (ex.getStatus() != com.cvdcms.entity.enums.WorkflowExecutionStatus.COMPLETED || ex.getCurrentStep() != null) {
+                if (ex.getStatus() != com.cvdcms.entity.enums.WorkflowExecutionStatus.COMPLETED || ex.getCurrentStepId() != null) {
                     ex.setStatus(com.cvdcms.entity.enums.WorkflowExecutionStatus.COMPLETED);
-                    ex.setCurrentStep(null);
+                    ex.setCurrentStepId(null);
+                    ex.setCurrentStepName(null);
                     if (ex.getCompletedAt() == null) ex.setCompletedAt(now);
                     workflowExecutionRepository.save(ex);
                 }
@@ -1229,8 +1199,8 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                         firstOpen.getStatus() == com.cvdcms.entity.enums.WorkflowStepExecutionStatus.PAUSED
                                 ? com.cvdcms.entity.enums.WorkflowExecutionStatus.PAUSED
                                 : com.cvdcms.entity.enums.WorkflowExecutionStatus.IN_PROGRESS;
-                Long curStepId = ex.getCurrentStep() != null ? ex.getCurrentStep().getStepId() : null;
-                Long nextStepId = firstOpen.getStep() != null ? firstOpen.getStep().getStepId() : null;
+                Long curStepId = ex.getCurrentStepId();
+                Long nextStepId = firstOpen.getStepId();
                 Long curItemId = ex.getPlanItem() != null ? ex.getPlanItem().getPlanItemId() : null;
                 Long nextItemId = nextOpenItem != null ? nextOpenItem.getPlanItemId() : null;
 
@@ -1239,7 +1209,8 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                         || (nextItemId != null && !Objects.equals(curItemId, nextItemId))) {
                     ex.setStatus(expectedStatus);
                     ex.setCompletedAt(null);
-                    ex.setCurrentStep(firstOpen.getStep());
+                    ex.setCurrentStepId(nextStepId);
+                    ex.setCurrentStepName(firstOpen.getStepName());
                     if (nextOpenItem != null) {
                         ex.setPlanItem(nextOpenItem);
                     }
@@ -1276,9 +1247,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
 
         for (int i = 0; i < linkedItems.size() && i < templateSteps.size(); i++) {
             String itemNorm = normalizeStepNameForSync(linkedItems.get(i).getStepName());
-            String stepNorm = templateSteps.get(i).getStep() != null
-                    ? normalizeStepNameForSync(templateSteps.get(i).getStep().getStepName())
-                    : "";
+            String stepNorm = normalizeStepNameForSync(templateSteps.get(i).getStepName());
             if (!itemNorm.isEmpty() && itemNorm.equals(stepNorm)) {
                 if (templateSteps.get(i).getStepExecutionId() != null) {
                     mapping.put(templateSteps.get(i).getStepExecutionId(), linkedItems.get(i));
@@ -1294,9 +1263,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
             if (itemNorm.isEmpty()) continue;
             for (int j = 0; j < templateSteps.size(); j++) {
                 if (usedStep[j]) continue;
-                String stepNorm = templateSteps.get(j).getStep() != null
-                        ? normalizeStepNameForSync(templateSteps.get(j).getStep().getStepName())
-                        : "";
+                String stepNorm = normalizeStepNameForSync(templateSteps.get(j).getStepName());
                 if (itemNorm.equals(stepNorm)) {
                     if (templateSteps.get(j).getStepExecutionId() != null) {
                         mapping.put(templateSteps.get(j).getStepExecutionId(), linkedItems.get(i));
@@ -1708,7 +1675,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
             }
             payment.setNotes(combinedNotes);
 
-            if (paymentMethod == com.cvdcms.entity.enums.PaymentMethod.BANK_TRANSFER && branchBankAccountRepository != null) {
+            if (paymentMethod == com.cvdcms.entity.enums.PaymentMethod.BANK_TRANSFER && branch != null) {
                 attachInstallmentBankTransferSnapshot(payment, request, branch,
                         (plan.getPlanCode() != null ? plan.getPlanCode() : "KHDT") + " TT ");
             }
@@ -1754,9 +1721,8 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         if (cashier.getStatus() != com.cvdcms.entity.enums.StaffStatus.ACTIVE) {
             throw new IllegalStateException("Hồ sơ nhân viên không ở trạng thái hoạt động.");
         }
-        if (!isAdmin && branchId != null && staffBranchAssignmentRepository != null) {
-            boolean hasAssignment = staffBranchAssignmentRepository.hasActiveAssignment(
-                    cashier.getStaffId(), branchId, com.cvdcms.entity.enums.AssignmentStatus.ACTIVE);
+        if (!isAdmin && branchId != null) {
+            boolean hasAssignment = cashier.getActiveBranchIds().contains(branchId);
             if (!hasAssignment) {
                 throw new org.springframework.security.access.AccessDeniedException(
                         "Nhân sự (" + cashier.getFullName() + ") không được phân công hoạt động tại chi nhánh ID: " + branchId);
@@ -1771,30 +1737,43 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
      */
     private void attachInstallmentBankTransferSnapshot(Payment payment, InstallmentPaymentRequestDTO request,
                                                        Branch branch, String expectedContentPrefix) {
-        BranchBankAccount chosenAccount = null;
+        com.cvdcms.entity.vo.BranchBankAccountVO chosenAccount = null;
         Long requestedAccountId = request.getBankAccountId();
+        List<com.cvdcms.entity.vo.BranchBankAccountVO> branchAccounts = branch != null
+                ? branch.getBankAccountsSafe() : Collections.emptyList();
         if (requestedAccountId != null) {
-            BranchBankAccount account = branchBankAccountRepository.findById(requestedAccountId)
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản ngân hàng ID: " + requestedAccountId));
-            if (branch != null && account.getBranch() != null
-                    && !account.getBranch().getBranchId().equals(branch.getBranchId())) {
-                throw new IllegalArgumentException("Tài khoản nhận tiền không thuộc chi nhánh giao dịch.");
+            com.cvdcms.entity.vo.BranchBankAccountVO account = branchAccounts.stream()
+                    .filter(a -> java.util.Objects.equals(a.getAccountId(), requestedAccountId))
+                    .findFirst()
+                    .orElse(null);
+            if (account == null) {
+                boolean existsElsewhere = branchRepository.findAll().stream()
+                        .anyMatch(b -> (branch == null || !java.util.Objects.equals(b.getBranchId(), branch.getBranchId()))
+                                && b.getBankAccountsSafe().stream()
+                                .anyMatch(a -> java.util.Objects.equals(a.getAccountId(), requestedAccountId)));
+                if (existsElsewhere) {
+                    throw new IllegalArgumentException("Tài khoản nhận tiền không thuộc chi nhánh giao dịch.");
+                }
+                throw new IllegalArgumentException("Không tìm thấy tài khoản ngân hàng ID: " + requestedAccountId);
             }
             if (!Boolean.TRUE.equals(account.getIsActive())) {
                 throw new IllegalStateException("Tài khoản ngân hàng nhận tiền đã ngừng sử dụng.");
             }
             chosenAccount = account;
         } else if (branch != null) {
-            chosenAccount = branchBankAccountRepository
-                    .findByBranch_BranchIdAndIsDefaultTrueAndIsActiveTrue(branch.getBranchId())
-                    .orElseGet(() -> branchBankAccountRepository
-                            .findByBranch_BranchIdAndIsActiveTrueOrderByIsDefaultDescCreatedAtDesc(branch.getBranchId())
-                            .stream().findFirst().orElse(null));
+            chosenAccount = branchAccounts.stream()
+                    .filter(a -> Boolean.TRUE.equals(a.getIsActive()))
+                    .sorted(Comparator
+                            .comparing((com.cvdcms.entity.vo.BranchBankAccountVO a) -> !Boolean.TRUE.equals(a.getIsDefault()))
+                            .thenComparing(a -> a.getCreatedAt() != null ? a.getCreatedAt() : LocalDateTime.MIN,
+                                    Comparator.reverseOrder()))
+                    .findFirst()
+                    .orElse(null);
         }
         if (chosenAccount == null) {
             throw new IllegalStateException("Chi nhánh chưa có tài khoản ngân hàng hoạt động để nhận chuyển khoản.");
         }
-        payment.setBankAccount(chosenAccount);
+        payment.setBankAccountId(chosenAccount.getAccountId());
         payment.setBankBin(chosenAccount.getBankBin());
         payment.setBankName(chosenAccount.getBankName());
         payment.setBankAccountNumber(chosenAccount.getAccountNumber());
@@ -2052,12 +2031,10 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         item.setPlan(plan);
 
         com.cvdcms.entity.Service service = resolveServiceForPlanItem(itemReq, allServices);
-        if (itemReq.getWorkflowTemplateId() != null && clinicalWorkflowTemplateRepository != null) {
-            ClinicalWorkflowTemplate wfTemplate = clinicalWorkflowTemplateRepository.findById(itemReq.getWorkflowTemplateId())
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy quy trình chuẩn đã chọn."));
-            if (wfTemplate.getService() == null
-                    || service.getServiceId() == null
-                    || !wfTemplate.getService().getServiceId().equals(service.getServiceId())) {
+        if (itemReq.getWorkflowTemplateId() != null) {
+            var wfDef = service.getWorkflowDefinition();
+            if (wfDef == null || (!itemReq.getWorkflowTemplateId().equals(service.getServiceId())
+                    && !itemReq.getWorkflowTemplateId().equals(wfDef.getTemplateId()))) {
                 throw new IllegalArgumentException("Quy trình áp dụng phải đúng chuẩn của dịch vụ đã chọn!");
             }
         }

@@ -32,11 +32,10 @@ public class RefundServiceImpl implements RefundService {
 
     private final RefundRepository refundRepository;
     private final InvoiceRepository invoiceRepository;
-    private final InvoiceAuditLogRepository invoiceAuditLogRepository;
+    private final SystemAuditLogRepository invoiceAuditLogRepository;
     private final PatientProfileRepository patientProfileRepository;
     private final BranchRepository branchRepository;
     private final StaffProfileRepository staffProfileRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     private final UserRepository userRepository;
     private final com.cvdcms.service.LoyaltyService loyaltyService;
 
@@ -77,11 +76,10 @@ public class RefundServiceImpl implements RefundService {
     public RefundServiceImpl(
             RefundRepository refundRepository,
             InvoiceRepository invoiceRepository,
-            InvoiceAuditLogRepository invoiceAuditLogRepository,
+            SystemAuditLogRepository invoiceAuditLogRepository,
             PatientProfileRepository patientProfileRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
             UserRepository userRepository,
             com.cvdcms.service.LoyaltyService loyaltyService
     ) {
@@ -91,7 +89,6 @@ public class RefundServiceImpl implements RefundService {
         this.patientProfileRepository = patientProfileRepository;
         this.branchRepository = branchRepository;
         this.staffProfileRepository = staffProfileRepository;
-        this.staffBranchAssignmentRepository = staffBranchAssignmentRepository;
         this.userRepository = userRepository;
         this.loyaltyService = loyaltyService;
     }
@@ -102,16 +99,15 @@ public class RefundServiceImpl implements RefundService {
     public RefundServiceImpl(
             RefundRepository refundRepository,
             InvoiceRepository invoiceRepository,
-            InvoiceAuditLogRepository invoiceAuditLogRepository,
+            SystemAuditLogRepository invoiceAuditLogRepository,
             PatientProfileRepository patientProfileRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
-            StaffBranchAssignmentRepository staffBranchAssignmentRepository,
             UserRepository userRepository
     ) {
         this(refundRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
-                staffBranchAssignmentRepository, userRepository, null);
+                userRepository, null);
     }
 
     /**
@@ -140,9 +136,10 @@ public class RefundServiceImpl implements RefundService {
             throw new org.springframework.security.access.AccessDeniedException("Bạn không có quyền thực hiện hoàn tiền (REFUND_MANAGE).");
         }
         if (!isAdmin && branchId != null) {
-            boolean hasAssignment = staffBranchAssignmentRepository.hasActiveAssignment(staff.getStaffId(), branchId, AssignmentStatus.ACTIVE);
+            java.util.Set<Long> activeBranches = staff.getActiveBranchIds();
+            boolean hasAssignment = activeBranches.contains(branchId);
             if (!hasAssignment) {
-                boolean matchesUserBranch = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(userId, AssignmentStatus.ACTIVE).isEmpty()
+                boolean matchesUserBranch = activeBranches.isEmpty()
                         && user.getBranch() != null && branchId.equals(user.getBranch().getBranchId());
                 if (!matchesUserBranch) {
                     throw new IllegalStateException("Nhân sự (" + staff.getFullName() + ") không có phân công hoạt động hợp lệ tại chi nhánh ID: " + branchId);
@@ -372,25 +369,35 @@ public class RefundServiceImpl implements RefundService {
                 invoiceRepository.save(invoice);
 
                 // Lưu Audit 1: REFUND
-                InvoiceAuditLog refundLog = new InvoiceAuditLog();
-                refundLog.setInvoice(invoice);
-                refundLog.setActionType("REFUND");
-                refundLog.setOldPaidAmount(oldPaid);
-                refundLog.setNewPaidAmount(newPaid);
-                refundLog.setReason("Hoàn tiền (" + refund.getRefundCode() + "): " + request.getReason());
-                refundLog.setDetails("Hoàn tiền thực thu: " + request.getAmount() + " đ qua " + refund.getRefundMethod() + ". Đã trả còn: " + newPaid + " đ");
-                refundLog.setPerformedBy(staff);
+                SystemAuditLog refundLog = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
+                        invoice,
+                        "REFUND",
+                        null,
+                        null,
+                        null,
+                        null,
+                        oldPaid,
+                        newPaid,
+                        "Hoàn tiền (" + refund.getRefundCode() + "): " + request.getReason(),
+                        "Hoàn tiền thực thu: " + request.getAmount() + " đ qua " + refund.getRefundMethod() + ". Đã trả còn: " + newPaid + " đ",
+                        staff
+                );
                 invoiceAuditLogRepository.save(refundLog);
 
                 // Lưu Audit 2: ADJUST (Giảm giá trị hóa đơn)
-                InvoiceAuditLog adjustLog = new InvoiceAuditLog();
-                adjustLog.setInvoice(invoice);
-                adjustLog.setActionType("ADJUST");
-                adjustLog.setOldTotalAmount(oldTotal);
-                adjustLog.setNewTotalAmount(newTotal);
-                adjustLog.setReason("Giảm giá trị hóa đơn do hoàn hủy dịch vụ (" + refund.getRefundCode() + ")");
-                adjustLog.setDetails("Tổng tiền điều chỉnh giảm từ " + oldTotal + " đ về " + newTotal + " đ. Nợ còn lại: " + invoice.getRemainingDebt() + " đ");
-                adjustLog.setPerformedBy(staff);
+                SystemAuditLog adjustLog = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
+                        invoice,
+                        "ADJUST",
+                        oldTotal,
+                        newTotal,
+                        null,
+                        null,
+                        null,
+                        null,
+                        "Giảm giá trị hóa đơn do hoàn hủy dịch vụ (" + refund.getRefundCode() + ")",
+                        "Tổng tiền điều chỉnh giảm từ " + oldTotal + " đ về " + newTotal + " đ. Nợ còn lại: " + invoice.getRemainingDebt() + " đ",
+                        staff
+                );
                 invoiceAuditLogRepository.save(adjustLog);
             } else {
                 // Hoàn tiền đơn thuần: giữ nguyên totalAmount, tăng remainingDebt
@@ -451,14 +458,19 @@ public class RefundServiceImpl implements RefundService {
 
                 invoiceRepository.save(invoice);
 
-                InvoiceAuditLog log = new InvoiceAuditLog();
-                log.setInvoice(invoice);
-                log.setActionType("REFUND");
-                log.setOldPaidAmount(oldPaid);
-                log.setNewPaidAmount(newPaid);
-                log.setReason("Hoàn tiền (" + refund.getRefundCode() + "): " + request.getReason());
-                log.setDetails("Số tiền hoàn: " + request.getAmount() + " đ qua " + refund.getRefundMethod() + ". Nợ cập nhật lại: " + invoice.getRemainingDebt() + " đ");
-                log.setPerformedBy(staff);
+                SystemAuditLog log = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
+                        invoice,
+                        "REFUND",
+                        null,
+                        null,
+                        null,
+                        null,
+                        oldPaid,
+                        newPaid,
+                        "Hoàn tiền (" + refund.getRefundCode() + "): " + request.getReason(),
+                        "Số tiền hoàn: " + request.getAmount() + " đ qua " + refund.getRefundMethod() + ". Nợ cập nhật lại: " + invoice.getRemainingDebt() + " đ",
+                        staff
+                );
                 invoiceAuditLogRepository.save(log);
             }
         }

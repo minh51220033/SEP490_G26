@@ -101,8 +101,8 @@ class PublicBookingGuestSecurityIntegrationTest {
     @Autowired private WorkShiftRepository workShiftRepository;
     @Autowired private StaffScheduleRepository staffScheduleRepository;
     @Autowired private AppointmentRepository appointmentRepository;
-    @Autowired private AppointmentHistoryRepository appointmentHistoryRepository;
-    @Autowired private BookingConsultationRequestRepository consultationRepository;
+    @Autowired private SystemAuditLogRepository systemAuditLogRepository;
+    @Autowired private CrmTaskRepository consultationRepository;
     @Autowired private AppointmentPolicyService appointmentPolicyService;
     @Autowired private AppointmentSlotService appointmentSlotService;
     @Autowired private PublicBookingRateLimiter rateLimiter;
@@ -130,7 +130,7 @@ class PublicBookingGuestSecurityIntegrationTest {
         RollbackProbeConfig.FAIL_AFTER_CONSULTATION_SAVE.set(false);
         rateLimiter.clear();
         consultationRepository.deleteAll();
-        appointmentHistoryRepository.deleteAll();
+        systemAuditLogRepository.deleteAll();
         appointmentRepository.deleteAll();
 
         mockMvc = MockMvcBuilders.webAppContextSetup(webContext)
@@ -377,16 +377,16 @@ class PublicBookingGuestSecurityIntegrationTest {
         assertEquals(profilesBefore, patientProfileRepository.count());
         assertEquals(0, appointmentRepository.count());
 
-        List<BookingConsultationRequest> saved = consultationRepository.findAll();
+        List<CrmTask> saved = consultationRepository.findAll();
         assertEquals(1, saved.size());
-        BookingConsultationRequest item = saved.get(0);
-        assertEquals(ConsultationRequestStatus.NEW, item.getStatus());
-        assertEquals(reqKey, item.getRequestKey());
-        assertEquals(newPhoneNormalized, item.getGuestPhone());
-        assertEquals("Khách Mới Tư Vấn", item.getGuestName());
+        CrmTask item = saved.get(0);
+        assertEquals(ConsultationRequestStatus.NEW.name(), item.getStatus());
+        assertEquals(reqKey, item.getTaskPayload().getRequestKey());
+        assertEquals(newPhoneNormalized, item.getTaskPayload().getGuestPhone());
+        assertEquals("Khách Mới Tư Vấn", item.getTaskPayload().getGuestName());
         assertEquals(activeBranch.getBranchId(), item.getBranch().getBranchId());
-        assertEquals(activeOnlineService.getServiceId(), item.getService().getServiceId());
-        assertNull(item.getConvertedAppointment());
+        assertEquals(activeOnlineService.getServiceId(), item.getTaskPayload().getServiceId());
+        assertNull(item.getAppointment());
     }
 
     // =========================================================================
@@ -397,7 +397,7 @@ class PublicBookingGuestSecurityIntegrationTest {
     void duplicateProfilesWithSamePhoneDoesNotPickFirstProfileOrLeakInfo() {
         UserRepository mockUsers = mock(UserRepository.class);
         PatientProfileRepository mockProfiles = mock(PatientProfileRepository.class);
-        BookingConsultationRequestRepository mockConsultRepo = mock(BookingConsultationRequestRepository.class);
+        CrmTaskRepository mockConsultRepo = mock(CrmTaskRepository.class);
         String dupPhone = uniquePhone(5);
 
         when(mockUsers.existsByPhoneNumberIn(anyCollection())).thenReturn(false);

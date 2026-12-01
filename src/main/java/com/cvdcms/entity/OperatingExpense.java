@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
         name = "operating_expenses",
         uniqueConstraints = {
                 @UniqueConstraint(name = "uk_exp_code", columnNames = "expense_code"),
-                @UniqueConstraint(name = "uk_exp_payroll", columnNames = "payroll_period_id"),
+                @UniqueConstraint(name = "uk_exp_payroll", columnNames = "payroll_id"),
                 @UniqueConstraint(name = "uk_exp_advance", columnNames = "salary_advance_id")
         },
         indexes = {
@@ -63,9 +63,11 @@ public class OperatingExpense {
     @Column(name = "source_type", nullable = false, length = 30)
     private ExpenseSourceType sourceType = ExpenseSourceType.MANUAL;
 
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "payroll_period_id", unique = true)
-    private PayrollPeriod payrollPeriod;
+    @Column(name = "payroll_id", unique = true)
+    private Long payrollId;
+
+    @Column(name = "payroll_month", length = 20)
+    private String payrollMonth;
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "salary_advance_id", unique = true)

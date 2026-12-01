@@ -4,8 +4,8 @@ import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.LeaveRequest;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
-import com.cvdcms.entity.WorkShift;
 import com.cvdcms.entity.enums.LeaveType;
+import com.cvdcms.entity.enums.ShiftCode;
 import com.cvdcms.service.LeaveRequestService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -225,15 +225,14 @@ public class DoctorLeaveController {
             doctorVisitAccess.requireBranch(session, branchId);
         }
 
-        List<WorkShift> shifts = leaveService.getShiftsByBranch(branchId);
         List<Map<String, Object>> result = new ArrayList<>();
-        for (WorkShift s : shifts) {
+        for (ShiftCode code : List.of(ShiftCode.MORNING, ShiftCode.AFTERNOON, ShiftCode.EVENING)) {
             Map<String, Object> map = new LinkedHashMap<>();
-            map.put("shiftId", s.getShiftId());
-            map.put("shiftCode", s.getShiftCode());
-            map.put("shiftName", s.getShiftName());
-            map.put("startTime", s.getStartTime() != null ? s.getStartTime().toString() : "");
-            map.put("endTime", s.getEndTime() != null ? s.getEndTime().toString() : "");
+            map.put("shiftId", code.getCanonicalId());
+            map.put("shiftCode", code.name());
+            map.put("shiftName", code.getDefaultName());
+            map.put("startTime", code.getDefaultStartTime() != null ? code.getDefaultStartTime().toString() : "");
+            map.put("endTime", code.getDefaultEndTime() != null ? code.getDefaultEndTime().toString() : "");
             result.add(map);
         }
         return ResponseEntity.ok(result);

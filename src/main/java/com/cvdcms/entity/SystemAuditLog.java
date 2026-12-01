@@ -10,9 +10,11 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(
-        name = "system_audit_logs",
+        name = "audit_logs",
         indexes = {
-                @Index(name = "idx_audit_table_id", columnList = "entity_table, entity_id")
+                @Index(name = "idx_audit_entity", columnList = "entity_type, entity_id, created_at"),
+                @Index(name = "idx_audit_actor_time", columnList = "actor_user_id, created_at"),
+                @Index(name = "idx_audit_branch_time", columnList = "branch_id, created_at")
         }
 )
 @Getter
@@ -22,31 +24,34 @@ public class SystemAuditLog {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "log_id")
+    @Column(name = "audit_id")
     private Long logId;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id")
+    @JoinColumn(name = "actor_user_id")
     private User user;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "branch_id")
     private Branch branch;
 
-    @Column(name = "action", nullable = false, length = 50)
+    @Column(name = "action_code", nullable = false, length = 60)
     private String action;
 
-    @Column(name = "entity_table", nullable = false, length = 60)
+    @Column(name = "entity_type", nullable = false, length = 60)
     private String entityTable;
 
-    @Column(name = "entity_id")
-    private Long entityId;
+    @Column(name = "entity_id", nullable = false)
+    private Long entityId = 0L;
 
-    @Column(name = "old_values_json", columnDefinition = "json")
+    @Column(name = "before_state_json", columnDefinition = "json")
     private String oldValuesJson;
 
-    @Column(name = "new_values_json", columnDefinition = "json")
+    @Column(name = "after_state_json", columnDefinition = "json")
     private String newValuesJson;
+
+    @Column(name = "metadata_json", columnDefinition = "json")
+    private String metadataJson;
 
     @Column(name = "ip_address", length = 45)
     private String ipAddress;
@@ -54,4 +59,11 @@ public class SystemAuditLog {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @PrePersist
+    public void ensureEntityIdNonNull() {
+        if (this.entityId == null) {
+            this.entityId = 0L;
+        }
+    }
 }

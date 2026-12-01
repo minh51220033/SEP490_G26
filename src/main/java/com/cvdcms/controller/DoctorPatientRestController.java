@@ -35,9 +35,8 @@ public class DoctorPatientRestController {
     private final VisitRepository visitRepository;
     private final BranchRepository branchRepository;
     private final StaffProfileRepository staffProfileRepository;
-    private final StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     private final UserRepository userRepository;
-    private final CustomerCareTaskRepository customerCareTaskRepository;
+    private final CrmTaskRepository crmTaskRepository;
     private final ClinicalExaminationBootstrapService examinations;
     private final ClinicalQueueTicketRepository clinicalQueueTicketRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -93,11 +92,13 @@ public class DoctorPatientRestController {
         if (user.getBranch() != null) {
             return user.getBranch();
         }
-        List<Long> activeBranchIds = staffBranchAssignmentRepository.findActiveBranchIdsByUserId(user.getUserId(), AssignmentStatus.ACTIVE);
+        List<Long> activeBranchIds = staffProfileRepository.findByUserUserId(user.getUserId())
+                .map(sp -> (List<Long>) new ArrayList<>(sp.getActiveBranchIds()))
+                .orElse(Collections.emptyList());
         if (activeBranchIds != null && !activeBranchIds.isEmpty()) {
             return branchRepository.findById(activeBranchIds.get(0)).orElse(null);
         }
-        List<Long> explicitIds = customerCareTaskRepository.findExplicitBranchIdsByUserId(user.getUserId());
+        List<Long> explicitIds = crmTaskRepository.findExplicitBranchIdsByUserId(user.getUserId());
         if (explicitIds != null && !explicitIds.isEmpty()) {
             return branchRepository.findById(explicitIds.get(0)).orElse(null);
         }

@@ -44,7 +44,7 @@ public class DiagnosisServiceImpl implements DiagnosisService {
     private final InvoiceRepository invoiceRepository;
     private final ClinicalExaminationBootstrapService examinations;
     @Autowired(required = false)
-    private DentalChairRepository dentalChairs;
+    private ClinicResourceRepository dentalChairs;
     @Autowired(required = false)
     private ClinicalQueueTicketRepository queueTickets;
     @Autowired(required = false)
@@ -55,8 +55,6 @@ public class DiagnosisServiceImpl implements DiagnosisService {
     private com.cvdcms.repository.ParaclinicalOrderItemRepository paraclinicalOrderItemRepository;
     @Autowired(required = false)
     private org.springframework.context.ApplicationEventPublisher careEventPublisher;
-    @Autowired(required = false)
-    private com.cvdcms.repository.EmrRecordRepository emrRecordRepository;
     @Autowired(required = false)
     private com.cvdcms.service.AppointmentLifecycleService appointmentLifecycleService;
 
@@ -160,7 +158,6 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         // Quy tắc BR-EMR-02: Khóa bệnh án lâm sàng bất biến khi đã chuyển thanh toán, hoàn thành, hủy hoặc khóa EMR
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 visit,
-                emrRecordRepository,
                 "Bệnh án lâm sàng đã được hoàn tất và khóa bất biến. Không thể thêm chẩn đoán mới");
 
         Icd10Disease disease = icd10DiseaseRepository.findByIcd10Code(request.getIcd10Code().trim())
@@ -212,7 +209,6 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         // Quy tắc BR-EMR-02: Khóa bất biến
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 diagnosis.getVisit(),
-                emrRecordRepository,
                 "Bệnh án lâm sàng đã được hoàn tất và khóa bất biến. Không thể xóa chẩn đoán");
 
         diagnosisRepository.delete(diagnosis);
@@ -484,7 +480,6 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         Visit visit = getVisitOrThrow(visitId);
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 visit,
-                emrRecordRepository,
                 "Lượt khám hiện tại không thể hoàn tất khám do đã khóa hoặc đã hủy");
 
         // Đồng bộ các chỉ định cận lâm sàng đã có kết quả sang dịch vụ thực hiện ngay khi hoàn tất ca khám
@@ -554,8 +549,8 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         } else {
             if (dentalChairs != null && visit.getChairId() != null) {
                 dentalChairs.findById(visit.getChairId()).ifPresent(chair -> {
-                    if (chair.getStatus() == com.cvdcms.entity.enums.ChairStatus.IN_USE) {
-                        chair.setStatus(com.cvdcms.entity.enums.ChairStatus.AVAILABLE);
+                    if (chair.getChairStatus() == com.cvdcms.entity.enums.ChairStatus.IN_USE) {
+                        chair.setChairStatus(com.cvdcms.entity.enums.ChairStatus.AVAILABLE);
                         dentalChairs.save(chair);
                     }
                 });
@@ -755,14 +750,14 @@ public class DiagnosisServiceImpl implements DiagnosisService {
             }
         }
 
-        if (emrRecordRepository != null) {
-            emrRecordRepository.findByVisit_VisitId(visitId).ifPresent(record -> {
-                if (com.cvdcms.util.EmrStatePolicy.isEmrLockedStatus(record.getStatus())) {
-                    throw new IllegalStateException(
-                            "Hồ sơ bệnh án điện tử (" + record.getRecordCode()
-                                    + ") đã khóa/ký xác thực. Không thể mở lại ca khám (BR-EMR-02).");
-                }
-            });
+        if (visit.getEmrStatus() == com.cvdcms.entity.enums.EmrCompactStatus.SIGNED_LOCKED
+                || (visit.getEmrRecord() != null && com.cvdcms.util.EmrStatePolicy.isEmrLockedStatus(visit.getEmrRecord().getStatus()))) {
+            String code = (visit.getEmrRecord() != null && visit.getEmrRecord().getRecordCode() != null)
+                    ? visit.getEmrRecord().getRecordCode()
+                    : ("EMR-" + visitId);
+            throw new IllegalStateException(
+                    "Hồ sơ bệnh án điện tử (" + code
+                            + ") đã khóa/ký xác thực. Không thể mở lại ca khám (BR-EMR-02).");
         }
 
         if (invoiceRepository.existsByVisit_VisitIdAndStatusNot(visitId,
@@ -912,7 +907,6 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         // Kiểm tra khóa bất biến EMR (BR-EMR-02)
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 visit,
-                emrRecordRepository,
                 "Hồ sơ bệnh án lâm sàng đã khóa. Không thể chỉnh sửa thông tin khám");
 
         // 1. Cập nhật triệu chứng ban đầu trên Visit
@@ -1036,7 +1030,6 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         Visit visit = getVisitOrThrow(visitId);
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 visit,
-                emrRecordRepository,
                 "Hồ sơ bệnh án lâm sàng đã khóa. Không thể cập nhật lời dặn bác sĩ");
 
         String trimmedNotes = (adviceNotes != null) ? adviceNotes.trim() : "";
