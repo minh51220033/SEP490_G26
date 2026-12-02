@@ -1,4 +1,4 @@
-package com.cvdcms;
+package com.cvdcms.controller;
 
 import com.cvdcms.controller.AdminPatientPageController;
 import com.cvdcms.controller.DoctorRecordPageController;

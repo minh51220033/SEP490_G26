@@ -1,4 +1,4 @@
-package com.cvdcms;
+package com.cvdcms.controller;
 
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.PatientProfile;

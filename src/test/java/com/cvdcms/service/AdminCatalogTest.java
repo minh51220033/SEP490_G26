@@ -1,4 +1,4 @@
-package com.cvdcms;
+package com.cvdcms.service;
 
 import com.cvdcms.entity.User;
 import com.cvdcms.repository.UserRepository;

@@ -1,4 +1,4 @@
-package com.cvdcms;
+package com.cvdcms.controller;
 
 import com.cvdcms.entity.Role;
 import com.cvdcms.entity.User;

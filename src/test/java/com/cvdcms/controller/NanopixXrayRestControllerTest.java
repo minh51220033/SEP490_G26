@@ -1,4 +1,4 @@
-package com.cvdcms;
+package com.cvdcms.controller;
 
 import com.cvdcms.DTO.NanopixReconciliationRequestDTO;
 import com.cvdcms.DTO.NanopixSyncStatsDTO;

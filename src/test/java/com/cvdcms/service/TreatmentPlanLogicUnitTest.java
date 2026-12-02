@@ -1,4 +1,4 @@
-package com.cvdcms;
+package com.cvdcms.service;
 
 import com.cvdcms.DTO.TreatmentPlanItemRequestDTO;
 import com.cvdcms.DTO.TreatmentPlanRequestDTO;

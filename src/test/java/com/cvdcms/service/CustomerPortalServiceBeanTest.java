@@ -1,4 +1,4 @@
-package com.cvdcms;
+package com.cvdcms.service;
 
 import com.cvdcms.config.UploadWebConfig;
 import com.cvdcms.controller.GlobalModelAttributesAdvice;

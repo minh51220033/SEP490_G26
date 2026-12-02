@@ -1,4 +1,4 @@
-package com.cvdcms;
+package com.cvdcms.service;
 
 import com.cvdcms.DTO.CustomerSourceStat;
 import com.cvdcms.DTO.FinancialReportDTO;
