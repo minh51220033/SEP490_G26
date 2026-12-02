@@ -195,14 +195,10 @@ public interface CrmTaskRepository extends JpaRepository<CrmTask, Long> {
     List<Visit> findValidVisitsByBranchForLookup(@Param("branchId") Long branchId);
 
     @Query(value = """
-        SELECT DISTINCT UPPER(r.role_name)
+        SELECT DISTINCT UPPER(u.primary_role)
         FROM users u
-        JOIN user_roles ur ON ur.user_id = u.user_id
-        JOIN roles r ON r.role_id = ur.role_id
         WHERE u.user_id = :userId
-          AND u.is_active = 1
           AND (u.status IS NULL OR UPPER(u.status) = 'ACTIVE')
-          AND r.is_active = 1
         """, nativeQuery = true)
     List<String> findActiveRoleNamesByUserId(@Param("userId") Long userId);
 
@@ -215,18 +211,14 @@ public interface CrmTaskRepository extends JpaRepository<CrmTask, Long> {
                   SELECT 1
                   FROM users u
                   WHERE u.user_id = :userId
-                    AND u.branch_id = b.branch_id
+                    AND u.primary_branch_id = b.branch_id
               )
               OR EXISTS (
                   SELECT 1
                   FROM staff_profiles sp
-                  JOIN staff_branch_assignments sba ON sba.staff_id = sp.staff_id
                   WHERE sp.user_id = :userId
                     AND UPPER(sp.status) = 'ACTIVE'
-                    AND UPPER(sba.status) = 'ACTIVE'
-                    AND sba.start_date <= CURDATE()
-                    AND (sba.end_date IS NULL OR sba.end_date >= CURDATE())
-                    AND sba.branch_id = b.branch_id
+                    AND sp.primary_branch_id = b.branch_id
               )
           )
         ORDER BY b.branch_id ASC
@@ -252,22 +244,11 @@ public interface CrmTaskRepository extends JpaRepository<CrmTask, Long> {
         LEFT JOIN users u ON u.user_id = sp.user_id
         WHERE UPPER(sp.status) = 'ACTIVE'
           AND (
-              u.branch_id = :branchId
-              OR EXISTS (
-                  SELECT 1 FROM staff_branch_assignments sba
-                  WHERE sba.staff_id = sp.staff_id
-                    AND sba.branch_id = :branchId
-                    AND UPPER(sba.status) = 'ACTIVE'
-                    AND sba.start_date <= CURDATE()
-                    AND (sba.end_date IS NULL OR sba.end_date >= CURDATE())
-              )
+              sp.primary_branch_id = :branchId
+              OR u.primary_branch_id = :branchId
               OR (
-                  NOT EXISTS (
-                      SELECT 1 FROM staff_branch_assignments sba2
-                      WHERE sba2.staff_id = sp.staff_id
-                        AND UPPER(sba2.status) = 'ACTIVE'
-                  )
-                  AND u.branch_id IS NULL
+                  u.primary_branch_id IS NULL
+                  AND sp.primary_branch_id IS NULL
                   AND (
                       EXISTS (SELECT 1 FROM crm_tasks ct WHERE ct.assigned_staff_id = sp.staff_id AND ct.branch_id = :branchId)
                       OR EXISTS (SELECT 1 FROM visits v WHERE v.primary_doctor_id = sp.staff_id AND v.branch_id = :branchId)
@@ -281,26 +262,12 @@ public interface CrmTaskRepository extends JpaRepository<CrmTask, Long> {
     @Query(value = """
         SELECT DISTINCT u.user_id
         FROM users u
-        JOIN user_roles ur ON ur.user_id = u.user_id
-        JOIN roles r ON r.role_id = ur.role_id
         LEFT JOIN staff_profiles sp ON sp.user_id = u.user_id
-        WHERE u.is_active = 1
-          AND UPPER(u.status) = 'ACTIVE'
-          AND UPPER(r.role_name) IN ('LE_TAN', 'RECEPTIONIST')
+        WHERE UPPER(u.status) = 'ACTIVE'
+          AND UPPER(u.primary_role) IN ('LE_TAN', 'RECEPTIONIST')
           AND (
-              u.branch_id = :branchId
-              OR EXISTS (
-                  SELECT 1
-                  FROM staff_branch_assignments sba
-                  JOIN roles sr ON sr.role_id = sba.role_id
-                  WHERE sp.staff_id IS NOT NULL
-                    AND sba.staff_id = sp.staff_id
-                    AND sba.branch_id = :branchId
-                    AND sba.status = 'ACTIVE'
-                    AND sba.start_date <= CURDATE()
-                    AND (sba.end_date IS NULL OR sba.end_date >= CURDATE())
-                    AND UPPER(sr.role_name) IN ('LE_TAN', 'RECEPTIONIST')
-              )
+              u.primary_branch_id = :branchId
+              OR (sp.staff_id IS NOT NULL AND UPPER(sp.status) = 'ACTIVE' AND sp.primary_branch_id = :branchId)
           )
         """, nativeQuery = true)
     List<Long> findActiveReceptionistUserIdsByBranch(@Param("branchId") Long branchId);
