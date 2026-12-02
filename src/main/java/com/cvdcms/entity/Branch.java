@@ -45,38 +45,37 @@ public class Branch {
     @Column(name = "branch_name", nullable = false, length = 150)
     private String branchName;
 
-    @Column(name = "address", nullable = false, length = 255)
+    @Column(name = "address", length = 255)
     private String address;
 
-    @Column(name = "phone", length = 20)
+    @Column(name = "phone", length = 25)
     private String phone;
 
-    @Column(name = "email", length = 100)
+    @Column(name = "email", length = 120)
     private String email;
 
-    @Column(name = "tax_code", length = 20)
+    @Column(name = "tax_code", length = 30)
     private String taxCode;
 
-    @Column(name = "image_url", length = 500)
+    @Transient
     private String imageUrl;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "manager_user_id")
+    @Transient
     private User managerUser;
 
-    @Column(name = "opening_time", nullable = false)
+    @Transient
     private LocalTime openingTime = LocalTime.of(8, 0);
 
-    @Column(name = "closing_time", nullable = false)
+    @Transient
     private LocalTime closingTime = LocalTime.of(20, 0);
 
-    @Column(name = "working_days", nullable = false, length = 20)
+    @Transient
     private String workingDays = "2,3,4,5,6,7,CN";
 
-    @Column(name = "allowed_ip_range", length = 255)
+    @Transient
     private String allowedIpRange;
 
-    @Column(name = "tv_config_json", columnDefinition = "json")
+    @Transient
     private String tvConfigJson;
 
     @JdbcTypeCode(SqlTypes.JSON)
@@ -94,15 +93,14 @@ public class Branch {
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
 
-    @Column(name = "resource_engine_enabled", nullable = false)
+    @Transient
     private Boolean resourceEngineEnabled = false;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    @UpdateTimestamp
-    @Column(name = "updated_at")
+    @Transient
     private LocalDateTime updatedAt;
 
     @OneToMany(mappedBy = "preferredBranch", fetch = FetchType.LAZY)

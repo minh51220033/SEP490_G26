@@ -79,7 +79,7 @@ public interface BranchRepository extends JpaRepository<Branch, Long> {
             (SELECT COUNT(*) FROM treatment_plans WHERE branch_id = :branchId) +
             (SELECT COUNT(*) FROM queue_tickets WHERE branch_id = :branchId) +
             (SELECT COUNT(*) FROM inventory_batches WHERE branch_id = :branchId) +
-            (SELECT COUNT(*) FROM stock_movements WHERE branch_id = :branchId OR destination_branch_id = :branchId) +
+            (SELECT COUNT(*) FROM stock_movements WHERE branch_id = :branchId) +
             (SELECT COUNT(*) FROM users WHERE primary_branch_id = :branchId)
         )
     """, nativeQuery = true)

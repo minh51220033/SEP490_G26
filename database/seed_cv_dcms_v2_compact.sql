@@ -214,7 +214,7 @@ INSERT INTO `services` (
      JSON_OBJECT('order', 3, 'name', 'Khâu đóng vết thương & kê đơn')
    )
  ), 1),
-(5, 'IMAGING', 'Cận lâm sàng – X-Quang', 'DV-XQUANG', 'Chụp phim X-Quang cận chóp (NanoPix)', 'XRAY', 'Phim', 150000.00, 1, 1, 0,
+(5, 'IMAGING', 'Cận lâm sàng – X-Quang', 'DV-XQUANG', 'Chụp phim X-Quang cận chóp (NanoPix)', 'PARACLINICAL', 'Phim', 150000.00, 1, 1, 0,
  JSON_OBJECT('prepMinutes', 2, 'procedureMinutes', 8, 'turnoverMinutes', 5, 'requiredEquipmentType', 'IMAGING'),
  JSON_OBJECT('vatRate', 0, 'doctorCommissionRate', 0.05),
  JSON_OBJECT('modality', 'INTRAORAL_XRAY', 'sensor', 'NanoPix 1'),
@@ -403,7 +403,7 @@ INSERT INTO `queue_tickets` (
   `priority_reason`, `status`, `issued_at`, `called_at`, `completed_at`
 ) VALUES
 (1, 1, 1, 3, 'EXAM', CURDATE(), 1, 'P-01', 1, 0, 75,
- 'ON_TIME: Bệnh nhân đặt lịch hẹn check-in đúng giờ', 'DONE',
+ 'ON_TIME: Bệnh nhân đặt lịch hẹn check-in đúng giờ', 'COMPLETED',
  CONCAT(CURDATE(), ' 08:55:00'), CONCAT(CURDATE(), ' 09:00:00'), CONCAT(CURDATE(), ' 09:50:00'));
 
 -- ============================================================================
