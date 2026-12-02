@@ -1,6 +1,7 @@
 package com.cvdcms.service;
 
 import com.cvdcms.entity.*;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.entity.enums.*;
 import com.cvdcms.service.PortalAppointmentService;
 import com.cvdcms.repository.*;
@@ -48,28 +49,21 @@ class MultiServiceAnd4ChairMatrixIntegrationTest {
     @Autowired private DispatchService dispatchService;
     @Autowired private PortalAppointmentService portalAppointmentService;
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoomRepository roomRepository;
-    @Autowired private DentalChairRepository chairRepository;
-    @Autowired private RoleRepository roleRepository;
+    @Autowired private ClinicResourceRepository clinicResourceRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository branchAssignmentRepository;
-    @Autowired private WorkShiftRepository workShiftRepository;
-    @Autowired private StaffScheduleRepository staffScheduleRepository;
+    @Autowired private StaffShiftRepository staffShiftRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
-    @Autowired private ServiceCategoryRepository serviceCategoryRepository;
     @Autowired private ServiceRepository serviceRepository;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private VisitRepository visitRepository;
     @Autowired private ClinicalQueueTicketRepository ticketRepository;
 
     private Branch branch;
-    private Room room1;
-    private Room room2;
-    private WorkShift morningShift;
+    private ClinicResource room1;
+    private ClinicResource room2;
     private User adminUser;
     private User receptionUser;
-    private Role docRole;
     private Service svcExam30;
     private Service svcExtract60;
     private LocalDate today;
@@ -94,55 +88,38 @@ class MultiServiceAnd4ChairMatrixIntegrationTest {
         room1 = createRoom("P101-" + id, "Phong 101");
         room2 = createRoom("P102-" + id, "Phong 102");
 
-        morningShift = new WorkShift();
-        morningShift.setBranch(branch);
-        morningShift.setShiftCode("SANG-" + id);
-        morningShift.setShiftName("Ca Sang");
-        morningShift.setStartTime(LocalTime.of(8, 0));
-        morningShift.setEndTime(LocalTime.of(12, 0));
-        morningShift.setIsActive(true);
-        morningShift = workShiftRepository.saveAndFlush(morningShift);
-
-        Role adminRole = ensureRole("ADMIN");
-        Role letanRole = ensureRole("LE_TAN");
-        docRole = ensureRole("BAC_SI");
-
-        adminUser = createUser("admin_4c_" + id, adminRole, UserType.STAFF);
-        receptionUser = createUser("letan_4c_" + id, letanRole, UserType.STAFF);
+        adminUser = createUser("admin_4c_" + id, PrimaryRole.ADMIN, UserType.STAFF);
+        receptionUser = createUser("letan_4c_" + id, PrimaryRole.RECEPTIONIST, UserType.STAFF);
         StaffProfile rec = new StaffProfile();
         rec.setUser(receptionUser);
         rec.setStaffCode("LT-4C-" + id);
         rec.setFullName("Le Tan 4C");
         rec.setStatus(StaffStatus.ACTIVE);
         rec = staffProfileRepository.saveAndFlush(rec);
-        assignBranch(rec, letanRole);
+        assignBranch(rec);
 
-        ServiceCategory cat = new ServiceCategory();
-        cat.setCategoryCode("CAT-4C-" + id);
-        cat.setCategoryName("Nha khoa");
-        cat.setCategoryType(ServiceType.PROCEDURE);
-        cat.setIsActive(true);
-        cat = serviceCategoryRepository.saveAndFlush(cat);
-
-        svcExam30 = createService("DV-KHAM-" + id, "Kham tong quat", cat, 30, true);
-        svcExtract60 = createService("DV-NHO-" + id, "Nho rang khon", cat, 60, true);
+        String catCode = "CAT-4C-" + id;
+        svcExam30 = createService("DV-KHAM-" + id, "Kham tong quat", catCode, 30, true);
+        svcExtract60 = createService("DV-NHO-" + id, "Nho rang khon", catCode, 60, true);
     }
 
-    private Room createRoom(String code, String name) {
-        Room r = new Room();
+    private ClinicResource createRoom(String code, String name) {
+        ClinicResource r = new ClinicResource();
         r.setBranch(branch);
-        r.setRoomCode(code);
-        r.setRoomName(name);
-        r.setRoomType(RoomType.TREATMENT);
-        r.setStatus(RoomStatus.ACTIVE);
-        return roomRepository.saveAndFlush(r);
+        r.setResourceType(ClinicResourceType.ROOM);
+        r.setResourceCode(code);
+        r.setResourceName(name);
+        r.setRoomCategory("TREATMENT");
+        r.setStatus("ACTIVE");
+        return clinicResourceRepository.saveAndFlush(r);
     }
 
-    private Service createService(String code, String name, ServiceCategory cat, int duration, boolean requiresChair) {
+    private Service createService(String code, String name, String catCode, int duration, boolean requiresChair) {
         Service s = new Service();
         s.setServiceCode(code);
         s.setServiceName(name);
-        s.setCategory(cat);
+        s.setCategoryCode(catCode);
+        s.setCategoryName("Nha khoa");
         s.setServiceType(ServiceType.PROCEDURE);
         s.setBasePrice(BigDecimal.valueOf(200000));
         s.setEstimatedDurationMinutes(duration);
@@ -153,16 +130,7 @@ class MultiServiceAnd4ChairMatrixIntegrationTest {
         return serviceRepository.saveAndFlush(s);
     }
 
-    private Role ensureRole(String name) {
-        return roleRepository.findByRoleName(name).orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName(name);
-            r.setIsActive(true);
-            return roleRepository.saveAndFlush(r);
-        });
-    }
-
-    private User createUser(String username, Role role, UserType type) {
+    private User createUser(String username, PrimaryRole role, UserType type) {
         int uSeq = SEQ.incrementAndGet();
         User u = new User();
         u.setUsername(username);
@@ -170,55 +138,61 @@ class MultiServiceAnd4ChairMatrixIntegrationTest {
         u.setPhoneNumber("092" + String.format("%07d", uSeq));
         u.setPassword("$2a$10$dummy");
         u.setUserType(type);
+        u.setPrimaryRole(role);
         u.setIsActive(true);
         u.setStatus("ACTIVE");
         u.setBranch(branch);
-        u.setRoles(new HashSet<>(Set.of(role)));
         return userRepository.saveAndFlush(u);
     }
 
-    private void assignBranch(StaffProfile staff, Role role) {
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(staff);
-        sba.setBranch(branch);
-        sba.setRole(role);
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        sba.setIsPrimary(true);
-        sba.setStartDate(today.minusDays(1));
-        branchAssignmentRepository.saveAndFlush(sba);
+    private void assignBranch(StaffProfile staff) {
+        staff.setPrimaryBranch(branch);
+        StaffEmploymentProfileVO ep = staff.getOrCreateEmploymentProfile();
+        ep.setBranchAssignments(List.of(StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                .branchId(branch.getBranchId())
+                .branchCode(branch.getBranchCode())
+                .branchName(branch.getBranchName())
+                .isPrimary(true)
+                .status(AssignmentStatus.ACTIVE)
+                .startDate(today.minusDays(1))
+                .build()));
+        staffProfileRepository.saveAndFlush(staff);
     }
 
     private StaffProfile createScheduledDoctor(String suffix, LocalDate date) {
         int id = SEQ.incrementAndGet();
-        User u = createUser("doc4c_" + suffix + "_" + id, docRole, UserType.STAFF);
+        User u = createUser("doc4c_" + suffix + "_" + id, PrimaryRole.DOCTOR, UserType.STAFF);
         StaffProfile doc = new StaffProfile();
         doc.setUser(u);
         doc.setStaffCode("BS4C-" + suffix + "-" + id);
         doc.setFullName("BS " + suffix);
         doc.setStatus(StaffStatus.ACTIVE);
         doc = staffProfileRepository.saveAndFlush(doc);
-        assignBranch(doc, docRole);
+        assignBranch(doc);
 
         if (date != null) {
-            StaffSchedule sch = new StaffSchedule();
+            StaffShift sch = new StaffShift();
             sch.setStaff(doc);
             sch.setBranch(branch);
-            sch.setShift(morningShift);
-            sch.setWorkDate(date);
-            sch.setStatus(ScheduleStatus.SCHEDULED);
-            staffScheduleRepository.saveAndFlush(sch);
+            sch.setShiftDate(date);
+            sch.setShiftCode(ShiftCode.MORNING);
+            sch.setStartTime(LocalTime.of(8, 0));
+            sch.setEndTime(LocalTime.of(12, 0));
+            sch.setStatus(ScheduleStatus.SCHEDULED.name());
+            staffShiftRepository.saveAndFlush(sch);
         }
         return doc;
     }
 
-    private DentalChair createChair(Room r, String code, ChairStatus status) {
-        DentalChair c = new DentalChair();
+    private ClinicResource createChair(ClinicResource r, String code, ChairStatus status) {
+        ClinicResource c = new ClinicResource();
         c.setBranch(branch);
-        c.setRoom(r);
-        c.setChairCode(code + "-" + SEQ.incrementAndGet());
-        c.setChairName("Ghe " + code);
-        c.setStatus(status);
-        return chairRepository.saveAndFlush(c);
+        c.setParentResource(r);
+        c.setResourceType(ClinicResourceType.DENTAL_CHAIR);
+        c.setResourceCode(code + "-" + SEQ.incrementAndGet());
+        c.setResourceName("Ghe " + code);
+        c.setStatus(status.name());
+        return clinicResourceRepository.saveAndFlush(c);
     }
 
     private PatientProfile createPatient(String name, User user) {
@@ -297,8 +271,7 @@ class MultiServiceAnd4ChairMatrixIntegrationTest {
     @DisplayName("Section B & C: Multi-service (>1 service) is rejected (400) while separate single-service bookings work cleanly")
     void multiServiceRejectedAndSeparateSingleServiceBookingsAllowed() {
         StaffProfile doc = createScheduledDoctor("MS", tomorrow);
-        Role patientRole = ensureRole("BENH_NHAN");
-        User patUser = createUser("pat_ms_" + SEQ.incrementAndGet(), patientRole, UserType.PATIENT);
+        User patUser = createUser("pat_ms_" + SEQ.incrementAndGet(), PrimaryRole.PATIENT, UserType.PATIENT);
         PatientProfile profile = createPatient("BN Single Service 1", patUser);
 
         MockHttpSession session = new MockHttpSession();
@@ -321,7 +294,7 @@ class MultiServiceAnd4ChairMatrixIntegrationTest {
         assertEquals(LocalTime.of(8, 0), single1.expectedTime());
 
         // Booking 2nd service in a separate request succeeds (60p: 08:30-09:30)
-        User uSecond = createUser("pat_2nd_" + SEQ.incrementAndGet(), patientRole, UserType.PATIENT);
+        User uSecond = createUser("pat_2nd_" + SEQ.incrementAndGet(), PrimaryRole.PATIENT, UserType.PATIENT);
         PatientProfile pSecond = createPatient("BN Second", uSecond);
         MockHttpSession sSecond = new MockHttpSession();
         sSecond.setAttribute("loggedInUser", uSecond);
@@ -335,7 +308,7 @@ class MultiServiceAnd4ChairMatrixIntegrationTest {
     @Test
     @DisplayName("Section G: Complete End-to-End 11-step queue + TURNOVER -> AVAILABLE auto-call")
     void endToEndQueueTurnoverAndAutoCall() {
-        DentalChair chair = createChair(room1, "E2E", ChairStatus.AVAILABLE);
+        ClinicResource chair = createChair(room1, "E2E", ChairStatus.AVAILABLE);
         StaffProfile doc = createScheduledDoctor("E2E", today);
 
         Visit v1 = createWaitingVisit("BN E2E 1", doc);
@@ -351,11 +324,11 @@ class MultiServiceAnd4ChairMatrixIntegrationTest {
         // Doctor enters exam -> IN_SERVICE & chair IN_USE
         coordinator.enterExaminationForDoctor(doc.getUser(), branch.getBranchId());
         assertEquals(QueueStatus.IN_SERVICE, ticketRepository.findById(t1.getTicketId()).orElseThrow().getStatus());
-        assertEquals(ChairStatus.IN_USE, chairRepository.findById(chair.getChairId()).orElseThrow().getStatus());
+        assertEquals(ChairStatus.IN_USE.name(), clinicResourceRepository.findById(chair.getChairId()).orElseThrow().getStatus());
 
         // Simulate chair entering TURNOVER -> t2 must NOT be called yet
-        chair.setStatus(ChairStatus.TURNOVER);
-        chairRepository.saveAndFlush(chair);
+        chair.setStatus(ChairStatus.TURNOVER.name());
+        clinicResourceRepository.saveAndFlush(chair);
         t1.setStatus(QueueStatus.DONE);
         ticketRepository.saveAndFlush(t1);
         v1.setStatus(VisitStatus.COMPLETED);
@@ -369,7 +342,7 @@ class MultiServiceAnd4ChairMatrixIntegrationTest {
         recSession.setAttribute("loggedInUser", receptionUser);
         queueWorkflowService.completeChairTurnover(recSession, chair.getChairId(), null);
 
-        assertEquals(ChairStatus.AVAILABLE, chairRepository.findById(chair.getChairId()).orElseThrow().getStatus());
+        assertEquals(ChairStatus.AVAILABLE.name(), clinicResourceRepository.findById(chair.getChairId()).orElseThrow().getStatus());
         assertEquals(QueueStatus.CALLED, ticketRepository.findById(t2.getTicketId()).orElseThrow().getStatus());
         assertEquals(chair.getChairId(), visitRepository.findById(v2.getVisitId()).orElseThrow().getChairId());
     }

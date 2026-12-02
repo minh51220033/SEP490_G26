@@ -3,6 +3,7 @@ package com.cvdcms.service;
 import com.cvdcms.DTO.RoomDTO;
 import com.cvdcms.DTO.ServiceCreateDTO;
 import com.cvdcms.entity.*;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.entity.enums.*;
 import com.cvdcms.repository.*;
 import jakarta.persistence.EntityManager;
@@ -41,16 +42,12 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
     @Autowired private BranchRepository branchRepository;
     @Autowired private RoomService roomService;
     @Autowired private ServiceCatalogService serviceCatalogService;
-    @Autowired private ServiceCategoryRepository serviceCategoryRepository;
     @Autowired private ServiceRepository serviceRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
     @Autowired private UserRepository userRepository;
     @PersistenceContext private EntityManager em;
-    @Autowired private RoleRepository roleRepository;
-    @Autowired private ClinicEquipmentRepository equipmentRepository;
-    @Autowired private DoctorRoomAssignmentRepository roomAssignmentRepository;
-    @Autowired private DoctorServicePermissionRepository servicePermissionRepository;
-    @Autowired private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    @Autowired private ClinicResourceRepository equipmentRepository;
+    @Autowired private ResourceAssignmentAdminService assignmentAdminService;
 
     private MockMvc mockMvc;
 
@@ -61,6 +58,17 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
                 .build();
     }
 
+    private PrimaryRole toPrimaryRole(String roleName) {
+        return switch (roleName) {
+            case "ADMIN" -> PrimaryRole.ADMIN;
+            case "BAC_SI" -> PrimaryRole.DOCTOR;
+            case "LE_TAN", "RECEPTION" -> PrimaryRole.RECEPTIONIST;
+            case "KE_TOAN" -> PrimaryRole.ACCOUNTANT;
+            case "QUAN_LY_KHO" -> PrimaryRole.BRANCH_MANAGER;
+            default -> PrimaryRole.RECEPTIONIST;
+        };
+    }
+
     private User createUserWithRole(String prefix, String roleName, Branch branch) {
         long seq = System.nanoTime();
         User u = new User();
@@ -69,19 +77,10 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
         u.setEmail(prefix + "_" + seq + "@clinic.local");
         u.setPhoneNumber("09" + String.format("%08d", Math.abs(seq % 100_000_000L)));
         u.setUserType(UserType.STAFF);
+        u.setPrimaryRole(toPrimaryRole(roleName));
         u.setBranch(branch);
         u.setIsActive(true);
-        u = userRepository.save(u);
-
-        Role role = roleRepository.findByRoleName(roleName).orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName(roleName);
-            r.setDisplayName(roleName);
-            return roleRepository.save(r);
-        });
-        u.getRoles().add(role);
-        u = userRepository.saveAndFlush(u);
-        return u;
+        return userRepository.saveAndFlush(u);
     }
 
     private Branch createBranch(String code, String name) {
@@ -111,7 +110,7 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
         rDto1.setFloorLabel("Tầng 1");
         rDto1.setZoneLabel("Khu A");
         rDto1.setFloorOrder(1);
-        Room r1 = roomService.createRoom(b1.getBranchId(), rDto1);
+        ClinicResource r1 = roomService.createRoom(b1.getBranchId(), rDto1);
 
         RoomDTO rDto2 = new RoomDTO();
         rDto2.setRoomCode("P201");
@@ -119,16 +118,10 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
         rDto2.setRoomType(RoomType.TREATMENT);
         rDto2.setFloorLabel("Tầng 2");
         rDto2.setFloorOrder(2);
-        Room r2 = roomService.createRoom(b1.getBranchId(), rDto2);
-
-        ServiceCategory cat = new ServiceCategory();
-        cat.setCategoryCode("CAT-E2E-" + System.nanoTime());
-        cat.setCategoryName("Khám E2E");
-        cat.setCategoryType(ServiceType.CONSULTATION);
-        cat = serviceCategoryRepository.save(cat);
+        ClinicResource r2 = roomService.createRoom(b1.getBranchId(), rDto2);
 
         ServiceCreateDTO svcDto = new ServiceCreateDTO();
-        svcDto.setCategoryId(cat.getCategoryId());
+        svcDto.setCategoryId(1L);
         svcDto.setServiceCode("SVC-E2E-" + Math.abs(System.nanoTime() % 1_000_000L));
         svcDto.setServiceName("Khám tổng quát E2E");
         svcDto.setServiceType(ServiceType.CONSULTATION);
@@ -205,8 +198,9 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
                 .andExpect(jsonPath("$.status").value("PENDING_VERIFICATION"))
                 .andReturn();
 
-        Long eqId = equipmentRepository.findByBranchBranchIdOrderByEquipmentCodeAsc(b1.getBranchId()).get(0).getEquipmentId();
-        assertEquals(EquipmentStatus.PENDING_VERIFICATION, equipmentRepository.findById(eqId).orElseThrow().getStatus());
+        Long eqId = equipmentRepository.findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(
+                b1.getBranchId(), ClinicResourceType.EQUIPMENT).get(0).getEquipmentId();
+        assertEquals(EquipmentStatus.PENDING_VERIFICATION.name(), equipmentRepository.findById(eqId).orElseThrow().getStatus());
 
         mockMvc.perform(post("/admin/api/resources/branches/" + b1.getBranchId() + "/equipments/" + eqId + "/verify")
                         .session(adminSession).with(csrf()))
@@ -220,8 +214,8 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
 
-        Long roomAssignId = roomAssignmentRepository
-                .findByBranchBranchIdAndStaffStaffIdOrderByAssignmentIdAsc(b1.getBranchId(), doc.getStaffId())
+        Long roomAssignId = assignmentAdminService
+                .getActiveRoomAssignments(b1.getBranchId(), doc.getStaffId())
                 .get(0).getAssignmentId();
 
         // Non-ADMIN không được phép thu hồi hoặc gọi API ngoài phạm vi chi nhánh
@@ -262,8 +256,8 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
                         .param("note", "Test perm"))
                 .andExpect(status().isCreated());
 
-        Long permId = servicePermissionRepository
-                .findByStaffStaffIdOrderByPermissionIdAsc(doc.getStaffId())
+        Long permId = assignmentAdminService
+                .getActiveServicePermissions(svc.getServiceId())
                 .get(0).getPermissionId();
 
         mockMvc.perform(post("/admin/api/resources/doctors/" + doc.getStaffId() + "/services")
@@ -295,16 +289,10 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
         rDto.setRoomCode("PR101");
         rDto.setRoomName("Phòng Role 101");
         rDto.setRoomType(RoomType.EXAM);
-        Room r1 = roomService.createRoom(b1.getBranchId(), rDto);
-
-        ServiceCategory cat = new ServiceCategory();
-        cat.setCategoryCode("CAT-RT-" + System.nanoTime());
-        cat.setCategoryName("Khám Role");
-        cat.setCategoryType(ServiceType.CONSULTATION);
-        cat = serviceCategoryRepository.save(cat);
+        ClinicResource r1 = roomService.createRoom(b1.getBranchId(), rDto);
 
         ServiceCreateDTO svcDto = new ServiceCreateDTO();
-        svcDto.setCategoryId(cat.getCategoryId());
+        svcDto.setCategoryId(1L);
         svcDto.setServiceCode("SVC-RT-" + Math.abs(System.nanoTime() % 1_000_000L));
         svcDto.setServiceName("Khám Role Test");
         svcDto.setServiceType(ServiceType.CONSULTATION);
@@ -320,8 +308,6 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
         serviceCatalogService.createService(svcDto);
         Service svc = serviceRepository.findByServiceCode(svcDto.getServiceCode()).orElseThrow();
 
-        Role doctorRole = roleRepository.findByRoleName("BAC_SI").orElseThrow();
-        Role recRole = roleRepository.findByRoleName("LE_TAN").orElseThrow();
 
         StaffProfile doc = createStaffWithBranchRole("bs_rt", "BAC_SI", "BS Role Test", b1);
         StaffProfile rec = createStaffWithBranchRole("lt_rt", "LE_TAN", "LT Role Test", b1);
@@ -390,10 +376,9 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
                 .andExpect(status().isForbidden());
 
         // 6. Đổi nhân viên từ Bác sĩ sang Lễ tân -> tab biến mất, API bị 403, dữ liệu phân công vẫn được giữ nguyên trong DB
-        StaffBranchAssignment sba = staffBranchAssignmentRepository
-                .findByStaffStaffIdAndStatus(doc.getStaffId(), AssignmentStatus.ACTIVE).get(0);
-        sba.setRole(recRole);
-        staffBranchAssignmentRepository.saveAndFlush(sba);
+        User docU = doc.getUser();
+        docU.setPrimaryRole(PrimaryRole.RECEPTIONIST);
+        userRepository.saveAndFlush(docU);
 
         mockMvc.perform(get("/admin/staffs/" + doc.getStaffId()).session(adminSession))
                 .andExpect(status().isOk())
@@ -403,14 +388,12 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
                         .session(adminSession))
                 .andExpect(status().isForbidden());
 
-        assertFalse(roomAssignmentRepository.findByBranchBranchIdAndStaffStaffIdOrderByAssignmentIdAsc(
-                b1.getBranchId(), doc.getStaffId()).isEmpty());
-        assertFalse(servicePermissionRepository.findByStaffStaffIdOrderByPermissionIdAsc(
-                doc.getStaffId()).isEmpty());
+        StaffProfile reloadedDoc = staffProfileRepository.findById(doc.getStaffId()).orElseThrow();
+        assertFalse(reloadedDoc.getServicePermissionsList().isEmpty());
 
         // Đổi lại thành Bác sĩ -> tab hiện lại và dữ liệu cũ vẫn còn nguyên
-        sba.setRole(doctorRole);
-        staffBranchAssignmentRepository.saveAndFlush(sba);
+        docU.setPrimaryRole(PrimaryRole.DOCTOR);
+        userRepository.saveAndFlush(docU);
         mockMvc.perform(get("/admin/staffs/" + doc.getStaffId()).session(adminSession))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("tab-resource-perms")));
@@ -423,17 +406,17 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
         sp.setStaffCode("STF" + Math.abs(System.nanoTime() % 1_000_000_000L));
         sp.setFullName(fullName);
         sp.setStatus(StaffStatus.ACTIVE);
-        sp = staffProfileRepository.saveAndFlush(sp);
-
-        Role role = roleRepository.findByRoleName(roleName).orElseThrow();
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(sp);
-        sba.setBranch(branch);
-        sba.setRole(role);
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        sba.setIsPrimary(true);
-        sba.setStartDate(java.time.LocalDate.now().minusDays(1));
-        staffBranchAssignmentRepository.saveAndFlush(sba);
-        return sp;
+        sp.setPrimaryBranch(branch);
+        sp.getOrCreateEmploymentProfile().setBranchAssignments(List.of(
+                StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                        .branchId(branch.getBranchId())
+                        .branchCode(branch.getBranchCode())
+                        .branchName(branch.getBranchName())
+                        .isPrimary(true)
+                        .startDate(java.time.LocalDate.now().minusDays(1))
+                        .status(AssignmentStatus.ACTIVE)
+                        .build()
+        ));
+        return staffProfileRepository.saveAndFlush(sp);
     }
 }

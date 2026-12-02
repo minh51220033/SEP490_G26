@@ -717,11 +717,8 @@ class ChatServiceImplTest {
         when(staffProfileRepository.findByUser_UserId(35L)).thenReturn(Optional.of(accStaff));
         assertEquals("KE_TOAN", chatService.resolvePrimaryRoleCode(35L));
 
-        Role role = new Role();
-        role.setRoleName("THU_NGAN");
-        role.setIsActive(true);
         User entUser = activeUser(36L, "tn36", UserType.STAFF, branch1);
-        entUser.setRoles(Set.of(role));
+        entUser.setPrimaryRole(com.cvdcms.entity.enums.PrimaryRole.ACCOUNTANT);
         when(userRepository.hasActiveAdminRole(36L)).thenReturn(false);
         when(conversationRepository.findActiveRoleNamesByUserId(36L)).thenReturn(List.of());
         when(staffProfileRepository.findByUser_UserId(36L)).thenReturn(Optional.empty());

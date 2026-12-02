@@ -46,11 +46,9 @@ public class RefundProcessReportTest {
     @Mock
     private StaffProfileRepository staffProfileRepository;
     @Mock
-    private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
-    @Mock
     private UserRepository userRepository;
     @Mock
-    private RefundRepository refundRepository;
+    private FinancialTransactionRepository refundRepository;
     @Mock
     private LoyaltyService loyaltyService;
 
@@ -68,7 +66,7 @@ public class RefundProcessReportTest {
         refundService = new RefundServiceImpl(
                 refundRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
-                staffBranchAssignmentRepository, userRepository, loyaltyService
+                userRepository, loyaltyService
         );
 
         mockBranch = new Branch();
@@ -141,7 +139,7 @@ public class RefundProcessReportTest {
                 when(userRepository.findById(1L)).thenReturn(Optional.of(mockAdminUser));
                 when(staffProfileRepository.findByUser_UserId(1L)).thenReturn(Optional.of(mockAccountantStaff));
                 when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);
-                when(refundRepository.save(any(Refund.class))).thenAnswer(inv -> inv.getArgument(0));
+                when(refundRepository.save(any(FinancialTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
         
                 RefundRequestDTO req = new RefundRequestDTO();
                 req.setInvoiceId(10L);
@@ -150,7 +148,7 @@ public class RefundProcessReportTest {
                 req.setReason("Hủy dịch vụ nha chu");
                 req.setReduceInvoiceTotal(true); // Giảm cả nghĩa vụ nợ
         
-                Refund refund = refundService.processRefund(req, 1L);
+                FinancialTransaction refund = refundService.processRefund(req, 1L);
         
                 assertNotNull(refund);
                 assertEquals(new BigDecimal("2000000"), refund.getAmount());
@@ -168,7 +166,7 @@ public class RefundProcessReportTest {
     @Test
     @DisplayName("UTCID03 - N - Khóa chống submit đúp hoàn tiền thông qua idempotencyKey")
     void UTCID03() throws Exception {
-        Refund existing = new Refund();
+        FinancialTransaction existing = new FinancialTransaction();
                 existing.setRefundId(55L);
                 existing.setIdempotencyKey("KEY-XYZ-123");
                 existing.setAmount(new BigDecimal("500000"));
@@ -182,7 +180,7 @@ public class RefundProcessReportTest {
                 when(userRepository.findById(1L)).thenReturn(Optional.of(mockAdminUser));
                 when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);
                 when(staffProfileRepository.findByUser_UserId(1L)).thenReturn(Optional.of(mockAccountantStaff));
-                when(refundRepository.findByIdempotencyKey("KEY-XYZ-123")).thenReturn(Optional.of(existing));
+                when(refundRepository.findByIdempotencyKeyNative(anyList(), eq("KEY-XYZ-123"))).thenReturn(Optional.of(existing));
         
                 RefundRequestDTO req = new RefundRequestDTO();
                 req.setIdempotencyKey("KEY-XYZ-123");
@@ -190,7 +188,7 @@ public class RefundProcessReportTest {
                 req.setAmount(new BigDecimal("500000"));
                 req.setReason("Khách yêu cầu hoàn tiền");
         
-                Refund result = refundService.processRefund(req, 1L);
+                FinancialTransaction result = refundService.processRefund(req, 1L);
                 assertEquals(55L, result.getRefundId());
                 verify(invoiceRepository, never()).findById(any());
     }
@@ -198,7 +196,7 @@ public class RefundProcessReportTest {
     @Test
     @DisplayName("UTCID04 - A - Phát hiện xung đột khi gửi cùng idempotencyKey nhưng khác hóa đơn hoặc số tiền hoàn")
     void UTCID04() throws Exception {
-        Refund existing = new Refund();
+        FinancialTransaction existing = new FinancialTransaction();
                 existing.setRefundId(55L);
                 existing.setIdempotencyKey("KEY-XYZ-999");
                 existing.setAmount(new BigDecimal("500000"));
@@ -212,7 +210,7 @@ public class RefundProcessReportTest {
                 when(userRepository.findById(1L)).thenReturn(Optional.of(mockAdminUser));
                 when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);
                 when(staffProfileRepository.findByUser_UserId(1L)).thenReturn(Optional.of(mockAccountantStaff));
-                when(refundRepository.findByIdempotencyKey("KEY-XYZ-999")).thenReturn(Optional.of(existing));
+                when(refundRepository.findByIdempotencyKeyNative(anyList(), eq("KEY-XYZ-999"))).thenReturn(Optional.of(existing));
         
                 RefundRequestDTO req = new RefundRequestDTO();
                 req.setIdempotencyKey("KEY-XYZ-999");
@@ -230,7 +228,7 @@ public class RefundProcessReportTest {
     @Test
     @DisplayName("UTCID05 - A - Phát hiện xung đột Idempotency khi cùng key nhưng đổi cờ reduceInvoiceTotal")
     void UTCID05() throws Exception {
-        Refund existing = new Refund();
+        FinancialTransaction existing = new FinancialTransaction();
                 existing.setRefundId(66L);
                 existing.setIdempotencyKey("KEY-XYZ-FLAG");
                 existing.setAmount(new BigDecimal("500000"));
@@ -244,7 +242,7 @@ public class RefundProcessReportTest {
                 when(userRepository.findById(1L)).thenReturn(Optional.of(mockAdminUser));
                 when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);
                 when(staffProfileRepository.findByUser_UserId(1L)).thenReturn(Optional.of(mockAccountantStaff));
-                when(refundRepository.findByIdempotencyKey("KEY-XYZ-FLAG")).thenReturn(Optional.of(existing));
+                when(refundRepository.findByIdempotencyKeyNative(anyList(), eq("KEY-XYZ-FLAG"))).thenReturn(Optional.of(existing));
         
                 RefundRequestDTO req = new RefundRequestDTO();
                 req.setIdempotencyKey("KEY-XYZ-FLAG");

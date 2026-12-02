@@ -2,7 +2,6 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.ClinicResource;
 import com.cvdcms.entity.Service;
-import com.cvdcms.entity.ServiceResourceRequirement;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.StaffShift;
 import com.cvdcms.entity.enums.ChairStatus;
@@ -13,10 +12,10 @@ import com.cvdcms.entity.enums.EquipmentStatus;
 import com.cvdcms.entity.enums.RoomStatus;
 import com.cvdcms.entity.enums.RoomType;
 import com.cvdcms.entity.enums.ServiceType;
+import com.cvdcms.entity.vo.ServiceSchedulingConfigVO;
 import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.repository.ClinicResourceRepository;
 import com.cvdcms.repository.ServiceRepository;
-import com.cvdcms.repository.ServiceResourceRequirementRepository;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.StaffShiftRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,9 +39,6 @@ public class DoctorClinicalCapabilityService {
 
     @Autowired(required = false)
     private StaffShiftRepository staffShiftRepo;
-
-    @Autowired(required = false)
-    private ServiceResourceRequirementRepository serviceResourceRequirementRepo;
 
     @Autowired(required = false)
     private ClinicResourceRepository clinicResourceRepo;
@@ -290,17 +286,18 @@ public class DoctorClinicalCapabilityService {
         }
 
         // 2. Kiểm tra phòng hiện tại có đáp ứng yêu cầu phòng và thiết bị chuyên dụng của dịch vụ không
-        if (serviceId != null && serviceResourceRequirementRepo != null && clinicResourceRepo != null) {
-            List<ServiceResourceRequirement> reqs = serviceResourceRequirementRepo
-                    .findByServiceServiceIdOrderByRequirementIdAsc(serviceId);
-            if (reqs != null && !reqs.isEmpty()) {
-                List<ServiceResourceRequirement> roomReqs = reqs.stream()
+        if (serviceId != null && serviceRepo != null && clinicResourceRepo != null) {
+            List<ServiceSchedulingConfigVO.ResourceRequirementVO> reqs = serviceRepo.findById(serviceId)
+                    .map(Service::getResourceRequirements)
+                    .orElse(List.of());
+            if (!reqs.isEmpty()) {
+                List<ServiceSchedulingConfigVO.ResourceRequirementVO> roomReqs = reqs.stream()
                         .filter(r -> Boolean.TRUE.equals(r.getIsRequired())
-                                && (r.getRoom() != null || r.getRoomType() != null))
+                                && (r.getRoomId() != null || r.getRoomType() != null))
                         .toList();
-                List<ServiceResourceRequirement> equipReqs = reqs.stream()
+                List<ServiceSchedulingConfigVO.ResourceRequirementVO> equipReqs = reqs.stream()
                         .filter(r -> Boolean.TRUE.equals(r.getIsRequired())
-                                && (r.getEquipment() != null || r.getEquipmentType() != null))
+                                && (r.getEquipmentId() != null || r.getEquipmentType() != null))
                         .toList();
                 if (!roomReqs.isEmpty() || !equipReqs.isEmpty()) {
                     ClinicResource currentRoom = visitRoomId != null
@@ -377,14 +374,15 @@ public class DoctorClinicalCapabilityService {
         }
 
         Set<Long> serviceRooms = null;
-        if (serviceId != null && serviceResourceRequirementRepo != null && clinicResourceRepo != null) {
-            List<ServiceResourceRequirement> allReqs = serviceResourceRequirementRepo
-                    .findByServiceServiceIdOrderByRequirementIdAsc(serviceId);
-            List<ServiceResourceRequirement> roomReqs = allReqs.stream()
-                    .filter(r -> Boolean.TRUE.equals(r.getIsRequired()) && (r.getRoom() != null || r.getRoomType() != null))
+        if (serviceId != null && serviceRepo != null && clinicResourceRepo != null) {
+            List<ServiceSchedulingConfigVO.ResourceRequirementVO> allReqs = serviceRepo.findById(serviceId)
+                    .map(Service::getResourceRequirements)
+                    .orElse(List.of());
+            List<ServiceSchedulingConfigVO.ResourceRequirementVO> roomReqs = allReqs.stream()
+                    .filter(r -> Boolean.TRUE.equals(r.getIsRequired()) && (r.getRoomId() != null || r.getRoomType() != null))
                     .toList();
-            List<ServiceResourceRequirement> equipReqs = allReqs.stream()
-                    .filter(r -> Boolean.TRUE.equals(r.getIsRequired()) && (r.getEquipment() != null || r.getEquipmentType() != null))
+            List<ServiceSchedulingConfigVO.ResourceRequirementVO> equipReqs = allReqs.stream()
+                    .filter(r -> Boolean.TRUE.equals(r.getIsRequired()) && (r.getEquipmentId() != null || r.getEquipmentType() != null))
                     .toList();
             if (!roomReqs.isEmpty() || !equipReqs.isEmpty()) {
                 List<ClinicResource> activeEquipments = !equipReqs.isEmpty()
@@ -421,7 +419,7 @@ public class DoctorClinicalCapabilityService {
     }
 
     public boolean doesRoomMatchServiceRequirement(ClinicResource room, Long serviceId) {
-        if (room == null || serviceId == null || serviceResourceRequirementRepo == null) {
+        if (room == null || serviceId == null || serviceRepo == null) {
             return true;
         }
         return doesRoomMatchServiceRequirement(room.getRoomId(), room.getRoomType(),
@@ -429,13 +427,14 @@ public class DoctorClinicalCapabilityService {
     }
 
     private boolean doesRoomMatchServiceRequirement(Long roomId, RoomType roomType, Long branchId, Long serviceId) {
-        List<ServiceResourceRequirement> allReqs = serviceResourceRequirementRepo
-                .findByServiceServiceIdOrderByRequirementIdAsc(serviceId);
-        List<ServiceResourceRequirement> roomReqs = allReqs.stream()
-                .filter(r -> Boolean.TRUE.equals(r.getIsRequired()) && (r.getRoom() != null || r.getRoomType() != null))
+        List<ServiceSchedulingConfigVO.ResourceRequirementVO> allReqs = serviceRepo.findById(serviceId)
+                .map(Service::getResourceRequirements)
+                .orElse(List.of());
+        List<ServiceSchedulingConfigVO.ResourceRequirementVO> roomReqs = allReqs.stream()
+                .filter(r -> Boolean.TRUE.equals(r.getIsRequired()) && (r.getRoomId() != null || r.getRoomType() != null))
                 .toList();
-        List<ServiceResourceRequirement> equipReqs = allReqs.stream()
-                .filter(r -> Boolean.TRUE.equals(r.getIsRequired()) && (r.getEquipment() != null || r.getEquipmentType() != null))
+        List<ServiceSchedulingConfigVO.ResourceRequirementVO> equipReqs = allReqs.stream()
+                .filter(r -> Boolean.TRUE.equals(r.getIsRequired()) && (r.getEquipmentId() != null || r.getEquipmentType() != null))
                 .toList();
         if (!roomReqs.isEmpty() && roomReqs.stream().noneMatch(req -> matchesRoomRequirement(roomId, roomType, req))) {
             return false;
@@ -453,7 +452,7 @@ public class DoctorClinicalCapabilityService {
     }
 
     private boolean matchesEquipmentRequirements(Long roomId,
-                                                 List<ServiceResourceRequirement> equipReqs,
+                                                 List<ServiceSchedulingConfigVO.ResourceRequirementVO> equipReqs,
                                                  List<ClinicResource> activeBranchEquipments) {
         if (equipReqs == null || equipReqs.isEmpty()) {
             return true;
@@ -465,7 +464,7 @@ public class DoctorClinicalCapabilityService {
             if (eq.getEquipmentStatus() != EquipmentStatus.ACTIVE) {
                 return false;
             }
-            if (req.getEquipment() != null && !Objects.equals(eq.getEquipmentId(), req.getEquipment().getEquipmentId())) {
+            if (req.getEquipmentId() != null && !Objects.equals(eq.getEquipmentId(), req.getEquipmentId())) {
                 return false;
             }
             if (req.getEquipmentType() != null && eq.getEquipmentType() != req.getEquipmentType()) {
@@ -502,18 +501,18 @@ public class DoctorClinicalCapabilityService {
         };
     }
 
-    private boolean matchesRoomRequirement(ClinicResource room, ServiceResourceRequirement req) {
+    private boolean matchesRoomRequirement(ClinicResource room, ServiceSchedulingConfigVO.ResourceRequirementVO req) {
         if (room == null || req == null) {
             return false;
         }
         return matchesRoomRequirement(room.getRoomId(), room.getRoomType(), req);
     }
 
-    private boolean matchesRoomRequirement(Long roomId, RoomType roomType, ServiceResourceRequirement req) {
+    private boolean matchesRoomRequirement(Long roomId, RoomType roomType, ServiceSchedulingConfigVO.ResourceRequirementVO req) {
         if (req == null) {
             return false;
         }
-        if (req.getRoom() != null && !Objects.equals(roomId, req.getRoom().getRoomId())) {
+        if (req.getRoomId() != null && !Objects.equals(roomId, req.getRoomId())) {
             return false;
         }
         if (req.getRoomType() != null && roomType != req.getRoomType()) {

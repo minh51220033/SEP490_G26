@@ -4,7 +4,11 @@ import com.cvdcms.DTO.SupplierDebtSummaryDTO;
 import com.cvdcms.DTO.SupplierPaymentCreateDTO;
 import com.cvdcms.DTO.SupplierPaymentResponseDTO;
 import com.cvdcms.entity.*;
+import com.cvdcms.entity.enums.FinancialPaymentMethod;
+import com.cvdcms.entity.enums.FinancialTxCategory;
+import com.cvdcms.entity.enums.FinancialTxStatus;
 import com.cvdcms.entity.enums.StaffStatus;
+import com.cvdcms.entity.enums.StockMovementType;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.impl.SupplierPaymentServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,8 +39,8 @@ class SupplierPaymentServiceTest {
 
     @Mock private SupplierRepository supplierRepository;
     @Mock private BranchRepository branchRepository;
-    @Mock private StockReceiptRepository receiptRepository;
-    @Mock private SupplierPaymentRepository paymentRepository;
+    @Mock private StockMovementRepository receiptRepository;
+    @Mock private FinancialTransactionRepository paymentRepository;
     @Mock private StaffProfileRepository staffRepository;
     @Mock private UserRepository userRepository;
     @Mock private BranchAccessService accessService;
@@ -107,7 +111,7 @@ class SupplierPaymentServiceTest {
                         new Object[]{10L, 3, new BigDecimal("5000000.00")},
                         new Object[]{11L, 1, new BigDecimal("1000000.00")}
                 ));
-        when(paymentRepository.aggregatePaidByBranchAndSuppliers(eq(1L), anyList()))
+        when(paymentRepository.aggregateSupplierPaidByBranchAndSuppliers(eq(1L), anyList()))
                 .thenReturn(List.<Object[]>of(
                         new Object[]{10L, new BigDecimal("2000000.00")},
                         new Object[]{11L, new BigDecimal("1200000.00")}
@@ -131,18 +135,21 @@ class SupplierPaymentServiceTest {
                 assertThrows(ResponseStatusException.class,
                         () -> paymentService.searchPayments(1L, null, null, LocalDate.now(), LocalDate.now().minusDays(1), pageable, 1L)).getStatusCode());
 
-        SupplierPayment sp = new SupplierPayment();
-        sp.setSupplierPaymentId(100L);
-        sp.setPaymentCode("PC100");
+        FinancialTransaction sp = new FinancialTransaction();
+        sp.setTxId(100L);
+        sp.setTxCode("PC100");
+        sp.setTxCategory(FinancialTxCategory.SUPPLIER_PAYMENT);
         sp.setBranch(branch);
         sp.setSupplier(supplier);
         sp.setPaymentDate(LocalDate.now());
         sp.setAmount(new BigDecimal("500000.00"));
-        sp.setPaymentMethod("CASH");
-        sp.setPaidBy(staff);
+        sp.setTxPaymentMethod(FinancialPaymentMethod.CASH);
+        sp.setStaff(staff);
+        sp.setStatus(FinancialTxStatus.COMPLETED);
+        sp.setTransactedAt(LocalDateTime.now());
 
-        when(paymentRepository.searchPayments(1L, 10L, "PC", null, null, pageable))
-                .thenReturn(new PageImpl<>(List.of(sp), pageable, 1));
+        when(paymentRepository.findSupplierPayments(1L, 10L, null, null))
+                .thenReturn(List.of(sp));
 
         Page<SupplierPaymentResponseDTO> res = paymentService.searchPayments(1L, 10L, " PC ", null, null, pageable, 1L);
         assertEquals(1, res.getTotalElements());
@@ -185,10 +192,10 @@ class SupplierPaymentServiceTest {
         when(accessService.canAccessBranch(1L, 1L)).thenReturn(true);
         when(branchRepository.findById(1L)).thenReturn(Optional.of(branch));
         when(supplierRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(supplier));
-        when(receiptRepository.sumTotalAmountByBranchAndSupplier(1L, 10L)).thenReturn(new BigDecimal("1000000.00"));
-        when(paymentRepository.sumPaidAmountByBranchAndSupplier(1L, 10L)).thenReturn(BigDecimal.ZERO);
+        when(receiptRepository.sumReceiptAmountByBranchAndSupplier(1L, 10L)).thenReturn(new BigDecimal("1000000.00"));
+        when(paymentRepository.sumSupplierPaidByBranchAndSupplier(1L, 10L)).thenReturn(BigDecimal.ZERO);
         when(staffRepository.findByUser_UserId(1L)).thenReturn(Optional.of(staff));
-        when(paymentRepository.save(any(SupplierPayment.class))).thenAnswer(i -> i.getArgument(0));
+        when(paymentRepository.save(any(FinancialTransaction.class))).thenAnswer(i -> i.getArgument(0));
 
         // Lần 1 với clientRequestId thành công
         SupplierPaymentCreateDTO first = validDto();
@@ -206,8 +213,10 @@ class SupplierPaymentServiceTest {
         // Trùng giao dịch 5 giây từ DB
         SupplierPaymentCreateDTO dupDb = validDto();
         dupDb.setClientRequestId("REQ-UNIQ-2");
-        when(paymentRepository.existsRecentDuplicatePayment(eq(1L), eq(10L), isNull(), eq(new BigDecimal("200000.00")), any(LocalDateTime.class)))
-                .thenReturn(true);
+        FinancialTransaction dupTx = new FinancialTransaction();
+        dupTx.setTxId(999L);
+        when(paymentRepository.findRecentDuplicateSupplierPayments(eq(1L), eq(10L), eq(new BigDecimal("200000.00")), any(LocalDateTime.class)))
+                .thenReturn(List.of(dupTx));
         ResponseStatusException dbEx = assertThrows(ResponseStatusException.class,
                 () -> paymentService.createPayment(dupDb, 1L));
         assertEquals(HttpStatus.BAD_REQUEST, dbEx.getStatusCode());
@@ -220,12 +229,14 @@ class SupplierPaymentServiceTest {
         when(branchRepository.findById(1L)).thenReturn(Optional.of(branch));
         when(supplierRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(supplier));
 
-        StockReceipt wrongBranchReceipt = new StockReceipt();
-        wrongBranchReceipt.setReceiptId(50L);
-        wrongBranchReceipt.setReceiptCode("PN050");
+        StockMovement wrongBranchReceipt = new StockMovement();
+        wrongBranchReceipt.setMovementId(50L);
+        wrongBranchReceipt.setMovementCode("PN050");
+        wrongBranchReceipt.setMovementType(StockMovementType.RECEIPT);
         wrongBranchReceipt.setBranch(otherBranch);
         wrongBranchReceipt.setSupplier(supplier);
-        wrongBranchReceipt.setTotalAmount(new BigDecimal("500000.00"));
+        wrongBranchReceipt.setQtyChange(new BigDecimal("2.000"));
+        wrongBranchReceipt.setUnitCost(new BigDecimal("250000.00"));
         when(receiptRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(wrongBranchReceipt));
 
         SupplierPaymentCreateDTO dto = validDto();
@@ -235,12 +246,23 @@ class SupplierPaymentServiceTest {
 
         // Đúng chi nhánh nhưng phiếu đã trả đủ
         wrongBranchReceipt.setBranch(branch);
-        when(paymentRepository.sumPaidAmountByReceipt(50L)).thenReturn(new BigDecimal("500000.00"));
+        when(receiptRepository.sumReceiptTotalByMovementCode("PN050")).thenReturn(new BigDecimal("500000.00"));
+        FinancialTransaction paidFull = new FinancialTransaction();
+        paidFull.setReceiptMovementId(50L);
+        paidFull.setReceiptCode("PN050");
+        paidFull.setAmount(new BigDecimal("500000.00"));
+        paidFull.setStatus(FinancialTxStatus.COMPLETED);
+        when(paymentRepository.findSupplierPayments(1L, 10L, null, null)).thenReturn(List.of(paidFull));
         assertEquals(HttpStatus.BAD_REQUEST,
                 assertThrows(ResponseStatusException.class, () -> paymentService.createPayment(dto, 1L)).getStatusCode());
 
         // Phiếu còn nợ 100.000 nhưng trả 200.000
-        when(paymentRepository.sumPaidAmountByReceipt(50L)).thenReturn(new BigDecimal("400000.00"));
+        FinancialTransaction paidPartial = new FinancialTransaction();
+        paidPartial.setReceiptMovementId(50L);
+        paidPartial.setReceiptCode("PN050");
+        paidPartial.setAmount(new BigDecimal("400000.00"));
+        paidPartial.setStatus(FinancialTxStatus.COMPLETED);
+        when(paymentRepository.findSupplierPayments(1L, 10L, null, null)).thenReturn(List.of(paidPartial));
         assertEquals(HttpStatus.BAD_REQUEST,
                 assertThrows(ResponseStatusException.class, () -> paymentService.createPayment(dto, 1L)).getStatusCode());
     }
@@ -252,20 +274,28 @@ class SupplierPaymentServiceTest {
         when(branchRepository.findById(1L)).thenReturn(Optional.of(branch));
         when(supplierRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(supplier));
 
-        StockReceipt receipt = new StockReceipt();
-        receipt.setReceiptId(50L);
-        receipt.setReceiptCode("PN050");
+        StockMovement receipt = new StockMovement();
+        receipt.setMovementId(50L);
+        receipt.setMovementCode("PN050");
+        receipt.setMovementType(StockMovementType.RECEIPT);
         receipt.setBranch(branch);
         receipt.setSupplier(supplier);
-        receipt.setTotalAmount(new BigDecimal("1000000.00"));
+        receipt.setQtyChange(new BigDecimal("4.000"));
+        receipt.setUnitCost(new BigDecimal("250000.00"));
         when(receiptRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(receipt));
-        when(paymentRepository.sumPaidAmountByReceipt(50L)).thenReturn(new BigDecimal("200000.00"));
-        when(receiptRepository.sumTotalAmountByBranchAndSupplier(1L, 10L)).thenReturn(new BigDecimal("1000000.00"));
-        when(paymentRepository.sumPaidAmountByBranchAndSupplier(1L, 10L)).thenReturn(new BigDecimal("200000.00"));
+        when(receiptRepository.sumReceiptTotalByMovementCode("PN050")).thenReturn(new BigDecimal("1000000.00"));
+        FinancialTransaction existingPaid = new FinancialTransaction();
+        existingPaid.setReceiptMovementId(50L);
+        existingPaid.setReceiptCode("PN050");
+        existingPaid.setAmount(new BigDecimal("200000.00"));
+        existingPaid.setStatus(FinancialTxStatus.COMPLETED);
+        when(paymentRepository.findSupplierPayments(1L, 10L, null, null)).thenReturn(List.of(existingPaid));
+        when(receiptRepository.sumReceiptAmountByBranchAndSupplier(1L, 10L)).thenReturn(new BigDecimal("1000000.00"));
+        when(paymentRepository.sumSupplierPaidByBranchAndSupplier(1L, 10L)).thenReturn(new BigDecimal("200000.00"));
         when(staffRepository.findByUser_UserId(1L)).thenReturn(Optional.of(staff));
-        when(paymentRepository.save(any(SupplierPayment.class))).thenAnswer(inv -> {
-            SupplierPayment p = inv.getArgument(0);
-            p.setSupplierPaymentId(88L);
+        when(paymentRepository.save(any(FinancialTransaction.class))).thenAnswer(inv -> {
+            FinancialTransaction p = inv.getArgument(0);
+            p.setTxId(88L);
             return p;
         });
 

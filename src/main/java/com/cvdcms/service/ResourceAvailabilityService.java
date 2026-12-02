@@ -6,6 +6,8 @@ import com.cvdcms.DTO.availability.ResourceAvailabilityResult;
 import com.cvdcms.DTO.availability.ServiceTimeWindow;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.AppointmentSchedulingSnapshotVO;
+import com.cvdcms.entity.vo.ServiceSchedulingConfigVO;
 import com.cvdcms.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,13 +31,13 @@ public class ResourceAvailabilityService {
             AppointmentStatus.CHECKED_IN
     );
 
+    private record ApptReservation(Appointment appointment, AppointmentSchedulingSnapshotVO.ResourceReservationVO res) {}
+
     private final BranchRepository branchRepository;
     private final ServiceRepository serviceRepository;
     private final StaffShiftRepository staffShiftRepository;
     private final LeaveRequestRepository leaveRequestRepository;
-    private final ServiceResourceRequirementRepository serviceRequirementRepository;
     private final ClinicResourceRepository clinicResourceRepository;
-    private final AppointmentResourceReservationRepository reservationRepository;
     private final AppointmentRepository appointmentRepository;
     private final BranchTransitionRuleService transitionRuleService;
 
@@ -44,18 +46,14 @@ public class ResourceAvailabilityService {
             ServiceRepository serviceRepository,
             StaffShiftRepository staffShiftRepository,
             LeaveRequestRepository leaveRequestRepository,
-            ServiceResourceRequirementRepository serviceRequirementRepository,
             ClinicResourceRepository clinicResourceRepository,
-            AppointmentResourceReservationRepository reservationRepository,
             AppointmentRepository appointmentRepository,
             BranchTransitionRuleService transitionRuleService) {
         this.branchRepository = branchRepository;
         this.serviceRepository = serviceRepository;
         this.staffShiftRepository = staffShiftRepository;
         this.leaveRequestRepository = leaveRequestRepository;
-        this.serviceRequirementRepository = serviceRequirementRepository;
         this.clinicResourceRepository = clinicResourceRepository;
-        this.reservationRepository = reservationRepository;
         this.appointmentRepository = appointmentRepository;
         this.transitionRuleService = transitionRuleService;
     }
@@ -109,8 +107,7 @@ public class ResourceAvailabilityService {
                             + window.doctorStart().toLocalTime() + ", " + window.doctorEnd().toLocalTime() + ")."));
         }
 
-        List<ServiceResourceRequirement> serviceReqs = serviceRequirementRepository
-                .findByServiceServiceIdOrderByRequirementIdAsc(service.getServiceId());
+        List<ServiceSchedulingConfigVO.ResourceRequirementVO> serviceReqs = service.getResourceRequirements();
 
         int maxBranchBuffer = transitionRuleService.getActiveRules(request.branchId()).stream()
                 .mapToInt(r -> r.getTravelBufferMinutes() != null ? r.getTravelBufferMinutes() : 0)
@@ -124,17 +121,21 @@ public class ResourceAvailabilityService {
 
         LocalDateTime docQueryStart = window.doctorStart().minusMinutes(maxBranchBuffer);
         LocalDateTime docQueryEnd = window.doctorEnd().plusMinutes(maxBranchBuffer);
-        List<AppointmentResourceReservation> doctorReservations = reservationRepository
-                .findActiveDoctorReservationsInRange(candidateDoctorIds, docQueryStart, docQueryEnd);
         List<Appointment> doctorAppointments = appointmentRepository
                 .findActiveByDoctorIdsAndDateWithDetails(candidateDoctorIds, date, ACTIVE_APPOINTMENT_STATUSES);
+        List<ApptReservation> doctorReservations = extractReservations(
+                doctorAppointments,
+                EnumSet.of(ReservationResourceType.DOCTOR),
+                docQueryStart,
+                docQueryEnd);
 
-        List<AppointmentResourceReservation> branchOverlapReservations = reservationRepository
-                .findActiveBranchReservationsByTypesInRange(
-                        request.branchId(),
-                        List.of(ReservationResourceType.ROOM, ReservationResourceType.CHAIR, ReservationResourceType.EQUIPMENT),
-                        window.t0(),
-                        window.t3());
+        List<Appointment> branchAppointments = appointmentRepository
+                .findActiveByBranchIdAndDateWithDetails(request.branchId(), date, ACTIVE_APPOINTMENT_STATUSES);
+        List<ApptReservation> branchOverlapReservations = extractReservations(
+                branchAppointments,
+                EnumSet.of(ReservationResourceType.ROOM, ReservationResourceType.CHAIR, ReservationResourceType.EQUIPMENT),
+                window.t0(),
+                window.t3());
 
         List<ClinicResource> activeBranchEquipments = hasEquipmentRequirement(serviceReqs)
                 ? clinicResourceRepository.findByBranchBranchIdAndResourceTypeAndStatusOrderByResourceCodeAsc(
@@ -323,8 +324,8 @@ public class ResourceAvailabilityService {
         return false;
     }
 
-    private boolean roomMatchesRequirements(ClinicResource room, List<ServiceResourceRequirement> reqs) {
-        List<ServiceResourceRequirement> roomTypeReqs = reqs.stream()
+    private boolean roomMatchesRequirements(ClinicResource room, List<ServiceSchedulingConfigVO.ResourceRequirementVO> reqs) {
+        List<ServiceSchedulingConfigVO.ResourceRequirementVO> roomTypeReqs = reqs.stream()
                 .filter(r -> r.getResourceKind() == ResourceRequirementKind.ROOM_TYPE && Boolean.TRUE.equals(r.getIsRequired()))
                 .toList();
         if (!roomTypeReqs.isEmpty()) {
@@ -333,12 +334,12 @@ public class ResourceAvailabilityService {
                 return false;
             }
         }
-        List<ServiceResourceRequirement> specificRoomReqs = reqs.stream()
+        List<ServiceSchedulingConfigVO.ResourceRequirementVO> specificRoomReqs = reqs.stream()
                 .filter(r -> r.getResourceKind() == ResourceRequirementKind.SPECIFIC_ROOM && Boolean.TRUE.equals(r.getIsRequired()))
                 .toList();
         if (!specificRoomReqs.isEmpty()) {
             return specificRoomReqs.stream()
-                    .anyMatch(r -> r.getRoom() != null && Objects.equals(room.getRoomId(), r.getRoom().getRoomId()));
+                    .anyMatch(r -> r.getRoomId() != null && Objects.equals(room.getRoomId(), r.getRoomId()));
         }
         return true;
     }
@@ -349,24 +350,25 @@ public class ResourceAvailabilityService {
             ClinicResource candidateRoom,
             ServiceTimeWindow window,
             Long excludeAppointmentId,
-            List<AppointmentResourceReservation> doctorReservations,
+            List<ApptReservation> doctorReservations,
             List<Appointment> doctorAppointments,
             List<String> diagnostics,
             String doctorCode) {
         Set<Long> reservationCoveredApptIds = new HashSet<>();
 
-        for (AppointmentResourceReservation res : doctorReservations) {
+        for (ApptReservation item : doctorReservations) {
+            var res = item.res();
             if (!Objects.equals(doctorId, res.getResourceId())) {
                 continue;
             }
-            Appointment appt = res.getAppointment();
+            Appointment appt = item.appointment();
             if (excludeAppointmentId != null && Objects.equals(excludeAppointmentId, appt.getAppointmentId())) {
                 continue;
             }
             reservationCoveredApptIds.add(appt.getAppointmentId());
 
             ClinicResource existingRoom = appt.getAssignedRoom();
-            boolean sameBranch = res.getBranch() != null && Objects.equals(branchId, res.getBranch().getBranchId());
+            boolean sameBranch = appt.getBranch() != null && Objects.equals(branchId, appt.getBranch().getBranchId());
             int bufAfterExisting = (sameBranch && existingRoom != null)
                     ? transitionRuleService.resolveBufferMinutes(branchId, existingRoom, candidateRoom) : 0;
             int bufAfterCand = (sameBranch && existingRoom != null)
@@ -439,11 +441,11 @@ public class ResourceAvailabilityService {
             ServiceTimeWindow window,
             Long excludeAppointmentId,
             boolean immediateStart,
-            List<AppointmentResourceReservation> branchOverlapReservations) {
-        List<AppointmentResourceReservation> roomReservations = branchOverlapReservations.stream()
-                .filter(r -> r.getResourceType() == ReservationResourceType.ROOM
-                        && Objects.equals(room.getRoomId(), r.getResourceId())
-                        && (excludeAppointmentId == null || !Objects.equals(excludeAppointmentId, r.getAppointment().getAppointmentId())))
+            List<ApptReservation> branchOverlapReservations) {
+        List<ApptReservation> roomReservations = branchOverlapReservations.stream()
+                .filter(r -> r.res().getResourceType() == ReservationResourceType.ROOM
+                        && Objects.equals(room.getRoomId(), r.res().getResourceId())
+                        && (excludeAppointmentId == null || !Objects.equals(excludeAppointmentId, r.appointment().getAppointmentId())))
                 .toList();
 
         List<ClinicResource> allRoomChairs = clinicResourceRepository
@@ -458,10 +460,10 @@ public class ResourceAvailabilityService {
             roomChairIds.add(c.getChairId());
         }
 
-        List<AppointmentResourceReservation> chairReservationsInRoom = branchOverlapReservations.stream()
-                .filter(r -> r.getResourceType() == ReservationResourceType.CHAIR
-                        && roomChairIds.contains(r.getResourceId())
-                        && (excludeAppointmentId == null || !Objects.equals(excludeAppointmentId, r.getAppointment().getAppointmentId())))
+        List<ApptReservation> chairReservationsInRoom = branchOverlapReservations.stream()
+                .filter(r -> r.res().getResourceType() == ReservationResourceType.CHAIR
+                        && roomChairIds.contains(r.res().getResourceId())
+                        && (excludeAppointmentId == null || !Objects.equals(excludeAppointmentId, r.appointment().getAppointmentId())))
                 .toList();
 
         if (window.roomExclusive()) {
@@ -472,7 +474,7 @@ public class ResourceAvailabilityService {
             }
         } else {
             boolean hasExclusiveBooking = roomReservations.stream()
-                    .anyMatch(r -> Boolean.TRUE.equals(r.getIsRoomExclusive()));
+                    .anyMatch(r -> Boolean.TRUE.equals(r.res().getIsRoomExclusive()));
             if (hasExclusiveBooking) {
                 return new ChairSelectionResult(false, null, "ROOM_EXCLUSIVE_CONFLICT",
                         "Phòng đang bị giữ độc quyền bởi một thủ thuật khác.");
@@ -501,8 +503,8 @@ public class ResourceAvailabilityService {
         }
 
         Set<Long> busyChairIds = new HashSet<>();
-        for (AppointmentResourceReservation cr : chairReservationsInRoom) {
-            busyChairIds.add(cr.getResourceId());
+        for (ApptReservation cr : chairReservationsInRoom) {
+            busyChairIds.add(cr.res().getResourceId());
         }
 
         boolean sawOperationalBusyChair = false;
@@ -526,7 +528,7 @@ public class ResourceAvailabilityService {
                         + window.t0().toLocalTime() + ", " + window.t3().toLocalTime() + ").");
     }
 
-    private boolean hasEquipmentRequirement(List<ServiceResourceRequirement> reqs) {
+    private boolean hasEquipmentRequirement(List<ServiceSchedulingConfigVO.ResourceRequirementVO> reqs) {
         return reqs.stream().anyMatch(r -> r.getResourceKind() == ResourceRequirementKind.EQUIPMENT_TYPE
                 || r.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT);
     }
@@ -541,11 +543,11 @@ public class ResourceAvailabilityService {
             Long branchId,
             ClinicResource room,
             ServiceTimeWindow window,
-            List<ServiceResourceRequirement> serviceReqs,
+            List<ServiceSchedulingConfigVO.ResourceRequirementVO> serviceReqs,
             List<ClinicResource> activeBranchEquipments,
-            List<AppointmentResourceReservation> branchOverlapReservations,
+            List<ApptReservation> branchOverlapReservations,
             Long excludeAppointmentId) {
-        List<ServiceResourceRequirement> eqReqs = serviceReqs.stream()
+        List<ServiceSchedulingConfigVO.ResourceRequirementVO> eqReqs = serviceReqs.stream()
                 .filter(r -> r.getResourceKind() == ResourceRequirementKind.EQUIPMENT_TYPE
                         || r.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT)
                 .toList();
@@ -560,7 +562,7 @@ public class ResourceAvailabilityService {
         List<Long> pickedIds = new ArrayList<>();
         List<String> pickedCodes = new ArrayList<>();
 
-        for (ServiceResourceRequirement req : eqReqs) {
+        for (ServiceSchedulingConfigVO.ResourceRequirementVO req : eqReqs) {
             LocalDateTime[] phaseRange = ResourceTimeIntervalHelper.phaseInterval(window, req.getUsagePhase());
             LocalDateTime eqStart = phaseRange[0];
             LocalDateTime eqEnd = phaseRange[1];
@@ -574,7 +576,7 @@ public class ResourceAvailabilityService {
                     continue;
                 }
                 if (req.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT) {
-                    if (req.getEquipment() == null || !Objects.equals(eq.getEquipmentId(), req.getEquipment().getEquipmentId())) {
+                    if (req.getEquipmentId() == null || !Objects.equals(eq.getEquipmentId(), req.getEquipmentId())) {
                         continue;
                     }
                 } else if (req.getEquipmentType() != null && eq.getEquipmentType() != req.getEquipmentType()) {
@@ -590,10 +592,10 @@ public class ResourceAvailabilityService {
                 }
 
                 boolean overlaps = branchOverlapReservations.stream()
-                        .filter(r -> r.getResourceType() == ReservationResourceType.EQUIPMENT
-                                && Objects.equals(eq.getEquipmentId(), r.getResourceId())
-                                && (excludeAppointmentId == null || !Objects.equals(excludeAppointmentId, r.getAppointment().getAppointmentId())))
-                        .anyMatch(r -> ResourceTimeIntervalHelper.overlapsHalfOpen(eqStart, eqEnd, r.getStartAt(), r.getEndAt()));
+                        .filter(r -> r.res().getResourceType() == ReservationResourceType.EQUIPMENT
+                                && Objects.equals(eq.getEquipmentId(), r.res().getResourceId())
+                                && (excludeAppointmentId == null || !Objects.equals(excludeAppointmentId, r.appointment().getAppointmentId())))
+                        .anyMatch(r -> ResourceTimeIntervalHelper.overlapsHalfOpen(eqStart, eqEnd, r.res().getStartAt(), r.res().getEndAt()));
                 if (!overlaps) {
                     matched = eq;
                     break;
@@ -604,8 +606,8 @@ public class ResourceAvailabilityService {
                 pickedIds.add(matched.getEquipmentId());
                 pickedCodes.add(matched.getEquipmentCode());
             } else if (Boolean.TRUE.equals(req.getIsRequired())) {
-                String label = req.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT && req.getEquipment() != null
-                        ? req.getEquipment().getEquipmentCode()
+                String label = req.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT && req.getEquipmentId() != null
+                        ? "#" + req.getEquipmentId()
                         : String.valueOf(req.getEquipmentType());
                 return new EquipmentSelectionResult(false, List.of(), List.of(),
                         "Thiếu thiết bị ACTIVE bắt buộc (" + label + ") trong pha " + req.getUsagePhase() + ".");
@@ -613,6 +615,32 @@ public class ResourceAvailabilityService {
         }
 
         return new EquipmentSelectionResult(true, pickedIds, pickedCodes, null);
+    }
+
+    private static List<ApptReservation> extractReservations(
+            List<Appointment> appointments,
+            Set<ReservationResourceType> types,
+            LocalDateTime startAt,
+            LocalDateTime endAt) {
+        List<ApptReservation> result = new ArrayList<>();
+        for (Appointment appt : appointments) {
+            if (appt.getSchedulingSnapshot() == null) {
+                continue;
+            }
+            for (AppointmentSchedulingSnapshotVO.ResourceReservationVO res : appt.getReservations()) {
+                if (res.getStatus() != ReservationStatus.RESERVED
+                        || res.getResourceType() == null
+                        || !types.contains(res.getResourceType())
+                        || res.getStartAt() == null
+                        || res.getEndAt() == null) {
+                    continue;
+                }
+                if (res.getStartAt().isBefore(endAt) && res.getEndAt().isAfter(startAt)) {
+                    result.add(new ApptReservation(appt, res));
+                }
+            }
+        }
+        return result;
     }
 
     private static String firstNonNull(String current, String candidate) {

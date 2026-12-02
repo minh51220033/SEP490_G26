@@ -1,7 +1,5 @@
 package com.cvdcms.DTO;
 
-import com.cvdcms.entity.ReceptionPatientRecord;
-
 import com.cvdcms.entity.PatientProfile;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -65,24 +63,12 @@ public record PatientView(
         return "Vãng lai";
     }
 
-    public static PatientView from(ReceptionPatientRecord profile) {
-        return new PatientView(
-                profile.getProfileId(), profile.getPatientCode(), profile.getFullName(),
-                profile.getDob(), profile.getGender(), profile.getPhoneNumber(),
-                profile.getAddress(), profile.getPreferredBranch().getBranchId(),
-                profile.getPreferredBranch().getBranchName(), profile.getStatus(),
-                profile.getGuardianName(), profile.getGuardianPhone(), profile.getGuardianRelationship(),
-                profile.getIdCardNumber(), profile.getHealthInsuranceNumber(), profile.getAvatarUrl(),
-                profile.getAllergyDetails(), profile.getUnderlyingDiseaseDetails(),
-                profile.getCreatedAt(), profile.getUpdatedAt(), profile.getCustomerSource()
-        );
-    }
-
     public static PatientView from(PatientProfile profile) {
         return new PatientView(
                 profile.getProfileId(), profile.getPatientCode(), profile.getFullName(),
                 profile.getDob(), profile.getGender(), profile.getPhoneNumber(), profile.getAddress(),
-                profile.getPreferredBranch().getBranchId(), profile.getPreferredBranch().getBranchName(),
+                profile.getPreferredBranch() != null ? profile.getPreferredBranch().getBranchId() : null,
+                profile.getPreferredBranch() != null ? profile.getPreferredBranch().getBranchName() : null,
                 profile.getStatus(), profile.getGuardianName(), profile.getGuardianPhone(),
                 profile.getGuardianRelationship(), profile.getIdCardNumber(),
                 profile.getHealthInsuranceNumber(), profile.getAvatarUrl(), profile.getAllergyDetails(),

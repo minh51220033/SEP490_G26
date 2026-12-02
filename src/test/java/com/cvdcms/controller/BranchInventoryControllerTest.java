@@ -2,13 +2,11 @@ package com.cvdcms.controller;
 
 import com.cvdcms.DTO.InventoryItemDTO;
 import com.cvdcms.DTO.SupplierDebtSummaryDTO;
-import com.cvdcms.entity.BranchInventory;
-import com.cvdcms.entity.Material;
-import com.cvdcms.entity.MaterialBatch;
+import com.cvdcms.entity.InventoryBatch;
+import com.cvdcms.entity.InventoryItem;
 import com.cvdcms.entity.User;
-import com.cvdcms.repository.BranchInventoryRepository;
-import com.cvdcms.repository.MaterialBatchRepository;
-import com.cvdcms.repository.MaterialRepository;
+import com.cvdcms.repository.InventoryBatchRepository;
+import com.cvdcms.repository.InventoryItemRepository;
 import com.cvdcms.service.BranchAccessService;
 import com.cvdcms.service.BranchInventoryService;
 import com.cvdcms.service.SupplierPaymentService;
@@ -47,16 +45,13 @@ class BranchInventoryControllerTest {
     private BranchAccessService branchAccessService;
 
     @Mock
-    private BranchInventoryRepository inventoryRepository;
-
-    @Mock
-    private MaterialBatchRepository batchRepository;
+    private InventoryBatchRepository batchRepository;
 
     @Mock
     private SupplierPaymentService supplierPaymentService;
 
     @Mock
-    private MaterialRepository materialRepository;
+    private InventoryItemRepository inventoryItemRepository;
 
     private BranchInventoryController controller;
     private MockHttpSession session;
@@ -67,11 +62,10 @@ class BranchInventoryControllerTest {
         controller = new BranchInventoryController(
                 inventoryService,
                 branchAccessService,
-                inventoryRepository,
                 batchRepository,
                 supplierPaymentService
         );
-        ReflectionTestUtils.setField(controller, "materialRepository", materialRepository);
+        ReflectionTestUtils.setField(controller, "inventoryItemRepository", inventoryItemRepository);
 
         loggedInUser = new User();
         loggedInUser.setUserId(10L);
@@ -149,7 +143,7 @@ class BranchInventoryControllerTest {
     void getPickerMaterials_FiltersByStockModeCategoryKeywordAndCalculatesExpiry() {
         when(branchAccessService.canAccessBranch(10L, 1L)).thenReturn(true);
 
-        Material mat1 = new Material();
+        InventoryItem mat1 = new InventoryItem();
         mat1.setMaterialId(1L);
         mat1.setMaterialCode("VT01");
         mat1.setMaterialName("Composite A2");
@@ -157,7 +151,7 @@ class BranchInventoryControllerTest {
         mat1.setUnit("Ống");
         mat1.setMinStockThreshold(new BigDecimal("10"));
 
-        Material mat2 = new Material();
+        InventoryItem mat2 = new InventoryItem();
         mat2.setMaterialId(2L);
         mat2.setMaterialCode("VT02");
         mat2.setMaterialName("Thuốc tê Lidocaine");
@@ -165,27 +159,23 @@ class BranchInventoryControllerTest {
         mat2.setUnit("Hộp");
         mat2.setMinStockThreshold(new BigDecimal("5"));
 
-        when(materialRepository.findByIsActiveTrueOrderByMaterialNameAsc()).thenReturn(List.of(mat1, mat2));
+        when(inventoryItemRepository.findByIsActiveTrueOrderByItemNameAsc()).thenReturn(List.of(mat1, mat2));
+        when(batchRepository.sumActiveStockByBranch(1L)).thenReturn(List.of(
+                new Object[]{1L, new BigDecimal("15")},
+                new Object[]{2L, new BigDecimal("3")}
+        ));
 
-        BranchInventory inv1 = new BranchInventory();
-        inv1.setMaterial(mat1);
-        inv1.setCurrentStock(new BigDecimal("15"));
-        BranchInventory inv2 = new BranchInventory();
-        inv2.setMaterial(mat2);
-        inv2.setCurrentStock(new BigDecimal("3"));
-        when(inventoryRepository.findAllActiveByBranch(1L)).thenReturn(List.of(inv1, inv2));
-
-        MaterialBatch expiredBatch = new MaterialBatch();
+        InventoryBatch expiredBatch = new InventoryBatch();
         expiredBatch.setMaterial(mat1);
         expiredBatch.setQuantityRemaining(new BigDecimal("4"));
         expiredBatch.setExpiryDate(LocalDate.now().minusDays(2));
 
-        MaterialBatch validBatchLater = new MaterialBatch();
+        InventoryBatch validBatchLater = new InventoryBatch();
         validBatchLater.setMaterial(mat1);
         validBatchLater.setQuantityRemaining(new BigDecimal("6"));
         validBatchLater.setExpiryDate(LocalDate.now().plusDays(60));
 
-        MaterialBatch validBatchEarlier = new MaterialBatch();
+        InventoryBatch validBatchEarlier = new InventoryBatch();
         validBatchEarlier.setMaterial(mat1);
         validBatchEarlier.setQuantityRemaining(new BigDecimal("5"));
         validBatchEarlier.setExpiryDate(LocalDate.now().plusDays(20));
@@ -216,27 +206,23 @@ class BranchInventoryControllerTest {
     void getPickerMaterials_SupportsLowStockAndExpiredOnlyFiltersAndPagination() {
         when(branchAccessService.canAccessBranch(10L, 1L)).thenReturn(true);
 
-        Material matLow = new Material();
+        InventoryItem matLow = new InventoryItem();
         matLow.setMaterialId(1L);
         matLow.setMaterialCode("VT01");
         matLow.setMaterialName("Găng tay");
         matLow.setMinStockThreshold(new BigDecimal("10"));
 
-        Material matNormal = new Material();
+        InventoryItem matNormal = new InventoryItem();
         matNormal.setMaterialId(2L);
         matNormal.setMaterialCode("VT02");
         matNormal.setMaterialName("Khẩu trang");
         matNormal.setMinStockThreshold(new BigDecimal("5"));
 
-        when(materialRepository.findByIsActiveTrueOrderByMaterialNameAsc()).thenReturn(List.of(matLow, matNormal));
-
-        BranchInventory invLow = new BranchInventory();
-        invLow.setMaterial(matLow);
-        invLow.setCurrentStock(new BigDecimal("8"));
-        BranchInventory invNormal = new BranchInventory();
-        invNormal.setMaterial(matNormal);
-        invNormal.setCurrentStock(new BigDecimal("50"));
-        when(inventoryRepository.findAllActiveByBranch(1L)).thenReturn(List.of(invLow, invNormal));
+        when(inventoryItemRepository.findByIsActiveTrueOrderByItemNameAsc()).thenReturn(List.of(matLow, matNormal));
+        when(batchRepository.sumActiveStockByBranch(1L)).thenReturn(List.of(
+                new Object[]{1L, new BigDecimal("8")},
+                new Object[]{2L, new BigDecimal("50")}
+        ));
         when(batchRepository.findBatchesWithStockByBranch(1L, null)).thenReturn(List.of());
 
         Map<String, Object> lowStockResult = controller.getPickerMaterials(
@@ -250,9 +236,16 @@ class BranchInventoryControllerTest {
     @Test
     void getInventorySummary_AggregatesInventoryBatchAndSupplierDebtMetrics() {
         when(branchAccessService.canAccessBranch(10L, 1L)).thenReturn(true);
-        when(inventoryRepository.countByBranch_BranchId(1L)).thenReturn(25L);
-        when(inventoryRepository.countLowStockByBranch(1L)).thenReturn(4L);
-        when(inventoryRepository.countOutOfStockByBranch(1L)).thenReturn(2L);
+        Object[] normalRow = new Object[10];
+        normalRow[8] = new BigDecimal("50");
+        normalRow[9] = new BigDecimal("10");
+        Object[] lowRow = new Object[10];
+        lowRow[8] = new BigDecimal("4");
+        lowRow[9] = new BigDecimal("10");
+        Object[] outRow = new Object[10];
+        outRow[8] = BigDecimal.ZERO;
+        outRow[9] = new BigDecimal("5");
+        when(batchRepository.aggregateStockByBranch(1L, null)).thenReturn(List.of(normalRow, lowRow, outRow));
         when(batchRepository.countExpiredBatchesWithStock(eq(1L), any(LocalDate.class))).thenReturn(1L);
         when(batchRepository.countExpiringSoonBatchesWithStock(eq(1L), any(LocalDate.class), any(LocalDate.class)))
                 .thenReturn(3L);
@@ -268,9 +261,9 @@ class BranchInventoryControllerTest {
         Map<String, Object> summary = controller.getInventorySummary(1L, session);
 
         assertEquals(1L, summary.get("branchId"));
-        assertEquals(25L, summary.get("totalItems"));
-        assertEquals(4L, summary.get("lowStockItems"));
-        assertEquals(2L, summary.get("outOfStockItems"));
+        assertEquals(3L, summary.get("totalItems"));
+        assertEquals(2L, summary.get("lowStockItems"));
+        assertEquals(1L, summary.get("outOfStockItems"));
         assertEquals(4L, summary.get("expiringOrExpiredBatches"));
         assertEquals(1L, summary.get("expiredBatches"));
         assertEquals(3L, summary.get("expiringSoonBatches"));

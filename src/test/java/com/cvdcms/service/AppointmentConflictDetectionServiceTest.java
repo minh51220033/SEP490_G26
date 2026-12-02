@@ -25,10 +25,8 @@ import static org.mockito.Mockito.when;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class AppointmentConflictDetectionServiceTest {
     @Mock AppointmentPolicyRepository appointments;
-    @Mock AppointmentSessionWindowRepository windows;
-    @Mock AppointmentSessionPolicyRepository policies;
-    @Mock StaffBranchAssignmentRepository assignments;
-    @Mock StaffScheduleRepository schedules;
+    @Mock StaffProfileRepository staffProfiles;
+    @Mock StaffShiftRepository staffShifts;
     @Mock LeaveRequestRepository leaves;
 
     AppointmentConflictDetectionService service;
@@ -39,8 +37,8 @@ class AppointmentConflictDetectionServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AppointmentConflictDetectionServiceImpl(appointments, windows, policies,
-                assignments, schedules, leaves, 24, 10);
+        service = new AppointmentConflictDetectionServiceImpl(appointments, staffProfiles,
+                staffShifts, leaves, 24, 10);
         date = LocalDate.now(AppointmentPolicyService.CLINIC_ZONE).plusDays(7);
 
         branch = new Branch();
@@ -58,37 +56,18 @@ class AppointmentConflictDetectionServiceTest {
         doctor.setStaffId(20L);
         doctor.setFullName("Bác sĩ A");
         doctor.setStatus(StaffStatus.ACTIVE);
+        doctor.setPrimaryBranch(branch);
 
-        Role role = new Role();
-        role.setRoleName("BAC_SI");
-        role.setIsActive(true);
-
-        StaffBranchAssignment assignment = new StaffBranchAssignment();
-        assignment.setStaff(doctor);
-        assignment.setBranch(branch);
-        assignment.setRole(role);
-        assignment.setStartDate(date.minusYears(1));
-        assignment.setStatus(AssignmentStatus.ACTIVE);
-
-        WorkShift shift = new WorkShift();
-        shift.setShiftId(30L);
-        shift.setIsActive(true);
+        StaffShift shift = new StaffShift();
+        shift.setStaff(doctor);
+        shift.setBranch(branch);
+        shift.setShiftDate(date);
         shift.setStartTime(LocalTime.of(8, 0));
         shift.setEndTime(LocalTime.NOON);
+        shift.setStatus("ACTIVE");
 
-        StaffSchedule schedule = new StaffSchedule();
-        schedule.setStaff(doctor);
-        schedule.setBranch(branch);
-        schedule.setShift(shift);
-        schedule.setWorkDate(date);
-        schedule.setStatus(ScheduleStatus.SCHEDULED);
-
-        when(windows.findByBranch_BranchIdAndPreferredSession(anyLong(), any()))
-                .thenReturn(Optional.empty());
-        when(policies.findByBranch_BranchIdAndAppointmentDateAndPreferredSession(anyLong(), any(), any()))
-                .thenReturn(Optional.empty());
-        when(assignments.findByBranchAndStatus(1L, AssignmentStatus.ACTIVE)).thenReturn(List.of(assignment));
-        when(schedules.findForBooking(1L, date, ScheduleStatus.SCHEDULED)).thenReturn(List.of(schedule));
+        when(staffProfiles.findById(20L)).thenReturn(Optional.of(doctor));
+        when(staffShifts.findByBranchAndDateAndStatus(1L, date, "ACTIVE")).thenReturn(List.of(shift));
         when(leaves.findApprovedOn(1L, date, LeaveStatus.APPROVED)).thenReturn(List.of());
         when(appointments.findOccupyingForPatientDay(anyLong(), anyLong(), any(), anyList())).thenReturn(List.of());
         when(appointments.findOccupyingForSession(anyLong(), any(), any(), anyList())).thenReturn(List.of());
@@ -118,7 +97,7 @@ class AppointmentConflictDetectionServiceTest {
     void detectsDoctorNoScheduleConflictForFT18Appointment() {
         Appointment a = createAppointment("TK261102-1234");
         // No schedule found on that day for doctor
-        when(schedules.findForBooking(1L, date, ScheduleStatus.SCHEDULED)).thenReturn(List.of());
+        when(staffShifts.findByBranchAndDateAndStatus(1L, date, "ACTIVE")).thenReturn(List.of());
 
         List<AppointmentConflictDetectionService.Conflict> conflicts = service.detectConflicts(a);
         assertFalse(conflicts.isEmpty());

@@ -73,7 +73,6 @@ public class DoctorShiftAssignmentService {
     private final ClinicResourceRepository clinicResourceRepository;
     private final LeaveRequestRepository leaveRequestRepository;
     private final AppointmentRepository appointmentRepository;
-    private final AppointmentResourceReservationRepository reservationRepository;
     private final UserRepository userRepository;
     private final SystemAuditLogRepository systemAuditLogRepository;
 
@@ -88,7 +87,6 @@ public class DoctorShiftAssignmentService {
             ClinicResourceRepository clinicResourceRepository,
             LeaveRequestRepository leaveRequestRepository,
             AppointmentRepository appointmentRepository,
-            AppointmentResourceReservationRepository reservationRepository,
             UserRepository userRepository,
             SystemAuditLogRepository systemAuditLogRepository) {
         this.staffShiftRepository = staffShiftRepository;
@@ -97,7 +95,6 @@ public class DoctorShiftAssignmentService {
         this.clinicResourceRepository = clinicResourceRepository;
         this.leaveRequestRepository = leaveRequestRepository;
         this.appointmentRepository = appointmentRepository;
-        this.reservationRepository = reservationRepository;
         this.userRepository = userRepository;
         this.systemAuditLogRepository = systemAuditLogRepository;
     }
@@ -281,7 +278,6 @@ public class DoctorShiftAssignmentService {
         }
         if (!candidateApptIds.isEmpty()) {
             appointmentRepository.findByIdInForUpdateOrderByAppointmentIdAsc(candidateApptIds);
-            reservationRepository.lockActiveByAppointmentIdsOrderByReservationIdAsc(candidateApptIds, ReservationStatus.RESERVED);
         }
 
         StaffShift locked = staffShiftRepository.lockById(shiftAssignmentId)
@@ -339,7 +335,6 @@ public class DoctorShiftAssignmentService {
         List<ClinicResource> lockedRooms = clinicResourceRepository.findByIdInAndTypeForUpdateOrderByResourceIdAsc(sortedRoomIds, ClinicResourceType.ROOM);
         if (!candidateApptIds.isEmpty()) {
             appointmentRepository.findByIdInForUpdateOrderByAppointmentIdAsc(candidateApptIds);
-            reservationRepository.lockActiveByAppointmentIdsOrderByReservationIdAsc(candidateApptIds, ReservationStatus.RESERVED);
         }
 
         StaffShift locked = staffShiftRepository.lockById(shiftAssignmentId)
@@ -562,7 +557,6 @@ public class DoctorShiftAssignmentService {
             for (Appointment a : appointmentRepository.findByIdInForUpdateOrderByAppointmentIdAsc(sortedApptIds)) {
                 lockedApptMap.put(a.getAppointmentId(), a);
             }
-            reservationRepository.lockActiveByAppointmentIdsOrderByReservationIdAsc(sortedApptIds, ReservationStatus.RESERVED);
         }
 
         StaffShift original = staffShiftRepository.lockById(originalShiftAssignmentId)
@@ -631,29 +625,33 @@ public class DoctorShiftAssignmentService {
                 app.setResourceConflictNote(null);
                 appointmentRepository.save(app);
 
-                List<AppointmentResourceReservation> appResList = reservationRepository
-                        .findByAppointment_AppointmentIdAndStatusOrderByReservationIdAsc(
-                                app.getAppointmentId(), ReservationStatus.RESERVED);
-                for (AppointmentResourceReservation res : appResList) {
-                    if (res.getResourceType() == ReservationResourceType.DOCTOR
+                List<com.cvdcms.entity.vo.AppointmentSchedulingSnapshotVO.ResourceReservationVO> appResList = app.getReservations();
+                List<com.cvdcms.entity.vo.AppointmentSchedulingSnapshotVO.ResourceReservationVO> newReservations = new ArrayList<>();
+                boolean updatedRes = false;
+                for (var res : appResList) {
+                    if (res.getStatus() == ReservationStatus.RESERVED
+                            && res.getResourceType() == ReservationResourceType.DOCTOR
                             && Objects.equals(oldStaffId, res.getResourceId())) {
                         res.setStatus(ReservationStatus.RELEASED);
                         res.setReleasedReason("DOCTOR_REPLACED_BY_SHIFT");
                         res.setReleasedAt(LocalDateTime.now());
-                        reservationRepository.save(res);
 
-                        AppointmentResourceReservation newDocRes = new AppointmentResourceReservation();
-                        newDocRes.setAppointment(app);
-                        newDocRes.setBranch(branch);
-                        newDocRes.setResourceType(ReservationResourceType.DOCTOR);
-                        newDocRes.setResourceId(replacementStaffId);
-                        newDocRes.setUsageScope(res.getUsageScope());
-                        newDocRes.setIsRoomExclusive(false);
-                        newDocRes.setStartAt(res.getStartAt());
-                        newDocRes.setEndAt(res.getEndAt());
-                        newDocRes.setStatus(ReservationStatus.RESERVED);
-                        reservationRepository.save(newDocRes);
+                        var newDocRes = com.cvdcms.entity.vo.AppointmentSchedulingSnapshotVO.ResourceReservationVO.builder()
+                                .resourceType(ReservationResourceType.DOCTOR)
+                                .resourceId(replacementStaffId)
+                                .usageScope(res.getUsageScope())
+                                .isRoomExclusive(false)
+                                .startAt(res.getStartAt())
+                                .endAt(res.getEndAt())
+                                .status(ReservationStatus.RESERVED)
+                                .build();
+                        newReservations.add(newDocRes);
+                        updatedRes = true;
                     }
+                }
+                if (updatedRes) {
+                    appResList.addAll(newReservations);
+                    appointmentRepository.save(app);
                 }
 
                 if (systemAuditLogRepository != null) {

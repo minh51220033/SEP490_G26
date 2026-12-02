@@ -21,15 +21,12 @@ import static org.mockito.Mockito.*;
 class AppointmentSlotServiceTest {
     private static final ZoneId ZONE = AppointmentPolicyService.CLINIC_ZONE;
     private final AppointmentPolicyRepository appointments = mock(AppointmentPolicyRepository.class);
-    private final AppointmentSessionWindowRepository windows = mock(AppointmentSessionWindowRepository.class);
     private final AppointmentPolicyService policy = mock(AppointmentPolicyService.class);
-    private final AppointmentSlotService slots = new AppointmentSlotService(appointments, windows, policy);
+    private final AppointmentSlotService slots = new AppointmentSlotService(appointments, policy);
     private final LocalDate date = LocalDate.now(ZONE).plusDays(2);
 
     private Branch branch() {
         Branch branch = new Branch(); branch.setBranchId(4L);
-        when(windows.findByBranch_BranchIdAndPreferredSession(eq(4L), any()))
-                .thenReturn(Optional.empty());
         when(policy.availability(eq(branch), eq(date), eq(PreferredSession.MORNING), nullable(Long.class),
                 eq(AppointmentActorType.RECEPTIONIST))).thenReturn(new AppointmentPolicyService.Availability(
                 true, null, 10, List.of(new AppointmentPolicyService.DoctorOption(7L, "A", null, 5))));
@@ -112,21 +109,21 @@ class AppointmentSlotServiceTest {
 
         StaffProfile doc1 = new StaffProfile(); doc1.setStaffId(1L); doc1.setFullName("BS A"); doc1.setStatus(StaffStatus.ACTIVE);
         StaffProfile doc2 = new StaffProfile(); doc2.setStaffId(2L); doc2.setFullName("BS B"); doc2.setStatus(StaffStatus.ACTIVE);
-        WorkShift pm = new WorkShift(); pm.setShiftId(2L); pm.setIsActive(true);
-        pm.setStartTime(LocalTime.of(13, 30)); pm.setEndTime(LocalTime.of(17, 30));
 
-        StaffScheduleRepository schRepo = mock(StaffScheduleRepository.class);
+        StaffShiftRepository schRepo = mock(StaffShiftRepository.class);
         LeaveRequestRepository leaveRepo = mock(LeaveRequestRepository.class);
         VisitRepository visitRepo = mock(VisitRepository.class);
         StaffProfileRepository staffRepo = mock(StaffProfileRepository.class);
         AppointmentSlotService richSlots = new AppointmentSlotService(
-                appointments, windows, policy, schRepo, leaveRepo, visitRepo, staffRepo);
+                appointments, policy, schRepo, leaveRepo, visitRepo, staffRepo);
         richSlots.setMaxConcurrentPerDoctorSlot(3);
 
-        StaffSchedule s1 = new StaffSchedule(); s1.setStaff(doc1); s1.setBranch(branch); s1.setShift(pm); s1.setWorkDate(date); s1.setStatus(ScheduleStatus.SCHEDULED);
-        StaffSchedule s2 = new StaffSchedule(); s2.setStaff(doc2); s2.setBranch(branch); s2.setShift(pm); s2.setWorkDate(date); s2.setStatus(ScheduleStatus.SCHEDULED);
-        when(schRepo.findDoctorSchedulesForDate(1L, date, ScheduleStatus.SCHEDULED)).thenReturn(List.of(s1));
-        when(schRepo.findDoctorSchedulesForDate(2L, date, ScheduleStatus.SCHEDULED)).thenReturn(List.of(s2));
+        StaffShift s1 = new StaffShift(); s1.setStaff(doc1); s1.setBranch(branch); s1.setShiftDate(date);
+        s1.setStartTime(LocalTime.of(13, 30)); s1.setEndTime(LocalTime.of(17, 30)); s1.setStatus("ACTIVE");
+        StaffShift s2 = new StaffShift(); s2.setStaff(doc2); s2.setBranch(branch); s2.setShiftDate(date);
+        s2.setStartTime(LocalTime.of(13, 30)); s2.setEndTime(LocalTime.of(17, 30)); s2.setStatus("ACTIVE");
+        when(schRepo.findByStaffAndDateAndStatus(1L, date, "ACTIVE")).thenReturn(List.of(s1));
+        when(schRepo.findByStaffAndDateAndStatus(2L, date, "ACTIVE")).thenReturn(List.of(s2));
         when(leaveRepo.findApprovedForStaffOnDate(anyLong(), eq(date), eq(LeaveStatus.APPROVED))).thenReturn(List.of());
 
         when(policy.availability(eq(branch), eq(date), eq(PreferredSession.AFTERNOON), isNull(), eq(AppointmentActorType.PATIENT)))
@@ -159,12 +156,12 @@ class AppointmentSlotServiceTest {
         LocalDate fixedToday = LocalDate.of(2026, 11, 20);
         Clock fixedClock = Clock.fixed(LocalDateTime.of(fixedToday, LocalTime.of(8, 16)).atZone(ZONE).toInstant(), ZONE);
 
-        StaffScheduleRepository schRepo = mock(StaffScheduleRepository.class);
+        StaffShiftRepository schRepo = mock(StaffShiftRepository.class);
         LeaveRequestRepository leaveRepo = mock(LeaveRequestRepository.class);
         VisitRepository visitRepo = mock(VisitRepository.class);
         StaffProfileRepository staffRepo = mock(StaffProfileRepository.class);
         AppointmentSlotService richSlots = new AppointmentSlotService(
-                appointments, windows, policy, schRepo, leaveRepo, visitRepo, staffRepo);
+                appointments, policy, schRepo, leaveRepo, visitRepo, staffRepo);
         richSlots.setMaxConcurrentPerDoctorSlot(3);
         richSlots.setClock(fixedClock);
         richSlots.setMaxConcurrentPerDoctorSlot(1); // Cô lập test giải phóng sớm và grace 15p
@@ -172,10 +169,9 @@ class AppointmentSlotServiceTest {
         Branch b = branch();
         b.setOpeningTime(LocalTime.of(8, 0)); b.setClosingTime(LocalTime.of(20, 0));
         StaffProfile doc = new StaffProfile(); doc.setStaffId(7L); doc.setStatus(StaffStatus.ACTIVE);
-        WorkShift am = new WorkShift(); am.setShiftId(1L); am.setIsActive(true);
-        am.setStartTime(LocalTime.of(8, 0)); am.setEndTime(LocalTime.of(12, 0));
-        StaffSchedule sch = new StaffSchedule(); sch.setStaff(doc); sch.setBranch(b); sch.setShift(am); sch.setWorkDate(fixedToday); sch.setStatus(ScheduleStatus.SCHEDULED);
-        when(schRepo.findDoctorSchedulesForDate(7L, fixedToday, ScheduleStatus.SCHEDULED)).thenReturn(List.of(sch));
+        StaffShift sch = new StaffShift(); sch.setStaff(doc); sch.setBranch(b); sch.setShiftDate(fixedToday);
+        sch.setStartTime(LocalTime.of(8, 0)); sch.setEndTime(LocalTime.of(12, 0)); sch.setStatus("ACTIVE");
+        when(schRepo.findByStaffAndDateAndStatus(7L, fixedToday, "ACTIVE")).thenReturn(List.of(sch));
         when(leaveRepo.findApprovedForStaffOnDate(7L, fixedToday, LeaveStatus.APPROVED)).thenReturn(List.of());
 
         // Ca lúc 08:00 chưa check-in quá 15p tại 08:16 -> được giải phóng; ca 09:00-10:00 hoàn tất sớm lúc 09:20 -> giải phóng [09:20, 10:00)

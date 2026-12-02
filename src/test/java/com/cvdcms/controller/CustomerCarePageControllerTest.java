@@ -1,8 +1,8 @@
 package com.cvdcms.controller;
 
-import com.cvdcms.entity.Role;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
+import com.cvdcms.entity.enums.PrimaryRole;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.CustomerCareService;
@@ -74,12 +74,10 @@ class CustomerCarePageControllerTest {
         sessionUser.setUserId(10L);
         sessionUser.setUsername("letan01");
 
-        Role role = new Role();
-        role.setRoleName("le_tan");
         User dbUser = new User();
         dbUser.setUserId(10L);
         dbUser.setUsername("letan01");
-        dbUser.setRoles(Set.of(role));
+        dbUser.setPrimaryRole(PrimaryRole.RECEPTIONIST);
 
         StaffProfile staff = new StaffProfile();
         staff.setFullName("Nguyễn Thị Lễ Tân");

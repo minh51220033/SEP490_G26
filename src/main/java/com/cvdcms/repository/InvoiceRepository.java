@@ -64,9 +64,10 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
         WHERE i.patientProfile.profileId = :profileId
           AND i.paymentStatus NOT IN (com.cvdcms.entity.enums.InvoicePaymentStatus.CANCELLED, com.cvdcms.entity.enums.InvoicePaymentStatus.PAID)
           AND NOT EXISTS (
-              SELECT 1 FROM PointTransaction pt
-              WHERE pt.invoice = i
-                AND pt.transactionType = com.cvdcms.entity.enums.PointTransactionType.REDEEM
+              SELECT 1 FROM PatientLoyaltyLedger pt
+              WHERE pt.referenceType = 'INVOICE'
+                AND pt.referenceId = i.invoiceId
+                AND pt.entryType = com.cvdcms.entity.enums.LoyaltyLedgerEntryType.POINT_REDEEM
           )
           AND (:excludeInvoiceId IS NULL OR i.invoiceId <> :excludeInvoiceId)
         """)

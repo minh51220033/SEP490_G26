@@ -2,6 +2,7 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.repository.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,14 +38,10 @@ class TwoBranchQueueCallIsolationIntegrationTest {
     private static final AtomicInteger SEQ = new AtomicInteger(1);
 
     @Autowired private BranchRepository branchRepo;
-    @Autowired private RoomRepository roomRepo;
-    @Autowired private DentalChairRepository chairRepo;
-    @Autowired private WorkShiftRepository shiftRepo;
-    @Autowired private RoleRepository roleRepo;
+    @Autowired private ClinicResourceRepository clinicResourceRepo;
+    @Autowired private StaffShiftRepository shiftRepo;
     @Autowired private UserRepository userRepo;
     @Autowired private StaffProfileRepository staffRepo;
-    @Autowired private StaffBranchAssignmentRepository branchAssignRepo;
-    @Autowired private StaffScheduleRepository scheduleRepo;
     @Autowired private PatientProfileRepository patientRepo;
     @Autowired private VisitRepository visitRepo;
     @Autowired private ClinicalQueueTicketRepository ticketRepo;
@@ -70,81 +67,71 @@ class TwoBranchQueueCallIsolationIntegrationTest {
         return branchRepo.saveAndFlush(b);
     }
 
-    private Room seedRoom(Branch branch, String roomName) {
+    private ClinicResource seedRoom(Branch branch, String roomName) {
         int n = next();
-        Room r = new Room();
+        ClinicResource r = new ClinicResource();
         r.setBranch(branch);
+        r.setResourceType(ClinicResourceType.ROOM);
         r.setRoomCode("RM-TB-" + n);
         r.setRoomName(roomName);
         r.setRoomType(RoomType.EXAM);
-        r.setStatus(RoomStatus.ACTIVE);
-        return roomRepo.saveAndFlush(r);
+        r.setRoomStatus(RoomStatus.ACTIVE);
+        return clinicResourceRepo.saveAndFlush(r);
     }
 
-    private DentalChair seedChair(Branch branch, Room room, String chairName) {
+    private ClinicResource seedChair(Branch branch, ClinicResource room, String chairName) {
         int n = next();
-        DentalChair c = new DentalChair();
+        ClinicResource c = new ClinicResource();
         c.setBranch(branch);
+        c.setResourceType(ClinicResourceType.DENTAL_CHAIR);
         c.setRoom(room);
         c.setChairCode("CH-TB-" + n);
         c.setChairName(chairName);
-        c.setStatus(ChairStatus.AVAILABLE);
-        return chairRepo.saveAndFlush(c);
+        c.setChairStatus(ChairStatus.AVAILABLE);
+        return clinicResourceRepo.saveAndFlush(c);
     }
 
-    private WorkShift seedAllDayShift() {
+    private StaffProfile seedDoctor(Branch branch, LocalDate today) {
         int n = next();
-        WorkShift s = new WorkShift();
-        s.setShiftCode("ALL-TB-" + n);
-        s.setShiftName("Ca ca ngay " + n);
-        s.setStartTime(LocalTime.of(0, 0));
-        s.setEndTime(LocalTime.of(23, 59));
-        s.setIsActive(true);
-        return shiftRepo.saveAndFlush(s);
-    }
-
-    private StaffProfile seedDoctor(Branch branch, WorkShift shift, LocalDate today) {
-        int n = next();
-        Role role = roleRepo.findByRoleName("BAC_SI").orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName("BAC_SI");
-            r.setIsActive(true);
-            return roleRepo.saveAndFlush(r);
-        });
         User u = new User();
         u.setUsername("doc_tb_" + n);
         u.setPassword("hashed");
         u.setEmail("doc_tb_" + n + "@test.local");
         u.setPhoneNumber("090200" + String.format("%04d", n));
         u.setBranch(branch);
-        u.setUserType(UserType.STAFF);
+        u.setPrimaryRole(PrimaryRole.DOCTOR);
         u.setStatus("ACTIVE");
         u.setIsActive(true);
         u = userRepo.saveAndFlush(u);
 
         StaffProfile sp = new StaffProfile();
         sp.setUser(u);
+        sp.setPrimaryBranch(branch);
         sp.setStaffCode("BS-TB-" + n);
         sp.setFullName("BS TwoBranch " + n);
         sp.setStatus(StaffStatus.ACTIVE);
+        sp.getOrCreateEmploymentProfile().getOrCreateBranchAssignments().add(
+                StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                        .branchId(branch.getBranchId())
+                        .branchCode(branch.getBranchCode())
+                        .branchName(branch.getBranchName())
+                        .roleCode(PrimaryRole.DOCTOR.name())
+                        .status(AssignmentStatus.ACTIVE)
+                        .isPrimary(true)
+                        .startDate(today.minusDays(1))
+                        .build()
+        );
         sp = staffRepo.saveAndFlush(sp);
 
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(sp);
-        sba.setBranch(branch);
-        sba.setRole(role);
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        sba.setIsPrimary(true);
-        sba.setStartDate(today.minusDays(1));
-        branchAssignRepo.saveAndFlush(sba);
-
-        StaffSchedule sc = new StaffSchedule();
-        sc.setStaff(sp);
-        sc.setBranch(branch);
-        sc.setShift(shift);
-        sc.setWorkDate(today);
-        sc.setStatus(ScheduleStatus.SCHEDULED);
-        scheduleRepo.saveAndFlush(sc);
+        StaffShift shift = new StaffShift();
+        shift.setStaff(sp);
+        shift.setBranch(branch);
+        shift.setShiftDate(today);
+        shift.setShiftCode(ShiftCode.FULL_DAY);
+        shift.setStartTime(LocalTime.of(0, 0));
+        shift.setEndTime(LocalTime.of(23, 59));
+        shift.setStatus("ACTIVE");
+        shiftRepo.saveAndFlush(shift);
         return sp;
     }
 
@@ -179,12 +166,12 @@ class TwoBranchQueueCallIsolationIntegrationTest {
         LocalDateTime now = LocalDateTime.now(ZONE);
 
         Branch branchA = seedBranch("Cơ sở A");
-        Room roomA2 = seedRoom(branchA, "Phòng khám số 02");
-        DentalChair chairA1 = seedChair(branchA, roomA2, "Ghế số 01");
+        ClinicResource roomA2 = seedRoom(branchA, "Phòng khám số 02");
+        ClinicResource chairA1 = seedChair(branchA, roomA2, "Ghế số 01");
 
         Branch branchB = seedBranch("Cơ sở B");
-        Room roomB1 = seedRoom(branchB, "Phòng khám số 01");
-        DentalChair chairB2 = seedChair(branchB, roomB1, "Ghế số 02");
+        ClinicResource roomB1 = seedRoom(branchB, "Phòng khám số 01");
+        ClinicResource chairB2 = seedChair(branchB, roomB1, "Ghế số 02");
 
         // Branch A: Ticket 07 CALLED in Room 02, Chair 01
         Visit vA = seedWaitingVisit(branchA, seedPatient(branchA, "Nguyễn Văn A"), now.minusMinutes(10));
@@ -298,17 +285,15 @@ class TwoBranchQueueCallIsolationIntegrationTest {
     void twoBranchesCallingConcurrentlyWithSameTicketNumberAndRoomNamesStayCompletelyIsolated() throws Exception {
         LocalDate today = LocalDate.now(ZONE);
         LocalDateTime now = LocalDateTime.now(ZONE);
-        WorkShift shift = seedAllDayShift();
-
         Branch branchA = seedBranch("Cơ sở Đồng Thời A");
-        Room roomA = seedRoom(branchA, "Phòng khám số 01");
-        DentalChair chairA = seedChair(branchA, roomA, "Ghế số 01");
-        StaffProfile docA = seedDoctor(branchA, shift, today);
+        ClinicResource roomA = seedRoom(branchA, "Phòng khám số 01");
+        ClinicResource chairA = seedChair(branchA, roomA, "Ghế số 01");
+        StaffProfile docA = seedDoctor(branchA, today);
 
         Branch branchB = seedBranch("Cơ sở Đồng Thời B");
-        Room roomB = seedRoom(branchB, "Phòng khám số 01");
-        DentalChair chairB = seedChair(branchB, roomB, "Ghế số 01");
-        StaffProfile docB = seedDoctor(branchB, shift, today);
+        ClinicResource roomB = seedRoom(branchB, "Phòng khám số 01");
+        ClinicResource chairB = seedChair(branchB, roomB, "Ghế số 01");
+        StaffProfile docB = seedDoctor(branchB, today);
 
         Visit vA = seedWaitingVisit(branchA, seedPatient(branchA, "BN Đồng Thời A"), now.minusMinutes(2));
         Visit vB = seedWaitingVisit(branchB, seedPatient(branchB, "BN Đồng Thời B"), now.minusMinutes(2));

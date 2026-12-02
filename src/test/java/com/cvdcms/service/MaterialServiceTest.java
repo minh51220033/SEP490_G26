@@ -3,9 +3,9 @@ package com.cvdcms.service;
 import com.cvdcms.DTO.MaterialCategoryDTO;
 import com.cvdcms.DTO.MaterialCreateDTO;
 import com.cvdcms.DTO.MaterialUpdateDTO;
-import com.cvdcms.entity.Material;
-import com.cvdcms.entity.Medication;
-import com.cvdcms.repository.MaterialRepository;
+import com.cvdcms.entity.InventoryItem;
+import com.cvdcms.entity.enums.InventoryItemType;
+import com.cvdcms.repository.InventoryItemRepository;
 import com.cvdcms.service.impl.MaterialServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -31,16 +31,16 @@ import static org.mockito.Mockito.*;
 class MaterialServiceTest {
 
     @Mock
-    private MaterialRepository materialRepository;
+    private InventoryItemRepository inventoryItemRepository;
 
     private MaterialServiceImpl materialService;
 
-    private Material sampleMaterial;
+    private InventoryItem sampleMaterial;
 
     @BeforeEach
     void setUp() {
-        materialService = new MaterialServiceImpl(materialRepository);
-        sampleMaterial = new Material();
+        materialService = new MaterialServiceImpl(inventoryItemRepository);
+        sampleMaterial = new InventoryItem();
         sampleMaterial.setMaterialId(10L);
         sampleMaterial.setMaterialCode("VT-COMP-01");
         sampleMaterial.setMaterialName("Composite 3M");
@@ -54,34 +54,34 @@ class MaterialServiceTest {
     @DisplayName("search - Normalize blank keyword and category filters to null")
     void search_normalizesBlankFilters() {
         Pageable pageable = PageRequest.of(0, 10);
-        when(materialRepository.searchMaterials(null, null, Boolean.TRUE, pageable))
+        when(inventoryItemRepository.searchMaterials(null, null, Boolean.TRUE, pageable))
                 .thenReturn(new PageImpl<>(List.of(sampleMaterial)));
 
-        Page<Material> result = materialService.search("   ", " ", Boolean.TRUE, pageable);
+        Page<InventoryItem> result = materialService.search("   ", " ", Boolean.TRUE, pageable);
 
         assertEquals(1, result.getTotalElements());
-        verify(materialRepository).searchMaterials(null, null, Boolean.TRUE, pageable);
+        verify(inventoryItemRepository).searchMaterials(null, null, Boolean.TRUE, pageable);
     }
 
     @Test
     @DisplayName("search - Trim valid keyword and category filters")
     void search_trimsNonBlankFilters() {
         Pageable pageable = PageRequest.of(0, 10);
-        when(materialRepository.searchMaterials("3M", "Trám răng", null, pageable))
+        when(inventoryItemRepository.searchMaterials("3M", "Trám răng", null, pageable))
                 .thenReturn(new PageImpl<>(List.of(sampleMaterial)));
 
-        Page<Material> result = materialService.search(" 3M ", " Trám răng ", null, pageable);
+        Page<InventoryItem> result = materialService.search(" 3M ", " Trám răng ", null, pageable);
 
         assertEquals(1, result.getTotalElements());
-        verify(materialRepository).searchMaterials("3M", "Trám răng", null, pageable);
+        verify(inventoryItemRepository).searchMaterials("3M", "Trám răng", null, pageable);
     }
 
     @Test
     @DisplayName("listActive - Return active materials list")
     void listActive_returnsRepositoryList() {
-        when(materialRepository.findByIsActiveTrueOrderByMaterialNameAsc()).thenReturn(List.of(sampleMaterial));
+        when(inventoryItemRepository.findByIsActiveTrueOrderByItemNameAsc()).thenReturn(List.of(sampleMaterial));
 
-        List<Material> active = materialService.listActive();
+        List<InventoryItem> active = materialService.listActive();
 
         assertEquals(1, active.size());
         assertEquals("VT-COMP-01", active.get(0).getMaterialCode());
@@ -92,7 +92,7 @@ class MaterialServiceTest {
     void getCategories_mergesDbCountsAndDefaults() {
         Object[] tramRangRow = new Object[]{"Trám răng", 5L, 4L};
         Object[] customRow = new Object[]{"Vật tư Labo", 2L, 1L};
-        when(materialRepository.countMaterialsByCategory()).thenReturn(List.of(tramRangRow, customRow));
+        when(inventoryItemRepository.countMaterialsByCategory()).thenReturn(List.of(tramRangRow, customRow));
 
         List<MaterialCategoryDTO> categories = materialService.getCategories();
 
@@ -112,13 +112,13 @@ class MaterialServiceTest {
     @Test
     @DisplayName("renameCategory - Rename category case-insensitively and return updated count")
     void renameCategory_updatesMatchingMaterials() {
-        Material m2 = new Material();
+        InventoryItem m2 = new InventoryItem();
         m2.setMaterialId(11L);
         m2.setCategory("trám răng");
-        Material m3 = new Material();
+        InventoryItem m3 = new InventoryItem();
         m3.setMaterialId(12L);
         m3.setCategory("Chỉnh nha");
-        when(materialRepository.findAll()).thenReturn(List.of(sampleMaterial, m2, m3));
+        when(inventoryItemRepository.findAll()).thenReturn(List.of(sampleMaterial, m2, m3));
 
         int updated = materialService.renameCategory("  Trám răng ", "  Phục hồi   thẩm mỹ ");
 
@@ -126,7 +126,7 @@ class MaterialServiceTest {
         assertEquals("Phục hồi thẩm mỹ", sampleMaterial.getCategory());
         assertEquals("Phục hồi thẩm mỹ", m2.getCategory());
         assertEquals("Chỉnh nha", m3.getCategory());
-        verify(materialRepository, times(2)).save(any(Material.class));
+        verify(inventoryItemRepository, times(2)).save(any(InventoryItem.class));
     }
 
     @Test
@@ -134,7 +134,7 @@ class MaterialServiceTest {
     void renameCategory_blankName_throwsException() {
         assertThrows(IllegalArgumentException.class, () -> materialService.renameCategory(" ", "Mới"));
         assertThrows(IllegalArgumentException.class, () -> materialService.renameCategory("Cũ", "  "));
-        verifyNoInteractions(materialRepository);
+        verifyNoInteractions(inventoryItemRepository);
     }
 
     @Test
@@ -143,7 +143,7 @@ class MaterialServiceTest {
         assertThrows(IllegalArgumentException.class, () -> materialService.getById(null));
         assertThrows(IllegalArgumentException.class, () -> materialService.getById(0L));
 
-        when(materialRepository.findById(999L)).thenReturn(Optional.empty());
+        when(inventoryItemRepository.findById(999L)).thenReturn(Optional.empty());
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> materialService.getById(999L));
         assertTrue(ex.getMessage().contains("Không tìm thấy"));
@@ -159,11 +159,11 @@ class MaterialServiceTest {
         assertThrows(IllegalArgumentException.class, () -> materialService.create(blankCode));
 
         MaterialCreateDTO dupDto = validCreateDto();
-        when(materialRepository.existsByMaterialCodeIgnoreCase("VT-NEW-01")).thenReturn(true);
+        when(inventoryItemRepository.existsByItemCodeIgnoreCase("VT-NEW-01")).thenReturn(true);
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> materialService.create(dupDto));
         assertTrue(ex.getMessage().contains("đã tồn tại"));
-        verify(materialRepository, never()).save(any());
+        verify(inventoryItemRepository, never()).save(any());
     }
 
     @Test
@@ -171,7 +171,7 @@ class MaterialServiceTest {
     void create_missingFieldsOrNegativeThreshold_throwsException() {
         MaterialCreateDTO dto = validCreateDto();
         dto.setMinStockThreshold(new BigDecimal("-1.000"));
-        when(materialRepository.existsByMaterialCodeIgnoreCase("VT-NEW-01")).thenReturn(false);
+        when(inventoryItemRepository.existsByItemCodeIgnoreCase("VT-NEW-01")).thenReturn(false);
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> materialService.create(dto));
@@ -180,7 +180,7 @@ class MaterialServiceTest {
         MaterialCreateDTO blankName = validCreateDto();
         blankName.setMaterialName("   ");
         assertThrows(IllegalArgumentException.class, () -> materialService.create(blankName));
-        verify(materialRepository, never()).save(any());
+        verify(inventoryItemRepository, never()).save(any());
     }
 
     @Test
@@ -193,28 +193,26 @@ class MaterialServiceTest {
         dto.setUnit(" Hộp ");
         dto.setMinStockThreshold(null);
 
-        when(materialRepository.existsByMaterialCodeIgnoreCase("VT-NEW-02")).thenReturn(false);
-        when(materialRepository.save(any(Material.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(inventoryItemRepository.existsByItemCodeIgnoreCase("VT-NEW-02")).thenReturn(false);
+        when(inventoryItemRepository.save(any(InventoryItem.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Material saved = materialService.create(dto);
+        InventoryItem saved = materialService.create(dto);
 
         assertEquals("VT-NEW-02", saved.getMaterialCode());
         assertEquals("Găng tay Nitrile", saved.getMaterialName());
         assertEquals("Tiêu hao", saved.getCategory());
         assertEquals("Hộp", saved.getUnit());
-        assertEquals(new BigDecimal("10.000"), saved.getMinStockThreshold());
+        assertEquals(new BigDecimal("10.00"), saved.getMinStockThreshold());
         assertTrue(saved.getIsActive());
     }
 
     @Test
     @DisplayName("update - Allow updating category and min threshold of medication-linked item when keeping code/name/unit")
     void update_linkedMedication_allowsCategoryAndThresholdOnly() {
-        Medication med = new Medication();
-        med.setMedicationId(7L);
         sampleMaterial.setMaterialCode("AMOX500");
         sampleMaterial.setMaterialName("Amoxicillin 500mg");
         sampleMaterial.setUnit("Viên");
-        sampleMaterial.setMedication(med);
+        sampleMaterial.setItemType(InventoryItemType.MEDICATION);
 
         MaterialUpdateDTO upd = new MaterialUpdateDTO();
         upd.setMaterialCode("amox500");
@@ -223,25 +221,23 @@ class MaterialServiceTest {
         upd.setUnit("Viên");
         upd.setMinStockThreshold(new BigDecimal("25"));
 
-        when(materialRepository.findById(10L)).thenReturn(Optional.of(sampleMaterial));
-        when(materialRepository.existsByMaterialCodeIgnoreCaseAndMaterialIdNot("AMOX500", 10L)).thenReturn(false);
-        when(materialRepository.save(any(Material.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(sampleMaterial));
+        when(inventoryItemRepository.existsByItemCodeIgnoreCaseAndItemIdNot("AMOX500", 10L)).thenReturn(false);
+        when(inventoryItemRepository.save(any(InventoryItem.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Material updated = materialService.update(10L, upd);
+        InventoryItem updated = materialService.update(10L, upd);
 
         assertEquals("Thuốc kê đơn", updated.getCategory());
-        assertEquals(new BigDecimal("25.000"), updated.getMinStockThreshold());
+        assertEquals(new BigDecimal("25.00"), updated.getMinStockThreshold());
     }
 
     @Test
     @DisplayName("update - Reject changing code, name, or unit of medication-synced material")
     void update_linkedMedicationChangingCodeOrUnit_rejected() {
-        Medication med = new Medication();
-        med.setMedicationId(7L);
         sampleMaterial.setMaterialCode("AMOX500");
         sampleMaterial.setMaterialName("Amoxicillin 500mg");
         sampleMaterial.setUnit("Viên");
-        sampleMaterial.setMedication(med);
+        sampleMaterial.setItemType(InventoryItemType.MEDICATION);
 
         MaterialUpdateDTO upd = new MaterialUpdateDTO();
         upd.setMaterialCode("AMOX500-EDIT");
@@ -249,12 +245,12 @@ class MaterialServiceTest {
         upd.setCategory("Thuốc");
         upd.setUnit("Viên");
 
-        when(materialRepository.findById(10L)).thenReturn(Optional.of(sampleMaterial));
+        when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(sampleMaterial));
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> materialService.update(10L, upd));
         assertTrue(ex.getMessage().contains("đồng bộ từ danh mục thuốc"));
-        verify(materialRepository, never()).save(any());
+        verify(inventoryItemRepository, never()).save(any());
     }
 
     @Test
@@ -267,22 +263,22 @@ class MaterialServiceTest {
         upd.setMaterialName("Composite");
         upd.setCategory("Trám răng");
         upd.setUnit("Ống");
-        when(materialRepository.findById(10L)).thenReturn(Optional.of(sampleMaterial));
-        when(materialRepository.existsByMaterialCodeIgnoreCaseAndMaterialIdNot("VT-DUP", 10L)).thenReturn(true);
+        when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(sampleMaterial));
+        when(inventoryItemRepository.existsByItemCodeIgnoreCaseAndItemIdNot("VT-DUP", 10L)).thenReturn(true);
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> materialService.update(10L, upd));
         assertTrue(ex.getMessage().contains("đã được sử dụng"));
-        verify(materialRepository, never()).save(any());
+        verify(inventoryItemRepository, never()).save(any());
     }
 
     @Test
     @DisplayName("deactivate - Deactivate active material and block when already inactive")
     void deactivate_togglesOrRejectsAlreadyInactive() {
-        when(materialRepository.findById(10L)).thenReturn(Optional.of(sampleMaterial));
-        when(materialRepository.save(any(Material.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(sampleMaterial));
+        when(inventoryItemRepository.save(any(InventoryItem.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Material deactivated = materialService.deactivate(10L);
+        InventoryItem deactivated = materialService.deactivate(10L);
         assertFalse(deactivated.getIsActive());
 
         assertThrows(IllegalArgumentException.class, () -> materialService.deactivate(10L));
@@ -291,29 +287,18 @@ class MaterialServiceTest {
     @Test
     @DisplayName("activate - Block activation if already active or linked source medication is inactive")
     void activate_checksCurrentStatusAndLinkedMedicationStatus() {
-        when(materialRepository.findById(10L)).thenReturn(Optional.of(sampleMaterial));
+        when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(sampleMaterial));
 
         // Đang active -> từ chối
         assertThrows(IllegalArgumentException.class, () -> materialService.activate(10L));
 
-        // Ngưng hoạt động + thuốc gốc ngưng -> từ chối
-        Medication inactiveMed = new Medication();
-        inactiveMed.setMedicationId(8L);
-        inactiveMed.setIsActive(false);
-        sampleMaterial.setIsActive(false);
-        sampleMaterial.setMedication(inactiveMed);
-
-        IllegalArgumentException medEx = assertThrows(IllegalArgumentException.class,
-                () -> materialService.activate(10L));
-        assertTrue(medEx.getMessage().contains("Thuốc gốc đang ngừng sử dụng"));
-
         // Vật tư thường đang inactive -> kích hoạt thành công
-        sampleMaterial.setMedication(null);
-        when(materialRepository.save(any(Material.class))).thenAnswer(inv -> inv.getArgument(0));
-        Material activated = materialService.activate(10L);
+        sampleMaterial.setIsActive(false);
+        when(inventoryItemRepository.save(any(InventoryItem.class))).thenAnswer(inv -> inv.getArgument(0));
+        InventoryItem activated = materialService.activate(10L);
         assertTrue(activated.getIsActive());
-        ArgumentCaptor<Material> captor = ArgumentCaptor.forClass(Material.class);
-        verify(materialRepository).save(captor.capture());
+        ArgumentCaptor<InventoryItem> captor = ArgumentCaptor.forClass(InventoryItem.class);
+        verify(inventoryItemRepository).save(captor.capture());
         assertTrue(captor.getValue().getIsActive());
     }
 

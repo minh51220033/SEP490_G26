@@ -4,7 +4,6 @@ import com.cvdcms.entity.Appointment;
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.ClinicResource;
 import com.cvdcms.entity.LeaveRequest;
-import com.cvdcms.entity.ServiceResourceRequirement;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.StaffShift;
 import com.cvdcms.entity.Visit;
@@ -21,8 +20,8 @@ import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.entity.enums.VisitStatus;
 import com.cvdcms.repository.AppointmentPolicyRepository;
 import com.cvdcms.repository.ClinicResourceRepository;
+import com.cvdcms.entity.vo.ServiceSchedulingConfigVO;
 import com.cvdcms.repository.LeaveRequestRepository;
-import com.cvdcms.repository.ServiceResourceRequirementRepository;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.StaffShiftRepository;
 import com.cvdcms.repository.VisitRepository;
@@ -122,9 +121,6 @@ public class AppointmentSlotService {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private ClinicResourceRepository clinicResources;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.ServiceResourceRequirementRepository serviceRequirements;
 
     @org.springframework.beans.factory.annotation.Value("${appointments.doctor-concurrent-per-slot:1}")
     public void setMaxConcurrentPerDoctorSlot(int maxConcurrentPerDoctorSlot) {
@@ -470,9 +466,9 @@ public class AppointmentSlotService {
 
         Long branchId = branch.getBranchId();
         boolean needsChair = service == null || !Boolean.FALSE.equals(service.getRequiresChair());
-        List<ServiceResourceRequirement> equipmentReqs = List.of();
-        if (service != null && service.getServiceId() != null && serviceRequirements != null) {
-            equipmentReqs = serviceRequirements.findByServiceServiceIdOrderByRequirementIdAsc(service.getServiceId()).stream()
+        List<ServiceSchedulingConfigVO.ResourceRequirementVO> equipmentReqs = List.of();
+        if (service != null) {
+            equipmentReqs = service.getResourceRequirements().stream()
                     .filter(r -> !Boolean.FALSE.equals(r.getIsRequired()))
                     .filter(r -> r.getResourceKind() == ResourceRequirementKind.EQUIPMENT_TYPE
                             || r.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT)
@@ -520,22 +516,24 @@ public class AppointmentSlotService {
             List<ClinicResource> activeEquipments = clinicResources
                     .findByBranchBranchIdAndResourceTypeAndStatusOrderByResourceCodeAsc(
                             branchId, ClinicResourceType.EQUIPMENT, EquipmentStatus.ACTIVE.name());
-            Map<Long, List<ServiceResourceRequirement>> reqCache = new HashMap<>();
+            Map<Long, List<ServiceSchedulingConfigVO.ResourceRequirementVO>> reqCache = new HashMap<>();
 
-            for (ServiceResourceRequirement req : equipmentReqs) {
-                if (req.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT && req.getEquipment() != null) {
-                    Long eqId = req.getEquipment().getEquipmentId();
-                    boolean eqActiveHere = activeEquipments.stream()
-                            .anyMatch(e -> Objects.equals(e.getEquipmentId(), eqId));
-                    if (!eqActiveHere) {
+            for (ServiceSchedulingConfigVO.ResourceRequirementVO req : equipmentReqs) {
+                if (req.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT && req.getEquipmentId() != null) {
+                    Long eqId = req.getEquipmentId();
+                    ClinicResource activeEq = activeEquipments.stream()
+                            .filter(e -> Objects.equals(e.getEquipmentId(), eqId))
+                            .findFirst()
+                            .orElse(null);
+                    if (activeEq == null) {
                         throw new SlotAlreadyTakenException(
-                                "Thiết bị \"" + req.getEquipment().getEquipmentName() + "\" hiện không hoạt động tại chi nhánh."
+                                "Thiết bị (ID " + eqId + ") hiện không hoạt động tại chi nhánh."
                         );
                     }
                     long usedEq = countOverlappingAppointmentsUsingSpecificEquipment(overlapping, eqId, reqCache);
                     if (usedEq >= 1) {
                         throw new SlotAlreadyTakenException(
-                                "Thiết bị \"" + req.getEquipment().getEquipmentName() + "\" đã kín lịch trong khung giờ "
+                                "Thiết bị \"" + activeEq.getEquipmentName() + "\" đã kín lịch trong khung giờ "
                                         + start + " - " + end + "."
                         );
                     }
@@ -564,23 +562,23 @@ public class AppointmentSlotService {
     private long countOverlappingAppointmentsUsingSpecificEquipment(
             List<Appointment> overlapping,
             Long targetEquipmentId,
-            Map<Long, List<ServiceResourceRequirement>> reqCache
+            Map<Long, List<ServiceSchedulingConfigVO.ResourceRequirementVO>> reqCache
     ) {
-        if (serviceRequirements == null || targetEquipmentId == null) {
+        if (targetEquipmentId == null) {
             return 0L;
         }
         long count = 0L;
         for (Appointment appt : overlapping) {
             if (appt.getService() == null || appt.getService().getServiceId() == null) continue;
-            List<ServiceResourceRequirement> reqs = reqCache.computeIfAbsent(
+            List<ServiceSchedulingConfigVO.ResourceRequirementVO> reqs = reqCache.computeIfAbsent(
                     appt.getService().getServiceId(),
-                    serviceRequirements::findByServiceServiceIdOrderByRequirementIdAsc
+                    id -> appt.getService().getResourceRequirements()
             );
             boolean uses = reqs.stream()
                     .filter(r -> !Boolean.FALSE.equals(r.getIsRequired()))
                     .anyMatch(r -> r.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT
-                            && r.getEquipment() != null
-                            && Objects.equals(r.getEquipment().getEquipmentId(), targetEquipmentId));
+                            && r.getEquipmentId() != null
+                            && Objects.equals(r.getEquipmentId(), targetEquipmentId));
             if (uses) count++;
         }
         return count;
@@ -589,25 +587,24 @@ public class AppointmentSlotService {
     private long countOverlappingAppointmentsUsingEquipmentType(
             List<Appointment> overlapping,
             com.cvdcms.entity.enums.EquipmentType equipmentType,
-            Map<Long, List<ServiceResourceRequirement>> reqCache
+            Map<Long, List<ServiceSchedulingConfigVO.ResourceRequirementVO>> reqCache
     ) {
-        if (serviceRequirements == null || equipmentType == null) {
+        if (equipmentType == null) {
             return 0L;
         }
         long count = 0L;
         for (Appointment appt : overlapping) {
             if (appt.getService() == null || appt.getService().getServiceId() == null) continue;
-            List<ServiceResourceRequirement> reqs = reqCache.computeIfAbsent(
+            List<ServiceSchedulingConfigVO.ResourceRequirementVO> reqs = reqCache.computeIfAbsent(
                     appt.getService().getServiceId(),
-                    serviceRequirements::findByServiceServiceIdOrderByRequirementIdAsc
+                    id -> appt.getService().getResourceRequirements()
             );
             boolean uses = reqs.stream()
                     .filter(r -> !Boolean.FALSE.equals(r.getIsRequired()))
                     .anyMatch(r -> (r.getResourceKind() == ResourceRequirementKind.EQUIPMENT_TYPE
                             && r.getEquipmentType() == equipmentType)
                             || (r.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT
-                            && r.getEquipment() != null
-                            && r.getEquipment().getEquipmentType() == equipmentType));
+                            && r.getEquipmentType() == equipmentType));
             if (uses) count++;
         }
         return count;

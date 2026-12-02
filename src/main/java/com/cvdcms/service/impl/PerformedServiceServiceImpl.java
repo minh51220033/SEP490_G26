@@ -66,9 +66,6 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
     private com.cvdcms.service.ServiceCommissionService serviceCommissionService;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.ServiceCommissionRepository serviceCommissionRepository;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.PerformedParaclinicalStore paraclinicalOrderItemRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -638,8 +635,8 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
         boolean hasAnyInvoiceHistory = invoiceItemRepository != null
                 && invoiceItemRepository.existsByPerformedService_PerformedId(performedId);
         boolean hasParaclinicalLink = ps.isParaclinicalRecord();
-        boolean hasAnyCommissionHistory = serviceCommissionRepository != null
-                && !serviceCommissionRepository.findByPerformedService_PerformedId(performedId).isEmpty();
+        boolean hasAnyCommissionHistory = serviceCommissionService != null
+                && serviceCommissionService.hasCommissionsForPerformedService(performedId);
 
         if (serviceCommissionService != null) {
             serviceCommissionService.cancelPendingCommissionsForPerformedService(ps.getPerformedId());
@@ -658,8 +655,8 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
             return;
         }
 
-        boolean hasRemainingCommission = serviceCommissionRepository != null
-                && !serviceCommissionRepository.findByPerformedService_PerformedId(performedId).isEmpty();
+        boolean hasRemainingCommission = serviceCommissionService != null
+                && serviceCommissionService.hasCommissionsForPerformedService(performedId);
 
         if (hasAnyInvoiceHistory || hasAnyCommissionHistory || hasRemainingCommission) {
             ps.setStatus(PerformedServiceStatus.CANCELLED);

@@ -20,7 +20,7 @@ public interface ReceptionCheckInAppointmentRepository extends JpaRepository<App
     @Query("""
         SELECT new com.cvdcms.repository.AppointmentLockSnapshot(
             a.appointmentId, p.profileId, b.branchId, d.staffId,
-            a.appointmentDate, a.expectedTime, a.preferredSession, a.status)
+            a.appointmentDate, a.expectedTime, a.schedulingSnapshot, a.status)
         FROM Appointment a
         LEFT JOIN a.patientProfile p
         LEFT JOIN a.branch b

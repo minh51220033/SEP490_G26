@@ -1,11 +1,10 @@
 package com.cvdcms.service;
 
+import com.cvdcms.DTO.ServiceCategoryDTO;
 import com.cvdcms.DTO.ServiceCreateDTO;
 import com.cvdcms.entity.Service;
-import com.cvdcms.entity.ServiceCategory;
 import com.cvdcms.entity.enums.ServiceStatus;
 import com.cvdcms.entity.enums.ServiceType;
-import com.cvdcms.repository.ServiceCategoryRepository;
 import com.cvdcms.repository.ServiceRepository;
 import com.cvdcms.service.impl.ServiceCatalogServiceImpl;
 import jakarta.validation.Validation;
@@ -31,15 +30,13 @@ import static org.mockito.Mockito.*;
 @DisplayName("CreateService")
 class ServiceCatalogCreateReportTest {
     @Mock ServiceRepository serviceRepository;
-    @Mock ServiceCategoryRepository categoryRepository;
     private ValidatorFactory validatorFactory;
     private ServiceCatalogServiceImpl service;
 
     @BeforeEach
     void setUp() {
         validatorFactory = Validation.buildDefaultValidatorFactory();
-        service = new ServiceCatalogServiceImpl(serviceRepository,
-                categoryRepository, validatorFactory.getValidator());
+        service = new ServiceCatalogServiceImpl(serviceRepository, validatorFactory.getValidator());
     }
 
     @AfterEach
@@ -63,13 +60,15 @@ class ServiceCatalogCreateReportTest {
     }
 
     private void existingCategory(boolean active, ServiceType type) {
-        ServiceCategory category = new ServiceCategory();
+        ServiceCategoryDTO category = new ServiceCategoryDTO();
         category.setCategoryId(1L);
         category.setCategoryCode("NHOM01");
         category.setCategoryName("Nhóm điều trị");
         category.setCategoryType(type);
         category.setIsActive(active);
-        when(categoryRepository.findById(1L)).thenReturn(Optional.of(category));
+        Service seed = new Service();
+        seed.setCategory(category);
+        when(serviceRepository.findAll()).thenReturn(java.util.List.of(seed));
     }
 
     private Service savedService() {
@@ -105,7 +104,7 @@ class ServiceCatalogCreateReportTest {
 
     @Test @DisplayName("UTC_FT02_CS03 - A - Nhóm không tồn tại")
     void UTC_FT02_CS03_categoryMissing_rejected() {
-        when(categoryRepository.findById(1L)).thenReturn(Optional.empty());
+        when(serviceRepository.findAll()).thenReturn(java.util.List.of());
         assertRejected(validInput());
     }
 

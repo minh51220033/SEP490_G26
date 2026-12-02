@@ -125,7 +125,7 @@ public class PatientService {
         var scope = access.require(session);
         Branch branch = allowedBranch(scope, form.branchId());
         requireDuplicateConfirmation(scope, form, null);
-        ReceptionPatientRecord profile = new ReceptionPatientRecord();
+        PatientProfile profile = new PatientProfile();
         profile.setPatientCode("BN" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase());
         profile.setIsDefault(false);
         profile.setStatus("ACTIVE");
@@ -137,7 +137,7 @@ public class PatientService {
 
     public PatientView update(HttpSession session, Long id, PatientProfileForm form) {
         var scope = access.require(session);
-        ReceptionPatientRecord profile = visibleProfile(scope, id);
+        PatientProfile profile = visibleProfile(scope, id);
         Branch branch = allowedBranch(scope, form.branchId());
         requireDuplicateConfirmation(scope, form, id);
         Map<String, Object> before = snapshot(profile);
@@ -165,7 +165,7 @@ public class PatientService {
             com.cvdcms.entity.enums.DocumentType type,
             org.springframework.web.multipart.MultipartFile file) {
         var scope = access.require(session);
-        ReceptionPatientRecord profile = visibleProfile(scope, patientId);
+        PatientProfile profile = visibleProfile(scope, patientId);
         PatientDocumentView saved = documentStorage.upload(patientId, scope.user(), type, file);
         audit(scope, profile.getPreferredBranch(),
                 "UPLOAD_PATIENT_DOCUMENT", patientId, null,
@@ -334,7 +334,7 @@ public class PatientService {
 
     public void updateHealthNotes(HttpSession session, Long patientId, String allergyDetails, String underlyingDiseaseDetails) {
         var scope = access.require(session);
-        ReceptionPatientRecord profile = visibleProfile(scope, patientId);
+        PatientProfile profile = visibleProfile(scope, patientId);
         String cleanAllergy = allergyDetails == null || allergyDetails.isBlank() ? null : allergyDetails.trim();
         String cleanUnderlying = underlyingDiseaseDetails == null || underlyingDiseaseDetails.isBlank() ? null : underlyingDiseaseDetails.trim();
         profile.setAllergyDetails(cleanAllergy);
@@ -348,7 +348,7 @@ public class PatientService {
     public void updatePatientCode(HttpSession session, Long patientId, String newCode) {
         if (newCode == null || newCode.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mã bệnh nhân không được để trống.");
         var scope = access.require(session);
-        ReceptionPatientRecord profile = visibleProfile(scope, patientId);
+        PatientProfile profile = visibleProfile(scope, patientId);
         profile.setPatientCode(newCode.trim().toUpperCase());
         profiles.saveAndFlush(profile);
         audit(scope, profile.getPreferredBranch(), "UPDATE_PATIENT_CODE", patientId, null, snapshot(profile));
@@ -412,10 +412,10 @@ public class PatientService {
                 .filter(branch -> scope.permits(branch.getBranchId())).toList();
     }
 
-    private ReceptionPatientRecord visibleProfile(PatientAccess.Scope scope, Long id) {
-        ReceptionPatientRecord profile = profiles.findById(id)
+    private PatientProfile visibleProfile(PatientAccess.Scope scope, Long id) {
+        PatientProfile profile = profiles.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!scope.permits(profile.getPreferredBranch().getBranchId())) {
+        if (profile.getPreferredBranch() != null && !scope.permits(profile.getPreferredBranch().getBranchId())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         return profile;
@@ -466,7 +466,7 @@ public class PatientService {
         String cleanPhone = blankToNull(phone);
         String cleanIdCard = blankToNull(idCardNumber);
         if (cleanPhone == null && (cleanName == null || dob == null) && cleanIdCard == null) return List.of();
-        List<ReceptionPatientRecord> found = search.candidates(null,
+        List<PatientProfile> found = search.candidates(null,
                 cleanPhone == null ? "" : cleanPhone,
                 dob, cleanName == null ? "" : cleanName.toLowerCase(Locale.ROOT),
                 cleanIdCard == null ? "" : cleanIdCard,
@@ -478,11 +478,12 @@ public class PatientService {
             if (cleanName != null && cleanName.equalsIgnoreCase(p.getFullName().trim())) matches.add("Họ tên");
             if (dob != null && dob.equals(p.getDob())) matches.add("Ngày sinh");
             return new DuplicateCandidate(p.getProfileId(), p.getPatientCode(), p.getFullName(),
-                    p.getDob(), p.getPhoneNumber(), p.getPreferredBranch().getBranchName(), matches);
+                    p.getDob(), p.getPhoneNumber(),
+                    p.getPreferredBranch() != null ? p.getPreferredBranch().getBranchName() : null, matches);
         }).toList();
     }
 
-    private void apply(ReceptionPatientRecord profile, PatientProfileForm form, Branch branch) {
+    private void apply(PatientProfile profile, PatientProfileForm form, Branch branch) {
         validateGuardianForMinor(form);
         profile.setFullName(form.fullName().trim());
         profile.setDob(form.dob());
@@ -514,7 +515,7 @@ public class PatientService {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    private Map<String, Object> snapshot(ReceptionPatientRecord p) {
+    private Map<String, Object> snapshot(PatientProfile p) {
         Map<String, Object> values = new LinkedHashMap<>();
         values.put("patientCode", p.getPatientCode());
         values.put("fullName", p.getFullName());
@@ -522,7 +523,7 @@ public class PatientService {
         values.put("gender", p.getGender());
         values.put("phoneNumber", p.getPhoneNumber());
         values.put("address", p.getAddress());
-        values.put("branchId", p.getPreferredBranch().getBranchId());
+        values.put("branchId", p.getPreferredBranch() != null ? p.getPreferredBranch().getBranchId() : null);
         values.put("allergyDetails", p.getAllergyDetails());
         values.put("underlyingDiseaseDetails", p.getUnderlyingDiseaseDetails());
         values.put("guardianName", p.getGuardianName());

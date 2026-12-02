@@ -1,0 +1,52 @@
+package com.cvdcms.entity.vo;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class PatientOdontogramStateVO {
+    private List<OdontogramEntry> entries;
+    private Long nextSequenceId;
+    private LocalDateTime lastUpdatedAt;
+
+    public List<OdontogramEntry> getOrCreateEntries() {
+        if (this.entries == null) {
+            this.entries = new ArrayList<>();
+        }
+        return this.entries;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class OdontogramEntry {
+        private Long odontogramId;
+        private Long visitId;
+        private String visitCode;
+        private LocalDate chartDate;
+        private String chartType;
+        private String note;
+        private String payloadJson;
+        private Integer statusCount;
+        private Integer planCount;
+        private Integer affectedTeethCount;
+        private Long createdByUserId;
+        private String createdByName;
+        private LocalDateTime createdAt;
+        private Long updatedByUserId;
+        private String updatedByName;
+        private LocalDateTime updatedAt;
+        private Boolean isDeleted;
+    }
+}

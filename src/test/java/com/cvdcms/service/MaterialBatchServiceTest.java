@@ -2,11 +2,11 @@ package com.cvdcms.service;
 
 import com.cvdcms.DTO.MaterialBatchDTO;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.Material;
-import com.cvdcms.entity.MaterialBatch;
+import com.cvdcms.entity.InventoryItem;
+import com.cvdcms.entity.InventoryBatch;
 import com.cvdcms.entity.Supplier;
 import com.cvdcms.entity.enums.BatchStatus;
-import com.cvdcms.repository.MaterialBatchRepository;
+import com.cvdcms.repository.InventoryBatchRepository;
 import com.cvdcms.service.impl.MaterialBatchServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -30,12 +30,12 @@ import static org.mockito.Mockito.*;
 class MaterialBatchServiceTest {
 
     @Mock
-    private MaterialBatchRepository batchRepository;
+    private InventoryBatchRepository batchRepository;
 
     private MaterialBatchServiceImpl batchService;
 
     private Branch branch;
-    private Material material;
+    private InventoryItem material;
     private Supplier supplier;
 
     @BeforeEach
@@ -46,7 +46,7 @@ class MaterialBatchServiceTest {
         branch.setBranchId(1L);
         branch.setBranchName("Cơ sở Quận 1");
 
-        material = new Material();
+        material = new InventoryItem();
         material.setMaterialId(100L);
         material.setMaterialCode("VT-01");
         material.setMaterialName("Thuốc tê Lidocaine");
@@ -87,10 +87,10 @@ class MaterialBatchServiceTest {
         LocalDate today = LocalDate.now();
         Pageable pageable = PageRequest.of(0, 10);
 
-        MaterialBatch expired = buildBatch(1L, "LO-EXP", today.minusDays(1), BatchStatus.EXPIRED, supplier);
-        MaterialBatch boundary30 = buildBatch(2L, "LO-SOON-30", today.plusDays(30), BatchStatus.ACTIVE, null);
-        MaterialBatch boundaryToday = buildBatch(3L, "LO-TODAY", today, BatchStatus.ACTIVE, supplier);
-        MaterialBatch safe31 = buildBatch(4L, "LO-SAFE-31", today.plusDays(31), BatchStatus.ACTIVE, supplier);
+        InventoryBatch expired = buildBatch(1L, "LO-EXP", today.minusDays(1), BatchStatus.EXPIRED, supplier);
+        InventoryBatch boundary30 = buildBatch(2L, "LO-SOON-30", today.plusDays(30), BatchStatus.ACTIVE, null);
+        InventoryBatch boundaryToday = buildBatch(3L, "LO-TODAY", today, BatchStatus.ACTIVE, supplier);
+        InventoryBatch safe31 = buildBatch(4L, "LO-SAFE-31", today.plusDays(31), BatchStatus.ACTIVE, supplier);
 
         when(batchRepository.searchBatches(1L, null, null, null, pageable))
                 .thenReturn(new PageImpl<>(List.of(expired, boundary30, boundaryToday, safe31), pageable, 4));
@@ -135,7 +135,7 @@ class MaterialBatchServiceTest {
     @Test
     @DisplayName("getBatchesWithStock - Return DTO list with remaining stock by branch and material")
     void getBatchesWithStock_returnsMappedDtos() {
-        MaterialBatch b = buildBatch(5L, "LO-STOCK", LocalDate.now().plusDays(15), BatchStatus.ACTIVE, supplier);
+        InventoryBatch b = buildBatch(5L, "LO-STOCK", LocalDate.now().plusDays(15), BatchStatus.ACTIVE, supplier);
         when(batchRepository.findBatchesWithStockByBranch(1L, 100L)).thenReturn(List.of(b));
 
         List<MaterialBatchDTO> list = batchService.getBatchesWithStock(1L, 100L);
@@ -149,8 +149,8 @@ class MaterialBatchServiceTest {
         assertEquals("ACTIVE", dto.getStatus());
     }
 
-    private MaterialBatch buildBatch(Long id, String batchNo, LocalDate expiry, BatchStatus status, Supplier sup) {
-        MaterialBatch b = new MaterialBatch();
+    private InventoryBatch buildBatch(Long id, String batchNo, LocalDate expiry, BatchStatus status, Supplier sup) {
+        InventoryBatch b = new InventoryBatch();
         b.setBatchId(id);
         b.setBranch(branch);
         b.setMaterial(material);

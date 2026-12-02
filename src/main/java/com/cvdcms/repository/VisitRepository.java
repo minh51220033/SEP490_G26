@@ -195,19 +195,33 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
     );
 
     @Query("""
-        SELECT pp.customerSource, COUNT(DISTINCT pp.profileId)
+        SELECT DISTINCT pp
         FROM Visit v
         JOIN v.patientProfile pp
         WHERE (:branchIds IS NULL OR v.branch.branchId IN :branchIds)
           AND (:startDate IS NULL OR v.checkInAt >= :startDate)
           AND (:endDate IS NULL OR v.checkInAt <= :endDate)
-        GROUP BY pp.customerSource
     """)
-    List<Object[]> countPatientSourcesByVisitsAndBranches(
+    List<com.cvdcms.entity.PatientProfile> findDistinctPatientsByVisitsAndBranches(
             @Param("branchIds") Collection<Long> branchIds,
             @Param("startDate") java.time.LocalDateTime startDate,
             @Param("endDate") java.time.LocalDateTime endDate
     );
+
+    default List<Object[]> countPatientSourcesByVisitsAndBranches(
+            Collection<Long> branchIds,
+            java.time.LocalDateTime startDate,
+            java.time.LocalDateTime endDate
+    ) {
+        java.util.Map<String, Long> counts = new java.util.LinkedHashMap<>();
+        for (com.cvdcms.entity.PatientProfile pp : findDistinctPatientsByVisitsAndBranches(branchIds, startDate, endDate)) {
+            String src = pp.getCustomerSource();
+            counts.merge(src, 1L, Long::sum);
+        }
+        java.util.List<Object[]> rows = new java.util.ArrayList<>(counts.size());
+        counts.forEach((k, v) -> rows.add(new Object[]{k, v}));
+        return rows;
+    }
 
     @Query("""
         SELECT v.checkInAt

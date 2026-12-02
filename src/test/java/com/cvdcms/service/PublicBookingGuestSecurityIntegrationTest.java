@@ -3,8 +3,7 @@ package com.cvdcms.service;
 import com.cvdcms.controller.PublicBookingRestController;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
-import com.cvdcms.entity.AccountPatientProfile;
-import com.cvdcms.repository.AccountPatientProfileRepository;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.repository.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -90,16 +89,11 @@ class PublicBookingGuestSecurityIntegrationTest {
 
     @Autowired private WebApplicationContext webContext;
     @Autowired private BranchRepository branchRepository;
-    @Autowired private ServiceCategoryRepository serviceCategoryRepository;
     @Autowired private ServiceRepository serviceRepository;
-    @Autowired private RoleRepository roleRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
-    @Autowired private AccountPatientProfileRepository accountPatientProfileRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository branchAssignmentRepository;
-    @Autowired private WorkShiftRepository workShiftRepository;
-    @Autowired private StaffScheduleRepository staffScheduleRepository;
+    @Autowired private StaffShiftRepository staffShiftRepository;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private SystemAuditLogRepository systemAuditLogRepository;
     @Autowired private CrmTaskRepository consultationRepository;
@@ -140,43 +134,24 @@ class PublicBookingGuestSecurityIntegrationTest {
         uid = UUID.randomUUID().toString().replace("-", "").substring(0, 6);
         futureDate = LocalDate.now(AppointmentPolicyService.CLINIC_ZONE).plusDays(5);
 
-        Role patientRole = roleRepository.findByRoleName("BENH_NHAN").orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName("BENH_NHAN");
-            r.setDisplayName("Bệnh nhân");
-            r.setIsActive(true);
-            return roleRepository.saveAndFlush(r);
-        });
-        Role doctorRole = roleRepository.findByRoleName("BAC_SI").orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName("BAC_SI");
-            r.setDisplayName("Bác sĩ");
-            r.setIsActive(true);
-            return roleRepository.saveAndFlush(r);
-        });
-
         activeBranch = createBranch("B1_" + uid, "Cơ sở Quận 1 " + uid, true);
         inactiveBranch = createBranch("B0_" + uid, "Cơ sở Ngừng " + uid, false);
 
-        ServiceCategory cat = new ServiceCategory();
-        cat.setCategoryCode("CAT_" + uid);
-        cat.setCategoryName("Khám tổng quát " + uid);
-        cat.setCategoryType(ServiceType.CONSULTATION);
-        cat.setIsActive(true);
-        cat = serviceCategoryRepository.saveAndFlush(cat);
+        String catCode = "CAT_" + uid;
+        String catName = "Khám tổng quát " + uid;
 
-        activeOnlineService = createService(cat, "SVC1_" + uid, "Khám tư vấn", ServiceStatus.ACTIVE, true);
-        inactiveService = createService(cat, "SVC2_" + uid, "Dịch vụ ngừng", ServiceStatus.INACTIVE, true);
-        offlineOnlyService = createService(cat, "SVC3_" + uid, "Dịch vụ nội bộ", ServiceStatus.ACTIVE, false);
+        activeOnlineService = createService(catCode, catName, "SVC1_" + uid, "Khám tư vấn", ServiceStatus.ACTIVE, true);
+        inactiveService = createService(catCode, catName, "SVC2_" + uid, "Dịch vụ ngừng", ServiceStatus.INACTIVE, true);
+        offlineOnlyService = createService(catCode, catName, "SVC3_" + uid, "Dịch vụ nội bộ", ServiceStatus.ACTIVE, false);
 
-        activeDoctor = createDoctorWithSchedule("DR_" + uid, "BS. Trần Văn Minh", doctorRole, activeBranch);
+        activeDoctor = createDoctorWithSchedule("DR_" + uid, "BS. Trần Văn Minh", activeBranch);
 
         String existingPhone = uniquePhone(1);
-        existingUser = createPatientUser("pat1_" + uid, existingPhone, activeBranch, patientRole);
+        existingUser = createPatientUser("pat1_" + uid, existingPhone, activeBranch);
         existingProfile = createPatientProfile(existingUser, "BN1" + uid, "Nguyễn Văn Tồn Tại", existingPhone, activeBranch, true);
 
         String foreignPhone = uniquePhone(2);
-        foreignUser = createPatientUser("pat2_" + uid, foreignPhone, activeBranch, patientRole);
+        foreignUser = createPatientUser("pat2_" + uid, foreignPhone, activeBranch);
         foreignProfile = createPatientProfile(foreignUser, "BN2" + uid, "Lê Thị Người Khác", foreignPhone, activeBranch, true);
     }
 
@@ -194,25 +169,14 @@ class PublicBookingGuestSecurityIntegrationTest {
         b.setClosingTime(LocalTime.of(20, 0));
         b.setWorkingDays("2,3,4,5,6,7,CN");
         b.setIsActive(active);
-        b = branchRepository.saveAndFlush(b);
-
-        if (active) {
-            WorkShift pm = new WorkShift();
-            pm.setBranch(b);
-            pm.setShiftCode("PM_" + code);
-            pm.setShiftName("Ca Chiều");
-            pm.setStartTime(LocalTime.of(13, 30));
-            pm.setEndTime(LocalTime.of(17, 30));
-            pm.setIsActive(true);
-            workShiftRepository.saveAndFlush(pm);
-        }
-        return b;
+        return branchRepository.saveAndFlush(b);
     }
 
     private com.cvdcms.entity.Service createService(
-            ServiceCategory cat, String code, String name, ServiceStatus status, boolean bookableOnline) {
+            String catCode, String catName, String code, String name, ServiceStatus status, boolean bookableOnline) {
         com.cvdcms.entity.Service s = new com.cvdcms.entity.Service();
-        s.setCategory(cat);
+        s.setCategoryCode(catCode);
+        s.setCategoryName(catName);
         s.setServiceCode(code);
         s.setServiceName(name);
         s.setServiceType(ServiceType.CONSULTATION);
@@ -222,13 +186,13 @@ class PublicBookingGuestSecurityIntegrationTest {
         return serviceRepository.saveAndFlush(s);
     }
 
-    private StaffProfile createDoctorWithSchedule(String code, String name, Role doctorRole, Branch branch) {
+    private StaffProfile createDoctorWithSchedule(String code, String name, Branch branch) {
         User u = new User();
         u.setUsername("u_" + code);
         u.setPassword("secret");
         u.setEmail("u_" + code + "@test.local");
         u.setPhoneNumber(uniquePhone(3));
-        u.setUserType(UserType.STAFF);
+        u.setPrimaryRole(PrimaryRole.DOCTOR);
         u.setIsActive(true);
         u.setStatus("ACTIVE");
         u.setBranch(branch);
@@ -236,46 +200,47 @@ class PublicBookingGuestSecurityIntegrationTest {
 
         StaffProfile sp = new StaffProfile();
         sp.setUser(u);
+        sp.setPrimaryBranch(branch);
         sp.setStaffCode(code);
         sp.setFullName(name);
         sp.setStatus(StaffStatus.ACTIVE);
         sp.setBaseSalary(new BigDecimal("20000000"));
+        sp.getOrCreateEmploymentProfile().getOrCreateBranchAssignments().add(
+                StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                        .branchId(branch.getBranchId())
+                        .branchCode(branch.getBranchCode())
+                        .branchName(branch.getBranchName())
+                        .roleCode("DOCTOR")
+                        .isPrimary(true)
+                        .startDate(futureDate.minusMonths(1))
+                        .status(AssignmentStatus.ACTIVE)
+                        .build()
+        );
         sp = staffProfileRepository.saveAndFlush(sp);
 
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(sp);
-        sba.setBranch(branch);
-        sba.setRole(doctorRole);
-        sba.setIsPrimary(true);
-        sba.setStartDate(futureDate.minusMonths(1));
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        branchAssignmentRepository.saveAndFlush(sba);
+        StaffShift shift = new StaffShift();
+        shift.setBranch(branch);
+        shift.setStaff(sp);
+        shift.setShiftDate(futureDate);
+        shift.setShiftCode(ShiftCode.AFTERNOON);
+        shift.setStartTime(LocalTime.of(13, 30));
+        shift.setEndTime(LocalTime.of(17, 30));
+        shift.setStatus("ACTIVE");
+        staffShiftRepository.saveAndFlush(shift);
 
-        for (WorkShift ws : workShiftRepository.findAll()) {
-            if (ws.getBranch() != null && branch.getBranchId().equals(ws.getBranch().getBranchId())) {
-                StaffSchedule sch = new StaffSchedule();
-                sch.setStaff(sp);
-                sch.setBranch(branch);
-                sch.setShift(ws);
-                sch.setWorkDate(futureDate);
-                sch.setStatus(ScheduleStatus.SCHEDULED);
-                staffScheduleRepository.saveAndFlush(sch);
-            }
-        }
         return sp;
     }
 
-    private User createPatientUser(String username, String phone, Branch branch, Role patientRole) {
+    private User createPatientUser(String username, String phone, Branch branch) {
         User u = new User();
         u.setUsername(username);
         u.setPassword("secret");
         u.setEmail(username + "@test.local");
         u.setPhoneNumber(phone);
-        u.setUserType(UserType.PATIENT);
+        u.setPrimaryRole(PrimaryRole.PATIENT);
         u.setIsActive(true);
         u.setStatus("ACTIVE");
         u.setBranch(branch);
-        u.setRoles(Set.of(patientRole));
         return userRepository.saveAndFlush(u);
     }
 
@@ -289,15 +254,9 @@ class PublicBookingGuestSecurityIntegrationTest {
         p.setAddress("TP.HCM");
         p.setPreferredBranch(branch);
         p.setIsDefault(isDefault);
+        p.setAccessType(isDefault ? "SELF" : "DEPENDENT");
         p.setStatus("ACTIVE");
-        p = patientProfileRepository.saveAndFlush(p);
-
-        AccountPatientProfile link = new AccountPatientProfile();
-        link.setAccount(owner);
-        link.setProfile(p);
-        link.setAccessType(isDefault ? AccountPatientProfile.AccessType.SELF : AccountPatientProfile.AccessType.DEPENDENT);
-        accountPatientProfileRepository.saveAndFlush(link);
-        return p;
+        return patientProfileRepository.saveAndFlush(p);
     }
 
     private Map<String, Object> guestPayload(String name, String phone, String requestKey) {

@@ -1,13 +1,12 @@
 package com.cvdcms.service;
 
+import com.cvdcms.repository.ClinicResourceRepository;
 import com.cvdcms.repository.DispatchBranchRepository;
-import com.cvdcms.repository.DispatchChairRepository;
 import com.cvdcms.repository.DispatchDoctorRepository;
-import com.cvdcms.repository.DispatchRoomRepository;
-import com.cvdcms.repository.DispatchScheduleRepository;
 import com.cvdcms.repository.DispatchTicketRepository;
 import com.cvdcms.repository.DispatchVisitRepository;
 import com.cvdcms.repository.ReceptionAuditRepository;
+import com.cvdcms.repository.StaffShiftRepository;
 import com.cvdcms.security.ReceptionAccess;
 
 import com.cvdcms.entity.*;
@@ -33,9 +32,8 @@ class DispatchServiceTest {
     @Mock ReceptionAccess access;
     @Mock DispatchVisitRepository visits;
     @Mock DispatchDoctorRepository doctors;
-    @Mock DispatchScheduleRepository schedules;
-    @Mock DispatchRoomRepository rooms;
-    @Mock DispatchChairRepository chairs;
+    @Mock StaffShiftRepository staffShifts;
+    @Mock ClinicResourceRepository resources;
     @Mock DispatchTicketRepository tickets;
     @Mock DispatchBranchRepository branches;
     @Mock ReceptionAuditRepository audits;
@@ -48,11 +46,46 @@ class DispatchServiceTest {
     StaffProfile doctor;
 
     @BeforeEach void setup() {
-        service = new DispatchService(access, visits, doctors, schedules, rooms, chairs, tickets, branches, audits, appointments, examinations);
+        service = new DispatchService(access, visits, doctors, staffShifts, resources, tickets, branches, audits, appointments, examinations);
         branch = new Branch(); branch.setBranchId(1L); branch.setIsActive(true);
         doctor = new StaffProfile(); doctor.setStaffId(3L);
         visit = new Visit(); visit.setVisitId(7L); visit.setBranch(branch); visit.setStatus(VisitStatus.WAITING);
         visit.setCheckInAt(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"))); visit.setVisitType(VisitType.WALK_IN);
+    }
+
+    private void mockWorking(StaffProfile... docs) {
+        List<StaffShift> list = new ArrayList<>();
+        for (StaffProfile d : docs) {
+            StaffShift s = new StaffShift();
+            s.setStaff(d);
+            s.setBranch(branch);
+            s.setStartTime(LocalTime.MIN);
+            s.setEndTime(LocalTime.MAX);
+            s.setStatus("ACTIVE");
+            list.add(s);
+        }
+        when(staffShifts.findByBranchAndDateAndStatus(eq(1L), any(), eq("ACTIVE"))).thenReturn(list);
+    }
+
+    private ClinicResource makeRoom(long id, Branch b, String name, RoomStatus status) {
+        ClinicResource r = new ClinicResource();
+        r.setResourceType(ClinicResourceType.ROOM);
+        r.setResourceId(id);
+        r.setBranch(b);
+        r.setRoomName(name);
+        r.setRoomStatus(status);
+        return r;
+    }
+
+    private ClinicResource makeChair(long id, Branch b, ClinicResource room, String name, ChairStatus status) {
+        ClinicResource c = new ClinicResource();
+        c.setResourceType(ClinicResourceType.DENTAL_CHAIR);
+        c.setResourceId(id);
+        c.setBranch(b);
+        c.setRoom(room);
+        c.setChairName(name);
+        c.setChairStatus(status);
+        return c;
     }
     private void permitted() {
         User user = new User(); user.setUserId(4L);
@@ -71,15 +104,15 @@ class DispatchServiceTest {
     @Test void assignmentDoesNotReserveChair() {
         permittedAdmin();
         when(doctors.eligible(eq(1L), any())).thenReturn(List.of(doctor));
-        when(schedules.working(eq(3L), eq(1L), any(), any())).thenReturn(1L);
+        mockWorking(doctor);
         when(doctors.findById(3L)).thenReturn(Optional.of(doctor));
-        Room room = new Room(); room.setRoomId(5L); room.setBranch(branch); room.setStatus(RoomStatus.ACTIVE);
-        DentalChair chair = new DentalChair(); chair.setChairId(6L); chair.setBranch(branch); chair.setRoom(room); chair.setStatus(ChairStatus.AVAILABLE);
-        when(chairs.findById(6L)).thenReturn(Optional.of(chair));
-        when(rooms.findById(5L)).thenReturn(Optional.of(room));
+        ClinicResource room = makeRoom(5L, branch, "Phòng 101", RoomStatus.ACTIVE);
+        ClinicResource chair = makeChair(6L, branch, room, "Ghế 01", ChairStatus.AVAILABLE);
+        when(resources.findByResourceIdAndResourceType(6L, ClinicResourceType.DENTAL_CHAIR)).thenReturn(Optional.of(chair));
+        when(resources.findByResourceIdAndResourceType(5L, ClinicResourceType.ROOM)).thenReturn(Optional.of(room));
         service.assign(session, 1L, 7L, 3L, 5L, 6L, null);
         assertEquals(VisitStatus.WAITING, visit.getStatus());
-        assertEquals(ChairStatus.AVAILABLE, chair.getStatus());
+        assertEquals(ChairStatus.AVAILABLE, chair.getChairStatus());
         assertEquals(6L, visit.getChairId());
         verify(visits).save(visit);
     }
@@ -87,11 +120,11 @@ class DispatchServiceTest {
     @Test void assignmentRejectsChairAlreadyUsedByAnotherActiveVisit() {
         permittedAdmin();
         when(doctors.eligible(eq(1L), any())).thenReturn(List.of(doctor));
-        when(schedules.working(eq(3L), eq(1L), any(), any())).thenReturn(1L);
+        mockWorking(doctor);
         when(doctors.findById(3L)).thenReturn(Optional.of(doctor));
-        Room room = new Room(); room.setRoomId(5L); room.setBranch(branch); room.setStatus(RoomStatus.ACTIVE);
-        DentalChair chair = new DentalChair(); chair.setChairId(6L); chair.setBranch(branch); chair.setRoom(room); chair.setStatus(ChairStatus.AVAILABLE);
-        when(chairs.findById(6L)).thenReturn(Optional.of(chair));
+        ClinicResource room = makeRoom(5L, branch, "Phòng 101", RoomStatus.ACTIVE);
+        ClinicResource chair = makeChair(6L, branch, room, "Ghế 01", ChairStatus.AVAILABLE);
+        when(resources.findByResourceIdAndResourceType(6L, ClinicResourceType.DENTAL_CHAIR)).thenReturn(Optional.of(chair));
         when(visits.occupiedChair(6L, 7L, Set.of(VisitStatus.IN_EXAM, VisitStatus.IN_TREATMENT))).thenReturn(1L);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
@@ -105,13 +138,12 @@ class DispatchServiceTest {
     @Test void assignmentRejectsChairFromAnotherBranch() {
         permittedAdmin();
         when(doctors.eligible(eq(1L), any())).thenReturn(List.of(doctor));
-        when(schedules.working(eq(3L), eq(1L), any(), any())).thenReturn(1L);
+        mockWorking(doctor);
         when(doctors.findById(3L)).thenReturn(Optional.of(doctor));
         Branch otherBranch = new Branch(); otherBranch.setBranchId(2L); otherBranch.setIsActive(true);
-        Room foreignRoom = new Room(); foreignRoom.setRoomId(8L); foreignRoom.setBranch(otherBranch); foreignRoom.setStatus(RoomStatus.ACTIVE);
-        DentalChair foreignChair = new DentalChair(); foreignChair.setChairId(6L); foreignChair.setBranch(otherBranch);
-        foreignChair.setRoom(foreignRoom); foreignChair.setStatus(ChairStatus.AVAILABLE);
-        when(chairs.findById(6L)).thenReturn(Optional.of(foreignChair));
+        ClinicResource foreignRoom = makeRoom(8L, otherBranch, "Phòng 201", RoomStatus.ACTIVE);
+        ClinicResource foreignChair = makeChair(6L, otherBranch, foreignRoom, "Ghế 02", ChairStatus.AVAILABLE);
+        when(resources.findByResourceIdAndResourceType(6L, ClinicResourceType.DENTAL_CHAIR)).thenReturn(Optional.of(foreignChair));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> service.assign(session, 1L, 7L, 3L, 8L, 6L, null));
@@ -132,7 +164,7 @@ class DispatchServiceTest {
         permitted();
         StaffProfile quieter = new StaffProfile(); quieter.setStaffId(5L);
         when(doctors.eligible(eq(1L), any())).thenReturn(List.of(doctor, quieter));
-        when(schedules.working(anyLong(), eq(1L), any(), any())).thenReturn(1L);
+        mockWorking(doctor, quieter);
         when(visits.doctorLoad(eq(3L), eq(1L), any(), any(), eq(7L))).thenReturn(4L);
         when(visits.doctorLoad(eq(5L), eq(1L), any(), any(), eq(7L))).thenReturn(1L);
         when(doctors.findById(5L)).thenReturn(Optional.of(quieter));
@@ -152,7 +184,7 @@ class DispatchServiceTest {
         StaffProfile other = new StaffProfile(); other.setStaffId(5L);
         when(appointments.findById(12L)).thenReturn(Optional.of(appointment));
         when(doctors.eligible(eq(1L), any())).thenReturn(List.of(doctor, other));
-        when(schedules.working(anyLong(), eq(1L), any(), any())).thenReturn(1L);
+        mockWorking(doctor, other);
 
         assertThrows(ResponseStatusException.class, () -> service.assign(session, 1L, 7L, 5L, null, null, null));
         verify(visits, never()).save(any());
@@ -167,7 +199,7 @@ class DispatchServiceTest {
         StaffProfile other = new StaffProfile(); other.setStaffId(5L);
         QueueTicket ticket = new QueueTicket(); ticket.setStatus(QueueStatus.WAITING); ticket.setDisplayNumber("P-03");
         when(doctors.eligible(eq(1L), any())).thenReturn(List.of(doctor, other));
-        when(schedules.working(anyLong(), eq(1L), any(), any())).thenReturn(1L);
+        mockWorking(doctor, other);
         when(doctors.findById(5L)).thenReturn(Optional.of(other));
         when(tickets.findByVisitVisitIdAndQueueType(7L, QueueType.EXAM)).thenReturn(Optional.of(ticket));
 
@@ -186,7 +218,7 @@ class DispatchServiceTest {
         StaffProfile other = new StaffProfile(); other.setStaffId(5L);
         QueueTicket ticket = new QueueTicket(); ticket.setStatus(QueueStatus.CALLED);
         when(doctors.eligible(eq(1L), any())).thenReturn(List.of(doctor, other));
-        when(schedules.working(anyLong(), eq(1L), any(), any())).thenReturn(1L);
+        mockWorking(doctor, other);
         when(tickets.findByVisitVisitIdAndQueueType(7L, QueueType.EXAM)).thenReturn(Optional.of(ticket));
 
         assertThrows(ResponseStatusException.class,
@@ -218,7 +250,7 @@ class DispatchServiceTest {
     @Test void assignWithNoDoctorsWorkingThrowsConflict() {
         permitted();
         when(doctors.eligible(eq(1L), any())).thenReturn(List.of(doctor));
-        when(schedules.working(eq(3L), eq(1L), any(), any())).thenReturn(0L);
+        when(staffShifts.findByBranchAndDateAndStatus(eq(1L), any(), eq("ACTIVE"))).thenReturn(Collections.emptyList());
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> service.assign(session, 1L, 7L, null, null, null, null));
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
@@ -232,7 +264,7 @@ class DispatchServiceTest {
         when(branches.findAll()).thenReturn(List.of(branch));
         when(branches.findById(1L)).thenReturn(Optional.of(branch));
         when(doctors.eligible(eq(1L), any())).thenReturn(List.of(doctor));
-        when(schedules.working(eq(3L), eq(1L), any(), any())).thenReturn(0L);
+        when(staffShifts.findByBranchAndDateAndStatus(eq(1L), any(), eq("ACTIVE"))).thenReturn(Collections.emptyList());
 
         DispatchService.Board board = service.board(session, 1L);
         assertTrue(board.doctors().isEmpty(), "Bác sĩ không có ca làm việc không được hiển thị trên bảng điều phối");
@@ -243,24 +275,14 @@ class DispatchServiceTest {
         permittedAdmin();
         when(visits.findById(7L)).thenReturn(Optional.of(visit));
         when(doctors.eligible(eq(1L), any())).thenReturn(List.of(doctor));
-        when(schedules.working(eq(3L), eq(1L), any(), any())).thenReturn(1L);
+        mockWorking(doctor);
         when(doctors.findById(3L)).thenReturn(Optional.of(doctor));
 
-        Room room = new Room();
-        room.setRoomId(5L);
-        room.setBranch(branch);
-        room.setRoomName("Phòng 101");
-        room.setStatus(RoomStatus.ACTIVE);
+        ClinicResource room = makeRoom(5L, branch, "Phòng 101", RoomStatus.ACTIVE);
+        ClinicResource chair = makeChair(6L, branch, room, "Ghế 01", ChairStatus.AVAILABLE);
 
-        DentalChair chair = new DentalChair();
-        chair.setChairId(6L);
-        chair.setBranch(branch);
-        chair.setRoom(room);
-        chair.setChairName("Ghế 01");
-        chair.setStatus(ChairStatus.AVAILABLE);
-
-        when(chairs.findById(6L)).thenReturn(Optional.of(chair));
-        when(rooms.findById(5L)).thenReturn(Optional.of(room));
+        when(resources.findByResourceIdAndResourceType(6L, ClinicResourceType.DENTAL_CHAIR)).thenReturn(Optional.of(chair));
+        when(resources.findByResourceIdAndResourceType(5L, ClinicResourceType.ROOM)).thenReturn(Optional.of(room));
         when(tickets.findByVisitVisitIdAndQueueType(7L, QueueType.EXAM)).thenReturn(Optional.empty());
         when(tickets.maxNumber(eq(1L), any(), eq(QueueType.EXAM), eq(false))).thenReturn(0);
 
@@ -283,22 +305,14 @@ class DispatchServiceTest {
         permittedAdmin();
         when(visits.findById(7L)).thenReturn(Optional.of(visit));
         when(doctors.eligible(eq(1L), any())).thenReturn(List.of(doctor));
-        when(schedules.working(eq(3L), eq(1L), any(), any())).thenReturn(1L);
+        mockWorking(doctor);
         when(doctors.findById(3L)).thenReturn(Optional.of(doctor));
 
-        Room room = new Room();
-        room.setRoomId(5L);
-        room.setBranch(branch);
-        room.setStatus(RoomStatus.ACTIVE);
+        ClinicResource room = makeRoom(5L, branch, "Phòng 101", RoomStatus.ACTIVE);
+        ClinicResource chair = makeChair(6L, branch, room, "Ghế 01", ChairStatus.AVAILABLE);
 
-        DentalChair chair = new DentalChair();
-        chair.setChairId(6L);
-        chair.setBranch(branch);
-        chair.setRoom(room);
-        chair.setStatus(ChairStatus.AVAILABLE);
-
-        when(chairs.findById(6L)).thenReturn(Optional.of(chair));
-        when(rooms.findById(5L)).thenReturn(Optional.of(room));
+        when(resources.findByResourceIdAndResourceType(6L, ClinicResourceType.DENTAL_CHAIR)).thenReturn(Optional.of(chair));
+        when(resources.findByResourceIdAndResourceType(5L, ClinicResourceType.ROOM)).thenReturn(Optional.of(room));
         when(tickets.findByVisitVisitIdAndQueueType(7L, QueueType.EXAM)).thenReturn(Optional.empty());
         when(tickets.maxNumber(eq(1L), any(), eq(QueueType.EXAM), eq(false))).thenReturn(999);
 
@@ -373,7 +387,7 @@ class DispatchServiceTest {
         StaffProfile quieter = new StaffProfile();
         quieter.setStaffId(5L);
         when(doctors.eligible(eq(1L), any())).thenReturn(List.of(doctor, quieter));
-        when(schedules.working(anyLong(), eq(1L), any(), any())).thenReturn(1L);
+        mockWorking(doctor, quieter);
         when(doctors.findById(3L)).thenReturn(Optional.of(doctor));
 
         service.assign(session, 1L, 7L, null, null, null, null, "Khách cần ghế gần cửa");

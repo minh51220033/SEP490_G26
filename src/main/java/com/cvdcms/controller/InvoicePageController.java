@@ -52,8 +52,7 @@ public class InvoicePageController {
     private final VisitRepository visitRepository;
     private final PatientProfileRepository patientProfileRepository;
     private final PromotionRepository promotionRepository;
-    private final PatientVoucherRepository patientVoucherRepository;
-    private final PatientLoyaltyWalletRepository patientLoyaltyWalletRepository;
+    private final PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository;
     private final UserRepository userRepository;
     private final StaffProfileRepository staffProfileRepository;
     private final VisitPrescriptionStore visitPrescriptionStore;
@@ -71,8 +70,7 @@ public class InvoicePageController {
             VisitRepository visitRepository,
             PatientProfileRepository patientProfileRepository,
             PromotionRepository promotionRepository,
-            PatientVoucherRepository patientVoucherRepository,
-            PatientLoyaltyWalletRepository patientLoyaltyWalletRepository,
+            PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository,
             UserRepository userRepository,
             StaffProfileRepository staffProfileRepository,
             VisitPrescriptionStore visitPrescriptionStore,
@@ -85,8 +83,7 @@ public class InvoicePageController {
         this.visitRepository = visitRepository;
         this.patientProfileRepository = patientProfileRepository;
         this.promotionRepository = promotionRepository;
-        this.patientVoucherRepository = patientVoucherRepository;
-        this.patientLoyaltyWalletRepository = patientLoyaltyWalletRepository;
+        this.patientLoyaltyLedgerRepository = patientLoyaltyLedgerRepository;
         this.userRepository = userRepository;
         this.staffProfileRepository = staffProfileRepository;
         this.visitPrescriptionStore = visitPrescriptionStore;
@@ -332,11 +329,11 @@ public class InvoicePageController {
                 model.addAttribute("unbilledServices", invoiceService.getUnbilledPerformedServices(visitId));
 
                 Long pid = visit.getPatientProfile().getProfileId();
-                patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(pid)
-                        .ifPresent(w -> model.addAttribute("loyaltyWallet", w));
+                Integer pts = visit.getPatientProfile().getLoyaltyPointsBalance();
+                model.addAttribute("loyaltyWallet", java.util.Map.of("currentPoints", pts != null ? pts : 0));
 
                 model.addAttribute("availablePromotions", promotionRepository.findAvailablePromotions(visit.getBranch().getBranchId(), LocalDateTime.now()));
-                model.addAttribute("availableVouchers", patientVoucherRepository.findAvailableVouchersForPatient(pid, VoucherStatus.AVAILABLE, LocalDateTime.now()));
+                model.addAttribute("availableVouchers", patientLoyaltyLedgerRepository.findAvailableVouchersForPatient(pid, LocalDateTime.now()));
 
                 // Bàn giao đơn thuốc từ ca khám này
                 List<PrescriptionResponseDTO> handedOverPrescriptions = invoiceService.getHandedOverPrescriptions(visit.getBranch().getBranchId(), visitId, pid);
@@ -350,8 +347,8 @@ public class InvoicePageController {
                 model.addAttribute("selectedPatient", patient);
                 List<Visit> visits = visitRepository.findByPatientProfile_ProfileIdOrderByCheckInAtDesc(profileId);
                 model.addAttribute("patientVisits", visits);
-                patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(profileId)
-                        .ifPresent(w -> model.addAttribute("loyaltyWallet", w));
+                Integer pts = patient.getLoyaltyPointsBalance();
+                model.addAttribute("loyaltyWallet", java.util.Map.of("currentPoints", pts != null ? pts : 0));
 
                 // Bàn giao đơn thuốc của bệnh nhân
                 Visit autoVisit = visits.stream()
@@ -364,7 +361,7 @@ public class InvoicePageController {
                     model.addAttribute("selectedBranch", autoVisit.getBranch());
                     model.addAttribute("unbilledServices", invoiceService.getUnbilledPerformedServices(autoVisit.getVisitId()));
                     model.addAttribute("availablePromotions", promotionRepository.findAvailablePromotions(autoVisit.getBranch().getBranchId(), LocalDateTime.now()));
-                    model.addAttribute("availableVouchers", patientVoucherRepository.findAvailableVouchersForPatient(profileId, VoucherStatus.AVAILABLE, LocalDateTime.now()));
+                    model.addAttribute("availableVouchers", patientLoyaltyLedgerRepository.findAvailableVouchersForPatient(profileId, LocalDateTime.now()));
 
                     List<PrescriptionResponseDTO> handedOverPrescriptions = invoiceService.getHandedOverPrescriptions(autoVisit.getBranch().getBranchId(), autoVisit.getVisitId(), profileId);
                     model.addAttribute("handedOverPrescriptions", handedOverPrescriptions);

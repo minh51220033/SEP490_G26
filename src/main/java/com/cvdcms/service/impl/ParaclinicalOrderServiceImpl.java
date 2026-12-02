@@ -31,16 +31,12 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
     private final PerformedParaclinicalStore paraclinicalStore;
     private final VisitRepository visitRepository;
     private final ServiceRepository serviceRepository;
-    private final ServiceCategoryRepository serviceCategoryRepository;
     private final StaffProfileRepository staffProfileRepository;
     private final PerformedServiceRepository performedServiceRepository;
     private final InvoiceItemRepository invoiceItemRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.ServiceCommissionService serviceCommissionService;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private ServiceCommissionRepository serviceCommissionRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.repository.ClinicalQueueTicketRepository clinicalQueueTicketRepository;
@@ -65,10 +61,6 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         this.serviceCommissionService = serviceCommissionService;
     }
 
-    public void setServiceCommissionRepository(ServiceCommissionRepository serviceCommissionRepository) {
-        this.serviceCommissionRepository = serviceCommissionRepository;
-    }
-
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final java.util.concurrent.atomic.AtomicLong XRAY_REF_COUNTER =
             new java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis() % 100000);
@@ -78,7 +70,6 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
             PerformedParaclinicalStore paraclinicalStore,
             VisitRepository visitRepository,
             ServiceRepository serviceRepository,
-            ServiceCategoryRepository serviceCategoryRepository,
             StaffProfileRepository staffProfileRepository,
             @org.springframework.beans.factory.annotation.Autowired(required = false) PerformedServiceRepository performedServiceRepository,
             @org.springframework.beans.factory.annotation.Autowired(required = false) InvoiceItemRepository invoiceItemRepository
@@ -86,7 +77,6 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         this.paraclinicalStore = paraclinicalStore;
         this.visitRepository = visitRepository;
         this.serviceRepository = serviceRepository;
-        this.serviceCategoryRepository = serviceCategoryRepository;
         this.staffProfileRepository = staffProfileRepository;
         this.performedServiceRepository = performedServiceRepository;
         this.invoiceItemRepository = invoiceItemRepository;
@@ -630,8 +620,8 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         ParaclinicalMetaVO meta = metaOf(item);
         boolean hasAnyInvoiceHistory = item.getPerformedId() != null && invoiceItemRepository != null
                 && invoiceItemRepository.existsByPerformedService_PerformedId(item.getPerformedId());
-        boolean hasCommissionHistory = item.getPerformedId() != null && serviceCommissionRepository != null
-                && !serviceCommissionRepository.findByPerformedService_PerformedId(item.getPerformedId()).isEmpty();
+        boolean hasCommissionHistory = item.getPerformedId() != null && serviceCommissionService != null
+                && serviceCommissionService.hasCommissionsForPerformedService(item.getPerformedId());
         boolean hasExternalRef = item.getNanopixStudyUid() != null && !item.getNanopixStudyUid().isBlank();
         boolean hasResultOrMedia = (meta.getResultSummary() != null && !meta.getResultSummary().isBlank())
                 || (meta.getResultsJson() != null && !meta.getResultsJson().isBlank())
@@ -862,16 +852,12 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
             return;
         }
 
-        ServiceCategory category = serviceCategoryRepository.findByCategoryCode("CAN_LAM_SANG")
-                .orElseGet(() -> {
-                    ServiceCategory cat = new ServiceCategory();
-                    cat.setCategoryCode("CAN_LAM_SANG");
-                    cat.setCategoryName("Cận lâm sàng & Chẩn đoán hình ảnh");
-                    cat.setCategoryType(ServiceType.XRAY);
-                    cat.setDisplayOrder(6);
-                    cat.setIsActive(true);
-                    return serviceCategoryRepository.save(cat);
-                });
+        com.cvdcms.DTO.ServiceCategoryDTO category = new com.cvdcms.DTO.ServiceCategoryDTO();
+        category.setCategoryCode("CAN_LAM_SANG");
+        category.setCategoryName("Cận lâm sàng & Chẩn đoán hình ảnh");
+        category.setCategoryType(ServiceType.XRAY);
+        category.setDisplayOrder(6);
+        category.setIsActive(true);
 
         createServiceIfMissing("CLS-XQ-CHOP", "Chụp X-quang quanh chóp (Periapical)", ServiceType.XRAY, new BigDecimal("50000"), "Phim", true, category);
         createServiceIfMissing("CLS-PANO", "Chụp Panorama toàn cảnh (Toàn hàm)", ServiceType.XRAY, new BigDecimal("150000"), "Phim", false, category);
@@ -880,7 +866,7 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         createServiceIfMissing("CLS-CEPHALO", "Chụp Cephalometric sọ nghiêng", ServiceType.XRAY, new BigDecimal("200000"), "Phim", false, category);
     }
 
-    private void createServiceIfMissing(String code, String name, ServiceType type, BigDecimal price, String unit, boolean reqTooth, ServiceCategory cat) {
+    private void createServiceIfMissing(String code, String name, ServiceType type, BigDecimal price, String unit, boolean reqTooth, com.cvdcms.DTO.ServiceCategoryDTO cat) {
         if (serviceRepository.findByServiceCode(code).isEmpty()) {
             com.cvdcms.entity.Service s = new com.cvdcms.entity.Service();
             s.setServiceCode(code);

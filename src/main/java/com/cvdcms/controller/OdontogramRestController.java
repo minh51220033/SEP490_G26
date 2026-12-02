@@ -2,11 +2,9 @@ package com.cvdcms.controller;
 
 import com.cvdcms.DTO.OdontogramRequestDTO;
 import com.cvdcms.DTO.OdontogramResponseDTO;
-import com.cvdcms.entity.PatientOdontogram;
 import com.cvdcms.entity.PatientProfile;
 import com.cvdcms.entity.User;
 import com.cvdcms.security.PatientAccess;
-import com.cvdcms.repository.PatientOdontogramRepository;
 import com.cvdcms.repository.PatientProfileRepository;
 import com.cvdcms.repository.VisitRepository;
 import com.cvdcms.service.PatientOdontogramService;
@@ -29,7 +27,6 @@ import java.util.Map;
 public class OdontogramRestController {
 
     private final PatientOdontogramService odontogramService;
-    private final PatientOdontogramRepository odontogramRepository;
     private final PatientProfileRepository patientProfileRepository;
     private final VisitRepository visitRepository;
     private final PatientAccess patientAccess;
@@ -54,10 +51,8 @@ public class OdontogramRestController {
     public ResponseEntity<Map<String, Object>> getDetail(
             @PathVariable Long id,
             HttpSession session) {
-        PatientOdontogram record = odontogramRepository.findByOdontogramIdAndIsDeletedFalse(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bản ghi tình trạng răng."));
-        requirePatientAccess(session, record.getPatientProfile().getProfileId());
         OdontogramResponseDTO dto = odontogramService.getDetail(id);
+        requirePatientAccess(session, dto.getPatientId());
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "data", dto
@@ -83,9 +78,8 @@ public class OdontogramRestController {
             @PathVariable Long id,
             @RequestBody OdontogramRequestDTO request,
             HttpSession session) {
-        PatientOdontogram record = odontogramRepository.findByOdontogramIdAndIsDeletedFalse(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bản ghi tình trạng răng."));
-        User actor = requireClinicalWriteAccess(session, record.getPatientProfile().getProfileId());
+        OdontogramResponseDTO existing = odontogramService.getDetail(id);
+        User actor = requireClinicalWriteAccess(session, existing.getPatientId());
         OdontogramResponseDTO updated = odontogramService.update(id, request, actor);
         return ResponseEntity.ok(Map.of(
                 "success", true,
@@ -98,9 +92,8 @@ public class OdontogramRestController {
     public ResponseEntity<Map<String, Object>> delete(
             @PathVariable Long id,
             HttpSession session) {
-        PatientOdontogram record = odontogramRepository.findByOdontogramIdAndIsDeletedFalse(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bản ghi tình trạng răng."));
-        User actor = requireClinicalWriteAccess(session, record.getPatientProfile().getProfileId());
+        OdontogramResponseDTO existing = odontogramService.getDetail(id);
+        User actor = requireClinicalWriteAccess(session, existing.getPatientId());
         odontogramService.softDelete(id, actor);
         return ResponseEntity.ok(Map.of(
                 "success", true,

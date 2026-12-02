@@ -23,7 +23,7 @@ public interface ReceptionAppointmentRepository extends JpaRepository<Appointmen
           AND (:branchId IS NULL OR b.branchId = :branchId)
           AND (:doctorId IS NULL OR d.staffId = :doctorId)
           AND (:status IS NULL OR a.status = :status)
-        ORDER BY a.appointmentDate, a.preferredSession, a.appointmentId
+        ORDER BY a.appointmentDate, a.expectedTime, a.appointmentId
         """)
     List<Appointment> findInRange(@Param("start") LocalDate start, @Param("end") LocalDate end,
             @Param("branchId") Long branchId, @Param("doctorId") Long doctorId,
@@ -37,7 +37,7 @@ public interface ReceptionAppointmentRepository extends JpaRepository<Appointmen
     @Query("""
         SELECT new com.cvdcms.repository.AppointmentLockSnapshot(
             a.appointmentId, p.profileId, b.branchId, d.staffId,
-            a.appointmentDate, a.expectedTime, a.preferredSession, a.status)
+            a.appointmentDate, a.expectedTime, a.schedulingSnapshot, a.status)
         FROM Appointment a
         LEFT JOIN a.patientProfile p
         LEFT JOIN a.branch b

@@ -47,7 +47,7 @@ class DoctorPerformedServiceTest {
     private PatientProfile mockPatient;
     private Branch mockBranch;
     private com.cvdcms.entity.Service mockService;
-    private ServiceCategory mockCategory;
+    private com.cvdcms.DTO.ServiceCategoryDTO mockCategory;
     private StaffProfile mockDoctor;
     private StaffProfile mockAssistant;
     private TreatmentPlan mockPlan;
@@ -72,7 +72,7 @@ class DoctorPerformedServiceTest {
         mockVisit.setPatientProfile(mockPatient);
         mockVisit.setBranch(mockBranch);
 
-        mockCategory = new ServiceCategory();
+        mockCategory = new com.cvdcms.DTO.ServiceCategoryDTO();
         mockCategory.setCategoryId(5L);
         mockCategory.setCategoryName("Nha chu & Điều trị tổng quát");
         mockCategory.setDisplayOrder(1);

@@ -69,19 +69,14 @@ public class AssignedModulesSystemE2ETest {
 
     @Autowired private WebApplicationContext wac;
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoleRepository roleRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private StaffProfileRepository staffRepository;
-    @Autowired private StaffBranchAssignmentRepository assignmentRepository;
     @Autowired private PatientProfileRepository patientRepository;
     @Autowired private SupplierRepository supplierRepository;
-    @Autowired private MaterialRepository materialRepository;
-    @Autowired private MedicationRepository medicationRepository;
-    @Autowired private MaterialBatchRepository batchRepository;
-    @Autowired private BranchInventoryRepository inventoryRepository;
-    @Autowired private StockReceiptRepository receiptRepository;
-    @Autowired private StockIssueRepository issueRepository;
-    @Autowired private SupplierPaymentRepository supplierPaymentRepository;
+    @Autowired private InventoryItemRepository materialRepository;
+    @Autowired private InventoryBatchRepository batchRepository;
+    @Autowired private StockMovementRepository stockMovementRepository;
+    @Autowired private FinancialTransactionRepository financialTransactionRepository;
     @Autowired private VisitRepository visitRepository;
     @Autowired private PrescriptionRepository prescriptionRepository;
     @Autowired private CrmTaskRepository careTaskRepository;
@@ -138,7 +133,6 @@ public class AssignedModulesSystemE2ETest {
         bacsiCn01User = bs1.user();
         bacsiCn01Staff = bs1.staff();
 
-        Role bnRole = roleRepository.findByRoleName("BENH_NHAN").orElseThrow();
         patientCn01User = new User();
         patientCn01User.setUsername("bn_" + tag.toLowerCase());
         patientCn01User.setPassword("$2a$10$dummyhashvalue123456789012345678901234567890123456");
@@ -148,7 +142,7 @@ public class AssignedModulesSystemE2ETest {
         patientCn01User.setStatus("ACTIVE");
         patientCn01User.setIsActive(true);
         patientCn01User.setBranch(cn01);
-        patientCn01User.setRoles(new HashSet<>(Set.of(bnRole)));
+        patientCn01User.setPrimaryRole(PrimaryRole.PATIENT);
         patientCn01User = userRepository.saveAndFlush(patientCn01User);
 
         patientProfileCn01 = new PatientProfile();
@@ -190,7 +184,6 @@ public class AssignedModulesSystemE2ETest {
     private record StaffPair(User user, StaffProfile staff) {}
 
     private StaffPair createStaffUser(String username, String roleName, String fullName, Branch branch, boolean assignBranch) {
-        Role role = roleRepository.findByRoleName(roleName).orElseThrow();
         User u = new User();
         u.setUsername(username);
         u.setPassword("$2a$10$dummyhashvalue123456789012345678901234567890123456");
@@ -200,8 +193,7 @@ public class AssignedModulesSystemE2ETest {
         u.setStatus("ACTIVE");
         u.setIsActive(true);
         u.setBranch(branch);
-        u.setRoles(new HashSet<>(Set.of(role)));
-        u.setCustomPermissionsEnabled(false);
+        u.setPrimaryRole(PrimaryRole.fromCode(roleName));
         u = userRepository.saveAndFlush(u);
 
         StaffProfile s = new StaffProfile();
@@ -211,18 +203,10 @@ public class AssignedModulesSystemE2ETest {
         s.setPhoneNumber(u.getPhoneNumber());
         s.setEmail(u.getEmail());
         s.setStatus(StaffStatus.ACTIVE);
-        s = staffRepository.saveAndFlush(s);
-
         if (assignBranch) {
-            StaffBranchAssignment a = new StaffBranchAssignment();
-            a.setStaff(s);
-            a.setBranch(branch);
-            a.setRole(role);
-            a.setIsPrimary(true);
-            a.setStartDate(LocalDate.now().minusDays(10));
-            a.setStatus(AssignmentStatus.ACTIVE);
-            assignmentRepository.saveAndFlush(a);
+            s.setPrimaryBranch(branch);
         }
+        s = staffRepository.saveAndFlush(s);
         return new StaffPair(u, s);
     }
 
@@ -444,23 +428,14 @@ public class AssignedModulesSystemE2ETest {
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
         long matId = createdMat.get("materialId").asLong();
 
-        Material syncedMat = new Material();
+        InventoryItem syncedMat = new InventoryItem();
+        syncedMat.setItemType(InventoryItemType.MEDICATION);
         syncedMat.setMaterialCode("TH-E2E-SYNC");
         syncedMat.setMaterialName("Thuốc E2E Sync");
         syncedMat.setCategory("Kháng sinh");
         syncedMat.setUnit("Viên");
         syncedMat.setMinStockThreshold(new BigDecimal("20"));
         syncedMat.setIsActive(true);
-        syncedMat = materialRepository.saveAndFlush(syncedMat);
-
-        Medication med = new Medication();
-        med.setDrugCode("DRUG-E2E");
-        med.setDrugName("Thuốc E2E Sync");
-        med.setUnit("Viên");
-        med.setMaterial(syncedMat);
-        med.setIsActive(true);
-        med = medicationRepository.saveAndFlush(med);
-        syncedMat.setMedication(med);
         syncedMat = materialRepository.saveAndFlush(syncedMat);
 
         MaterialUpdateDTO renameAttempt = new MaterialUpdateDTO();
@@ -550,9 +525,11 @@ public class AssignedModulesSystemE2ETest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(mapper.writeValueAsString(badReceipt)))
                 .andExpect(status().isBadRequest());
-        assertEquals(0, new BigDecimal("15").compareTo(
-                inventoryRepository.findByBranch_BranchIdAndMaterial_MaterialId(cn01.getBranchId(), matId)
-                        .orElseThrow().getCurrentStock()));
+        BigDecimal cn01Stock = batchRepository.sumActiveStockByBranch(cn01.getBranchId()).stream()
+                .filter(row -> row != null && row.length >= 2 && row[0] instanceof Number n && n.longValue() == matId)
+                .map(row -> row[1] instanceof BigDecimal bd ? bd : BigDecimal.ZERO)
+                .findFirst().orElse(BigDecimal.ZERO);
+        assertEquals(0, new BigDecimal("15").compareTo(cn01Stock));
 
         // ST-IV-04: Stock Issue INTERNAL_USE (qty=7) without batchId -> FEFO consumes LOT-NEAR-01 (5) + LOT-FAR-02 (2) -> stock=8 <= threshold 10 (lowStock)!
         StockIssueCreateDTO fefoIssue = new StockIssueCreateDTO();
@@ -570,12 +547,12 @@ public class AssignedModulesSystemE2ETest {
                         .content(mapper.writeValueAsString(fefoIssue)))
                 .andExpect(status().isCreated());
 
-        MaterialBatch lotNearAfter = batchRepository.findAll().stream()
+        InventoryBatch lotNearAfter = batchRepository.findAll().stream()
                 .filter(b -> b.getBranch().getBranchId().equals(cn01.getBranchId())
                         && b.getMaterial().getMaterialId().equals(matId)
                         && "LOT-NEAR-01".equals(b.getBatchNumber()))
                 .findFirst().orElseThrow();
-        MaterialBatch lotFarAfter = batchRepository.findAll().stream()
+        InventoryBatch lotFarAfter = batchRepository.findAll().stream()
                 .filter(b -> b.getBranch().getBranchId().equals(cn01.getBranchId())
                         && b.getMaterial().getMaterialId().equals(matId)
                         && "LOT-FAR-02".equals(b.getBatchNumber()))
@@ -590,7 +567,7 @@ public class AssignedModulesSystemE2ETest {
         assertEquals(1, summary.get("lowStockItems").asInt());
 
         // ST-IV-05: Expired batch blocked for INTERNAL_USE/TRANSFER/OTHER, allowed ONLY for DISCARD_EXPIRED; OTHER requires issueReason
-        MaterialBatch expBatch = new MaterialBatch();
+        InventoryBatch expBatch = new InventoryBatch();
         expBatch.setBranch(cn01);
         expBatch.setMaterial(materialRepository.findById(matId).orElseThrow());
         expBatch.setSupplier(sup);
@@ -600,9 +577,6 @@ public class AssignedModulesSystemE2ETest {
         expBatch.setImportPrice(new BigDecimal("100000"));
         expBatch.setStatus(BatchStatus.EXPIRED);
         expBatch = batchRepository.saveAndFlush(expBatch);
-        BranchInventory invCn01 = inventoryRepository.findByBranch_BranchIdAndMaterial_MaterialId(cn01.getBranchId(), matId).orElseThrow();
-        invCn01.setCurrentStock(invCn01.getCurrentStock().add(new BigDecimal("3"))); // 8 + 3 = 11
-        inventoryRepository.saveAndFlush(invCn01);
 
         StockIssueCreateDTO.Item expOut = new StockIssueCreateDTO.Item();
         expOut.setMaterialId(matId);
@@ -660,10 +634,12 @@ public class AssignedModulesSystemE2ETest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(mapper.writeValueAsString(transferDto)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
-        assertEquals(0, new BigDecimal("3").compareTo(
-                inventoryRepository.findByBranch_BranchIdAndMaterial_MaterialId(cn02.getBranchId(), matId)
-                        .orElseThrow().getCurrentStock()));
-        MaterialBatch destLot = batchRepository.findAll().stream()
+        BigDecimal cn02Stock = batchRepository.sumActiveStockByBranch(cn02.getBranchId()).stream()
+                .filter(row -> row != null && row.length >= 2 && row[0] instanceof Number n && n.longValue() == matId)
+                .map(row -> row[1] instanceof BigDecimal bd ? bd : BigDecimal.ZERO)
+                .findFirst().orElse(BigDecimal.ZERO);
+        assertEquals(0, new BigDecimal("3").compareTo(cn02Stock));
+        InventoryBatch destLot = batchRepository.findAll().stream()
                 .filter(b -> b.getBranch().getBranchId().equals(cn02.getBranchId())
                         && b.getMaterial().getMaterialId().equals(matId)
                         && "LOT-FAR-02".equals(b.getBatchNumber()))
@@ -890,7 +866,7 @@ public class AssignedModulesSystemE2ETest {
         assertTrue(supplierRepository.findById(supId).orElseThrow().getIsActive());
 
         // ST-SP-03: Receipt creates branch debt (1,000,000), Pay against receiptId (400,000) & general balance (600,000) -> debt=0
-        Material m = new Material();
+        InventoryItem m = new InventoryItem();
         m.setMaterialCode("VT-SP-" + (System.nanoTime() % 100000));
         m.setMaterialName("Vật tư Công nợ E2E");
         m.setCategory("Tiêu hao");
@@ -974,8 +950,8 @@ public class AssignedModulesSystemE2ETest {
                 .andExpect(status().isCreated());
 
         assertEquals(0, BigDecimal.ZERO.compareTo(
-                receiptRepository.findByIdWithDetails(recId).orElseThrow().getTotalAmount()
-                        .subtract(supplierPaymentRepository.sumPaidAmountByBranchAndSupplier(cn01.getBranchId(), supId))));
+                stockMovementRepository.sumReceiptAmountByBranchAndSupplier(cn01.getBranchId(), supId)
+                        .subtract(financialTransactionRepository.sumSupplierPaidByBranchAndSupplier(cn01.getBranchId(), supId))));
 
         // ST-SP-05: Role Authorization via FeaturePermissionInterceptor
         // Admin & QUAN_LY_KHO hold SUPPLIER_MANAGE (200);

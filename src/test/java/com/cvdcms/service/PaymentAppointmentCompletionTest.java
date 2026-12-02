@@ -4,7 +4,7 @@ import com.cvdcms.DTO.PaymentRequestDTO;
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.Invoice;
 import com.cvdcms.entity.PatientProfile;
-import com.cvdcms.entity.Payment;
+import com.cvdcms.entity.FinancialTransaction;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.Visit;
@@ -15,12 +15,10 @@ import com.cvdcms.entity.enums.VisitStatus;
 import com.cvdcms.repository.BranchRepository;
 import com.cvdcms.repository.InvoiceRepository;
 import com.cvdcms.repository.SystemAuditLogRepository;
-import com.cvdcms.repository.MembershipTierRepository;
-import com.cvdcms.repository.PatientLoyaltyWalletRepository;
+import com.cvdcms.repository.PromotionRepository;
 import com.cvdcms.repository.PatientProfileRepository;
-import com.cvdcms.repository.PaymentRepository;
-import com.cvdcms.repository.PointTransactionRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
+import com.cvdcms.repository.FinancialTransactionRepository;
+import com.cvdcms.repository.PatientLoyaltyLedgerRepository;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.repository.VisitRepository;
@@ -42,16 +40,14 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class PaymentAppointmentCompletionTest {
 
-    @Mock PaymentRepository payments;
+    @Mock FinancialTransactionRepository payments;
     @Mock InvoiceRepository invoices;
     @Mock SystemAuditLogRepository auditLogs;
     @Mock PatientProfileRepository patients;
     @Mock BranchRepository branches;
     @Mock StaffProfileRepository staff;
-    @Mock StaffBranchAssignmentRepository assignments;
-    @Mock PatientLoyaltyWalletRepository wallets;
-    @Mock PointTransactionRepository points;
-    @Mock MembershipTierRepository tiers;
+    @Mock PatientLoyaltyLedgerRepository points;
+    @Mock PromotionRepository tiers;
     @Mock UserRepository users;
     @Mock LoyaltyService loyalty;
     @Mock InvoiceService invoiceService;
@@ -65,8 +61,8 @@ class PaymentAppointmentCompletionTest {
     @BeforeEach
     void setUp() {
         service = new PaymentServiceImpl(
-                payments, invoices, auditLogs, patients, branches, staff, assignments,
-                wallets, points, tiers, users, loyalty, invoiceService, visits, lifecycle);
+                payments, invoices, auditLogs, patients, branches, staff,
+                points, tiers, users, loyalty, invoiceService, visits, lifecycle, null);
 
         User cashierUser = new User();
         cashierUser.setUserId(7L);
@@ -101,7 +97,7 @@ class PaymentAppointmentCompletionTest {
         when(users.findById(7L)).thenReturn(Optional.of(cashierUser));
         when(staff.findByUser_UserId(7L)).thenReturn(Optional.of(cashier));
         when(users.hasActiveAdminRole(7L)).thenReturn(true);
-        when(payments.save(any(Payment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(payments.save(any(FinancialTransaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(visits.lockById(3L)).thenReturn(Optional.of(visit));
     }
 

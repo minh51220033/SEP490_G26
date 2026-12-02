@@ -1,7 +1,7 @@
 package com.cvdcms.controller;
 
 import com.cvdcms.DTO.MembershipTierDTO;
-import com.cvdcms.entity.MembershipTier;
+import com.cvdcms.entity.Promotion;
 import com.cvdcms.entity.User;
 import com.cvdcms.service.MembershipTierService;
 import jakarta.servlet.http.HttpSession;
@@ -82,7 +82,7 @@ public class AdminMembershipTierController {
 
         addLayoutAttributes(session, model);
 
-        List<MembershipTier> tiers = membershipTierService.getAllTiers();
+        List<Promotion> tiers = membershipTierService.getAllTiers();
         model.addAttribute("tiers", tiers);
         model.addAttribute("newTier", new MembershipTierDTO());
 
@@ -142,7 +142,7 @@ public class AdminMembershipTierController {
         if (authRedirect != null) return authRedirect;
 
         try {
-            MembershipTier tier = membershipTierService.toggleTierStatus(id);
+            Promotion tier = membershipTierService.toggleTierStatus(id);
             String statusText = Boolean.TRUE.equals(tier.getIsActive()) ? "Kích hoạt" : "Vô hiệu hóa";
             redirectAttributes.addFlashAttribute("successMessage", statusText + " hạng '" + tier.getTierName() + "' thành công.");
         } catch (Exception e) {

@@ -7,7 +7,6 @@ import com.cvdcms.DTO.PatientProfileForm;
 import com.cvdcms.util.PatientSearchPolicy;
 import com.cvdcms.service.PatientService;
 import com.cvdcms.DTO.PatientView;
-import com.cvdcms.entity.ReceptionPatientRecord;
 import com.cvdcms.repository.ReceptionPatientRepository;
 import com.cvdcms.repository.ReceptionVisitRepository;
 import com.cvdcms.repository.*;

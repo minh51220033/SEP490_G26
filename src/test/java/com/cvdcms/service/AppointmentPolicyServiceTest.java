@@ -26,11 +26,10 @@ import static org.mockito.Mockito.when;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class AppointmentPolicyServiceTest {
     @Mock AppointmentPolicyRepository appointments;
-    @Mock AppointmentSessionWindowRepository windows;
-    @Mock AppointmentSessionPolicyRepository policies;
-    @Mock StaffBranchAssignmentRepository assignments;
-    @Mock StaffScheduleRepository schedules;
+    @Mock BranchRepository branchRepository;
+    @Mock StaffShiftRepository staffShifts;
     @Mock LeaveRequestRepository leaves;
+    @Mock StaffProfileRepository staffProfiles;
     @Mock VisitRepository visits;
 
     AppointmentPolicyService policy;
@@ -41,8 +40,8 @@ class AppointmentPolicyServiceTest {
 
     @BeforeEach
     void setUp() {
-        policy = new AppointmentPolicyServiceImpl(appointments, windows, policies, assignments,
-                schedules, leaves, 2, 1);
+        policy = new AppointmentPolicyServiceImpl(appointments, branchRepository, staffShifts,
+                leaves, staffProfiles, 2, 1);
         org.springframework.test.util.ReflectionTestUtils.setField(policy, "visitRepository", visits);
         date = LocalDate.now(AppointmentPolicyService.CLINIC_ZONE).plusDays(7);
         branch = new Branch();
@@ -50,23 +49,18 @@ class AppointmentPolicyServiceTest {
         branch.setOpeningTime(LocalTime.of(8, 0)); branch.setClosingTime(LocalTime.of(20, 0));
         patient = new PatientProfile(); patient.setProfileId(10L); patient.setStatus("ACTIVE");
         doctor = new StaffProfile(); doctor.setStaffId(20L); doctor.setFullName("Bác sĩ A");
-        doctor.setSpecialty("Răng hàm mặt"); doctor.setStatus(StaffStatus.ACTIVE);
+        doctor.setSpecialty("Răng hàm mặt"); doctor.setPositionTitle("Bác sĩ");
+        doctor.setStatus(StaffStatus.ACTIVE);
+        doctor.setPrimaryBranch(branch);
 
-        Role role = new Role(); role.setRoleName("BAC_SI"); role.setIsActive(true);
-        StaffBranchAssignment assignment = new StaffBranchAssignment();
-        assignment.setStaff(doctor); assignment.setBranch(branch); assignment.setRole(role);
-        assignment.setStartDate(date.minusYears(1)); assignment.setStatus(AssignmentStatus.ACTIVE);
-        WorkShift shift = new WorkShift(); shift.setShiftId(30L); shift.setIsActive(true);
-        shift.setStartTime(LocalTime.of(8, 0)); shift.setEndTime(LocalTime.NOON);
-        StaffSchedule schedule = new StaffSchedule(); schedule.setStaff(doctor); schedule.setBranch(branch);
-        schedule.setShift(shift); schedule.setWorkDate(date); schedule.setStatus(ScheduleStatus.SCHEDULED);
+        StaffShift schedule = new StaffShift();
+        schedule.setStaff(doctor); schedule.setBranch(branch);
+        schedule.setShiftDate(date);
+        schedule.setStartTime(LocalTime.of(8, 0)); schedule.setEndTime(LocalTime.NOON);
+        schedule.setStatus("ACTIVE");
 
-        when(windows.findByBranch_BranchIdAndPreferredSession(anyLong(), any()))
-                .thenReturn(Optional.empty());
-        when(policies.findByBranch_BranchIdAndAppointmentDateAndPreferredSession(anyLong(), any(), any()))
-                .thenReturn(Optional.empty());
-        when(assignments.findByBranchAndStatus(1L, AssignmentStatus.ACTIVE)).thenReturn(List.of(assignment));
-        when(schedules.findForBooking(1L, date, ScheduleStatus.SCHEDULED)).thenReturn(List.of(schedule));
+        when(staffProfiles.findByStatus(StaffStatus.ACTIVE)).thenReturn(List.of(doctor));
+        when(staffShifts.findByBranchAndDateAndStatus(1L, date, "ACTIVE")).thenReturn(List.of(schedule));
         when(leaves.findApprovedOn(1L, date, LeaveStatus.APPROVED)).thenReturn(List.of());
         when(appointments.findOccupyingForPatientDay(anyLong(), anyLong(), any(), anyList()))
                 .thenReturn(List.of());
@@ -139,7 +133,7 @@ class AppointmentPolicyServiceTest {
 
     @Test
     void noScheduledDoctorDoesNotFallbackToAssignedOrOtherBranchDoctors() {
-        when(schedules.findForBooking(1L, date, ScheduleStatus.SCHEDULED)).thenReturn(List.of());
+        when(staffShifts.findByBranchAndDateAndStatus(1L, date, "ACTIVE")).thenReturn(List.of());
         var result = policy.availability(branch, date, PreferredSession.MORNING, null, AppointmentActorType.PATIENT);
         assertFalse(result.available());
         assertTrue(result.doctors().isEmpty());
@@ -150,10 +144,10 @@ class AppointmentPolicyServiceTest {
     @Test
     void scheduleForDoctorNotAssignedToBranchIsExcluded() {
         StaffProfile other = new StaffProfile(); other.setStaffId(99L); other.setStatus(StaffStatus.ACTIVE);
-        WorkShift shift = new WorkShift(); shift.setShiftId(55L); shift.setIsActive(true);
-        shift.setStartTime(LocalTime.of(8, 0)); shift.setEndTime(LocalTime.NOON);
-        StaffSchedule schedule = new StaffSchedule(); schedule.setStaff(other); schedule.setShift(shift);
-        when(schedules.findForBooking(1L, date, ScheduleStatus.SCHEDULED)).thenReturn(List.of(schedule));
+        StaffShift schedule = new StaffShift(); schedule.setStaff(other); schedule.setBranch(branch);
+        schedule.setShiftDate(date); schedule.setStartTime(LocalTime.of(8, 0)); schedule.setEndTime(LocalTime.NOON);
+        schedule.setStatus("ACTIVE");
+        when(staffShifts.findByBranchAndDateAndStatus(1L, date, "ACTIVE")).thenReturn(List.of(schedule));
         assertTrue(policy.availability(branch, date, PreferredSession.MORNING, null,
                 AppointmentActorType.PATIENT).doctors().isEmpty());
     }
@@ -164,16 +158,14 @@ class AppointmentPolicyServiceTest {
         branch2.setIsActive(true); branch2.setWorkingDays("2,3,4,5,6,7,CN");
         branch2.setOpeningTime(LocalTime.of(8, 0)); branch2.setClosingTime(LocalTime.of(20, 0));
 
-        Role role = new Role(); role.setRoleName("BAC_SI"); role.setIsActive(true);
-        StaffBranchAssignment assignment2 = new StaffBranchAssignment();
-        assignment2.setStaff(doctor); assignment2.setBranch(branch2); assignment2.setRole(role);
-        assignment2.setStatus(AssignmentStatus.ACTIVE);
-        WorkShift shift = new WorkShift(); shift.setShiftId(30L); shift.setIsActive(true);
-        shift.setStartTime(LocalTime.of(8, 0)); shift.setEndTime(LocalTime.NOON);
-        StaffSchedule sch2 = new StaffSchedule(); sch2.setStaff(doctor); sch2.setBranch(branch2);
-        sch2.setShift(shift); sch2.setWorkDate(date); sch2.setStatus(ScheduleStatus.SCHEDULED);
-        when(assignments.findByBranchAndStatus(2L, AssignmentStatus.ACTIVE)).thenReturn(List.of(assignment2));
-        when(schedules.findForBooking(2L, date, ScheduleStatus.SCHEDULED)).thenReturn(List.of(sch2));
+        doctor.getOrCreateEmploymentProfile().setBranchAssignments(new java.util.ArrayList<>(List.of(
+                com.cvdcms.entity.vo.StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                        .branchId(2L).status(AssignmentStatus.ACTIVE).build()
+        )));
+        StaffShift sch2 = new StaffShift(); sch2.setStaff(doctor); sch2.setBranch(branch2);
+        sch2.setShiftDate(date); sch2.setStartTime(LocalTime.of(8, 0)); sch2.setEndTime(LocalTime.NOON);
+        sch2.setStatus("ACTIVE");
+        when(staffShifts.findByBranchAndDateAndStatus(2L, date, "ACTIVE")).thenReturn(List.of(sch2));
 
         // 1. Đã có lịch MORNING ở CN1 -> đặt thêm MORNING ở CN2 PHẢI bị chặn
         Appointment existingMorning = appointment(500L, doctor);
@@ -186,11 +178,10 @@ class AppointmentPolicyServiceTest {
         assertTrue(crossEx.getReason().contains("đã có lịch"));
 
         // 2. Đặt buổi chiều (AFTERNOON) cùng ngày ở CN1 khi lịch sáng chưa hoàn thành -> PHẢI bị chặn (quy tắc cả ngày)
-        WorkShift pmShift = new WorkShift(); pmShift.setShiftId(31L); pmShift.setIsActive(true);
-        pmShift.setStartTime(LocalTime.of(13, 30)); pmShift.setEndTime(LocalTime.of(17, 30));
-        StaffSchedule pmSch = new StaffSchedule(); pmSch.setStaff(doctor); pmSch.setBranch(branch);
-        pmSch.setShift(pmShift); pmSch.setWorkDate(date); pmSch.setStatus(ScheduleStatus.SCHEDULED);
-        when(schedules.findForBooking(1L, date, ScheduleStatus.SCHEDULED)).thenReturn(List.of(pmSch));
+        StaffShift pmSch = new StaffShift(); pmSch.setStaff(doctor); pmSch.setBranch(branch);
+        pmSch.setShiftDate(date); pmSch.setStartTime(LocalTime.of(13, 30)); pmSch.setEndTime(LocalTime.of(17, 30));
+        pmSch.setStatus("ACTIVE");
+        when(staffShifts.findByBranchAndDateAndStatus(1L, date, "ACTIVE")).thenReturn(List.of(pmSch));
         assertThrows(ResponseStatusException.class, () ->
                 policy.ensureBookable(branch, patient, date, PreferredSession.AFTERNOON, null, null, AppointmentActorType.PATIENT));
 
@@ -208,7 +199,7 @@ class AppointmentPolicyServiceTest {
                 policy.ensureBookable(branch2, patient, date, PreferredSession.MORNING, null, null, AppointmentActorType.PATIENT));
 
         inExam.setStatus(VisitStatus.COMPLETED);
-        when(schedules.findForBooking(2L, date, ScheduleStatus.SCHEDULED)).thenReturn(List.of(sch2));
+        when(staffShifts.findByBranchAndDateAndStatus(2L, date, "ACTIVE")).thenReturn(List.of(sch2));
         assertDoesNotThrow(() ->
                 policy.ensureBookable(branch2, patient, date, PreferredSession.MORNING, null, null, AppointmentActorType.PATIENT));
     }
@@ -218,22 +209,16 @@ class AppointmentPolicyServiceTest {
         doctor.setPositionTitle("Bác sĩ chuyên khoa");
         doctor.setSpecialty("Nội nha & Nha khoa tổng quát");
 
-        WorkShift afternoonShift = new WorkShift();
-        afternoonShift.setShiftId(31L);
-        afternoonShift.setIsActive(true);
-        afternoonShift.setShiftCode("CA_CHIEU");
-        afternoonShift.setShiftName("Ca chiều");
-        afternoonShift.setStartTime(LocalTime.of(13, 30));
-        afternoonShift.setEndTime(LocalTime.of(17, 30));
-
-        StaffSchedule afternoonSchedule = new StaffSchedule();
+        StaffShift afternoonSchedule = new StaffShift();
         afternoonSchedule.setStaff(doctor);
         afternoonSchedule.setBranch(branch);
-        afternoonSchedule.setShift(afternoonShift);
-        afternoonSchedule.setWorkDate(date);
-        afternoonSchedule.setStatus(ScheduleStatus.SCHEDULED);
+        afternoonSchedule.setShiftDate(date);
+        afternoonSchedule.setShiftCode(ShiftCode.AFTERNOON);
+        afternoonSchedule.setStartTime(LocalTime.of(13, 30));
+        afternoonSchedule.setEndTime(LocalTime.of(17, 30));
+        afternoonSchedule.setStatus("ACTIVE");
 
-        when(schedules.findForBooking(1L, date, ScheduleStatus.SCHEDULED)).thenReturn(List.of(afternoonSchedule));
+        when(staffShifts.findByBranchAndDateAndStatus(1L, date, "ACTIVE")).thenReturn(List.of(afternoonSchedule));
         when(appointments.findOccupyingForSession(eq(1L), eq(date), eq(PreferredSession.AFTERNOON), anyList()))
                 .thenReturn(List.of());
 

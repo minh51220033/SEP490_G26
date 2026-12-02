@@ -4,26 +4,31 @@ import com.cvdcms.entity.enums.AppointmentResourceStatus;
 import com.cvdcms.entity.enums.AppointmentSource;
 import com.cvdcms.entity.enums.AppointmentStatus;
 import com.cvdcms.entity.enums.PreferredSession;
+import com.cvdcms.entity.vo.AppointmentSchedulingSnapshotVO;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
 
 @Entity
 @Table(
         name = "appointments",
         uniqueConstraints = {
-                @UniqueConstraint(name = "uk_appt_code", columnNames = "appointment_code")
+                @UniqueConstraint(name = "uk_appts_code", columnNames = "appointment_code")
         },
         indexes = {
-                @Index(name = "idx_appt_branch_date", columnList = "branch_id, appointment_date, status"),
-                @Index(name = "idx_appt_doctor_date_status_time", columnList = "doctor_id, appointment_date, status, expected_time, expected_end_time"),
-                @Index(name = "idx_appt_noshow_scan", columnList = "status, appointment_date, expected_time")
+                @Index(name = "idx_appts_branch_date_status", columnList = "branch_id, appointment_date, status"),
+                @Index(name = "idx_appts_doctor_date", columnList = "doctor_id, appointment_date"),
+                @Index(name = "idx_appts_patient", columnList = "patient_id"),
+                @Index(name = "idx_appts_room_date", columnList = "room_resource_id, appointment_date")
         }
 )
 @Getter
@@ -36,11 +41,14 @@ public class Appointment {
     @Column(name = "appointment_id")
     private Long appointmentId;
 
-    @Column(name = "appointment_code", nullable = false, length = 20, unique = true)
+    @Column(name = "appointment_code", nullable = false, length = 40, unique = true)
     private String appointmentCode;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "profile_id", nullable = false)
+    @Column(name = "booking_group_code", length = 40)
+    private String bookingGroupCode;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "patient_id")
     private PatientProfile patientProfile;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -51,75 +59,9 @@ public class Appointment {
     @JoinColumn(name = "doctor_id")
     private StaffProfile doctor;
 
-    @Column(name = "is_doctor_requested", nullable = false)
-    private Boolean isDoctorRequested = false;
-
-    @Column(name = "overlap_warning_acknowledged", nullable = false)
-    private Boolean overlapWarningAcknowledged = false;
-
-    @Column(name = "overlap_warning_note", length = 500)
-    private String overlapWarningNote;
-
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "service_id")
     private Service service;
-
-    @Column(name = "appointment_date", nullable = false)
-    private LocalDate appointmentDate;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "preferred_session", nullable = false, length = 20)
-    private PreferredSession preferredSession = PreferredSession.ANY;
-
-    @Column(name = "expected_time")
-    private LocalTime expectedTime;
-
-    @Column(name = "expected_end_time")
-    private LocalTime expectedEndTime;
-
-    @Column(name = "duration_minutes", nullable = false)
-    private Integer durationMinutes = 30;
-
-    @Column(name = "initial_symptoms", length = 500)
-    private String initialSymptoms;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "source", nullable = false, length = 20)
-    private AppointmentSource source = AppointmentSource.ONLINE;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 20)
-    private AppointmentStatus status = AppointmentStatus.PENDING;
-
-    @Column(name = "reschedule_count", nullable = false)
-    private Integer rescheduleCount = 0;
-
-    @Column(name = "cancel_reason", length = 255)
-    private String cancelReason;
-
-    @Column(name = "cancelled_by")
-    private Long cancelledBy;
-
-    @Column(name = "cancelled_at")
-    private LocalDateTime cancelledAt;
-
-    @Column(name = "preparation_duration_minutes")
-    private Integer preparationDurationMinutes;
-
-    @Column(name = "procedure_duration_minutes")
-    private Integer procedureDurationMinutes;
-
-    @Column(name = "turnover_duration_minutes")
-    private Integer turnoverDurationMinutes;
-
-    @Column(name = "is_room_exclusive_snapshot", nullable = false)
-    private Boolean isRoomExclusiveSnapshot = false;
-
-    @Column(name = "doctor_required_in_prep_snapshot", nullable = false)
-    private Boolean doctorRequiredInPrepSnapshot = false;
-
-    @Column(name = "doctor_required_in_turnover_snapshot", nullable = false)
-    private Boolean doctorRequiredInTurnoverSnapshot = false;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "room_resource_id")
@@ -129,15 +71,32 @@ public class Appointment {
     @JoinColumn(name = "chair_resource_id")
     private ClinicResource assignedChair;
 
+    @Column(name = "appointment_date", nullable = false)
+    private LocalDate appointmentDate;
+
+    @Column(name = "expected_time")
+    private LocalTime expectedTime;
+
+    @Column(name = "expected_end_time")
+    private LocalTime expectedEndTime;
+
     @Enumerated(EnumType.STRING)
-    @Column(name = "resource_status", length = 30)
-    private AppointmentResourceStatus resourceStatus;
+    @Column(name = "source", nullable = false, length = 40)
+    private AppointmentSource source = AppointmentSource.ONLINE;
 
-    @Column(name = "resource_conflict_note", length = 500)
-    private String resourceConflictNote;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 30)
+    private AppointmentStatus status = AppointmentStatus.PENDING;
 
-    @Column(name = "booking_group_code", length = 40)
-    private String bookingGroupCode;
+    @Column(name = "cancelled_by_user_id")
+    private Long cancelledBy;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "scheduling_snapshot_json", columnDefinition = "JSON")
+    private AppointmentSchedulingSnapshotVO schedulingSnapshot;
+
+    @Column(name = "initial_symptoms", columnDefinition = "TEXT")
+    private String initialSymptoms;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -145,6 +104,202 @@ public class Appointment {
 
     @Transient
     private AppointmentStatus originalStatus;
+
+    @Transient
+    public AppointmentSchedulingSnapshotVO getOrCreateSchedulingSnapshot() {
+        if (this.schedulingSnapshot == null) {
+            this.schedulingSnapshot = new AppointmentSchedulingSnapshotVO();
+        }
+        return this.schedulingSnapshot;
+    }
+
+    @Transient
+    public PreferredSession getPreferredSession() {
+        return this.schedulingSnapshot != null && this.schedulingSnapshot.getSession() != null
+                ? this.schedulingSnapshot.getSession()
+                : PreferredSession.ANY;
+    }
+
+    public void setPreferredSession(PreferredSession preferredSession) {
+        getOrCreateSchedulingSnapshot().setSession(
+                preferredSession != null ? preferredSession : PreferredSession.ANY);
+    }
+
+    @Transient
+    public Integer getDurationMinutes() {
+        return this.schedulingSnapshot != null && this.schedulingSnapshot.getDurationMinutes() != null
+                ? this.schedulingSnapshot.getDurationMinutes()
+                : 30;
+    }
+
+    public void setDurationMinutes(Integer durationMinutes) {
+        getOrCreateSchedulingSnapshot().setDurationMinutes(
+                durationMinutes != null ? durationMinutes : 30);
+    }
+
+    @Transient
+    public Integer getPreparationDurationMinutes() {
+        return this.schedulingSnapshot != null ? this.schedulingSnapshot.getPrepMinutes() : null;
+    }
+
+    public void setPreparationDurationMinutes(Integer preparationDurationMinutes) {
+        getOrCreateSchedulingSnapshot().setPrepMinutes(preparationDurationMinutes);
+    }
+
+    @Transient
+    public Integer getProcedureDurationMinutes() {
+        return this.schedulingSnapshot != null ? this.schedulingSnapshot.getProcMinutes() : null;
+    }
+
+    public void setProcedureDurationMinutes(Integer procedureDurationMinutes) {
+        getOrCreateSchedulingSnapshot().setProcMinutes(procedureDurationMinutes);
+    }
+
+    @Transient
+    public Integer getTurnoverDurationMinutes() {
+        return this.schedulingSnapshot != null ? this.schedulingSnapshot.getTurnoverMinutes() : null;
+    }
+
+    public void setTurnoverDurationMinutes(Integer turnoverDurationMinutes) {
+        getOrCreateSchedulingSnapshot().setTurnoverMinutes(turnoverDurationMinutes);
+    }
+
+    @Transient
+    public Boolean getIsDoctorRequested() {
+        return this.schedulingSnapshot != null && Boolean.TRUE.equals(this.schedulingSnapshot.getIsDoctorRequested());
+    }
+
+    public void setIsDoctorRequested(Boolean isDoctorRequested) {
+        getOrCreateSchedulingSnapshot().setIsDoctorRequested(Boolean.TRUE.equals(isDoctorRequested));
+    }
+
+    @Transient
+    public Boolean getIsRoomExclusiveSnapshot() {
+        return this.schedulingSnapshot != null && Boolean.TRUE.equals(this.schedulingSnapshot.getRoomExclusive());
+    }
+
+    public void setIsRoomExclusiveSnapshot(Boolean isRoomExclusiveSnapshot) {
+        getOrCreateSchedulingSnapshot().setRoomExclusive(Boolean.TRUE.equals(isRoomExclusiveSnapshot));
+    }
+
+    @Transient
+    public Boolean getDoctorRequiredInPrepSnapshot() {
+        return this.schedulingSnapshot != null && Boolean.TRUE.equals(this.schedulingSnapshot.getDoctorRequiredInPrep());
+    }
+
+    public void setDoctorRequiredInPrepSnapshot(Boolean doctorRequiredInPrepSnapshot) {
+        getOrCreateSchedulingSnapshot().setDoctorRequiredInPrep(Boolean.TRUE.equals(doctorRequiredInPrepSnapshot));
+    }
+
+    @Transient
+    public Boolean getDoctorRequiredInTurnoverSnapshot() {
+        return this.schedulingSnapshot != null && Boolean.TRUE.equals(this.schedulingSnapshot.getDoctorRequiredInTurnover());
+    }
+
+    public void setDoctorRequiredInTurnoverSnapshot(Boolean doctorRequiredInTurnoverSnapshot) {
+        getOrCreateSchedulingSnapshot().setDoctorRequiredInTurnover(Boolean.TRUE.equals(doctorRequiredInTurnoverSnapshot));
+    }
+
+    @Transient
+    public Boolean getOverlapWarningAcknowledged() {
+        return this.schedulingSnapshot != null && Boolean.TRUE.equals(this.schedulingSnapshot.getOverlapWarning());
+    }
+
+    public void setOverlapWarningAcknowledged(Boolean overlapWarningAcknowledged) {
+        getOrCreateSchedulingSnapshot().setOverlapWarning(Boolean.TRUE.equals(overlapWarningAcknowledged));
+    }
+
+    @Transient
+    public String getOverlapWarningNote() {
+        return this.schedulingSnapshot != null ? this.schedulingSnapshot.getOverlapWarningNote() : null;
+    }
+
+    public void setOverlapWarningNote(String overlapWarningNote) {
+        getOrCreateSchedulingSnapshot().setOverlapWarningNote(overlapWarningNote);
+    }
+
+    @Transient
+    public Integer getRescheduleCount() {
+        return this.schedulingSnapshot != null && this.schedulingSnapshot.getRescheduleCount() != null
+                ? this.schedulingSnapshot.getRescheduleCount()
+                : 0;
+    }
+
+    public void setRescheduleCount(Integer rescheduleCount) {
+        getOrCreateSchedulingSnapshot().setRescheduleCount(rescheduleCount != null ? rescheduleCount : 0);
+    }
+
+    @Transient
+    public String getCancelReason() {
+        return this.schedulingSnapshot != null ? this.schedulingSnapshot.getCancelReason() : null;
+    }
+
+    public void setCancelReason(String cancelReason) {
+        getOrCreateSchedulingSnapshot().setCancelReason(cancelReason);
+    }
+
+    @Transient
+    public LocalDateTime getCancelledAt() {
+        return this.schedulingSnapshot != null ? this.schedulingSnapshot.getCancelledAt() : null;
+    }
+
+    public void setCancelledAt(LocalDateTime cancelledAt) {
+        getOrCreateSchedulingSnapshot().setCancelledAt(cancelledAt);
+    }
+
+    @Transient
+    public AppointmentResourceStatus getResourceStatus() {
+        return this.schedulingSnapshot != null ? this.schedulingSnapshot.getResourceStatus() : null;
+    }
+
+    public void setResourceStatus(AppointmentResourceStatus resourceStatus) {
+        getOrCreateSchedulingSnapshot().setResourceStatus(resourceStatus);
+    }
+
+    @Transient
+    public String getResourceConflictNote() {
+        return this.schedulingSnapshot != null ? this.schedulingSnapshot.getResourceConflictNote() : null;
+    }
+
+    public void setResourceConflictNote(String resourceConflictNote) {
+        getOrCreateSchedulingSnapshot().setResourceConflictNote(resourceConflictNote);
+    }
+
+    @Transient
+    public String getRequestKey() {
+        return this.schedulingSnapshot != null ? this.schedulingSnapshot.getRequestKey() : null;
+    }
+
+    public void setRequestKey(String requestKey) {
+        getOrCreateSchedulingSnapshot().setRequestKey(requestKey);
+    }
+
+    @Transient
+    public String getGuestName() {
+        return this.schedulingSnapshot != null ? this.schedulingSnapshot.getGuestName() : null;
+    }
+
+    public void setGuestName(String guestName) {
+        getOrCreateSchedulingSnapshot().setGuestName(guestName);
+    }
+
+    @Transient
+    public String getGuestPhone() {
+        return this.schedulingSnapshot != null ? this.schedulingSnapshot.getGuestPhone() : null;
+    }
+
+    public void setGuestPhone(String guestPhone) {
+        getOrCreateSchedulingSnapshot().setGuestPhone(guestPhone);
+    }
+
+    @Transient
+    public List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> getReservations() {
+        return getOrCreateSchedulingSnapshot().getReservationsSafe();
+    }
+
+    public void setReservations(List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> reservations) {
+        getOrCreateSchedulingSnapshot().setReservations(reservations);
+    }
 
     @Transient
     public String getNotes() {
@@ -191,7 +346,8 @@ public class Appointment {
 
     public void syncExpectedEndTime() {
         if (this.expectedTime != null) {
-            int dur = (this.durationMinutes != null && this.durationMinutes > 0) ? this.durationMinutes : 30;
+            Integer durVal = getDurationMinutes();
+            int dur = (durVal != null && durVal > 0) ? durVal : 30;
             this.expectedEndTime = this.expectedTime.plusMinutes(dur);
         } else {
             this.expectedEndTime = null;

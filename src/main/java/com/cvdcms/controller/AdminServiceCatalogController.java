@@ -6,7 +6,6 @@ import com.cvdcms.DTO.ServiceTechnicalConfigDTO;
 import com.cvdcms.DTO.ServiceUpdateDTO;
 
 import com.cvdcms.entity.Service;
-import com.cvdcms.entity.ServiceCategory;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.ServiceStatus;
 import com.cvdcms.entity.enums.ServiceType;
@@ -217,7 +216,7 @@ public class AdminServiceCatalogController {
             HttpSession session,
             RedirectAttributes redirectAttributes) {
         try {
-            ServiceCategory category = serviceCatalogService.getCategoryById(
+            ServiceCategoryDTO category = serviceCatalogService.getCategoryById(
                     categoryId);
 
             ServiceCategoryDTO dto = new ServiceCategoryDTO();
@@ -854,7 +853,7 @@ public class AdminServiceCatalogController {
             model.addAttribute("deleteToken", session.getAttribute(DELETE_TOKEN_SESSION_KEY));
         }
 
-        List<ServiceCategory> allCategories = serviceCatalogService.getAllCategories();
+        List<ServiceCategoryDTO> allCategories = serviceCatalogService.getAllCategories();
         model.addAttribute("categories", allCategories);
 
         List<Service> allServices = serviceCatalogService.getAllServices();
@@ -933,7 +932,7 @@ public class AdminServiceCatalogController {
             model.addAttribute("deleteToken", session.getAttribute(DELETE_TOKEN_SESSION_KEY));
         }
 
-        List<ServiceCategory> allCategories = serviceCatalogService.getAllCategories();
+        List<ServiceCategoryDTO> allCategories = serviceCatalogService.getAllCategories();
         long totalCategoriesCount = allCategories.size();
         long activeCategoriesCount = allCategories.stream().filter(c -> Boolean.TRUE.equals(c.getIsActive())).count();
         long inactiveCategoriesCount = totalCategoriesCount - activeCategoriesCount;
@@ -979,13 +978,13 @@ public class AdminServiceCatalogController {
             Service currentService) {
         addLayoutAttributes(session, model);
 
-        List<ServiceCategory> categories = new ArrayList<>(
+        List<ServiceCategoryDTO> categories = new ArrayList<>(
                 serviceCatalogService.getActiveCategories());
 
         // Khi sửa, vẫn hiển thị được nhóm hiện tại
         // kể cả khi nhóm đó đã ngừng sử dụng.
         if (currentService != null) {
-            ServiceCategory currentCategory = currentService.getCategory();
+            ServiceCategoryDTO currentCategory = currentService.getCategory();
 
             boolean alreadyIncluded = categories.stream()
                     .anyMatch(category -> category.getCategoryId().equals(

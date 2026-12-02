@@ -91,9 +91,6 @@ public class DoctorVisitAccess {
     @Autowired(required = false)
     private com.cvdcms.repository.ServiceRepository serviceRepository;
 
-    @Autowired(required = false)
-    private com.cvdcms.repository.ServiceComboRepository serviceComboRepository;
-
     /**
      * [Chức năng]: Kiểm tra quyền thao tác trên một tiến trình quy trình điều trị theo `executionId`.
      * [Mục đích]: Ủy quyền cho hàm nạp chồng `requireWorkflowExecution(session, executionId, null)` khi không truyền `activeVisitId`.
@@ -1206,11 +1203,11 @@ public class DoctorVisitAccess {
      * [Mục đích]: Kiểm tra tổng thời gian cả gói Combo theo ngưỡng làm thêm (45p/gói, 60p/tổng khi có bệnh nhân chờ) để dời cả Combo sang buổi sau nếu vượt ngưỡng; ngược lại đánh giá từng dịch vụ và ném lỗi xác nhận bệnh nhân nếu cần.
      */
     public Set<Long> resolveComboDeferredServiceIds(Long visitId, Long comboId, boolean patientConfirmed) {
-        if (visitId == null || comboId == null || serviceComboRepository == null) {
+        if (visitId == null || comboId == null || serviceRepository == null) {
             return Set.of();
         }
-        var combo = serviceComboRepository.findByIdWithItems(comboId).orElse(null);
-        if (combo == null || combo.getItems() == null || combo.getItems().isEmpty()) {
+        var combo = serviceRepository.findById(comboId).orElse(null);
+        if (combo == null || combo.getComboItems() == null || combo.getComboItems().isEmpty()) {
             return Set.of();
         }
         Visit visit = visits != null ? visits.findById(visitId).orElse(null) : null;
@@ -1224,9 +1221,12 @@ public class DoctorVisitAccess {
         List<EngagedService> engaged = new java.util.ArrayList<>(resolveEngagedServices(visitId));
         int waiting = countWaitingPatientsForVisitDoctor(visit);
 
-        List<com.cvdcms.entity.ServiceComboItem> ordered = combo.getItems().stream()
-                .filter(i -> i != null && i.getService() != null)
+        record ComboEntry(com.cvdcms.entity.vo.ServiceCommercialPolicyVO.ComboItemVO item, com.cvdcms.entity.Service service) {}
+        List<ComboEntry> ordered = combo.getComboItems().stream()
+                .filter(i -> i != null && i.getServiceId() != null)
                 .sorted(java.util.Comparator.comparingInt(i -> i.getSequenceOrder() != null ? i.getSequenceOrder() : 999))
+                .map(i -> new ComboEntry(i, serviceRepository.findById(i.getServiceId()).orElse(null)))
+                .filter(e -> e.service() != null)
                 .toList();
         if (ordered.isEmpty()) {
             return Set.of();
@@ -1234,8 +1234,9 @@ public class DoctorVisitAccess {
 
         int comboAddonMinutes = 0;
         boolean hasDisallowedSameVisit = false;
-        for (var item : ordered) {
-            var srv = item.getService();
+        for (var entry : ordered) {
+            var item = entry.item();
+            var srv = entry.service();
             if (srv == null || Boolean.TRUE.equals(srv.getIsParaclinical())) {
                 continue;
             }
@@ -1255,7 +1256,7 @@ public class DoctorVisitAccess {
             int qty = item.getDefaultQuantity() != null ? Math.max(1, item.getDefaultQuantity()) : 1;
             comboAddonMinutes += durationOf(srv) * qty;
         }
-        String comboName = combo.getComboName() != null ? combo.getComboName() : "Combo dịch vụ";
+        String comboName = combo.getServiceName() != null ? combo.getServiceName() : "Combo dịch vụ";
         if (hasDisallowedSameVisit) {
             throw new IllegalStateException("Combo \"" + comboName
                     + "\" có dịch vụ được cấu hình không làm gộp trong cùng ca khám. Vui lòng lưu Combo vào Kế hoạch điều trị để hẹn buổi sau!");
@@ -1280,8 +1281,9 @@ public class DoctorVisitAccess {
         int capableCount = 0;
 
         for (int idx = 0; idx < ordered.size(); idx++) {
-            var item = ordered.get(idx);
-            var srv = item.getService();
+            var entry = ordered.get(idx);
+            var item = entry.item();
+            var srv = entry.service();
             if (capabilityService != null
                     && !capabilityService.isParaclinicalOrLabService(srv.getServiceId())
                     && !capabilityService.checkDoctorAndRoomCapability(branchId, docId, visit.getRoomId(), srv.getServiceId()).allowed()) {

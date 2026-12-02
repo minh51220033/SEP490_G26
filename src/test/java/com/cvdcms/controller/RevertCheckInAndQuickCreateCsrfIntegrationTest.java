@@ -74,12 +74,8 @@ class RevertCheckInAndQuickCreateCsrfIntegrationTest {
     @Autowired private PatientProfileRepository patientProfileRepository;
     @Autowired private BranchRepository branchRepository;
     @Autowired private UserRepository userRepository;
-    @Autowired private RoleRepository roleRepository;
-    @Autowired private PermissionRepository permissionRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
-    @Autowired private WorkShiftRepository workShiftRepository;
-    @Autowired private StaffScheduleRepository staffScheduleRepository;
+    @Autowired private StaffShiftRepository staffShiftRepository;
     @Autowired private org.springframework.transaction.PlatformTransactionManager transactionManager;
 
     private MockMvc mockMvc;
@@ -111,46 +107,6 @@ class RevertCheckInAndQuickCreateCsrfIntegrationTest {
         branch.setClosingTime(LocalTime.of(23, 59));
         branch = branchRepository.saveAndFlush(branch);
 
-        Set<String> recPerms = Set.of(
-                "PATIENT_PROFILE_MANAGE", "RECEPTION_MEMBERSHIPS", "APPOINTMENT_MANAGE",
-                "RECEPTION_CHECKIN", "APPOINTMENT_VIEW", "RECEPTION_DISPATCH"
-        );
-        Set<Permission> permissions = new HashSet<>();
-        for (String code : recPerms) {
-            Permission p = permissionRepository.findByPermissionCodeIgnoreCase(code).orElseGet(() -> {
-                Permission perm = new Permission();
-                perm.setPermissionCode(code);
-                perm.setModule("RECEPTION");
-                perm.setDescription("Permission " + code);
-                return permissionRepository.saveAndFlush(perm);
-            });
-            permissions.add(p);
-        }
-
-        Role receptionistRole = roleRepository.findAllWithPermissions().stream()
-                .filter(r -> "LE_TAN".equalsIgnoreCase(r.getRoleName()))
-                .findFirst()
-                .orElseGet(() -> {
-                    Role r = new Role();
-                    r.setRoleName("LE_TAN");
-                    r.setDescription("Lễ tân");
-                    r.setIsActive(true);
-                    return roleRepository.saveAndFlush(r);
-                });
-        receptionistRole.setPermissions(new HashSet<>(permissions));
-        receptionistRole = roleRepository.saveAndFlush(receptionistRole);
-
-        Role doctorRole = roleRepository.findAllWithPermissions().stream()
-                .filter(r -> "BAC_SI".equalsIgnoreCase(r.getRoleName()))
-                .findFirst()
-                .orElseGet(() -> {
-                    Role r = new Role();
-                    r.setRoleName("BAC_SI");
-                    r.setDescription("Bác sĩ");
-                    r.setIsActive(true);
-                    return roleRepository.saveAndFlush(r);
-                });
-
         String recUsername = "letan.revert." + System.nanoTime();
         receptionistUser = new User();
         receptionistUser.setUsername(recUsername);
@@ -161,25 +117,16 @@ class RevertCheckInAndQuickCreateCsrfIntegrationTest {
         receptionistUser.setIsActive(true);
         receptionistUser.setUserType(UserType.STAFF);
         receptionistUser.setBranch(branch);
-        receptionistUser.setRoles(new HashSet<>(Set.of(receptionistRole)));
-        receptionistUser.setCustomPermissionsEnabled(false);
+        receptionistUser.setPrimaryRole(PrimaryRole.RECEPTIONIST);
         receptionistUser = userRepository.saveAndFlush(receptionistUser);
 
         StaffProfile recStaff = new StaffProfile();
         recStaff.setStaffCode("LT" + (System.nanoTime() % 100000));
         recStaff.setFullName("Lễ Tân Kiểm Thử");
         recStaff.setUser(receptionistUser);
+        recStaff.setPrimaryBranch(branch);
         recStaff.setStatus(StaffStatus.ACTIVE);
         recStaff = staffProfileRepository.saveAndFlush(recStaff);
-
-        StaffBranchAssignment recAssign = new StaffBranchAssignment();
-        recAssign.setStaff(recStaff);
-        recAssign.setBranch(branch);
-        recAssign.setRole(receptionistRole);
-        recAssign.setStatus(AssignmentStatus.ACTIVE);
-        recAssign.setStartDate(today.minusDays(10));
-        recAssign.setIsPrimary(true);
-        staffBranchAssignmentRepository.saveAndFlush(recAssign);
 
         String docUsername = "bs.revert." + System.nanoTime();
         User docUser = new User();
@@ -191,42 +138,27 @@ class RevertCheckInAndQuickCreateCsrfIntegrationTest {
         docUser.setIsActive(true);
         docUser.setUserType(UserType.STAFF);
         docUser.setBranch(branch);
-        docUser.setRoles(new HashSet<>(Set.of(doctorRole)));
+        docUser.setPrimaryRole(PrimaryRole.DOCTOR);
         docUser = userRepository.saveAndFlush(docUser);
 
         doctorStaff = new StaffProfile();
         doctorStaff.setStaffCode("BS" + (System.nanoTime() % 100000));
         doctorStaff.setFullName("BS. Trần Kiểm Thử");
         doctorStaff.setUser(docUser);
+        doctorStaff.setPrimaryBranch(branch);
         doctorStaff.setStatus(StaffStatus.ACTIVE);
         doctorStaff = staffProfileRepository.saveAndFlush(doctorStaff);
 
-        StaffBranchAssignment docAssign = new StaffBranchAssignment();
-        docAssign.setStaff(doctorStaff);
-        docAssign.setBranch(branch);
-        docAssign.setRole(doctorRole);
-        docAssign.setStatus(AssignmentStatus.ACTIVE);
-        docAssign.setStartDate(today.minusDays(10));
-        docAssign.setIsPrimary(true);
-        staffBranchAssignmentRepository.saveAndFlush(docAssign);
-
-        WorkShift fullDayShift = workShiftRepository.findAll().stream().findFirst().orElseGet(() -> {
-            WorkShift ws = new WorkShift();
-            ws.setBranch(branch);
-            ws.setShiftCode("CA-FULL");
-            ws.setShiftName("Ca Toàn Thời Gian");
-            ws.setStartTime(LocalTime.of(0, 0));
-            ws.setEndTime(LocalTime.of(23, 59));
-            return workShiftRepository.saveAndFlush(ws);
-        });
-
-        StaffSchedule schedule = new StaffSchedule();
-        schedule.setStaff(doctorStaff);
-        schedule.setBranch(branch);
-        schedule.setShift(fullDayShift);
-        schedule.setWorkDate(today);
-        schedule.setStatus(ScheduleStatus.SCHEDULED);
-        staffScheduleRepository.saveAndFlush(schedule);
+        StaffShift shift = new StaffShift();
+        shift.setBranch(branch);
+        shift.setStaff(doctorStaff);
+        shift.setShiftDate(today);
+        shift.setShiftCode(ShiftCode.MORNING);
+        shift.setStartTime(LocalTime.of(0, 0));
+        shift.setEndTime(LocalTime.of(23, 59));
+        shift.setAttendanceStatus("SCHEDULED");
+        shift.setStatus("ACTIVE");
+        staffShiftRepository.saveAndFlush(shift);
     }
 
     /**

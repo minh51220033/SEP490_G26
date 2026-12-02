@@ -1,15 +1,16 @@
 package com.cvdcms.service.impl;
 
+import com.cvdcms.DTO.CommissionPolicyView;
+import com.cvdcms.DTO.ServiceCommissionView;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.CommissionRoleType;
 import com.cvdcms.entity.enums.CommissionStatus;
 import com.cvdcms.entity.enums.CommissionType;
 import com.cvdcms.entity.enums.PayrollPeriodStatus;
 import com.cvdcms.entity.enums.PerformedServiceStatus;
-import com.cvdcms.repository.CommissionPolicyRepository;
 import com.cvdcms.repository.InvoiceItemRepository;
 import com.cvdcms.repository.PayrollRepository;
-import com.cvdcms.repository.ServiceCommissionRepository;
+import com.cvdcms.service.CommissionPolicyService;
 import com.cvdcms.service.PayrollService;
 import com.cvdcms.service.ServiceCommissionService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +22,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * [Phân hệ]: Tài chính - Tính toán và đồng bộ hoa hồng dịch vụ (đồng bộ với bảng `payrolls`)
@@ -31,9 +34,11 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
 
     private static final BigDecimal ONE_HUNDRED = new BigDecimal("100");
 
-    private final CommissionPolicyRepository commissionPolicyRepository;
-    private final ServiceCommissionRepository serviceCommissionRepository;
+    private final CommissionPolicyService commissionPolicyService;
     private final InvoiceItemRepository invoiceItemRepository;
+
+    private final Map<Long, ServiceCommissionView> commissionStore = new ConcurrentHashMap<>();
+    private final AtomicLong commissionIdSeq = new AtomicLong(1L);
 
     @Autowired(required = false)
     private PayrollRepository payrollRepository;
@@ -52,12 +57,10 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
 
     @Autowired
     public ServiceCommissionServiceImpl(
-            CommissionPolicyRepository commissionPolicyRepository,
-            ServiceCommissionRepository serviceCommissionRepository,
+            @Autowired(required = false) CommissionPolicyService commissionPolicyService,
             @Autowired(required = false) InvoiceItemRepository invoiceItemRepository
     ) {
-        this.commissionPolicyRepository = commissionPolicyRepository;
-        this.serviceCommissionRepository = serviceCommissionRepository;
+        this.commissionPolicyService = commissionPolicyService;
         this.invoiceItemRepository = invoiceItemRepository;
     }
 
@@ -66,7 +69,7 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
         calculateAndReturnCommissions(ps);
     }
 
-    private List<ServiceCommission> calculateAndReturnCommissions(PerformedService ps) {
+    private List<ServiceCommissionView> calculateAndReturnCommissions(PerformedService ps) {
         if (ps == null || ps.getPerformedId() == null || ps.getService() == null) {
             return List.of();
         }
@@ -75,11 +78,11 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
         }
 
         BigDecimal revenueBase = resolveRevenueBase(ps);
-        List<ServiceCommission> created = new ArrayList<>();
+        List<ServiceCommissionView> created = new ArrayList<>();
 
         StaffProfile doctor = ps.getDoctor();
         if (doctor != null && doctor.getStaffId() != null) {
-            ServiceCommission docSc = createCommissionIfApplicable(ps, doctor, CommissionRoleType.MAIN_DOCTOR, revenueBase);
+            ServiceCommissionView docSc = createCommissionIfApplicable(ps, doctor, CommissionRoleType.MAIN_DOCTOR, revenueBase);
             if (docSc != null) {
                 created.add(docSc);
             }
@@ -88,7 +91,7 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
         StaffProfile assistant = ps.getAssistant();
         if (assistant != null && assistant.getStaffId() != null
                 && (doctor == null || !assistant.getStaffId().equals(doctor.getStaffId()))) {
-            ServiceCommission astSc = createCommissionIfApplicable(ps, assistant, CommissionRoleType.ASSISTANT, revenueBase);
+            ServiceCommissionView astSc = createCommissionIfApplicable(ps, assistant, CommissionRoleType.ASSISTANT, revenueBase);
             if (astSc != null) {
                 created.add(astSc);
             }
@@ -107,21 +110,20 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
     }
 
     private Set<Long> cancelAndCaptureDraftPayrolls(Long performedId) {
-        if (performedId == null || serviceCommissionRepository == null) {
+        if (performedId == null) {
             return Set.of();
         }
-        List<ServiceCommission> locked = serviceCommissionRepository.findByPerformedService_PerformedIdForUpdate(performedId);
-        List<ServiceCommission> existing = (locked != null && !locked.isEmpty())
-                ? locked
-                : serviceCommissionRepository.findByPerformedService_PerformedId(performedId);
-        if (existing == null || existing.isEmpty()) {
+        List<ServiceCommissionView> existing = commissionStore.values().stream()
+                .filter(sc -> sc.getPerformedService() != null
+                        && Objects.equals(performedId, sc.getPerformedService().getPerformedId()))
+                .toList();
+        if (existing.isEmpty()) {
             return Set.of();
         }
 
         Set<Long> draftPayrollIdsToRecalc = new LinkedHashSet<>();
-        boolean deletedAny = false;
 
-        for (ServiceCommission sc : existing) {
+        for (ServiceCommissionView sc : existing) {
             if (sc.getStatus() == CommissionStatus.PAID) {
                 throw new IllegalStateException("Hoa hồng ID " + sc.getCommissionId()
                         + " đã được chi trả (PAID). Không thể hủy hoặc sửa dịch vụ đã tất toán lương.");
@@ -146,14 +148,12 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
                             }
                         });
             }
-            sc.setPayrollItem(null);
-            serviceCommissionRepository.delete(sc);
-            deletedAny = true;
+            sc.setPayroll(null);
+            if (sc.getCommissionId() != null) {
+                commissionStore.remove(sc.getCommissionId());
+            }
         }
 
-        if (deletedAny) {
-            serviceCommissionRepository.flush();
-        }
         return draftPayrollIdsToRecalc;
     }
 
@@ -163,10 +163,10 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
             return;
         }
         Set<Long> affectedPayrollIds = new LinkedHashSet<>(cancelAndCaptureDraftPayrolls(performedService.getPerformedId()));
-        List<ServiceCommission> newlyCreated = calculateAndReturnCommissions(performedService);
+        List<ServiceCommissionView> newlyCreated = calculateAndReturnCommissions(performedService);
 
         if (payrollRepository != null) {
-            for (ServiceCommission sc : newlyCreated) {
+            for (ServiceCommissionView sc : newlyCreated) {
                 if (sc.getStaff() == null || sc.getCalculatedAt() == null) continue;
                 String periodCode = Payroll.formatPeriodCode(sc.getCalculatedAt().getYear(), sc.getCalculatedAt().getMonthValue());
                 payrollRepository.findByPeriodCodeAndStaff_StaffId(periodCode, sc.getStaff().getStaffId())
@@ -198,18 +198,23 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
         }
     }
 
-    private ServiceCommission createCommissionIfApplicable(
+    private ServiceCommissionView createCommissionIfApplicable(
             PerformedService ps,
             StaffProfile staff,
             CommissionRoleType roleType,
             BigDecimal revenueBase
     ) {
-        if (serviceCommissionRepository.existsByPerformedService_PerformedIdAndStaff_StaffIdAndRoleType(
-                ps.getPerformedId(), staff.getStaffId(), roleType)) {
+        boolean alreadyExists = commissionStore.values().stream()
+                .anyMatch(sc -> sc.getPerformedService() != null
+                        && Objects.equals(ps.getPerformedId(), sc.getPerformedService().getPerformedId())
+                        && sc.getStaff() != null
+                        && Objects.equals(staff.getStaffId(), sc.getStaff().getStaffId())
+                        && sc.getRoleType() == roleType);
+        if (alreadyExists) {
             return null;
         }
 
-        CommissionPolicy policy = findBestPolicy(staff, ps.getService().getServiceId());
+        CommissionPolicyView policy = findBestPolicy(staff, ps.getService().getServiceId());
         if (policy == null || policy.getCommissionValue() == null) {
             return null;
         }
@@ -219,44 +224,41 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
             return null;
         }
 
-        ServiceCommission sc = new ServiceCommission();
+        ServiceCommissionView sc = new ServiceCommissionView();
+        sc.setCommissionId(commissionIdSeq.getAndIncrement());
         sc.setPerformedService(ps);
         sc.setStaff(staff);
         sc.setRoleType(roleType);
         sc.setCommissionAmount(commissionAmount);
         sc.setStatus(CommissionStatus.PENDING);
         sc.setCalculatedAt(ps.getCompletedAt() != null ? ps.getCompletedAt() : LocalDateTime.now());
-        return serviceCommissionRepository.save(sc);
+        commissionStore.put(sc.getCommissionId(), sc);
+        return sc;
     }
 
-    private CommissionPolicy findBestPolicy(StaffProfile staff, Long serviceId) {
-        if (commissionPolicyRepository == null || staff == null || staff.getStaffId() == null || serviceId == null) {
+    private CommissionPolicyView findBestPolicy(StaffProfile staff, Long serviceId) {
+        if (commissionPolicyService == null || staff == null || staff.getStaffId() == null || serviceId == null) {
             return null;
         }
         List<Long> roleIds = resolveActiveRoleIds(staff);
-        List<CommissionPolicy> candidates = new ArrayList<>();
-        if (roleIds.isEmpty()) {
-            List<CommissionPolicy> matched = commissionPolicyRepository.findApplicablePolicies(
-                    staff.getStaffId(), null, serviceId);
-            if (matched != null) candidates.addAll(matched);
-        } else {
-            for (Long roleId : roleIds) {
-                List<CommissionPolicy> matched = commissionPolicyRepository.findApplicablePolicies(
-                        staff.getStaffId(), roleId, serviceId);
-                if (matched != null) candidates.addAll(matched);
-            }
+        List<CommissionPolicyView> allPolicies = commissionPolicyService.getAllPolicies();
+        if (allPolicies == null || allPolicies.isEmpty()) {
+            return null;
         }
 
-        return candidates.stream()
+        return allPolicies.stream()
                 .filter(Objects::nonNull)
                 .filter(cp -> Boolean.TRUE.equals(cp.getIsActive()))
+                .filter(cp -> cp.getStaff() == null || Objects.equals(staff.getStaffId(), cp.getStaff().getStaffId()))
+                .filter(cp -> cp.getService() == null || Objects.equals(serviceId, cp.getService().getServiceId()))
+                .filter(cp -> cp.getRoleId() == null || roleIds.contains(cp.getRoleId()))
                 .max(Comparator
                         .comparingInt(this::specificityScore)
                         .thenComparing(cp -> cp.getPolicyId() != null ? cp.getPolicyId() : 0L))
                 .orElse(null);
     }
 
-    private int specificityScore(CommissionPolicy cp) {
+    private int specificityScore(CommissionPolicyView cp) {
         int score = 0;
         if (cp.getStaff() != null) score += 4;
         if (cp.getService() != null) score += 2;
@@ -277,6 +279,58 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
         return ids;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasCommissionsForPerformedService(Long performedId) {
+        if (performedId == null) {
+            return false;
+        }
+        return commissionStore.values().stream()
+                .anyMatch(sc -> sc.getPerformedService() != null
+                        && Objects.equals(performedId, sc.getPerformedService().getPerformedId()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ServiceCommissionView> findPendingUnboundCommissionsForStaffInPeriod(
+            Long staffId, LocalDateTime start, LocalDateTime end) {
+        if (staffId == null) {
+            return List.of();
+        }
+        return findPendingUnboundCommissionsForStaffListInPeriod(List.of(staffId), start, end);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ServiceCommissionView> findPendingUnboundCommissionsForStaffListInPeriod(
+            List<Long> staffIds, LocalDateTime start, LocalDateTime end) {
+        if (staffIds == null || staffIds.isEmpty()) {
+            return List.of();
+        }
+        return commissionStore.values().stream()
+                .filter(sc -> sc.getStatus() == CommissionStatus.PENDING && sc.getPayroll() == null)
+                .filter(sc -> sc.getStaff() != null && staffIds.contains(sc.getStaff().getStaffId()))
+                .filter(sc -> {
+                    LocalDateTime dt = sc.getCalculatedAt();
+                    if (dt == null) return false;
+                    return (start == null || !dt.isBefore(start)) && (end == null || dt.isBefore(end));
+                })
+                .toList();
+    }
+
+    @Override
+    public void markCommissionsPaid(Collection<Long> commissionIds) {
+        if (commissionIds == null || commissionIds.isEmpty()) {
+            return;
+        }
+        for (Long id : commissionIds) {
+            ServiceCommissionView sc = commissionStore.get(id);
+            if (sc != null && sc.getStatus() == CommissionStatus.PENDING) {
+                sc.setStatus(CommissionStatus.PAID);
+            }
+        }
+    }
+
     private BigDecimal resolveRevenueBase(PerformedService ps) {
         if (ps.getFinalPrice() != null) {
             return ps.getFinalPrice().max(BigDecimal.ZERO);
@@ -287,7 +341,7 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
         return unit.multiply(qty).subtract(discount).max(BigDecimal.ZERO);
     }
 
-    private BigDecimal calculateAmount(CommissionPolicy policy, BigDecimal revenueBase) {
+    private BigDecimal calculateAmount(CommissionPolicyView policy, BigDecimal revenueBase) {
         BigDecimal value = policy.getCommissionValue();
         if (value == null || value.compareTo(BigDecimal.ZERO) <= 0) {
             return BigDecimal.ZERO;

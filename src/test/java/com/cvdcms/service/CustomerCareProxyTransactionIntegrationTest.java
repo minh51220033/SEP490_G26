@@ -38,7 +38,6 @@ class CustomerCareProxyTransactionIntegrationTest {
     @MockitoSpyBean private CustomerCareAutomationService automationService;
 
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoleRepository roleRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private StaffProfileRepository staffRepository;
     @Autowired private PatientProfileRepository patientRepository;

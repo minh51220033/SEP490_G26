@@ -4,7 +4,7 @@ import com.cvdcms.DTO.DuplicateCandidate;
 import com.cvdcms.DTO.PatientProfileForm;
 import com.cvdcms.DTO.PatientView;
 import com.cvdcms.DTO.ReceptionVisitView;
-import com.cvdcms.entity.ReceptionPatientRecord;
+import com.cvdcms.entity.PatientProfile;
 import com.cvdcms.repository.PatientSearchRepository;
 import com.cvdcms.repository.ReceptionPatientRepository;
 import com.cvdcms.security.PatientAccess;
@@ -123,9 +123,9 @@ public class PatientRestController {
                     .orElse(firstActive);
         }
 
-        List<ReceptionPatientRecord> existingByPhone = searchRepository.candidates(
+        List<PatientProfile> existingByPhone = searchRepository.candidates(
                 null, cleanPhone, null, "", "", PageRequest.of(0, 20));
-        for (ReceptionPatientRecord cand : existingByPhone) {
+        for (PatientProfile cand : existingByPhone) {
             if (cand != null && cleanPhone.equals(cand.getPhoneNumber())
                     && !"INACTIVE".equalsIgnoreCase(cand.getStatus())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -140,7 +140,7 @@ public class PatientRestController {
             resolvedSource = req.referralSource();
         }
 
-        ReceptionPatientRecord profile = new ReceptionPatientRecord();
+        PatientProfile profile = new PatientProfile();
         String codeSuffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
         profile.setPatientCode("BN" + codeSuffix);
         profile.setFullName(cleanName);
@@ -174,9 +174,9 @@ public class PatientRestController {
     @PutMapping("/{id}/quick-update")
     public PatientView quickUpdate(@PathVariable Long id, @RequestBody QuickUpdatePatientRequest req, HttpSession session) {
         var scope = access.require(session);
-        ReceptionPatientRecord profile = patientRepository.findById(id)
+        PatientProfile profile = patientRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ bệnh nhân."));
-        if (!scope.permits(profile.getPreferredBranch().getBranchId())) {
+        if (profile.getPreferredBranch() != null && !scope.permits(profile.getPreferredBranch().getBranchId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền thao tác trên chi nhánh này.");
         }
 
@@ -212,9 +212,9 @@ public class PatientRestController {
     @DeleteMapping("/{id}")
     public Map<String, Object> softDelete(@PathVariable Long id, HttpSession session) {
         var scope = access.require(session);
-        ReceptionPatientRecord profile = patientRepository.findById(id)
+        PatientProfile profile = patientRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ bệnh nhân."));
-        if (!scope.permits(profile.getPreferredBranch().getBranchId())) {
+        if (profile.getPreferredBranch() != null && !scope.permits(profile.getPreferredBranch().getBranchId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền thao tác trên chi nhánh này.");
         }
         profile.setStatus("INACTIVE");
@@ -233,9 +233,9 @@ public class PatientRestController {
     @PostMapping("/{id}/restore")
     public Map<String, Object> restore(@PathVariable Long id, HttpSession session) {
         var scope = access.require(session);
-        ReceptionPatientRecord profile = patientRepository.findById(id)
+        PatientProfile profile = patientRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ bệnh nhân."));
-        if (!scope.permits(profile.getPreferredBranch().getBranchId())) {
+        if (profile.getPreferredBranch() != null && !scope.permits(profile.getPreferredBranch().getBranchId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền thao tác trên chi nhánh này.");
         }
         profile.setStatus("ACTIVE");

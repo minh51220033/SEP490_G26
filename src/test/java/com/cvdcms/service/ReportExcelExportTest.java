@@ -43,11 +43,7 @@ public class ReportExcelExportTest {
     @Mock
     private InvoiceRepository invoiceRepository;
     @Mock
-    private PaymentRepository paymentRepository;
-    @Mock
-    private RefundRepository refundRepository;
-    @Mock
-    private OperatingExpenseRepository operatingExpenseRepository;
+    private FinancialTransactionRepository financialTransactionRepository;
     @Mock
     private VisitRepository visitRepository;
     @Mock
@@ -59,9 +55,7 @@ public class ReportExcelExportTest {
     void setUp() {
         reportService = new ReportServiceImpl(
                 invoiceRepository,
-                paymentRepository,
-                refundRepository,
-                operatingExpenseRepository,
+                financialTransactionRepository,
                 visitRepository,
                 appointmentRepository
         );
@@ -81,12 +75,10 @@ public class ReportExcelExportTest {
                         BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("5000000"), BigDecimal.ZERO
                 });
                 when(invoiceRepository.sumInvoiceBreakdownByBranches(any(), any(), any())).thenReturn(emptyBreakdown);
-                when(paymentRepository.sumRealRevenueByBranches(any(), any(), any())).thenReturn(new BigDecimal("5000000"));
-                when(paymentRepository.sumAdvanceDepositByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-                when(paymentRepository.sumDepositWalletUsedByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-                when(paymentRepository.findDailyRealPaymentsForPeriod(any(), any(), any())).thenReturn(new ArrayList<>());
-                when(refundRepository.sumRefundAmountByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-                when(operatingExpenseRepository.sumActiveExpenses(any(), any(), any())).thenReturn(BigDecimal.ZERO);
+                when(financialTransactionRepository.sumRealRevenueByBranches(any(), any(), any(), any())).thenReturn(new BigDecimal("5000000"));
+                when(financialTransactionRepository.sumByCategoryAndBranches(any(), any(), any(), any())).thenReturn(BigDecimal.ZERO);
+                when(financialTransactionRepository.findDailyRealPaymentsForPeriod(any(), any(), any(), any())).thenReturn(new ArrayList<>());
+                when(financialTransactionRepository.sumActiveOperatingExpenses(any(), any(), any())).thenReturn(BigDecimal.ZERO);
                 when(visitRepository.countVisitsByStatusAndBranches(any(), any(), any())).thenReturn(new ArrayList<>());
         
                 // Test xuất DASHBOARD
@@ -135,12 +127,10 @@ public class ReportExcelExportTest {
                         BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("5000000"), BigDecimal.ZERO
                 });
                 lenient().when(invoiceRepository.sumInvoiceBreakdownByBranches(any(), any(), any())).thenReturn(emptyBreakdown);
-                lenient().when(paymentRepository.sumRealRevenueByBranches(any(), any(), any())).thenReturn(new BigDecimal("5000000"));
-                lenient().when(paymentRepository.sumAdvanceDepositByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-                lenient().when(paymentRepository.sumDepositWalletUsedByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-                lenient().when(paymentRepository.findDailyRealPaymentsForPeriod(any(), any(), any())).thenReturn(new ArrayList<>());
-                lenient().when(refundRepository.sumRefundAmountByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-                lenient().when(operatingExpenseRepository.sumActiveExpenses(any(), any(), any())).thenReturn(BigDecimal.ZERO);
+                lenient().when(financialTransactionRepository.sumRealRevenueByBranches(any(), any(), any(), any())).thenReturn(new BigDecimal("5000000"));
+                lenient().when(financialTransactionRepository.sumByCategoryAndBranches(any(), any(), any(), any())).thenReturn(BigDecimal.ZERO);
+                lenient().when(financialTransactionRepository.findDailyRealPaymentsForPeriod(any(), any(), any(), any())).thenReturn(new ArrayList<>());
+                lenient().when(financialTransactionRepository.sumActiveOperatingExpenses(any(), any(), any())).thenReturn(BigDecimal.ZERO);
                 lenient().when(visitRepository.countVisitsByStatusAndBranches(any(), any(), any())).thenReturn(new ArrayList<>());
         
                 byte[] bytes=reportService.exportReportToExcel("FINANCIAL",branchIds,start,end,"Cơ sở 1");assertNotNull(bytes);try(Workbook workbook=new XSSFWorkbook(new ByteArrayInputStream(bytes))){assertTrue(workbook.getNumberOfSheets()>0);assertTrue(workbook.getSheetAt(0).getLastRowNum()>2);assertNotNull(workbook.getSheetAt(0).getRow(0));}
@@ -159,12 +149,10 @@ public class ReportExcelExportTest {
                         BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("5000000"), BigDecimal.ZERO
                 });
                 lenient().when(invoiceRepository.sumInvoiceBreakdownByBranches(any(), any(), any())).thenReturn(emptyBreakdown);
-                lenient().when(paymentRepository.sumRealRevenueByBranches(any(), any(), any())).thenReturn(new BigDecimal("5000000"));
-                lenient().when(paymentRepository.sumAdvanceDepositByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-                lenient().when(paymentRepository.sumDepositWalletUsedByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-                lenient().when(paymentRepository.findDailyRealPaymentsForPeriod(any(), any(), any())).thenReturn(new ArrayList<>());
-                lenient().when(refundRepository.sumRefundAmountByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-                lenient().when(operatingExpenseRepository.sumActiveExpenses(any(), any(), any())).thenReturn(BigDecimal.ZERO);
+                lenient().when(financialTransactionRepository.sumRealRevenueByBranches(any(), any(), any(), any())).thenReturn(new BigDecimal("5000000"));
+                lenient().when(financialTransactionRepository.sumByCategoryAndBranches(any(), any(), any(), any())).thenReturn(BigDecimal.ZERO);
+                lenient().when(financialTransactionRepository.findDailyRealPaymentsForPeriod(any(), any(), any(), any())).thenReturn(new ArrayList<>());
+                lenient().when(financialTransactionRepository.sumActiveOperatingExpenses(any(), any(), any())).thenReturn(BigDecimal.ZERO);
                 lenient().when(visitRepository.countVisitsByStatusAndBranches(any(), any(), any())).thenReturn(new ArrayList<>());
         
                 byte[] bytes=reportService.exportReportToExcel("OPERATIONAL",branchIds,start,end,"Cơ sở 1");assertNotNull(bytes);try(Workbook workbook=new XSSFWorkbook(new ByteArrayInputStream(bytes))){assertTrue(workbook.getNumberOfSheets()>0);assertTrue(workbook.getSheetAt(0).getLastRowNum()>2);assertNotNull(workbook.getSheetAt(0).getRow(0));}
@@ -183,12 +171,10 @@ public class ReportExcelExportTest {
                         BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("5000000"), BigDecimal.ZERO
                 });
                 lenient().when(invoiceRepository.sumInvoiceBreakdownByBranches(any(), any(), any())).thenReturn(emptyBreakdown);
-                lenient().when(paymentRepository.sumRealRevenueByBranches(any(), any(), any())).thenReturn(new BigDecimal("5000000"));
-                lenient().when(paymentRepository.sumAdvanceDepositByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-                lenient().when(paymentRepository.sumDepositWalletUsedByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-                lenient().when(paymentRepository.findDailyRealPaymentsForPeriod(any(), any(), any())).thenReturn(new ArrayList<>());
-                lenient().when(refundRepository.sumRefundAmountByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-                lenient().when(operatingExpenseRepository.sumActiveExpenses(any(), any(), any())).thenReturn(BigDecimal.ZERO);
+                lenient().when(financialTransactionRepository.sumRealRevenueByBranches(any(), any(), any(), any())).thenReturn(new BigDecimal("5000000"));
+                lenient().when(financialTransactionRepository.sumByCategoryAndBranches(any(), any(), any(), any())).thenReturn(BigDecimal.ZERO);
+                lenient().when(financialTransactionRepository.findDailyRealPaymentsForPeriod(any(), any(), any(), any())).thenReturn(new ArrayList<>());
+                lenient().when(financialTransactionRepository.sumActiveOperatingExpenses(any(), any(), any())).thenReturn(BigDecimal.ZERO);
                 lenient().when(visitRepository.countVisitsByStatusAndBranches(any(), any(), any())).thenReturn(new ArrayList<>());
         
                 byte[] bytes=reportService.exportReportToExcel("DEBTS",branchIds,start,end,"Cơ sở 1");assertNotNull(bytes);try(Workbook workbook=new XSSFWorkbook(new ByteArrayInputStream(bytes))){assertTrue(workbook.getNumberOfSheets()>0);assertTrue(workbook.getSheetAt(0).getLastRowNum()>2);assertNotNull(workbook.getSheetAt(0).getRow(0));}
@@ -207,12 +193,10 @@ public class ReportExcelExportTest {
                         BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("5000000"), BigDecimal.ZERO
                 });
                 lenient().when(invoiceRepository.sumInvoiceBreakdownByBranches(any(), any(), any())).thenReturn(emptyBreakdown);
-                lenient().when(paymentRepository.sumRealRevenueByBranches(any(), any(), any())).thenReturn(new BigDecimal("5000000"));
-                lenient().when(paymentRepository.sumAdvanceDepositByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-                lenient().when(paymentRepository.sumDepositWalletUsedByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-                lenient().when(paymentRepository.findDailyRealPaymentsForPeriod(any(), any(), any())).thenReturn(new ArrayList<>());
-                lenient().when(refundRepository.sumRefundAmountByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-                lenient().when(operatingExpenseRepository.sumActiveExpenses(any(), any(), any())).thenReturn(BigDecimal.ZERO);
+                lenient().when(financialTransactionRepository.sumRealRevenueByBranches(any(), any(), any(), any())).thenReturn(new BigDecimal("5000000"));
+                lenient().when(financialTransactionRepository.sumByCategoryAndBranches(any(), any(), any(), any())).thenReturn(BigDecimal.ZERO);
+                lenient().when(financialTransactionRepository.findDailyRealPaymentsForPeriod(any(), any(), any(), any())).thenReturn(new ArrayList<>());
+                lenient().when(financialTransactionRepository.sumActiveOperatingExpenses(any(), any(), any())).thenReturn(BigDecimal.ZERO);
                 lenient().when(visitRepository.countVisitsByStatusAndBranches(any(), any(), any())).thenReturn(new ArrayList<>());
         
                 byte[] bytes=reportService.exportReportToExcel("OVERVIEW",branchIds,start,end,"Cơ sở 1");assertNotNull(bytes);try(Workbook workbook=new XSSFWorkbook(new ByteArrayInputStream(bytes))){assertTrue(workbook.getNumberOfSheets()>0);assertTrue(workbook.getSheetAt(0).getLastRowNum()>2);assertNotNull(workbook.getSheetAt(0).getRow(0));}

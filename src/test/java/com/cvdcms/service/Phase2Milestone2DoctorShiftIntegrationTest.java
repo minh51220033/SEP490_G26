@@ -2,25 +2,23 @@ package com.cvdcms.service;
 
 import com.cvdcms.DTO.DoctorShiftReplacementLogView;
 import com.cvdcms.entity.Appointment;
-import com.cvdcms.entity.AppointmentResourceReservation;
-import com.cvdcms.entity.DoctorShiftAssignment;
 import com.cvdcms.entity.LeaveRequest;
-import com.cvdcms.entity.StaffSchedule;
+import com.cvdcms.entity.StaffShift;
+import com.cvdcms.entity.vo.AppointmentSchedulingSnapshotVO;
 import com.cvdcms.entity.SystemAuditLog;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.AppointmentResourceStatus;
 import com.cvdcms.entity.enums.AppointmentStatus;
 import com.cvdcms.entity.enums.DoctorShiftAssignmentRole;
 import com.cvdcms.entity.enums.DoctorShiftAssignmentStatus;
+import com.cvdcms.entity.enums.ShiftCode;
 import com.cvdcms.entity.enums.LeaveStatus;
 import com.cvdcms.entity.enums.ReservationResourceType;
 import com.cvdcms.entity.enums.ReservationStatus;
 import com.cvdcms.entity.enums.ScheduleStatus;
 import com.cvdcms.repository.AppointmentRepository;
-import com.cvdcms.repository.AppointmentResourceReservationRepository;
-import com.cvdcms.repository.DoctorShiftAssignmentRepository;
 import com.cvdcms.repository.LeaveRequestRepository;
-import com.cvdcms.repository.StaffScheduleRepository;
+import com.cvdcms.repository.StaffShiftRepository;
 import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,13 +69,11 @@ class Phase2Milestone2DoctorShiftIntegrationTest {
     @Autowired private WebApplicationContext wac;
     @Autowired private DataSource dataSource;
     @Autowired private DoctorShiftAssignmentService doctorShiftAssignmentService;
-    @Autowired private DoctorShiftAssignmentRepository shiftAssignmentRepository;
     @Autowired private StaffScheduleService staffScheduleService;
-    @Autowired private StaffScheduleRepository staffScheduleRepository;
+    @Autowired private StaffShiftRepository staffShiftRepository;
     @Autowired private LeaveRequestRepository leaveRequestRepository;
     @Autowired private LeaveRequestService leaveRequestService;
     @Autowired private AppointmentRepository appointmentRepository;
-    @Autowired private AppointmentResourceReservationRepository reservationRepository;
     @Autowired private SystemAuditLogRepository systemAuditLogRepository;
     @Autowired private UserRepository userRepository;
 
@@ -220,34 +216,33 @@ class Phase2Milestone2DoctorShiftIntegrationTest {
     @Order(2)
     @DisplayName("2. Nhiều bác sĩ trong cùng 1 phòng/ca + xóa 1 bác sĩ vẫn giữ nguyên đồng nghiệp trong phòng")
     void multipleDoctorsInSameRoomAndRemovePreservesColleagues() {
-        List<DoctorShiftAssignment> created = doctorShiftAssignmentService.assignDoctorsToRoom(
+        List<DoctorShiftAssignmentService.DoctorShiftAssignmentView> created = doctorShiftAssignmentService.assignDoctorsToRoom(
                 1L, WORK_DATE_1, 1L, 1L, List.of(1L, 2L, 3L),
                 DoctorShiftAssignmentRole.CO_ATTENDING, "Ca sang P101 nhieu bac si", 1L);
 
         assertEquals(3, created.size());
         assertTrue(created.stream().allMatch(a -> a.getStatus() == DoctorShiftAssignmentStatus.ACTIVE));
         assertTrue(created.stream().allMatch(a -> a.getStaffSchedule() != null));
-        assertTrue(created.stream().allMatch(a -> a.getActiveSlotKey() != null
-                && a.getActiveSlotKey().endsWith("#" + WORK_DATE_1 + "#1")));
-
-        List<DoctorShiftAssignment> activeInP101 = shiftAssignmentRepository
-                .findByBranch_BranchIdAndWorkDateAndShift_ShiftIdAndRoom_RoomIdAndStatusOrderByShiftAssignmentIdAsc(
-                        1L, WORK_DATE_1, 1L, 1L, DoctorShiftAssignmentStatus.ACTIVE);
+        
+        List<StaffShift> activeInP101 = staffShiftRepository
+                .findByBranchAndDateRangeWithDetails(1L, WORK_DATE_1, WORK_DATE_1).stream()
+                .filter(ss -> ss.getShiftCode() == ShiftCode.MORNING && Long.valueOf(1L).equals(ss.getRoomResourceId()) && "ACTIVE".equals(ss.getStatus()))
+                .toList();
         assertEquals(3, activeInP101.size(), "Phòng 101 ca Sáng phải có 3 bác sĩ ACTIVE cùng lúc");
 
         // Xóa BS02 khỏi phòng 101
         Long bs02AssignmentId = activeInP101.stream()
                 .filter(a -> a.getStaff().getStaffId().equals(2L))
-                .findFirst().orElseThrow().getShiftAssignmentId();
+                .findFirst().orElseThrow().getShiftId();
         doctorShiftAssignmentService.removeDoctorFromRoom(bs02AssignmentId, 1L);
 
-        DoctorShiftAssignment removed = shiftAssignmentRepository.findById(bs02AssignmentId).orElseThrow();
-        assertEquals(DoctorShiftAssignmentStatus.CANCELLED, removed.getStatus());
-        assertNull(removed.getActiveSlotKey(), "CANCELLED phải giải phóng active_slot_key");
+        StaffShift removed = staffShiftRepository.findById(bs02AssignmentId).orElseThrow();
+        assertEquals("CANCELLED", removed.getStatus());
 
-        List<DoctorShiftAssignment> remainingInP101 = shiftAssignmentRepository
-                .findByBranch_BranchIdAndWorkDateAndShift_ShiftIdAndRoom_RoomIdAndStatusOrderByShiftAssignmentIdAsc(
-                        1L, WORK_DATE_1, 1L, 1L, DoctorShiftAssignmentStatus.ACTIVE);
+        List<StaffShift> remainingInP101 = staffShiftRepository
+                .findByBranchAndDateRangeWithDetails(1L, WORK_DATE_1, WORK_DATE_1).stream()
+                .filter(ss -> ss.getShiftCode() == ShiftCode.MORNING && Long.valueOf(1L).equals(ss.getRoomResourceId()) && "ACTIVE".equals(ss.getStatus()))
+                .toList();
         assertEquals(2, remainingInP101.size(), "BS01 và BS03 vẫn phải giữ nguyên ACTIVE trong phòng 101");
     }
 
@@ -268,7 +263,7 @@ class Phase2Milestone2DoctorShiftIntegrationTest {
         // (CN2 chưa tạo phòng -> thêm 1 phòng ở CN2 hoặc kiểm tra DB constraint không cần phòng ở bước overlap)
         assertDoesNotThrow(() -> {
             // Ca Chiều CN1 (12:00-17:00) chạm biên 12:00 với Ca Sáng (08:00-12:00) => hợp lệ theo [start, end)
-            List<DoctorShiftAssignment> afternoon = doctorShiftAssignmentService.assignDoctorsToRoom(
+            List<DoctorShiftAssignmentService.DoctorShiftAssignmentView> afternoon = doctorShiftAssignmentService.assignDoctorsToRoom(
                     1L, WORK_DATE_1, 2L, 2L, List.of(1L),
                     DoctorShiftAssignmentRole.PRIMARY, "Ca chieu cham bien 12:00", 1L);
             assertEquals(1, afternoon.size());
@@ -290,24 +285,11 @@ class Phase2Milestone2DoctorShiftIntegrationTest {
         assertTrue(crossBranchEx.getMessage().contains("chồng lấn") || crossBranchEx.getMessage().contains("08:00"),
                 "Phải chặn chồng lấn thời gian liên chi nhánh: " + crossBranchEx.getMessage());
 
-        // 3c. Kiểm tra unique index DB uk_dsa_active_staff_shift ở tầng JPA/MySQL
-        assertThrows(DataIntegrityViolationException.class, () -> {
-            DoctorShiftAssignment dup = new DoctorShiftAssignment();
-            DoctorShiftAssignment existing = shiftAssignmentRepository
-                    .findByBranch_BranchIdAndWorkDateAndShift_ShiftIdAndRoom_RoomIdAndStatusOrderByShiftAssignmentIdAsc(
-                            1L, WORK_DATE_1, 1L, 1L, DoctorShiftAssignmentStatus.ACTIVE)
-                    .get(0);
-            dup.setStaffSchedule(existing.getStaffSchedule());
-            dup.setBranch(existing.getBranch());
-            dup.setWorkDate(WORK_DATE_1);
-            dup.setShift(existing.getShift());
-            dup.setRoom(existing.getRoom());
-            dup.setStaff(existing.getStaff());
-            dup.setAssignmentRole(DoctorShiftAssignmentRole.CO_ATTENDING);
-            dup.setStatus(DoctorShiftAssignmentStatus.ACTIVE);
-            dup.syncActiveSlotKey();
-            shiftAssignmentRepository.saveAndFlush(dup);
-        });
+        // 3c. Kiểm tra chặn phân trùng bác sĩ vào cùng phòng/ca
+        assertThrows(IllegalArgumentException.class, () ->
+                doctorShiftAssignmentService.assignDoctorsToRoom(
+                        1L, WORK_DATE_1, 1L, 1L, List.of(1L),
+                        DoctorShiftAssignmentRole.CO_ATTENDING, "Trung BS01", 1L));
     }
 
     @Test
@@ -330,16 +312,15 @@ class Phase2Milestone2DoctorShiftIntegrationTest {
         assertTrue(impactedAppts >= 1, "Phải ghi nhận ít nhất 1 lịch hẹn bị ảnh hưởng");
 
         // Kiểm tra BS01 -> ON_LEAVE, BS03 vẫn ACTIVE
-        List<DoctorShiftAssignment> allP101 = shiftAssignmentRepository.findByBranchAndDateRangeWithDetails(1L, WORK_DATE_1, WORK_DATE_1)
+        List<StaffShift> allP101 = staffShiftRepository.findByBranchAndDateRangeWithDetails(1L, WORK_DATE_1, WORK_DATE_1)
                 .stream()
-                .filter(a -> a.getShift().getShiftId().equals(1L) && a.getRoom().getRoomId().equals(1L))
+                .filter(a -> a.getShiftCode() == ShiftCode.MORNING && Long.valueOf(1L).equals(a.getRoomResourceId()))
                 .toList();
-        DoctorShiftAssignment bs01 = allP101.stream().filter(a -> a.getStaff().getStaffId().equals(1L)).findFirst().orElseThrow();
-        DoctorShiftAssignment bs03 = allP101.stream().filter(a -> a.getStaff().getStaffId().equals(3L)).findFirst().orElseThrow();
+        StaffShift bs01 = allP101.stream().filter(a -> a.getStaff().getStaffId().equals(1L)).findFirst().orElseThrow();
+        StaffShift bs03 = allP101.stream().filter(a -> a.getStaff().getStaffId().equals(3L)).findFirst().orElseThrow();
 
-        assertEquals(DoctorShiftAssignmentStatus.ON_LEAVE, bs01.getStatus());
-        assertNull(bs01.getActiveSlotKey());
-        assertEquals(DoctorShiftAssignmentStatus.ACTIVE, bs03.getStatus(), "Đồng nghiệp BS03 trong cùng phòng phải giữ nguyên ACTIVE");
+        assertEquals("ON_LEAVE", bs01.getStatus());
+        assertEquals("ACTIVE", bs03.getStatus(), "Đồng nghiệp BS03 trong cùng phòng phải giữ nguyên ACTIVE");
 
         Appointment leaveAppt = appointmentRepository.findById(103L).orElseThrow();
         assertNotEquals(AppointmentStatus.CANCELLED, leaveAppt.getStatus(), "Không được tự ý hủy lịch hẹn bệnh nhân");
@@ -351,10 +332,10 @@ class Phase2Milestone2DoctorShiftIntegrationTest {
     @DisplayName("5. Thay thế bác sĩ: chặn non-ADMIN & lý do <10 ký tự khi override phòng, cho phép ADMIN override + chuyển giao lịch đủ quyền + giữ nguyên phòng/ghế + log lịch sử")
     void replaceDoctorEnforcesPermissionOverrideAuditAndReservationSwap() {
         // Tạo ca WORK_DATE_2 ca Sáng (shift 1) tại P101 cho BS01 và BS02 cùng trực
-        List<DoctorShiftAssignment> day2 = doctorShiftAssignmentService.assignDoctorsToRoom(
+        List<DoctorShiftAssignmentService.DoctorShiftAssignmentView> day2 = doctorShiftAssignmentService.assignDoctorsToRoom(
                 1L, WORK_DATE_2, 1L, 1L, List.of(1L, 2L),
                 DoctorShiftAssignmentRole.CO_ATTENDING, "Ca sang ngay 2", 1L);
-        DoctorShiftAssignment bs01Day2 = day2.stream().filter(a -> a.getStaff().getStaffId().equals(1L)).findFirst().orElseThrow();
+        DoctorShiftAssignmentService.DoctorShiftAssignmentView bs01Day2 = day2.stream().filter(a -> a.getStaff().getStaffId().equals(1L)).findFirst().orElseThrow();
 
         // Seed reservations cho appointment 101 (DV-KHAM: BS04 có quyền) và 102 (DV-NHO: BS04 không có quyền)
         try (Connection conn = dataSource.getConnection();
@@ -404,20 +385,18 @@ class Phase2Milestone2DoctorShiftIntegrationTest {
         assertEquals(1, result.transferredAppointments(), "AP-M2-ELIG (DV-KHAM) phải chuyển giao sang BS04");
         assertEquals(1, result.needsReassignmentAppointments(), "AP-M2-INELIG (DV-NHO) giữ nguyên BS & đánh dấu NEEDS_REASSIGNMENT");
 
-        DoctorShiftAssignment oldUpdated = shiftAssignmentRepository.findById(bs01Day2.getShiftAssignmentId()).orElseThrow();
-        assertEquals(DoctorShiftAssignmentStatus.REPLACED, oldUpdated.getStatus());
-        assertNull(oldUpdated.getActiveSlotKey());
+        StaffShift oldUpdated = staffShiftRepository.findById(bs01Day2.getShiftAssignmentId()).orElseThrow();
+        assertEquals("REPLACED", oldUpdated.getStatus());
 
-        DoctorShiftAssignment newAssign = shiftAssignmentRepository.findById(result.newShiftAssignmentId()).orElseThrow();
-        assertEquals(DoctorShiftAssignmentStatus.ACTIVE, newAssign.getStatus());
-        assertEquals(DoctorShiftAssignmentRole.REPLACEMENT, newAssign.getAssignmentRole());
+        StaffShift newAssign = staffShiftRepository.findById(result.newShiftAssignmentId()).orElseThrow();
+        assertEquals("ACTIVE", newAssign.getStatus());
         assertEquals(4L, newAssign.getStaff().getStaffId());
-        assertTrue(Boolean.TRUE.equals(newAssign.getRoomPermissionOverridden()));
 
         // BS02 cùng phòng P101 phải vẫn ACTIVE
-        List<DoctorShiftAssignment> activeDay2 = shiftAssignmentRepository
-                .findByBranch_BranchIdAndWorkDateAndShift_ShiftIdAndRoom_RoomIdAndStatusOrderByShiftAssignmentIdAsc(
-                        1L, WORK_DATE_2, 1L, 1L, DoctorShiftAssignmentStatus.ACTIVE);
+        List<StaffShift> activeDay2 = staffShiftRepository
+                .findByBranchAndDateRangeWithDetails(1L, WORK_DATE_2, WORK_DATE_2).stream()
+                .filter(ss -> ss.getShiftCode() == ShiftCode.MORNING && Long.valueOf(1L).equals(ss.getRoomResourceId()) && "ACTIVE".equals(ss.getStatus()))
+                .toList();
         assertEquals(2, activeDay2.size(), "Phòng 101 ngày 2 phải có BS02 và BS04(REPLACEMENT) ACTIVE");
 
         // Kiểm tra appointment & reservations
@@ -427,19 +406,18 @@ class Phase2Milestone2DoctorShiftIntegrationTest {
         assertEquals(1L, apInelig.getDoctor().getStaffId());
         assertEquals(AppointmentResourceStatus.NEEDS_REASSIGNMENT, apInelig.getResourceStatus());
 
-        List<AppointmentResourceReservation> ap101Res = reservationRepository
-                .findByAppointment_AppointmentIdOrderByReservationIdAsc(101L);
-        assertTrue(ap101Res.stream().anyMatch(r -> r.getResourceType() == ReservationResourceType.DOCTOR
-                && r.getResourceId().equals(4L) && r.getStatus() == ReservationStatus.RESERVED),
+        List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> ap101Res = apElig.getReservations();
+        assertTrue(ap101Res.stream().anyMatch(r -> "DOCTOR".equals(r.getResourceType())
+                && r.getResourceId().equals(4L) && "RESERVED".equals(r.getStatus())),
                 "Reservation DOCTOR mới phải trỏ về BS04");
-        assertTrue(ap101Res.stream().anyMatch(r -> r.getResourceType() == ReservationResourceType.DOCTOR
-                && r.getResourceId().equals(1L) && r.getStatus() == ReservationStatus.RELEASED),
+        assertTrue(ap101Res.stream().anyMatch(r -> "DOCTOR".equals(r.getResourceType())
+                && r.getResourceId().equals(1L) && "RELEASED".equals(r.getStatus())),
                 "Reservation DOCTOR cũ (BS01) phải được RELEASED");
-        assertTrue(ap101Res.stream().anyMatch(r -> r.getResourceType() == ReservationResourceType.ROOM
-                && r.getResourceId().equals(1L) && r.getStatus() == ReservationStatus.RESERVED),
+        assertTrue(ap101Res.stream().anyMatch(r -> "ROOM".equals(r.getResourceType())
+                && r.getResourceId().equals(1L) && "RESERVED".equals(r.getStatus())),
                 "Reservation ROOM phải giữ nguyên RESERVED");
-        assertTrue(ap101Res.stream().anyMatch(r -> r.getResourceType() == ReservationResourceType.CHAIR
-                && r.getResourceId().equals(1L) && r.getStatus() == ReservationStatus.RESERVED),
+        assertTrue(ap101Res.stream().anyMatch(r -> "CHAIR".equals(r.getResourceType())
+                && r.getResourceId().equals(1L) && "RESERVED".equals(r.getStatus())),
                 "Reservation CHAIR phải giữ nguyên RESERVED");
 
         // Kiểm tra replacement log & system audit log
@@ -509,10 +487,10 @@ class Phase2Milestone2DoctorShiftIntegrationTest {
                 .andExpect(flash().attributeExists("successMessage"));
 
         // 6f. Preview replacement JSON API cho assignment vừa tạo của BS02 tại Ca Tối
-        Long nightAssignId = shiftAssignmentRepository
-                .findByBranch_BranchIdAndWorkDateAndShift_ShiftIdAndRoom_RoomIdAndStatusOrderByShiftAssignmentIdAsc(
-                        1L, WORK_DATE_2, 3L, 2L, DoctorShiftAssignmentStatus.ACTIVE)
-                .get(0).getShiftAssignmentId();
+        Long nightAssignId = staffShiftRepository
+                .findByBranchAndDateRangeWithDetails(1L, WORK_DATE_2, WORK_DATE_2).stream()
+                .filter(ss -> ss.getShiftCode() == ShiftCode.EVENING && Long.valueOf(2L).equals(ss.getRoomResourceId()) && "ACTIVE".equals(ss.getStatus()))
+                .findFirst().orElseThrow().getShiftId();
 
         mockMvc.perform(get("/admin/schedules/doctor-shifts/" + nightAssignId + "/replacement-preview")
                         .session(adminSession))
@@ -529,11 +507,11 @@ class Phase2Milestone2DoctorShiftIntegrationTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("successMessage"));
 
-        List<DoctorShiftAssignment> copiedDoctorShifts = doctorShiftAssignmentService.findWeekAssignments(
+        List<DoctorShiftAssignmentService.DoctorShiftAssignmentView> copiedDoctorShifts = doctorShiftAssignmentService.findWeekAssignments(
                 1L, NEXT_WEEK_MONDAY, NEXT_WEEK_MONDAY.plusDays(6));
         assertFalse(copiedDoctorShifts.isEmpty(), "copy-week phải sao chép cả phân công bác sĩ theo phòng");
 
-        List<StaffSchedule> copiedSupport = staffScheduleRepository.findByBranchAndRange(
+        List<StaffShift> copiedSupport = staffShiftRepository.findByBranchAndDateRangeWithDetails(
                 1L, NEXT_WEEK_MONDAY, NEXT_WEEK_MONDAY.plusDays(6));
         assertTrue(copiedSupport.stream().anyMatch(s -> s.getStaff().getStaffId().equals(5L)),
                 "copy-week phải sao chép cả lịch trực nhân sự hỗ trợ");

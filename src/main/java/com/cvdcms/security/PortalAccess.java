@@ -1,8 +1,5 @@
 package com.cvdcms.security;
 
-import com.cvdcms.entity.AccountPatientProfile;
-import com.cvdcms.repository.AccountPatientProfileRepository;
-
 import com.cvdcms.entity.PatientProfile;
 import com.cvdcms.security.RbacCatalog.RoleView;
 import com.cvdcms.entity.User;
@@ -19,13 +16,10 @@ import org.springframework.web.server.ResponseStatusException;
 public class PortalAccess {
     private final UserRepository users;
     private final PatientProfileRepository profiles;
-    private final AccountPatientProfileRepository links;
 
-    public PortalAccess(UserRepository users, PatientProfileRepository profiles,
-                        AccountPatientProfileRepository links) {
+    public PortalAccess(UserRepository users, PatientProfileRepository profiles) {
         this.users = users;
         this.profiles = profiles;
-        this.links = links;
     }
 
     @Transactional(readOnly = true)
@@ -56,10 +50,7 @@ public class PortalAccess {
     public PatientProfile requireProfile(User user, Long profileId) {
         PatientProfile profile = profiles.findById(profileId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        AccountPatientProfile link = links.findByProfile_ProfileId(profileId).orElse(null);
-        Long managerId = link == null
-                ? profile.getUser() == null ? null : profile.getUser().getUserId()
-                : link.getAccount().getUserId();
+        Long managerId = profile.getOwnerUser() == null ? null : profile.getOwnerUser().getUserId();
         if (!user.getUserId().equals(managerId))
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         return profile;

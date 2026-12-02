@@ -56,7 +56,6 @@ public class DoctorClinicalWorkflowIntegrationTest {
     @Autowired private PatientProfileRepository patientProfileRepository;
     @Autowired private VisitRepository visitRepository;
     @Autowired private ClinicalExaminationBootstrapService clinicalExaminationBootstrapService;
-    @Autowired private ServiceCategoryRepository serviceCategoryRepository;
     @Autowired private ServiceRepository serviceRepository;
     @Autowired private InventoryItemRepository inventoryItemRepository;
     @Autowired private SupplierRepository supplierRepository;
@@ -101,7 +100,7 @@ public class DoctorClinicalWorkflowIntegrationTest {
             return branchRepository.save(b);
         });
 
-        // 3. Táº¡o tÃ i khoáº£n BÃ¡c sÄ© (Doctor User)
+        // 2-3. Tạo tài khoản Bác sĩ (Doctor User)
         String doctorUsername = "dr.workflow." + System.currentTimeMillis();
         doctorUser = new User();
         doctorUser.setUsername(doctorUsername);
@@ -114,20 +113,19 @@ public class DoctorClinicalWorkflowIntegrationTest {
         doctorUser.setBranch(branch);
         doctorUser = userRepository.save(doctorUser);
 
-        // 4. Táº¡o há»“ sÆ¡ nhÃ¢n viÃªn y táº¿ (StaffProfile cho BÃ¡c sÄ©)
+        // 4. Tạo hồ sơ nhân viên y tế (StaffProfile cho Bác sĩ)
         doctorStaff = new StaffProfile();
         doctorStaff.setStaffCode("BS" + (System.currentTimeMillis() % 10000));
-        doctorStaff.setFullName("BÃ¡c sÄ© CKI Nguyá»…n VÄƒn Minh");
+        doctorStaff.setFullName("Bác sĩ CKI Nguyễn Văn Minh");
         doctorStaff.setUser(doctorUser);
         doctorStaff.setPrimaryBranch(branch);
         doctorStaff.setGender(StaffGender.MALE);
         doctorStaff.setStatus(StaffStatus.ACTIVE);
-        doctorStaff.setDepartment("Khoa Äiá»u trá»‹ tá»•ng quÃ¡t");
-        doctorStaff.setPositionTitle("BÃ¡c sÄ© Ä‘iá»u trá»‹ chÃ­nh");
+        doctorStaff.setDepartment("Khoa Điều trị tổng quát");
+        doctorStaff.setPositionTitle("Bác sĩ điều trị chính");
         doctorStaff = staffProfileRepository.save(doctorStaff);
 
         // Branch assignment via User.branch & StaffProfile.branchIds
-
         // 5. Táº¡o tÃ i khoáº£n & Há»“ sÆ¡ bá»‡nh nhÃ¢n (PatientProfile)
         String patientUsername = "patient." + System.currentTimeMillis();
         patientUser = new User();
@@ -155,23 +153,15 @@ public class DoctorClinicalWorkflowIntegrationTest {
 
         // 6. ICD-10 K02.1 & K05.0 loaded from static Icd10DentalCatalog
 
-        // 7. NhÃ³m danh má»¥c vÃ  Dá»‹ch vá»¥ nha khoa
-        ServiceCategory category = serviceCategoryRepository.findByCategoryCode("NHAKHOA_DT").orElseGet(() -> {
-            ServiceCategory sc = new ServiceCategory();
-            sc.setCategoryCode("NHAKHOA_DT");
-            sc.setCategoryName("Nha khoa Ä‘iá»u trá»‹ phá»¥c há»“i");
-            sc.setCategoryType(ServiceType.PROCEDURE);
-            sc.setIsActive(true);
-            return serviceCategoryRepository.save(sc);
-        });
-
+        // 7. Nhóm danh mục và Dịch vụ nha khoa
         compositeService = serviceRepository.findByServiceCode("DV-TRAM-01").orElseGet(() -> {
             com.cvdcms.entity.Service s = new com.cvdcms.entity.Service();
-            s.setCategory(category);
+            s.setCategoryCode("NHAKHOA_DT");
+            s.setCategoryName("Nha khoa điều trị phục hồi");
             s.setServiceCode("DV-TRAM-01");
-            s.setServiceName("TrÃ¡m rÄƒng tháº©m má»¹ Composite");
+            s.setServiceName("Trám răng thẩm mỹ Composite");
             s.setServiceType(ServiceType.PROCEDURE);
-            s.setUnit("RÄƒng");
+            s.setUnit("Răng");
             s.setBasePrice(new BigDecimal("350000.00"));
             s.setRequiresTooth(true);
             s.setStatus(ServiceStatus.ACTIVE);

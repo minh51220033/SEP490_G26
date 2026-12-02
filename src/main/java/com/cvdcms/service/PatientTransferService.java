@@ -31,7 +31,6 @@ import java.util.UUID;
 public class PatientTransferService {
     private final PortalAccess access;
     private final CrmTaskRepository crmTasks;
-    private final AccountPatientProfileRepository links;
     private final PatientProfileRepository profiles;
     private final UserRepository users;
     private final EmailService email;
@@ -42,11 +41,11 @@ public class PatientTransferService {
     private final SecureRandom random = new SecureRandom();
 
     public PatientTransferService(PortalAccess access, CrmTaskRepository crmTasks,
-            AccountPatientProfileRepository links, PatientProfileRepository profiles,
+            PatientProfileRepository profiles,
             UserRepository users, EmailService email,
             PasswordEncoder encoder, PatientAuditRepository audit, ObjectMapper mapper,
             EntityManager entityManager) {
-        this.access = access; this.crmTasks = crmTasks; this.links = links;
+        this.access = access; this.crmTasks = crmTasks;
         this.profiles = profiles; this.users = users;
         this.email = email; this.encoder = encoder; this.audit = audit;
         this.mapper = mapper; this.entityManager = entityManager;
@@ -146,22 +145,13 @@ public class PatientTransferService {
         if (target.getUserId().equals(owner.getUserId()))
             throw new ResponseStatusException(HttpStatus.CONFLICT);
 
-        AccountPatientProfile link = links.findByProfile_ProfileId(profileId).orElse(null);
-        if (link == null) {
-            link = new AccountPatientProfile();
-            link.setProfile(profile);
-        }
-        boolean firstProfile = links.findByAccount_UserIdOrderByProfile_ProfileIdDesc(target.getUserId()).isEmpty()
-                && profiles.findByUser_UserIdOrderByIsDefaultDescProfileIdDesc(target.getUserId()).isEmpty();
+        boolean firstProfile = profiles.findByUser_UserIdOrderByIsDefaultDescProfileIdDesc(target.getUserId()).isEmpty();
         boolean wasDefault = Boolean.TRUE.equals(profile.getIsDefault());
-        link.setAccount(target);
-        link.setAccessType(firstProfile ? AccountPatientProfile.AccessType.SELF
-                : AccountPatientProfile.AccessType.DEPENDENT);
-        links.saveAndFlush(link);
-        profile.setUser(target);
-        profile.setPreviousUser(owner);
+        profile.setOwnerUser(target);
+        profile.setPreviousUserId(owner.getUserId());
         profile.setSeparatedAt(LocalDateTime.now());
         profile.setIsDefault(firstProfile);
+        profile.setAccessType(firstProfile ? "SELF" : "DEPENDENT");
         profiles.saveAndFlush(profile);
         if (wasDefault) {
             profiles.findByUser_UserIdOrderByIsDefaultDescProfileIdDesc(owner.getUserId()).stream()
@@ -219,9 +209,10 @@ public class PatientTransferService {
     private String code() { return String.format("%06d", random.nextInt(1_000_000)); }
 
     private boolean isDependent(PatientProfile profile) {
-        return links.findByProfile_ProfileId(profile.getProfileId())
-                .map(link -> link.getAccessType() == AccountPatientProfile.AccessType.DEPENDENT)
-                .orElse(!Boolean.TRUE.equals(profile.getIsDefault()));
+        if (profile.getAccessType() != null) {
+            return "DEPENDENT".equalsIgnoreCase(profile.getAccessType());
+        }
+        return !Boolean.TRUE.equals(profile.getIsDefault());
     }
 
     private boolean validPatientAccount(User user) {

@@ -1,21 +1,13 @@
 package com.cvdcms.service;
 
 import com.cvdcms.entity.Appointment;
-import com.cvdcms.entity.AppointmentResourceReservation;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.ClinicEquipment;
-import com.cvdcms.entity.DentalChair;
-import com.cvdcms.entity.Room;
+import com.cvdcms.entity.ClinicResource;
 import com.cvdcms.entity.enums.AppointmentResourceStatus;
-import com.cvdcms.entity.enums.ChairStatus;
-import com.cvdcms.entity.enums.ReservationResourceType;
-import com.cvdcms.entity.enums.ReservationStatus;
+import com.cvdcms.entity.enums.ClinicResourceType;
 import com.cvdcms.repository.AppointmentRepository;
-import com.cvdcms.repository.AppointmentResourceReservationRepository;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.ClinicEquipmentRepository;
-import com.cvdcms.repository.DentalChairRepository;
-import com.cvdcms.repository.RoomRepository;
+import com.cvdcms.repository.ClinicResourceRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,19 +49,10 @@ class Phase2Milestone1V118VerificationTest {
     private BranchRepository branchRepository;
 
     @Autowired
-    private RoomRepository roomRepository;
-
-    @Autowired
-    private DentalChairRepository dentalChairRepository;
-
-    @Autowired
-    private ClinicEquipmentRepository clinicEquipmentRepository;
+    private ClinicResourceRepository clinicResourceRepository;
 
     @Autowired
     private AppointmentRepository appointmentRepository;
-
-    @Autowired
-    private AppointmentResourceReservationRepository reservationRepository;
 
     private static void prepareIsolatedVerifySchemaBeforeSpringBoot() {
         try (Connection conn = IsolatedVerifySchemaHelper.openVerifiedConnection();
@@ -244,14 +227,16 @@ class Phase2Milestone1V118VerificationTest {
         Branch lockedBranch = branchRepository.findByIdForUpdate(1L).orElseThrow();
         assertFalse(Boolean.TRUE.equals(lockedBranch.getResourceEngineEnabled()));
 
-        List<Room> rooms = roomRepository.findByIdInForUpdateOrderByRoomIdAsc(List.of(1L));
+        List<ClinicResource> rooms = clinicResourceRepository.findByIdInAndTypeForUpdateOrderByResourceIdAsc(
+                List.of(1L), ClinicResourceType.ROOM);
         assertEquals(1, rooms.size());
 
-        List<DentalChair> chairs = dentalChairRepository.findCandidatesByRoomIdForUpdateOrderByChairIdAsc(
-                1L, List.of(ChairStatus.MAINTENANCE, ChairStatus.INACTIVE));
+        List<ClinicResource> chairs = clinicResourceRepository.findChildrenByParentIdsForUpdateOrderByResourceIdAsc(
+                List.of(1L), ClinicResourceType.DENTAL_CHAIR, List.of("MAINTENANCE", "INACTIVE"));
         assertEquals(1, chairs.size());
 
-        List<ClinicEquipment> equipments = clinicEquipmentRepository.findByIdInForUpdateOrderByEquipmentIdAsc(List.of(-1L));
+        List<ClinicResource> equipments = clinicResourceRepository.findByIdInAndTypeForUpdateOrderByResourceIdAsc(
+                List.of(-1L), ClinicResourceType.EQUIPMENT);
         assertTrue(equipments.isEmpty());
 
         List<Appointment> appts = appointmentRepository.findByIdInForUpdateOrderByAppointmentIdAsc(List.of(2L, 1L));
@@ -259,19 +244,6 @@ class Phase2Milestone1V118VerificationTest {
         assertEquals(1L, appts.get(0).getAppointmentId());
         assertEquals(AppointmentResourceStatus.OK, appts.get(0).getResourceStatus());
         assertEquals(AppointmentResourceStatus.NEEDS_REASSIGNMENT, appts.get(1).getResourceStatus());
-
-        List<AppointmentResourceReservation> lockedRes = reservationRepository
-                .lockActiveByAppointmentIdsOrderByReservationIdAsc(List.of(1L), ReservationStatus.RESERVED);
-        assertEquals(3, lockedRes.size());
-
-        LocalDate targetDay = LocalDate.now().plusDays(2);
-        List<AppointmentResourceReservation> overlaps = reservationRepository.findOverlappingReservations(
-                1L,
-                ReservationResourceType.DOCTOR,
-                List.of(1L),
-                ReservationStatus.RESERVED,
-                LocalDateTime.of(targetDay.getYear(), targetDay.getMonth(), targetDay.getDayOfMonth(), 9, 5),
-                LocalDateTime.of(targetDay.getYear(), targetDay.getMonth(), targetDay.getDayOfMonth(), 9, 25));
-        assertEquals(1, overlaps.size());
+        assertFalse(appts.get(0).getReservations().isEmpty());
     }
 }

@@ -3,7 +3,7 @@ package com.cvdcms.service;
 import com.cvdcms.DTO.PayrollItemUpdateDTO;
 import com.cvdcms.DTO.PayrollPeriodCreateDTO;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.ServiceCommission;
+import com.cvdcms.DTO.ServiceCommissionView;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.InsuranceParticipationStatus;
@@ -114,7 +114,7 @@ public interface PayrollService {
 
     void deleteDraftPeriod(Long periodId, Long currentUserId);
 
-    default List<ServiceCommission> getLateUnboundCommissionsForPeriod(Long periodId, Long currentUserId) {
+    default List<ServiceCommissionView> getLateUnboundCommissionsForPeriod(Long periodId, Long currentUserId) {
         return Collections.emptyList();
     }
 

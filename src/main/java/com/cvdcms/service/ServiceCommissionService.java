@@ -1,7 +1,13 @@
 package com.cvdcms.service;
 
+import com.cvdcms.DTO.ServiceCommissionView;
 import com.cvdcms.entity.Invoice;
 import com.cvdcms.entity.PerformedService;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 
 public interface ServiceCommissionService {
 
@@ -30,4 +36,21 @@ public interface ServiceCommissionService {
      * Đảm bảo các dịch vụ thực hiện trên hóa đơn đã được ghi nhận hoa hồng (idempotent).
      */
     void ensureCommissionsForInvoice(Invoice invoice);
+
+    default boolean hasCommissionsForPerformedService(Long performedId) {
+        return false;
+    }
+
+    default List<ServiceCommissionView> findPendingUnboundCommissionsForStaffInPeriod(
+            Long staffId, LocalDateTime start, LocalDateTime end) {
+        return Collections.emptyList();
+    }
+
+    default List<ServiceCommissionView> findPendingUnboundCommissionsForStaffListInPeriod(
+            List<Long> staffIds, LocalDateTime start, LocalDateTime end) {
+        return Collections.emptyList();
+    }
+
+    default void markCommissionsPaid(Collection<Long> commissionIds) {
+    }
 }

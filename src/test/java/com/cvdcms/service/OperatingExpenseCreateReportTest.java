@@ -39,12 +39,13 @@ public class OperatingExpenseCreateReportTest {
     private BranchRepository branchRepository;
 
     @Mock
-    private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
-    @Mock
     private UserRepository userRepository;
 
     @Mock
-    private OperatingExpenseRepository operatingExpenseRepository;
+    private FinancialTransactionRepository financialTransactionRepository;
+
+    @Mock
+    private StaffProfileRepository staffProfileRepository;
 
     @Mock
     private SystemAuditLogRepository systemAuditLogRepository;
@@ -58,7 +59,7 @@ public class OperatingExpenseCreateReportTest {
     @BeforeEach
     void setUp() {
         operatingExpenseService = new OperatingExpenseServiceImpl(
-                operatingExpenseRepository, branchRepository, staffBranchAssignmentRepository, userRepository,
+                financialTransactionRepository, branchRepository, staffProfileRepository, userRepository,
                 systemAuditLogRepository
         );
 
@@ -89,7 +90,7 @@ public class OperatingExpenseCreateReportTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(mockAdminUser));
                 when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);
                 when(branchRepository.findById(1L)).thenReturn(Optional.of(mockBranch));
-                when(operatingExpenseRepository.save(any(OperatingExpense.class))).thenAnswer(inv -> inv.getArgument(0));
+                when(financialTransactionRepository.save(any(FinancialTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
         
                 OperatingExpenseRequestDTO dto = new OperatingExpenseRequestDTO();
                 dto.setBranchId(1L);
@@ -100,7 +101,7 @@ public class OperatingExpenseCreateReportTest {
                 dto.setPaymentMethod(RefundMethod.BANK_TRANSFER);
                 dto.setDescription("Tiền thuê nhà tháng 10/2026");
         
-                OperatingExpense expense = operatingExpenseService.createManualExpense(dto, 1L);
+                FinancialTransaction expense = operatingExpenseService.createManualExpense(dto, 1L);
         
                 assertNotNull(expense);
                 assertEquals(ExpenseSourceType.MANUAL, expense.getSourceType());
@@ -111,11 +112,10 @@ public class OperatingExpenseCreateReportTest {
     @Test
     @DisplayName("UTCID02 - A - Phân quyền chi nhánh (Branch scoping) từ chối truy cập ngoài chi nhánh phân công")
     void UTCID02() throws Exception {
-        when(staffBranchAssignmentRepository.findActiveBranchIdsByUserId(2L, AssignmentStatus.ACTIVE)).thenReturn(List.of(1L));
+        StaffProfile sp2 = new StaffProfile(); sp2.setStaffId(20L); sp2.setPrimaryBranch(mockBranch); when(staffProfileRepository.findByUser_UserId(2L)).thenReturn(Optional.of(sp2));
         
                 when(userRepository.hasActiveAdminRole(2L)).thenReturn(false);
-                when(staffBranchAssignmentRepository.hasActiveUserAssignment(2L, 999L, AssignmentStatus.ACTIVE)).thenReturn(false);
-        
+                
                 OperatingExpenseRequestDTO dto = new OperatingExpenseRequestDTO();
                 dto.setBranchId(999L);
                 when(userRepository.findById(2L)).thenReturn(Optional.of(mockAccountantUser));
@@ -128,24 +128,24 @@ public class OperatingExpenseCreateReportTest {
     @Test
     @DisplayName("UTCID03 - A - Chưa đăng nhập không được tạo phiếu chi")
     void UTCID03() throws Exception {
-        assertThrows(org.springframework.security.access.AccessDeniedException.class,()->operatingExpenseService.createManualExpense(new OperatingExpenseRequestDTO(),null));verify(operatingExpenseRepository,never()).save(any());
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,()->operatingExpenseService.createManualExpense(new OperatingExpenseRequestDTO(),null));verify(financialTransactionRepository,never()).save(any());
     }
 
     @Test
     @DisplayName("UTCID04 - N - Mặc định ngày hiện tại, chuyển khoản và trim dữ liệu")
     void UTCID04() throws Exception {
-        expenseAuth();when(operatingExpenseRepository.save(any(OperatingExpense.class))).thenAnswer(i->i.getArgument(0));LocalDate before=LocalDate.now();OperatingExpense r=operatingExpenseService.createManualExpense(expenseInput(),1L);assertEquals("Điện nước",r.getCategory());assertEquals("Chi tháng 11",r.getDescription());assertEquals(RefundMethod.BANK_TRANSFER,r.getPaymentMethod());assertFalse(r.getExpenseDate().isBefore(before));assertFalse(r.getExpenseDate().isAfter(LocalDate.now()));assertEquals(mockAdminUser,r.getCreatedBy());verify(operatingExpenseRepository).save(r);
+        expenseAuth();when(financialTransactionRepository.save(any(FinancialTransaction.class))).thenAnswer(i->i.getArgument(0));LocalDate before=LocalDate.now();FinancialTransaction r=operatingExpenseService.createManualExpense(expenseInput(),1L);assertEquals("Điện nước",r.getCategory());assertEquals("Chi tháng 11",r.getDescription());assertEquals(RefundMethod.BANK_TRANSFER,r.getRefundMethod());assertFalse(r.getExpenseDate().isBefore(before));assertFalse(r.getExpenseDate().isAfter(LocalDate.now()));assertEquals(mockAdminUser,r.getCreatedBy());verify(financialTransactionRepository).save(r);
     }
 
     @Test
     @DisplayName("UTCID05 - A - Không tìm thấy người tạo phiếu chi")
     void UTCID05() throws Exception {
-        assertThrows(IllegalArgumentException.class,()->operatingExpenseService.createManualExpense(expenseInput(),1L));verify(operatingExpenseRepository,never()).save(any());
+        assertThrows(IllegalArgumentException.class,()->operatingExpenseService.createManualExpense(expenseInput(),1L));verify(financialTransactionRepository,never()).save(any());
     }
 
     @Test
     @DisplayName("UTCID06 - A - Không tìm thấy chi nhánh tạo phiếu chi")
     void UTCID06() throws Exception {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(mockAdminUser));when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);assertThrows(IllegalArgumentException.class,()->operatingExpenseService.createManualExpense(expenseInput(),1L));verify(operatingExpenseRepository,never()).save(any());
+        when(userRepository.findById(1L)).thenReturn(Optional.of(mockAdminUser));when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);assertThrows(IllegalArgumentException.class,()->operatingExpenseService.createManualExpense(expenseInput(),1L));verify(financialTransactionRepository,never()).save(any());
     }
 }

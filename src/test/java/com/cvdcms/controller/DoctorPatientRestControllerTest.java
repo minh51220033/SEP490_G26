@@ -28,7 +28,6 @@ class DoctorPatientRestControllerTest {
     @Mock VisitRepository visitRepository;
     @Mock BranchRepository branchRepository;
     @Mock StaffProfileRepository staffProfileRepository;
-    @Mock StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     @Mock UserRepository userRepository;
     @Mock CrmTaskRepository customerCareTaskRepository;
     @Mock ClinicalExaminationBootstrapService examinations;
@@ -44,7 +43,7 @@ class DoctorPatientRestControllerTest {
     void setUp() {
         controller = new DoctorPatientRestController(
                 patientProfileRepository, visitRepository, branchRepository, staffProfileRepository,
-                staffBranchAssignmentRepository, userRepository, customerCareTaskRepository,
+                userRepository, customerCareTaskRepository,
                 examinations, clinicalQueueTicketRepository
         );
 

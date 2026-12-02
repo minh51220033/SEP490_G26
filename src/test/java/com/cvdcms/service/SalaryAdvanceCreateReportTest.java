@@ -40,15 +40,9 @@ public class SalaryAdvanceCreateReportTest {
     @Mock
     private StaffProfileRepository staffProfileRepository;
     @Mock
-    private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
-    @Mock
     private UserRepository userRepository;
-
     @Mock
-    private OperatingExpenseRepository operatingExpenseRepository;
-
-    @Mock
-    private SalaryAdvanceRepository salaryAdvanceRepository;
+    private FinancialTransactionRepository salaryAdvanceRepository;
 
     private SalaryAdvanceServiceImpl salaryAdvanceService;
 
@@ -60,8 +54,7 @@ public class SalaryAdvanceCreateReportTest {
     @BeforeEach
     void setUp() {
         salaryAdvanceService = new SalaryAdvanceServiceImpl(
-                salaryAdvanceRepository, operatingExpenseRepository, staffProfileRepository,
-                staffBranchAssignmentRepository, branchRepository, userRepository
+                salaryAdvanceRepository, staffProfileRepository, branchRepository, userRepository
         );
 
         mockBranch = new Branch();
@@ -112,8 +105,8 @@ public class SalaryAdvanceCreateReportTest {
                 assertTrue(ex1.getMessage().contains("không ở trạng thái hoạt động"));
         
                 // Subcase 2: Nhân viên ACTIVE nhưng không phân công tại chi nhánh
+                mockAccountantStaff.setPrimaryBranch(null);
                 when(staffProfileRepository.findById(20L)).thenReturn(Optional.of(mockAccountantStaff));
-                when(staffBranchAssignmentRepository.hasActiveAssignment(20L, 1L, AssignmentStatus.ACTIVE)).thenReturn(false);
         
                 SalaryAdvanceRequestDTO dto2 = new SalaryAdvanceRequestDTO();
                 dto2.setStaffId(20L);
@@ -132,10 +125,10 @@ public class SalaryAdvanceCreateReportTest {
     void UTCID02() throws Exception {
         when(userRepository.findById(1L)).thenReturn(Optional.of(mockAdminUser));
                 when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);
+                mockAccountantStaff.setPrimaryBranch(mockBranch);
                 when(staffProfileRepository.findById(20L)).thenReturn(Optional.of(mockAccountantStaff));
                 when(branchRepository.findById(1L)).thenReturn(Optional.of(mockBranch));
-                when(staffBranchAssignmentRepository.hasActiveAssignment(20L, 1L, AssignmentStatus.ACTIVE)).thenReturn(true);
-                when(salaryAdvanceRepository.save(any(SalaryAdvance.class))).thenAnswer(inv -> inv.getArgument(0));
+                when(salaryAdvanceRepository.save(any(FinancialTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
         
                 SalaryAdvanceRequestDTO dto = new SalaryAdvanceRequestDTO();
                 dto.setStaffId(20L);
@@ -144,11 +137,11 @@ public class SalaryAdvanceCreateReportTest {
                 dto.setReason("Tạm ứng sinh hoạt phí");
                 dto.setPaymentMethod(RefundMethod.BANK_TRANSFER);
         
-                SalaryAdvance created = salaryAdvanceService.createAdvanceRequest(dto, 1L);
+                FinancialTransaction created = salaryAdvanceService.createAdvanceRequest(dto, 1L);
         
                 assertNotNull(created);
                 assertEquals(new BigDecimal("3500000"), created.getAmount());
-                assertEquals(SalaryAdvanceStatus.PENDING, created.getStatus());
+                assertEquals(FinancialTxStatus.PENDING, created.getStatus());
                 assertEquals(mockAccountantStaff, created.getStaff());
                 assertEquals(mockAdminUser, created.getCreatedBy(), "Người tạo phiếu là Admin (tạo hộ)");
     }
@@ -186,6 +179,7 @@ public class SalaryAdvanceCreateReportTest {
     @Test
     @DisplayName("UTCID08 - N - Trim lý do, ghi chú và khởi tạo số tiền chưa phân bổ")
     void UTCID08() throws Exception {
-        when(userRepository.findById(1L)).thenReturn(Optional.of(mockAdminUser));when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);when(staffProfileRepository.findById(20L)).thenReturn(Optional.of(mockAccountantStaff));when(branchRepository.findById(1L)).thenReturn(Optional.of(mockBranch));when(staffBranchAssignmentRepository.hasActiveAssignment(20L,1L,AssignmentStatus.ACTIVE)).thenReturn(true);when(salaryAdvanceRepository.save(any(SalaryAdvance.class))).thenAnswer(i->i.getArgument(0));SalaryAdvance r=salaryAdvanceService.createAdvanceRequest(advanceInput(),1L);assertEquals("Sinh hoạt",r.getReason());assertEquals("Ghi chú",r.getNotes());assertEquals(RefundMethod.BANK_TRANSFER,r.getPaymentMethod());assertEquals(0,r.getAllocatedAmount().compareTo(BigDecimal.ZERO));assertEquals(0,r.getRemainingAmount().compareTo(new BigDecimal("2000000")));assertEquals(SalaryAdvanceStatus.PENDING,r.getStatus());verify(salaryAdvanceRepository).save(r);
+        mockAccountantStaff.setPrimaryBranch(mockBranch);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(mockAdminUser));when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);when(staffProfileRepository.findById(20L)).thenReturn(Optional.of(mockAccountantStaff));when(branchRepository.findById(1L)).thenReturn(Optional.of(mockBranch));when(salaryAdvanceRepository.save(any(FinancialTransaction.class))).thenAnswer(i->i.getArgument(0));FinancialTransaction r=salaryAdvanceService.createAdvanceRequest(advanceInput(),1L);assertEquals("Sinh hoạt",r.getReason());assertEquals("Ghi chú",r.getNotes());assertEquals(PaymentMethod.BANK_TRANSFER,r.getPaymentMethod());assertEquals(0,r.getAllocatedAmount().compareTo(BigDecimal.ZERO));assertEquals(0,r.getRemainingAmount().compareTo(new BigDecimal("2000000")));assertEquals(FinancialTxStatus.PENDING,r.getStatus());verify(salaryAdvanceRepository).save(r);
     }
 }

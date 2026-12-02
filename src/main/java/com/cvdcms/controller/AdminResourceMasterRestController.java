@@ -383,7 +383,7 @@ public class AdminResourceMasterRestController {
             HttpSession session,
             Authentication auth) {
         requireAdminRole(session, auth);
-        ServiceResourceRequirement req = assignmentAdminService.addServiceRequirement(
+        com.cvdcms.DTO.ServiceResourceRequirementView req = assignmentAdminService.addServiceRequirement(
                 serviceId, kind, roomType, roomId, equipmentType, equipmentId, usagePhase, isRequired);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "requirementId", req.getRequirementId(),

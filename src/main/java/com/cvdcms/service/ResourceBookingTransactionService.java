@@ -6,6 +6,8 @@ import com.cvdcms.DTO.availability.ResourceRescheduleRequest;
 import com.cvdcms.DTO.availability.ServiceTimeWindow;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.AppointmentSchedulingSnapshotVO;
+import com.cvdcms.entity.vo.ServiceSchedulingConfigVO;
 import com.cvdcms.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -48,6 +50,8 @@ public class ResourceBookingTransactionService {
             ChairStatus.INACTIVE.name()
     );
 
+    private record ApptReservation(Appointment appointment, AppointmentSchedulingSnapshotVO.ResourceReservationVO res) {}
+
     private final TransactionTemplate txTemplate;
     private final PatientProfileRepository patientProfileRepository;
     private final BranchRepository branchRepository;
@@ -56,9 +60,7 @@ public class ResourceBookingTransactionService {
     private final StaffShiftRepository staffShiftRepository;
     private final LeaveRequestRepository leaveRequestRepository;
     private final ClinicResourceRepository clinicResourceRepository;
-    private final ServiceResourceRequirementRepository serviceRequirementRepository;
     private final AppointmentRepository appointmentRepository;
-    private final AppointmentResourceReservationRepository reservationRepository;
     private final BranchTransitionRuleService transitionRuleService;
 
     @Autowired(required = false)
@@ -76,9 +78,7 @@ public class ResourceBookingTransactionService {
             StaffShiftRepository staffShiftRepository,
             LeaveRequestRepository leaveRequestRepository,
             ClinicResourceRepository clinicResourceRepository,
-            ServiceResourceRequirementRepository serviceRequirementRepository,
             AppointmentRepository appointmentRepository,
-            AppointmentResourceReservationRepository reservationRepository,
             BranchTransitionRuleService transitionRuleService) {
         this.txTemplate = new TransactionTemplate(transactionManager);
         this.txTemplate.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -90,9 +90,7 @@ public class ResourceBookingTransactionService {
         this.staffShiftRepository = staffShiftRepository;
         this.leaveRequestRepository = leaveRequestRepository;
         this.clinicResourceRepository = clinicResourceRepository;
-        this.serviceRequirementRepository = serviceRequirementRepository;
         this.appointmentRepository = appointmentRepository;
-        this.reservationRepository = reservationRepository;
         this.transitionRuleService = transitionRuleService;
     }
 
@@ -209,8 +207,7 @@ public class ResourceBookingTransactionService {
             candidateDoctorIds.add(request.preferredDoctorId());
         }
 
-        List<ServiceResourceRequirement> preReqs = serviceRequirementRepository
-                .findByServiceServiceIdOrderByRequirementIdAsc(preService.getServiceId());
+        List<ServiceSchedulingConfigVO.ResourceRequirementVO> preReqs = preService.getResourceRequirements();
         boolean needsEquipmentLock = preReqs.stream().anyMatch(r ->
                 r.getResourceKind() == ResourceRequirementKind.EQUIPMENT_TYPE
                         || r.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT);
@@ -293,10 +290,8 @@ public class ResourceBookingTransactionService {
         if (request.existingAppointmentId() != null) {
             targetAppointment = appointmentRepository.lockById(request.existingAppointmentId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lịch hẹn."));
-            // Cấp 10: Kiểm tra Reservation hiện có của Appointment (idempotency cho existingAppointmentId)
-            List<AppointmentResourceReservation> existingRes = reservationRepository
-                    .lockActiveByAppointmentIdsOrderByReservationIdAsc(
-                            List.of(targetAppointment.getAppointmentId()), ReservationStatus.RESERVED);
+            // Cấp 10: Kiểm tra Reservation hiện có trong schedulingSnapshot của Appointment (idempotency cho existingAppointmentId)
+            List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> existingRes = activeReservationsOf(targetAppointment);
             if (!existingRes.isEmpty()) {
                 return buildIdempotentReplayResult(targetAppointment, preWindow, existingRes);
             }
@@ -309,27 +304,27 @@ public class ResourceBookingTransactionService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Dịch vụ không ở trạng thái ACTIVE.");
         }
         ServiceTimeWindow window = ResourceTimeIntervalHelper.buildWindow(service, workDate, startTime);
-        List<ServiceResourceRequirement> serviceReqs = serviceRequirementRepository
-                .findByServiceServiceIdOrderByRequirementIdAsc(service.getServiceId());
+        List<ServiceSchedulingConfigVO.ResourceRequirementVO> serviceReqs = service.getResourceRequirements();
 
         int maxBranchBuffer = transitionRuleService.getActiveRules(branch.getBranchId()).stream()
                 .mapToInt(r -> r.getTravelBufferMinutes() != null ? r.getTravelBufferMinutes() : 0)
                 .max()
                 .orElse(0);
 
-        List<AppointmentResourceReservation> doctorReservations = reservationRepository
-                .findActiveDoctorReservationsInRange(
-                        candidateDoctorIds,
-                        window.doctorStart().minusMinutes(maxBranchBuffer),
-                        window.doctorEnd().plusMinutes(maxBranchBuffer));
         List<Appointment> doctorAppointments = appointmentRepository
                 .findActiveByDoctorIdsAndDateWithDetails(candidateDoctorIds, workDate, ACTIVE_APPOINTMENT_STATUSES);
-        List<AppointmentResourceReservation> branchOverlapReservations = reservationRepository
-                .findActiveBranchReservationsByTypesInRange(
-                        branch.getBranchId(),
-                        List.of(ReservationResourceType.ROOM, ReservationResourceType.CHAIR, ReservationResourceType.EQUIPMENT),
-                        window.t0(),
-                        window.t3());
+        List<ApptReservation> doctorReservations = extractReservations(
+                doctorAppointments,
+                EnumSet.of(ReservationResourceType.DOCTOR),
+                window.doctorStart().minusMinutes(maxBranchBuffer),
+                window.doctorEnd().plusMinutes(maxBranchBuffer));
+        List<Appointment> branchAppointments = appointmentRepository
+                .findActiveByBranchIdAndDateWithDetails(branch.getBranchId(), workDate, ACTIVE_APPOINTMENT_STATUSES);
+        List<ApptReservation> branchOverlapReservations = extractReservations(
+                branchAppointments,
+                EnumSet.of(ReservationResourceType.ROOM, ReservationResourceType.CHAIR, ReservationResourceType.EQUIPMENT),
+                window.t0(),
+                window.t3());
 
         SelectedAllocation allocation = selectValidAllocationUnderLocks(
                 request,
@@ -377,10 +372,9 @@ public class ResourceBookingTransactionService {
         targetAppointment.setResourceStatus(AppointmentResourceStatus.OK);
         targetAppointment.setResourceConflictNote(null);
 
+        List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> createdReservations = persistReservations(
+                targetAppointment, window, allocation);
         targetAppointment = appointmentRepository.saveAndFlush(targetAppointment);
-
-        List<AppointmentResourceReservation> createdReservations = persistReservations(
-                targetAppointment, branch, window, allocation);
 
         return new ResourceBookingResult(
                 targetAppointment.getAppointmentId(),
@@ -390,7 +384,7 @@ public class ResourceBookingTransactionService {
                 allocation.room().getRoomId(),
                 allocation.chair() != null ? allocation.chair().getChairId() : null,
                 allocation.equipments().stream().map(ClinicResource::getEquipmentId).toList(),
-                createdReservations.stream().map(AppointmentResourceReservation::getReservationId).toList(),
+                createdReservations.stream().map(AppointmentSchedulingSnapshotVO.ResourceReservationVO::getReservationId).toList(),
                 window,
                 false);
     }
@@ -412,10 +406,10 @@ public class ResourceBookingTransactionService {
             Map<Long, ClinicResource> lockedRooms,
             List<ClinicResource> lockedChairs,
             List<ClinicResource> lockedEquipments,
-            List<ServiceResourceRequirement> serviceReqs,
-            List<AppointmentResourceReservation> doctorReservations,
+            List<ServiceSchedulingConfigVO.ResourceRequirementVO> serviceReqs,
+            List<ApptReservation> doctorReservations,
             List<Appointment> doctorAppointments,
-            List<AppointmentResourceReservation> branchOverlapReservations) {
+            List<ApptReservation> branchOverlapReservations) {
 
         LocalDate workDate = request.appointmentDate();
         LocalTime docStart = window.doctorStart().toLocalTime();
@@ -480,14 +474,14 @@ public class ResourceBookingTransactionService {
             Set<Long> roomChairIds = new HashSet<>();
             chairsInRoom.forEach(c -> roomChairIds.add(c.getChairId()));
 
-            List<AppointmentResourceReservation> roomReservations = branchOverlapReservations.stream()
-                    .filter(r -> r.getResourceType() == ReservationResourceType.ROOM
-                            && Objects.equals(room.getRoomId(), r.getResourceId())
+            List<ApptReservation> roomReservations = branchOverlapReservations.stream()
+                    .filter(r -> r.res().getResourceType() == ReservationResourceType.ROOM
+                            && Objects.equals(room.getRoomId(), r.res().getResourceId())
                             && notSameAppointment(r, request.existingAppointmentId()))
                     .toList();
-            List<AppointmentResourceReservation> chairReservations = branchOverlapReservations.stream()
-                    .filter(r -> r.getResourceType() == ReservationResourceType.CHAIR
-                            && roomChairIds.contains(r.getResourceId())
+            List<ApptReservation> chairReservations = branchOverlapReservations.stream()
+                    .filter(r -> r.res().getResourceType() == ReservationResourceType.CHAIR
+                            && roomChairIds.contains(r.res().getResourceId())
                             && notSameAppointment(r, request.existingAppointmentId()))
                     .toList();
 
@@ -496,7 +490,7 @@ public class ResourceBookingTransactionService {
                     lastRejectReason = "Phòng độc quyền đã có lịch giao cắt.";
                     continue;
                 }
-            } else if (roomReservations.stream().anyMatch(r -> Boolean.TRUE.equals(r.getIsRoomExclusive()))) {
+            } else if (roomReservations.stream().anyMatch(r -> Boolean.TRUE.equals(r.res().getIsRoomExclusive()))) {
                 lastRejectReason = "Phòng đang bị giữ độc quyền bởi thủ thuật khác.";
                 continue;
             }
@@ -508,7 +502,7 @@ public class ResourceBookingTransactionService {
                         ? chairsInRoom.stream().filter(c -> Objects.equals(fixedChairId, c.getChairId())).toList()
                         : chairsInRoom;
                 Set<Long> busyChairIds = new HashSet<>();
-                chairReservations.forEach(cr -> busyChairIds.add(cr.getResourceId()));
+                chairReservations.forEach(cr -> busyChairIds.add(cr.res().getResourceId()));
                 for (ClinicResource chair : candidateChairs) {
                     if (busyChairIds.contains(chair.getChairId())) {
                         continue;
@@ -551,14 +545,14 @@ public class ResourceBookingTransactionService {
             Long branchId,
             ClinicResource room,
             ServiceTimeWindow window,
-            List<ServiceResourceRequirement> serviceReqs,
+            List<ServiceSchedulingConfigVO.ResourceRequirementVO> serviceReqs,
             List<ClinicResource> lockedEquipments,
-            List<AppointmentResourceReservation> branchOverlapReservations,
+            List<ApptReservation> branchOverlapReservations,
             Long excludeAppointmentId,
             List<ClinicResource> pickedOut,
             List<ResourceUsagePhase> phasesOut) {
 
-        List<ServiceResourceRequirement> eqReqs = serviceReqs.stream()
+        List<ServiceSchedulingConfigVO.ResourceRequirementVO> eqReqs = serviceReqs.stream()
                 .filter(r -> r.getResourceKind() == ResourceRequirementKind.EQUIPMENT_TYPE
                         || r.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT)
                 .toList();
@@ -567,7 +561,7 @@ public class ResourceBookingTransactionService {
         }
 
         Set<Long> alreadyPicked = new HashSet<>();
-        for (ServiceResourceRequirement req : eqReqs) {
+        for (ServiceSchedulingConfigVO.ResourceRequirementVO req : eqReqs) {
             LocalDateTime[] range = ResourceTimeIntervalHelper.phaseInterval(window, req.getUsagePhase());
             ClinicResource chosen = null;
             for (ClinicResource eq : lockedEquipments) {
@@ -575,7 +569,7 @@ public class ResourceBookingTransactionService {
                     continue;
                 }
                 if (req.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT) {
-                    if (req.getEquipment() == null || !Objects.equals(eq.getEquipmentId(), req.getEquipment().getEquipmentId())) {
+                    if (req.getEquipmentId() == null || !Objects.equals(eq.getEquipmentId(), req.getEquipmentId())) {
                         continue;
                     }
                 } else if (req.getEquipmentType() != null && eq.getEquipmentType() != req.getEquipmentType()) {
@@ -590,10 +584,10 @@ public class ResourceBookingTransactionService {
                 }
 
                 boolean overlaps = branchOverlapReservations.stream()
-                        .filter(r -> r.getResourceType() == ReservationResourceType.EQUIPMENT
-                                && Objects.equals(eq.getEquipmentId(), r.getResourceId())
+                        .filter(r -> r.res().getResourceType() == ReservationResourceType.EQUIPMENT
+                                && Objects.equals(eq.getEquipmentId(), r.res().getResourceId())
                                 && notSameAppointment(r, excludeAppointmentId))
-                        .anyMatch(r -> ResourceTimeIntervalHelper.overlapsHalfOpen(range[0], range[1], r.getStartAt(), r.getEndAt()));
+                        .anyMatch(r -> ResourceTimeIntervalHelper.overlapsHalfOpen(range[0], range[1], r.res().getStartAt(), r.res().getEndAt()));
                 if (!overlaps) {
                     chosen = eq;
                     break;
@@ -610,29 +604,37 @@ public class ResourceBookingTransactionService {
         return true;
     }
 
-    private List<AppointmentResourceReservation> persistReservations(
+    private List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> persistReservations(
             Appointment appointment,
-            Branch branch,
             ServiceTimeWindow window,
             SelectedAllocation allocation) {
-        List<AppointmentResourceReservation> toSave = new ArrayList<>();
+        List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> existingAll =
+                new ArrayList<>(appointment.getReservations());
+        long nextId = existingAll.stream()
+                .map(AppointmentSchedulingSnapshotVO.ResourceReservationVO::getReservationId)
+                .filter(Objects::nonNull)
+                .mapToLong(Long::longValue)
+                .max()
+                .orElse(0L) + 1L;
+
+        List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> created = new ArrayList<>();
 
         // 1. Đúng 1 DOCTOR reservation
         ReservationUsageScope docScope = (window.doctorRequiredInPrep() && window.doctorRequiredInTurnover())
                 ? ReservationUsageScope.FULL_STAY : ReservationUsageScope.PROCEDURE;
-        toSave.add(buildReservation(
-                appointment, branch, ReservationResourceType.DOCTOR, allocation.doctor().getStaffId(),
+        created.add(buildReservation(
+                nextId++, ReservationResourceType.DOCTOR, allocation.doctor().getStaffId(),
                 docScope, false, window.doctorStart(), window.doctorEnd()));
 
         // 2. ROOM reservation
-        toSave.add(buildReservation(
-                appointment, branch, ReservationResourceType.ROOM, allocation.room().getRoomId(),
+        created.add(buildReservation(
+                nextId++, ReservationResourceType.ROOM, allocation.room().getRoomId(),
                 ReservationUsageScope.FULL_STAY, window.roomExclusive(), window.t0(), window.t3()));
 
         // 3. CHAIR reservation (nếu dịch vụ dùng ghế)
         if (allocation.chair() != null) {
-            toSave.add(buildReservation(
-                    appointment, branch, ReservationResourceType.CHAIR, allocation.chair().getChairId(),
+            created.add(buildReservation(
+                    nextId++, ReservationResourceType.CHAIR, allocation.chair().getChairId(),
                     ReservationUsageScope.FULL_STAY, false, window.t0(), window.t3()));
         }
 
@@ -641,51 +643,48 @@ public class ResourceBookingTransactionService {
             ClinicResource eq = allocation.equipments().get(i);
             ResourceUsagePhase phase = allocation.equipmentPhases().get(i);
             LocalDateTime[] range = ResourceTimeIntervalHelper.phaseInterval(window, phase);
-            toSave.add(buildReservation(
-                    appointment, branch, ReservationResourceType.EQUIPMENT, eq.getEquipmentId(),
+            created.add(buildReservation(
+                    nextId++, ReservationResourceType.EQUIPMENT, eq.getEquipmentId(),
                     toUsageScope(phase), false, range[0], range[1]));
         }
 
-        return reservationRepository.saveAllAndFlush(toSave);
+        existingAll.addAll(created);
+        appointment.setReservations(existingAll);
+        return created;
     }
 
-    private AppointmentResourceReservation buildReservation(
-            Appointment appointment,
-            Branch branch,
+    private AppointmentSchedulingSnapshotVO.ResourceReservationVO buildReservation(
+            long reservationId,
             ReservationResourceType type,
             Long resourceId,
             ReservationUsageScope scope,
             boolean roomExclusive,
             LocalDateTime startAt,
             LocalDateTime endAt) {
-        AppointmentResourceReservation res = new AppointmentResourceReservation();
-        res.setAppointment(appointment);
-        res.setBranch(branch);
-        res.setResourceType(type);
-        res.setResourceId(resourceId);
-        res.setUsageScope(scope);
-        res.setIsRoomExclusive(roomExclusive);
-        res.setStartAt(startAt);
-        res.setEndAt(endAt);
-        res.setStatus(ReservationStatus.RESERVED);
-        return res;
+        return AppointmentSchedulingSnapshotVO.ResourceReservationVO.builder()
+                .reservationId(reservationId)
+                .resourceType(type)
+                .resourceId(resourceId)
+                .usageScope(scope)
+                .isRoomExclusive(roomExclusive)
+                .startAt(startAt)
+                .endAt(endAt)
+                .status(ReservationStatus.RESERVED)
+                .build();
     }
 
     private ResourceBookingResult buildIdempotentReplayResult(Appointment appt, ServiceTimeWindow fallbackWindow) {
-        List<AppointmentResourceReservation> reserved = reservationRepository
-                .lockActiveByAppointmentIdsOrderByReservationIdAsc(
-                        List.of(appt.getAppointmentId()), ReservationStatus.RESERVED);
-        return buildIdempotentReplayResult(appt, fallbackWindow, reserved);
+        return buildIdempotentReplayResult(appt, fallbackWindow, activeReservationsOf(appt));
     }
 
     private ResourceBookingResult buildIdempotentReplayResult(
             Appointment appt,
             ServiceTimeWindow fallbackWindow,
-            List<AppointmentResourceReservation> reserved) {
+            List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> reserved) {
         ServiceTimeWindow win = ResourceTimeIntervalHelper.buildWindowFromAppointment(appt);
         List<Long> eqIds = reserved.stream()
                 .filter(r -> r.getResourceType() == ReservationResourceType.EQUIPMENT)
-                .map(AppointmentResourceReservation::getResourceId)
+                .map(AppointmentSchedulingSnapshotVO.ResourceReservationVO::getResourceId)
                 .toList();
         return new ResourceBookingResult(
                 appt.getAppointmentId(),
@@ -695,7 +694,7 @@ public class ResourceBookingTransactionService {
                 appt.getAssignedRoom() != null ? appt.getAssignedRoom().getRoomId() : null,
                 appt.getAssignedChair() != null ? appt.getAssignedChair().getChairId() : null,
                 eqIds,
-                reserved.stream().map(AppointmentResourceReservation::getReservationId).toList(),
+                reserved.stream().map(AppointmentSchedulingSnapshotVO.ResourceReservationVO::getReservationId).toList(),
                 win != null ? win : fallbackWindow,
                 true);
     }
@@ -706,20 +705,21 @@ public class ResourceBookingTransactionService {
             ClinicResource candidateRoom,
             ServiceTimeWindow window,
             Long excludeAppointmentId,
-            List<AppointmentResourceReservation> doctorReservations,
+            List<ApptReservation> doctorReservations,
             List<Appointment> doctorAppointments) {
         Set<Long> coveredAppts = new HashSet<>();
-        for (AppointmentResourceReservation res : doctorReservations) {
+        for (ApptReservation item : doctorReservations) {
+            var res = item.res();
             if (!Objects.equals(doctorId, res.getResourceId())) {
                 continue;
             }
-            Appointment appt = res.getAppointment();
+            Appointment appt = item.appointment();
             if (excludeAppointmentId != null && Objects.equals(excludeAppointmentId, appt.getAppointmentId())) {
                 continue;
             }
             coveredAppts.add(appt.getAppointmentId());
             ClinicResource exRoom = appt.getAssignedRoom();
-            boolean sameBranch = res.getBranch() != null && Objects.equals(branchId, res.getBranch().getBranchId());
+            boolean sameBranch = appt.getBranch() != null && Objects.equals(branchId, appt.getBranch().getBranchId());
             int b1 = (sameBranch && exRoom != null) ? transitionRuleService.resolveBufferMinutes(branchId, exRoom, candidateRoom) : 0;
             int b2 = (sameBranch && exRoom != null) ? transitionRuleService.resolveBufferMinutes(branchId, candidateRoom, exRoom) : 0;
             if (ResourceTimeIntervalHelper.conflictsWithBuffer(
@@ -775,22 +775,22 @@ public class ResourceBookingTransactionService {
         return false;
     }
 
-    private boolean roomMatchesRequirements(ClinicResource room, List<ServiceResourceRequirement> reqs) {
-        List<ServiceResourceRequirement> typeReqs = reqs.stream()
+    private boolean roomMatchesRequirements(ClinicResource room, List<ServiceSchedulingConfigVO.ResourceRequirementVO> reqs) {
+        List<ServiceSchedulingConfigVO.ResourceRequirementVO> typeReqs = reqs.stream()
                 .filter(r -> r.getResourceKind() == ResourceRequirementKind.ROOM_TYPE && Boolean.TRUE.equals(r.getIsRequired()))
                 .toList();
         if (!typeReqs.isEmpty() && typeReqs.stream().noneMatch(r -> r.getRoomType() == room.getRoomType())) {
             return false;
         }
-        List<ServiceResourceRequirement> specReqs = reqs.stream()
+        List<ServiceSchedulingConfigVO.ResourceRequirementVO> specReqs = reqs.stream()
                 .filter(r -> r.getResourceKind() == ResourceRequirementKind.SPECIFIC_ROOM && Boolean.TRUE.equals(r.getIsRequired()))
                 .toList();
         return specReqs.isEmpty() || specReqs.stream()
-                .anyMatch(r -> r.getRoom() != null && Objects.equals(room.getRoomId(), r.getRoom().getRoomId()));
+                .anyMatch(r -> r.getRoomId() != null && Objects.equals(room.getRoomId(), r.getRoomId()));
     }
 
-    private static boolean notSameAppointment(AppointmentResourceReservation r, Long excludeAppointmentId) {
-        return excludeAppointmentId == null || !Objects.equals(excludeAppointmentId, r.getAppointment().getAppointmentId());
+    private static boolean notSameAppointment(ApptReservation r, Long excludeAppointmentId) {
+        return excludeAppointmentId == null || !Objects.equals(excludeAppointmentId, r.appointment().getAppointmentId());
     }
 
     private static ReservationUsageScope toUsageScope(ResourceUsagePhase phase) {
@@ -890,8 +890,9 @@ public class ResourceBookingTransactionService {
             candidateDoctorIds.add(effectiveDoctorId);
         }
 
-        List<ServiceResourceRequirement> preReqs = serviceRequirementRepository
-                .findByServiceServiceIdOrderByRequirementIdAsc(effectiveServiceId);
+        List<ServiceSchedulingConfigVO.ResourceRequirementVO> preReqs = serviceRepository.findById(effectiveServiceId)
+                .map(com.cvdcms.entity.Service::getResourceRequirements)
+                .orElse(List.of());
         boolean needsEquipmentLock = preReqs.stream().anyMatch(r ->
                 r.getResourceKind() == ResourceRequirementKind.EQUIPMENT_TYPE
                         || r.getResourceKind() == ResourceRequirementKind.SPECIFIC_EQUIPMENT);
@@ -953,10 +954,8 @@ public class ResourceBookingTransactionService {
         }
         assertNoActiveVisitForAppointment(appt.getAppointmentId());
 
-        // Cấp 10: Lock existing RESERVED reservations (không xóa trước khi xác nhận đủ tài nguyên mới)
-        List<AppointmentResourceReservation> oldReservations = reservationRepository
-                .lockActiveByAppointmentIdsOrderByReservationIdAsc(
-                        List.of(appt.getAppointmentId()), ReservationStatus.RESERVED);
+        // Cấp 10: Snapshot các reservation RESERVED hiện có trong schedulingSnapshot (không xóa trước khi xác nhận đủ tài nguyên mới)
+        List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> oldReservations = activeReservationsOf(appt);
 
         com.cvdcms.entity.Service service = serviceRepository.findById(effectiveServiceId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy dịch vụ."));
@@ -966,27 +965,27 @@ public class ResourceBookingTransactionService {
         ServiceTimeWindow window = (!serviceChanged && appt.getProcedureDurationMinutes() != null && appt.getProcedureDurationMinutes() > 0)
                 ? ResourceTimeIntervalHelper.buildWindowFromAppointmentAt(appt, newDate, newStart)
                 : ResourceTimeIntervalHelper.buildWindow(service, newDate, newStart);
-        List<ServiceResourceRequirement> serviceReqs = serviceRequirementRepository
-                .findByServiceServiceIdOrderByRequirementIdAsc(service.getServiceId());
+        List<ServiceSchedulingConfigVO.ResourceRequirementVO> serviceReqs = service.getResourceRequirements();
 
         int maxBranchBuffer = transitionRuleService.getActiveRules(branch.getBranchId()).stream()
                 .mapToInt(r -> r.getTravelBufferMinutes() != null ? r.getTravelBufferMinutes() : 0)
                 .max()
                 .orElse(0);
 
-        List<AppointmentResourceReservation> doctorReservations = reservationRepository
-                .findActiveDoctorReservationsInRange(
-                        candidateDoctorIds,
-                        window.doctorStart().minusMinutes(maxBranchBuffer),
-                        window.doctorEnd().plusMinutes(maxBranchBuffer));
         List<Appointment> doctorAppointments = appointmentRepository
                 .findActiveByDoctorIdsAndDateWithDetails(candidateDoctorIds, newDate, ACTIVE_APPOINTMENT_STATUSES);
-        List<AppointmentResourceReservation> branchOverlapReservations = reservationRepository
-                .findActiveBranchReservationsByTypesInRange(
-                        branch.getBranchId(),
-                        List.of(ReservationResourceType.ROOM, ReservationResourceType.CHAIR, ReservationResourceType.EQUIPMENT),
-                        window.t0(),
-                        window.t3());
+        List<ApptReservation> doctorReservations = extractReservations(
+                doctorAppointments,
+                EnumSet.of(ReservationResourceType.DOCTOR),
+                window.doctorStart().minusMinutes(maxBranchBuffer),
+                window.doctorEnd().plusMinutes(maxBranchBuffer));
+        List<Appointment> branchAppointments = appointmentRepository
+                .findActiveByBranchIdAndDateWithDetails(branch.getBranchId(), newDate, ACTIVE_APPOINTMENT_STATUSES);
+        List<ApptReservation> branchOverlapReservations = extractReservations(
+                branchAppointments,
+                EnumSet.of(ReservationResourceType.ROOM, ReservationResourceType.CHAIR, ReservationResourceType.EQUIPMENT),
+                window.t0(),
+                window.t3());
 
         ResourceBookingRequest probeReq = new ResourceBookingRequest(
                 branchId, profileId, effectiveServiceId, newDate, newStart,
@@ -1002,13 +1001,10 @@ public class ResourceBookingTransactionService {
         LocalDateTime now = LocalDateTime.now();
         String releaseReason = (request.releaseReason() != null && !request.releaseReason().isBlank())
                 ? request.releaseReason() : "RESCHEDULED";
-        for (AppointmentResourceReservation oldRes : oldReservations) {
+        for (AppointmentSchedulingSnapshotVO.ResourceReservationVO oldRes : oldReservations) {
             oldRes.setStatus(ReservationStatus.CANCELLED);
             oldRes.setReleasedReason(releaseReason);
             oldRes.setReleasedAt(now);
-        }
-        if (!oldReservations.isEmpty()) {
-            reservationRepository.saveAllAndFlush(oldReservations);
         }
 
         appt.setDoctor(allocation.doctor());
@@ -1035,9 +1031,9 @@ public class ResourceBookingTransactionService {
         if (request.incrementRescheduleCount()) {
             appt.setRescheduleCount(appt.getRescheduleCount() + 1);
         }
-        appt = appointmentRepository.saveAndFlush(appt);
 
-        List<AppointmentResourceReservation> createdReservations = persistReservations(appt, branch, window, allocation);
+        List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> createdReservations = persistReservations(appt, window, allocation);
+        appt = appointmentRepository.saveAndFlush(appt);
         return new ResourceBookingResult(
                 appt.getAppointmentId(),
                 appt.getAppointmentCode(),
@@ -1046,7 +1042,7 @@ public class ResourceBookingTransactionService {
                 allocation.room().getRoomId(),
                 allocation.chair() != null ? allocation.chair().getChairId() : null,
                 allocation.equipments().stream().map(ClinicResource::getEquipmentId).toList(),
-                createdReservations.stream().map(AppointmentResourceReservation::getReservationId).toList(),
+                createdReservations.stream().map(AppointmentSchedulingSnapshotVO.ResourceReservationVO::getReservationId).toList(),
                 window,
                 false);
     }
@@ -1075,16 +1071,18 @@ public class ResourceBookingTransactionService {
             ReservationStatus targetStatus,
             String reason,
             LocalDateTime now) {
-        List<AppointmentResourceReservation> active = reservationRepository
-                .lockActiveByAppointmentIdsOrderByReservationIdAsc(
-                        List.of(appointmentId), ReservationStatus.RESERVED);
+        Appointment appt = appointmentRepository.lockById(appointmentId).orElse(null);
+        if (appt == null) {
+            return 0;
+        }
+        List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> active = activeReservationsOf(appt);
         if (active.isEmpty()) {
             return 0;
         }
         assertNoActiveVisitForAppointment(appointmentId);
         List<Long> chairIds = active.stream()
                 .filter(r -> r.getResourceType() == ReservationResourceType.CHAIR)
-                .map(AppointmentResourceReservation::getResourceId)
+                .map(AppointmentSchedulingSnapshotVO.ResourceReservationVO::getResourceId)
                 .distinct()
                 .toList();
         for (Long chairId : chairIds) {
@@ -1097,12 +1095,12 @@ public class ResourceBookingTransactionService {
                     });
         }
         LocalDateTime releaseTime = now != null ? now : LocalDateTime.now();
-        for (AppointmentResourceReservation res : active) {
+        for (AppointmentSchedulingSnapshotVO.ResourceReservationVO res : active) {
             res.setStatus(targetStatus != null ? targetStatus : ReservationStatus.CANCELLED);
             res.setReleasedReason(reason);
             res.setReleasedAt(releaseTime);
         }
-        reservationRepository.saveAllAndFlush(active);
+        appointmentRepository.saveAndFlush(appt);
         return active.size();
     }
 
@@ -1116,32 +1114,33 @@ public class ResourceBookingTransactionService {
         if (appointmentId == null) {
             return;
         }
-        List<AppointmentResourceReservation> active = reservationRepository
-                .lockActiveByAppointmentIdsOrderByReservationIdAsc(
-                        List.of(appointmentId), ReservationStatus.RESERVED);
+        Appointment appt = appointmentRepository.lockById(appointmentId).orElse(null);
+        if (appt == null) {
+            return;
+        }
+        List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> active = activeReservationsOf(appt);
         if (active.isEmpty()) {
             return;
         }
-        Appointment appt = appointmentRepository.findById(appointmentId).orElse(null);
-        boolean doctorInTurnover = appt != null && Boolean.TRUE.equals(appt.getDoctorRequiredInTurnoverSnapshot());
+        boolean doctorInTurnover = Boolean.TRUE.equals(appt.getDoctorRequiredInTurnoverSnapshot());
         LocalDateTime ts = now != null ? now : LocalDateTime.now();
-        List<AppointmentResourceReservation> toUpdate = new ArrayList<>();
-        for (AppointmentResourceReservation res : active) {
+        boolean changed = false;
+        for (AppointmentSchedulingSnapshotVO.ResourceReservationVO res : active) {
             if (res.getResourceType() == ReservationResourceType.DOCTOR && !doctorInTurnover) {
                 res.setStatus(ReservationStatus.RELEASED);
                 res.setReleasedReason("COMPLETED_EARLY");
                 res.setReleasedAt(ts);
-                toUpdate.add(res);
+                changed = true;
             } else if (res.getResourceType() == ReservationResourceType.EQUIPMENT
                     && res.getUsageScope() == ReservationUsageScope.PROCEDURE) {
                 res.setStatus(ReservationStatus.RELEASED);
                 res.setReleasedReason("PROCEDURE_COMPLETED");
                 res.setReleasedAt(ts);
-                toUpdate.add(res);
+                changed = true;
             }
         }
-        if (!toUpdate.isEmpty()) {
-            reservationRepository.saveAllAndFlush(toUpdate);
+        if (changed) {
+            appointmentRepository.saveAndFlush(appt);
         }
     }
 
@@ -1161,16 +1160,17 @@ public class ResourceBookingTransactionService {
             }
         }
         if (appointmentId != null) {
-            List<AppointmentResourceReservation> active = reservationRepository
-                    .lockActiveByAppointmentIdsOrderByReservationIdAsc(
-                            List.of(appointmentId), ReservationStatus.RESERVED);
-            for (AppointmentResourceReservation res : active) {
-                res.setStatus(ReservationStatus.RELEASED);
-                res.setReleasedReason("TURNOVER_COMPLETED");
-                res.setReleasedAt(ts);
-            }
-            if (!active.isEmpty()) {
-                reservationRepository.saveAllAndFlush(active);
+            Appointment appt = appointmentRepository.lockById(appointmentId).orElse(null);
+            if (appt != null) {
+                List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> active = activeReservationsOf(appt);
+                for (AppointmentSchedulingSnapshotVO.ResourceReservationVO res : active) {
+                    res.setStatus(ReservationStatus.RELEASED);
+                    res.setReleasedReason("TURNOVER_COMPLETED");
+                    res.setReleasedAt(ts);
+                }
+                if (!active.isEmpty()) {
+                    appointmentRepository.saveAndFlush(appt);
+                }
             }
         }
     }
@@ -1223,6 +1223,41 @@ public class ResourceBookingTransactionService {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private static List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> activeReservationsOf(Appointment appt) {
+        if (appt == null || appt.getSchedulingSnapshot() == null) {
+            return List.of();
+        }
+        return appt.getReservations().stream()
+                .filter(r -> r.getStatus() == ReservationStatus.RESERVED)
+                .toList();
+    }
+
+    private static List<ApptReservation> extractReservations(
+            List<Appointment> appointments,
+            Set<ReservationResourceType> types,
+            LocalDateTime startAt,
+            LocalDateTime endAt) {
+        List<ApptReservation> result = new ArrayList<>();
+        for (Appointment appt : appointments) {
+            if (appt.getSchedulingSnapshot() == null) {
+                continue;
+            }
+            for (AppointmentSchedulingSnapshotVO.ResourceReservationVO res : appt.getReservations()) {
+                if (res.getStatus() != ReservationStatus.RESERVED
+                        || res.getResourceType() == null
+                        || !types.contains(res.getResourceType())
+                        || res.getStartAt() == null
+                        || res.getEndAt() == null) {
+                    continue;
+                }
+                if (res.getStartAt().isBefore(endAt) && res.getEndAt().isAfter(startAt)) {
+                    result.add(new ApptReservation(appt, res));
+                }
+            }
+        }
+        return result;
     }
 
     private static String generateUniqueCode() {

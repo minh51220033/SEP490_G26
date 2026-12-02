@@ -56,14 +56,10 @@ class AppointmentReceptionPartCIntegrationTest {
     @Autowired private ClinicQueueCoordinatorService clinicQueueCoordinatorService;
 
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoleRepository roleRepository;
-    @Autowired private PermissionRepository permissionRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository branchAssignmentRepository;
-    @Autowired private WorkShiftRepository workShiftRepository;
-    @Autowired private StaffScheduleRepository staffScheduleRepository;
+    @Autowired private StaffShiftRepository staffShiftRepository;
     @Autowired private LeaveRequestRepository leaveRequestRepository;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private SystemAuditLogRepository systemAuditLogRepository;
@@ -81,8 +77,6 @@ class AppointmentReceptionPartCIntegrationTest {
     private LocalDate today;
     private LocalDate futureDate;
     private Branch branch;
-    private WorkShift morningShift;
-    private WorkShift afternoonShift;
     private StaffProfile doctorA;
     private StaffProfile doctorB;
     private User receptionistOnly;
@@ -110,17 +104,8 @@ class AppointmentReceptionPartCIntegrationTest {
         today = LocalDate.now(CLINIC_ZONE);
         futureDate = today.plusDays(3);
 
-        Permission pView = ensurePermission("APPOINTMENT_VIEW", "Xem lịch hẹn", "RECEPTION");
-        Permission pManage = ensurePermission("APPOINTMENT_MANAGE", "Quản lý lịch hẹn", "RECEPTION");
-        Permission pCheckIn = ensurePermission("RECEPTION_CHECKIN", "Tiếp đón", "RECEPTION");
-        Permission pDispatch = ensurePermission("CLINICAL_DISPATCH", "Điều phối", "RECEPTION");
-        Permission pRecord = ensurePermission("MEDICAL_RECORD_VIEW", "Xem hồ sơ", "CLINICAL");
-
-        Role receptionRole = ensureRole("LE_TAN", "Lễ tân tiếp đón", Set.of(pView, pManage, pCheckIn));
-        Role dispatchRole = ensureRole("DISP_C_" + uid, "Lễ tân điều phối", Set.of(pView, pManage, pCheckIn, pDispatch));
-        Role adminRole = ensureRole("ADMIN", "Quản trị viên", Set.of(pView, pManage, pCheckIn, pDispatch));
-        Role doctorRole = ensureRole("BAC_SI", "Bác sĩ", Set.of(pRecord));
-        Role patientRole = ensureRole("BENH_NHAN", "Bệnh nhân", Set.of());
+        Set<String> recPerms = Set.of("APPOINTMENT_VIEW", "APPOINTMENT_MANAGE", "RECEPTION_CHECKIN");
+        Set<String> dispPerms = Set.of("APPOINTMENT_VIEW", "APPOINTMENT_MANAGE", "RECEPTION_CHECKIN", "CLINICAL_DISPATCH");
 
         branch = new Branch();
         branch.setBranchCode("BRC_" + uid);
@@ -133,24 +118,21 @@ class AppointmentReceptionPartCIntegrationTest {
         branch.setIsActive(true);
         branch = branchRepository.saveAndFlush(branch);
 
-        morningShift = createShift("CA_SANG_" + uid, "Ca Sáng", LocalTime.of(7, 30), LocalTime.of(12, 0));
-        afternoonShift = createShift("CA_CHIEU_" + uid, "Ca Chiều", LocalTime.of(13, 0), LocalTime.of(22, 0));
-
-        doctorA = createDoctor("BS_A_" + uid, "BS. An", doctorRole);
-        doctorB = createDoctor("BS_B_" + uid, "BS. Bình", doctorRole);
+        doctorA = createDoctor("BS_A_" + uid, "BS. An");
+        doctorB = createDoctor("BS_B_" + uid, "BS. Bình");
 
         for (LocalDate d : List.of(today, futureDate)) {
-            createSchedule(doctorA, morningShift, d);
-            createSchedule(doctorA, afternoonShift, d);
-            createSchedule(doctorB, morningShift, d);
-            createSchedule(doctorB, afternoonShift, d);
+            createSchedule(doctorA, ShiftCode.MORNING, LocalTime.of(7, 30), LocalTime.of(12, 0), d);
+            createSchedule(doctorA, ShiftCode.AFTERNOON, LocalTime.of(13, 0), LocalTime.of(22, 0), d);
+            createSchedule(doctorB, ShiftCode.MORNING, LocalTime.of(7, 30), LocalTime.of(12, 0), d);
+            createSchedule(doctorB, ShiftCode.AFTERNOON, LocalTime.of(13, 0), LocalTime.of(22, 0), d);
         }
 
-        receptionistOnly = createStaffUser("rec_" + uid, receptionRole, "Lễ tân");
-        dispatcherUser = createStaffUser("disp_" + uid, dispatchRole, "Điều phối");
-        adminReviewer = createStaffUser("adm_" + uid, adminRole, "Quản trị");
+        receptionistOnly = createStaffUser("rec_" + uid, PrimaryRole.RECEPTIONIST, recPerms, "Lễ tân");
+        dispatcherUser = createStaffUser("disp_" + uid, PrimaryRole.RECEPTIONIST, dispPerms, "Điều phối");
+        adminReviewer = createStaffUser("adm_" + uid, PrimaryRole.ADMIN, dispPerms, "Quản trị");
 
-        patientUser1 = createPatientUser("pat1_" + uid, patientRole);
+        patientUser1 = createPatientUser("pat1_" + uid);
         patient1 = createPatient("BNC1_" + uid, "Bệnh Nhân Một", patientUser1);
         patient2 = createPatient("BNC2_" + uid, "Bệnh Nhân Hai", null);
         patient3 = createPatient("BNC3_" + uid, "Bệnh Nhân Ba", null);
@@ -178,7 +160,7 @@ class AppointmentReceptionPartCIntegrationTest {
         LeaveRequest leave = new LeaveRequest();
         leave.setStaff(doctorA);
         leave.setBranch(branch);
-        leave.setShift(morningShift);
+        leave.setShiftCode(ShiftCode.MORNING);
         leave.setStartDate(today);
         leave.setEndDate(today);
         leave.setLeaveType(LeaveType.ANNUAL);
@@ -244,7 +226,7 @@ class AppointmentReceptionPartCIntegrationTest {
         LeaveRequest leave = new LeaveRequest();
         leave.setStaff(doctorA);
         leave.setBranch(branch);
-        leave.setShift(morningShift);
+        leave.setShiftCode(ShiftCode.MORNING);
         leave.setStartDate(today);
         leave.setEndDate(today);
         leave.setLeaveType(LeaveType.SICK);
@@ -371,16 +353,16 @@ class AppointmentReceptionPartCIntegrationTest {
     @Test
     @DisplayName("C4: Không cho xóa StaffSchedule khi đang có lịch hẹn ACTIVE phụ thuộc vào ca trực")
     void staffScheduleRemoveBlockedWhileActiveAppointmentDependsOnShift() {
-        StaffSchedule futureDocAShift = staffScheduleRepository.findDoctorSchedulesForDate(doctorA.getStaffId(), futureDate, ScheduleStatus.SCHEDULED)
+        StaffShift futureDocAShift = staffShiftRepository.findByStaffAndDateAndStatus(doctorA.getStaffId(), futureDate, "ACTIVE")
                 .stream()
-                .filter(s -> s.getShift().getShiftId().equals(morningShift.getShiftId()))
+                .filter(s -> s.getShiftCode() == ShiftCode.MORNING)
                 .findFirst().orElseThrow();
 
         Appointment booked = saveAppointment("LHS_" + uid, patient1, doctorA, futureDate, PreferredSession.MORNING,
                 LocalTime.of(9, 0), AppointmentStatus.CONFIRMED);
 
         IllegalStateException blockedEx = assertThrows(IllegalStateException.class, () ->
-                staffScheduleService.remove(futureDocAShift.getScheduleId()));
+                staffScheduleService.remove(futureDocAShift.getShiftId()));
         assertTrue(blockedEx.getMessage().contains(booked.getAppointmentCode()));
 
         // Sau khi dời sang BS B -> được phép xóa ca của BS A
@@ -389,8 +371,8 @@ class AppointmentReceptionPartCIntegrationTest {
                         futureDate, PreferredSession.MORNING, doctorB.getStaffId(), null,
                         "Đổi sang BS Bình", "Chuyển bác sĩ trước khi xóa ca", LocalTime.of(9, 0)));
 
-        assertFalse(staffScheduleService.remove(futureDocAShift.getScheduleId()));
-        assertTrue(staffScheduleRepository.findById(futureDocAShift.getScheduleId()).isEmpty());
+        assertFalse(staffScheduleService.remove(futureDocAShift.getShiftId()));
+        assertTrue(staffShiftRepository.findById(futureDocAShift.getShiftId()).isEmpty());
     }
 
     @Test
@@ -404,7 +386,7 @@ class AppointmentReceptionPartCIntegrationTest {
         LeaveRequest leave = new LeaveRequest();
         leave.setStaff(doctorA);
         leave.setBranch(branch);
-        leave.setShift(morningShift);
+        leave.setShiftCode(ShiftCode.MORNING);
         leave.setStartDate(today);
         leave.setEndDate(today);
         leave.setLeaveType(LeaveType.ANNUAL);
@@ -492,7 +474,6 @@ class AppointmentReceptionPartCIntegrationTest {
     }
 
     private void cleanAll() {
-        jdbcTemplate.execute("DELETE FROM portal_booking_requests");
         crmTaskRepository.deleteAll();
         jdbcTemplate.execute("DELETE FROM clinical_examinations");
         queueTicketRepository.deleteAll();
@@ -500,44 +481,12 @@ class AppointmentReceptionPartCIntegrationTest {
         visitRepository.deleteAll();
         appointmentRepository.deleteAll();
         leaveRequestRepository.deleteAll();
-        staffScheduleRepository.deleteAll();
+        staffShiftRepository.deleteAll();
         notificationRepository.deleteAll();
         auditLogRepository.deleteAll();
     }
 
-    private Permission ensurePermission(String code, String desc, String module) {
-        return permissionRepository.findByPermissionCode(code).orElseGet(() -> {
-            Permission p = new Permission();
-            p.setPermissionCode(code);
-            p.setDescription(desc);
-            p.setModule(module);
-            return permissionRepository.saveAndFlush(p);
-        });
-    }
-
-    private Role ensureRole(String roleName, String desc, Set<Permission> perms) {
-        return roleRepository.findByRoleName(roleName).orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName(roleName);
-            r.setDescription(desc);
-            r.setIsActive(true);
-            r.setPermissions(new HashSet<>(perms));
-            return roleRepository.saveAndFlush(r);
-        });
-    }
-
-    private WorkShift createShift(String code, String name, LocalTime start, LocalTime end) {
-        WorkShift s = new WorkShift();
-        s.setBranch(branch);
-        s.setShiftCode(code);
-        s.setShiftName(name);
-        s.setStartTime(start);
-        s.setEndTime(end);
-        s.setIsActive(true);
-        return workShiftRepository.saveAndFlush(s);
-    }
-
-    private StaffProfile createDoctor(String code, String name, Role doctorRole) {
+    private StaffProfile createDoctor(String code, String name) {
         long n = SEQ.incrementAndGet();
         User u = new User();
         u.setUsername("u_" + code.toLowerCase(Locale.ROOT));
@@ -545,42 +494,36 @@ class AppointmentReceptionPartCIntegrationTest {
         u.setEmail(code.toLowerCase(Locale.ROOT) + "@clinic.test");
         u.setPhoneNumber("090" + n);
         u.setUserType(UserType.STAFF);
+        u.setPrimaryRole(PrimaryRole.DOCTOR);
         u.setBranch(branch);
         u.setIsActive(true);
         u.setStatus("ACTIVE");
-        u.setRoles(new HashSet<>(Set.of(doctorRole)));
         u = userRepository.saveAndFlush(u);
 
         StaffProfile sp = new StaffProfile();
         sp.setUser(u);
         sp.setStaffCode(code);
         sp.setFullName(name);
+        sp.setPositionTitle("Bác sĩ");
+        sp.setPrimaryBranch(branch);
         sp.setStatus(StaffStatus.ACTIVE);
         sp.setBaseSalary(new BigDecimal("18000000"));
-        sp = staffProfileRepository.saveAndFlush(sp);
-
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(sp);
-        sba.setBranch(branch);
-        sba.setRole(doctorRole);
-        sba.setIsPrimary(true);
-        sba.setStartDate(today.minusDays(10));
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        branchAssignmentRepository.saveAndFlush(sba);
-        return sp;
+        return staffProfileRepository.saveAndFlush(sp);
     }
 
-    private void createSchedule(StaffProfile staff, WorkShift shift, LocalDate date) {
-        StaffSchedule sch = new StaffSchedule();
+    private void createSchedule(StaffProfile staff, ShiftCode shiftCode, LocalTime start, LocalTime end, LocalDate date) {
+        StaffShift sch = new StaffShift();
         sch.setStaff(staff);
         sch.setBranch(branch);
-        sch.setShift(shift);
-        sch.setWorkDate(date);
-        sch.setStatus(ScheduleStatus.SCHEDULED);
-        staffScheduleRepository.saveAndFlush(sch);
+        sch.setShiftCode(shiftCode);
+        sch.setStartTime(start);
+        sch.setEndTime(end);
+        sch.setShiftDate(date);
+        sch.setStatus("ACTIVE");
+        staffShiftRepository.saveAndFlush(sch);
     }
 
-    private User createStaffUser(String username, Role role, String name) {
+    private User createStaffUser(String username, PrimaryRole role, Set<String> perms, String name) {
         long n = SEQ.incrementAndGet();
         User u = new User();
         u.setUsername(username);
@@ -588,32 +531,28 @@ class AppointmentReceptionPartCIntegrationTest {
         u.setEmail(username + "@clinic.test");
         u.setPhoneNumber("091" + n);
         u.setUserType(UserType.STAFF);
+        u.setPrimaryRole(role);
         u.setBranch(branch);
         u.setIsActive(true);
         u.setStatus("ACTIVE");
-        u.setRoles(new HashSet<>(Set.of(role)));
+        if (perms != null && !perms.isEmpty()) {
+            u.setCustomPermissionsEnabled(true);
+            u.getOrCreateAccessControl().setGrantedPermissions(new ArrayList<>(perms));
+        }
         u = userRepository.saveAndFlush(u);
 
         StaffProfile sp = new StaffProfile();
         sp.setUser(u);
         sp.setStaffCode("NV_" + n);
         sp.setFullName(name);
+        sp.setPrimaryBranch(branch);
         sp.setStatus(StaffStatus.ACTIVE);
         sp.setBaseSalary(BigDecimal.ZERO);
-        sp = staffProfileRepository.saveAndFlush(sp);
-
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(sp);
-        sba.setBranch(branch);
-        sba.setRole(role);
-        sba.setIsPrimary(true);
-        sba.setStartDate(today.minusDays(10));
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        branchAssignmentRepository.saveAndFlush(sba);
+        staffProfileRepository.saveAndFlush(sp);
         return u;
     }
 
-    private User createPatientUser(String username, Role patientRole) {
+    private User createPatientUser(String username) {
         long n = SEQ.incrementAndGet();
         User u = new User();
         u.setUsername(username);
@@ -621,10 +560,10 @@ class AppointmentReceptionPartCIntegrationTest {
         u.setEmail(username + "@clinic.test");
         u.setPhoneNumber("092" + n);
         u.setUserType(UserType.PATIENT);
+        u.setPrimaryRole(PrimaryRole.PATIENT);
         u.setBranch(branch);
         u.setIsActive(true);
         u.setStatus("ACTIVE");
-        u.setRoles(new HashSet<>(Set.of(patientRole)));
         return userRepository.saveAndFlush(u);
     }
 

@@ -4,7 +4,10 @@ import com.cvdcms.DTO.StockReceiptCreateDTO;
 import com.cvdcms.DTO.StockReceiptResponseDTO;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.BatchStatus;
+import com.cvdcms.entity.enums.FinancialTxStatus;
+import com.cvdcms.entity.enums.PaymentMethod;
 import com.cvdcms.entity.enums.StaffStatus;
+import com.cvdcms.entity.enums.StockMovementType;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.impl.StockReceiptServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -35,27 +39,26 @@ class StockReceiptServiceTest {
 
     @Mock private BranchRepository branchRepository;
     @Mock private SupplierRepository supplierRepository;
-    @Mock private MaterialRepository materialRepository;
-    @Mock private StockReceiptRepository receiptRepository;
-    @Mock private MaterialBatchRepository batchRepository;
-    @Mock private BranchInventoryRepository inventoryRepository;
+    @Mock private InventoryItemRepository materialRepository;
+    @Mock private StockMovementRepository receiptRepository;
+    @Mock private InventoryBatchRepository batchRepository;
     @Mock private StaffProfileRepository staffRepository;
     @Mock private UserRepository userRepository;
-    @Mock private SupplierPaymentRepository supplierPaymentRepository;
+    @Mock private FinancialTransactionRepository supplierPaymentRepository;
     @Mock private BranchAccessService accessService;
 
     private StockReceiptServiceImpl receiptService;
 
     private Branch branch;
     private Supplier supplier;
-    private Material material;
+    private InventoryItem material;
     private StaffProfile staff;
 
     @BeforeEach
     void setUp() {
         receiptService = new StockReceiptServiceImpl(
                 branchRepository, supplierRepository, materialRepository,
-                receiptRepository, batchRepository, inventoryRepository,
+                batchRepository, receiptRepository,
                 staffRepository, userRepository, supplierPaymentRepository, accessService
         );
 
@@ -71,7 +74,7 @@ class StockReceiptServiceTest {
         supplier.setSupplierName("Công ty 3M");
         supplier.setIsActive(true);
 
-        material = new Material();
+        material = new InventoryItem();
         material.setMaterialId(100L);
         material.setMaterialCode("VT-01");
         material.setMaterialName("Composite 3M");
@@ -205,8 +208,7 @@ class StockReceiptServiceTest {
         when(staffRepository.save(any(StaffProfile.class))).thenReturn(staff);
         when(materialRepository.findById(100L)).thenReturn(Optional.of(material));
         when(batchRepository.findForUpdate(1L, 100L, "LO-01")).thenReturn(Optional.empty());
-        when(inventoryRepository.findForUpdate(1L, 100L)).thenReturn(Optional.empty());
-        when(receiptRepository.save(any(StockReceipt.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(receiptRepository.save(any(StockMovement.class))).thenAnswer(inv -> inv.getArgument(0));
 
         StockReceiptResponseDTO res = receiptService.create(validDto(), 1L);
         assertNotNull(res);
@@ -265,7 +267,7 @@ class StockReceiptServiceTest {
         when(materialRepository.findById(100L)).thenReturn(Optional.of(material));
 
         LocalDate exp = LocalDate.now().plusMonths(12);
-        MaterialBatch existingBatch = new MaterialBatch();
+        InventoryBatch existingBatch = new InventoryBatch();
         existingBatch.setBatchId(55L);
         existingBatch.setBranch(branch);
         existingBatch.setMaterial(material);
@@ -274,14 +276,9 @@ class StockReceiptServiceTest {
         existingBatch.setQuantityRemaining(new BigDecimal("5.000"));
         when(batchRepository.findForUpdate(1L, 100L, "LO-01")).thenReturn(Optional.of(existingBatch));
 
-        BranchInventory existingInv = new BranchInventory();
-        existingInv.setBranch(branch);
-        existingInv.setMaterial(material);
-        existingInv.setCurrentStock(new BigDecimal("5.000"));
-        when(inventoryRepository.findForUpdate(1L, 100L)).thenReturn(Optional.of(existingInv));
-        when(receiptRepository.save(any(StockReceipt.class))).thenAnswer(inv -> {
-            StockReceipt r = inv.getArgument(0);
-            r.setReceiptId(88L);
+        when(receiptRepository.save(any(StockMovement.class))).thenAnswer(inv -> {
+            StockMovement r = inv.getArgument(0);
+            r.setMovementId(88L);
             return r;
         });
 
@@ -292,7 +289,6 @@ class StockReceiptServiceTest {
         receiptService.create(dto, 1L);
 
         assertEquals(new BigDecimal("15.000"), existingBatch.getQuantityRemaining());
-        assertEquals(new BigDecimal("15.000"), existingInv.getCurrentStock());
         assertEquals(BatchStatus.ACTIVE, existingBatch.getStatus());
     }
 
@@ -302,7 +298,6 @@ class StockReceiptServiceTest {
         stubHeaderDeps();
         when(materialRepository.findById(100L)).thenReturn(Optional.of(material));
         when(batchRepository.findForUpdate(1L, 100L, "LO-01")).thenReturn(Optional.empty());
-        when(inventoryRepository.findForUpdate(1L, 100L)).thenReturn(Optional.empty());
 
         StockReceiptCreateDTO negPaid = validDto();
         negPaid.setPaidAmount(new BigDecimal("-10"));
@@ -334,10 +329,9 @@ class StockReceiptServiceTest {
         stubHeaderDeps();
         when(materialRepository.findById(100L)).thenReturn(Optional.of(material));
         when(batchRepository.findForUpdate(1L, 100L, "LO-01")).thenReturn(Optional.empty());
-        when(inventoryRepository.findForUpdate(1L, 100L)).thenReturn(Optional.empty());
-        when(receiptRepository.save(any(StockReceipt.class))).thenAnswer(inv -> {
-            StockReceipt r = inv.getArgument(0);
-            r.setReceiptId(77L);
+        when(receiptRepository.save(any(StockMovement.class))).thenAnswer(inv -> {
+            StockMovement r = inv.getArgument(0);
+            r.setMovementId(77L);
             return r;
         });
 
@@ -352,10 +346,10 @@ class StockReceiptServiceTest {
         assertEquals(new BigDecimal("1000000.00"), response.getPaidAmount());
         assertEquals(new BigDecimal("1500000.00"), response.getRemainingDebt());
 
-        ArgumentCaptor<SupplierPayment> payCaptor = ArgumentCaptor.forClass(SupplierPayment.class);
+        ArgumentCaptor<FinancialTransaction> payCaptor = ArgumentCaptor.forClass(FinancialTransaction.class);
         verify(supplierPaymentRepository).save(payCaptor.capture());
         assertEquals(new BigDecimal("1000000.00"), payCaptor.getValue().getAmount());
-        assertEquals("CASH", payCaptor.getValue().getPaymentMethod());
+        assertEquals(PaymentMethod.CASH, payCaptor.getValue().getPaymentMethod());
         assertEquals("HD-001", payCaptor.getValue().getReferenceNo());
     }
 
@@ -377,19 +371,27 @@ class StockReceiptServiceTest {
                 assertThrows(ResponseStatusException.class,
                         () -> receiptService.search(1L, null, null, LocalDate.now(), LocalDate.now().minusDays(1), pageable, 1L)).getStatusCode());
 
-        StockReceipt r1 = new StockReceipt();
-        r1.setReceiptId(10L);
-        r1.setReceiptCode("PN010");
+        StockMovement r1 = new StockMovement();
+        r1.setMovementId(10L);
+        r1.setMovementCode("PN010");
+        r1.setMovementType(StockMovementType.RECEIPT);
         r1.setBranch(branch);
         r1.setSupplier(supplier);
-        r1.setReceiver(staff);
-        r1.setReceiptDate(LocalDate.now());
-        r1.setTotalAmount(new BigDecimal("1000000.00"));
+        r1.setItem(material);
+        r1.setBatch(new InventoryBatch());
+        r1.setQtyChange(new BigDecimal("4.000"));
+        r1.setUnitCost(new BigDecimal("250000.00"));
+        r1.setMovementAt(LocalDateTime.now());
 
-        when(receiptRepository.searchReceipts(1L, null, null, null, null, pageable))
-                .thenReturn(new PageImpl<>(List.of(r1), pageable, 1));
-        when(supplierPaymentRepository.sumPaidAmountByReceipts(List.of(10L)))
-                .thenReturn(List.<Object[]>of(new Object[]{10L, new BigDecimal("400000.00")}));
+        when(receiptRepository.findReceiptsByBranchWithDetails(1L, null, null, null))
+                .thenReturn(List.of(r1));
+        FinancialTransaction txSearch = new FinancialTransaction();
+        txSearch.setReceiptMovementId(10L);
+        txSearch.setReceiptCode("PN010");
+        txSearch.setAmount(new BigDecimal("400000.00"));
+        txSearch.setStatus(FinancialTxStatus.COMPLETED);
+        when(supplierPaymentRepository.findSupplierPayments(1L, null, null, null))
+                .thenReturn(List.of(txSearch));
 
         Page<StockReceiptResponseDTO> res = receiptService.search(1L, null, "  ", null, null, pageable, 1L);
         assertEquals(1, res.getTotalElements());
@@ -403,35 +405,41 @@ class StockReceiptServiceTest {
         assertEquals(HttpStatus.BAD_REQUEST,
                 assertThrows(ResponseStatusException.class, () -> receiptService.getById(null, 1L)).getStatusCode());
 
-        when(receiptRepository.findByIdWithDetails(999L)).thenReturn(Optional.empty());
+        when(receiptRepository.findById(999L)).thenReturn(Optional.empty());
         assertEquals(HttpStatus.NOT_FOUND,
                 assertThrows(ResponseStatusException.class, () -> receiptService.getById(999L, 1L)).getStatusCode());
 
-        StockReceipt receipt = new StockReceipt();
-        receipt.setReceiptId(50L);
-        receipt.setReceiptCode("PN050");
+        InventoryBatch batch = new InventoryBatch();
+        batch.setBatchNumber("LO-01");
+        batch.setExpiryDate(LocalDate.now().plusMonths(6));
+
+        StockMovement receipt = new StockMovement();
+        receipt.setMovementId(50L);
+        receipt.setMovementCode("PN050");
+        receipt.setMovementType(StockMovementType.RECEIPT);
         receipt.setBranch(branch);
         receipt.setSupplier(supplier);
-        receipt.setReceiver(staff);
-        receipt.setReceiptDate(LocalDate.now());
-        receipt.setTotalAmount(new BigDecimal("500000.00"));
+        receipt.setItem(material);
+        receipt.setBatch(batch);
+        receipt.setQtyChange(new BigDecimal("2.000"));
+        receipt.setUnitCost(new BigDecimal("250000.00"));
+        receipt.setMovementAt(LocalDateTime.now());
 
-        StockReceiptItem item = new StockReceiptItem();
-        item.setReceiptItemId(1L);
-        item.setMaterial(material);
-        item.setBatchNumber("LO-01");
-        item.setExpiryDate(LocalDate.now().plusMonths(6));
-        item.setQuantity(new BigDecimal("2.000"));
-        item.setUnitPrice(new BigDecimal("250000.00"));
-        receipt.setItems(List.of(item));
-
-        when(receiptRepository.findByIdWithDetails(50L)).thenReturn(Optional.of(receipt));
+        when(receiptRepository.findById(50L)).thenReturn(Optional.of(receipt));
+        when(receiptRepository.findByMovementCodeWithDetails("PN050", StockMovementType.RECEIPT))
+                .thenReturn(List.of(receipt));
         when(accessService.canAccessBranch(2L, 1L)).thenReturn(false);
         assertEquals(HttpStatus.FORBIDDEN,
                 assertThrows(ResponseStatusException.class, () -> receiptService.getById(50L, 2L)).getStatusCode());
 
         when(accessService.canAccessBranch(1L, 1L)).thenReturn(true);
-        when(supplierPaymentRepository.sumPaidAmountByReceipt(50L)).thenReturn(new BigDecimal("100000.00"));
+        FinancialTransaction txDetail = new FinancialTransaction();
+        txDetail.setReceiptMovementId(50L);
+        txDetail.setReceiptCode("PN050");
+        txDetail.setAmount(new BigDecimal("100000.00"));
+        txDetail.setStatus(FinancialTxStatus.COMPLETED);
+        when(supplierPaymentRepository.findSupplierPayments(1L, 10L, null, null))
+                .thenReturn(List.of(txDetail));
 
         StockReceiptResponseDTO detail = receiptService.getById(50L, 1L);
         assertEquals(1, detail.getItemCount());

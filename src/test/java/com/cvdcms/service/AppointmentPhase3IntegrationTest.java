@@ -11,7 +11,6 @@ import com.cvdcms.entity.enums.PreferredSession;
 import com.cvdcms.entity.enums.UserType;
 import com.cvdcms.security.PortalAccess;
 import com.cvdcms.service.PortalAppointmentService;
-import com.cvdcms.repository.PortalBookingRequestRepository;
 import com.cvdcms.security.ReceptionAccess;
 import com.cvdcms.repository.ReceptionCheckInAppointmentRepository;
 import com.cvdcms.repository.ReceptionCheckInKeyRepository;
@@ -83,7 +82,6 @@ class AppointmentPhase3IntegrationTest {
     @jakarta.annotation.Resource ReceptionVisitRepository visits;
     @jakarta.annotation.Resource ReceptionCheckInKeyRepository keys;
     @jakarta.annotation.Resource SystemAuditLogRepository histories;
-    @jakarta.annotation.Resource PortalBookingRequestRepository bookingRequests;
 
     @BeforeEach
     void resetMocks() throws Exception {
@@ -186,7 +184,7 @@ class AppointmentPhase3IntegrationTest {
 
         assertEquals(first.id(), repeated.id());
         assertEquals(AppointmentStatus.PENDING, first.status());
-        assertEquals(1, bookingRequests.findAll().stream()
+        assertEquals(1, appointments.findAll().stream()
                 .filter(item -> requestKey.equals(item.getRequestKey())).count());
 
         var conflicting = new PortalAppointmentService.BookingRequest(fixture.profileId(), fixture.branchId(),

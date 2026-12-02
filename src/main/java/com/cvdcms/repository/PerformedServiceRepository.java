@@ -15,7 +15,6 @@ public interface PerformedServiceRepository extends JpaRepository<PerformedServi
 
     @Query("SELECT ps FROM PerformedService ps " +
            "JOIN FETCH ps.service s " +
-           "LEFT JOIN FETCH s.category " +
            "JOIN FETCH ps.doctor d " +
            "LEFT JOIN FETCH ps.assistant a " +
            "LEFT JOIN FETCH ps.planItem pi " +
@@ -26,7 +25,6 @@ public interface PerformedServiceRepository extends JpaRepository<PerformedServi
 
     @Query("SELECT ps FROM PerformedService ps " +
            "JOIN FETCH ps.service s " +
-           "LEFT JOIN FETCH s.category " +
            "JOIN FETCH ps.doctor d " +
            "LEFT JOIN FETCH ps.visit v " +
            "LEFT JOIN FETCH v.patientProfile pat " +
@@ -38,7 +36,6 @@ public interface PerformedServiceRepository extends JpaRepository<PerformedServi
 
     @Query("SELECT ps FROM PerformedService ps " +
            "JOIN FETCH ps.service s " +
-           "LEFT JOIN FETCH s.category " +
            "JOIN FETCH ps.doctor d " +
            "LEFT JOIN FETCH ps.visit v " +
            "LEFT JOIN FETCH v.patientProfile pat " +
@@ -50,7 +47,6 @@ public interface PerformedServiceRepository extends JpaRepository<PerformedServi
 
     @Query("SELECT ps FROM PerformedService ps " +
            "JOIN FETCH ps.service s " +
-           "LEFT JOIN FETCH s.category " +
            "JOIN FETCH ps.doctor d " +
            "LEFT JOIN FETCH ps.visit v " +
            "LEFT JOIN FETCH v.patientProfile pat " +
@@ -71,7 +67,6 @@ public interface PerformedServiceRepository extends JpaRepository<PerformedServi
 
     @Query("SELECT ps FROM PerformedService ps " +
            "JOIN FETCH ps.service s " +
-           "LEFT JOIN FETCH s.category " +
            "JOIN FETCH ps.doctor d " +
            "LEFT JOIN FETCH ps.visit v " +
            "LEFT JOIN FETCH ps.planItem pi " +

@@ -146,7 +146,7 @@ public class PatientOverviewService {
         String cleanQuery = query != null && !query.isBlank() ? query.trim() : null;
         String cleanStatus = status != null && !status.isBlank() ? status.trim() : null;
 
-        Page<ReceptionPatientRecord> records = searchRepository.search(
+        Page<PatientProfile> records = searchRepository.search(
                 branchId, cleanQuery, dob, cleanStatus,
                 PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "profileId"))
         );
@@ -192,19 +192,9 @@ public class PatientOverviewService {
         } catch (Exception ignored) {
         }
 
-        PatientProfile profile = null;
-        try {
-            profile = profileRepository.findById(profileId).orElse(null);
-        } catch (Exception ignored) {
-            profile = null;
-        }
-        if (profile != null) {
-            return PatientOverviewDTO.from(profile, debt);
-        }
-
-        ReceptionPatientRecord record = receptionProfiles.findById(profileId)
+        PatientProfile profile = profileRepository.findById(profileId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ bệnh nhân ID: " + profileId));
-        return PatientOverviewDTO.from(record, debt);
+        return PatientOverviewDTO.from(profile, debt);
     }
 
     public List<Branch> getAllActiveBranches() {

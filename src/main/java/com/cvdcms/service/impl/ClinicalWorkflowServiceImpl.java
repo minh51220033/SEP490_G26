@@ -66,9 +66,6 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
     private com.cvdcms.security.DoctorVisitAccess doctorVisitAccess;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private ServiceComboRepository serviceComboRepo;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -3607,16 +3604,23 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
     @Override
     @Transactional(readOnly = true)
     public List<ServiceComboDTO> getAllCombos(boolean activeOnly) {
-        if (serviceComboRepo == null) {
+        if (serviceRepo == null) {
             return List.of();
         }
-        List<ServiceCombo> combos = activeOnly
-                ? serviceComboRepo.findByStatusOrderByComboIdAsc("ACTIVE")
-                : serviceComboRepo.findAllByOrderByComboIdAsc();
+        List<com.cvdcms.entity.Service> allServices = serviceRepo.findAll();
+        List<com.cvdcms.entity.Service> combos = allServices.stream()
+                .filter(s -> "COMBO".equalsIgnoreCase(s.getCategoryCode()) || !s.getComboItems().isEmpty())
+                .filter(s -> !activeOnly || Boolean.TRUE.equals(s.getIsActive()))
+                .sorted(Comparator.comparing(s -> s.getServiceId() != null ? s.getServiceId() : 0L))
+                .toList();
 
+        Map<Long, com.cvdcms.entity.Service> serviceById = new HashMap<>();
         Map<Long, WorkflowDefinitionVO> activeTplByService = new LinkedHashMap<>();
         Map<Long, Integer> stepCountByService = new HashMap<>();
-        for (com.cvdcms.entity.Service svc : serviceRepo.findAll()) {
+        for (com.cvdcms.entity.Service svc : allServices) {
+            if (svc.getServiceId() != null) {
+                serviceById.put(svc.getServiceId(), svc);
+            }
             WorkflowDefinitionVO t = svc.getWorkflowDefinition();
             if (t == null || t.getStatus() != WorkflowTemplateStatus.ACTIVE || svc.getServiceId() == null)
                 continue;
@@ -3627,21 +3631,14 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         }
 
         return combos.stream()
-                .map(c -> mapComboToDTO(c, activeTplByService, stepCountByService))
+                .map(c -> mapComboToDTO(c, serviceById, activeTplByService, stepCountByService))
                 .toList();
     }
 
-    /**
-     * [Chức năng]: Tạo mới hoặc cập nhật một Combo dịch vụ mẫu cùng danh sách dịch
-     * vụ thành phần.
-     * [Mục đích]: Kiểm tra mã/tên Combo không rỗng, không trùng mã, có ít nhất 1
-     * dịch vụ hợp lệ, lưu `ServiceCombo`/`ServiceComboItem` và ghi audit
-     * `COMBO_SAVE`.
-     */
     @Override
     @Transactional
     public ServiceComboDTO saveCombo(Map<String, Object> payload, Long userId) {
-        if (serviceComboRepo == null) {
+        if (serviceRepo == null) {
             throw new IllegalStateException("Chức năng Combo dịch vụ chưa sẵn sàng.");
         }
         Long comboId = payload.get("comboId") != null && !String.valueOf(payload.get("comboId")).isBlank()
@@ -3660,10 +3657,10 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         }
         comboCode = comboCode.trim().toUpperCase(Locale.ROOT);
         comboName = comboName.trim();
-        String normStatus = (status != null && "INACTIVE".equalsIgnoreCase(status.trim())) ? "INACTIVE" : "ACTIVE";
+        boolean active = !(status != null && "INACTIVE".equalsIgnoreCase(status.trim()));
 
-        Optional<ServiceCombo> dupCode = serviceComboRepo.findByComboCode(comboCode);
-        if (dupCode.isPresent() && (comboId == null || !dupCode.get().getComboId().equals(comboId))) {
+        Optional<com.cvdcms.entity.Service> dupCode = serviceRepo.findByServiceCode(comboCode);
+        if (dupCode.isPresent() && (comboId == null || !dupCode.get().getServiceId().equals(comboId))) {
             throw new IllegalStateException("Mã Combo '" + comboCode + "' đã tồn tại.");
         }
 
@@ -3675,19 +3672,23 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             throw new IllegalArgumentException("Vui lòng chọn ít nhất 1 dịch vụ thành phần trong Combo.");
         }
 
-        ServiceCombo combo = comboId != null
-                ? serviceComboRepo.findById(comboId)
+        com.cvdcms.entity.Service combo = comboId != null
+                ? serviceRepo.findById(comboId)
                         .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy Combo ID: " + comboId))
-                : new ServiceCombo();
-        combo.setComboCode(comboCode);
-        combo.setComboName(comboName);
+                : new com.cvdcms.entity.Service();
+        combo.setServiceCode(comboCode);
+        combo.setServiceName(comboName);
+        combo.setServiceType(ServiceType.PROCEDURE);
+        combo.setCategoryCode("COMBO");
+        combo.setCategoryName("Gói Combo");
         combo.setDescription(description != null ? description.trim() : null);
-        combo.setStatus(normStatus);
-        if (combo.getCreatedBy() == null)
-            combo.setCreatedBy(userId);
-        combo.getItems().clear();
+        combo.setIsActive(active);
+        List<com.cvdcms.entity.vo.ServiceCommercialPolicyVO.ComboItemVO> comboItems =
+                combo.getOrCreateCommercialPolicy().getOrCreateComboItems();
+        comboItems.clear();
 
         int order = 1;
+        java.math.BigDecimal totalBase = java.math.BigDecimal.ZERO;
         for (Map<String, Object> ri : rawItems) {
             if (ri == null || ri.get("serviceId") == null || String.valueOf(ri.get("serviceId")).isBlank())
                 continue;
@@ -3698,70 +3699,57 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             if (ri.get("defaultQuantity") != null && !String.valueOf(ri.get("defaultQuantity")).isBlank()) {
                 qty = Math.max(1, Integer.parseInt(String.valueOf(ri.get("defaultQuantity"))));
             }
-            ServiceComboItem ci = new ServiceComboItem();
-            ci.setCombo(combo);
-            ci.setService(srv);
-            ci.setSequenceOrder(order++);
-            ci.setDefaultQuantity(qty);
-            ci.setNotes(asText(ri.get("notes")));
-            combo.getItems().add(ci);
+            if (srv.getBasePrice() != null) {
+                totalBase = totalBase.add(srv.getBasePrice().multiply(java.math.BigDecimal.valueOf(qty)));
+            }
+            comboItems.add(com.cvdcms.entity.vo.ServiceCommercialPolicyVO.ComboItemVO.builder()
+                    .comboItemId((long) order)
+                    .serviceId(srv.getServiceId())
+                    .serviceCode(srv.getServiceCode())
+                    .serviceName(srv.getServiceName())
+                    .sequenceOrder(order++)
+                    .defaultQuantity(qty)
+                    .notes(asText(ri.get("notes")))
+                    .build());
         }
 
-        if (combo.getItems().isEmpty()) {
+        if (comboItems.isEmpty()) {
             throw new IllegalArgumentException("Danh sách dịch vụ thành phần của Combo không hợp lệ.");
         }
+        combo.setBasePrice(totalBase);
 
-        ServiceCombo saved = serviceComboRepo.save(combo);
-        writeAudit(userId, null, "COMBO_SAVE", "service_combos", saved.getComboId(), null,
-                Map.of("comboCode", saved.getComboCode(), "comboName", saved.getComboName(), "items",
-                        saved.getItems().size()));
+        com.cvdcms.entity.Service saved = serviceRepo.save(combo);
+        writeAudit(userId, null, "COMBO_SAVE", "services", saved.getServiceId(), null,
+                Map.of("comboCode", saved.getServiceCode(), "comboName", saved.getServiceName(), "items",
+                        saved.getComboItems().size()));
 
         return getAllCombos(false).stream()
-                .filter(dto -> saved.getComboId().equals(dto.getComboId()))
+                .filter(dto -> saved.getServiceId().equals(dto.getComboId()))
                 .findFirst()
-                .orElseGet(() -> mapComboToDTO(saved, Map.of(), Map.of()));
+                .orElseGet(() -> mapComboToDTO(saved, Map.of(), Map.of(), Map.of()));
     }
 
-    /**
-     * [Chức năng]: Xóa một Combo dịch vụ mẫu theo `comboId`.
-     * [Mục đích]: Kiểm tra tồn tại và xóa bản ghi `ServiceCombo` (cùng các item
-     * con) khỏi `ServiceComboRepository`.
-     */
     @Override
     @Transactional
     public void deleteCombo(Long comboId) {
-        if (serviceComboRepo == null || comboId == null)
+        if (serviceRepo == null || comboId == null)
             return;
-        ServiceCombo combo = serviceComboRepo.findById(comboId)
+        com.cvdcms.entity.Service combo = serviceRepo.findById(comboId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy Combo ID: " + comboId));
-        serviceComboRepo.delete(combo);
+        serviceRepo.delete(combo);
     }
 
-    /**
-     * [Chức năng]: Phiên bản nạp chồng áp dụng Combo dịch vụ vào ca khám không có
-     * danh sách dịch vụ dời buổi sau.
-     * [Mục đích]: Ủy quyền cho hàm `startComboExecution` 4 tham số với
-     * `deferredServiceIds = Set.of()`.
-     */
     @Override
     @Transactional
     public Map<String, Object> startComboExecution(Long visitId, Long comboId, Long userId) {
         return startComboExecution(visitId, comboId, userId, Set.of());
     }
 
-    /**
-     * [Chức năng]: Áp dụng Combo dịch vụ mẫu vào bàn quy trình của lượt khám, tách
-     * phần làm ngay và phần dời sang Kế hoạch điều trị.
-     * [Mục đích]: Kiểm tra khóa ca và Combo đang `ACTIVE`; với từng dịch vụ theo
-     * thứ tự, khởi tạo `WorkflowExecution` nếu đủ điều kiện và năng lực bác sĩ, gom
-     * dịch vụ vượt ngưỡng hoặc cần bàn giao chuyên môn để lưu tự động vào KHDT qua
-     * `persistDeferredComboItemsToPlan`.
-     */
     @Override
     @Transactional
     public Map<String, Object> startComboExecution(Long visitId, Long comboId, Long userId,
             Set<Long> deferredServiceIds) {
-        if (serviceComboRepo == null) {
+        if (serviceRepo == null) {
             throw new IllegalStateException("Chức năng Combo dịch vụ chưa sẵn sàng.");
         }
         Visit visit = visitRepo.findById(visitId)
@@ -3770,9 +3758,9 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         if (lockReason != null) {
             throw new IllegalStateException(lockReason);
         }
-        ServiceCombo combo = serviceComboRepo.findById(comboId)
+        com.cvdcms.entity.Service combo = serviceRepo.findById(comboId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy Combo ID: " + comboId));
-        if (!"ACTIVE".equalsIgnoreCase(combo.getStatus())) {
+        if (!Boolean.TRUE.equals(combo.getIsActive())) {
             throw new IllegalStateException("Combo dịch vụ đang ngừng áp dụng, không thể khởi tạo.");
         }
 
@@ -3780,28 +3768,32 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         List<String> skipped = new ArrayList<>();
         List<String> deferred = new ArrayList<>();
         List<Map<String, Object>> handoverRequiredServices = new ArrayList<>();
-        List<ServiceComboItem> deferredItems = new ArrayList<>();
+        record ComboSvcPair(com.cvdcms.entity.vo.ServiceCommercialPolicyVO.ComboItemVO item, com.cvdcms.entity.Service service) {}
+        List<ComboSvcPair> deferredItems = new ArrayList<>();
         Set<Long> deferredIds = deferredServiceIds != null ? deferredServiceIds : Set.of();
-        List<ServiceComboItem> orderedItems = combo.getItems().stream()
+        List<com.cvdcms.entity.vo.ServiceCommercialPolicyVO.ComboItemVO> orderedItems = combo.getComboItems().stream()
                 .sorted(Comparator.comparingInt(ci -> ci.getSequenceOrder() != null ? ci.getSequenceOrder() : 999))
                 .toList();
 
-        for (ServiceComboItem item : orderedItems) {
-            if (item.getService() == null)
+        for (var item : orderedItems) {
+            if (item.getServiceId() == null)
                 continue;
-            Long svcId = item.getService().getServiceId();
+            com.cvdcms.entity.Service itemService = serviceRepo.findById(item.getServiceId()).orElse(null);
+            if (itemService == null)
+                continue;
+            Long svcId = itemService.getServiceId();
             if (deferredIds.contains(svcId)) {
-                deferred.add(item.getService().getServiceName());
-                deferredItems.add(item);
+                deferred.add(itemService.getServiceName());
+                deferredItems.add(new ComboSvcPair(item, itemService));
                 continue;
             }
             var capCheck = checkServiceCapability(visit, svcId, userId);
             if (!capCheck.allowed()) {
-                deferred.add(item.getService().getServiceName() + " (Cần BS chuyên môn)");
-                deferredItems.add(item);
+                deferred.add(itemService.getServiceName() + " (Cần BS chuyên môn)");
+                deferredItems.add(new ComboSvcPair(item, itemService));
                 Map<String, Object> ho = new LinkedHashMap<>();
                 ho.put("serviceId", svcId);
-                ho.put("serviceName", item.getService().getServiceName());
+                ho.put("serviceName", itemService.getServiceName());
                 ho.put("reason", capCheck.message());
                 handoverRequiredServices.add(ho);
                 continue;
@@ -3811,7 +3803,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             if (dto != null) {
                 started.add(dto);
             } else {
-                skipped.add(item.getService().getServiceName());
+                skipped.add(itemService.getServiceName());
             }
         }
         if (started.isEmpty() && !skipped.isEmpty() && deferred.isEmpty()) {
@@ -3819,14 +3811,19 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                     "Các dịch vụ trong Combo chưa có mẫu quy trình hoạt động: " + String.join(", ", skipped));
         }
 
+        List<com.cvdcms.entity.Service> deferredServices = deferredItems.stream().map(ComboSvcPair::service).toList();
+        Map<Long, Integer> deferredQtyMap = new HashMap<>();
+        for (ComboSvcPair p : deferredItems) {
+            deferredQtyMap.put(p.service().getServiceId(), p.item().getDefaultQuantity());
+        }
         TreatmentPlan savedDeferredPlan = deferredItems.isEmpty()
                 ? null
-                : persistDeferredComboItemsToPlan(visit, combo, deferredItems, userId);
+                : persistDeferredComboItemsToPlan(visit, combo, deferredServices, deferredQtyMap, userId);
 
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("comboId", combo.getComboId());
-        result.put("comboCode", combo.getComboCode());
-        result.put("comboName", combo.getComboName());
+        result.put("comboId", combo.getServiceId());
+        result.put("comboCode", combo.getServiceCode());
+        result.put("comboName", combo.getServiceName());
         result.put("startedCount", started.size());
         result.put("executions", started);
         result.put("skippedServices", skipped);
@@ -3845,11 +3842,12 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * đang mở hoặc KHDT mới tạo.
      */
     private TreatmentPlan persistDeferredComboItemsToPlan(Visit visit,
-            ServiceCombo combo,
-            List<ServiceComboItem> deferredItems,
+            com.cvdcms.entity.Service combo,
+            List<com.cvdcms.entity.Service> deferredServices,
+            Map<Long, Integer> deferredQtyMap,
             Long userId) {
         if (treatmentPlanRepo == null || visit == null || visit.getPatientProfile() == null
-                || deferredItems == null || deferredItems.isEmpty()) {
+                || deferredServices == null || deferredServices.isEmpty()) {
             return null;
         }
         PatientProfile patient = visit.getPatientProfile();
@@ -3892,12 +3890,12 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             plan.setBranch(branch);
             plan.setVisit(visit);
             plan.setDoctor(doctor);
-            String rawPlanName = "Kế hoạch điều trị: " + combo.getComboName();
+            String rawPlanName = "Kế hoạch điều trị: " + combo.getServiceName();
             plan.setPlanName(rawPlanName.length() > 150 ? rawPlanName.substring(0, 150) : rawPlanName);
             plan.setStatus(TreatmentPlanStatus.IN_PROGRESS);
             plan.setStartDate(LocalDate.now());
             plan.setExpectedEndDate(LocalDate.now().plusDays(14));
-            plan.setNotes("Tự động lưu dịch vụ hẹn buổi sau từ Combo " + combo.getComboCode());
+            plan.setNotes("Tự động lưu dịch vụ hẹn buổi sau từ Combo " + combo.getServiceCode());
             plan.setTotalEstimatedCost(java.math.BigDecimal.ZERO);
             plan.setFinalEstimatedCost(java.math.BigDecimal.ZERO);
             plan.setTotalPaidAmount(java.math.BigDecimal.ZERO);
@@ -3918,10 +3916,10 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             }
         }
 
-        List<ServiceComboItem> toInsert = deferredItems.stream()
-                .filter(ci -> ci.getService() != null
-                        && ci.getService().getServiceId() != null
-                        && !existingOpenServiceIds.contains(ci.getService().getServiceId()))
+        List<com.cvdcms.entity.Service> toInsert = deferredServices.stream()
+                .filter(srv -> srv != null
+                        && srv.getServiceId() != null
+                        && !existingOpenServiceIds.contains(srv.getServiceId()))
                 .toList();
 
         if (toInsert.isEmpty()) {
@@ -3939,17 +3937,17 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         com.cvdcms.entity.vo.TreatmentPlanStageVO stage = new com.cvdcms.entity.vo.TreatmentPlanStageVO();
         stage.setPlan(plan);
         stage.setStageOrder(nextStageOrder);
-        String rawStageName = "Giai đoạn " + nextStageOrder + ": Hẹn buổi tiếp theo (" + combo.getComboName() + ")";
+        String rawStageName = "Giai đoạn " + nextStageOrder + ": Hẹn buổi tiếp theo (" + combo.getServiceName() + ")";
         stage.setStageName(rawStageName.length() > 150 ? rawStageName.substring(0, 150) : rawStageName);
-        stage.setDescription("Tự động lưu dịch vụ vượt ngưỡng thời gian trong ca từ Combo " + combo.getComboCode());
+        stage.setDescription("Tự động lưu dịch vụ vượt ngưỡng thời gian trong ca từ Combo " + combo.getServiceCode());
         stage.setStatus(TreatmentPlanStageStatus.PENDING);
         stage.setExpectedEndDate(LocalDate.now().plusDays(7));
         stage.setItems(new ArrayList<>());
 
         java.math.BigDecimal addedCost = java.math.BigDecimal.ZERO;
-        for (ServiceComboItem ci : toInsert) {
-            com.cvdcms.entity.Service srv = ci.getService();
-            int qtyInt = Math.max(1, ci.getDefaultQuantity() != null ? ci.getDefaultQuantity() : 1);
+        for (com.cvdcms.entity.Service srv : toInsert) {
+            Integer rawQty = deferredQtyMap != null ? deferredQtyMap.get(srv.getServiceId()) : null;
+            int qtyInt = Math.max(1, rawQty != null ? rawQty : 1);
             java.math.BigDecimal qty = java.math.BigDecimal.valueOf(qtyInt);
             java.math.BigDecimal price = srv.getBasePrice() != null ? srv.getBasePrice() : java.math.BigDecimal.ZERO;
 
@@ -3975,23 +3973,21 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         return treatmentPlanStore != null ? treatmentPlanStore.savePlan(plan) : treatmentPlanRepo.save(plan);
     }
 
-    /**
-     * [Hàm hỗ trợ]: Ánh xạ thực thể `ServiceCombo` cùng danh sách item thành phần,
-     * tổng đơn giá, tổng thời lượng và thông tin quy trình liên kết sang
-     * `ServiceComboDTO`.
-     */
-    private ServiceComboDTO mapComboToDTO(ServiceCombo c,
+    private ServiceComboDTO mapComboToDTO(com.cvdcms.entity.Service c,
+            Map<Long, com.cvdcms.entity.Service> serviceById,
             Map<Long, WorkflowDefinitionVO> activeTplByService,
             Map<Long, Integer> stepCountByService) {
         java.math.BigDecimal totalBasePrice = java.math.BigDecimal.ZERO;
         int totalDurationMinutes = 0;
         List<ServiceComboDTO.ComboItemDTO> itemDTOs = new ArrayList<>();
-        List<ServiceComboItem> ordered = c.getItems() == null ? List.of()
-                : c.getItems().stream()
-                        .sorted(Comparator.comparingInt(i -> i.getSequenceOrder() != null ? i.getSequenceOrder() : 999))
-                        .toList();
-        for (ServiceComboItem ci : ordered) {
-            com.cvdcms.entity.Service s = ci.getService();
+        List<com.cvdcms.entity.vo.ServiceCommercialPolicyVO.ComboItemVO> ordered = c.getComboItems().stream()
+                .sorted(Comparator.comparingInt(i -> i.getSequenceOrder() != null ? i.getSequenceOrder() : 999))
+                .toList();
+        for (var ci : ordered) {
+            com.cvdcms.entity.Service s = ci.getServiceId() != null ? serviceById.get(ci.getServiceId()) : null;
+            if (s == null && ci.getServiceId() != null && serviceRepo != null) {
+                s = serviceRepo.findById(ci.getServiceId()).orElse(null);
+            }
             if (s == null)
                 continue;
             int qty = ci.getDefaultQuantity() != null ? ci.getDefaultQuantity() : 1;
@@ -4019,11 +4015,11 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                     .build());
         }
         return ServiceComboDTO.builder()
-                .comboId(c.getComboId())
-                .comboCode(c.getComboCode())
-                .comboName(c.getComboName())
+                .comboId(c.getServiceId())
+                .comboCode(c.getServiceCode())
+                .comboName(c.getServiceName())
                 .description(c.getDescription())
-                .status(c.getStatus())
+                .status(Boolean.TRUE.equals(c.getIsActive()) ? "ACTIVE" : "INACTIVE")
                 .totalBasePrice(totalBasePrice)
                 .totalDurationMinutes(totalDurationMinutes)
                 .serviceCount(itemDTOs.size())

@@ -106,7 +106,7 @@ public class Invoice {
 
     // Transient references for compatibility with in-memory workflows and templates
     @Transient
-    private PatientVoucher voucherTransient;
+    private PatientLoyaltyLedger voucherTransient;
 
     @Transient
     private VisitPrescriptionVO.PrescriptionEntryVO prescriptionTransient;
@@ -185,13 +185,13 @@ public class Invoice {
     }
 
     @Transient
-    public PatientVoucher getVoucher() {
+    public PatientLoyaltyLedger getVoucher() {
         return voucherTransient;
     }
 
-    public void setVoucher(PatientVoucher voucher) {
+    public void setVoucher(PatientLoyaltyLedger voucher) {
         this.voucherTransient = voucher;
-        this.loyaltyVoucherLedgerId = voucher != null ? voucher.getVoucherId() : null;
+        this.loyaltyVoucherLedgerId = voucher != null ? voucher.getLedgerId() : null;
     }
 
     @Transient

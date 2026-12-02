@@ -3,9 +3,11 @@ package com.cvdcms.controller;
 import com.cvdcms.DTO.MemberCardDTO;
 import com.cvdcms.DTO.PointAdjustmentDTO;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.PointTransaction;
+import com.cvdcms.entity.PatientLoyaltyLedger;
 import com.cvdcms.entity.User;
+import com.cvdcms.entity.enums.PromotionRecordKind;
 import com.cvdcms.repository.BranchRepository;
+import com.cvdcms.repository.PromotionRepository;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.LoyaltyService;
@@ -35,7 +37,7 @@ public class ReceptionMembershipController {
     private final UserRepository userRepository;
     private final StaffProfileRepository staffProfileRepository;
     private final com.cvdcms.repository.PatientProfileRepository patientProfileRepository;
-    private final com.cvdcms.repository.MembershipTierRepository membershipTierRepository;
+    private final PromotionRepository promotionRepository;
 
     @org.springframework.beans.factory.annotation.Autowired
     public ReceptionMembershipController(
@@ -44,14 +46,14 @@ public class ReceptionMembershipController {
             UserRepository userRepository,
             StaffProfileRepository staffProfileRepository,
             com.cvdcms.repository.PatientProfileRepository patientProfileRepository,
-            com.cvdcms.repository.MembershipTierRepository membershipTierRepository
+            PromotionRepository promotionRepository
     ) {
         this.loyaltyService = loyaltyService;
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
         this.staffProfileRepository = staffProfileRepository;
         this.patientProfileRepository = patientProfileRepository;
-        this.membershipTierRepository = membershipTierRepository;
+        this.promotionRepository = promotionRepository;
     }
 
     public ReceptionMembershipController(
@@ -229,7 +231,9 @@ public class ReceptionMembershipController {
         model.addAttribute("selectedBranchId", effectiveBranchId);
         model.addAttribute("keyword", keyword);
         model.addAttribute("isAdmin", isAdmin);
-        model.addAttribute("tiers", membershipTierRepository != null ? membershipTierRepository.findByIsActiveTrueOrderByMinTotalSpentAsc() : java.util.Collections.emptyList());
+        model.addAttribute("tiers", promotionRepository != null
+                ? promotionRepository.findByRecordKindAndIsActiveTrueOrderByMinAccumulatedSpendAsc(PromotionRecordKind.MEMBERSHIP_TIER)
+                : java.util.Collections.emptyList());
         model.addAttribute("memberCards", cards);
         model.addAttribute("selectedTierCode", tierCode);
         model.addAttribute("selectedPointRange", pointRange);
@@ -273,7 +277,7 @@ public class ReceptionMembershipController {
         }
 
         MemberCardDTO card = loyaltyService.getMemberCard(profileId);
-        List<PointTransaction> history = loyaltyService.getPointHistory(profileId);
+        List<PatientLoyaltyLedger> history = loyaltyService.getPointHistory(profileId);
 
         model.addAttribute("card", card);
         model.addAttribute("pointHistory", history);

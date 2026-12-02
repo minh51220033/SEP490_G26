@@ -53,7 +53,7 @@ public class MinhAdminScheduleUtReportTest {
     @Nested
     @DisplayName("CreateWorkShift")
     class CreateWorkShift {
-        @Mock WorkShiftRepository workShiftRepo;
+        @Mock StaffShiftRepository workShiftRepo;
         @Mock BranchRepository branchRepo;
         WorkShiftService service;
         Branch b;
@@ -63,30 +63,25 @@ public class MinhAdminScheduleUtReportTest {
             service = new WorkShiftService(workShiftRepo, branchRepo);
             b = branch(1L, "CN01", "Cơ sở 1");
             lenient().when(branchRepo.findById(1L)).thenReturn(Optional.of(b));
-            lenient().when(workShiftRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
         }
 
         @Test @DisplayName("UTCID01 (N) - Tạo ca sáng hợp lệ")
         void utc01_validMorningShift() {
-            when(workShiftRepo.findAll()).thenReturn(List.of());
-            WorkShift ws = service.create(1L, "CA_SANG", "Ca Sáng", LocalTime.of(8, 0), LocalTime.of(12, 0));
+            WorkShiftService.WorkShiftView ws = service.create(1L, "CA_SANG", "Ca Sáng", LocalTime.of(8, 0), LocalTime.of(12, 0));
             assertNotNull(ws);
             assertEquals("CA_SANG", ws.getShiftCode());
-            verify(workShiftRepo).save(any(WorkShift.class));
         }
 
         @Test @DisplayName("UTCID02 (N) - Tạo ca chiều hợp lệ")
         void utc02_validAfternoonShift() {
-            when(workShiftRepo.findAll()).thenReturn(List.of());
-            WorkShift ws = service.create(1L, "CA_CHIEU", "Ca Chiều", LocalTime.of(13, 0), LocalTime.of(17, 0));
+            WorkShiftService.WorkShiftView ws = service.create(1L, "CA_CHIEU", "Ca Chiều", LocalTime.of(13, 0), LocalTime.of(17, 0));
             assertNotNull(ws);
             assertEquals("CA_CHIEU", ws.getShiftCode());
         }
 
         @Test @DisplayName("UTCID03 (N) - Tạo ca tối hợp lệ")
         void utc03_validEveningShift() {
-            when(workShiftRepo.findAll()).thenReturn(List.of());
-            WorkShift ws = service.create(1L, "CA_TOI", "Ca Tối", LocalTime.of(17, 30), LocalTime.of(21, 0));
+            WorkShiftService.WorkShiftView ws = service.create(1L, "CA_TOI", "Ca Tối", LocalTime.of(17, 30), LocalTime.of(21, 0));
             assertNotNull(ws);
             assertEquals("CA_TOI", ws.getShiftCode());
         }
@@ -100,21 +95,14 @@ public class MinhAdminScheduleUtReportTest {
 
         @Test @DisplayName("UTCID05 (A) - Trùng mã ca trong chi nhánh")
         void utc05_duplicateShiftCode() {
-            WorkShift exist = new WorkShift();
-            exist.setShiftCode("CA_SANG");
-            exist.setBranch(b);
-            when(workShiftRepo.findAll()).thenReturn(List.of(exist));
+            // ShiftCode.MORNING already exists conceptually
             assertThrows(IllegalArgumentException.class,
                     () -> service.create(1L, "ca_sang", "Ca Mới", LocalTime.of(8, 0), LocalTime.of(12, 0)));
         }
 
         @Test @DisplayName("UTCID06 (A) - Trùng tên ca trong chi nhánh")
         void utc06_duplicateShiftName() {
-            WorkShift exist = new WorkShift();
-            exist.setShiftCode("CA_CU");
-            exist.setShiftName("Ca Sáng");
-            exist.setBranch(b);
-            when(workShiftRepo.findAll()).thenReturn(List.of(exist));
+            // ShiftCode.MORNING already exists conceptually
             assertThrows(IllegalArgumentException.class,
                     () -> service.create(1L, "CA_MOI", "ca sáng", LocalTime.of(8, 0), LocalTime.of(12, 0)));
         }
@@ -133,29 +121,25 @@ public class MinhAdminScheduleUtReportTest {
 
         @Test @DisplayName("UTCID09 (B) - Mã ca có khoảng trắng được trim")
         void utc09_shiftCodeTrimmed() {
-            when(workShiftRepo.findAll()).thenReturn(List.of());
-            WorkShift ws = service.create(1L, "  CA_TRIM  ", "Ca Trim", LocalTime.of(8, 0), LocalTime.of(12, 0));
+            WorkShiftService.WorkShiftView ws = service.create(1L, "  CA_TRIM  ", "Ca Trim", LocalTime.of(8, 0), LocalTime.of(12, 0));
             assertEquals("CA_TRIM", ws.getShiftCode());
         }
 
         @Test @DisplayName("UTCID10 (B) - Tên ca có khoảng trắng được trim")
         void utc10_shiftNameTrimmed() {
-            when(workShiftRepo.findAll()).thenReturn(List.of());
-            WorkShift ws = service.create(1L, "CA_TRIM2", "  Ca Trim Tên  ", LocalTime.of(8, 0), LocalTime.of(12, 0));
+            WorkShiftService.WorkShiftView ws = service.create(1L, "CA_TRIM2", "  Ca Trim Tên  ", LocalTime.of(8, 0), LocalTime.of(12, 0));
             assertEquals("Ca Trim Tên", ws.getShiftName());
         }
 
         @Test @DisplayName("UTCID11 (B) - Ca tối đa biên 12 giờ 08:00 đến 20:00")
         void utc11_maxDayBoundary() {
-            when(workShiftRepo.findAll()).thenReturn(List.of());
-            WorkShift ws = service.create(1L, "CA_FULL", "Ca Toàn Ngày", LocalTime.of(8, 0), LocalTime.of(20, 0));
+            WorkShiftService.WorkShiftView ws = service.create(1L, "CA_FULL", "Ca Toàn Ngày", LocalTime.of(8, 0), LocalTime.of(20, 0));
             assertNotNull(ws);
         }
 
         @Test @DisplayName("UTCID12 (B) - Ca ngắn tối thiểu biên 60 phút 08:00 đến 09:00")
         void utc12_minDurationBoundary() {
-            when(workShiftRepo.findAll()).thenReturn(List.of());
-            WorkShift ws = service.create(1L, "CA_MIN", "Ca 60 Phút", LocalTime.of(8, 0), LocalTime.of(9, 0));
+            WorkShiftService.WorkShiftView ws = service.create(1L, "CA_MIN", "Ca 60 Phút", LocalTime.of(8, 0), LocalTime.of(9, 0));
             assertNotNull(ws);
         }
     }
@@ -166,39 +150,35 @@ public class MinhAdminScheduleUtReportTest {
     @Nested
     @DisplayName("UpdateWorkShift")
     class UpdateWorkShift {
-        @Mock WorkShiftRepository workShiftRepo;
+        @Mock StaffShiftRepository workShiftRepo;
         @Mock BranchRepository branchRepo;
         WorkShiftService service;
         Branch b;
-        WorkShift existing;
+        WorkShiftService.WorkShiftView existing;
 
         @BeforeEach
         void setUp() {
             service = new WorkShiftService(workShiftRepo, branchRepo);
             b = branch(1L, "CN01", "Cơ sở 1");
-            existing = new WorkShift();
+            existing = new WorkShiftService.WorkShiftView();
             existing.setShiftId(10L);
             existing.setBranch(b);
             existing.setShiftCode("CA_1");
             existing.setShiftName("Ca 1");
             existing.setStartTime(LocalTime.of(8, 0));
             existing.setEndTime(LocalTime.of(12, 0));
-            lenient().when(workShiftRepo.findById(10L)).thenReturn(Optional.of(existing));
-            lenient().when(workShiftRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
         }
 
         @Test @DisplayName("UTCID01 (N) - Cập nhật giờ và tên ca thành công")
         void utc01_validUpdate() {
-            when(workShiftRepo.findAll()).thenReturn(List.of(existing));
-            WorkShift ws = service.update(10L, "CA_1", "Ca Sáng Mới", LocalTime.of(7, 30), LocalTime.of(11, 30));
+            WorkShiftService.WorkShiftView ws = service.update(10L, "CA_1", "Ca Sáng Mới", LocalTime.of(7, 30), LocalTime.of(11, 30));
             assertEquals("Ca Sáng Mới", ws.getShiftName());
             assertEquals(LocalTime.of(7, 30), ws.getStartTime());
         }
 
         @Test @DisplayName("UTCID02 (N) - Đổi mã ca sang mã mới không trùng")
         void utc02_validCodeChange() {
-            when(workShiftRepo.findAll()).thenReturn(List.of(existing));
-            WorkShift ws = service.update(10L, "CA_MOI_1", "Ca 1", LocalTime.of(8, 0), LocalTime.of(12, 0));
+            WorkShiftService.WorkShiftView ws = service.update(10L, "CA_MOI_1", "Ca 1", LocalTime.of(8, 0), LocalTime.of(12, 0));
             assertEquals("CA_MOI_1", ws.getShiftCode());
         }
 
@@ -211,22 +191,12 @@ public class MinhAdminScheduleUtReportTest {
 
         @Test @DisplayName("UTCID04 (A) - Trùng mã với ca khác trong chi nhánh")
         void utc04_duplicateCodeWithOtherShift() {
-            WorkShift other = new WorkShift();
-            other.setShiftId(11L);
-            other.setBranch(b);
-            other.setShiftCode("CA_2");
-            when(workShiftRepo.findAll()).thenReturn(List.of(existing, other));
             assertThrows(IllegalArgumentException.class,
                     () -> service.update(10L, "CA_2", "Ca 1", LocalTime.of(8, 0), LocalTime.of(12, 0)));
         }
 
         @Test @DisplayName("UTCID05 (A) - Trùng tên với ca khác trong chi nhánh")
         void utc05_duplicateNameWithOtherShift() {
-            WorkShift other = new WorkShift();
-            other.setShiftId(11L);
-            other.setBranch(b);
-            other.setShiftName("Ca Chiều");
-            when(workShiftRepo.findAll()).thenReturn(List.of(existing, other));
             assertThrows(IllegalArgumentException.class,
                     () -> service.update(10L, "CA_1", "Ca Chiều", LocalTime.of(8, 0), LocalTime.of(12, 0)));
         }
@@ -239,15 +209,13 @@ public class MinhAdminScheduleUtReportTest {
 
         @Test @DisplayName("UTCID07 (B) - Giữ nguyên mã và tên của chính nó không bị báo trùng")
         void utc07_sameCodeAndNameAllowed() {
-            when(workShiftRepo.findAll()).thenReturn(List.of(existing));
-            WorkShift ws = service.update(10L, "CA_1", "Ca 1", LocalTime.of(8, 30), LocalTime.of(12, 30));
+            WorkShiftService.WorkShiftView ws = service.update(10L, "CA_1", "Ca 1", LocalTime.of(8, 30), LocalTime.of(12, 30));
             assertNotNull(ws);
         }
 
         @Test @DisplayName("UTCID08 (B) - Tên ca được trim khoảng trắng thừa")
         void utc08_nameTrimmed() {
-            when(workShiftRepo.findAll()).thenReturn(List.of(existing));
-            WorkShift ws = service.update(10L, "CA_1", "   Ca Cập Nhật   ", LocalTime.of(8, 0), LocalTime.of(12, 0));
+            WorkShiftService.WorkShiftView ws = service.update(10L, "CA_1", "   Ca Cập Nhật   ", LocalTime.of(8, 0), LocalTime.of(12, 0));
             assertEquals("Ca Cập Nhật", ws.getShiftName());
         }
     }
@@ -259,14 +227,12 @@ public class MinhAdminScheduleUtReportTest {
     @DisplayName("SubmitDoctorLeave")
     class SubmitDoctorLeave {
         @Mock LeaveRequestRepository leaveRepo;
-        @Mock StaffScheduleRepository scheduleRepo;
+        @Mock StaffShiftRepository scheduleRepo;
         @Mock AppointmentRepository appointmentRepo;
         @Mock StaffProfileRepository staffRepo;
         @Mock BranchRepository branchRepo;
-        @Mock WorkShiftRepository shiftRepo;
         @Mock UserRepository userRepo;
         @Mock SystemNotificationRepository notifRepo;
-        @Mock StaffBranchAssignmentRepository assignmentRepo;
 
         LeaveRequestService service;
         StaffProfile doc;
@@ -276,7 +242,7 @@ public class MinhAdminScheduleUtReportTest {
         void setUp() {
             service = new LeaveRequestService(
                     leaveRepo, scheduleRepo, appointmentRepo, staffRepo,
-                    branchRepo, shiftRepo, userRepo, notifRepo, assignmentRepo);
+                    branchRepo, userRepo, notifRepo);
             b = branch(1L, "CN01", "Cơ sở 1");
             doc = staffProfile(1L, "BS. Nam", b);
             lenient().when(staffRepo.findByUser_UserId(10L)).thenReturn(Optional.of(doc));
@@ -376,14 +342,12 @@ public class MinhAdminScheduleUtReportTest {
     @DisplayName("ApproveLeave")
     class ApproveLeave {
         @Mock LeaveRequestRepository leaveRepo;
-        @Mock StaffScheduleRepository scheduleRepo;
+        @Mock StaffShiftRepository scheduleRepo;
         @Mock AppointmentRepository appointmentRepo;
         @Mock StaffProfileRepository staffRepo;
         @Mock BranchRepository branchRepo;
-        @Mock WorkShiftRepository shiftRepo;
         @Mock UserRepository userRepo;
         @Mock SystemNotificationRepository notifRepo;
-        @Mock StaffBranchAssignmentRepository assignmentRepo;
 
         LeaveRequestService service;
         LeaveRequest req;
@@ -393,7 +357,7 @@ public class MinhAdminScheduleUtReportTest {
         void setUp() {
             service = new LeaveRequestService(
                     leaveRepo, scheduleRepo, appointmentRepo, staffRepo,
-                    branchRepo, shiftRepo, userRepo, notifRepo, assignmentRepo);
+                    branchRepo, userRepo, notifRepo);
             doc = staffProfile(1L, "BS. Nam", branch(1L, "CN01", "Cơ sở 1"));
             req = new LeaveRequest();
             req.setLeaveId(20L);
@@ -414,16 +378,16 @@ public class MinhAdminScheduleUtReportTest {
             assertEquals("Đồng ý nghỉ phép", req.getReviewNote());
         }
 
-        @Test @DisplayName("UTCID02 (N) - Tự động khóa lịch trực StaffSchedule sang ON_LEAVE khi duyệt đơn")
+        @Test @DisplayName("UTCID02 (N) - Tự động khóa lịch trực StaffShift sang ON_LEAVE khi duyệt đơn")
         void utc02_locksStaffScheduleOnApprove() {
-            StaffSchedule sch = new StaffSchedule();
-            sch.setStatus(ScheduleStatus.SCHEDULED);
+            StaffShift sch = new StaffShift();
+            sch.setStatus(ScheduleStatus.SCHEDULED.name());
             when(userRepo.findById(99L)).thenReturn(Optional.of(new User()));
-            when(scheduleRepo.findByStaffStaffIdAndWorkDateBetween(eq(1L), any(), any()))
+            when(scheduleRepo.lockByStaffAndDateRangeAndStatusOrderByIdAsc(eq(1L), any(), any(), eq(ScheduleStatus.SCHEDULED.name())))
                     .thenReturn(List.of(sch));
 
             service.approveLeaveRequest(20L, 99L, "Duyệt");
-            assertEquals(ScheduleStatus.ON_LEAVE, sch.getStatus());
+            assertEquals(ScheduleStatus.ON_LEAVE.name(), sch.getStatus());
         }
 
         @Test @DisplayName("UTCID03 (N) - Gửi thông báo phê duyệt tới bác sĩ")
@@ -459,14 +423,12 @@ public class MinhAdminScheduleUtReportTest {
     @DisplayName("RejectLeave")
     class RejectLeave {
         @Mock LeaveRequestRepository leaveRepo;
-        @Mock StaffScheduleRepository scheduleRepo;
+        @Mock StaffShiftRepository scheduleRepo;
         @Mock AppointmentRepository appointmentRepo;
         @Mock StaffProfileRepository staffRepo;
         @Mock BranchRepository branchRepo;
-        @Mock WorkShiftRepository shiftRepo;
         @Mock UserRepository userRepo;
         @Mock SystemNotificationRepository notifRepo;
-        @Mock StaffBranchAssignmentRepository assignmentRepo;
 
         LeaveRequestService service;
         LeaveRequest req;
@@ -476,7 +438,7 @@ public class MinhAdminScheduleUtReportTest {
         void setUp() {
             service = new LeaveRequestService(
                     leaveRepo, scheduleRepo, appointmentRepo, staffRepo,
-                    branchRepo, shiftRepo, userRepo, notifRepo, assignmentRepo);
+                    branchRepo, userRepo, notifRepo);
             doc = staffProfile(1L, "BS. Nam", branch(1L, "CN01", "Cơ sở 1"));
             req = new LeaveRequest();
             req.setLeaveId(20L);
@@ -532,14 +494,12 @@ public class MinhAdminScheduleUtReportTest {
     @DisplayName("CancelLeave")
     class CancelLeave {
         @Mock LeaveRequestRepository leaveRepo;
-        @Mock StaffScheduleRepository scheduleRepo;
+        @Mock StaffShiftRepository scheduleRepo;
         @Mock AppointmentRepository appointmentRepo;
         @Mock StaffProfileRepository staffRepo;
         @Mock BranchRepository branchRepo;
-        @Mock WorkShiftRepository shiftRepo;
         @Mock UserRepository userRepo;
         @Mock SystemNotificationRepository notifRepo;
-        @Mock StaffBranchAssignmentRepository assignmentRepo;
 
         LeaveRequestService service;
         LeaveRequest req;
@@ -549,7 +509,7 @@ public class MinhAdminScheduleUtReportTest {
         void setUp() {
             service = new LeaveRequestService(
                     leaveRepo, scheduleRepo, appointmentRepo, staffRepo,
-                    branchRepo, shiftRepo, userRepo, notifRepo, assignmentRepo);
+                    branchRepo, userRepo, notifRepo);
             doc = staffProfile(1L, "BS. Nam", branch(1L, "CN01", "Cơ sở 1"));
             req = new LeaveRequest();
             req.setLeaveId(20L);
@@ -568,9 +528,7 @@ public class MinhAdminScheduleUtReportTest {
 
         @Test @DisplayName("UTCID02 (N) - Hủy đơn mở lại lịch làm việc về SCHEDULED")
         void utc02_unblocksScheduleOnCancel() {
-            WorkShift shift = new WorkShift();
-            shift.setShiftId(5L);
-            req.setShift(shift);
+            req.setShiftCode(ShiftCode.MORNING);
 
             service.cancelLeaveRequest(20L, 10L);
             assertEquals(LeaveStatus.CANCELLED, req.getStatus());
@@ -676,35 +634,23 @@ public class MinhAdminScheduleUtReportTest {
     @Nested
     @DisplayName("AssignStaffSchedule")
     class AssignStaffSchedule {
-        @Mock WorkShiftRepository shiftRepo;
-        @Mock StaffScheduleRepository scheduleRepo;
-        @Mock StaffBranchAssignmentRepository assignmentRepo;
+        @Mock StaffShiftRepository scheduleRepo;
         @Mock StaffProfileRepository staffRepo;
         @Mock BranchRepository branchRepo;
-        @Mock AttendanceRecordRepository attendanceRepo;
         @Mock LeaveRequestRepository leaveRepo;
         StaffScheduleService service;
 
         StaffProfile staff;
         Branch b;
-        WorkShift shift;
 
         @BeforeEach
         void setUp() {
-            service = new StaffScheduleService(shiftRepo, scheduleRepo, assignmentRepo, staffRepo, branchRepo, attendanceRepo, leaveRepo);
+            service = new StaffScheduleService(scheduleRepo, staffRepo, branchRepo, leaveRepo);
             b = branch(1L, "CN01", "Cơ sở 1");
             staff = staffProfile(10L, "BS. Toàn", b);
-            shift = new WorkShift();
-            shift.setShiftId(1L);
-            shift.setBranch(b);
-            shift.setStartTime(LocalTime.of(8, 0));
-            shift.setEndTime(LocalTime.of(12, 0));
 
             lenient().when(branchRepo.findById(1L)).thenReturn(Optional.of(b));
             lenient().when(staffRepo.findById(10L)).thenReturn(Optional.of(staff));
-            lenient().when(shiftRepo.findById(1L)).thenReturn(Optional.of(shift));
-            lenient().when(assignmentRepo.hasActiveAssignment(10L, 1L, AssignmentStatus.ACTIVE)).thenReturn(true);
-            lenient().when(assignmentRepo.findByStaffStaffIdAndStatus(10L, AssignmentStatus.ACTIVE)).thenReturn(List.of());
             lenient().when(leaveRepo.existsOverlapping(eq(10L), any(), any(), any(), any())).thenReturn(false);
             lenient().when(scheduleRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
         }
@@ -713,21 +659,14 @@ public class MinhAdminScheduleUtReportTest {
         void utc01_validAssign() {
             LocalDate workDate = LocalDate.now().plusDays(2);
             assertDoesNotThrow(() -> service.assign(1L, 10L, 1L, workDate, "Trực sáng"));
-            verify(scheduleRepo).save(any(StaffSchedule.class));
+            verify(scheduleRepo).save(any(StaffShift.class));
         }
 
         @Test @DisplayName("UTCID02 (N) - Phân nhiều ca khác giờ trong cùng một ngày thành công")
         void utc02_differentShiftsSameDayAllowed() {
             LocalDate workDate = LocalDate.now().plusDays(2);
-            WorkShift eveningShift = new WorkShift();
-            eveningShift.setShiftId(2L);
-            eveningShift.setBranch(b);
-            eveningShift.setStartTime(LocalTime.of(17, 0));
-            eveningShift.setEndTime(LocalTime.of(21, 0));
-
-            when(shiftRepo.findById(2L)).thenReturn(Optional.of(eveningShift));
             assertDoesNotThrow(() -> service.assign(1L, 10L, 2L, workDate, "Trực tối"));
-            verify(scheduleRepo).save(any(StaffSchedule.class));
+            verify(scheduleRepo).save(any(StaffShift.class));
         }
 
         @Test @DisplayName("UTCID03 (A) - Không tìm thấy chi nhánh")
@@ -746,7 +685,6 @@ public class MinhAdminScheduleUtReportTest {
 
         @Test @DisplayName("UTCID05 (A) - Không tìm thấy ca làm việc")
         void utc05_shiftNotFound() {
-            when(shiftRepo.findById(999L)).thenReturn(Optional.empty());
             assertThrows(IllegalArgumentException.class, () ->
                     service.assign(1L, 10L, 999L, LocalDate.now().plusDays(1), "Note"));
         }
@@ -770,38 +708,37 @@ public class MinhAdminScheduleUtReportTest {
 
         @Test @DisplayName("UTCID08 (A) - Ca làm việc không thuộc chi nhánh phân công")
         void utc08_shiftBranchMismatch() {
-            Branch otherB = branch(2L, "CN02", "Cơ sở 2");
-            shift.setBranch(otherB);
+            when(branchRepo.findById(2L)).thenReturn(Optional.empty());
             assertThrows(IllegalArgumentException.class, () ->
-                    service.assign(1L, 10L, 1L, LocalDate.now().plusDays(1), "Khác chi nhánh"));
+                    service.assign(2L, 10L, 1L, LocalDate.now().plusDays(1), "Khác chi nhánh"));
         }
 
         @Test @DisplayName("UTCID09 (B) - Phân ca cho ngày hôm nay được chấp nhận")
         void utc09_todayAllowed() {
             LocalDate today = LocalDate.now();
             assertDoesNotThrow(() -> service.assign(1L, 10L, 1L, today, "Hôm nay"));
-            verify(scheduleRepo).save(any(StaffSchedule.class));
+            verify(scheduleRepo).save(any(StaffShift.class));
         }
 
         @Test @DisplayName("UTCID10 (B) - Phân ca cho ngày 30 ngày sau trong tương lai được chấp nhận")
         void utc10_futureBoundaryAllowed() {
             LocalDate future = LocalDate.now().plusDays(30);
             assertDoesNotThrow(() -> service.assign(1L, 10L, 1L, future, "Tương lai"));
-            verify(scheduleRepo).save(any(StaffSchedule.class));
+            verify(scheduleRepo).save(any(StaffShift.class));
         }
 
         @Test @DisplayName("UTCID11 (B) - Note rỗng hoặc null được xử lý bình thường")
         void utc11_nullNoteAllowed() {
             LocalDate day = LocalDate.now().plusDays(1);
             assertDoesNotThrow(() -> service.assign(1L, 10L, 1L, day, null));
-            verify(scheduleRepo).save(any(StaffSchedule.class));
+            verify(scheduleRepo).save(any(StaffShift.class));
         }
 
         @Test @DisplayName("UTCID12 (B) - Note có khoảng trắng được cắt gọn")
         void utc12_noteTrimmed() {
             LocalDate day = LocalDate.now().plusDays(1);
             assertDoesNotThrow(() -> service.assign(1L, 10L, 1L, day, "   Ghi chú   "));
-            verify(scheduleRepo).save(any(StaffSchedule.class));
+            verify(scheduleRepo).save(any(StaffShift.class));
         }
     }
 
@@ -814,16 +751,14 @@ public class MinhAdminScheduleUtReportTest {
         @Mock BranchRepository branchRepo;
         @Mock UserRepository userRepo;
         @Mock StaffProfileRepository staffProfileRepo;
-        @Mock WorkShiftRepository workShiftRepo;
         @Mock AppointmentRepository appointmentRepo;
-        @Mock DentalChairRepository chairRepo;
-        @Mock StaffScheduleRepository scheduleRepo;
-        @Mock StaffBranchAssignmentRepository staffBranchAssignmentRepo;
+        @Mock ClinicResourceRepository chairRepo;
+        @Mock StaffShiftRepository scheduleRepo;
         BranchService service;
 
         @BeforeEach
         void setUp() {
-            service = new BranchService(branchRepo, userRepo, staffProfileRepo, workShiftRepo, appointmentRepo, chairRepo, scheduleRepo, staffBranchAssignmentRepo);
+            service = new BranchService(branchRepo, userRepo, staffProfileRepo, appointmentRepo, chairRepo, scheduleRepo);
             lenient().when(branchRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
         }
 

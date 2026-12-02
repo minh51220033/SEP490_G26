@@ -3,13 +3,11 @@ package com.cvdcms.service;
 import com.cvdcms.DTO.availability.ResourceBookingRequest;
 import com.cvdcms.DTO.availability.ResourceBookingResult;
 import com.cvdcms.entity.Appointment;
-import com.cvdcms.entity.AppointmentResourceReservation;
 import com.cvdcms.entity.enums.AppointmentResourceStatus;
 import com.cvdcms.entity.enums.DoctorShiftAssignmentRole;
 import com.cvdcms.entity.enums.ReservationResourceType;
 import com.cvdcms.entity.enums.ReservationStatus;
 import com.cvdcms.repository.AppointmentRepository;
-import com.cvdcms.repository.AppointmentResourceReservationRepository;
 import org.hibernate.resource.jdbc.spi.StatementInspector;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
@@ -86,7 +84,6 @@ class Phase2Milestone4BookingTransactionIntegrationTest {
     @Autowired private ResourceBookingTransactionService bookingTransactionService;
     @Autowired private DoctorShiftAssignmentService doctorShiftAssignmentService;
     @Autowired private AppointmentRepository appointmentRepository;
-    @Autowired private AppointmentResourceReservationRepository reservationRepository;
 
     private static void prepareIsolatedVerifySchemaBeforeSpringBoot() {
         try (Connection conn = IsolatedVerifySchemaHelper.openVerifiedConnection();
@@ -285,20 +282,20 @@ class Phase2Milestone4BookingTransactionIntegrationTest {
 
         // Idempotency: gửi lại cùng idempotencyKey -> idempotentReplay = true, không tạo thêm appointment/reservation
         long apptsBefore = appointmentRepository.count();
-        long resBefore = reservationRepository.count();
+        long resBefore = appointmentRepository.findAll().stream().mapToLong(a -> a.getReservations().size()).sum();
         ResourceBookingResult replay = bookingTransactionService.bookWithRetry(
                 ResourceBookingRequest.newBooking(1L, 1L, 3L, D_BASIC, LocalTime.of(9, 0), 1L, false, "IDEM-M4-1"));
         assertTrue(replay.idempotentReplay());
         assertEquals(ok.appointmentId(), replay.appointmentId());
         assertEquals(ok.reservationIds(), replay.reservationIds());
         assertEquals(apptsBefore, appointmentRepository.count());
-        assertEquals(resBefore, reservationRepository.count());
+        assertEquals(resBefore, appointmentRepository.findAll().stream().mapToLong(a -> a.getReservations().size()).sum());
 
         // Thiếu thiết bị bắt buộc (DV 4 cần CBCT ACTIVE, hiện chỉ có PENDING_VERIFICATION) -> 409 + rollback toàn bộ
         assertThrows(ResponseStatusException.class, () -> bookingTransactionService.bookWithRetry(
                 ResourceBookingRequest.newBooking(1L, 2L, 4L, D_BASIC, LocalTime.of(10, 0), 1L, false, "IDEM-FAIL-CBCT")));
         assertEquals(apptsBefore, appointmentRepository.count(), "Rollback không được giữ lại Appointment");
-        assertEquals(resBefore, reservationRepository.count(), "Rollback không được giữ lại Reservation một phần");
+        assertEquals(resBefore, appointmentRepository.findAll().stream().mapToLong(a -> a.getReservations().size()).sum(), "Rollback không được giữ lại Reservation một phần");
     }
 
     @Test

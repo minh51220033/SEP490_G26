@@ -13,6 +13,8 @@ import lombok.Setter;
 @Setter
 public class ServiceCategoryDTO {
 
+    private Long categoryId;
+
     @NotBlank(message = "Vui lòng nhập mã nhóm dịch vụ.")
     @Pattern(
             regexp = "^[A-Za-z0-9_-]{2,30}$",
