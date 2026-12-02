@@ -14,10 +14,10 @@ import com.cvdcms.entity.enums.PrescriptionStatus;
 import com.cvdcms.entity.enums.VisitStatus;
 import com.cvdcms.repository.InvoiceRepository;
 import com.cvdcms.repository.PatientProfileRepository;
-import com.cvdcms.repository.PrescriptionRepository;
 import com.cvdcms.repository.VisitRepository;
 import com.cvdcms.service.CashierOverviewService;
 import com.cvdcms.service.InvoiceService;
+import com.cvdcms.service.VisitPrescriptionStore;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -39,7 +39,7 @@ public class CashierOverviewServiceImpl implements CashierOverviewService {
     private final PatientProfileRepository patientProfileRepository;
     private final InvoiceRepository invoiceRepository;
     private final VisitRepository visitRepository;
-    private final PrescriptionRepository prescriptionRepository;
+    private final VisitPrescriptionStore prescriptionRepository;
     private final InvoiceService invoiceService;
 
     /**
@@ -49,7 +49,7 @@ public class CashierOverviewServiceImpl implements CashierOverviewService {
             PatientProfileRepository patientProfileRepository,
             InvoiceRepository invoiceRepository,
             VisitRepository visitRepository,
-            PrescriptionRepository prescriptionRepository,
+            VisitPrescriptionStore prescriptionRepository,
             InvoiceService invoiceService
     ) {
         this.patientProfileRepository = patientProfileRepository;
@@ -384,7 +384,7 @@ public class CashierOverviewServiceImpl implements CashierOverviewService {
                 }
                 if (p.getPrescriptionId() != null) {
                     // Kiểm tra cơ sở của đơn thuốc, nếu không thuộc allowedBranchIds thì bỏ qua để không đếm nhầm đơn cơ sở khác
-                    com.cvdcms.entity.Prescription pres = prescriptionRepository.findById(p.getPrescriptionId()).orElse(null);
+                    com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO pres = prescriptionRepository.findById(p.getPrescriptionId()).orElse(null);
                     if (pres != null) {
                         if (allowedBranchIds != null && pres.getBranch() != null && !allowedBranchIds.contains(pres.getBranch().getBranchId())) {
                             continue;

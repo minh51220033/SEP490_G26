@@ -3,7 +3,6 @@ package com.cvdcms.service;
 import com.cvdcms.repository.DispatchTicketRepository;
 import com.cvdcms.repository.ReceptionAuditRepository;
 import com.cvdcms.repository.ReceptionCheckInAppointmentRepository;
-import com.cvdcms.repository.ReceptionCheckInKeyRepository;
 import com.cvdcms.repository.ReceptionProfileRepository;
 import com.cvdcms.repository.ReceptionVisitRepository;
 import com.cvdcms.security.ReceptionAccess;
@@ -44,7 +43,6 @@ public class ReceptionService {
     private final ReceptionProfileRepository profiles;
     private final ReceptionCheckInAppointmentRepository appointments;
     private final ReceptionVisitRepository visits;
-    private final ReceptionCheckInKeyRepository keys;
     private final ReceptionAuditRepository audits;
     private final BranchRepository branches;
     private final ObjectMapper mapper;
@@ -55,9 +53,6 @@ public class ReceptionService {
     private final ClinicalExaminationBootstrapService examinations;
     @Autowired(required = false)
     private DispatchTicketRepository tickets;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.ClinicalExaminationRepository clinicalExamRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.context.ApplicationEventPublisher eventPublisher;
@@ -128,7 +123,7 @@ public class ReceptionService {
     @Autowired
     public ReceptionService(ReceptionAccess access, ReceptionProfileRepository profiles,
                             ReceptionCheckInAppointmentRepository appointments,
-                            ReceptionVisitRepository visits, ReceptionCheckInKeyRepository keys,
+                            ReceptionVisitRepository visits,
                             ReceptionAuditRepository audits, BranchRepository branches,
                             ObjectMapper mapper, AppointmentBookingLockRepository lockedBranches,
                             AppointmentLifecycleService lifecycle, SystemAuditLogRepository histories,
@@ -138,7 +133,6 @@ public class ReceptionService {
         this.profiles = profiles;
         this.appointments = appointments;
         this.visits = visits;
-        this.keys = keys;
         this.audits = audits;
         this.branches = branches;
         this.mapper = mapper;
@@ -151,11 +145,11 @@ public class ReceptionService {
 
     public ReceptionService(ReceptionAccess access, ReceptionProfileRepository profiles,
                             ReceptionCheckInAppointmentRepository appointments,
-                            ReceptionVisitRepository visits, ReceptionCheckInKeyRepository keys,
+                            ReceptionVisitRepository visits,
                             ReceptionAuditRepository audits, BranchRepository branches,
                             ObjectMapper mapper, AppointmentBookingLockRepository lockedBranches,
                             AppointmentLifecycleService lifecycle, SystemAuditLogRepository histories) {
-        this(access, profiles, appointments, visits, keys, audits, branches, mapper,
+        this(access, profiles, appointments, visits, audits, branches, mapper,
                 lockedBranches, lifecycle, histories, null, null);
     }
 
@@ -178,9 +172,9 @@ public class ReceptionService {
         Visit existing = visits.findByAppointmentId(appointmentId).orElse(null);
         if (existing != null && existing.getStatus() != VisitStatus.CANCELLED) return result(existing);
 
-        var prior = keys.findByRequestKey(requestKey);
+        var prior = visits.findByCheckinKeyToken(requestKey);
         if (prior.isPresent()) {
-            Visit priorVisit = prior.get().getVisit();
+            Visit priorVisit = prior.get();
             if (priorVisit != null && appointmentId.equals(priorVisit.getAppointmentId())
                     && priorVisit.getStatus() != VisitStatus.CANCELLED) {
                 return result(priorVisit);
@@ -280,7 +274,7 @@ public class ReceptionService {
         Visit existing = visits.findByAppointmentId(appointmentId).orElse(null);
         if (existing != null && existing.getStatus() != VisitStatus.CANCELLED) return result(existing);
 
-        Visit priorVisit = keys.findByRequestKey(requestKey).map(ReceptionCheckInKey::getVisit).orElse(null);
+        Visit priorVisit = visits.findByCheckinKeyToken(requestKey).orElse(null);
         if (priorVisit != null) {
             if (appointmentId.equals(priorVisit.getAppointmentId()) && priorVisit.getStatus() != VisitStatus.CANCELLED) {
                 return result(priorVisit);
@@ -421,7 +415,8 @@ public class ReceptionService {
                     tickets.saveAll(visitTickets);
                 }
             }
-            keys.findByVisit_VisitId(visit.getVisitId()).ifPresent(keys::delete);
+            visit.setCheckinKeyToken(null);
+            visits.save(visit);
             if (hadCalledTicket && queueCoordinator != null && visit.getPrimaryDoctor() != null) {
                 Long actorUserId = access.require(session).user().getUserId();
                 queueCoordinator.autoCallNextForDoctorIfIdle(branch.getBranchId(), visit.getPrimaryDoctor().getStaffId(), actorUserId);
@@ -476,9 +471,9 @@ public class ReceptionService {
         PatientProfile patient = lockedActiveProfile(profileId);
         lockBranchForBooking(branchId);
 
-        var prior = keys.findByRequestKey(requestKey);
+        var prior = visits.findByCheckinKeyToken(requestKey);
         if (prior.isPresent()) {
-            Visit existing = prior.get().getVisit();
+            Visit existing = prior.get();
             if (!existing.getPatientProfile().getProfileId().equals(profileId)
                     || !existing.getBranch().getBranchId().equals(branchId)) {
                 throw error(HttpStatus.CONFLICT, "Mã yêu cầu check-in đã dùng cho bệnh nhân khác.");
@@ -1067,10 +1062,9 @@ public class ReceptionService {
     }
 
     private void storeKey(String requestKey, Visit visit) {
-        ReceptionCheckInKey key = new ReceptionCheckInKey();
-        key.setRequestKey(requestKey);
-        key.setVisit(visit);
-        keys.save(key);
+        if (visit == null || requestKey == null || requestKey.isBlank()) return;
+        visit.setCheckinKeyToken(requestKey);
+        visits.save(visit);
     }
 
     private void audit(HttpSession session, Branch branch, String action, Visit visit, Map<String, ?> values) {

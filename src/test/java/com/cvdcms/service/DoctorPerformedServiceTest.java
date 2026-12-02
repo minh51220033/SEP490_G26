@@ -37,7 +37,7 @@ class DoctorPerformedServiceTest {
     @Mock private StaffProfileRepository staffProfileRepository;
     @Mock private VisitRepository visitRepository;
     @Mock private TreatmentPlanItemRepository treatmentPlanItemRepository;
-    @Mock private TreatmentPlanStageRepository treatmentPlanStageRepository;
+    @Mock private TreatmentPlanStore treatmentPlanStore;
     @Mock private TreatmentPlanRepository treatmentPlanRepository;
 
     @InjectMocks
@@ -51,7 +51,7 @@ class DoctorPerformedServiceTest {
     private StaffProfile mockDoctor;
     private StaffProfile mockAssistant;
     private TreatmentPlan mockPlan;
-    private TreatmentPlanStage mockStage;
+    private com.cvdcms.entity.vo.TreatmentPlanStageVO mockStage;
     private TreatmentPlanItem mockPlanItem;
 
     @BeforeEach
@@ -105,13 +105,15 @@ class DoctorPerformedServiceTest {
         mockPlan.setPlanId(80L);
         mockPlan.setStatus(TreatmentPlanStatus.IN_PROGRESS);
 
-        mockStage = new TreatmentPlanStage();
+        mockStage = new com.cvdcms.entity.vo.TreatmentPlanStageVO();
         mockStage.setStageId(801L);
+        mockStage.setStageOrder(1);
         mockStage.setStatus(TreatmentPlanStageStatus.IN_PROGRESS);
         mockStage.setPlan(mockPlan);
 
         mockPlanItem = new TreatmentPlanItem();
         mockPlanItem.setPlanItemId(8001L);
+        mockPlanItem.setStageOrder(1);
         mockPlanItem.setStage(mockStage);
         mockPlanItem.setPlan(mockPlan);
         mockPlanItem.setService(mockService);
@@ -121,9 +123,10 @@ class DoctorPerformedServiceTest {
         items.add(mockPlanItem);
         mockStage.setItems(items);
 
-        List<TreatmentPlanStage> stages = new ArrayList<>();
+        List<com.cvdcms.entity.vo.TreatmentPlanStageVO> stages = new ArrayList<>();
         stages.add(mockStage);
         mockPlan.setStages(stages);
+        mockPlan.syncItemsFromStages();
     }
 
     @Test

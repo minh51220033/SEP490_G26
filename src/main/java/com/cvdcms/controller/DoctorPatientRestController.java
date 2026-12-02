@@ -39,8 +39,6 @@ public class DoctorPatientRestController {
     private final CrmTaskRepository crmTaskRepository;
     private final ClinicalExaminationBootstrapService examinations;
     private final ClinicalQueueTicketRepository clinicalQueueTicketRepository;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.DoctorCoverGrantRepository doctorCoverGrantRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.security.DoctorVisitAccess doctorVisitAccess;
@@ -60,10 +58,6 @@ public class DoctorPatientRestController {
 
     private String encodePatient(Long profileId) {
         return urlIdCodec != null && profileId != null ? urlIdCodec.encodePatient(profileId) : "";
-    }
-
-    public void setDoctorCoverGrantRepository(com.cvdcms.repository.DoctorCoverGrantRepository doctorCoverGrantRepository) {
-        this.doctorCoverGrantRepository = doctorCoverGrantRepository;
     }
 
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -217,8 +211,7 @@ public class DoctorPatientRestController {
                         : null;
                 boolean canAccessVisit = isAdmin || (actingDoctor != null && (
                         (activeVisit.getPrimaryDoctor() != null && actingDoctor.getStaffId().equals(activeVisit.getPrimaryDoctor().getStaffId()))
-                        || (doctorCoverGrantRepository != null && doctorCoverGrantRepository.existsByVisitVisitIdAndCoveringDoctorStaffIdAndRevokedAtIsNullAndExpiresAtAfter(
-                                activeVisit.getVisitId(), actingDoctor.getStaffId(), LocalDateTime.now()))
+                        || activeVisit.hasActiveCoverGrantForDoctor(actingDoctor.getStaffId(), LocalDateTime.now())
                 ));
                 if (!canAccessVisit) {
                     String ownerName = activeVisit.getPrimaryDoctor() != null && activeVisit.getPrimaryDoctor().getFullName() != null
@@ -506,9 +499,11 @@ public class DoctorPatientRestController {
         final Set<Long> coveredIds;
         if (currentDoctor != null) {
             final Long docStaffId = currentDoctor.getStaffId();
-            coveredIds = doctorCoverGrantRepository != null
-                    ? doctorCoverGrantRepository.findActiveCoveredVisitIds(docStaffId, LocalDateTime.now())
-                    : Collections.emptySet();
+            LocalDateTime nowDt = LocalDateTime.now();
+            coveredIds = visits.stream()
+                    .filter(v -> v.hasActiveCoverGrantForDoctor(docStaffId, nowDt))
+                    .map(Visit::getVisitId)
+                    .collect(Collectors.toSet());
             visits = visits.stream()
                     .filter(v -> (v.getPrimaryDoctor() != null && docStaffId.equals(v.getPrimaryDoctor().getStaffId()))
                             || coveredIds.contains(v.getVisitId()))

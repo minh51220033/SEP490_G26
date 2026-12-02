@@ -3,8 +3,11 @@ package com.cvdcms.service.impl;
 import com.cvdcms.DTO.*;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO;
+import com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.PrescriptionService;
+import com.cvdcms.service.VisitPrescriptionStore;
 import com.cvdcms.util.StockMovementNoteCodec;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +27,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class PrescriptionServiceImpl implements PrescriptionService {
 
-    private final PrescriptionRepository prescriptionRepository;
+    private final VisitPrescriptionStore visitPrescriptionStore;
     private final InventoryItemRepository inventoryItemRepository;
     private final VisitRepository visitRepository;
     private final StaffProfileRepository staffProfileRepository;
@@ -39,8 +42,6 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     private InvoiceRepository invoiceRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private InvoiceItemRepository invoiceItemRepository;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private DoctorCoverGrantRepository doctorCoverGrantRepository;
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entityManager;
 
@@ -162,7 +163,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     @Override
     @Transactional(readOnly = true)
     public List<PrescriptionResponseDTO> getPrescriptionsByVisit(Long visitId) {
-        return prescriptionRepository.findByVisit_VisitIdOrderByCreatedAtDesc(visitId).stream()
+        return visitPrescriptionStore.findByVisitId(visitId).stream()
                 .map(this::mapToPrescriptionResponseDTO)
                 .collect(Collectors.toList());
     }
@@ -170,7 +171,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     @Override
     @Transactional(readOnly = true)
     public PrescriptionResponseDTO getPrescriptionById(Long prescriptionId) {
-        Prescription prescription = prescriptionRepository.findById(prescriptionId)
+        PrescriptionEntryVO prescription = visitPrescriptionStore.findById(prescriptionId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn thuốc."));
         return mapToPrescriptionResponseDTO(prescription);
     }
@@ -186,7 +187,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
                 ? request.getClientRequestId().trim()
                 : null;
         if (normalizedRequestId != null) {
-            Optional<Prescription> existing = prescriptionRepository.findByClientRequestId(normalizedRequestId);
+            Optional<PrescriptionEntryVO> existing = visitPrescriptionStore.findByClientRequestId(normalizedRequestId);
             if (existing.isPresent()) {
                 log.info("Phát hiện yêu cầu kê đơn trùng lặp clientRequestId={} → trả về đơn đã lưu {}",
                         normalizedRequestId, existing.get().getPrescriptionCode());
@@ -242,7 +243,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         validateDoctorForPrescription(doctor, visit, targetBranch);
         validatePatientAllergySafety(patient, request);
 
-        Prescription prescription = new Prescription();
+        PrescriptionEntryVO prescription = new PrescriptionEntryVO();
         prescription.setPrescriptionCode(generateUniquePrescriptionCode());
         prescription.setClientRequestId(normalizedRequestId);
         prescription.setVisit(visit);
@@ -280,7 +281,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         // Bác sĩ chỉ xem tồn kho tham khảo khi kê đơn — KHÔNG tự ý trừ kho.
         // Việc bệnh nhân có mua thuốc tại phòng khám hay không và xuất kho FEFO do Kế toán quyết định khi lập hóa đơn.
         prescription.setInventoryDeducted(false);
-        Prescription saved = prescriptionRepository.saveAndFlush(prescription);
+        PrescriptionEntryVO saved = visitPrescriptionStore.save(prescription);
 
         log.info("Đã tạo đơn thuốc {} (ID={}) tại chi nhánh {} (chỉ tham khảo tồn kho, chờ Kế toán quyết định mua thuốc & xuất kho)",
                 saved.getPrescriptionCode(), saved.getPrescriptionId(), targetBranch.getBranchName());
@@ -297,7 +298,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         if (request == null || request.getItems() == null || request.getItems().isEmpty()) {
             throw new IllegalArgumentException("Đơn thuốc cập nhật phải có ít nhất 1 loại thuốc!");
         }
-        Prescription prescription = prescriptionRepository.findByIdForUpdate(prescriptionId)
+        PrescriptionEntryVO prescription = visitPrescriptionStore.findByIdForUpdate(prescriptionId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn thuốc."));
 
         assertPrescriptionMutableForEditOrCancel(prescription, "sửa");
@@ -310,15 +311,15 @@ public class PrescriptionServiceImpl implements PrescriptionService {
 
         Map<Long, BigDecimal> oldQtyByItem = new HashMap<>();
         if (prescription.getItems() != null) {
-            for (PrescriptionItem oldItem : prescription.getItems()) {
-                InventoryItem med = oldItem.getMedication();
-                if (med != null && med.getItemId() != null && oldItem.getQuantity() != null) {
-                    oldQtyByItem.merge(med.getItemId(), oldItem.getQuantity(), BigDecimal::add);
+            for (PrescriptionItemVO oldItem : prescription.getItems()) {
+                Long medId = oldItem.getMedication() != null ? oldItem.getMedication().getItemId() : oldItem.getMedicationId();
+                if (medId != null && oldItem.getQuantity() != null) {
+                    oldQtyByItem.merge(medId, oldItem.getQuantity(), BigDecimal::add);
                 }
             }
         }
 
-        Prescription tempHolder = new Prescription();
+        PrescriptionEntryVO tempHolder = new PrescriptionEntryVO();
         TreeMap<Long, BigDecimal> newQtyByItem = new TreeMap<>();
         Map<Long, InventoryItem> itemById = new HashMap<>();
         Map<Long, String> drugNameByItem = new HashMap<>();
@@ -386,12 +387,12 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         }
 
         prescription.getItems().clear();
-        for (PrescriptionItem newItem : tempHolder.getItems()) {
+        for (PrescriptionItemVO newItem : tempHolder.getItems()) {
             newItem.setPrescription(prescription);
             prescription.getItems().add(newItem);
         }
 
-        Prescription saved = prescriptionRepository.saveAndFlush(prescription);
+        PrescriptionEntryVO saved = visitPrescriptionStore.save(prescription);
         log.info("Đã cập nhật đơn thuốc {} (ID={}) và đồng bộ chênh lệch kho.", saved.getPrescriptionCode(), saved.getPrescriptionId());
         if (careEventPublisher != null && saved.getPrescriptionId() != null
                 && Boolean.TRUE.equals(request.getRequirePostPrescriptionCare())) {
@@ -403,7 +404,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PrescriptionResponseDTO cancelPrescription(Long prescriptionId, String reason) {
-        Prescription prescription = prescriptionRepository.findByIdForUpdate(prescriptionId)
+        PrescriptionEntryVO prescription = visitPrescriptionStore.findByIdForUpdate(prescriptionId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn thuốc."));
 
         if (prescription.getStatus() == PrescriptionStatus.CANCELLED) {
@@ -424,7 +425,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         prescription.setStatus(PrescriptionStatus.CANCELLED);
         prescription.setChoiceNote(cleanReason);
         prescription.setHandledAt(LocalDateTime.now());
-        Prescription saved = prescriptionRepository.saveAndFlush(prescription);
+        PrescriptionEntryVO saved = visitPrescriptionStore.save(prescription);
         log.info("Đã hủy đơn thuốc {} (ID={}) và hoàn kho hợp lệ.", saved.getPrescriptionCode(), saved.getPrescriptionId());
         return mapToPrescriptionResponseDTO(saved);
     }
@@ -432,7 +433,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deletePrescription(Long prescriptionId) {
-        Prescription prescription = prescriptionRepository.findByIdForUpdate(prescriptionId)
+        PrescriptionEntryVO prescription = visitPrescriptionStore.findByIdForUpdate(prescriptionId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn thuốc."));
 
         assertPrescriptionMutableForEditOrCancel(prescription, "xóa");
@@ -446,7 +447,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         }
 
         deleteLinkedCareTasks(prescription);
-        prescriptionRepository.delete(prescription);
+        visitPrescriptionStore.delete(prescription);
         log.info("Đã xóa đơn thuốc ID: {} (lịch sử kho được bảo toàn).", prescriptionId);
     }
 
@@ -454,7 +455,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
      * Xuất kho FEFO theo đơn thuốc (được dùng bởi luồng sửa tăng số lượng đơn đã trừ kho và kiểm thử FEFO).
      */
     public List<StockMovement> deductInventoryFefoForPrescription(
-            Prescription prescription,
+            PrescriptionEntryVO prescription,
             Branch branch,
             StaffProfile issuer,
             TreeMap<Long, BigDecimal> requestedQtyByItem,
@@ -540,7 +541,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         return movements;
     }
 
-    private void restoreAllDeductedStockForPrescription(Prescription prescription, String reason) {
+    private void restoreAllDeductedStockForPrescription(PrescriptionEntryVO prescription, String reason) {
         List<StockMovement> history = stockMovementRepository.findByReferenceWithDetails("PRESCRIPTION", prescription.getPrescriptionId());
         if (history == null || history.isEmpty()) {
             return;
@@ -606,7 +607,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     }
 
     private void returnPartialStockForPrescription(
-            Prescription prescription,
+            PrescriptionEntryVO prescription,
             Branch branch,
             StaffProfile issuer,
             TreeMap<Long, BigDecimal> qtyToReturnByItem,
@@ -708,9 +709,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
                 && doctor.getStaffId().equals(visit.getPrimaryDoctor().getStaffId())) {
             return;
         }
-        if (visit != null && doctorCoverGrantRepository != null && doctorCoverGrantRepository
-                .existsByVisitVisitIdAndCoveringDoctorStaffIdAndRevokedAtIsNullAndExpiresAtAfter(
-                        visit.getVisitId(), doctor.getStaffId(), LocalDateTime.now())) {
+        if (visit != null && visit.hasActiveCoverGrantForDoctor(doctor.getStaffId(), LocalDateTime.now())) {
             return;
         }
         Long branchId = targetBranch != null ? targetBranch.getBranchId() : null;
@@ -730,7 +729,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         }
     }
 
-    private void assertPrescriptionMutableForEditOrCancel(Prescription prescription, String actionVerb) {
+    private void assertPrescriptionMutableForEditOrCancel(PrescriptionEntryVO prescription, String actionVerb) {
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 prescription.getVisit(),
                 "Bệnh án lâm sàng đã khóa bất biến. Không thể " + actionVerb + " đơn thuốc");
@@ -761,7 +760,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     }
 
     private void buildAndValidatePrescriptionItems(
-            Prescription prescription,
+            PrescriptionEntryVO prescription,
             List<PrescriptionItemRequestDTO> itemDTOs,
             TreeMap<Long, BigDecimal> requestedQtyByItem,
             Map<Long, InventoryItem> itemById,
@@ -784,7 +783,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
                 }
             }
 
-            PrescriptionItem item = new PrescriptionItem();
+            PrescriptionItemVO item = new PrescriptionItemVO();
             item.setPrescription(prescription);
             item.setMedication(med);
             item.setDrugName(
@@ -834,7 +833,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         }
     }
 
-    private void assertNotReferencedByActiveInvoices(Prescription prescription) {
+    private void assertNotReferencedByActiveInvoices(PrescriptionEntryVO prescription) {
         Long prescriptionId = prescription.getPrescriptionId();
         if (prescriptionId == null) return;
         if (invoiceRepository != null && prescription.getPatientProfile() != null) {
@@ -852,7 +851,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         }
     }
 
-    private void deleteLinkedCareTasks(Prescription prescription) {
+    private void deleteLinkedCareTasks(PrescriptionEntryVO prescription) {
         Long prescriptionId = prescription.getPrescriptionId();
         if (prescriptionId == null) return;
         if (crmTaskRepository != null && prescription.getPatientProfile() != null) {
@@ -870,7 +869,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         }
     }
 
-    private PrescriptionResponseDTO mapToPrescriptionResponseDTO(Prescription p) {
+    private PrescriptionResponseDTO mapToPrescriptionResponseDTO(PrescriptionEntryVO p) {
         PatientProfile patient = p.getPatientProfile();
         StaffProfile doctor = p.getDoctor();
         Branch branch = p.getBranch();
@@ -886,7 +885,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         List<PrescriptionItemResponseDTO> itemDTOs = new ArrayList<>();
         BigDecimal totalPrescAmount = BigDecimal.ZERO;
         if (p.getItems() != null) {
-            for (PrescriptionItem it : p.getItems()) {
+            for (PrescriptionItemVO it : p.getItems()) {
                 BigDecimal uPrice = (it.getUnitPrice() != null && it.getUnitPrice().compareTo(BigDecimal.ZERO) > 0)
                         ? it.getUnitPrice()
                         : getEstimatedPriceForDrug(it.getDrugName());
@@ -901,7 +900,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
 
                 itemDTOs.add(PrescriptionItemResponseDTO.builder()
                         .itemId(it.getItemId())
-                        .medicationId(it.getMedication() != null ? it.getMedication().getItemId() : null)
+                        .medicationId(it.getMedication() != null ? it.getMedication().getItemId() : it.getMedicationId())
                         .drugName(it.getDrugName())
                         .dosage(it.getDosage())
                         .durationDays(it.getDurationDays())

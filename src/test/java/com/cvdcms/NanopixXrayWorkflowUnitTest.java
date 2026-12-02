@@ -58,12 +58,11 @@ class NanopixXrayWorkflowUnitTest {
     @Mock private PatientProfileRepository patientProfileRepository;
     @Mock private VisitRepository visitRepository;
     @Mock private StaffProfileRepository staffProfileRepository;
-    @Mock private ParaclinicalOrderItemRepository paraclinicalOrderItemRepository;
+    @Mock private com.cvdcms.service.PerformedParaclinicalStore paraclinicalOrderItemRepository;
     @Mock private MedicalAttachmentRepository attachmentRepository;
     @Mock private UserRepository userRepository;
     @Mock private NanoPixIntegrationService nanoPixIntegrationService;
     @Mock private BranchRepository branchRepository;
-    @Mock private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
 
     private NanoPixIntegrationServiceImpl integrationService;
     private NanopixXrayServiceImpl xrayService;
@@ -97,18 +96,14 @@ class NanopixXrayWorkflowUnitTest {
                 attachmentRepository,
                 userRepository,
                 nanoPixIntegrationService,
-                branchRepository,
-                staffBranchAssignmentRepository
+                branchRepository
         );
 
         // Doctor User
         doctorUser = new User();
         doctorUser.setUserId(10L);
         doctorUser.setUsername("doctor_nam");
-        Role doctorRole = new Role();
-        doctorRole.setRoleId(2L);
-        doctorRole.setRoleName("BAC_SI");
-        doctorUser.setRoles(Set.of(doctorRole));
+        doctorUser.setPrimaryRole(com.cvdcms.entity.enums.PrimaryRole.DOCTOR);
 
         doctorStaff = new StaffProfile();
         doctorStaff.setStaffId(100L);
@@ -119,10 +114,7 @@ class NanopixXrayWorkflowUnitTest {
         patientUser = new User();
         patientUser.setUserId(20L);
         patientUser.setUsername("patient_an");
-        Role patientRole = new Role();
-        patientRole.setRoleId(5L);
-        patientRole.setRoleName("BENH_NHAN");
-        patientUser.setRoles(Set.of(patientRole));
+        patientUser.setPrimaryRole(com.cvdcms.entity.enums.PrimaryRole.PATIENT);
 
         // Patient Profile
         patient1 = new PatientProfile();
@@ -359,14 +351,17 @@ class NanopixXrayWorkflowUnitTest {
         when(patientProfileRepository.findById(200L)).thenReturn(Optional.of(patient1));
         when(visitRepository.findById(500L)).thenReturn(Optional.of(visit1));
 
-        ParaclinicalOrder order = new ParaclinicalOrder();
-        order.setOrderId(70L);
-        order.setVisit(visit1);
-
-        ParaclinicalOrderItem item = new ParaclinicalOrderItem();
-        item.setOrderItemId(701L);
-        item.setOrder(order);
-        item.setStatus(ParaclinicalOrderItemStatus.WAITING);
+        PerformedService item = new PerformedService();
+        item.setPerformedId(701L);
+        item.setVisit(visit1);
+        item.setStatus(com.cvdcms.entity.enums.PerformedServiceStatus.IN_PROGRESS);
+        com.cvdcms.entity.vo.PerformedExecutionResultVO execVo = new com.cvdcms.entity.vo.PerformedExecutionResultVO();
+        execVo.setRecordType("PARACLINICAL");
+        com.cvdcms.entity.vo.PerformedExecutionResultVO.ParaclinicalMetaVO pm = new com.cvdcms.entity.vo.PerformedExecutionResultVO.ParaclinicalMetaVO();
+        pm.setOrderId(70L);
+        pm.setItemStatus(ParaclinicalOrderItemStatus.WAITING);
+        execVo.setParaclinical(pm);
+        item.setExecutionAndResult(execVo);
 
         when(paraclinicalOrderItemRepository.findById(701L)).thenReturn(Optional.of(item));
         when(auditLogRepository.save(any(SystemAuditLog.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -381,7 +376,7 @@ class NanopixXrayWorkflowUnitTest {
         NanopixXrayResponseDTO result = xrayService.reconcileXray(1L, dto, 10L);
 
         assertNotNull(result);
-        assertEquals(ParaclinicalOrderItemStatus.COMPLETED, item.getStatus());
+        assertEquals(ParaclinicalOrderItemStatus.COMPLETED, item.getExecutionAndResult().getParaclinical().getItemStatus());
         verify(paraclinicalOrderItemRepository, times(1)).save(item);
         verify(attachmentRepository, times(1)).save(any());
     }

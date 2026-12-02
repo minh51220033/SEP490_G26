@@ -30,12 +30,10 @@ import static org.mockito.Mockito.*;
 class DiagnosisOdontogramUnitTest {
 
     @Mock private ExaminationDiagnosisRepository diagnosisRepository;
-    @Mock private Icd10DiseaseRepository icd10DiseaseRepository;
     @Mock private VisitRepository visitRepository;
-    @Mock private ClinicalExaminationRepository clinicalExamRepository;
     @Mock private StaffProfileRepository staffProfileRepository;
     @Mock private PerformedServiceRepository performedServiceRepository;
-    @Mock private PrescriptionRepository prescriptionRepository;
+    @Mock private com.cvdcms.service.VisitPrescriptionStore prescriptionRepository;
     @Mock private AppointmentRepository appointmentRepository;
     @Mock private PatientProfileRepository patientProfileRepository;
     @Mock private InvoiceRepository invoiceRepository;
@@ -45,16 +43,12 @@ class DiagnosisOdontogramUnitTest {
     private Icd10RestController icd10RestController;
 
     private Visit mockVisit;
-    private Icd10Disease mockDisease;
-    private ClinicalExamination mockExam;
 
     @BeforeEach
     void setUp() {
         diagnosisService = new DiagnosisServiceImpl(
                 diagnosisRepository,
-                icd10DiseaseRepository,
                 visitRepository,
-                clinicalExamRepository,
                 staffProfileRepository,
                 performedServiceRepository,
                 prescriptionRepository,
@@ -73,15 +67,6 @@ class DiagnosisOdontogramUnitTest {
         PatientProfile patient = new PatientProfile();
         patient.setFullName("Nguyen Van A");
         mockVisit.setPatientProfile(patient);
-
-        mockDisease = new Icd10Disease();
-        mockDisease.setIcd10Code("K02.1");
-        mockDisease.setDiseaseNameVi("Sâu ngà răng");
-        mockDisease.setDiseaseNameEn("Caries of dentine");
-
-        mockExam = new ClinicalExamination();
-        mockExam.setExamId(50L);
-        mockExam.setVisit(mockVisit);
     }
 
     @Test
@@ -96,8 +81,6 @@ class DiagnosisOdontogramUnitTest {
                 .build();
 
         when(visitRepository.findWithDetailsById(100L)).thenReturn(Optional.of(mockVisit));
-        when(icd10DiseaseRepository.findByIcd10Code("K02.1")).thenReturn(Optional.of(mockDisease));
-        when(clinicalExamRepository.findByVisit_VisitId(100L)).thenReturn(Optional.of(mockExam));
         when(diagnosisRepository.findByVisit_VisitId(100L)).thenReturn(new ArrayList<>());
 
         when(diagnosisRepository.save(any(ExaminationDiagnosis.class))).thenAnswer(invocation -> {
@@ -133,8 +116,6 @@ class DiagnosisOdontogramUnitTest {
                 .build();
 
         when(visitRepository.findWithDetailsById(100L)).thenReturn(Optional.of(mockVisit));
-        when(icd10DiseaseRepository.findByIcd10Code("K02.1")).thenReturn(Optional.of(mockDisease));
-        when(clinicalExamRepository.findByVisit_VisitId(100L)).thenReturn(Optional.of(mockExam));
         when(diagnosisRepository.findByVisit_VisitId(100L)).thenReturn(List.of(oldMain));
 
         when(diagnosisRepository.save(any(ExaminationDiagnosis.class))).thenAnswer(invocation -> {
@@ -166,8 +147,6 @@ class DiagnosisOdontogramUnitTest {
                 .build();
 
         when(visitRepository.findWithDetailsById(100L)).thenReturn(Optional.of(mockVisit));
-        when(icd10DiseaseRepository.findByIcd10Code("K02.1")).thenReturn(Optional.of(mockDisease));
-        when(clinicalExamRepository.findByVisit_VisitId(100L)).thenReturn(Optional.of(mockExam));
         when(diagnosisRepository.findByVisit_VisitId(100L)).thenReturn(new ArrayList<>());
         when(diagnosisRepository.save(any(ExaminationDiagnosis.class))).thenAnswer(invocation -> {
             ExaminationDiagnosis ed = invocation.getArgument(0);

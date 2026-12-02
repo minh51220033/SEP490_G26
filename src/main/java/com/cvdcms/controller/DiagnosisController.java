@@ -67,13 +67,11 @@ public class DiagnosisController {
     private final com.cvdcms.security.DoctorVisitAccess doctorVisitAccess;
     private final com.cvdcms.service.ClinicalWorkflowService clinicalWorkflowService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.DoctorCoverGrantRepository doctorCoverGrantRepository;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.repository.ClinicalQueueTicketRepository clinicalQueueTicketRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.repository.SystemAuditLogRepository systemAuditLogRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.ParaclinicalOrderItemRepository paraclinicalOrderItemRepository;
+    private com.cvdcms.service.PerformedParaclinicalStore paraclinicalOrderItemRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.security.UrlIdCodec urlIdCodec = new com.cvdcms.security.UrlIdCodec();
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -82,14 +80,6 @@ public class DiagnosisController {
     private com.cvdcms.service.OverdueVisitCleanupService overdueVisitCleanupService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.DoctorClinicalCapabilityService capabilityService;
-
-    /**
-     * [Hàm hỗ trợ]: Tiêm dependency tùy chọn `DoctorCoverGrantRepository` (hỗ trợ kiểm thử và ủy quyền khám thay).
-     */
-    public void setDoctorCoverGrantRepository(
-            com.cvdcms.repository.DoctorCoverGrantRepository doctorCoverGrantRepository) {
-        this.doctorCoverGrantRepository = doctorCoverGrantRepository;
-    }
 
     /**
      * [Hàm hỗ trợ]: Tiêm dependency tùy chọn `ClinicalQueueTicketRepository` (hỗ trợ kiểm thử và kiểm tra phiếu hàng chờ).
@@ -370,16 +360,13 @@ public class DiagnosisController {
             LocalDate today = LocalDate.now(com.cvdcms.service.ClinicQueueCoordinatorService.CLINIC_ZONE);
             if (currentDoctor != null) {
                 final Long docStaffId = currentDoctor.getStaffId();
-                java.util.Set<Long> coveredIds = doctorCoverGrantRepository != null
-                        ? doctorCoverGrantRepository.findActiveCoveredVisitIds(docStaffId,
-                                java.time.LocalDateTime.now())
-                        : java.util.Collections.<Long>emptySet();
+                LocalDateTime nowDt = LocalDateTime.now();
                 List<Visit> myActiveVisits = diagnosisService.getAvailableVisitsForDiagnosis(branchId).stream()
                         .filter(v -> v.getStatus() == VisitStatus.IN_EXAM || v.getStatus() == VisitStatus.IN_TREATMENT)
                         .filter(v -> v.getCheckInAt() != null && v.getCheckInAt().toLocalDate().equals(today))
                         .filter(v -> (v.getPrimaryDoctor() != null
                                 && docStaffId.equals(v.getPrimaryDoctor().getStaffId()))
-                                || coveredIds.contains(v.getVisitId()))
+                                || v.hasActiveCoverGrantForDoctor(docStaffId, nowDt))
                         .toList();
                 if (!myActiveVisits.isEmpty()) {
                     visitId = myActiveVisits.get(0).getVisitId();
@@ -438,10 +425,7 @@ public class DiagnosisController {
                 && currentDoctor.getStaffId().equals(visit.getPrimaryDoctor().getStaffId())) {
             return true;
         }
-        return doctorCoverGrantRepository != null
-                && doctorCoverGrantRepository
-                        .existsByVisitVisitIdAndCoveringDoctorStaffIdAndRevokedAtIsNullAndExpiresAtAfter(
-                                visit.getVisitId(), currentDoctor.getStaffId(), LocalDateTime.now());
+        return visit.hasActiveCoverGrantForDoctor(currentDoctor.getStaffId(), LocalDateTime.now());
     }
 
     /**
@@ -769,13 +753,11 @@ public class DiagnosisController {
                 : visitRepository.findAll();
         if (!isAdmin && currentDoctor != null) {
             final Long docStaffId = currentDoctor.getStaffId();
-            java.util.Set<Long> coveredIds = doctorCoverGrantRepository != null
-                    ? doctorCoverGrantRepository.findActiveCoveredVisitIds(docStaffId, LocalDateTime.now())
-                    : java.util.Collections.emptySet();
+            LocalDateTime nowDt = LocalDateTime.now();
             otherVisits = otherVisits.stream()
                     .filter(v -> v.getVisitId().equals(visitId)
                             || (v.getPrimaryDoctor() != null && docStaffId.equals(v.getPrimaryDoctor().getStaffId()))
-                            || coveredIds.contains(v.getVisitId()))
+                            || v.hasActiveCoverGrantForDoctor(docStaffId, nowDt))
                     .toList();
         }
 
@@ -1136,13 +1118,11 @@ public class DiagnosisController {
                 : visitRepository.findAll();
         if (!isAdmin && currentDoctor != null) {
             final Long docStaffId = currentDoctor.getStaffId();
-            java.util.Set<Long> coveredIds = doctorCoverGrantRepository != null
-                    ? doctorCoverGrantRepository.findActiveCoveredVisitIds(docStaffId, LocalDateTime.now())
-                    : java.util.Collections.emptySet();
+            LocalDateTime nowDt = LocalDateTime.now();
             allVisits = allVisits.stream()
                     .filter(v -> v.getVisitId().equals(visitId)
                             || (v.getPrimaryDoctor() != null && docStaffId.equals(v.getPrimaryDoctor().getStaffId()))
-                            || coveredIds.contains(v.getVisitId()))
+                            || v.hasActiveCoverGrantForDoctor(docStaffId, nowDt))
                     .toList();
         }
 
@@ -1493,7 +1473,7 @@ public class DiagnosisController {
                     Map<String, Object> item = new java.util.LinkedHashMap<>();
                     item.put("id", "npx-" + entry.getLogId());
                     item.put("imageUrl", u);
-                    ParaclinicalOrderItem matchedItem = (meta.getMatchedItemId() != null && paraclinicalOrderItemRepository != null)
+                    PerformedService matchedItem = (meta.getMatchedItemId() != null && paraclinicalOrderItemRepository != null)
                             ? paraclinicalOrderItemRepository.findById(meta.getMatchedItemId()).orElse(null)
                             : null;
                     Visit matchedVisit = (meta.getMatchedVisitId() != null && visitRepository != null)

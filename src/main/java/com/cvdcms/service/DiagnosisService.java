@@ -4,8 +4,8 @@ import com.cvdcms.DTO.ClinicalCompletionCheckDTO;
 import com.cvdcms.DTO.DiagnosisRequestDTO;
 import com.cvdcms.DTO.DiagnosisResponseDTO;
 import com.cvdcms.DTO.GeneralExaminationRequestDTO;
-import com.cvdcms.entity.ClinicalExamination;
 import com.cvdcms.entity.Visit;
+import com.cvdcms.entity.vo.VisitClinicalExamVO;
 
 import java.util.List;
 
@@ -33,7 +33,7 @@ public interface DiagnosisService {
 
     Visit reopenClinicalExamination(Long visitId, String reason);
 
-    ClinicalExamination getClinicalExaminationByVisitId(Long visitId);
+    VisitClinicalExamVO getClinicalExaminationByVisitId(Long visitId);
 
     GeneralExaminationRequestDTO getGeneralExamination(Long visitId);
 

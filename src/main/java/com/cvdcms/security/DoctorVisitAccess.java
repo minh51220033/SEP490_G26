@@ -7,32 +7,30 @@ import com.cvdcms.entity.PatientProfile;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.SystemAuditLog;
 import com.cvdcms.entity.TreatmentPlan;
-import com.cvdcms.entity.TreatmentPlanInstallment;
 import com.cvdcms.entity.TreatmentPlanItem;
-import com.cvdcms.entity.TreatmentPlanStage;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.Visit;
 import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.entity.enums.UserType;
+import com.cvdcms.entity.vo.TreatmentPlanInstallmentVO;
+import com.cvdcms.entity.vo.TreatmentPlanStageVO;
 import com.cvdcms.repository.AppointmentRepository;
 import com.cvdcms.repository.MedicalAttachmentRepository;
 import com.cvdcms.repository.CrmTaskRepository;
-import com.cvdcms.repository.DoctorCoverGrantRepository;
 import com.cvdcms.repository.ExaminationDiagnosisRepository;
 import com.cvdcms.repository.LaboOrderRepository;
-import com.cvdcms.repository.ParaclinicalOrderItemRepository;
 import com.cvdcms.repository.PatientProfileRepository;
 import com.cvdcms.repository.PerformedServiceRepository;
-import com.cvdcms.repository.PrescriptionRepository;
 import com.cvdcms.repository.StaffProfileRepository;
+import com.cvdcms.service.PerformedParaclinicalStore;
+import com.cvdcms.service.VisitPrescriptionStore;
 import com.cvdcms.repository.SystemAuditLogRepository;
-import com.cvdcms.repository.TreatmentPlanInstallmentRepository;
 import com.cvdcms.repository.TreatmentPlanItemRepository;
 import com.cvdcms.repository.TreatmentPlanRepository;
-import com.cvdcms.repository.TreatmentPlanStageRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.repository.VisitRepository;
-import com.cvdcms.repository.WorkflowExecutionRepository;
+import com.cvdcms.service.PerformedWorkflowStore;
+import com.cvdcms.service.TreatmentPlanStore;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,19 +54,18 @@ public class DoctorVisitAccess {
     private final StaffProfileRepository staff;
     private final UserRepository users;
     private final ExaminationDiagnosisRepository diagnoses;
-    private final PrescriptionRepository prescriptions;
+    private final VisitPrescriptionStore prescriptions;
     private final PerformedServiceRepository performedServices;
-    private final ParaclinicalOrderItemRepository paraclinicalItems;
-    private final DoctorCoverGrantRepository coverGrants;
+    private final PerformedParaclinicalStore paraclinicalItems;
     private final MedicalAttachmentRepository photos;
-    private final WorkflowExecutionRepository workflowExecutions;
+    private final PerformedWorkflowStore workflowExecutions;
     private final SystemAuditLogRepository audits;
 
     @Autowired(required = false)
     private TreatmentPlanRepository treatmentPlans;
 
     @Autowired(required = false)
-    private TreatmentPlanStageRepository treatmentPlanStages;
+    private TreatmentPlanStore treatmentPlanStore;
 
     @Autowired(required = false)
     private TreatmentPlanItemRepository treatmentPlanItems;
@@ -87,9 +84,6 @@ public class DoctorVisitAccess {
 
     @Autowired(required = false)
     private com.cvdcms.service.DoctorClinicalCapabilityService capabilityService;
-
-    @Autowired(required = false)
-    private TreatmentPlanInstallmentRepository treatmentPlanInstallments;
 
     @Autowired(required = false)
     private com.cvdcms.repository.ClinicalQueueTicketRepository queueTickets;
@@ -170,7 +164,7 @@ public class DoctorVisitAccess {
      */
     public void requireParaclinicalItem(HttpSession session, Long id) {
         var item = paraclinicalItems.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        require(session, item.getOrder().getVisit().getVisitId());
+        require(session, item.getVisit().getVisitId());
     }
 
     /**
@@ -185,7 +179,7 @@ public class DoctorVisitAccess {
         Visit activeVisit = requireActiveClinicalExam(session, activeVisitId);
         var item = paraclinicalItems.findById(orderItemId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chỉ định cận lâm sàng."));
-        Visit originVisit = item.getOrder() != null ? item.getOrder().getVisit() : null;
+        Visit originVisit = item.getVisit();
         Long activePatientId = activeVisit.getPatientProfile() != null ? activeVisit.getPatientProfile().getProfileId() : null;
         Long originPatientId = (originVisit != null && originVisit.getPatientProfile() != null)
                 ? originVisit.getPatientProfile().getProfileId()
@@ -232,8 +226,7 @@ public class DoctorVisitAccess {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản không có hồ sơ bác sĩ."));
         boolean primary = visit.getPrimaryDoctor() != null &&
                 doctor.getStaffId().equals(visit.getPrimaryDoctor().getStaffId());
-        if (!primary && !coverGrants.existsByVisitVisitIdAndCoveringDoctorStaffIdAndRevokedAtIsNullAndExpiresAtAfter(
-                        visitId, doctor.getStaffId(), LocalDateTime.now())) {
+        if (!primary && !visit.hasActiveCoverGrantForDoctor(doctor.getStaffId(), LocalDateTime.now())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Ca khám không được phân công cho bác sĩ hiện tại.");
         }
         if (!primary) {
@@ -397,8 +390,7 @@ public class DoctorVisitAccess {
         StaffProfile doctor = staff.findByUserUserId(user.getUserId()).orElse(null);
         boolean primary = doctor != null && visit.getPrimaryDoctor() != null
                 && doctor.getStaffId().equals(visit.getPrimaryDoctor().getStaffId());
-        if (primary || (doctor != null && coverGrants.existsByVisitVisitIdAndCoveringDoctorStaffIdAndRevokedAtIsNullAndExpiresAtAfter(
-                visitId, doctor.getStaffId(), LocalDateTime.now()))) {
+        if (primary || (doctor != null && visit.hasActiveCoverGrantForDoctor(doctor.getStaffId(), LocalDateTime.now()))) {
             return;
         }
         Long visitBranchId = visit.getBranch() != null ? visit.getBranch().getBranchId() : null;
@@ -544,11 +536,11 @@ public class DoctorVisitAccess {
      * [Mục đích]: Tải `TreatmentPlanStage` và kiểm tra quyền ghi trên kế hoạch điều trị cha qua `requireTreatmentPlanWrite`.
      */
     public void requireTreatmentStage(HttpSession session, Long stageId) {
-        if (treatmentPlanStages == null) {
+        if (treatmentPlanStore == null) {
             requireAuthenticatedUser(session);
             return;
         }
-        TreatmentPlanStage stage = treatmentPlanStages.findById(stageId)
+        TreatmentPlanStageVO stage = treatmentPlanStore.findStageById(stageId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy giai đoạn điều trị."));
         if (stage.getPlan() != null) {
             requireTreatmentPlanWrite(session, stage.getPlan().getPlanId());
@@ -602,8 +594,7 @@ public class DoctorVisitAccess {
             StaffProfile callerDoctor = staff.findByUserUserId(user.getUserId()).orElse(null);
             if (callerDoctor != null && order.getVisit().getPrimaryDoctor() != null
                     && !callerDoctor.getStaffId().equals(order.getVisit().getPrimaryDoctor().getStaffId())
-                    && !coverGrants.existsByVisitVisitIdAndCoveringDoctorStaffIdAndRevokedAtIsNullAndExpiresAtAfter(
-                            order.getVisit().getVisitId(), callerDoctor.getStaffId(), LocalDateTime.now())) {
+                    && !order.getVisit().hasActiveCoverGrantForDoctor(callerDoctor.getStaffId(), LocalDateTime.now())) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền sửa phiếu labo thuộc ca khám của bác sĩ khác.");
             }
         }
@@ -675,11 +666,11 @@ public class DoctorVisitAccess {
      * [Mục đích]: Cho phép Admin, nhân sự Tài chính/Lễ tân trong đúng chi nhánh của kế hoạch, hoặc bác sĩ có quyền ghi kế hoạch qua `requireTreatmentPlanWrite`.
      */
     public void requireTreatmentInstallment(HttpSession session, Long installmentId) {
-        if (treatmentPlanInstallments == null) {
+        if (treatmentPlanStore == null) {
             requireAuthenticatedUser(session);
             return;
         }
-        TreatmentPlanInstallment installment = treatmentPlanInstallments.findById(installmentId)
+        TreatmentPlanInstallmentVO installment = treatmentPlanStore.findInstallmentById(installmentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy đợt thanh toán."));
         if (installment.getPlan() != null) {
             User user = requireAuthenticatedUser(session);
@@ -757,8 +748,7 @@ public class DoctorVisitAccess {
         if (visit.getPrimaryDoctor() != null && doctor.getStaffId().equals(visit.getPrimaryDoctor().getStaffId())) {
             return true;
         }
-        if (coverGrants != null && coverGrants.existsByVisitVisitIdAndCoveringDoctorStaffIdAndRevokedAtIsNullAndExpiresAtAfter(
-                visit.getVisitId(), doctor.getStaffId(), LocalDateTime.now())) {
+        if (visit.hasActiveCoverGrantForDoctor(doctor.getStaffId(), LocalDateTime.now())) {
             return true;
         }
         if (visitBranchId == null) {
@@ -899,11 +889,18 @@ public class DoctorVisitAccess {
     /**
      * [Hàm hỗ trợ]: Trích `serviceId` gắn với mẫu quy trình của một `WorkflowExecution`.
      */
-    private Long serviceIdOfExecution(com.cvdcms.entity.WorkflowExecution ex) {
+    private Long serviceIdOfExecution(com.cvdcms.entity.PerformedService ex) {
         if (ex == null || ex.getService() == null) {
             return null;
         }
         return ex.getService().getServiceId();
+    }
+
+    private com.cvdcms.entity.enums.WorkflowExecutionStatus statusOfExecution(com.cvdcms.entity.PerformedService ex) {
+        if (ex == null || ex.getExecutionAndResult() == null || ex.getExecutionAndResult().getWorkflow() == null) {
+            return null;
+        }
+        return ex.getExecutionAndResult().getWorkflow().getStatus();
     }
 
     /**
@@ -933,10 +930,10 @@ public class DoctorVisitAccess {
             }
         }
         if (visitId != null && workflowExecutions != null) {
-            var execList = workflowExecutions.findByVisit_VisitId(visitId);
+            var execList = workflowExecutions.findByVisitId(visitId);
             if (execList != null) {
                 for (var ex : execList) {
-                    if (ex == null || ex.getStatus() == com.cvdcms.entity.enums.WorkflowExecutionStatus.CANCELLED) {
+                    if (ex == null || statusOfExecution(ex) == com.cvdcms.entity.enums.WorkflowExecutionStatus.CANCELLED) {
                         continue;
                     }
                     com.cvdcms.entity.Service srv = ex.getService();
@@ -945,7 +942,8 @@ public class DoctorVisitAccess {
                     }
                     Long sid = srv.getServiceId();
                     int mins = durationOf(srv);
-                    LocalDateTime at = ex.getStartedAt();
+                    LocalDateTime at = ex.getExecutionAndResult() != null && ex.getExecutionAndResult().getWorkflow() != null
+                            ? ex.getExecutionAndResult().getWorkflow().getStartedAt() : null;
                     EngagedService prev = byService.get(sid);
                     if (prev == null || (at != null && (prev.at() == null || at.isBefore(prev.at())))) {
                         byService.put(sid, new EngagedService(sid, mins, at));
@@ -990,7 +988,7 @@ public class DoctorVisitAccess {
             return false;
         }
         Long currentVisitId = visit.getVisitId();
-        var patientExecs = workflowExecutions.findByPatientProfile_ProfileIdOrderByStartedAtDesc(
+        var patientExecs = workflowExecutions.findByPatientIdOrderByStartedAtDesc(
                 visit.getPatientProfile().getProfileId());
         if (patientExecs == null) {
             return false;
@@ -999,8 +997,9 @@ public class DoctorVisitAccess {
             if (ex == null) {
                 continue;
             }
-            if (ex.getStatus() != com.cvdcms.entity.enums.WorkflowExecutionStatus.IN_PROGRESS
-                    && ex.getStatus() != com.cvdcms.entity.enums.WorkflowExecutionStatus.PAUSED) {
+            var st = statusOfExecution(ex);
+            if (st != com.cvdcms.entity.enums.WorkflowExecutionStatus.IN_PROGRESS
+                    && st != com.cvdcms.entity.enums.WorkflowExecutionStatus.PAUSED) {
                 continue;
             }
             Long exVisitId = ex.getVisit() != null ? ex.getVisit().getVisitId() : null;
@@ -1076,8 +1075,8 @@ public class DoctorVisitAccess {
         TreatmentPlanItem planItem = null;
         if (planItemId != null && treatmentPlanItems != null) {
             if (workflowExecutions != null) {
-                boolean hasItemExec = workflowExecutions.findByPlanItem_PlanItemId(planItemId).stream()
-                        .anyMatch(ex -> ex.getStatus() != com.cvdcms.entity.enums.WorkflowExecutionStatus.CANCELLED);
+                boolean hasItemExec = workflowExecutions.findByPlanItemId(planItemId).stream()
+                        .anyMatch(ex -> statusOfExecution(ex) != com.cvdcms.entity.enums.WorkflowExecutionStatus.CANCELLED);
                 if (hasItemExec) {
                     return;
                 }
@@ -1098,9 +1097,9 @@ public class DoctorVisitAccess {
                 if (stage != null) {
                     if (stage.getStageId() != null && workflowExecutions != null) {
                         final Long resolvedSid = targetServiceId;
-                        boolean stageHasOpenExec = workflowExecutions.findByPlanStage_StageId(stage.getStageId()).stream()
-                                .anyMatch(ex -> (ex.getStatus() == com.cvdcms.entity.enums.WorkflowExecutionStatus.IN_PROGRESS
-                                        || ex.getStatus() == com.cvdcms.entity.enums.WorkflowExecutionStatus.PAUSED)
+                        boolean stageHasOpenExec = workflowExecutions.findByPlanStageId(stage.getStageId()).stream()
+                                .anyMatch(ex -> (statusOfExecution(ex) == com.cvdcms.entity.enums.WorkflowExecutionStatus.IN_PROGRESS
+                                        || statusOfExecution(ex) == com.cvdcms.entity.enums.WorkflowExecutionStatus.PAUSED)
                                         && (resolvedSid == null || resolvedSid.equals(serviceIdOfExecution(ex))));
                         if (stageHasOpenExec) {
                             return;
@@ -1180,7 +1179,7 @@ public class DoctorVisitAccess {
             return 0;
         }
         int totalMinutes = 0;
-        for (TreatmentPlanStage st : plan.getStages()) {
+        for (TreatmentPlanStageVO st : plan.getStages()) {
             if (st == null) continue;
             if (!comboGroupId.equals(extractComboGroupId(st.getDescription()))) continue;
             if (st.getItems() == null) continue;

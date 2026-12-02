@@ -3,6 +3,7 @@ package com.cvdcms.entity;
 import com.cvdcms.entity.enums.InvoiceItemPaymentStatus;
 import com.cvdcms.entity.enums.InvoiceItemType;
 import com.cvdcms.entity.vo.InvoicePricingBreakdownVO;
+import com.cvdcms.entity.vo.VisitPrescriptionVO;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -84,7 +85,7 @@ public class InvoiceItem {
 
     // Transient compatibility fields (extra metadata backed by invoice.pricingBreakdown.itemExtras)
     @Transient
-    private PrescriptionItem prescriptionItem;
+    private VisitPrescriptionVO.PrescriptionItemVO prescriptionItem;
 
     @Transient
     private String usageInstruction;

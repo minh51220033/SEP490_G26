@@ -3,7 +3,6 @@ package com.cvdcms.service;
 import com.cvdcms.entity.ClinicResource;
 import com.cvdcms.entity.Invoice;
 import com.cvdcms.entity.PerformedService;
-import com.cvdcms.entity.Prescription;
 import com.cvdcms.entity.QueueTicket;
 import com.cvdcms.entity.Visit;
 import com.cvdcms.entity.enums.ChairStatus;
@@ -16,7 +15,6 @@ import com.cvdcms.repository.ClinicResourceRepository;
 import com.cvdcms.repository.ClinicalQueueTicketRepository;
 import com.cvdcms.repository.InvoiceRepository;
 import com.cvdcms.repository.PerformedServiceRepository;
-import com.cvdcms.repository.PrescriptionRepository;
 import com.cvdcms.repository.VisitRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,7 +62,7 @@ public class OverdueVisitCleanupService {
     private PerformedServiceRepository performedServices;
 
     @Autowired(required = false)
-    private PrescriptionRepository prescriptions;
+    private VisitPrescriptionStore prescriptions;
 
     @Autowired(required = false)
     private InvoiceRepository invoices;
@@ -174,7 +172,7 @@ public class OverdueVisitCleanupService {
         boolean hasBillableServices = completedServices.stream().anyMatch(ps -> !isInstallmentPlanService(ps));
         boolean hasCompletedInstallmentServices = completedServices.stream().anyMatch(this::isInstallmentPlanService);
 
-        boolean hasPayablePrescription = prescriptions != null && prescriptions.findByVisit_VisitIdOrderByCreatedAtDesc(visitId).stream()
+        boolean hasPayablePrescription = (prescriptions != null ? prescriptions.findByVisitId(visitId) : visit.prescriptionDataOrCreate().getPrescriptions()).stream()
                 .anyMatch(p -> p.getStatus() != PrescriptionStatus.CANCELLED
                         && p.getStatus() != PrescriptionStatus.EXTERNAL_PURCHASE);
 

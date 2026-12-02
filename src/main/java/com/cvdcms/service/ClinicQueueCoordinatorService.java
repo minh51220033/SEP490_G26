@@ -81,7 +81,7 @@ public class ClinicQueueCoordinatorService {
     private DoctorClinicalCapabilityService capabilityService;
 
     @Autowired(required = false)
-    private WorkflowExecutionRepository workflowExecutionRepository;
+    private PerformedWorkflowStore workflowExecutionRepository;
 
     @Autowired(required = false)
     private PerformedServiceRepository performedServiceRepository;
@@ -1623,8 +1623,9 @@ public class ClinicQueueCoordinatorService {
             }
         }
         if (workflowExecutionRepository != null && visit.getVisitId() != null) {
-            for (WorkflowExecution ex : workflowExecutionRepository.findByVisit_VisitId(visit.getVisitId())) {
-                if ((ex.getStatus() == WorkflowExecutionStatus.IN_PROGRESS || ex.getStatus() == WorkflowExecutionStatus.PAUSED)
+            for (PerformedService ex : workflowExecutionRepository.findByVisitId(visit.getVisitId())) {
+                var wf = ex.getExecutionAndResult() != null ? ex.getExecutionAndResult().getWorkflow() : null;
+                if (wf != null && (wf.getStatus() == WorkflowExecutionStatus.IN_PROGRESS || wf.getStatus() == WorkflowExecutionStatus.PAUSED)
                         && ex.getService() != null) {
                     return ex.getService().getServiceId();
                 }

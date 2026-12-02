@@ -49,7 +49,7 @@ public class PatientOverviewService {
     private final DebtService debtService;
     private final PatientVisitReadRepository visitReadRepository;
     private final AppointmentRepository appointmentRepository;
-    private final PrescriptionRepository prescriptionRepository;
+    private final VisitPrescriptionStore prescriptionRepository;
     private final CustomerCareService customerCareService;
     private final LaboOrderService laboOrderService;
     private final ClinicalPhotoService clinicalPhotoService;
@@ -58,7 +58,6 @@ public class PatientOverviewService {
     private final PatientAuditRepository patientAuditRepository;
     private final TreatmentPlanRepository treatmentPlanRepository;
     private final PerformedServiceRepository performedServiceRepository;
-    private final ClinicalExaminationRepository clinicalExaminationRepository;
     private final ExaminationDiagnosisRepository examinationDiagnosisRepository;
 
     @Autowired(required = false)
@@ -68,11 +67,9 @@ public class PatientOverviewService {
     @Autowired(required = false)
     private CrmTaskRepository crmTaskRepository;
     @Autowired(required = false)
-    private WorkflowExecutionRepository workflowExecutionRepository;
+    private PerformedWorkflowStore workflowExecutionRepository;
     @Autowired(required = false)
-    private WorkflowStepExecutionRepository workflowStepExecutionRepository;
-    @Autowired(required = false)
-    private ParaclinicalOrderRepository paraclinicalOrderRepository;
+    private PerformedParaclinicalStore paraclinicalOrderRepository;
     @Autowired(required = false)
     private LaboOrderRepository laboOrderRepository;
     @Autowired(required = false)
@@ -92,7 +89,7 @@ public class PatientOverviewService {
                                   DebtService debtService,
                                   PatientVisitReadRepository visitReadRepository,
                                   AppointmentRepository appointmentRepository,
-                                  PrescriptionRepository prescriptionRepository,
+                                  VisitPrescriptionStore prescriptionRepository,
                                   CustomerCareService customerCareService,
                                   LaboOrderService laboOrderService,
                                   ClinicalPhotoService clinicalPhotoService,
@@ -101,7 +98,6 @@ public class PatientOverviewService {
                                   PatientAuditRepository patientAuditRepository,
                                   TreatmentPlanRepository treatmentPlanRepository,
                                   PerformedServiceRepository performedServiceRepository,
-                                  ClinicalExaminationRepository clinicalExaminationRepository,
                                   ExaminationDiagnosisRepository examinationDiagnosisRepository) {
         this.users = users;
         this.profileRepository = profileRepository;
@@ -120,7 +116,6 @@ public class PatientOverviewService {
         this.patientAuditRepository = patientAuditRepository;
         this.treatmentPlanRepository = treatmentPlanRepository;
         this.performedServiceRepository = performedServiceRepository;
-        this.clinicalExaminationRepository = clinicalExaminationRepository;
         this.examinationDiagnosisRepository = examinationDiagnosisRepository;
     }
 
@@ -236,8 +231,8 @@ public class PatientOverviewService {
         }
     }
 
-    public List<Prescription> getPatientPrescriptions(Long profileId) {
-        return prescriptionRepository.findByPatientProfile_ProfileIdOrderByCreatedAtDesc(profileId);
+    public List<com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO> getPatientPrescriptions(Long profileId) {
+        return prescriptionRepository.findByPatientId(profileId);
     }
 
     public List<LaboOrderResponseDTO> getPatientLaboOrders(Long profileId) {
@@ -276,9 +271,9 @@ public class PatientOverviewService {
             for (TreatmentPlan plan : plans) {
                 if (plan.getStages() != null) {
                     plan.getStages().sort(Comparator.comparing(
-                            TreatmentPlanStage::getStageOrder,
+                            com.cvdcms.entity.vo.TreatmentPlanStageVO::getStageOrder,
                             Comparator.nullsLast(Comparator.naturalOrder())));
-                    for (TreatmentPlanStage stage : plan.getStages()) {
+                    for (com.cvdcms.entity.vo.TreatmentPlanStageVO stage : plan.getStages()) {
                         if (stage.getItems() != null) {
                             for (TreatmentPlanItem item : stage.getItems()) {
                                 if (item.getService() != null) {
@@ -301,8 +296,12 @@ public class PatientOverviewService {
         return examinationDiagnosisRepository.findByProfileIdWithDetails(profileId);
     }
 
-    public List<ClinicalExamination> getPatientExaminations(Long profileId) {
-        return clinicalExaminationRepository.findByProfileIdWithDetails(profileId);
+    public List<com.cvdcms.entity.vo.VisitClinicalExamVO> getPatientExaminations(Long profileId) {
+        if (visitReadRepository == null || profileId == null) return List.of();
+        return visitReadRepository.forPatient(profileId).stream()
+                .map(Visit::getClinicalExam)
+                .filter(e -> e != null && Boolean.TRUE.equals(e.getExamInitialized()))
+                .toList();
     }
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -634,12 +633,14 @@ public class PatientOverviewService {
                 }
             }
 
-            // 4. Quy trình điều trị từng bước (workflow_executions & workflow_step_executions)
+            // 4. Quy trình điều trị từng bước (performed_services.execution_and_result_json)
             if (workflowExecutionRepository != null && vid != null) {
                 try {
-                    List<WorkflowExecution> executions = workflowExecutionRepository.findByVisit_VisitId(vid);
-                    for (WorkflowExecution ex : executions) {
-                        Long execId = ex.getExecutionId();
+                    List<PerformedService> executions = workflowExecutionRepository.findByVisitId(vid);
+                    for (PerformedService ex : executions) {
+                        Long execId = ex.getPerformedId();
+                        var wfMeta = ex.getExecutionAndResult() != null ? ex.getExecutionAndResult().getWorkflow() : null;
+                        LocalDateTime wfStartedAt = wfMeta != null ? wfMeta.getStartedAt() : null;
                         String tplName = ex.getService() != null && ex.getService().getWorkflowDefinition() != null
                                 ? safeText(ex.getService().getWorkflowDefinition().getTemplateName(), "Quy trình lâm sàng")
                                 : "Quy trình lâm sàng";
@@ -664,7 +665,7 @@ public class PatientOverviewService {
                                 String details = "[" + vCode + "] " + label + " \"" + tplName + "\" (Dịch vụ: " + svcName + ")";
                                 rows.add(new DoctorRecordService.AuditLogRow(
                                         el.getLogId() != null ? el.getLogId() : ++syntheticIdSeq,
-                                        el.getCreatedAt() != null ? el.getCreatedAt() : ex.getStartedAt(),
+                                        el.getCreatedAt() != null ? el.getCreatedAt() : wfStartedAt,
                                         actor,
                                         actionGroup,
                                         badgeClassForGroup(actionGroup),
@@ -675,10 +676,10 @@ public class PatientOverviewService {
                             }
                         }
 
-                        if (!hasExecAudit && ex.getStartedAt() != null) {
+                        if (!hasExecAudit && wfStartedAt != null) {
                             rows.add(new DoctorRecordService.AuditLogRow(
                                     ++syntheticIdSeq,
-                                    ex.getStartedAt(),
+                                    wfStartedAt,
                                     vDoctor,
                                     "CREATE",
                                     "bg-success",
@@ -688,10 +689,10 @@ public class PatientOverviewService {
                             ));
                         }
 
-                        if (workflowStepExecutionRepository != null && execId != null) {
-                            List<WorkflowStepExecution> stepExecs = workflowStepExecutionRepository
-                                    .findByExecution_ExecutionIdOrderBySequenceOrderAsc(execId);
-                            for (WorkflowStepExecution se : stepExecs) {
+                        if (wfMeta != null && execId != null) {
+                            List<com.cvdcms.entity.vo.PerformedExecutionResultVO.WorkflowStepVO> stepExecs = workflowExecutionRepository
+                                    .findStepsOrderBySequenceAsc(execId);
+                            for (com.cvdcms.entity.vo.PerformedExecutionResultVO.WorkflowStepVO se : stepExecs) {
                                 boolean hasStepAudit = false;
                                 String stepOrder = se.getSequenceOrder() != null
                                         ? "Bước " + se.getSequenceOrder() + ": " : "Bước: ";
@@ -770,45 +771,41 @@ public class PatientOverviewService {
                 }
             }
 
-            // 6a. Chỉ định & Kết quả Cận lâm sàng (paraclinical_orders)
+            // 6a. Chỉ định & Kết quả Cận lâm sàng (performed_services.execution_and_result_json)
             if (paraclinicalOrderRepository != null && vid != null) {
                 try {
-                    List<ParaclinicalOrder> orders = paraclinicalOrderRepository.findByVisit_VisitIdOrderByOrderTimeDesc(vid);
-                    for (ParaclinicalOrder po : orders) {
-                        String orderCode = safeText(po.getOrderCode(), "CLS-" + po.getOrderId());
-                        String orderDoctor = po.getDoctor() != null ? safeText(po.getDoctor().getFullName(), vDoctor) : vDoctor;
-                        List<String> itemNames = new ArrayList<>();
-                        if (po.getOrderItems() != null) {
-                            for (ParaclinicalOrderItem item : po.getOrderItems()) {
-                                String sName = item.getService() != null ? safeText(item.getService().getServiceName(), "Chỉ định CLS") : "Chỉ định CLS";
-                                if (item.getToothNumbers() != null && !item.getToothNumbers().isBlank()) {
-                                    sName += " (Răng " + item.getToothNumbers().trim() + ")";
-                                }
-                                itemNames.add(sName);
-                                if (item.getPerformedAt() != null) {
-                                    String tech = item.getTechnician() != null ? safeText(item.getTechnician().getFullName(), orderDoctor) : orderDoctor;
-                                    String resDetail = "[" + vCode + "] Trả kết quả cận lâm sàng " + sName
-                                            + (item.getResultSummary() != null && !item.getResultSummary().isBlank()
-                                                ? ": " + item.getResultSummary().trim() : "");
-                                    rows.add(new DoctorRecordService.AuditLogRow(
-                                            ++syntheticIdSeq,
-                                            item.getPerformedAt(),
-                                            tech,
-                                            "UPDATE",
-                                            "bg-primary",
-                                            "KẾT QUẢ CLS",
-                                            "Cận lâm sàng & Phim ảnh",
-                                            resDetail
-                                    ));
-                                }
-                            }
+                    List<PerformedService> pcoRows = paraclinicalOrderRepository.findByVisitId(vid);
+                    for (PerformedService item : pcoRows) {
+                        var meta = item.getExecutionAndResult() != null ? item.getExecutionAndResult().getParaclinical() : null;
+                        if (meta == null) continue;
+                        String orderCode = safeText(meta.getOrderCode(), "CLS-" + item.getPerformedId());
+                        String orderDoctor = item.getDoctor() != null ? safeText(item.getDoctor().getFullName(), vDoctor) : vDoctor;
+                        String sName = item.getService() != null ? safeText(item.getService().getServiceName(), "Chỉ định CLS") : "Chỉ định CLS";
+                        if (item.getToothNumbers() != null && !item.getToothNumbers().isBlank()) {
+                            sName += " (Răng " + item.getToothNumbers().trim() + ")";
                         }
-                        if (po.getOrderTime() != null) {
-                            String detail = "[" + vCode + "] Lập phiếu chỉ định cận lâm sàng " + orderCode
-                                    + (!itemNames.isEmpty() ? ": " + String.join(", ", itemNames) : "");
+                        if (meta.getPerformedAt() != null) {
+                            String tech = meta.getTechnician() != null ? safeText(meta.getTechnician().getFullName(), orderDoctor)
+                                    : safeText(meta.getTechnicianName(), orderDoctor);
+                            String resDetail = "[" + vCode + "] Trả kết quả cận lâm sàng " + sName
+                                    + (meta.getResultSummary() != null && !meta.getResultSummary().isBlank()
+                                        ? ": " + meta.getResultSummary().trim() : "");
                             rows.add(new DoctorRecordService.AuditLogRow(
                                     ++syntheticIdSeq,
-                                    po.getOrderTime(),
+                                    meta.getPerformedAt(),
+                                    tech,
+                                    "UPDATE",
+                                    "bg-primary",
+                                    "KẾT QUẢ CLS",
+                                    "Cận lâm sàng & Phim ảnh",
+                                    resDetail
+                            ));
+                        }
+                        if (meta.getOrderTime() != null) {
+                            String detail = "[" + vCode + "] Lập phiếu chỉ định cận lâm sàng " + orderCode + ": " + sName;
+                            rows.add(new DoctorRecordService.AuditLogRow(
+                                    ++syntheticIdSeq,
+                                    meta.getOrderTime(),
                                     orderDoctor,
                                     "CREATE",
                                     "bg-success",
@@ -824,21 +821,29 @@ public class PatientOverviewService {
         }
 
         // 5. Khám lâm sàng, Chẩn đoán, Kế hoạch điều trị & Dịch vụ/Thủ thuật thực hiện
-        if (clinicalExaminationRepository != null) {
+        if (visitReadRepository != null) {
             try {
-                for (ClinicalExamination exam : clinicalExaminationRepository.findByProfileIdWithDetails(profileId)) {
-                    String vCode = exam.getVisit() != null ? safeText(exam.getVisit().getVisitCode(), "") : "";
-                    String dr = exam.getDoctor() != null ? safeText(exam.getDoctor().getFullName(), "Bác sĩ khám") : "Bác sĩ khám";
+                Map<Long, List<ExaminationDiagnosis>> diagByVisitId = new HashMap<>();
+                if (examinationDiagnosisRepository != null) {
+                    for (ExaminationDiagnosis d : examinationDiagnosisRepository.findByProfileIdWithDetails(profileId)) {
+                        if (d.getVisit() != null) {
+                            diagByVisitId.computeIfAbsent(d.getVisit().getVisitId(), k -> new ArrayList<>()).add(d);
+                        }
+                    }
+                }
+                for (Visit v : visitReadRepository.forPatient(profileId)) {
+                    com.cvdcms.entity.vo.VisitClinicalExamVO exam = v.getClinicalExam();
+                    if (exam == null || !Boolean.TRUE.equals(exam.getExamInitialized())) continue;
+                    String vCode = safeText(v.getVisitCode(), "");
+                    String dr = v.getPrimaryDoctor() != null ? safeText(v.getPrimaryDoctor().getFullName(), "Bác sĩ khám") : "Bác sĩ khám";
                     List<String> diags = new ArrayList<>();
-                    if (exam.getExaminationDiagnoses() != null) {
-                        for (ExaminationDiagnosis d : exam.getExaminationDiagnoses()) {
-                            if (d.getDiagnosisText() != null && !d.getDiagnosisText().isBlank()) {
-                                String dText = d.getDiagnosisText().trim();
-                                if (d.getToothNumbers() != null && !d.getToothNumbers().isBlank()) {
-                                    dText += " (Răng " + d.getToothNumbers().trim() + ")";
-                                }
-                                diags.add(dText);
+                    for (ExaminationDiagnosis d : diagByVisitId.getOrDefault(v.getVisitId(), List.of())) {
+                        if (d.getDiagnosisText() != null && !d.getDiagnosisText().isBlank()) {
+                            String dText = d.getDiagnosisText().trim();
+                            if (d.getToothNumbers() != null && !d.getToothNumbers().isBlank()) {
+                                dText += " (Răng " + d.getToothNumbers().trim() + ")";
                             }
+                            diags.add(dText);
                         }
                     }
                     StringBuilder sb = new StringBuilder();
@@ -976,13 +981,13 @@ public class PatientOverviewService {
         // 7. Đơn thuốc & Xử lý/Mua thuốc (prescriptions)
         if (prescriptionRepository != null) {
             try {
-                for (Prescription p : prescriptionRepository.findByPatientProfile_ProfileIdOrderByCreatedAtDesc(profileId)) {
+                for (com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO p : prescriptionRepository.findByPatientId(profileId)) {
                     String vCode = p.getVisit() != null ? safeText(p.getVisit().getVisitCode(), "") : "";
                     String dr = p.getDoctor() != null ? safeText(p.getDoctor().getFullName(), "Bác sĩ kê đơn") : "Bác sĩ kê đơn";
                     String pCode = safeText(p.getPrescriptionCode(), "TOA-" + p.getPrescriptionId());
                     List<String> drugs = new ArrayList<>();
                     if (p.getItems() != null) {
-                        for (PrescriptionItem item : p.getItems()) {
+                        for (com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO item : p.getItems()) {
                             if (item.getDrugName() != null && !item.getDrugName().isBlank()) {
                                 drugs.add(item.getDrugName().trim() + " ("
                                         + (item.getQuantity() != null ? item.getQuantity().stripTrailingZeros().toPlainString() : "1")

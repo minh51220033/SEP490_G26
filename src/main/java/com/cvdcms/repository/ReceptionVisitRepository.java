@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 public interface ReceptionVisitRepository extends JpaRepository<Visit, Long> {
+    Optional<Visit> findByCheckinKeyToken(String checkinKeyToken);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT v FROM Visit v WHERE v.appointmentId = :appointmentId AND v.status <> com.cvdcms.entity.enums.VisitStatus.CANCELLED ORDER BY v.visitId DESC")
     List<Visit> findActiveByAppointmentIdForUpdate(@Param("appointmentId") Long appointmentId);

@@ -3,11 +3,14 @@ package com.cvdcms.service.impl;
 import com.cvdcms.DTO.*;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.PerformedExecutionResultVO;
 import com.cvdcms.entity.vo.WorkflowDefinitionVO;
 import com.cvdcms.entity.vo.WorkflowDefinitionVO.*;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.ClinicalWorkflowService;
 import com.cvdcms.service.GeminiAiService;
+import com.cvdcms.service.PerformedParaclinicalStore;
+import com.cvdcms.service.PerformedWorkflowStore;
 import com.cvdcms.service.SystemAuditLogService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,8 +38,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
 
-    private final WorkflowExecutionRepository executionRepo;
-    private final WorkflowStepExecutionRepository stepExecutionRepo;
+    private final PerformedWorkflowStore executionRepo;
     private final ServiceRepository serviceRepo;
     private final BranchRepository branchRepo;
     private final VisitRepository visitRepo;
@@ -44,7 +46,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
     private final GeminiAiService geminiAiService;
     private final UserRepository userRepo;
     private final PerformedServiceRepository performedServiceRepo;
-    private final ParaclinicalOrderItemRepository paraclinicalItemRepo;
+    private final PerformedParaclinicalStore paraclinicalItemRepo;
     private final SystemAuditLogRepository auditRepo;
     private final SystemAuditLogService auditService;
 
@@ -52,7 +54,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
     private TreatmentPlanItemRepository treatmentPlanItemRepo;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private TreatmentPlanStageRepository treatmentPlanStageRepo;
+    private com.cvdcms.service.TreatmentPlanStore treatmentPlanStore;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private TreatmentPlanRepository treatmentPlanRepo;
@@ -326,15 +328,21 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 boolean versionHasExecutions = executionRepo.findAll().stream()
                         .anyMatch(ex -> ex.getService() != null
                                 && Objects.equals(ex.getService().getServiceId(), targetSvcId)
-                                && Objects.equals(targetVersionId, ex.getVersionId()));
+                                && ex.getExecutionAndResult() != null
+                                && ex.getExecutionAndResult().getWorkflow() != null
+                                && Objects.equals(targetVersionId, ex.getExecutionAndResult().getWorkflow().getVersionId()));
                 if (!versionHasExecutions && targetVersion.getSteps() != null && !targetVersion.getSteps().isEmpty()) {
                     Set<Long> oldStepIds = targetVersion.getSteps().stream()
                             .map(WorkflowStepVO::getStepId)
                             .filter(Objects::nonNull)
                             .collect(Collectors.toSet());
                     if (!oldStepIds.isEmpty()) {
-                        versionHasExecutions = stepExecutionRepo.findAll().stream()
-                                .anyMatch(se -> se.getStepId() != null && oldStepIds.contains(se.getStepId()));
+                        versionHasExecutions = executionRepo.findAll().stream()
+                                .anyMatch(ex -> ex.getExecutionAndResult() != null
+                                        && ex.getExecutionAndResult().getWorkflow() != null
+                                        && ex.getExecutionAndResult().getWorkflow().getSteps() != null
+                                        && ex.getExecutionAndResult().getWorkflow().getSteps().stream()
+                                                .anyMatch(se -> se.getStepId() != null && oldStepIds.contains(se.getStepId())));
                     }
                 }
                 if (versionHasExecutions) {
@@ -515,7 +523,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                         .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ca khám với ID: " + visitId)));
 
         TreatmentPlanItem planItem = null;
-        TreatmentPlanStage planStage = null;
+        com.cvdcms.entity.vo.TreatmentPlanStageVO planStage = null;
         Long resolvedServiceId = serviceId;
 
         if (planItemId != null && treatmentPlanItemRepo != null) {
@@ -542,8 +550,8 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             }
         }
 
-        if (planStage == null && planStageId != null && treatmentPlanStageRepo != null) {
-            planStage = treatmentPlanStageRepo.findById(planStageId)
+        if (planStage == null && planStageId != null && treatmentPlanStore != null) {
+            planStage = treatmentPlanStore.findStageById(planStageId)
                     .orElseThrow(() -> new IllegalArgumentException(
                             "Không tìm thấy giai đoạn kế hoạch điều trị với ID: " + planStageId));
             TreatmentPlan parentPlan = planStage.getPlan();
@@ -558,9 +566,9 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         }
 
         List<TreatmentPlanItem> stageServiceItems = List.of();
-        if (planStage != null && treatmentPlanItemRepo != null) {
+        if (planStage != null && treatmentPlanStore != null) {
             final Long filterServiceId = resolvedServiceId;
-            stageServiceItems = treatmentPlanItemRepo.findByStage_StageId(planStage.getStageId()).stream()
+            stageServiceItems = treatmentPlanStore.findItemsByStageId(planStage.getStageId()).stream()
                     .filter(i -> i.getStatus() != TreatmentPlanItemStatus.CANCELLED)
                     .filter(i -> filterServiceId == null
                             || (i.getService() != null && filterServiceId.equals(i.getService().getServiceId())))
@@ -583,11 +591,11 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         // 1. Ưu tiên tìm quy trình đang gắn cùng giai đoạn + dịch vụ (tránh nhân bản
         // khi 1 dịch vụ có nhiều bước trong giai đoạn)
         if (planStage != null && resolvedServiceId != null) {
-            Optional<WorkflowExecution> existingByStage = executionRepo
-                    .findFirstByPlanStage_StageIdAndService_ServiceId(planStage.getStageId(),
+            Optional<PerformedService> existingByStage = executionRepo
+                    .findFirstByPlanStageIdAndServiceId(planStage.getStageId(),
                             resolvedServiceId);
             if (existingByStage.isPresent()) {
-                WorkflowExecution ex = existingByStage.get();
+                PerformedService ex = existingByStage.get();
                 if (lockReason == null) {
                     ex = reconcileOrphanedCompletedExecution(ex, visit);
                     ex = reconcileExecutionWithPlanItems(ex, visit);
@@ -595,12 +603,12 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 return mapExecutionToDTO(ex, visit);
             }
             for (TreatmentPlanItem sib : stageServiceItems) {
-                Optional<WorkflowExecution> sibExec = executionRepo.findFirstByPlanItem_PlanItemId(sib.getPlanItemId());
+                Optional<PerformedService> sibExec = executionRepo.findFirstByPlanItemId(sib.getPlanItemId());
                 if (sibExec.isPresent()) {
-                    WorkflowExecution ex = sibExec.get();
+                    PerformedService ex = sibExec.get();
                     if (lockReason == null) {
-                        if (ex.getPlanStage() == null) {
-                            ex.setPlanStage(planStage);
+                        if (wf(ex).getPlanStageId() == null) {
+                            wf(ex).setPlanStageId(planStage.getStageId());
                             ex = executionRepo.save(ex);
                         }
                         ex = reconcileOrphanedCompletedExecution(ex, visit);
@@ -612,9 +620,9 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         }
 
         if (planItemId != null) {
-            Optional<WorkflowExecution> existingByPlan = executionRepo.findFirstByPlanItem_PlanItemId(planItemId);
+            Optional<PerformedService> existingByPlan = executionRepo.findFirstByPlanItemId(planItemId);
             if (existingByPlan.isPresent()) {
-                WorkflowExecution ex = existingByPlan.get();
+                PerformedService ex = existingByPlan.get();
                 if (lockReason == null) {
                     ex = reconcileOrphanedCompletedExecution(ex, visit);
                     ex = reconcileExecutionWithPlanItems(ex, visit);
@@ -626,19 +634,19 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         if (planItem == null && planStage == null && resolvedServiceId != null) {
             // Quy trình đã khởi tạo trên lượt khám thì luôn trả về đúng phiên bản đã áp
             // dụng (không đổi theo mẫu mới)
-            Optional<WorkflowExecution> existing = executionRepo
-                    .findFirstByVisit_VisitIdAndService_ServiceId(visitId, resolvedServiceId);
+            Optional<PerformedService> existing = executionRepo
+                    .findFirstByVisitIdAndServiceId(visitId, resolvedServiceId);
             if (existing.isPresent()) {
                 return mapExecutionToDTO(existing.get(), visit);
             }
             if (visit.getPatientProfile() != null && visit.getPatientProfile().getProfileId() != null) {
                 final Long targetSvcId = resolvedServiceId;
-                Optional<WorkflowExecution> openPatientExec = executionRepo
-                        .findByPatientProfile_ProfileIdOrderByStartedAtDesc(visit.getPatientProfile().getProfileId())
+                Optional<PerformedService> openPatientExec = executionRepo
+                        .findByPatientIdOrderByStartedAtDesc(visit.getPatientProfile().getProfileId())
                         .stream()
-                        .filter(pe -> pe.getPlanItem() == null && pe.getPlanStage() == null)
-                        .filter(pe -> pe.getStatus() == WorkflowExecutionStatus.IN_PROGRESS
-                                || pe.getStatus() == WorkflowExecutionStatus.PAUSED)
+                        .filter(pe -> pe.getPlanItem() == null && wf(pe).getPlanStageId() == null)
+                        .filter(pe -> wf(pe).getStatus() == WorkflowExecutionStatus.IN_PROGRESS
+                                || wf(pe).getStatus() == WorkflowExecutionStatus.PAUSED)
                         .filter(pe -> pe.getService() != null
                                 && Objects.equals(pe.getService().getServiceId(), targetSvcId))
                         .findFirst();
@@ -676,19 +684,25 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             return null;
         }
 
-        WorkflowExecution execution = new WorkflowExecution();
+        PerformedService execution = new PerformedService();
         execution.setService(wfService);
-        execution.setVersionId(version.getVersionId());
-        execution.setVersionNumber(version.getVersionNumber());
         execution.setVisit(visit);
-        execution.setPatientProfile(visit.getPatientProfile());
-        execution.setBranch(visit.getBranch());
+        execution.setDoctor(resolveWorkflowDoctor(visit, userId));
         execution.setPlanItem(planItem);
-        execution.setPlanStage(planStage);
-        execution.setCurrentStepId(steps.get(0).getStepId());
-        execution.setCurrentStepName(steps.get(0).getStepName());
-        execution.setStatus(WorkflowExecutionStatus.IN_PROGRESS);
-        execution = executionRepo.save(execution);
+        execution.setStepName(def.getTemplateName());
+        execution.setQuantity(java.math.BigDecimal.ONE);
+        execution.setUnitPrice(java.math.BigDecimal.ZERO);
+        execution.setDiscountAmount(java.math.BigDecimal.ZERO);
+        execution.setFinalPrice(java.math.BigDecimal.ZERO);
+        execution.setStatus(PerformedServiceStatus.IN_PROGRESS);
+        PerformedExecutionResultVO.WorkflowMetaVO wfMeta = wf(execution);
+        wfMeta.setVersionId(version.getVersionId());
+        wfMeta.setVersionNumber(version.getVersionNumber());
+        wfMeta.setPlanStageId(planStage != null ? planStage.getStageId() : null);
+        wfMeta.setCurrentStepId(steps.get(0).getStepId());
+        wfMeta.setCurrentStepName(steps.get(0).getStepName());
+        wfMeta.setStatus(WorkflowExecutionStatus.IN_PROGRESS);
+        wfMeta.setStartedAt(LocalDateTime.now());
 
         String prefilledTeeth = planItem != null ? planItem.getToothNumbers() : null;
         if ((prefilledTeeth == null || prefilledTeeth.isBlank()) && !stageServiceItems.isEmpty()) {
@@ -699,8 +713,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         }
         for (int i = 0; i < steps.size(); i++) {
             WorkflowStepVO st = steps.get(i);
-            WorkflowStepExecution se = new WorkflowStepExecution();
-            se.setExecution(execution);
+            PerformedExecutionResultVO.WorkflowStepVO se = new PerformedExecutionResultVO.WorkflowStepVO();
             se.setStepId(st.getStepId());
             se.setStepCode(st.getStepCode());
             se.setStepName(st.getStepName());
@@ -730,11 +743,12 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 initMap.put("prefilled", true);
                 se.setResultData(writeJsonQuietly(initMap));
             }
-            stepExecutionRepo.save(se);
+            wfMeta.getSteps().add(se);
         }
+        execution = executionRepo.save(execution);
 
         execution = reconcileExecutionWithPlanItems(execution, visit);
-        if (execution.getPlanItem() != null && execution.getStatus() != WorkflowExecutionStatus.COMPLETED) {
+        if (execution.getPlanItem() != null && wf(execution).getStatus() != WorkflowExecutionStatus.COMPLETED) {
             syncLinkedPlanOnProgress(execution.getPlanItem());
         }
 
@@ -750,7 +764,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             created.put("planStageId", planStage.getStageId());
         }
         writeAudit(userId, visit.getBranch(), "WORKFLOW_CREATE", "workflow_executions",
-                execution.getExecutionId(), null, created);
+                execution.getPerformedId(), null, created);
 
         return mapExecutionToDTO(execution, visit);
     }
@@ -770,11 +784,11 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ca khám với ID: " + visitId));
         String lockReason = lockReason(visit);
 
-        List<WorkflowExecution> executions = executionRepo.findByVisit_VisitId(visitId).stream()
-                .filter(e -> e.getPlanItem() != null || e.getPlanStage() != null)
+        List<PerformedService> executions = executionRepo.findByVisitId(visitId).stream()
+                .filter(e -> e.getPlanItem() != null || wf(e).getPlanStageId() != null)
                 .collect(Collectors.toCollection(ArrayList::new));
         Set<Long> seenExecIds = executions.stream()
-                .map(WorkflowExecution::getExecutionId)
+                .map(PerformedService::getPerformedId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
 
@@ -790,50 +804,51 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         // của cùng bệnh nhân
         Long profileId = visit.getPatientProfile() != null ? visit.getPatientProfile().getProfileId() : null;
         if (profileId != null) {
-            List<WorkflowExecution> patientExecs = executionRepo
-                    .findByPatientProfile_ProfileIdOrderByStartedAtDesc(profileId);
+            List<PerformedService> patientExecs = executionRepo
+                    .findByPatientIdOrderByStartedAtDesc(profileId);
             if (patientExecs != null) {
-                for (WorkflowExecution pe : patientExecs) {
-                    if (pe.getExecutionId() != null && seenExecIds.contains(pe.getExecutionId())) {
+                for (PerformedService pe : patientExecs) {
+                    if (pe.getPerformedId() != null && seenExecIds.contains(pe.getPerformedId())) {
                         continue;
                     }
-                    boolean hasPlanLink = pe.getPlanItem() != null || pe.getPlanStage() != null;
+                    boolean hasPlanLink = pe.getPlanItem() != null || wf(pe).getPlanStageId() != null;
                     boolean activeInCurrentVisit = hasStepActivityInVisit(pe, visitId);
                     if (!hasPlanLink) {
                         continue;
                     }
-                    if (pe.getStatus() == WorkflowExecutionStatus.IN_PROGRESS
-                            || pe.getStatus() == WorkflowExecutionStatus.PAUSED
-                            || (pe.getStatus() == WorkflowExecutionStatus.COMPLETED && activeInCurrentVisit)) {
+                    WorkflowExecutionStatus peStatus = wf(pe).getStatus();
+                    if (peStatus == WorkflowExecutionStatus.IN_PROGRESS
+                            || peStatus == WorkflowExecutionStatus.PAUSED
+                            || (peStatus == WorkflowExecutionStatus.COMPLETED && activeInCurrentVisit)) {
                         executions.add(pe);
-                        if (pe.getExecutionId() != null)
-                            seenExecIds.add(pe.getExecutionId());
+                        if (pe.getPerformedId() != null)
+                            seenExecIds.add(pe.getPerformedId());
                     }
                 }
             }
         }
 
-        executions.sort(Comparator.comparing(WorkflowExecution::getStartedAt,
+        executions.sort(Comparator.comparing((PerformedService pe) -> wf(pe).getStartedAt(),
                 Comparator.nullsLast(Comparator.naturalOrder())));
 
         Set<Long> startedStandaloneServiceIds = new HashSet<>();
         Set<Long> startedPlanItemIds = new HashSet<>();
         Set<String> startedStageServiceKeys = new HashSet<>();
         List<WorkflowExecutionDTO> executionDTOs = new ArrayList<>();
-        for (WorkflowExecution e : executions) {
+        for (PerformedService e : executions) {
             if (isOrphanedCompletedPlanExecution(e)) {
                 continue;
             }
             executionDTOs.add(mapExecutionToDTO(e, visit));
             Long execServiceId = e.getService() != null ? e.getService().getServiceId() : null;
-            TreatmentPlanStage st = e.getPlanStage() != null ? e.getPlanStage()
-                    : (e.getPlanItem() != null ? e.getPlanItem().getStage() : null);
-            if (st != null && st.getStageId() != null && execServiceId != null) {
-                startedStageServiceKeys.add(st.getStageId() + ":" + execServiceId);
+            Long stId = wf(e).getPlanStageId() != null ? wf(e).getPlanStageId()
+                    : (e.getPlanItem() != null && e.getPlanItem().getStage() != null ? e.getPlanItem().getStage().getStageId() : null);
+            if (stId != null && execServiceId != null) {
+                startedStageServiceKeys.add(stId + ":" + execServiceId);
             }
             if (e.getPlanItem() != null && e.getPlanItem().getPlanItemId() != null) {
                 startedPlanItemIds.add(e.getPlanItem().getPlanItemId());
-            } else if (st == null && execServiceId != null) {
+            } else if (stId == null && execServiceId != null) {
                 startedStandaloneServiceIds.add(execServiceId);
             }
         }
@@ -874,7 +889,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                         }
                         if (plan.getStages() == null)
                             continue;
-                        for (TreatmentPlanStage stage : plan.getStages()) {
+                        for (com.cvdcms.entity.vo.TreatmentPlanStageVO stage : plan.getStages()) {
                             if (stage.getItems() == null)
                                 continue;
                             Map<Long, List<TreatmentPlanItem>> openByService = new LinkedHashMap<>();
@@ -1020,7 +1035,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             throw new IllegalArgumentException("Thao tác không hợp lệ: " + action);
         }
 
-        WorkflowExecution execution = executionRepo.findForUpdate(executionId)
+        PerformedService execution = executionRepo.findForUpdate(executionId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy execution với ID: " + executionId));
         Visit effectiveVisit = resolveEffectiveVisit(execution, activeVisitId);
 
@@ -1036,22 +1051,21 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             }
         }
         execution = reconcileExecutionWithPlanItems(execution, effectiveVisit);
-        if (execution.getStatus() == WorkflowExecutionStatus.COMPLETED) {
+        if (wf(execution).getStatus() == WorkflowExecutionStatus.COMPLETED) {
             throw new IllegalStateException("Quy trình đã hoàn tất, không thể thao tác thêm.");
         }
-        if (execution.getStatus() == WorkflowExecutionStatus.CANCELLED) {
+        if (wf(execution).getStatus() == WorkflowExecutionStatus.CANCELLED) {
             throw new IllegalStateException("Quy trình đã bị hủy, không thể thao tác.");
         }
 
-        List<WorkflowStepExecution> all = new ArrayList<>(
-                stepExecutionRepo.findByExecution_ExecutionIdOrderBySequenceOrderAsc(executionId));
+        List<PerformedExecutionResultVO.WorkflowStepVO> all = new ArrayList<>(wf(execution).getSteps());
         all.sort(Comparator.comparingInt(this::effectiveStepOrder));
 
-        WorkflowStepExecution target = all.stream()
+        PerformedExecutionResultVO.WorkflowStepVO target = all.stream()
                 .filter(s -> stepId.equals(s.getStepId()))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy bước thực thi cho stepId: " + stepId));
-        WorkflowStepExecution current = firstOpenStep(all);
+        PerformedExecutionResultVO.WorkflowStepVO current = firstOpenStep(all);
         if (current == null) {
             throw new IllegalStateException("Tất cả các bước của quy trình đã hoàn tất.");
         }
@@ -1179,23 +1193,22 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         if (cleanNote != null) {
             target.setResultNote(cleanNote);
         }
-        stepExecutionRepo.save(target);
 
         // Cập nhật bước hiện tại & trạng thái chung của quy trình
-        WorkflowStepExecution next = firstOpenStep(all);
+        PerformedExecutionResultVO.WorkflowStepVO next = firstOpenStep(all);
         boolean finished = next == null;
         if (finished) {
-            execution.setStatus(WorkflowExecutionStatus.COMPLETED);
-            execution.setCompletedAt(now);
-            execution.setCurrentStepId(null);
-            execution.setCurrentStepName(null);
+            wf(execution).setStatus(WorkflowExecutionStatus.COMPLETED);
+            wf(execution).setCompletedAt(now);
+            wf(execution).setCurrentStepId(null);
+            wf(execution).setCurrentStepName(null);
         } else {
-            execution.setCurrentStepId(next.getStepId());
-            execution.setCurrentStepName(next.getStepName());
-            execution.setStatus(next.getStatus() == WorkflowStepExecutionStatus.PAUSED
+            wf(execution).setCurrentStepId(next.getStepId());
+            wf(execution).setCurrentStepName(next.getStepName());
+            wf(execution).setStatus(next.getStatus() == WorkflowStepExecutionStatus.PAUSED
                     ? WorkflowExecutionStatus.PAUSED
                     : WorkflowExecutionStatus.IN_PROGRESS);
-            execution.setCompletedAt(null);
+            wf(execution).setCompletedAt(null);
         }
         executionRepo.save(execution);
 
@@ -1214,7 +1227,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             done.put("visitId", effectiveVisit.getVisitId());
             done.put("status", WorkflowExecutionStatus.COMPLETED.name());
             writeAudit(userId, effectiveVisit.getBranch(), "WORKFLOW_COMPLETE", "workflow_executions",
-                    execution.getExecutionId(), null, done);
+                    execution.getPerformedId(), null, done);
         }
 
         return mapExecutionToDTO(execution, effectiveVisit);
@@ -1236,7 +1249,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         if (executionId == null || stepName == null || stepName.isBlank()) {
             throw new IllegalArgumentException("Tên bước phát sinh không được để trống.");
         }
-        WorkflowExecution execution = executionRepo.findForUpdate(executionId)
+        PerformedService execution = executionRepo.findForUpdate(executionId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy execution với ID: " + executionId));
         Visit effectiveVisit = resolveEffectiveVisit(execution, activeVisitId);
         String lockReason = lockReason(effectiveVisit);
@@ -1250,13 +1263,12 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 throw new IllegalStateException(capCheck.message());
             }
         }
-        if (execution.getStatus() == WorkflowExecutionStatus.COMPLETED
-                || execution.getStatus() == WorkflowExecutionStatus.CANCELLED) {
+        if (wf(execution).getStatus() == WorkflowExecutionStatus.COMPLETED
+                || wf(execution).getStatus() == WorkflowExecutionStatus.CANCELLED) {
             throw new IllegalStateException("Quy trình đã kết thúc, không thể chèn thêm bước.");
         }
 
-        List<WorkflowStepExecution> all = new ArrayList<>(
-                stepExecutionRepo.findByExecution_ExecutionIdOrderBySequenceOrderAsc(executionId));
+        List<PerformedExecutionResultVO.WorkflowStepVO> all = new ArrayList<>(wf(execution).getSteps());
         all.sort(Comparator.comparingInt(this::effectiveStepOrder));
 
         StepType resolvedType = StepType.TREATMENT;
@@ -1277,8 +1289,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 .max()
                 .orElse(executionId * 10000L) + 1L;
 
-        WorkflowStepExecution newSe = new WorkflowStepExecution();
-        newSe.setExecution(execution);
+        PerformedExecutionResultVO.WorkflowStepVO newSe = new PerformedExecutionResultVO.WorkflowStepVO();
         newSe.setStepId(adhocStepId);
         newSe.setAdhocExecutionId(executionId);
         newSe.setStepCode("ADHOC-" + executionId + "-" + (System.currentTimeMillis() % 100000));
@@ -1303,7 +1314,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 }
             }
         } else if (!"END".equalsIgnoreCase(insertPosition)) {
-            WorkflowStepExecution cur = firstOpenStep(all);
+            PerformedExecutionResultVO.WorkflowStepVO cur = firstOpenStep(all);
             if (cur != null) {
                 int idx = all.indexOf(cur);
                 if (idx >= 0)
@@ -1323,14 +1334,13 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         all.add(insertIdx, newSe);
 
         for (int i = 0; i < all.size(); i++) {
-            WorkflowStepExecution item = all.get(i);
-            item.setStepOrder(i + 1);
-            stepExecutionRepo.save(item);
+            all.get(i).setStepOrder(i + 1);
         }
+        wf(execution).setSteps(all);
 
-        WorkflowStepExecution next = firstOpenStep(all);
-        execution.setCurrentStepId(next != null ? next.getStepId() : null);
-        execution.setCurrentStepName(next != null ? next.getStepName() : null);
+        PerformedExecutionResultVO.WorkflowStepVO next = firstOpenStep(all);
+        wf(execution).setCurrentStepId(next != null ? next.getStepId() : null);
+        wf(execution).setCurrentStepName(next != null ? next.getStepName() : null);
         executionRepo.save(execution);
 
         Map<String, Object> auditVal = new LinkedHashMap<>();
@@ -1352,7 +1362,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
     @Override
     @Transactional
     public WorkflowExecutionDTO removeAdhocStep(Long executionId, Long stepId, Long activeVisitId, Long userId) {
-        WorkflowExecution execution = executionRepo.findForUpdate(executionId)
+        PerformedService execution = executionRepo.findForUpdate(executionId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy execution với ID: " + executionId));
         Visit effectiveVisit = resolveEffectiveVisit(execution, activeVisitId);
         String lockReason = lockReason(effectiveVisit);
@@ -1367,11 +1377,10 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             }
         }
 
-        List<WorkflowStepExecution> all = new ArrayList<>(
-                stepExecutionRepo.findByExecution_ExecutionIdOrderBySequenceOrderAsc(executionId));
+        List<PerformedExecutionResultVO.WorkflowStepVO> all = new ArrayList<>(wf(execution).getSteps());
         all.sort(Comparator.comparingInt(this::effectiveStepOrder));
 
-        WorkflowStepExecution target = all.stream()
+        PerformedExecutionResultVO.WorkflowStepVO target = all.stream()
                 .filter(se -> stepId.equals(se.getStepId()))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy bước cần xóa."));
@@ -1384,17 +1393,14 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         }
 
         all.remove(target);
-        stepExecutionRepo.delete(target);
-        stepExecutionRepo.flush();
-
         for (int i = 0; i < all.size(); i++) {
             all.get(i).setStepOrder(i + 1);
-            stepExecutionRepo.save(all.get(i));
         }
+        wf(execution).setSteps(all);
 
-        WorkflowStepExecution next = firstOpenStep(all);
-        execution.setCurrentStepId(next != null ? next.getStepId() : null);
-        execution.setCurrentStepName(next != null ? next.getStepName() : null);
+        PerformedExecutionResultVO.WorkflowStepVO next = firstOpenStep(all);
+        wf(execution).setCurrentStepId(next != null ? next.getStepId() : null);
+        wf(execution).setCurrentStepName(next != null ? next.getStepName() : null);
         executionRepo.save(execution);
 
         return mapExecutionToDTO(execution, effectiveVisit);
@@ -1411,7 +1417,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
     @Override
     @Transactional
     public void deleteExecution(Long executionId, Long activeVisitId, Long userId) {
-        WorkflowExecution execution = executionRepo.findForUpdate(executionId)
+        PerformedService execution = executionRepo.findForUpdate(executionId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy quy trình với ID: " + executionId));
         Visit effectiveVisit = resolveEffectiveVisit(execution, activeVisitId);
         String lockReason = lockReason(effectiveVisit);
@@ -1426,24 +1432,21 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             }
         }
 
-        List<WorkflowStepExecution> all = stepExecutionRepo
-                .findByExecution_ExecutionIdOrderBySequenceOrderAsc(executionId);
+        List<PerformedExecutionResultVO.WorkflowStepVO> all = wf(execution).getSteps();
         if (!canDeleteExecution(execution, all)) {
             throw new IllegalStateException("Quy trình đã có bước thực hiện hoặc dữ liệu lưu, không thể hủy bỏ.");
         }
 
         TreatmentPlanItem planItem = execution.getPlanItem();
-        TreatmentPlanStage planStage = execution.getPlanStage();
+        com.cvdcms.entity.vo.TreatmentPlanStageVO planStage = planStageOf(execution);
         com.cvdcms.entity.Service tplService = execution.getService();
 
-        stepExecutionRepo.deleteAll(all);
-        stepExecutionRepo.flush();
         executionRepo.delete(execution);
 
-        if (planStage != null && treatmentPlanItemRepo != null) {
+        if (planStage != null && treatmentPlanStore != null) {
             Long sId = tplService != null ? tplService.getServiceId() : null;
             TreatmentPlanItem lastReset = null;
-            for (TreatmentPlanItem it : treatmentPlanItemRepo.findByStage_StageId(planStage.getStageId())) {
+            for (TreatmentPlanItem it : treatmentPlanStore.findItemsByStageId(planStage.getStageId())) {
                 if (sId != null && (it.getService() == null || !sId.equals(it.getService().getServiceId())))
                     continue;
                 if (it.getStatus() == TreatmentPlanItemStatus.IN_PROGRESS
@@ -1503,7 +1506,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
     @Override
     @Transactional(readOnly = true)
     public WorkflowExecutionDTO getExecutionDetail(Long executionId) {
-        WorkflowExecution execution = executionRepo.findById(executionId)
+        PerformedService execution = executionRepo.findById(executionId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy execution với ID: " + executionId));
         return mapExecutionToDTO(execution);
     }
@@ -1535,12 +1538,12 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
     @Override
     @Transactional(readOnly = true)
     public List<WorkflowHistoryEntryDTO> getExecutionHistory(Long executionId) {
-        WorkflowExecution execution = executionRepo.findById(executionId)
+        PerformedService execution = executionRepo.findById(executionId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy execution với ID: " + executionId));
 
         List<SystemAuditLog> logs = new ArrayList<>(auditRepo
                 .findByEntityTableAndEntityIdOrderByCreatedAtDesc("workflow_executions", executionId));
-        for (WorkflowStepExecution se : stepExecutionRepo.findByExecution_ExecutionId(execution.getExecutionId())) {
+        for (PerformedExecutionResultVO.WorkflowStepVO se : wf(execution).getSteps()) {
             logs.addAll(auditRepo.findByEntityTableAndEntityIdOrderByCreatedAtDesc(
                     "workflow_step_executions", se.getStepExecutionId()));
         }
@@ -1574,19 +1577,42 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
     // Helper FT43
     // ---------------------------------------------------------------------
 
-    private WorkflowDefinitionVO definitionOf(WorkflowExecution execution) {
+    private PerformedExecutionResultVO.WorkflowMetaVO wf(PerformedService execution) {
+        return execution.executionAndResultOrCreate().workflowOrCreate();
+    }
+
+    private com.cvdcms.entity.vo.TreatmentPlanStageVO planStageOf(PerformedService execution) {
+        if (execution == null || treatmentPlanStore == null) {
+            return null;
+        }
+        Long stageId = wf(execution).getPlanStageId();
+        return stageId != null ? treatmentPlanStore.findStageById(stageId).orElse(null) : null;
+    }
+
+    private StaffProfile resolveWorkflowDoctor(Visit visit, Long userId) {
+        if (visit != null && visit.getPrimaryDoctor() != null) {
+            return visit.getPrimaryDoctor();
+        }
+        StaffProfile s = staffOf(userId);
+        if (s != null) {
+            return s;
+        }
+        return staffProfileRepo.findAll().stream().findFirst().orElse(null);
+    }
+
+    private WorkflowDefinitionVO definitionOf(PerformedService execution) {
         return execution != null && execution.getService() != null
                 ? execution.getService().getWorkflowDefinition()
                 : null;
     }
 
-    private WorkflowVersionVO versionOf(WorkflowExecution execution) {
+    private WorkflowVersionVO versionOf(PerformedService execution) {
         WorkflowDefinitionVO def = definitionOf(execution);
         if (def == null) {
             return null;
         }
-        if (execution.getVersionId() != null) {
-            WorkflowVersionVO byId = def.findVersionById(execution.getVersionId());
+        if (wf(execution).getVersionId() != null) {
+            WorkflowVersionVO byId = def.findVersionById(wf(execution).getVersionId());
             if (byId != null) {
                 return byId;
             }
@@ -1594,7 +1620,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         return def.getActiveOrLatestVersion();
     }
 
-    private String templateCodeOf(WorkflowExecution execution) {
+    private String templateCodeOf(PerformedService execution) {
         WorkflowDefinitionVO def = definitionOf(execution);
         if (def != null && def.getTemplateCode() != null) {
             return def.getTemplateCode();
@@ -1602,7 +1628,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         return execution != null && execution.getService() != null ? execution.getService().getServiceCode() : "";
     }
 
-    private String templateNameOf(WorkflowExecution execution) {
+    private String templateNameOf(PerformedService execution) {
         WorkflowDefinitionVO def = definitionOf(execution);
         if (def != null && def.getTemplateName() != null) {
             return def.getTemplateName();
@@ -1643,8 +1669,8 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * [Hàm hỗ trợ]: Tìm bước đầu tiên chưa ở trạng thái `COMPLETED` hoặc `SKIPPED`
      * trong danh sách bước thực thi đã sắp thứ tự.
      */
-    private WorkflowStepExecution firstOpenStep(List<WorkflowStepExecution> ordered) {
-        for (WorkflowStepExecution se : ordered) {
+    private PerformedExecutionResultVO.WorkflowStepVO firstOpenStep(List<PerformedExecutionResultVO.WorkflowStepVO> ordered) {
+        for (PerformedExecutionResultVO.WorkflowStepVO se : ordered) {
             if (se.getStatus() != WorkflowStepExecutionStatus.COMPLETED
                     && se.getStatus() != WorkflowStepExecutionStatus.SKIPPED) {
                 return se;
@@ -1695,7 +1721,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * lại (`requestLaboRework`) hoặc phiếu `LaboOrder` đang ở trạng thái
      * `RETURNED`.
      */
-    private void checkLaboReworkReady(WorkflowStepExecution target,
+    private void checkLaboReworkReady(PerformedExecutionResultVO.WorkflowStepVO target,
             Map<String, Object> incoming) {
         Map<String, Object> merged = parseJson(target != null ? target.getResultData() : null);
         if (incoming != null) {
@@ -1722,7 +1748,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * trước khi cho phép `COMPLETE`.
      */
     private void checkParaclinicalReady(Visit effectiveVisit, Visit originVisit,
-            WorkflowStepExecution target, Map<String, Object> incoming) {
+            PerformedExecutionResultVO.WorkflowStepVO target, Map<String, Object> incoming) {
         Long visitId = effectiveVisit != null ? effectiveVisit.getVisitId() : null;
         Long originVisitId = originVisit != null ? originVisit.getVisitId() : null;
         Long profileId = effectiveVisit != null && effectiveVisit.getPatientProfile() != null
@@ -1739,15 +1765,14 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         Long boundOrderItemId = parseLongObj(merged.get("paraclinicalOrderItemId"));
 
         if (boundOrderId != null || boundOrderItemId != null) {
-            List<ParaclinicalOrderItem> candidateItems = boundOrderId != null
-                    ? paraclinicalItemRepo.findByOrder_OrderId(boundOrderId)
-                    : paraclinicalItemRepo.findById(boundOrderItemId).map(List::of).orElse(List.of());
-            List<ParaclinicalOrderItem> activeBound = candidateItems.stream()
-                    .filter(i -> i.getStatus() != ParaclinicalOrderItemStatus.CANCELLED)
+            Long lookupId = boundOrderItemId != null ? boundOrderItemId : boundOrderId;
+            List<PerformedService> candidateItems = paraclinicalItemRepo.findById(lookupId).map(List::of).orElse(List.of());
+            List<PerformedService> activeBound = candidateItems.stream()
+                    .filter(i -> i.executionAndResultOrCreate().paraclinicalOrCreate().getItemStatus() != ParaclinicalOrderItemStatus.CANCELLED)
                     .toList();
             if (!activeBound.isEmpty()) {
                 long pending = activeBound.stream()
-                        .filter(i -> i.getStatus() != ParaclinicalOrderItemStatus.COMPLETED)
+                        .filter(i -> i.executionAndResultOrCreate().paraclinicalOrCreate().getItemStatus() != ParaclinicalOrderItemStatus.COMPLETED)
                         .count();
                 if (pending > 0) {
                     throw new IllegalStateException(
@@ -1757,25 +1782,24 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             }
         }
 
-        List<ParaclinicalOrderItem> items = visitId != null
-                ? paraclinicalItemRepo.findByOrder_Visit_VisitIdOrderByOrder_OrderIdDescOrderItemIdDesc(visitId)
-                        .stream()
-                        .filter(i -> i.getStatus() != ParaclinicalOrderItemStatus.CANCELLED)
+        List<PerformedService> items = visitId != null
+                ? paraclinicalItemRepo.findByVisitId(visitId).stream()
+                        .filter(i -> i.executionAndResultOrCreate().paraclinicalOrCreate().getItemStatus() != ParaclinicalOrderItemStatus.CANCELLED)
                         .collect(Collectors.toList())
                 : List.of();
         if (items.isEmpty() && originVisitId != null && !Objects.equals(visitId, originVisitId)) {
-            items = paraclinicalItemRepo
-                    .findByOrder_Visit_VisitIdOrderByOrder_OrderIdDescOrderItemIdDesc(originVisitId).stream()
-                    .filter(i -> i.getStatus() != ParaclinicalOrderItemStatus.CANCELLED)
+            items = paraclinicalItemRepo.findByVisitId(originVisitId).stream()
+                    .filter(i -> i.executionAndResultOrCreate().paraclinicalOrCreate().getItemStatus() != ParaclinicalOrderItemStatus.CANCELLED)
                     .collect(Collectors.toList());
         }
         if (items.isEmpty() && profileId != null) {
-            items = paraclinicalItemRepo
-                    .findByOrder_PatientProfile_ProfileIdOrderByOrder_OrderIdDescOrderItemIdDesc(profileId).stream()
-                    .filter(i -> i.getStatus() != ParaclinicalOrderItemStatus.CANCELLED)
+            items = paraclinicalItemRepo.findByPatientId(profileId).stream()
+                    .filter(i -> i.executionAndResultOrCreate().paraclinicalOrCreate().getItemStatus() != ParaclinicalOrderItemStatus.CANCELLED)
                     .collect(Collectors.toList());
         }
-        long pending = items.stream().filter(i -> i.getStatus() != ParaclinicalOrderItemStatus.COMPLETED).count();
+        long pending = items.stream()
+                .filter(i -> i.executionAndResultOrCreate().paraclinicalOrCreate().getItemStatus() != ParaclinicalOrderItemStatus.COMPLETED)
+                .count();
         if (pending > 0) {
             throw new IllegalStateException("Còn " + pending + " chỉ định cận lâm sàng chưa có kết quả. "
                     + "Hoàn tất các chỉ định trước khi hoàn tất bước này.");
@@ -1807,13 +1831,11 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * [Hàm hỗ trợ]: Kiểm tra tiến trình quy trình đã có ít nhất một bước chuyển
      * khỏi `PENDING` hoặc có dữ liệu đã lưu hay chưa.
      */
-    private boolean hasStepProgress(WorkflowExecution ex) {
-        if (ex == null || ex.getExecutionId() == null) {
+    private boolean hasStepProgress(PerformedService ex) {
+        if (ex == null || ex.getPerformedId() == null) {
             return false;
         }
-        List<WorkflowStepExecution> stepExecs = stepExecutionRepo
-                .findByExecution_ExecutionIdOrderBySequenceOrderAsc(ex.getExecutionId());
-        for (WorkflowStepExecution se : stepExecs) {
+        for (PerformedExecutionResultVO.WorkflowStepVO se : wf(ex).getSteps()) {
             if (se.getStatus() != WorkflowStepExecutionStatus.PENDING || hasStepSavedContent(se)) {
                 return true;
             }
@@ -1826,13 +1848,11 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * (mảng `sessions` trong `resultData`) diễn ra trong lượt khám `visitId` hay
      * không.
      */
-    private boolean hasStepActivityInVisit(WorkflowExecution ex, Long visitId) {
+    private boolean hasStepActivityInVisit(PerformedService ex, Long visitId) {
         if (ex == null || visitId == null)
             return false;
         String targetVisit = String.valueOf(visitId);
-        List<WorkflowStepExecution> stepExecs = stepExecutionRepo
-                .findByExecution_ExecutionIdOrderBySequenceOrderAsc(ex.getExecutionId());
-        for (WorkflowStepExecution se : stepExecs) {
+        for (PerformedExecutionResultVO.WorkflowStepVO se : wf(ex).getSteps()) {
             Map<String, Object> data = parseJson(se.getResultData());
             Object sessionsObj = data.get("sessions");
             if (sessionsObj instanceof List<?> list) {
@@ -1970,7 +1990,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * tiên `stepOrder` riêng trên execution, dự phòng `sequenceOrder` của bước
      * mẫu).
      */
-    private int effectiveStepOrder(WorkflowStepExecution se) {
+    private int effectiveStepOrder(PerformedExecutionResultVO.WorkflowStepVO se) {
         if (se == null)
             return 0;
         if (se.getStepOrder() != null)
@@ -1982,7 +2002,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * [Hàm hỗ trợ]: Xác định ca khám hiệu lực cho thao tác (ca gốc hoặc ca tái khám
      * `activeVisitId` nếu hợp lệ và khớp hồ sơ bệnh nhân).
      */
-    private Visit resolveEffectiveVisit(WorkflowExecution execution, Long activeVisitId) {
+    private Visit resolveEffectiveVisit(PerformedService execution, Long activeVisitId) {
         Visit originVisit = execution.getVisit();
         if (activeVisitId == null || (originVisit != null && activeVisitId.equals(originVisit.getVisitId()))) {
             return originVisit;
@@ -2002,7 +2022,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * hoặc dữ liệu nhập thực sự (bỏ qua dữ liệu `prefilled` tự điền răng/số lượng)
      * hay chưa.
      */
-    private boolean hasStepSavedContent(WorkflowStepExecution se) {
+    private boolean hasStepSavedContent(PerformedExecutionResultVO.WorkflowStepVO se) {
         if (se == null)
             return false;
         if (se.getStartedAt() != null)
@@ -2033,21 +2053,21 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * hạng mục KHDT liên kết lại đang ở `PLANNED` và chưa có dịch vụ thực hiện
      * (trạng thái mồ côi do hủy dịch vụ).
      */
-    private boolean isOrphanedCompletedPlanExecution(WorkflowExecution execution) {
-        if (execution == null || execution.getStatus() != WorkflowExecutionStatus.COMPLETED) {
+    private boolean isOrphanedCompletedPlanExecution(PerformedService execution) {
+        if (execution == null || wf(execution).getStatus() != WorkflowExecutionStatus.COMPLETED) {
             return false;
         }
         if (treatmentPlanItemRepo == null) {
             return false;
         }
-        TreatmentPlanStage stage = execution.getPlanStage() != null
-                ? execution.getPlanStage()
-                : (execution.getPlanItem() != null ? execution.getPlanItem().getStage() : null);
+        Long stageId = wf(execution).getPlanStageId() != null
+                ? wf(execution).getPlanStageId()
+                : (execution.getPlanItem() != null && execution.getPlanItem().getStage() != null ? execution.getPlanItem().getStage().getStageId() : null);
         Long serviceId = execution.getService() != null ? execution.getService().getServiceId() : null;
 
         List<TreatmentPlanItem> linkedItems = new ArrayList<>();
-        if (stage != null && stage.getStageId() != null) {
-            for (TreatmentPlanItem it : treatmentPlanItemRepo.findByStage_StageId(stage.getStageId())) {
+        if (stageId != null && treatmentPlanStore != null) {
+            for (TreatmentPlanItem it : treatmentPlanStore.findItemsByStageId(stageId)) {
                 if (it.getStatus() == TreatmentPlanItemStatus.CANCELLED) {
                     continue;
                 }
@@ -2079,32 +2099,25 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * và đặt lại các bước về `PENDING` để bác sĩ có thể thực hiện lại từ đầu trên
      * ca khám hiện tại.
      */
-    private WorkflowExecution reconcileOrphanedCompletedExecution(WorkflowExecution execution, Visit visit) {
+    private PerformedService reconcileOrphanedCompletedExecution(PerformedService execution, Visit visit) {
         if (!isOrphanedCompletedPlanExecution(execution)) {
             return execution;
         }
-        List<WorkflowStepExecution> steps = new ArrayList<>(
-                stepExecutionRepo.findByExecution_ExecutionIdOrderBySequenceOrderAsc(execution.getExecutionId()));
+        List<PerformedExecutionResultVO.WorkflowStepVO> steps = new ArrayList<>(wf(execution).getSteps());
         steps.sort(Comparator.comparingInt(this::effectiveStepOrder));
-        for (WorkflowStepExecution se : steps) {
+        for (PerformedExecutionResultVO.WorkflowStepVO se : steps) {
             se.setStatus(WorkflowStepExecutionStatus.PENDING);
             se.setStartedAt(null);
             se.setCompletedAt(null);
             se.setApprovedBy(null);
             se.setApprovedAt(null);
         }
-        if (!steps.isEmpty()) {
-            stepExecutionRepo.saveAll(steps);
-        }
-        execution.setStatus(WorkflowExecutionStatus.IN_PROGRESS);
-        execution.setCompletedAt(null);
-        execution.setCurrentStepId(steps.isEmpty() ? null : steps.get(0).getStepId());
-        execution.setCurrentStepName(steps.isEmpty() ? null : steps.get(0).getStepName());
+        wf(execution).setStatus(WorkflowExecutionStatus.IN_PROGRESS);
+        wf(execution).setCompletedAt(null);
+        wf(execution).setCurrentStepId(steps.isEmpty() ? null : steps.get(0).getStepId());
+        wf(execution).setCurrentStepName(steps.isEmpty() ? null : steps.get(0).getStepName());
         if (visit != null) {
             execution.setVisit(visit);
-            if (visit.getBranch() != null) {
-                execution.setBranch(visit.getBranch());
-            }
         }
         return executionRepo.save(execution);
     }
@@ -2113,18 +2126,18 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * [Hàm hỗ trợ]: Lấy danh sách các `TreatmentPlanItem` (chưa hủy) liên kết với
      * tiến trình quy trình theo giai đoạn + dịch vụ hoặc theo hạng mục đơn lẻ.
      */
-    private List<TreatmentPlanItem> resolveExecutionLinkedPlanItems(WorkflowExecution execution) {
+    private List<TreatmentPlanItem> resolveExecutionLinkedPlanItems(PerformedService execution) {
         if (execution == null || treatmentPlanItemRepo == null) {
             return List.of();
         }
-        TreatmentPlanStage stage = execution.getPlanStage() != null
-                ? execution.getPlanStage()
-                : (execution.getPlanItem() != null ? execution.getPlanItem().getStage() : null);
+        Long stageId = wf(execution).getPlanStageId() != null
+                ? wf(execution).getPlanStageId()
+                : (execution.getPlanItem() != null && execution.getPlanItem().getStage() != null ? execution.getPlanItem().getStage().getStageId() : null);
         Long serviceId = execution.getService() != null ? execution.getService().getServiceId() : null;
 
         List<TreatmentPlanItem> linkedItems = new ArrayList<>();
-        if (stage != null && stage.getStageId() != null) {
-            for (TreatmentPlanItem it : treatmentPlanItemRepo.findByStage_StageId(stage.getStageId())) {
+        if (stageId != null && treatmentPlanStore != null) {
+            for (TreatmentPlanItem it : treatmentPlanStore.findItemsByStageId(stageId)) {
                 if (it.getStatus() == TreatmentPlanItemStatus.CANCELLED) {
                     continue;
                 }
@@ -2149,7 +2162,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      */
     private Map<Long, TreatmentPlanItem> mapPlanItemsToTemplateSteps(
             List<TreatmentPlanItem> linkedItems,
-            List<WorkflowStepExecution> templateSteps) {
+            List<PerformedExecutionResultVO.WorkflowStepVO> templateSteps) {
         Map<Long, TreatmentPlanItem> mapping = new LinkedHashMap<>();
         if (linkedItems == null || linkedItems.isEmpty() || templateSteps == null || templateSteps.isEmpty()) {
             return mapping;
@@ -2157,7 +2170,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         if (linkedItems.size() == 1) {
             TreatmentPlanItem single = linkedItems.get(0);
             if (single.getStatus() == TreatmentPlanItemStatus.COMPLETED || templateSteps.size() == 1) {
-                for (WorkflowStepExecution se : templateSteps) {
+                for (PerformedExecutionResultVO.WorkflowStepVO se : templateSteps) {
                     if (se.getStepExecutionId() != null) {
                         mapping.put(se.getStepExecutionId(), single);
                     }
@@ -2225,8 +2238,8 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * được hoàn thành nhanh bên ngoài, tự đánh dấu `COMPLETED` các bước khớp và cập
      * nhật `currentStep`/trạng thái `WorkflowExecution`.
      */
-    private WorkflowExecution reconcileExecutionWithPlanItems(WorkflowExecution execution, Visit visit) {
-        if (execution == null || execution.getStatus() == WorkflowExecutionStatus.CANCELLED) {
+    private PerformedService reconcileExecutionWithPlanItems(PerformedService execution, Visit visit) {
+        if (execution == null || wf(execution).getStatus() == WorkflowExecutionStatus.CANCELLED) {
             return execution;
         }
         List<TreatmentPlanItem> linkedItems = resolveExecutionLinkedPlanItems(execution);
@@ -2234,13 +2247,12 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             return execution;
         }
 
-        List<WorkflowStepExecution> allSteps = new ArrayList<>(
-                stepExecutionRepo.findByExecution_ExecutionIdOrderBySequenceOrderAsc(execution.getExecutionId()));
+        List<PerformedExecutionResultVO.WorkflowStepVO> allSteps = new ArrayList<>(wf(execution).getSteps());
         if (allSteps.isEmpty()) {
             return execution;
         }
         allSteps.sort(Comparator.comparingInt(this::effectiveStepOrder));
-        List<WorkflowStepExecution> templateSteps = allSteps.stream()
+        List<PerformedExecutionResultVO.WorkflowStepVO> templateSteps = allSteps.stream()
                 .filter(se -> se.getAdhocExecutionId() == null)
                 .toList();
 
@@ -2248,7 +2260,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         boolean stepsChanged = false;
         LocalDateTime now = LocalDateTime.now();
 
-        for (WorkflowStepExecution se : templateSteps) {
+        for (PerformedExecutionResultVO.WorkflowStepVO se : templateSteps) {
             TreatmentPlanItem matchedItem = se.getStepExecutionId() != null
                     ? matchedByStepExecId.get(se.getStepExecutionId())
                     : null;
@@ -2287,18 +2299,14 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             }
         }
 
-        if (stepsChanged) {
-            stepExecutionRepo.saveAll(allSteps);
-        }
-
-        WorkflowStepExecution next = firstOpenStep(allSteps);
+        PerformedExecutionResultVO.WorkflowStepVO next = firstOpenStep(allSteps);
         if (next == null) {
-            if (execution.getStatus() != WorkflowExecutionStatus.COMPLETED || execution.getCurrentStepId() != null) {
-                execution.setStatus(WorkflowExecutionStatus.COMPLETED);
-                execution.setCurrentStepId(null);
-                execution.setCurrentStepName(null);
-                if (execution.getCompletedAt() == null) {
-                    execution.setCompletedAt(now);
+            if (stepsChanged || wf(execution).getStatus() != WorkflowExecutionStatus.COMPLETED || wf(execution).getCurrentStepId() != null) {
+                wf(execution).setStatus(WorkflowExecutionStatus.COMPLETED);
+                wf(execution).setCurrentStepId(null);
+                wf(execution).setCurrentStepName(null);
+                if (wf(execution).getCompletedAt() == null) {
+                    wf(execution).setCompletedAt(now);
                 }
                 execution = executionRepo.save(execution);
             }
@@ -2310,18 +2318,18 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                     .filter(i -> i.getStatus() != TreatmentPlanItemStatus.COMPLETED)
                     .findFirst()
                     .orElse(execution.getPlanItem());
-            Long currentStepId = execution.getCurrentStepId();
+            Long currentStepId = wf(execution).getCurrentStepId();
             Long nextStepId = next.getStepId();
             Long currentPlanItemId = execution.getPlanItem() != null ? execution.getPlanItem().getPlanItemId() : null;
             Long nextPlanItemId = nextOpenItem != null ? nextOpenItem.getPlanItemId() : null;
 
-            if (stepsChanged || execution.getStatus() != expectedStatus
+            if (stepsChanged || wf(execution).getStatus() != expectedStatus
                     || !Objects.equals(currentStepId, nextStepId)
                     || (nextPlanItemId != null && !Objects.equals(currentPlanItemId, nextPlanItemId))) {
-                execution.setCurrentStepId(nextStepId);
-                execution.setCurrentStepName(next.getStepName());
-                execution.setStatus(expectedStatus);
-                execution.setCompletedAt(null);
+                wf(execution).setCurrentStepId(nextStepId);
+                wf(execution).setCurrentStepName(next.getStepName());
+                wf(execution).setStatus(expectedStatus);
+                wf(execution).setCompletedAt(null);
                 if (nextOpenItem != null) {
                     execution.setPlanItem(nextOpenItem);
                 }
@@ -2335,9 +2343,9 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * [Hàm hỗ trợ]: Kiểm tra tiến trình quy trình có được phép hủy xóa hay không
      * (chưa hoàn tất/hủy và mọi bước đều còn `PENDING` không có dữ liệu lưu).
      */
-    private boolean canDeleteExecution(WorkflowExecution execution, List<WorkflowStepExecution> steps) {
-        if (execution == null || execution.getStatus() == WorkflowExecutionStatus.COMPLETED
-                || execution.getStatus() == WorkflowExecutionStatus.CANCELLED) {
+    private boolean canDeleteExecution(PerformedService execution, List<PerformedExecutionResultVO.WorkflowStepVO> steps) {
+        if (execution == null || wf(execution).getStatus() == WorkflowExecutionStatus.COMPLETED
+                || wf(execution).getStatus() == WorkflowExecutionStatus.CANCELLED) {
             return false;
         }
         if (steps == null)
@@ -2472,29 +2480,29 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * vụ (khớp từng bước để ghi nhận hoặc hủy khi `SKIP`) lẫn trường hợp hạng mục
      * đơn/dịch vụ độc lập khi hoàn tất toàn bộ quy trình.
      */
-    private void syncWorkflowStepProgress(WorkflowExecution execution,
-            WorkflowStepExecution target,
+    private void syncWorkflowStepProgress(PerformedService execution,
+            PerformedExecutionResultVO.WorkflowStepVO target,
             StepAction act,
-            List<WorkflowStepExecution> allSteps,
+            List<PerformedExecutionResultVO.WorkflowStepVO> allSteps,
             Visit effectiveVisit,
             Long userId,
             boolean finished,
             LocalDateTime now) {
-        TreatmentPlanStage stage = execution.getPlanStage() != null
-                ? execution.getPlanStage()
+        com.cvdcms.entity.vo.TreatmentPlanStageVO stage = planStageOf(execution) != null
+                ? planStageOf(execution)
                 : (execution.getPlanItem() != null ? execution.getPlanItem().getStage() : null);
         com.cvdcms.entity.Service service = execution.getService();
         boolean targetIsAdhoc = target != null && target.getAdhocExecutionId() != null;
-        List<WorkflowStepExecution> templateStepExecs = allSteps == null ? List.of()
+        List<PerformedExecutionResultVO.WorkflowStepVO> templateStepExecs = allSteps == null ? List.of()
                 : allSteps.stream()
                         .filter(s -> s.getAdhocExecutionId() == null)
                         .toList();
         boolean anyTemplateStepCompleted = templateStepExecs.stream()
                 .anyMatch(s -> s.getStatus() == WorkflowStepExecutionStatus.COMPLETED);
 
-        if (stage != null && service != null && treatmentPlanItemRepo != null) {
+        if (stage != null && service != null && treatmentPlanStore != null) {
             Long sId = service.getServiceId();
-            List<TreatmentPlanItem> stageItems = treatmentPlanItemRepo.findByStage_StageId(stage.getStageId())
+            List<TreatmentPlanItem> stageItems = treatmentPlanStore.findItemsByStageId(stage.getStageId())
                     .stream()
                     .filter(i -> i.getStatus() != TreatmentPlanItemStatus.CANCELLED
                             && i.getService() != null && sId.equals(i.getService().getServiceId()))
@@ -2578,8 +2586,8 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      */
     private void recordPlanItemAsPerformedOrCompleted(TreatmentPlanItem item,
             com.cvdcms.entity.Service service,
-            WorkflowExecution execution,
-            List<WorkflowStepExecution> allSteps,
+            PerformedService execution,
+            List<PerformedExecutionResultVO.WorkflowStepVO> allSteps,
             Visit effectiveVisit,
             Long actingDoctorId,
             LocalDateTime now) {
@@ -2663,8 +2671,8 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * đang mở trong giai đoạn (chỉ khớp theo tên bước chuẩn hóa hoặc chỉ số 1-1 khi
      * số lượng bước mẫu bằng số hạng mục).
      */
-    private TreatmentPlanItem matchStageItemForStepStrict(WorkflowStepExecution target,
-            List<WorkflowStepExecution> templateSteps,
+    private TreatmentPlanItem matchStageItemForStepStrict(PerformedExecutionResultVO.WorkflowStepVO target,
+            List<PerformedExecutionResultVO.WorkflowStepVO> templateSteps,
             List<TreatmentPlanItem> stageItems,
             List<TreatmentPlanItem> openItems) {
         if (target == null || openItems.isEmpty())
@@ -2692,8 +2700,8 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * mở (ưu tiên `matchStageItemForStepStrict`, dự phòng theo vị trí hoặc phần tử
      * mở đầu tiên).
      */
-    private TreatmentPlanItem matchStageItemForStep(WorkflowStepExecution target,
-            List<WorkflowStepExecution> allSteps,
+    private TreatmentPlanItem matchStageItemForStep(PerformedExecutionResultVO.WorkflowStepVO target,
+            List<PerformedExecutionResultVO.WorkflowStepVO> allSteps,
             List<TreatmentPlanItem> stageItems,
             List<TreatmentPlanItem> openItems) {
         TreatmentPlanItem strictMatch = matchStageItemForStepStrict(target, allSteps, stageItems, openItems);
@@ -2730,8 +2738,8 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * CLS hoặc tạo mới dịch vụ thực hiện, cập nhật trạng thái KHDT và tính lại
      * trạng thái giai đoạn/phác đồ.
      */
-    private void syncCompletedWorkflowToPlanAndService(WorkflowExecution execution,
-            List<WorkflowStepExecution> allSteps,
+    private void syncCompletedWorkflowToPlanAndService(PerformedService execution,
+            List<PerformedExecutionResultVO.WorkflowStepVO> allSteps,
             boolean anyTemplateStepCompleted,
             Visit effectiveVisit,
             Long userId) {
@@ -2877,7 +2885,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * dụng, tránh tính tiền hai lần.
      */
     private PerformedService findExistingUnlinkedParaclinicalPerformedService(
-            Visit effectiveVisit, WorkflowExecution execution, List<WorkflowStepExecution> allSteps, Long serviceId) {
+            Visit effectiveVisit, PerformedService execution, List<PerformedExecutionResultVO.WorkflowStepVO> allSteps, Long serviceId) {
         if (serviceId == null)
             return null;
         Set<Long> visitIds = new LinkedHashSet<>();
@@ -2886,14 +2894,14 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         if (execution != null && execution.getVisit() != null && execution.getVisit().getVisitId() != null) {
             visitIds.add(execution.getVisit().getVisitId());
         }
-        // Kiểm tra trước các chỉ định CLS gắn trực tiếp trong các bước của execution
         if (allSteps != null) {
-            for (WorkflowStepExecution se : allSteps) {
+            for (PerformedExecutionResultVO.WorkflowStepVO se : allSteps) {
                 Map<String, Object> data = parseJson(se.getResultData());
                 Long orderId = parseLongObj(data.get("xrayOrderId"));
                 if (orderId != null) {
-                    for (ParaclinicalOrderItem poi : paraclinicalItemRepo.findByOrder_OrderId(orderId)) {
-                        PerformedService candidate = checkReusableUnlinkedPs(poi.getPerformedService(), serviceId);
+                    Optional<PerformedService> opt = paraclinicalItemRepo.findById(orderId);
+                    if (opt.isPresent()) {
+                        PerformedService candidate = checkReusableUnlinkedPs(opt.get(), serviceId);
                         if (candidate != null)
                             return candidate;
                     }
@@ -2905,8 +2913,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                     .findByVisit_VisitIdAndService_ServiceIdAndStatusNot(vid, serviceId,
                             PerformedServiceStatus.CANCELLED);
             for (PerformedService ps : existing) {
-                if (ps.getPlanItem() == null
-                        && paraclinicalItemRepo.existsByPerformedService_PerformedId(ps.getPerformedId())) {
+                if (ps.getPlanItem() == null && ps.isParaclinicalRecord()) {
                     PerformedService candidate = checkReusableUnlinkedPs(ps, serviceId);
                     if (candidate != null)
                         return candidate;
@@ -2941,7 +2948,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * dịch vụ độc lập.
      */
     private boolean hasAnyActivePerformedServiceForWorkflow(
-            Visit effectiveVisit, WorkflowExecution execution, List<WorkflowStepExecution> allSteps, Long serviceId) {
+            Visit effectiveVisit, PerformedService execution, List<PerformedExecutionResultVO.WorkflowStepVO> allSteps, Long serviceId) {
         if (effectiveVisit != null && effectiveVisit.getVisitId() != null) {
             boolean inCurrentVisit = performedServiceRepo
                     .findByVisit_VisitIdAndService_ServiceIdAndStatusNot(
@@ -2951,17 +2958,15 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 return true;
         }
         if (allSteps != null) {
-            for (WorkflowStepExecution se : allSteps) {
+            for (PerformedExecutionResultVO.WorkflowStepVO se : allSteps) {
                 Map<String, Object> data = parseJson(se.getResultData());
                 Long orderId = parseLongObj(data.get("xrayOrderId"));
                 if (orderId != null) {
-                    for (ParaclinicalOrderItem poi : paraclinicalItemRepo.findByOrder_OrderId(orderId)) {
-                        PerformedService ps = poi.getPerformedService();
-                        if (ps != null && ps.getStatus() != PerformedServiceStatus.CANCELLED
-                                && ps.getService() != null
-                                && Objects.equals(ps.getService().getServiceId(), serviceId)) {
-                            return true;
-                        }
+                    PerformedService ps = paraclinicalItemRepo.findById(orderId).orElse(null);
+                    if (ps != null && ps.getStatus() == PerformedServiceStatus.COMPLETED
+                            && ps.getService() != null
+                            && Objects.equals(ps.getService().getServiceId(), serviceId)) {
+                        return true;
                     }
                 }
             }
@@ -2986,13 +2991,13 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * [Hàm hỗ trợ]: Trích xuất và ghép chuỗi danh sách răng đã chọn từ
      * `resultData.teeth` trên toàn bộ các bước của tiến trình.
      */
-    private String extractTeethFromSteps(List<WorkflowStepExecution> allSteps) {
+    private String extractTeethFromSteps(List<PerformedExecutionResultVO.WorkflowStepVO> allSteps) {
         if (allSteps == null || allSteps.isEmpty()) {
             return null;
         }
         Set<String> specificTeeth = new LinkedHashSet<>();
         boolean sawFullJaw = false;
-        for (WorkflowStepExecution se : allSteps) {
+        for (PerformedExecutionResultVO.WorkflowStepVO se : allSteps) {
             Map<String, Object> data = parseJson(se.getResultData());
             Object rawTeeth = data.get("teeth");
             if (rawTeeth instanceof Collection<?> col) {
@@ -3071,11 +3076,11 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * mặc định 1).
      */
     private java.math.BigDecimal resolveStandaloneQuantity(
-            List<WorkflowStepExecution> allSteps,
+            List<PerformedExecutionResultVO.WorkflowStepVO> allSteps,
             com.cvdcms.entity.Service service,
             String resolvedTeeth) {
         if (allSteps != null) {
-            for (WorkflowStepExecution se : allSteps) {
+            for (PerformedExecutionResultVO.WorkflowStepVO se : allSteps) {
                 Map<String, Object> data = parseJson(se.getResultData());
                 Long q = parseLongObj(data.get("serviceQuantity"));
                 if (q != null && q > 1L) {
@@ -3098,11 +3103,11 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
      * con.
      */
     private void recalculateStageAndPlanStatus(TreatmentPlanItem item) {
-        if (item == null || treatmentPlanStageRepo == null || treatmentPlanRepo == null)
+        if (item == null || treatmentPlanStore == null || treatmentPlanRepo == null)
             return;
-        TreatmentPlanStage stage = item.getStage();
+        com.cvdcms.entity.vo.TreatmentPlanStageVO stage = item.getStage();
         if (stage != null) {
-            List<TreatmentPlanItem> items = treatmentPlanItemRepo.findByStage_StageId(stage.getStageId());
+            List<TreatmentPlanItem> items = treatmentPlanStore.findItemsByStageId(stage.getStageId());
             List<TreatmentPlanItem> activeItems = items.stream()
                     .filter(i -> i.getStatus() != TreatmentPlanItemStatus.CANCELLED)
                     .toList();
@@ -3126,12 +3131,10 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 stage.setStatus(TreatmentPlanStageStatus.PENDING);
                 stage.setCompletedAt(null);
             }
-            treatmentPlanStageRepo.save(stage);
 
             TreatmentPlan plan = stage.getPlan();
             if (plan != null) {
-                List<TreatmentPlanStage> allStages = treatmentPlanStageRepo
-                        .findByPlan_PlanIdOrderByStageOrderAsc(plan.getPlanId());
+                List<com.cvdcms.entity.vo.TreatmentPlanStageVO> allStages = plan.getStages();
                 boolean anyStageCompleted = allStages.stream()
                         .anyMatch(s -> s.getStatus() == TreatmentPlanStageStatus.COMPLETED);
                 boolean allStagesDone = !allStages.isEmpty() && anyStageCompleted
@@ -3148,7 +3151,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                         || plan.getStatus() == TreatmentPlanStatus.COMPLETED) {
                     plan.setStatus(TreatmentPlanStatus.ACCEPTED);
                 }
-                treatmentPlanRepo.save(plan);
+                treatmentPlanStore.savePlan(plan);
             }
         }
     }
@@ -3301,17 +3304,17 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
     /**
      * [Hàm hỗ trợ]: Nạp chồng `mapExecutionToDTO` dùng ca khám gốc của tiến trình.
      */
-    private WorkflowExecutionDTO mapExecutionToDTO(WorkflowExecution execution) {
+    private WorkflowExecutionDTO mapExecutionToDTO(PerformedService execution) {
         return mapExecutionToDTO(execution, execution.getVisit());
     }
 
     /**
-     * [Hàm hỗ trợ]: Ánh xạ `WorkflowExecution` và các bước thực thi sang
+     * [Hàm hỗ trợ]: Ánh xạ `PerformedService` (WORKFLOW) và các bước thực thi sang
      * `WorkflowExecutionDTO` theo ngữ cảnh `viewVisit` (tính tiến độ %, gộp trường
      * tùy biến 5 khung, xác định `allowedActions`, năng lực bác sĩ và cờ chỉ đọc do
      * bác sĩ khác thực hiện).
      */
-    private WorkflowExecutionDTO mapExecutionToDTO(WorkflowExecution execution, Visit viewVisit) {
+    private WorkflowExecutionDTO mapExecutionToDTO(PerformedService execution, Visit viewVisit) {
         WorkflowDefinitionVO def = definitionOf(execution);
         WorkflowVersionVO version = versionOf(execution);
         com.cvdcms.entity.Service execService = execution.getService();
@@ -3321,17 +3324,16 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
 
         // Nguồn dữ liệu là các bước đã gắn với lượt khám, sắp theo stepOrder riêng nếu
         // có bước phát sinh
-        List<WorkflowStepExecution> stepExecutions = new ArrayList<>(
-                stepExecutionRepo.findByExecution_ExecutionIdOrderBySequenceOrderAsc(execution.getExecutionId()));
+        List<PerformedExecutionResultVO.WorkflowStepVO> stepExecutions = new ArrayList<>(wf(execution).getSteps());
         stepExecutions.sort(Comparator.comparingInt(this::effectiveStepOrder));
 
         List<TreatmentPlanItem> linkedItems = resolveExecutionLinkedPlanItems(execution);
-        List<WorkflowStepExecution> templateSteps = stepExecutions.stream()
+        List<PerformedExecutionResultVO.WorkflowStepVO> templateSteps = stepExecutions.stream()
                 .filter(se -> se.getAdhocExecutionId() == null)
                 .toList();
         Map<Long, TreatmentPlanItem> matchedByStepExecId = mapPlanItemsToTemplateSteps(linkedItems, templateSteps);
         Map<Long, WorkflowStepExecutionStatus> effectiveStatusByStepExecId = new LinkedHashMap<>();
-        for (WorkflowStepExecution se : stepExecutions) {
+        for (PerformedExecutionResultVO.WorkflowStepVO se : stepExecutions) {
             WorkflowStepExecutionStatus eff = se.getStatus();
             TreatmentPlanItem matchedItem = se.getStepExecutionId() != null
                     ? matchedByStepExecId.get(se.getStepExecutionId())
@@ -3346,7 +3348,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             }
         }
 
-        WorkflowStepExecution current = stepExecutions.stream()
+        PerformedExecutionResultVO.WorkflowStepVO current = stepExecutions.stream()
                 .filter(se -> {
                     WorkflowStepExecutionStatus eff = se.getStepExecutionId() != null
                             ? effectiveStatusByStepExecId.getOrDefault(se.getStepExecutionId(), se.getStatus())
@@ -3356,7 +3358,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 .findFirst()
                 .orElse(null);
 
-        WorkflowExecutionStatus effectiveExecStatus = execution.getStatus();
+        WorkflowExecutionStatus effectiveExecStatus = wf(execution).getStatus();
         if (effectiveExecStatus != WorkflowExecutionStatus.CANCELLED) {
             if (current == null && !stepExecutions.isEmpty()) {
                 effectiveExecStatus = WorkflowExecutionStatus.COMPLETED;
@@ -3387,7 +3389,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         int skippedCount = 0;
 
         for (int idx = 0; idx < stepExecutions.size(); idx++) {
-            WorkflowStepExecution se = stepExecutions.get(idx);
+            PerformedExecutionResultVO.WorkflowStepVO se = stepExecutions.get(idx);
             WorkflowStepVO defStep = def != null ? def.findStepById(se.getStepId()) : null;
             WorkflowStepExecutionStatus st = se.getStepExecutionId() != null
                     ? effectiveStatusByStepExecId.getOrDefault(se.getStepExecutionId(), se.getStatus())
@@ -3496,17 +3498,17 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         int progress = total > 0 ? ((completedCount + skippedCount) * 100 / total) : 0;
 
         TreatmentPlanItem planItem = execution.getPlanItem();
-        TreatmentPlanStage planStage = execution.getPlanStage() != null
-                ? execution.getPlanStage()
+        com.cvdcms.entity.vo.TreatmentPlanStageVO planStage = planStageOf(execution) != null
+                ? planStageOf(execution)
                 : (planItem != null ? planItem.getStage() : null);
         TreatmentPlan parentPlan = parentPlanOf(planItem);
         if (parentPlan == null && planStage != null) {
             parentPlan = planStage.getPlan();
         }
         String toothNumbers = planItem != null ? planItem.getToothNumbers() : null;
-        if ((toothNumbers == null || toothNumbers.isBlank()) && planStage != null && treatmentPlanItemRepo != null) {
+        if ((toothNumbers == null || toothNumbers.isBlank()) && planStage != null && treatmentPlanStore != null) {
             Long svcId = execServiceId;
-            toothNumbers = treatmentPlanItemRepo.findByStage_StageId(planStage.getStageId()).stream()
+            toothNumbers = treatmentPlanStore.findItemsByStageId(planStage.getStageId()).stream()
                     .filter(i -> svcId == null
                             || (i.getService() != null && svcId.equals(i.getService().getServiceId())))
                     .map(TreatmentPlanItem::getToothNumbers)
@@ -3522,7 +3524,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 : null;
 
         return WorkflowExecutionDTO.builder()
-                .executionId(execution.getExecutionId())
+                .executionId(execution.getPerformedId())
                 .templateId(def != null && def.getTemplateId() != null ? def.getTemplateId() : execServiceId)
                 .templateCode(tplCode)
                 .templateName(templateNameOf(execution))
@@ -3565,8 +3567,8 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 .canCurrentDoctorPerform(capExec.allowed())
                 .capabilityReason(capExec.message())
                 .requiresHandover(!capExec.allowed())
-                .startedAt(execution.getStartedAt() != null ? execution.getStartedAt().format(DT_FORMAT) : null)
-                .completedAt(execution.getCompletedAt() != null ? execution.getCompletedAt().format(DT_FORMAT) : null)
+                .startedAt(wf(execution).getStartedAt() != null ? wf(execution).getStartedAt().format(DT_FORMAT) : null)
+                .completedAt(wf(execution).getCompletedAt() != null ? wf(execution).getCompletedAt().format(DT_FORMAT) : null)
                 .steps(stepDTOs)
                 .build();
     }
@@ -3903,7 +3905,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
 
         Set<Long> existingOpenServiceIds = new HashSet<>();
         if (plan.getStages() != null) {
-            for (TreatmentPlanStage st : plan.getStages()) {
+            for (com.cvdcms.entity.vo.TreatmentPlanStageVO st : plan.getStages()) {
                 if (st.getItems() == null)
                     continue;
                 for (TreatmentPlanItem it : st.getItems()) {
@@ -3934,7 +3936,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 .max()
                 .orElse(0) + 1;
 
-        TreatmentPlanStage stage = new TreatmentPlanStage();
+        com.cvdcms.entity.vo.TreatmentPlanStageVO stage = new com.cvdcms.entity.vo.TreatmentPlanStageVO();
         stage.setPlan(plan);
         stage.setStageOrder(nextStageOrder);
         String rawStageName = "Giai đoạn " + nextStageOrder + ": Hẹn buổi tiếp theo (" + combo.getComboName() + ")";
@@ -3970,7 +3972,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 : java.math.BigDecimal.ZERO;
         plan.setTotalEstimatedCost(curTotal.add(addedCost));
         plan.setFinalEstimatedCost(curFinal.add(addedCost));
-        return treatmentPlanRepo.save(plan);
+        return treatmentPlanStore != null ? treatmentPlanStore.savePlan(plan) : treatmentPlanRepo.save(plan);
     }
 
     /**

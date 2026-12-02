@@ -36,10 +36,9 @@ public class DoctorRecordService {
     private final PatientVisitReadRepository visits;
     private final MedicalAttachmentRepository attachments;
     private final TreatmentPlanRepository plans;
-    private final ClinicalExaminationRepository examinations;
     private final ExaminationDiagnosisRepository diagnoses;
     private final PerformedServiceRepository performed;
-    private final PrescriptionRepository prescriptions;
+    private final VisitPrescriptionStore prescriptions;
     private final BranchRepository branchRepository;
     private final PatientDocumentStorageService documentStorage;
     private final PatientAuditRepository auditRepository;
@@ -49,10 +48,10 @@ public class DoctorRecordService {
     public DoctorRecordService(UserRepository users, StaffProfileRepository staffProfiles,
             DoctorRecordRepository profiles, PatientVisitReadRepository visits,
             MedicalAttachmentRepository attachments, TreatmentPlanRepository plans,
-            ClinicalExaminationRepository examinations, ExaminationDiagnosisRepository diagnoses,
-            PerformedServiceRepository performed, PrescriptionRepository prescriptions,
+            ExaminationDiagnosisRepository diagnoses,
+            PerformedServiceRepository performed, VisitPrescriptionStore prescriptions,
             BranchRepository branchRepository, PatientDocumentStorageService documentStorage) {
-        this(users, staffProfiles, profiles, visits, attachments, plans, examinations, diagnoses, performed,
+        this(users, staffProfiles, profiles, visits, attachments, plans, diagnoses, performed,
                 prescriptions, branchRepository, documentStorage, null);
     }
 
@@ -60,13 +59,13 @@ public class DoctorRecordService {
     public DoctorRecordService(UserRepository users, StaffProfileRepository staffProfiles,
             DoctorRecordRepository profiles, PatientVisitReadRepository visits,
             MedicalAttachmentRepository attachments, TreatmentPlanRepository plans,
-            ClinicalExaminationRepository examinations, ExaminationDiagnosisRepository diagnoses,
-            PerformedServiceRepository performed, PrescriptionRepository prescriptions,
+            ExaminationDiagnosisRepository diagnoses,
+            PerformedServiceRepository performed, VisitPrescriptionStore prescriptions,
             BranchRepository branchRepository, PatientDocumentStorageService documentStorage,
             PatientAuditRepository auditRepository) {
         this.users = users; this.staffProfiles = staffProfiles; this.profiles = profiles;
         this.visits = visits; this.attachments = attachments; this.plans = plans;
-        this.examinations = examinations; this.diagnoses = diagnoses;
+        this.diagnoses = diagnoses;
         this.performed = performed; this.prescriptions = prescriptions;
         this.branchRepository = branchRepository; this.documentStorage = documentStorage;
         this.auditRepository = auditRepository;
@@ -211,14 +210,13 @@ public class DoctorRecordService {
         Visit visit = visits.oneForPatient(id, visitId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         return new VisitDetails(VisitView.from(visit),
-                examinations.findByVisit_VisitId(visitId)
-                        .map(ClinicalExamination::getSummaryAssessment).orElse(null),
+                visit.getClinicalExam() != null ? visit.getClinicalExam().getSummaryAssessment() : null,
                 diagnoses.findByVisit_VisitId(visitId).stream()
                         .map(ExaminationDiagnosis::getDiagnosisText).toList(),
                 performed.findByVisitIdWithDetails(visitId).stream()
                         .map(item -> item.getService().getServiceName()).toList(),
-                prescriptions.findByVisit_VisitIdOrderByCreatedAtDesc(visitId).stream()
-                        .map(Prescription::getPrescriptionCode).toList(),
+                prescriptions.findByVisitId(visitId).stream()
+                        .map(com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO::getPrescriptionCode).toList(),
                 isActiveEmr(visit) ? toEmrView(visit) : null);
     }
 

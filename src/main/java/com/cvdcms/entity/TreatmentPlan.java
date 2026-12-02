@@ -2,23 +2,34 @@ package com.cvdcms.entity;
 
 import com.cvdcms.entity.enums.TreatmentPlanInstallmentStatus;
 import com.cvdcms.entity.enums.TreatmentPlanStatus;
+import com.cvdcms.entity.vo.TreatmentPlanInstallmentVO;
+import com.cvdcms.entity.vo.TreatmentPlanStageVO;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 @Entity
 @Table(
         name = "treatment_plans",
         uniqueConstraints = {
-                @UniqueConstraint(name = "uk_plan_code", columnNames = "plan_code")
+                @UniqueConstraint(name = "uk_plans_code", columnNames = "plan_code")
+        },
+        indexes = {
+                @Index(name = "idx_plans_patient_status", columnList = "patient_id, status"),
+                @Index(name = "idx_plans_origin_visit", columnList = "origin_visit_id"),
+                @Index(name = "idx_plans_branch", columnList = "branch_id")
         }
 )
 @Getter
@@ -31,11 +42,11 @@ public class TreatmentPlan {
     @Column(name = "plan_id")
     private Long planId;
 
-    @Column(name = "plan_code", nullable = false, length = 20, unique = true)
+    @Column(name = "plan_code", nullable = false, length = 40, unique = true)
     private String planCode;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "profile_id", nullable = false)
+    @JoinColumn(name = "patient_id", nullable = false)
     private PatientProfile patientProfile;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -43,24 +54,41 @@ public class TreatmentPlan {
     private Branch branch;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "visit_id")
+    @JoinColumn(name = "origin_visit_id")
     private Visit visit;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "doctor_id", nullable = false)
     private StaffProfile doctor;
 
-    @Column(name = "plan_name", nullable = false, columnDefinition = "TEXT")
+    @Column(name = "plan_name", nullable = false, length = 200)
     private String planName;
 
-    @Column(name = "total_estimated_cost", nullable = false, precision = 15, scale = 2)
-    private BigDecimal totalEstimatedCost = BigDecimal.ZERO;
+    @Column(name = "diagnosis_summary", columnDefinition = "TEXT")
+    private String diagnosisSummary;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "stages_meta_json", columnDefinition = "json")
+    private List<TreatmentPlanStageVO> stagesMeta = new ArrayList<>();
+
+    @Column(name = "is_installment", nullable = false)
+    private Boolean isInstallment = false;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "installments_schedule_json", columnDefinition = "json")
+    private List<TreatmentPlanInstallmentVO> installmentsSchedule = new ArrayList<>();
 
     @Column(name = "final_estimated_cost", nullable = false, precision = 15, scale = 2)
     private BigDecimal finalEstimatedCost = BigDecimal.ZERO;
 
+    @Column(name = "total_paid_amount", nullable = false, precision = 15, scale = 2)
+    private BigDecimal totalPaidAmount = BigDecimal.ZERO;
+
+    @Column(name = "sent_to_accounting", nullable = false)
+    private Boolean sentToAccounting = false;
+
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 20)
+    @Column(name = "status", nullable = false, length = 30)
     private TreatmentPlanStatus status = TreatmentPlanStatus.DRAFT;
 
     @Column(name = "start_date")
@@ -69,38 +97,152 @@ public class TreatmentPlan {
     @Column(name = "expected_end_date")
     private LocalDate expectedEndDate;
 
-    @Column(name = "notes", columnDefinition = "TEXT")
-    private String notes;
-
-    @Column(name = "sent_to_accounting")
-    private Boolean sentToAccounting = false;
-
-    @Column(name = "sent_to_accounting_at")
-    private LocalDateTime sentToAccountingAt;
-
-    @Column(name = "is_installment")
-    private Boolean isInstallment = false;
-
-    public Boolean getIsInstallment() {
-        return Boolean.TRUE.equals(this.isInstallment);
-    }
-
-    @Column(name = "total_paid_amount", nullable = false, precision = 15, scale = 2)
-    private BigDecimal totalPaidAmount = BigDecimal.ZERO;
-
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     @OneToMany(mappedBy = "plan", cascade = CascadeType.ALL, orphanRemoval = true)
-    @OrderBy("stageOrder ASC")
+    @OrderBy("stageOrder ASC, planItemId ASC")
     @org.hibernate.annotations.BatchSize(size = 50)
-    private List<TreatmentPlanStage> stages = new ArrayList<>();
+    private List<TreatmentPlanItem> items = new ArrayList<>();
 
-    @OneToMany(mappedBy = "plan", cascade = CascadeType.ALL, orphanRemoval = true)
-    @OrderBy("installmentOrder ASC")
-    @org.hibernate.annotations.BatchSize(size = 50)
-    private List<TreatmentPlanInstallment> installments = new ArrayList<>();
+    // ==================== Compatibility transients ====================
+
+    @Transient
+    private BigDecimal totalEstimatedCostTransient;
+
+    @Transient
+    private LocalDateTime sentToAccountingAtTransient;
+
+    public Boolean getIsInstallment() {
+        return Boolean.TRUE.equals(this.isInstallment);
+    }
+
+    @Transient
+    public BigDecimal getTotalEstimatedCost() {
+        if (this.totalEstimatedCostTransient != null) {
+            return this.totalEstimatedCostTransient;
+        }
+        return this.finalEstimatedCost != null ? this.finalEstimatedCost : BigDecimal.ZERO;
+    }
+
+    public void setTotalEstimatedCost(BigDecimal totalEstimatedCost) {
+        this.totalEstimatedCostTransient = totalEstimatedCost;
+    }
+
+    @Transient
+    public String getNotes() {
+        return this.diagnosisSummary;
+    }
+
+    public void setNotes(String notes) {
+        this.diagnosisSummary = notes;
+    }
+
+    @Transient
+    public LocalDateTime getSentToAccountingAt() {
+        return this.sentToAccountingAtTransient;
+    }
+
+    public void setSentToAccountingAt(LocalDateTime sentToAccountingAt) {
+        this.sentToAccountingAtTransient = sentToAccountingAt;
+    }
+
+    @Transient
+    public List<TreatmentPlanStageVO> getStages() {
+        if (this.stagesMeta == null) {
+            this.stagesMeta = new ArrayList<>();
+        }
+        hydrateStagesAndInstallments();
+        return this.stagesMeta;
+    }
+
+    public void setStages(List<TreatmentPlanStageVO> stages) {
+        this.stagesMeta = stages != null ? stages : new ArrayList<>();
+        hydrateStagesAndInstallments();
+    }
+
+    @Transient
+    public List<TreatmentPlanInstallmentVO> getInstallments() {
+        if (this.installmentsSchedule == null) {
+            this.installmentsSchedule = new ArrayList<>();
+        }
+        for (TreatmentPlanInstallmentVO inst : this.installmentsSchedule) {
+            if (inst != null) {
+                inst.setPlan(this);
+            }
+        }
+        return this.installmentsSchedule;
+    }
+
+    public void setInstallments(List<TreatmentPlanInstallmentVO> installments) {
+        this.installmentsSchedule = installments != null ? installments : new ArrayList<>();
+        for (TreatmentPlanInstallmentVO inst : this.installmentsSchedule) {
+            if (inst != null) {
+                inst.setPlan(this);
+            }
+        }
+    }
+
+    public void hydrateStagesAndInstallments() {
+        if (this.stagesMeta != null) {
+            for (TreatmentPlanStageVO st : this.stagesMeta) {
+                if (st == null) continue;
+                st.setPlan(this);
+                if (this.items != null && !this.items.isEmpty()) {
+                    List<TreatmentPlanItem> matched = new ArrayList<>();
+                    for (TreatmentPlanItem it : this.items) {
+                        if (it != null && Objects.equals(it.getStageOrder(), st.getStageOrder())) {
+                            matched.add(it);
+                        }
+                    }
+                    if (!matched.isEmpty()) {
+                        matched.sort(Comparator.comparing(TreatmentPlanItem::getPlanItemId, Comparator.nullsLast(Comparator.naturalOrder())));
+                        st.setItems(matched);
+                    }
+                }
+            }
+        }
+        if (this.installmentsSchedule != null) {
+            for (TreatmentPlanInstallmentVO inst : this.installmentsSchedule) {
+                if (inst != null) {
+                    inst.setPlan(this);
+                }
+            }
+        }
+    }
+
+    /**
+     * Đồng bộ danh sách items từ từng stage vào collection phẳng this.items trước khi lưu xuống DB.
+     */
+    public void syncItemsFromStages() {
+        if (this.stagesMeta == null) return;
+        List<TreatmentPlanItem> flattened = new ArrayList<>();
+        for (TreatmentPlanStageVO st : this.stagesMeta) {
+            if (st == null) continue;
+            st.setPlan(this);
+            int ord = st.getStageOrder() != null ? st.getStageOrder() : 1;
+            String sName = st.getStageName() != null && !st.getStageName().isBlank() ? st.getStageName() : ("Giai đoạn " + ord);
+            if (st.getItems() != null) {
+                for (TreatmentPlanItem it : st.getItems()) {
+                    if (it == null) continue;
+                    it.setPlan(this);
+                    it.setStageOrder(ord);
+                    it.setStageName(sName);
+                    it.setStageExpectedDate(st.getExpectedEndDate());
+                    flattened.add(it);
+                }
+            }
+        }
+        if (!flattened.isEmpty()) {
+            if (this.items == null) {
+                this.items = new ArrayList<>(flattened);
+            } else {
+                this.items.clear();
+                this.items.addAll(flattened);
+            }
+        }
+    }
 
     @Transient
     public BigDecimal getRemainingCost() {
@@ -115,7 +257,7 @@ public class TreatmentPlan {
         if (this.finalEstimatedCost != null && this.finalEstimatedCost.compareTo(BigDecimal.ZERO) > 0) {
             return this.finalEstimatedCost;
         }
-        return this.totalEstimatedCost != null ? this.totalEstimatedCost : BigDecimal.ZERO;
+        return this.totalEstimatedCostTransient != null ? this.totalEstimatedCostTransient : BigDecimal.ZERO;
     }
 
     @Transient
@@ -131,11 +273,12 @@ public class TreatmentPlan {
     }
 
     @Transient
-    public TreatmentPlanInstallment getNextUnpaidInstallment() {
-        if (this.installments == null || this.installments.isEmpty()) {
+    public TreatmentPlanInstallmentVO getNextUnpaidInstallment() {
+        List<TreatmentPlanInstallmentVO> list = getInstallments();
+        if (list == null || list.isEmpty()) {
             return null;
         }
-        for (TreatmentPlanInstallment inst : this.installments) {
+        for (TreatmentPlanInstallmentVO inst : list) {
             if (inst.getStatus() != TreatmentPlanInstallmentStatus.PAID) {
                 return inst;
             }
@@ -148,6 +291,11 @@ public class TreatmentPlan {
         if (this.planCode == null || this.planCode.isEmpty()) {
             this.planCode = "KHDT" + System.currentTimeMillis();
         }
+        if (this.isInstallment == null) {
+            this.isInstallment = false;
+        }
+        if (this.sentToAccounting == null) {
+            this.sentToAccounting = false;
+        }
     }
 }
-

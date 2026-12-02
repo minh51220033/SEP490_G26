@@ -2,18 +2,18 @@ package com.cvdcms.service.impl;
 
 import com.cvdcms.DTO.ClinicalPhotoResponseDTO;
 import com.cvdcms.entity.MedicalAttachment;
-import com.cvdcms.entity.ParaclinicalOrderItem;
 import com.cvdcms.entity.PatientProfile;
+import com.cvdcms.entity.PerformedService;
 import com.cvdcms.entity.Visit;
 import com.cvdcms.entity.enums.AttachmentOwnerType;
 import com.cvdcms.entity.enums.PhotoCategory;
 import com.cvdcms.entity.enums.PhotoStage;
 import com.cvdcms.entity.vo.MedicalAttachmentMetaVO;
 import com.cvdcms.repository.MedicalAttachmentRepository;
-import com.cvdcms.repository.ParaclinicalOrderItemRepository;
 import com.cvdcms.repository.PatientProfileRepository;
 import com.cvdcms.repository.VisitRepository;
 import com.cvdcms.service.ClinicalPhotoService;
+import com.cvdcms.service.PerformedParaclinicalStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -41,7 +41,7 @@ public class ClinicalPhotoServiceImpl implements ClinicalPhotoService {
     private final VisitRepository visitRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private ParaclinicalOrderItemRepository paraclinicalOrderItemRepository;
+    private PerformedParaclinicalStore paraclinicalOrderItemRepository;
 
     @Value("${app.upload.dir:uploads}")
     private String uploadDir;
@@ -148,15 +148,13 @@ public class ClinicalPhotoServiceImpl implements ClinicalPhotoService {
         if (orderItemId == null || imageUrl == null || imageUrl.isBlank() || paraclinicalOrderItemRepository == null) {
             return null;
         }
-        Optional<ParaclinicalOrderItem> optItem = paraclinicalOrderItemRepository.findById(orderItemId);
-        if (optItem.isEmpty() || optItem.get().getOrder() == null) {
+        Optional<PerformedService> optItem = paraclinicalOrderItemRepository.findById(orderItemId);
+        if (optItem.isEmpty() || optItem.get().getVisit() == null) {
             return null;
         }
-        ParaclinicalOrderItem item = optItem.get();
-        Visit visit = item.getOrder().getVisit();
-        PatientProfile profile = visit != null && visit.getPatientProfile() != null
-                ? visit.getPatientProfile()
-                : item.getOrder().getPatientProfile();
+        PerformedService item = optItem.get();
+        Visit visit = item.getVisit();
+        PatientProfile profile = visit.getPatientProfile();
         if (profile == null) {
             return null;
         }

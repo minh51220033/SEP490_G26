@@ -60,7 +60,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
     private LeaveRequestRepository leaveRequestRepository;
 
     @Autowired(required = false)
-    private TreatmentPlanInstallmentRepository installmentRepository;
+    private com.cvdcms.service.TreatmentPlanStore installmentRepository;
 
     @Autowired(required = false)
     @org.springframework.context.annotation.Lazy
@@ -72,9 +72,8 @@ public class CustomerCareServiceImpl implements CustomerCareService {
     private final StaffProfileRepository staffRepository;
     private final VisitRepository visitRepository;
     private final AppointmentRepository appointmentRepository;
-    private final PrescriptionRepository prescriptionRepository;
+    private final com.cvdcms.service.VisitPrescriptionStore prescriptionRepository;
     private final UserRepository userRepository;
-    private final ClinicalExaminationRepository clinicalExaminationRepository;
     private final ExaminationDiagnosisRepository examinationDiagnosisRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -92,7 +91,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             StaffProfileRepository staffRepository,
             VisitRepository visitRepository,
             AppointmentRepository appointmentRepository,
-            PrescriptionRepository prescriptionRepository,
+            com.cvdcms.service.VisitPrescriptionStore prescriptionRepository,
             UserRepository userRepository) {
         this(
                 taskRepository,
@@ -103,7 +102,6 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                 appointmentRepository,
                 prescriptionRepository,
                 userRepository,
-                null,
                 null
         );
     }
@@ -116,9 +114,8 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             StaffProfileRepository staffRepository,
             VisitRepository visitRepository,
             AppointmentRepository appointmentRepository,
-            PrescriptionRepository prescriptionRepository,
+            com.cvdcms.service.VisitPrescriptionStore prescriptionRepository,
             UserRepository userRepository,
-            ClinicalExaminationRepository clinicalExaminationRepository,
             ExaminationDiagnosisRepository examinationDiagnosisRepository) {
         this.taskRepository = taskRepository;
         this.patientRepository = patientRepository;
@@ -128,7 +125,6 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         this.appointmentRepository = appointmentRepository;
         this.prescriptionRepository = prescriptionRepository;
         this.userRepository = userRepository;
-        this.clinicalExaminationRepository = clinicalExaminationRepository;
         this.examinationDiagnosisRepository = examinationDiagnosisRepository;
     }
 
@@ -389,7 +385,9 @@ public class CustomerCareServiceImpl implements CustomerCareService {
 
         List<Appointment> appointments = appointmentRepository.findByBranchWithDetails(effectiveBranchId);
         List<Visit> visits = taskRepository.findValidVisitsByBranchForLookup(effectiveBranchId);
-        List<Prescription> prescriptions = taskRepository.findValidPrescriptionsByBranchForCare(effectiveBranchId);
+        List<com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO> prescriptions = prescriptionRepository != null
+                ? prescriptionRepository.findByBranchOrderByCreatedAtDesc(effectiveBranchId)
+                : List.of();
 
         List<PatientProfile> allPatients = patientRepository.findAll();
         Set<Long> branchPatientIds = new HashSet<>();
@@ -400,7 +398,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             for (Visit v : visits) {
                 if (v.getPatientProfile() != null) branchPatientIds.add(v.getPatientProfile().getProfileId());
             }
-            for (Prescription pr : prescriptions) {
+            for (com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO pr : prescriptions) {
                 if (pr.getPatientProfile() != null) branchPatientIds.add(pr.getPatientProfile().getProfileId());
             }
             for (CrmTask t : taskRepository.findAllByBranchAndTypesWithDetails(effectiveBranchId, CrmTaskRepository.CUSTOMER_CARE_TYPES)) {
@@ -443,8 +441,8 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                 .toList();
 
         // Map prescriptions by visitId for quick lookup enrichment
-        Map<Long, Prescription> latestPrescByVisit = new HashMap<>();
-        for (Prescription pr : prescriptions) {
+        Map<Long, com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO> latestPrescByVisit = new HashMap<>();
+        for (com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO pr : prescriptions) {
             if (pr.getVisit() != null && pr.getVisit().getVisitId() != null) {
                 latestPrescByVisit.putIfAbsent(pr.getVisit().getVisitId(), pr);
             }
@@ -463,7 +461,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                     m.put("doctorName", v.getPrimaryDoctor() != null ? v.getPrimaryDoctor().getFullName() : null);
                     m.put("initialSymptoms", v.getInitialSymptoms());
                     m.put("notes", v.getNotes());
-                    Prescription pr = latestPrescByVisit.get(v.getVisitId());
+                    com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO pr = latestPrescByVisit.get(v.getVisitId());
                     if (pr != null) {
                         m.put("prescriptionId", pr.getPrescriptionId());
                         m.put("prescriptionCode", pr.getPrescriptionCode());
@@ -1616,7 +1614,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                         || (t.getAppointment() != null && t.getAppointment().getDoctor() != null && doctorId.equals(t.getAppointment().getDoctor().getStaffId()))
                         || (t.getVisitId() != null && visitRepository != null && visitRepository.findWithDetailsById(t.getVisitId())
                                 .map(v -> v.getPrimaryDoctor() != null && doctorId.equals(v.getPrimaryDoctor().getStaffId())).orElse(false))
-                        || (t.getPrescriptionId() != null && prescriptionRepository != null && prescriptionRepository.findByIdWithDetails(t.getPrescriptionId())
+                        || (t.getPrescriptionId() != null && prescriptionRepository != null && prescriptionRepository.findById(t.getPrescriptionId())
                                 .map(pr -> pr.getDoctor() != null && doctorId.equals(pr.getDoctor().getStaffId())).orElse(false))
                 );
                 if (!isDoctor) return false;
@@ -1825,11 +1823,10 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             summary.put("doctor", dMap);
         }
 
-        ClinicalExamination exam = clinicalExaminationRepository != null
-                ? clinicalExaminationRepository.findByVisit_VisitId(visitId).orElse(null)
-                : null;
+        com.cvdcms.entity.vo.VisitClinicalExamVO exam = visit.getClinicalExam() != null && Boolean.TRUE.equals(visit.getClinicalExam().getExamInitialized())
+                ? visit.getClinicalExam() : null;
         if (exam != null) {
-            summary.put("examId", exam.getExamId());
+            summary.put("examId", visit.getVisitId());
             summary.put("examTime", exam.getExamTime());
             summary.put("chiefComplaint", exam.getChiefComplaint());
             summary.put("historyIllness", exam.getHistoryIllness());
@@ -1848,7 +1845,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             Map<String, Object> dm = new LinkedHashMap<>();
             dm.put("diagnosisId", ed.getDiagnosisId());
             dm.put("diagnosisType", ed.getDiagnosisType() != null ? ed.getDiagnosisType().name() : "MAIN");
-            String icdCode = ed.getIcd10Disease() != null ? ed.getIcd10Disease().getIcd10Code() : null;
+            String icdCode = ed.getIcd10Code();
             dm.put("icd10Code", icdCode);
             dm.put("diagnosisText", ed.getDiagnosisText());
             dm.put("toothNumbers", ed.getToothNumbers());
@@ -1864,16 +1861,15 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         }
         summary.put("diagnoses", diagnoses);
 
-        List<Prescription> prescriptions = prescriptionRepository != null
-                ? prescriptionRepository.findByVisit_VisitIdOrderByCreatedAtDesc(visitId)
+        List<com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO> prescriptions = prescriptionRepository != null
+                ? prescriptionRepository.findByVisitId(visitId)
                 : List.of();
         List<Map<String, Object>> prescItems = new ArrayList<>();
         List<String> adviceParts = new ArrayList<>();
         LocalDate followupDate = null;
 
         if (!prescriptions.isEmpty()) {
-            Prescription latestPresc = prescriptionRepository.findByIdWithDetails(prescriptions.get(0).getPrescriptionId())
-                    .orElse(prescriptions.get(0));
+            com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO latestPresc = prescriptions.get(0);
             summary.put("prescriptionId", latestPresc.getPrescriptionId());
             summary.put("prescriptionCode", latestPresc.getPrescriptionCode());
             summary.put("prescriptionDiagnosis", latestPresc.getDiagnosisText());
@@ -1887,7 +1883,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                 adviceParts.add(latestPresc.getAdviceNotes().trim());
             }
             if (latestPresc.getItems() != null) {
-                for (PrescriptionItem item : latestPresc.getItems()) {
+                for (com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO item : latestPresc.getItems()) {
                     Map<String, Object> im = new LinkedHashMap<>();
                     im.put("itemId", item.getItemId());
                     im.put("drugName", item.getDrugName());
@@ -2152,7 +2148,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             if (v != null && v.getVisitCode() != null && v.getVisitCode().toLowerCase(Locale.ROOT).contains(kw)) return true;
         }
         if (task.getPrescriptionId() != null && prescriptionRepository != null) {
-            Prescription pr = prescriptionRepository.findById(task.getPrescriptionId()).orElse(null);
+            com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO pr = prescriptionRepository.findById(task.getPrescriptionId()).orElse(null);
             if (pr != null && pr.getPrescriptionCode() != null && pr.getPrescriptionCode().toLowerCase(Locale.ROOT).contains(kw)) return true;
         }
         return false;
@@ -2317,8 +2313,8 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         dto.setCareGroup(careGroup);
         dto.setCareGroupLabel(resolveCareGroupLabel(careGroup, careType));
 
-        Prescription linkedPresc = (t.getPrescriptionId() != null && prescriptionRepository != null)
-                ? prescriptionRepository.findByIdWithDetails(t.getPrescriptionId()).orElse(null)
+        com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO linkedPresc = (t.getPrescriptionId() != null && prescriptionRepository != null)
+                ? prescriptionRepository.findById(t.getPrescriptionId()).orElse(null)
                 : null;
         Visit visit = (t.getVisitId() != null && visitRepository != null)
                 ? visitRepository.findWithDetailsById(t.getVisitId()).orElse(null)
@@ -2352,7 +2348,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         }
 
         if (linkedPresc == null && visit != null && visit.getVisitId() != null && prescriptionRepository != null) {
-            List<Prescription> visitPrescs = prescriptionRepository.findByVisit_VisitIdOrderByCreatedAtDesc(visit.getVisitId());
+            List<com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO> visitPrescs = prescriptionRepository.findByVisitId(visit.getVisitId());
             if (visitPrescs != null && !visitPrescs.isEmpty()) {
                 linkedPresc = visitPrescs.get(0);
             }
@@ -2458,7 +2454,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         dto.setReminderStage(t.getReminderStage());
         dto.setLastRemindedAt(t.getLastRemindedAt());
         if (t.getInstallmentId() != null && installmentRepository != null) {
-            installmentRepository.findById(t.getInstallmentId()).ifPresent(inst -> {
+            installmentRepository.findInstallmentById(t.getInstallmentId()).ifPresent(inst -> {
                 dto.setInstallmentOrder(inst.getInstallmentOrder());
                 dto.setInstallmentPhaseName(inst.getPhaseName());
                 dto.setInstallmentExpectedDate(inst.getExpectedDate());
@@ -2486,7 +2482,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
     private void populateClinicalExaminationContext(
             CustomerCareTaskDTO dto,
             Visit visit,
-            Prescription linkedPresc,
+            com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO linkedPresc,
             boolean includeFullDetails) {
 
         List<String> diagParts = new ArrayList<>();
@@ -2495,18 +2491,17 @@ public class CustomerCareServiceImpl implements CustomerCareService {
 
         if (visit != null && visit.getVisitId() != null) {
             Long visitId = visit.getVisitId();
-            if (clinicalExaminationRepository != null) {
-                ClinicalExamination exam = clinicalExaminationRepository.findByVisit_VisitId(visitId).orElse(null);
-                if (exam != null) {
-                    dto.setExamId(exam.getExamId());
-                    dto.setExamTime(exam.getExamTime());
-                    dto.setChiefComplaint(exam.getChiefComplaint());
-                    dto.setSummaryAssessment(exam.getSummaryAssessment());
-                    if (dto.getDoctorName() == null && exam.getDoctor() != null) {
-                        dto.setDoctorId(exam.getDoctor().getStaffId());
-                        dto.setDoctorCode(exam.getDoctor().getStaffCode());
-                        dto.setDoctorName(exam.getDoctor().getFullName());
-                    }
+            com.cvdcms.entity.vo.VisitClinicalExamVO exam = visit.getClinicalExam() != null && Boolean.TRUE.equals(visit.getClinicalExam().getExamInitialized())
+                    ? visit.getClinicalExam() : null;
+            if (exam != null) {
+                dto.setExamId(visitId);
+                dto.setExamTime(exam.getExamTime());
+                dto.setChiefComplaint(exam.getChiefComplaint());
+                dto.setSummaryAssessment(exam.getSummaryAssessment());
+                if (dto.getDoctorName() == null && visit.getPrimaryDoctor() != null) {
+                    dto.setDoctorId(visit.getPrimaryDoctor().getStaffId());
+                    dto.setDoctorCode(visit.getPrimaryDoctor().getStaffCode());
+                    dto.setDoctorName(visit.getPrimaryDoctor().getFullName());
                 }
             }
 
@@ -2515,7 +2510,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                 if (diagEntities != null && !diagEntities.isEmpty()) {
                     List<Map<String, Object>> diagMaps = new ArrayList<>();
                     for (ExaminationDiagnosis ed : diagEntities) {
-                        String icd = ed.getIcd10Disease() != null ? ed.getIcd10Disease().getIcd10Code() : null;
+                        String icd = ed.getIcd10Code();
                         String text = ed.getDiagnosisText() != null ? ed.getDiagnosisText().trim() : "";
                         String teeth = ed.getToothNumbers() != null && !ed.getToothNumbers().isBlank()
                                 ? " (Răng: " + ed.getToothNumbers().trim() + ")"
@@ -2550,13 +2545,13 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                 instructionParts.add(linkedPresc.getAdviceNotes().trim());
             }
 
-            Prescription detailedPresc = linkedPresc;
+            com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO detailedPresc = linkedPresc;
             if (includeFullDetails && linkedPresc.getPrescriptionId() != null && prescriptionRepository != null) {
-                detailedPresc = prescriptionRepository.findByIdWithDetails(linkedPresc.getPrescriptionId()).orElse(linkedPresc);
+                detailedPresc = prescriptionRepository.findById(linkedPresc.getPrescriptionId()).orElse(linkedPresc);
             }
             if (detailedPresc.getItems() != null && !detailedPresc.getItems().isEmpty()) {
                 List<Map<String, Object>> itemMaps = new ArrayList<>();
-                for (PrescriptionItem item : detailedPresc.getItems()) {
+                for (com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO item : detailedPresc.getItems()) {
                     String medStr = item.getDrugName()
                             + (item.getQuantity() != null ? " x" + item.getQuantity().stripTrailingZeros().toPlainString() : "")
                             + (item.getUnit() != null ? " " + item.getUnit() : "")

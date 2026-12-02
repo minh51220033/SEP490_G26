@@ -33,7 +33,6 @@ import static org.mockito.Mockito.*;
 class TreatmentPlanLogicUnitTest {
 
     @Mock private TreatmentPlanRepository planRepository;
-    @Mock private TreatmentPlanStageRepository stageRepository;
     @Mock private TreatmentPlanItemRepository itemRepository;
     @Mock private PatientProfileRepository patientProfileRepository;
     @Mock private BranchRepository branchRepository;
@@ -42,7 +41,7 @@ class TreatmentPlanLogicUnitTest {
     @Mock private GeminiAiService geminiAiService;
     @Mock private PerformedServiceRepository performedServiceRepository;
     @Mock private InvoiceItemRepository invoiceItemRepository;
-    @Mock private TreatmentPlanInstallmentRepository treatmentPlanInstallmentRepository;
+    private TreatmentPlanStore treatmentPlanStore;
 
     @Mock private DiagnosisService diagnosisService;
     @Mock private ClinicalExaminationBootstrapService examinations;
@@ -56,7 +55,6 @@ class TreatmentPlanLogicUnitTest {
     @Mock private LaboOrderService laboOrderService;
     @Mock private SupplierRepository supplierRepository;
     @Mock private VisitRepository visitRepository;
-    @Mock private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     @Mock private UserRepository userRepository;
     @Mock private CrmTaskRepository crmTaskRepository;
     @Mock private ClinicalWorkflowService clinicalWorkflowService;
@@ -72,9 +70,9 @@ class TreatmentPlanLogicUnitTest {
 
     @BeforeEach
     void setUp() {
+        treatmentPlanStore = new TreatmentPlanStore(planRepository, itemRepository);
         treatmentPlanServiceImpl = new TreatmentPlanServiceImpl(
                 planRepository,
-                stageRepository,
                 itemRepository,
                 patientProfileRepository,
                 branchRepository,
@@ -83,8 +81,11 @@ class TreatmentPlanLogicUnitTest {
                 geminiAiService,
                 performedServiceRepository,
                 invoiceItemRepository,
-                treatmentPlanInstallmentRepository
+                treatmentPlanStore
         );
+
+        com.cvdcms.security.DoctorVisitAccess doctorVisitAccess = org.mockito.Mockito.mock(com.cvdcms.security.DoctorVisitAccess.class);
+        lenient().when(doctorVisitAccess.isBranchAllowed(any(), any())).thenReturn(true);
 
         diagnosisController = new DiagnosisController(
                 diagnosisService,
@@ -102,10 +103,9 @@ class TreatmentPlanLogicUnitTest {
                 patientProfileRepository,
                 branchRepository,
                 staffProfileRepository,
-                staffBranchAssignmentRepository,
                 userRepository,
                 crmTaskRepository,
-                org.mockito.Mockito.mock(com.cvdcms.security.DoctorVisitAccess.class),
+                doctorVisitAccess,
                 clinicalWorkflowService
         );
 
@@ -139,7 +139,7 @@ class TreatmentPlanLogicUnitTest {
         when(diagnosisService.getVisitOrThrow(8L)).thenReturn(mockVisit);
         when(diagnosisService.getDiagnosesByVisitId(8L)).thenReturn(Collections.emptyList());
         when(performedServiceService.getAllActiveServices()).thenReturn(Collections.emptyList());
-        when(performedServiceService.getAvailableDoctors()).thenReturn(List.of(mockDoctor));
+        lenient().when(performedServiceService.getAvailableDoctors()).thenReturn(List.of(mockDoctor));
         when(visitRepository.findAll()).thenReturn(List.of(mockVisit));
 
         Model model = new ConcurrentModel();
@@ -173,7 +173,7 @@ class TreatmentPlanLogicUnitTest {
                 .customServiceName("Trám răng Composite Xoang I Mặt O")
                 .toothNumbers("41, 42")
                 .quantity(new BigDecimal("2"))
-                .estimatedPrice(new BigDecimal("600000"))
+                .estimatedPrice(new BigDecimal("300000"))
                 .status("PLANNED")
                 .notes("Mặt O")
                 .build();
@@ -234,23 +234,29 @@ class TreatmentPlanLogicUnitTest {
         plan.setStatus(TreatmentPlanStatus.COMPLETED);
         plan.setStages(new ArrayList<>());
 
-        TreatmentPlanStage stage1 = new TreatmentPlanStage();
+        com.cvdcms.entity.vo.TreatmentPlanStageVO stage1 = new com.cvdcms.entity.vo.TreatmentPlanStageVO();
         stage1.setStageId(5L);
+        stage1.setStageOrder(1);
         stage1.setPlan(plan);
         stage1.setStatus(TreatmentPlanStageStatus.PENDING);
 
         TreatmentPlanItem item1 = new TreatmentPlanItem();
         item1.setPlanItemId(5L);
+        item1.setPlan(plan);
+        item1.setStageOrder(1);
         item1.setStage(stage1);
         item1.setStatus(TreatmentPlanItemStatus.PLANNED);
 
-        TreatmentPlanStage stage2 = new TreatmentPlanStage();
+        com.cvdcms.entity.vo.TreatmentPlanStageVO stage2 = new com.cvdcms.entity.vo.TreatmentPlanStageVO();
         stage2.setStageId(6L);
+        stage2.setStageOrder(2);
         stage2.setPlan(plan);
         stage2.setStatus(TreatmentPlanStageStatus.COMPLETED);
 
         TreatmentPlanItem item2 = new TreatmentPlanItem();
         item2.setPlanItemId(6L);
+        item2.setPlan(plan);
+        item2.setStageOrder(2);
         item2.setStage(stage2);
         item2.setStatus(TreatmentPlanItemStatus.COMPLETED);
 
@@ -258,12 +264,11 @@ class TreatmentPlanLogicUnitTest {
         stage2.setItems(List.of(item2));
         plan.getStages().add(stage1);
         plan.getStages().add(stage2);
+        plan.syncItemsFromStages();
 
         when(planRepository.findById(2L)).thenReturn(Optional.of(plan));
-        when(stageRepository.findByPlan_PlanIdOrderByStageOrderAsc(2L)).thenReturn(List.of(stage1, stage2));
-        when(itemRepository.findByStage_StageId(5L)).thenReturn(List.of(item1));
-        when(itemRepository.findByStage_StageId(6L)).thenReturn(List.of(item2));
         when(planRepository.findByIdWithDetails(2L)).thenReturn(Optional.of(plan));
+        when(planRepository.save(any(TreatmentPlan.class))).thenAnswer(inv -> inv.getArgument(0));
 
         TreatmentPlanResponseDTO result = treatmentPlanServiceImpl.syncPlanProgressAndStatus(2L);
 
@@ -281,15 +286,21 @@ class TreatmentPlanLogicUnitTest {
         plan.setPlanId(2L);
         plan.setStatus(TreatmentPlanStatus.IN_PROGRESS);
 
-        TreatmentPlanStage stage = new TreatmentPlanStage();
+        com.cvdcms.entity.vo.TreatmentPlanStageVO stage = new com.cvdcms.entity.vo.TreatmentPlanStageVO();
         stage.setStageId(5L);
+        stage.setStageOrder(1);
         stage.setPlan(plan);
         stage.setStatus(TreatmentPlanStageStatus.IN_PROGRESS);
 
         TreatmentPlanItem item = new TreatmentPlanItem();
         item.setPlanItemId(5L);
+        item.setPlan(plan);
+        item.setStageOrder(1);
         item.setStage(stage);
         item.setStatus(TreatmentPlanItemStatus.COMPLETED);
+        stage.setItems(new ArrayList<>(List.of(item)));
+        plan.setStages(new ArrayList<>(List.of(stage)));
+        plan.syncItemsFromStages();
 
         PerformedService ps = new PerformedService();
         ps.setPerformedId(24L);
@@ -301,9 +312,8 @@ class TreatmentPlanLogicUnitTest {
                 .thenReturn(List.of(ps));
         when(invoiceItemRepository.existsByPerformedIdAndInvoiceNotCancelled(24L)).thenReturn(false);
         when(planRepository.findById(2L)).thenReturn(Optional.of(plan));
-        when(stageRepository.findByPlan_PlanIdOrderByStageOrderAsc(2L)).thenReturn(List.of(stage));
-        when(itemRepository.findByStage_StageId(5L)).thenReturn(List.of(item));
         when(planRepository.findByIdWithDetails(2L)).thenReturn(Optional.of(plan));
+        when(planRepository.save(any(TreatmentPlan.class))).thenAnswer(inv -> inv.getArgument(0));
 
         treatmentPlanServiceImpl.updateItemStatus(5L, "PLANNED");
 
@@ -348,6 +358,8 @@ class TreatmentPlanLogicUnitTest {
             return p;
         });
 
+        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        java.time.LocalDate today = java.time.LocalDate.now();
         TreatmentPlanRequestDTO req = TreatmentPlanRequestDTO.builder()
                 .patientId(1L)
                 .branchId(10L)
@@ -361,19 +373,19 @@ class TreatmentPlanLogicUnitTest {
                                 .installmentOrder(1)
                                 .phaseName("Đợt 1: Gắn mắc cài 2 hàm")
                                 .expectedAmount(new BigDecimal("7000000"))
-                                .expectedDate("15/11/2026")
+                                .expectedDate(today.plusMonths(1).format(fmt))
                                 .build(),
                         com.cvdcms.DTO.TreatmentPlanInstallmentDTO.builder()
                                 .installmentOrder(2)
                                 .phaseName("Đợt 2: Tái khám siết răng tháng 1")
                                 .expectedAmount(new BigDecimal("2000000"))
-                                .expectedDate("15/12/2026")
+                                .expectedDate(today.plusMonths(2).format(fmt))
                                 .build(),
                         com.cvdcms.DTO.TreatmentPlanInstallmentDTO.builder()
                                 .installmentOrder(3)
                                 .phaseName("Đợt 3: Tái khám siết răng tháng 2")
                                 .expectedAmount(new BigDecimal("2000000"))
-                                .expectedDate("15/01/2027")
+                                .expectedDate(today.plusMonths(3).format(fmt))
                                 .build()
                 ))
                 .build();
@@ -402,7 +414,7 @@ class TreatmentPlanLogicUnitTest {
         plan.setIsInstallment(true);
         plan.setTotalPaidAmount(BigDecimal.ZERO);
 
-        TreatmentPlanInstallment i1 = new TreatmentPlanInstallment();
+        com.cvdcms.entity.vo.TreatmentPlanInstallmentVO i1 = new com.cvdcms.entity.vo.TreatmentPlanInstallmentVO();
         i1.setInstallmentId(1L);
         i1.setInstallmentOrder(1);
         i1.setPhaseName("Đợt 1: Đóng ban đầu");
@@ -411,7 +423,7 @@ class TreatmentPlanLogicUnitTest {
         i1.setStatus(TreatmentPlanInstallmentStatus.PENDING);
         i1.setPlan(plan);
 
-        TreatmentPlanInstallment i2 = new TreatmentPlanInstallment();
+        com.cvdcms.entity.vo.TreatmentPlanInstallmentVO i2 = new com.cvdcms.entity.vo.TreatmentPlanInstallmentVO();
         i2.setInstallmentId(2L);
         i2.setInstallmentOrder(2);
         i2.setPhaseName("Đợt 2: Siết răng tháng 1");
@@ -420,7 +432,7 @@ class TreatmentPlanLogicUnitTest {
         i2.setStatus(TreatmentPlanInstallmentStatus.PENDING);
         i2.setPlan(plan);
 
-        TreatmentPlanInstallment i3 = new TreatmentPlanInstallment();
+        com.cvdcms.entity.vo.TreatmentPlanInstallmentVO i3 = new com.cvdcms.entity.vo.TreatmentPlanInstallmentVO();
         i3.setInstallmentId(3L);
         i3.setInstallmentOrder(3);
         i3.setPhaseName("Đợt 3: Siết răng tháng 2");
@@ -473,16 +485,17 @@ class TreatmentPlanLogicUnitTest {
         TreatmentPlan plan = new TreatmentPlan();
         plan.setPlanId(300L);
 
-        TreatmentPlanInstallment inst = new TreatmentPlanInstallment();
+        com.cvdcms.entity.vo.TreatmentPlanInstallmentVO inst = new com.cvdcms.entity.vo.TreatmentPlanInstallmentVO();
         inst.setInstallmentId(77L);
         inst.setInstallmentOrder(2);
         inst.setPhaseName("Đợt 2");
         inst.setExpectedAmount(new BigDecimal("2000000"));
         inst.setReminded(false);
         inst.setPlan(plan);
+        plan.getInstallments().add(inst);
 
-        when(treatmentPlanInstallmentRepository.findById(77L)).thenReturn(Optional.of(inst));
-        when(treatmentPlanInstallmentRepository.save(any(TreatmentPlanInstallment.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(planRepository.findAllWithPatientAndBranch()).thenReturn(List.of(plan));
+        when(planRepository.save(any(TreatmentPlan.class))).thenAnswer(inv -> inv.getArgument(0));
 
         com.cvdcms.DTO.TreatmentPlanInstallmentDTO result = treatmentPlanServiceImpl.markReminderSent(
                 77L, "Đã gọi điện lúc 9h sáng, bệnh nhân xác nhận sẽ đến");

@@ -35,10 +35,9 @@ public class PatientService {
     private final PatientVisitReadRepository visits;
     private final BranchRepository branches;
     private final PatientAuditRepository auditRepository;
-    private final ClinicalExaminationRepository examinations;
     private final ExaminationDiagnosisRepository diagnoses;
     private final PerformedServiceRepository performedServices;
-    private final PrescriptionRepository prescriptions;
+    private final VisitPrescriptionStore prescriptions;
     private final AppointmentRepository appointments;
     private final PatientDocumentStorageService documentStorage;
     private final ObjectMapper mapper;
@@ -49,13 +48,12 @@ public class PatientService {
     public PatientService(PatientAccess access, ReceptionPatientRepository profiles,
                           PatientSearchRepository search, PatientVisitReadRepository visits,
                           BranchRepository branches, PatientAuditRepository auditRepository,
-                          ClinicalExaminationRepository examinations,
                           ExaminationDiagnosisRepository diagnoses,
                           PerformedServiceRepository performedServices,
-                          PrescriptionRepository prescriptions, AppointmentRepository appointments,
+                          VisitPrescriptionStore prescriptions, AppointmentRepository appointments,
                           PatientDocumentStorageService documentStorage,
                           ObjectMapper mapper) {
-        this(access, profiles, search, visits, branches, auditRepository, examinations, diagnoses,
+        this(access, profiles, search, visits, branches, auditRepository, diagnoses,
                 performedServices, prescriptions, appointments, documentStorage, mapper, null);
     }
 
@@ -63,10 +61,9 @@ public class PatientService {
     public PatientService(PatientAccess access, ReceptionPatientRepository profiles,
                           PatientSearchRepository search, PatientVisitReadRepository visits,
                           BranchRepository branches, PatientAuditRepository auditRepository,
-                          ClinicalExaminationRepository examinations,
                           ExaminationDiagnosisRepository diagnoses,
                           PerformedServiceRepository performedServices,
-                          PrescriptionRepository prescriptions, AppointmentRepository appointments,
+                          VisitPrescriptionStore prescriptions, AppointmentRepository appointments,
                           PatientDocumentStorageService documentStorage,
                           ObjectMapper mapper,
                           MedicalAttachmentRepository attachments) {
@@ -76,7 +73,6 @@ public class PatientService {
         this.visits = visits;
         this.branches = branches;
         this.auditRepository = auditRepository;
-        this.examinations = examinations;
         this.diagnoses = diagnoses;
         this.performedServices = performedServices;
         this.prescriptions = prescriptions;

@@ -8,5 +8,6 @@ import java.util.List;
 
 @Repository
 public interface TreatmentPlanItemRepository extends JpaRepository<TreatmentPlanItem, Long> {
-    List<TreatmentPlanItem> findByStage_StageId(Long stageId);
+    List<TreatmentPlanItem> findByPlan_PlanIdAndStageOrderOrderByPlanItemIdAsc(Long planId, Integer stageOrder);
+    List<TreatmentPlanItem> findByPlan_PlanIdOrderByStageOrderAscPlanItemIdAsc(Long planId);
 }

@@ -6,8 +6,14 @@ import com.cvdcms.DTO.ParaclinicalOrderItemResponseDTO;
 import com.cvdcms.DTO.ServiceDTO;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.PerformedExecutionResultVO;
+import com.cvdcms.entity.vo.PerformedExecutionResultVO.LabExternalMetaVO;
+import com.cvdcms.entity.vo.PerformedExecutionResultVO.ParaclinicalMetaVO;
+import com.cvdcms.entity.vo.PerformedExecutionResultVO.WorkflowMetaVO;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.ParaclinicalOrderService;
+import com.cvdcms.service.PerformedParaclinicalStore;
+import com.cvdcms.service.PerformedWorkflowStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,8 +28,7 @@ import java.util.stream.Collectors;
 @Service
 public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
 
-    private final ParaclinicalOrderRepository paraclinicalOrderRepository;
-    private final ParaclinicalOrderItemRepository paraclinicalOrderItemRepository;
+    private final PerformedParaclinicalStore paraclinicalStore;
     private final VisitRepository visitRepository;
     private final ServiceRepository serviceRepository;
     private final ServiceCategoryRepository serviceCategoryRepository;
@@ -41,13 +46,10 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
     private com.cvdcms.repository.ClinicalQueueTicketRepository clinicalQueueTicketRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private WorkflowExecutionRepository workflowExecutionRepository;
+    private PerformedWorkflowStore workflowStore;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private TreatmentPlanItemRepository treatmentPlanItemRepository;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private LabExternalOrderRepository labExternalOrderRepository;
+    private com.cvdcms.service.TreatmentPlanStore treatmentPlanStore;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private MedicalAttachmentRepository medicalAttachmentRepository;
@@ -73,8 +75,7 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
 
     @org.springframework.beans.factory.annotation.Autowired
     public ParaclinicalOrderServiceImpl(
-            ParaclinicalOrderRepository paraclinicalOrderRepository,
-            ParaclinicalOrderItemRepository paraclinicalOrderItemRepository,
+            PerformedParaclinicalStore paraclinicalStore,
             VisitRepository visitRepository,
             ServiceRepository serviceRepository,
             ServiceCategoryRepository serviceCategoryRepository,
@@ -82,8 +83,7 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
             @org.springframework.beans.factory.annotation.Autowired(required = false) PerformedServiceRepository performedServiceRepository,
             @org.springframework.beans.factory.annotation.Autowired(required = false) InvoiceItemRepository invoiceItemRepository
     ) {
-        this.paraclinicalOrderRepository = paraclinicalOrderRepository;
-        this.paraclinicalOrderItemRepository = paraclinicalOrderItemRepository;
+        this.paraclinicalStore = paraclinicalStore;
         this.visitRepository = visitRepository;
         this.serviceRepository = serviceRepository;
         this.serviceCategoryRepository = serviceCategoryRepository;
@@ -96,7 +96,7 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         for (int attempt = 0; attempt < 10; attempt++) {
             long seq = Math.abs(XRAY_REF_COUNTER.incrementAndGet() % 900000) + 100000;
             String candidate = "XQ" + seq;
-            if (paraclinicalOrderItemRepository.findByExternalRefIdIgnoreCase(candidate).isEmpty()) {
+            if (paraclinicalStore.findByExternalRefIdIgnoreCase(candidate).isEmpty()) {
                 return candidate;
             }
         }
@@ -109,45 +109,47 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         if (visitId == null) {
             return Collections.emptyList();
         }
-        // Đọc thuần (không phát sinh INSERT/UPDATE trong GET)
-        List<ParaclinicalOrderItem> currentItems = paraclinicalOrderItemRepository
-                .findByOrder_Visit_VisitIdOrderByOrder_OrderIdDescOrderItemIdDesc(visitId);
+        List<PerformedService> currentItems = paraclinicalStore.findByVisitId(visitId);
         List<ParaclinicalOrderItemResponseDTO> result = new ArrayList<>();
         Set<Long> seenIds = new HashSet<>();
-        for (ParaclinicalOrderItem item : currentItems) {
+        for (PerformedService item : currentItems) {
             result.add(mapToDTO(item, visitId));
-            if (item.getOrderItemId() != null) {
-                seenIds.add(item.getOrderItemId());
+            if (item.getPerformedId() != null) {
+                seenIds.add(item.getPerformedId());
             }
         }
 
         Visit visit = visitRepository.findById(visitId).orElse(null);
         Long profileId = visit != null && visit.getPatientProfile() != null ? visit.getPatientProfile().getProfileId() : null;
         if (profileId != null) {
-            List<ParaclinicalOrderItem> patientItems = paraclinicalOrderItemRepository
-                    .findByOrder_PatientProfile_ProfileIdOrderByOrder_OrderIdDescOrderItemIdDesc(profileId);
-            for (ParaclinicalOrderItem item : patientItems) {
-                if (item.getOrderItemId() != null && seenIds.contains(item.getOrderItemId())) {
+            List<PerformedService> patientItems = paraclinicalStore.findByPatientId(profileId);
+            for (PerformedService item : patientItems) {
+                if (item.getPerformedId() != null && seenIds.contains(item.getPerformedId())) {
                     continue;
                 }
-                if (item.getStatus() == ParaclinicalOrderItemStatus.CANCELLED) {
+                ParaclinicalMetaVO meta = metaOf(item);
+                if (meta.getItemStatus() == ParaclinicalOrderItemStatus.CANCELLED) {
                     continue;
                 }
                 if (!isExternalLabItem(item)) {
                     continue;
                 }
-                seenIds.add(item.getOrderItemId());
+                seenIds.add(item.getPerformedId());
                 result.add(mapToDTO(item, visitId));
             }
         }
         return result;
     }
 
-    private boolean isExternalLabItem(ParaclinicalOrderItem item) {
+    private ParaclinicalMetaVO metaOf(PerformedService item) {
+        return item.executionAndResultOrCreate().paraclinicalOrCreate();
+    }
+
+    private boolean isExternalLabItem(PerformedService item) {
         if (item == null) {
             return false;
         }
-        if (item.getLabExternalOrder() != null) {
+        if (metaOf(item).getLabExternal() != null) {
             return true;
         }
         return item.getService() != null && item.getService().getServiceType() == ServiceType.LAB;
@@ -163,15 +165,12 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
             throw new IllegalStateException("Lượt khám ID " + visitId + " thiếu thông tin chi nhánh hoặc bệnh nhân.");
         }
 
-        // Ràng buộc nghiệp vụ BR-EMR-02: Khóa bệnh án bất biến
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 visit,
                 "Hồ sơ bệnh án đã hoàn tất và bị khóa bất biến. Không thể tạo thêm chỉ định cận lâm sàng");
 
-        // Khởi tạo các dịch vụ cận lâm sàng mẫu nếu chưa có
         initDefaultParaclinicalServicesIfMissing();
 
-        // Xác định dịch vụ cận lâm sàng được chỉ định
         com.cvdcms.entity.Service service = null;
         if (dto.getServiceId() != null) {
             service = serviceRepository.findById(dto.getServiceId())
@@ -182,9 +181,7 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
             String nameLower = dto.getCustomServiceName().toLowerCase().trim();
             List<com.cvdcms.entity.Service> matches = serviceRepository.findAll();
             for (com.cvdcms.entity.Service s : matches) {
-                if (s.getServiceName() == null) {
-                    continue;
-                }
+                if (s.getServiceName() == null) continue;
                 if (s.getServiceName().toLowerCase().contains(nameLower)
                         || nameLower.contains(s.getServiceName().toLowerCase())) {
                     service = s;
@@ -194,7 +191,6 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         }
 
         if (service == null) {
-            // Mặc định chọn dịch vụ X-Quang quanh chóp
             service = serviceRepository.findByServiceCode("CLS-XQ-CHOP")
                     .orElseGet(() -> serviceRepository.findAll().stream()
                             .filter(s -> Boolean.TRUE.equals(s.getIsParaclinical()))
@@ -204,7 +200,6 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
                             )));
         }
 
-        // Xác định Bác sĩ chỉ định (không fallback findAll().get(0))
         StaffProfile doctor = visit.getPrimaryDoctor();
         if (doctor == null && currentDoctorId != null) {
             doctor = staffProfileRepository.findById(currentDoctorId).orElse(null);
@@ -213,42 +208,55 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
             throw new IllegalStateException("Không xác định được bác sĩ chỉ định cho lượt khám ID: " + visitId);
         }
 
-        // Tìm hoặc tạo mới ParaclinicalOrder gắn với Visit
-        List<ParaclinicalOrder> existingOrders = paraclinicalOrderRepository
-                .findByVisit_VisitIdOrderByOrderTimeDesc(visitId);
-        ParaclinicalOrder order;
-        if (!existingOrders.isEmpty() && existingOrders.get(0).getStatus() != ParaclinicalOrderStatus.CANCELLED) {
-            order = existingOrders.get(0);
-        } else {
-            order = new ParaclinicalOrder();
-            order.setVisit(visit);
-            order.setPatientProfile(visit.getPatientProfile());
-            order.setDoctor(doctor);
-            order.setStatus(ParaclinicalOrderStatus.ORDERED);
-            order.setOrderTime(LocalDateTime.now());
-            order.setOrderCode("CĐ" + (1000 + (System.currentTimeMillis() % 9000)));
-            order = paraclinicalOrderRepository.save(order);
-        }
+        // Tái sử dụng mã phiếu chỉ định của ca khám nếu đã có phiếu mở
+        List<PerformedService> existingItems = paraclinicalStore.findByVisitId(visitId);
+        String orderCode = existingItems.stream()
+                .map(this::metaOf)
+                .filter(m -> m.getOrderStatus() != ParaclinicalOrderStatus.CANCELLED && m.getOrderCode() != null && !m.getOrderCode().isBlank())
+                .map(ParaclinicalMetaVO::getOrderCode)
+                .findFirst()
+                .orElse("CĐ" + (1000 + (System.currentTimeMillis() % 9000)));
+        Long sharedOrderId = existingItems.stream()
+                .map(this::metaOf)
+                .filter(m -> m.getOrderStatus() != ParaclinicalOrderStatus.CANCELLED && m.getOrderId() != null)
+                .map(ParaclinicalMetaVO::getOrderId)
+                .findFirst()
+                .orElse(null);
 
         boolean externalLab = Boolean.TRUE.equals(dto.getIsExternalLab())
                 || (service.getServiceType() == ServiceType.LAB);
 
-        // Tạo chi tiết chỉ định với mã liên kết duy nhất (external_ref_id) để máy chụp đối chiếu
-        ParaclinicalOrderItem item = new ParaclinicalOrderItem();
-        item.setOrder(order);
+        PerformedService item = new PerformedService();
+        item.setVisit(visit);
         item.setService(service);
+        item.setDoctor(doctor);
         item.setToothNumbers((dto.getToothNumbers() != null && !dto.getToothNumbers().isBlank())
                 ? dto.getToothNumbers().trim() : (externalLab ? "Mẫu máu" : "Toàn hàm"));
-        item.setStatus(ParaclinicalOrderItemStatus.WAITING);
-        item.setExternalRefId(generateUniqueExternalRefId());
+        item.setQuantity(BigDecimal.ONE);
+        BigDecimal basePrice = service.getBasePrice() != null ? service.getBasePrice() : BigDecimal.ZERO;
+        item.setUnitPrice(externalLab ? BigDecimal.ZERO : basePrice);
+        item.setDiscountAmount(BigDecimal.ZERO);
+        item.setFinalPrice(externalLab ? BigDecimal.ZERO : basePrice);
+        item.setStatus(PerformedServiceStatus.IN_PROGRESS);
+        item.setNanopixStudyUid(generateUniqueExternalRefId());
+
+        PerformedExecutionResultVO vo = item.executionAndResultOrCreate();
+        vo.setRecordType(PerformedExecutionResultVO.TYPE_PARACLINICAL);
+        ParaclinicalMetaVO meta = vo.paraclinicalOrCreate();
+        meta.setOrderId(sharedOrderId);
+        meta.setOrderCode(orderCode);
+        meta.setOrderStatus(ParaclinicalOrderStatus.ORDERED);
+        meta.setOrderTime(LocalDateTime.now());
+        meta.setItemStatus(ParaclinicalOrderItemStatus.WAITING);
+        meta.setSyncedToBilling(false);
 
         if (dto.getNotes() != null && !dto.getNotes().isBlank()) {
-            item.setResultSummary(dto.getNotes().trim());
+            meta.setResultSummary(dto.getNotes().trim());
         }
 
         if (externalLab) {
-            LabExternalOrder extOrder = new LabExternalOrder();
-            extOrder.setOrderItem(item);
+            LabExternalMetaVO extOrder = new LabExternalMetaVO();
+            extOrder.setLabOrderId(Math.abs(XRAY_REF_COUNTER.incrementAndGet()));
             extOrder.setLabPartnerName(dto.getLabPartnerName() != null && !dto.getLabPartnerName().isBlank()
                     ? dto.getLabPartnerName().trim()
                     : "Bệnh viện / Cơ sở xét nghiệm ngoài viện");
@@ -263,10 +271,10 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
             extOrder.setExpectedResultDate(parseExpectedDateSafe(dto.getExpectedResultDate()));
             extOrder.setLabStatus(LabExternalStatus.SENT);
             extOrder.setNotes(dto.getNotes() != null && !dto.getNotes().isBlank() ? dto.getNotes().trim() : null);
-            item.setLabExternalOrder(extOrder);
+            meta.setLabExternal(extOrder);
         }
 
-        ParaclinicalOrderItem savedItem = paraclinicalOrderItemRepository.save(item);
+        PerformedService savedItem = paraclinicalStore.save(item);
         if (dto.getImageUrl() != null && !dto.getImageUrl().isBlank()) {
             String trimmedUrl = dto.getImageUrl().trim();
             boolean isPdf = trimmedUrl.toLowerCase(Locale.ROOT).endsWith(".pdf");
@@ -275,38 +283,34 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
                     trimmedUrl,
                     isPdf ? ParaclinicalFileType.PDF : ParaclinicalFileType.IMAGE,
                     service.getServiceName());
-            savedItem.setStatus(ParaclinicalOrderItemStatus.COMPLETED);
-            savedItem.setPerformedAt(LocalDateTime.now());
-            if (savedItem.getLabExternalOrder() != null) {
-                savedItem.getLabExternalOrder().setLabStatus(LabExternalStatus.RESULT_RECEIVED);
-                savedItem.getLabExternalOrder().setReceivedResultAt(LocalDateTime.now());
-                savedItem.getLabExternalOrder().setResultFileUrl(trimmedUrl);
+            ParaclinicalMetaVO savedMeta = metaOf(savedItem);
+            savedMeta.setItemStatus(ParaclinicalOrderItemStatus.COMPLETED);
+            savedMeta.setPerformedAt(LocalDateTime.now());
+            if (savedMeta.getLabExternal() != null) {
+                savedMeta.getLabExternal().setLabStatus(LabExternalStatus.RESULT_RECEIVED);
+                savedMeta.getLabExternal().setReceivedResultAt(LocalDateTime.now());
+                savedMeta.getLabExternal().setResultFileUrl(trimmedUrl);
             }
-            savedItem = paraclinicalOrderItemRepository.save(savedItem);
+            savedItem = paraclinicalStore.save(savedItem);
         }
 
-        // Xét nghiệm máu ngoài viện bệnh nhân làm ở ngoài nên không đồng bộ phí thủ thuật tại phòng khám
         if (!externalLab) {
             syncOrderItemToPerformedService(savedItem, false);
         }
-        if (savedItem != null && (savedItem.getExternalRefId() == null || savedItem.getExternalRefId().isBlank())) {
-            savedItem.setExternalRefId(item.getExternalRefId());
-        }
 
-        // X-quang tại chỗ: chuyển WAITING_PARACLINICAL; Xét nghiệm máu ngoài viện: KHÔNG khóa/treo ca hôm nay
         if (!externalLab) {
-            if (savedItem.getStatus() != ParaclinicalOrderItemStatus.COMPLETED) {
+            if (metaOf(savedItem).getItemStatus() != ParaclinicalOrderItemStatus.COMPLETED) {
                 if (visit.getStatus() == VisitStatus.IN_EXAM || visit.getStatus() == VisitStatus.WAITING) {
                     visit.setStatus(VisitStatus.WAITING_PARACLINICAL);
                     visitRepository.save(visit);
                 }
             } else {
-                checkAndUpdateVisitParaclinicalStatus(savedItem.getOrder());
+                checkAndUpdateVisitParaclinicalStatus(savedItem);
             }
         }
 
         log.info("Bác sĩ đã tạo chỉ định cận lâm sàng thành công: ItemId={}, ExternalRefId={}, Service={}, ExternalLab={}",
-                savedItem.getOrderItemId(), savedItem.getExternalRefId(), service.getServiceName(), externalLab);
+                savedItem.getPerformedId(), savedItem.getNanopixStudyUid(), service.getServiceName(), externalLab);
 
         return mapToDTO(savedItem, visitId);
     }
@@ -314,18 +318,17 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
     @Override
     @Transactional
     public ParaclinicalOrderItemResponseDTO updateOrder(Long orderItemId, ParaclinicalOrderCreateDTO dto) {
-        ParaclinicalOrderItem item = paraclinicalOrderItemRepository.findByIdForUpdate(orderItemId)
-                .or(() -> paraclinicalOrderItemRepository.findById(orderItemId))
+        PerformedService item = paraclinicalStore.findByIdForUpdate(orderItemId)
+                .or(() -> paraclinicalStore.findById(orderItemId))
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chỉ định ID: " + orderItemId));
 
-        Visit visit = item.getOrder().getVisit();
+        Visit visit = item.getVisit();
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 visit,
                 "Hồ sơ bệnh án đã hoàn tất và bị khóa bất biến");
 
-        PerformedService existingPs = item.getPerformedService();
-        boolean hasActiveInvoice = existingPs != null && invoiceItemRepository != null
-                && invoiceItemRepository.existsByPerformedIdAndInvoiceNotCancelled(existingPs.getPerformedId());
+        boolean hasActiveInvoice = item.getPerformedId() != null && invoiceItemRepository != null
+                && invoiceItemRepository.existsByPerformedIdAndInvoiceNotCancelled(item.getPerformedId());
 
         boolean serviceChanged = dto.getServiceId() != null
                 && (item.getService() == null || !dto.getServiceId().equals(item.getService().getServiceId()));
@@ -354,31 +357,32 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
             item.setToothNumbers(dto.getToothNumbers().isBlank() ? "Toàn hàm" : dto.getToothNumbers().trim());
         }
 
+        ParaclinicalMetaVO meta = metaOf(item);
         String summary = dto.getResultSummary() != null ? dto.getResultSummary() : dto.getNotes();
         if (summary != null) {
-            item.setResultSummary(summary.trim());
+            meta.setResultSummary(summary.trim());
         }
 
         if (requestedStatus != null) {
-            item.setStatus(requestedStatus);
-            if (requestedStatus == ParaclinicalOrderItemStatus.COMPLETED && item.getPerformedAt() == null) {
-                item.setPerformedAt(LocalDateTime.now());
+            meta.setItemStatus(requestedStatus);
+            if (requestedStatus == ParaclinicalOrderItemStatus.COMPLETED && meta.getPerformedAt() == null) {
+                meta.setPerformedAt(LocalDateTime.now());
             }
         }
 
         if (dto.getImageUrl() != null) {
             String trimmedUrl = dto.getImageUrl().trim();
             if (trimmedUrl.isEmpty()) {
-                if (medicalAttachmentRepository != null && item.getOrderItemId() != null) {
-                    medicalAttachmentRepository.deleteByOwnerTypeAndOwnerId(AttachmentOwnerType.PARACLINICAL, item.getOrderItemId());
+                if (medicalAttachmentRepository != null && item.getPerformedId() != null) {
+                    medicalAttachmentRepository.deleteByOwnerTypeAndOwnerId(AttachmentOwnerType.PARACLINICAL, item.getPerformedId());
                 }
             } else {
                 ParaclinicalFileType fileType = trimmedUrl.toLowerCase(Locale.ROOT).endsWith(".pdf")
                         ? ParaclinicalFileType.PDF
                         : ParaclinicalFileType.IMAGE;
-                if (medicalAttachmentRepository != null && item.getOrderItemId() != null) {
+                if (medicalAttachmentRepository != null && item.getPerformedId() != null) {
                     List<MedicalAttachment> existingAtts = medicalAttachmentRepository
-                            .findByOwnerTypeAndOwnerIdOrderByAttachmentIdAsc(AttachmentOwnerType.PARACLINICAL, item.getOrderItemId());
+                            .findByOwnerTypeAndOwnerIdOrderByAttachmentIdAsc(AttachmentOwnerType.PARACLINICAL, item.getPerformedId());
                     if (existingAtts.isEmpty()) {
                         saveParaclinicalAttachment(item, "Phim chụp / Kết quả CLS", trimmedUrl, fileType,
                                 item.getService() != null ? item.getService().getServiceName() : "Ảnh CLS");
@@ -390,22 +394,21 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
                     }
                 }
                 if (requestedStatus == null) {
-                    item.setStatus(ParaclinicalOrderItemStatus.COMPLETED);
-                    if (item.getPerformedAt() == null) {
-                        item.setPerformedAt(LocalDateTime.now());
+                    meta.setItemStatus(ParaclinicalOrderItemStatus.COMPLETED);
+                    if (meta.getPerformedAt() == null) {
+                        meta.setPerformedAt(LocalDateTime.now());
                     }
                 }
             }
         }
 
-        // Đồng bộ sang PerformedService cho dịch vụ tại phòng khám
         if (!isExternalLabItem(item)) {
             syncOrderItemToPerformedService(item, serviceChanged);
         }
 
-        ParaclinicalOrderItem savedItem = paraclinicalOrderItemRepository.save(item);
+        PerformedService savedItem = paraclinicalStore.save(item);
         if (!isExternalLabItem(savedItem)) {
-            checkAndUpdateVisitParaclinicalStatus(savedItem.getOrder());
+            checkAndUpdateVisitParaclinicalStatus(savedItem);
         }
         return mapToDTO(savedItem);
     }
@@ -413,40 +416,40 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
     @Override
     @Transactional
     public ParaclinicalOrderItemResponseDTO updateStatus(Long orderItemId, ParaclinicalOrderItemStatus newStatus, String resultSummary) {
-        ParaclinicalOrderItem item = paraclinicalOrderItemRepository.findByIdForUpdate(orderItemId)
-                .or(() -> paraclinicalOrderItemRepository.findById(orderItemId))
+        PerformedService item = paraclinicalStore.findByIdForUpdate(orderItemId)
+                .or(() -> paraclinicalStore.findById(orderItemId))
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chỉ định ID: " + orderItemId));
 
-        Visit visit = item.getOrder().getVisit();
+        Visit visit = item.getVisit();
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 visit,
                 "Hồ sơ bệnh án đã hoàn tất và bị khóa bất biến");
 
-        if (item.getPerformedService() != null
+        if (item.getPerformedId() != null
                 && newStatus != ParaclinicalOrderItemStatus.COMPLETED
                 && invoiceItemRepository != null
-                && invoiceItemRepository.existsByPerformedIdAndInvoiceNotCancelled(item.getPerformedService().getPerformedId())) {
+                && invoiceItemRepository.existsByPerformedIdAndInvoiceNotCancelled(item.getPerformedId())) {
             throw new IllegalStateException("Chỉ định cận lâm sàng đã được lập hóa đơn còn hiệu lực. Không thể hủy hoặc chuyển trạng thái chưa hoàn thành.");
         }
 
-        item.setStatus(newStatus);
+        ParaclinicalMetaVO meta = metaOf(item);
+        meta.setItemStatus(newStatus);
         if (newStatus == ParaclinicalOrderItemStatus.COMPLETED) {
-            if (item.getPerformedAt() == null) {
-                item.setPerformedAt(LocalDateTime.now());
+            if (meta.getPerformedAt() == null) {
+                meta.setPerformedAt(LocalDateTime.now());
             }
             if (resultSummary != null && !resultSummary.isBlank()) {
-                item.setResultSummary(resultSummary);
+                meta.setResultSummary(resultSummary);
             }
         }
 
-        // Đồng bộ sang PerformedService cho dịch vụ tại phòng khám
         if (!isExternalLabItem(item)) {
             syncOrderItemToPerformedService(item, false);
         }
 
-        ParaclinicalOrderItem savedItem = paraclinicalOrderItemRepository.save(item);
+        PerformedService savedItem = paraclinicalStore.save(item);
         if (!isExternalLabItem(savedItem)) {
-            checkAndUpdateVisitParaclinicalStatus(savedItem.getOrder());
+            checkAndUpdateVisitParaclinicalStatus(savedItem);
         }
 
         return mapToDTO(savedItem);
@@ -455,17 +458,11 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
     @Override
     @Transactional(readOnly = true)
     public boolean isExternalOrCrossVisitUpload(Long orderItemId, Long activeVisitId) {
-        if (orderItemId == null) {
-            return false;
-        }
-        ParaclinicalOrderItem item = paraclinicalOrderItemRepository.findById(orderItemId).orElse(null);
-        if (item == null) {
-            return false;
-        }
-        if (isExternalLabItem(item)) {
-            return true;
-        }
-        Visit originVisit = item.getOrder() != null ? item.getOrder().getVisit() : null;
+        if (orderItemId == null) return false;
+        PerformedService item = paraclinicalStore.findById(orderItemId).orElse(null);
+        if (item == null) return false;
+        if (isExternalLabItem(item)) return true;
+        Visit originVisit = item.getVisit();
         return activeVisitId != null && originVisit != null && !Objects.equals(activeVisitId, originVisit.getVisitId());
     }
 
@@ -479,15 +476,16 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
             String fileUrl,
             String fileName,
             boolean isPdf) {
-        ParaclinicalOrderItem item = paraclinicalOrderItemRepository.findByIdForUpdate(orderItemId)
-                .or(() -> paraclinicalOrderItemRepository.findById(orderItemId))
+        PerformedService item = paraclinicalStore.findByIdForUpdate(orderItemId)
+                .or(() -> paraclinicalStore.findById(orderItemId))
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chỉ định ID: " + orderItemId));
 
-        if (item.getStatus() == ParaclinicalOrderItemStatus.CANCELLED) {
+        ParaclinicalMetaVO meta = metaOf(item);
+        if (meta.getItemStatus() == ParaclinicalOrderItemStatus.CANCELLED) {
             throw new IllegalStateException("Chỉ định cận lâm sàng đã bị hủy, không thể ghi nhận kết quả.");
         }
 
-        Visit originVisit = item.getOrder() != null ? item.getOrder().getVisit() : null;
+        Visit originVisit = item.getVisit();
         Visit checkVisit = activeVisitId != null
                 ? visitRepository.findById(activeVisitId).orElse(originVisit)
                 : originVisit;
@@ -505,13 +503,13 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        LabExternalOrder extOrder = item.getLabExternalOrder();
+        LabExternalMetaVO extOrder = meta.getLabExternal();
         if (extOrder == null) {
-            extOrder = new LabExternalOrder();
-            extOrder.setOrderItem(item);
-            extOrder.setSampleCode("LAB-" + (item.getOrderItemId() != null ? item.getOrderItemId() : System.currentTimeMillis() % 10000));
+            extOrder = new LabExternalMetaVO();
+            extOrder.setLabOrderId(item.getPerformedId());
+            extOrder.setSampleCode("LAB-" + (item.getPerformedId() != null ? item.getPerformedId() : System.currentTimeMillis() % 10000));
             extOrder.setSampleType("Mẫu máu xét nghiệm");
-            extOrder.setSentAt(item.getOrder() != null && item.getOrder().getOrderTime() != null ? item.getOrder().getOrderTime() : now);
+            extOrder.setSentAt(meta.getOrderTime() != null ? meta.getOrderTime() : now);
             extOrder.setLabPartnerName("Bệnh viện / Cơ sở xét nghiệm ngoài viện");
         }
         if (labPartnerName != null && !labPartnerName.isBlank()) {
@@ -526,25 +524,23 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
                     extOrder.getLabPartnerName());
         }
         if (resultSummary != null && !resultSummary.isBlank()) {
-            item.setResultSummary(resultSummary.trim());
+            meta.setResultSummary(resultSummary.trim());
             extOrder.setNotes(resultSummary.trim().length() > 250 ? resultSummary.trim().substring(0, 250) : resultSummary.trim());
-        } else if (item.getResultSummary() == null || item.getResultSummary().isBlank()) {
-            item.setResultSummary("Đã nhận kết quả xét nghiệm máu ngoài viện");
+        } else if (meta.getResultSummary() == null || meta.getResultSummary().isBlank()) {
+            meta.setResultSummary("Đã nhận kết quả xét nghiệm máu ngoài viện");
         }
         extOrder.setLabStatus(LabExternalStatus.RESULT_RECEIVED);
         extOrder.setReceivedResultAt(now);
-        item.setLabExternalOrder(extOrder);
+        meta.setLabExternal(extOrder);
 
-        item.setStatus(ParaclinicalOrderItemStatus.COMPLETED);
-        item.setPerformedAt(now);
-        // Đồng bộ sang PerformedService để ghi nhận dịch vụ đã thực hiện & lập hóa đơn
+        meta.setItemStatus(ParaclinicalOrderItemStatus.COMPLETED);
+        meta.setPerformedAt(now);
         syncOrderItemToPerformedService(item, false);
-        // KHÔNG chuyển VisitStatus sang WAITING_RESULT cho xét nghiệm máu ngoài viện (bệnh nhân quay lại xếp hàng bình thường)
-        ParaclinicalOrderItem saved = paraclinicalOrderItemRepository.save(item);
-        if (doctorNotificationService != null && saved.getOrder() != null) {
+        PerformedService saved = paraclinicalStore.save(item);
+        if (doctorNotificationService != null) {
             StaffProfile targetDoc = checkVisit.getPrimaryDoctor() != null
                     ? checkVisit.getPrimaryDoctor()
-                    : saved.getOrder().getDoctor();
+                    : saved.getDoctor();
             if (targetDoc != null && targetDoc.getUser() != null && targetDoc.getUser().getUserId() != null) {
                 String patientNm = checkVisit.getPatientProfile() != null ? checkVisit.getPatientProfile().getFullName() : "Bệnh nhân";
                 String svcNm = saved.getService() != null ? saved.getService().getServiceName() : "Xét nghiệm ngoài viện";
@@ -563,72 +559,58 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
     }
 
     private LocalDateTime parseExpectedDateSafe(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
+        if (raw == null || raw.isBlank()) return null;
         String t = raw.trim();
         try {
-            if (t.length() == 10) {
-                return java.time.LocalDate.parse(t).atTime(17, 0);
-            }
+            if (t.length() == 10) return java.time.LocalDate.parse(t).atTime(17, 0);
             return LocalDateTime.parse(t);
         } catch (Exception ignored) {
             return null;
         }
     }
 
-    private void checkAndUpdateVisitParaclinicalStatus(ParaclinicalOrder parentOrder) {
-        if (parentOrder == null) return;
-        List<ParaclinicalOrderItem> allItems = paraclinicalOrderItemRepository.findByOrder_OrderId(parentOrder.getOrderId())
-                .stream()
+    private void checkAndUpdateVisitParaclinicalStatus(PerformedService changedItem) {
+        if (changedItem == null || changedItem.getVisit() == null) return;
+        Visit v = changedItem.getVisit();
+        List<PerformedService> allItems = paraclinicalStore.findByVisitId(v.getVisitId()).stream()
                 .filter(i -> !isExternalLabItem(i))
                 .toList();
-        if (allItems.isEmpty()) {
-            return;
-        }
-        List<ParaclinicalOrderItem> activeItems = allItems.stream()
-                .filter(i -> i.getStatus() != ParaclinicalOrderItemStatus.CANCELLED)
+        if (allItems.isEmpty()) return;
+
+        List<PerformedService> activeItems = allItems.stream()
+                .filter(i -> metaOf(i).getItemStatus() != ParaclinicalOrderItemStatus.CANCELLED)
                 .toList();
         boolean allCompleted = !activeItems.isEmpty()
-                && activeItems.stream().allMatch(i -> i.getStatus() == ParaclinicalOrderItemStatus.COMPLETED);
-        boolean allCancelled = !allItems.isEmpty() && activeItems.isEmpty();
+                && activeItems.stream().allMatch(i -> metaOf(i).getItemStatus() == ParaclinicalOrderItemStatus.COMPLETED);
+        boolean allCancelled = activeItems.isEmpty();
 
         if (allCompleted) {
-            parentOrder.setStatus(ParaclinicalOrderStatus.COMPLETED);
-            parentOrder.setCompletedAt(LocalDateTime.now());
-            paraclinicalOrderRepository.save(parentOrder);
+            ParaclinicalMetaVO m = metaOf(changedItem);
+            m.setOrderStatus(ParaclinicalOrderStatus.COMPLETED);
+            m.setOrderCompletedAt(LocalDateTime.now());
+            paraclinicalStore.save(changedItem);
         } else if (allCancelled) {
-            parentOrder.setStatus(ParaclinicalOrderStatus.CANCELLED);
-            parentOrder.setCompletedAt(null);
-            paraclinicalOrderRepository.save(parentOrder);
+            ParaclinicalMetaVO m = metaOf(changedItem);
+            m.setOrderStatus(ParaclinicalOrderStatus.CANCELLED);
+            m.setOrderCompletedAt(null);
+            paraclinicalStore.save(changedItem);
         }
 
-        if (allCompleted || allCancelled) {
-            Visit v = parentOrder.getVisit();
-            if (v != null && v.getStatus() == VisitStatus.WAITING_PARACLINICAL) {
-                boolean hasOtherPendingInVisit = paraclinicalOrderItemRepository
-                        .findByOrder_Visit_VisitIdOrderByOrder_OrderIdDescOrderItemIdDesc(v.getVisitId())
-                        .stream()
-                        .filter(i -> !isExternalLabItem(i))
-                        .anyMatch(i -> i.getStatus() != ParaclinicalOrderItemStatus.CANCELLED
-                                && i.getStatus() != ParaclinicalOrderItemStatus.COMPLETED);
-                if (!hasOtherPendingInVisit) {
-                    boolean hasInServiceTicket = clinicalQueueTicketRepository != null
-                            && clinicalQueueTicketRepository.findByVisitIdAndTypeOrderByDesc(
-                                            v.getVisitId(), com.cvdcms.entity.enums.QueueType.EXAM)
-                                    .stream()
-                                    .anyMatch(t -> t.getStatus() == com.cvdcms.entity.enums.QueueStatus.IN_SERVICE);
-                    if (allCompleted) {
-                        v.setStatus(hasInServiceTicket ? VisitStatus.IN_EXAM : VisitStatus.WAITING_RESULT);
-                    } else {
-                        v.setStatus(hasInServiceTicket ? VisitStatus.IN_EXAM : VisitStatus.WAITING);
-                    }
-                    visitRepository.save(v);
-                    if (allCompleted && !hasInServiceTicket && clinicQueueCoordinatorService != null) {
-                        clinicQueueCoordinatorService.promoteReturningParaclinicalPatient(
-                                v.getVisitId(), parentOrder.getDoctor());
-                    }
-                }
+        if ((allCompleted || allCancelled) && v.getStatus() == VisitStatus.WAITING_PARACLINICAL) {
+            boolean hasInServiceTicket = clinicalQueueTicketRepository != null
+                    && clinicalQueueTicketRepository.findByVisitIdAndTypeOrderByDesc(
+                                    v.getVisitId(), com.cvdcms.entity.enums.QueueType.EXAM)
+                            .stream()
+                            .anyMatch(t -> t.getStatus() == com.cvdcms.entity.enums.QueueStatus.IN_SERVICE);
+            if (allCompleted) {
+                v.setStatus(hasInServiceTicket ? VisitStatus.IN_EXAM : VisitStatus.WAITING_RESULT);
+            } else {
+                v.setStatus(hasInServiceTicket ? VisitStatus.IN_EXAM : VisitStatus.WAITING);
+            }
+            visitRepository.save(v);
+            if (allCompleted && !hasInServiceTicket && clinicQueueCoordinatorService != null) {
+                clinicQueueCoordinatorService.promoteReturningParaclinicalPatient(
+                        v.getVisitId(), changedItem.getDoctor());
             }
         }
     }
@@ -636,98 +618,80 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
     @Override
     @Transactional
     public void deleteOrder(Long orderItemId) {
-        ParaclinicalOrderItem item = paraclinicalOrderItemRepository.findByIdForUpdate(orderItemId)
-                .or(() -> paraclinicalOrderItemRepository.findById(orderItemId))
+        PerformedService item = paraclinicalStore.findByIdForUpdate(orderItemId)
+                .or(() -> paraclinicalStore.findById(orderItemId))
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chỉ định ID: " + orderItemId));
 
-        ParaclinicalOrder parentOrder = item.getOrder();
-        Visit visit = parentOrder.getVisit();
+        Visit visit = item.getVisit();
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 visit,
                 "Hồ sơ bệnh án đã hoàn tất và bị khóa bất biến. Không thể xóa chỉ định");
 
-        PerformedService ps = item.getPerformedService();
-        boolean hasAnyInvoiceHistory = ps != null && invoiceItemRepository != null
-                && invoiceItemRepository.existsByPerformedService_PerformedId(ps.getPerformedId());
-        boolean hasCommissionHistory = ps != null && serviceCommissionRepository != null
-                && !serviceCommissionRepository.findByPerformedService_PerformedId(ps.getPerformedId()).isEmpty();
-        boolean hasExternalRef = item.getExternalRefId() != null && !item.getExternalRefId().isBlank();
-        boolean hasResultOrMedia = (item.getResultSummary() != null && !item.getResultSummary().isBlank())
-                || (item.getResultsJson() != null && !item.getResultsJson().isBlank())
-                || item.getPerformedAt() != null
-                || (medicalAttachmentRepository != null && item.getOrderItemId() != null
+        ParaclinicalMetaVO meta = metaOf(item);
+        boolean hasAnyInvoiceHistory = item.getPerformedId() != null && invoiceItemRepository != null
+                && invoiceItemRepository.existsByPerformedService_PerformedId(item.getPerformedId());
+        boolean hasCommissionHistory = item.getPerformedId() != null && serviceCommissionRepository != null
+                && !serviceCommissionRepository.findByPerformedService_PerformedId(item.getPerformedId()).isEmpty();
+        boolean hasExternalRef = item.getNanopixStudyUid() != null && !item.getNanopixStudyUid().isBlank();
+        boolean hasResultOrMedia = (meta.getResultSummary() != null && !meta.getResultSummary().isBlank())
+                || (meta.getResultsJson() != null && !meta.getResultsJson().isBlank())
+                || meta.getPerformedAt() != null
+                || (medicalAttachmentRepository != null && item.getPerformedId() != null
                         && !medicalAttachmentRepository.findByOwnerTypeAndOwnerIdOrderByAttachmentIdAsc(
-                                AttachmentOwnerType.PARACLINICAL, item.getOrderItemId()).isEmpty())
-                || item.getLabExternalOrder() != null
-                || item.getStatus() == ParaclinicalOrderItemStatus.COMPLETED
-                || item.getStatus() == ParaclinicalOrderItemStatus.IN_PROGRESS;
+                                AttachmentOwnerType.PARACLINICAL, item.getPerformedId()).isEmpty())
+                || meta.getLabExternal() != null
+                || meta.getItemStatus() == ParaclinicalOrderItemStatus.COMPLETED
+                || meta.getItemStatus() == ParaclinicalOrderItemStatus.IN_PROGRESS;
 
-        if (ps != null) {
+        if (item.getPerformedId() != null) {
             boolean isBilled = invoiceItemRepository != null
-                    && invoiceItemRepository.existsByPerformedIdAndInvoiceNotCancelled(ps.getPerformedId());
+                    && invoiceItemRepository.existsByPerformedIdAndInvoiceNotCancelled(item.getPerformedId());
             if (isBilled) {
                 throw new IllegalStateException("Không thể xóa chỉ định cận lâm sàng đã được Kế toán xuất hóa đơn còn hiệu lực.");
             }
             if (serviceCommissionService != null) {
-                serviceCommissionService.cancelPendingCommissionsForPerformedService(ps.getPerformedId());
+                serviceCommissionService.cancelPendingCommissionsForPerformedService(item.getPerformedId());
             }
         }
 
-        // Giữ lại lịch sử liên kết (externalRefId, kết quả, ảnh/labo, hóa đơn CANCELLED, hoa hồng từng phát sinh) bằng hủy mềm
         if (hasAnyInvoiceHistory || hasCommissionHistory || hasExternalRef || hasResultOrMedia) {
-            if (ps != null) {
-                ps.setStatus(PerformedServiceStatus.CANCELLED);
-                performedServiceRepository.save(ps);
-            }
-            item.setStatus(ParaclinicalOrderItemStatus.CANCELLED);
-            paraclinicalOrderItemRepository.save(item);
-            checkAndUpdateVisitParaclinicalStatus(parentOrder);
-            log.info("Đã hủy mềm chỉ định cận lâm sàng có lịch sử liên kết ID: {}, ExternalRefId={}", orderItemId, item.getExternalRefId());
+            item.setStatus(PerformedServiceStatus.CANCELLED);
+            meta.setItemStatus(ParaclinicalOrderItemStatus.CANCELLED);
+            meta.setSyncedToBilling(false);
+            paraclinicalStore.save(item);
+            checkAndUpdateVisitParaclinicalStatus(item);
+            log.info("Đã hủy mềm chỉ định cận lâm sàng có lịch sử liên kết ID: {}, ExternalRefId={}", orderItemId, item.getNanopixStudyUid());
             return;
         }
 
-        if (ps != null && performedServiceRepository != null) {
-            item.setPerformedService(null);
-            paraclinicalOrderItemRepository.save(item);
-            performedServiceRepository.delete(ps);
-        }
-
-        paraclinicalOrderItemRepository.delete(item);
-        paraclinicalOrderItemRepository.flush();
-        checkAndUpdateVisitParaclinicalStatus(parentOrder);
+        paraclinicalStore.delete(item);
+        checkAndUpdateVisitParaclinicalStatus(item);
         log.info("Đã xóa chỉ định cận lâm sàng nháp ID: {}", orderItemId);
     }
 
-    private void syncOrderItemToPerformedService(ParaclinicalOrderItem item, boolean serviceChanged) {
-        if (performedServiceRepository == null) {
+    private void syncOrderItemToPerformedService(PerformedService item, boolean serviceChanged) {
+        if (performedServiceRepository == null || item == null || item.getService() == null || item.getVisit() == null) {
             return;
         }
-        if (item == null || item.getService() == null || item.getOrder() == null) {
-            return;
-        }
-        Visit visit = item.getOrder().getVisit();
-        if (visit == null) {
-            return;
-        }
+        Visit visit = item.getVisit();
+        ParaclinicalMetaVO meta = metaOf(item);
 
-        if (item.getStatus() == ParaclinicalOrderItemStatus.COMPLETED) {
-            PerformedService ps = item.getPerformedService();
-            String notes = "Chỉ định cận lâm sàng [" + item.getOrder().getOrderCode() + "]: " + item.getService().getServiceName()
-                    + (item.getResultSummary() != null && !item.getResultSummary().isBlank() ? " - " + item.getResultSummary() : "");
+        if (meta.getItemStatus() == ParaclinicalOrderItemStatus.COMPLETED) {
+            String notes = "Chỉ định cận lâm sàng [" + (meta.getOrderCode() != null ? meta.getOrderCode() : "") + "]: "
+                    + item.getService().getServiceName()
+                    + (meta.getResultSummary() != null && !meta.getResultSummary().isBlank() ? " - " + meta.getResultSummary() : "");
             String teeth = item.getToothNumbers() != null && !item.getToothNumbers().isBlank() ? item.getToothNumbers() : "Toàn hàm";
 
-            if (ps == null) {
-                // Lần tạo/chốt giá đầu tiên: lấy giá danh mục hiện hành và kiểm tra đủ dữ liệu nguồn
-                PatientProfile patient = item.getOrder().getPatientProfile() != null
-                        ? item.getOrder().getPatientProfile()
-                        : visit.getPatientProfile();
+            boolean wasSynced = Boolean.TRUE.equals(meta.getSyncedToBilling());
+            boolean wasCancelled = item.getStatus() == PerformedServiceStatus.CANCELLED;
+
+            if (!wasSynced) {
+                PatientProfile patient = visit.getPatientProfile();
                 Branch branch = visit.getBranch();
-                StaffProfile doctor = item.getOrder().getDoctor() != null
-                        ? item.getOrder().getDoctor()
-                        : visit.getPrimaryDoctor();
+                StaffProfile doctor = item.getDoctor() != null ? item.getDoctor() : visit.getPrimaryDoctor();
                 if (patient == null || branch == null || doctor == null) {
                     throw new IllegalStateException("Không thể đồng bộ dịch vụ thực hiện cho chỉ định CLS ID "
-                            + item.getOrderItemId() + " do thiếu thông tin bệnh nhân, chi nhánh hoặc bác sĩ.");
+                            + item.getPerformedId() + " do thiếu thông tin bệnh nhân, chi nhánh hoặc bác sĩ.");
                 }
 
                 TreatmentPlanItem matchedPlanItem = resolveActivePlanItemForOrder(visit, item.getService().getServiceId());
@@ -744,44 +708,35 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
                     }
                 }
 
-                ps = new PerformedService();
-                ps.setVisit(visit);
-                ps.setPlanItem(matchedPlanItem);
-                ps.setPatientProfile(patient);
-                ps.setBranch(branch);
-                ps.setDoctor(doctor);
-                ps.setService(item.getService());
-                ps.setToothNumbers(teeth);
-                ps.setQuantity(BigDecimal.ONE);
-                ps.setUnitPrice(price);
-                ps.setDiscountAmount(BigDecimal.ZERO);
-                ps.setFinalPrice(price);
-                ps.setCompletedAt(item.getPerformedAt() != null ? item.getPerformedAt() : LocalDateTime.now());
-                ps.setStatus(PerformedServiceStatus.COMPLETED);
-                ps.setClinicalNotes(notes);
+                item.setPlanItem(matchedPlanItem);
+                item.setDoctor(doctor);
+                item.setToothNumbers(teeth);
+                item.setQuantity(BigDecimal.ONE);
+                item.setUnitPrice(price);
+                item.setDiscountAmount(BigDecimal.ZERO);
+                item.setFinalPrice(price);
+                item.setCompletedAt(meta.getPerformedAt() != null ? meta.getPerformedAt() : LocalDateTime.now());
+                item.setStatus(PerformedServiceStatus.COMPLETED);
+                item.setClinicalNotes(notes);
+                meta.setSyncedToBilling(true);
 
-                PerformedService savedPs = performedServiceRepository.save(ps);
-                item.setPerformedService(savedPs);
+                PerformedService savedPs = paraclinicalStore.save(item);
                 if (serviceCommissionService != null) {
                     serviceCommissionService.calculateCommissionsForPerformedService(savedPs);
                 }
             } else {
-                // Đã tồn tại PerformedService: bảo toàn giá, chiết khấu, số lượng và completedAt đã chốt
-                boolean wasCancelled = ps.getStatus() == PerformedServiceStatus.CANCELLED;
-                ps.setToothNumbers(teeth);
-                ps.setClinicalNotes(notes);
-                if (wasCancelled) {
-                    ps.setStatus(PerformedServiceStatus.COMPLETED);
+                item.setToothNumbers(teeth);
+                item.setClinicalNotes(notes);
+                if (wasCancelled || item.getStatus() != PerformedServiceStatus.COMPLETED) {
+                    item.setStatus(PerformedServiceStatus.COMPLETED);
                 }
                 if (serviceChanged) {
-                    ps.setService(item.getService());
                     BigDecimal newPrice = item.getService().getBasePrice() != null ? item.getService().getBasePrice() : BigDecimal.ZERO;
-                    ps.setUnitPrice(newPrice);
-                    ps.setDiscountAmount(BigDecimal.ZERO);
-                    ps.setFinalPrice(newPrice);
+                    item.setUnitPrice(newPrice);
+                    item.setDiscountAmount(BigDecimal.ZERO);
+                    item.setFinalPrice(newPrice);
                 }
-
-                PerformedService savedPs = performedServiceRepository.save(ps);
+                PerformedService savedPs = paraclinicalStore.save(item);
                 if (serviceCommissionService != null) {
                     if (serviceChanged) {
                         serviceCommissionService.recalculateCommissionsForPerformedService(savedPs);
@@ -791,19 +746,20 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
                 }
             }
         } else {
-            // Khi trạng thái chưa hoàn thành hoặc hủy
-            PerformedService ps = item.getPerformedService();
-            if (ps != null) {
-                boolean isBilled = invoiceItemRepository != null
-                        && invoiceItemRepository.existsByPerformedIdAndInvoiceNotCancelled(ps.getPerformedId());
+            if (Boolean.TRUE.equals(meta.getSyncedToBilling()) || item.getStatus() == PerformedServiceStatus.COMPLETED) {
+                boolean isBilled = item.getPerformedId() != null && invoiceItemRepository != null
+                        && invoiceItemRepository.existsByPerformedIdAndInvoiceNotCancelled(item.getPerformedId());
                 if (isBilled) {
                     throw new IllegalStateException("Chỉ định cận lâm sàng đã được lập hóa đơn còn hiệu lực, không thể hủy dịch vụ thực hiện.");
                 }
-                if (serviceCommissionService != null) {
-                    serviceCommissionService.cancelPendingCommissionsForPerformedService(ps.getPerformedId());
+                if (serviceCommissionService != null && item.getPerformedId() != null) {
+                    serviceCommissionService.cancelPendingCommissionsForPerformedService(item.getPerformedId());
                 }
-                ps.setStatus(PerformedServiceStatus.CANCELLED);
-                performedServiceRepository.save(ps);
+                item.setStatus(meta.getItemStatus() == ParaclinicalOrderItemStatus.CANCELLED
+                        ? PerformedServiceStatus.CANCELLED
+                        : PerformedServiceStatus.IN_PROGRESS);
+                meta.setSyncedToBilling(false);
+                paraclinicalStore.save(item);
             }
         }
     }
@@ -812,16 +768,14 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
     @Transactional
     public void syncParaclinicalOrdersToPerformedServices(Long visitId) {
         if (visitId == null) return;
-        List<ParaclinicalOrderItem> items = paraclinicalOrderItemRepository
-                .findByOrder_Visit_VisitIdOrderByOrder_OrderIdDescOrderItemIdDesc(visitId);
-        for (ParaclinicalOrderItem candidate : items) {
-            if (candidate.getOrderItemId() == null) continue;
-            ParaclinicalOrderItem item = paraclinicalOrderItemRepository.findByIdForUpdate(candidate.getOrderItemId())
-                    .orElse(candidate);
-            if (item.getStatus() == ParaclinicalOrderItemStatus.COMPLETED
-                    && item.getPerformedService() == null) {
+        List<PerformedService> items = paraclinicalStore.findByVisitId(visitId);
+        for (PerformedService candidate : items) {
+            if (candidate.getPerformedId() == null) continue;
+            PerformedService item = paraclinicalStore.findByIdForUpdate(candidate.getPerformedId()).orElse(candidate);
+            ParaclinicalMetaVO meta = metaOf(item);
+            if (meta.getItemStatus() == ParaclinicalOrderItemStatus.COMPLETED
+                    && (!Boolean.TRUE.equals(meta.getSyncedToBilling()) || item.getStatus() != PerformedServiceStatus.COMPLETED)) {
                 syncOrderItemToPerformedService(item, false);
-                paraclinicalOrderItemRepository.save(item);
             }
         }
     }
@@ -831,39 +785,31 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
     public ParaclinicalBackfillReportDTO reconcileCompletedOrdersMissingPerformedService(boolean dryRun) {
         ParaclinicalBackfillReportDTO report = new ParaclinicalBackfillReportDTO();
         report.setDryRun(dryRun);
-        if (performedServiceRepository == null) {
-            return report;
-        }
-        List<Long> candidateIds = paraclinicalOrderItemRepository.findCompletedOrderItemIdsMissingPerformedService();
-        if (candidateIds == null || candidateIds.isEmpty()) {
-            return report;
-        }
+        if (performedServiceRepository == null) return report;
+
+        List<Long> candidateIds = paraclinicalStore.findCompletedIdsMissingBillingSync();
+        if (candidateIds == null || candidateIds.isEmpty()) return report;
         report.setTotalCandidates(candidateIds.size());
 
         for (Long orderItemId : candidateIds) {
-            ParaclinicalOrderItem item = paraclinicalOrderItemRepository.findByIdForUpdate(orderItemId).orElse(null);
+            PerformedService item = paraclinicalStore.findByIdForUpdate(orderItemId).orElse(null);
             if (item == null
-                    || item.getStatus() != ParaclinicalOrderItemStatus.COMPLETED
-                    || item.getPerformedService() != null
+                    || metaOf(item).getItemStatus() != ParaclinicalOrderItemStatus.COMPLETED
+                    || (Boolean.TRUE.equals(metaOf(item).getSyncedToBilling()) && item.getStatus() == PerformedServiceStatus.COMPLETED)
                     || isExternalLabItem(item)) {
                 report.setSkippedCount(report.getSkippedCount() + 1);
                 continue;
             }
-            ParaclinicalOrder order = item.getOrder();
-            Visit visit = order != null ? order.getVisit() : null;
-            PatientProfile patient = order != null && order.getPatientProfile() != null
-                    ? order.getPatientProfile()
-                    : (visit != null ? visit.getPatientProfile() : null);
+            Visit visit = item.getVisit();
+            PatientProfile patient = visit != null ? visit.getPatientProfile() : null;
             Branch branch = visit != null ? visit.getBranch() : null;
-            StaffProfile doctor = order != null && order.getDoctor() != null
-                    ? order.getDoctor()
-                    : (visit != null ? visit.getPrimaryDoctor() : null);
+            StaffProfile doctor = item.getDoctor() != null ? item.getDoctor() : (visit != null ? visit.getPrimaryDoctor() : null);
             com.cvdcms.entity.Service service = item.getService();
 
-            if (order == null || visit == null || patient == null || branch == null || doctor == null || service == null) {
+            if (visit == null || patient == null || branch == null || doctor == null || service == null) {
                 report.setErrorCount(report.getErrorCount() + 1);
                 report.getErrors().add("OrderItem ID " + orderItemId
-                        + " thiếu liên kết bắt buộc (order/visit/patient/branch/doctor/service).");
+                        + " thiếu liên kết bắt buộc (visit/patient/branch/doctor/service).");
                 continue;
             }
 
@@ -872,12 +818,9 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
                 report.getAffectedOrderItemIds().add(orderItemId);
             } else {
                 syncOrderItemToPerformedService(item, false);
-                ParaclinicalOrderItem saved = paraclinicalOrderItemRepository.save(item);
                 report.setProcessedCount(report.getProcessedCount() + 1);
                 report.getAffectedOrderItemIds().add(orderItemId);
-                if (saved.getPerformedService() != null && saved.getPerformedService().getPerformedId() != null) {
-                    report.getCreatedPerformedIds().add(saved.getPerformedService().getPerformedId());
-                }
+                report.getCreatedPerformedIds().add(item.getPerformedId());
             }
         }
 
@@ -953,41 +896,38 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         }
     }
 
-    private ParaclinicalOrderItemResponseDTO mapToDTO(ParaclinicalOrderItem item) {
+    private ParaclinicalOrderItemResponseDTO mapToDTO(PerformedService item) {
         return mapToDTO(item, null);
     }
 
-    private ParaclinicalOrderItemResponseDTO mapToDTO(ParaclinicalOrderItem item, Long viewingVisitId) {
+    private ParaclinicalOrderItemResponseDTO mapToDTO(PerformedService item, Long viewingVisitId) {
+        ParaclinicalMetaVO meta = metaOf(item);
+        ParaclinicalOrderItemStatus itemStatus = meta.getItemStatus() != null ? meta.getItemStatus() : ParaclinicalOrderItemStatus.WAITING;
         String statusLabel = "Chờ thực hiện";
-        if (item.getStatus() == ParaclinicalOrderItemStatus.COMPLETED) {
+        if (itemStatus == ParaclinicalOrderItemStatus.COMPLETED) {
             statusLabel = "Đã có kết quả";
-        } else if (item.getStatus() == ParaclinicalOrderItemStatus.IN_PROGRESS) {
+        } else if (itemStatus == ParaclinicalOrderItemStatus.IN_PROGRESS) {
             statusLabel = "Đang đồng bộ";
-        } else if (item.getStatus() == ParaclinicalOrderItemStatus.CANCELLED) {
+        } else if (itemStatus == ParaclinicalOrderItemStatus.CANCELLED) {
             statusLabel = "Đã hủy";
         }
 
-        String doctorName = "Bác sĩ điều trị";
-        if (item.getOrder() != null && item.getOrder().getDoctor() != null) {
-            doctorName = item.getOrder().getDoctor().getFullName();
-        }
-
-        String orderTimeStr = (item.getOrder() != null && item.getOrder().getOrderTime() != null)
-                ? item.getOrder().getOrderTime().format(DATE_TIME_FORMATTER)
+        String doctorName = item.getDoctor() != null ? item.getDoctor().getFullName() : "Bác sĩ điều trị";
+        String orderTimeStr = meta.getOrderTime() != null
+                ? meta.getOrderTime().format(DATE_TIME_FORMATTER)
                 : LocalDateTime.now().format(DATE_TIME_FORMATTER);
+        String performedAtStr = meta.getPerformedAt() != null
+                ? meta.getPerformedAt().format(DATE_TIME_FORMATTER) : null;
 
-        String performedAtStr = (item.getPerformedAt() != null)
-                ? item.getPerformedAt().format(DATE_TIME_FORMATTER) : null;
-
-        String externalRef = (item.getExternalRefId() != null && !item.getExternalRefId().isBlank())
-                ? item.getExternalRefId()
-                : (item.getOrderItemId() != null ? "XQ" + item.getOrderItemId() : "");
+        String externalRef = (item.getNanopixStudyUid() != null && !item.getNanopixStudyUid().isBlank())
+                ? item.getNanopixStudyUid()
+                : (item.getPerformedId() != null ? "XQ" + item.getPerformedId() : "");
 
         List<ParaclinicalOrderItemResponseDTO.AttachmentDTO> attachmentDTOs = new ArrayList<>();
         String primaryImageUrl = null;
-        List<MedicalAttachment> itemAttachments = (medicalAttachmentRepository != null && item.getOrderItemId() != null)
+        List<MedicalAttachment> itemAttachments = (medicalAttachmentRepository != null && item.getPerformedId() != null)
                 ? medicalAttachmentRepository.findByOwnerTypeAndOwnerIdOrderByAttachmentIdAsc(
-                        AttachmentOwnerType.PARACLINICAL, item.getOrderItemId())
+                        AttachmentOwnerType.PARACLINICAL, item.getPerformedId())
                 : Collections.emptyList();
         if (itemAttachments != null && !itemAttachments.isEmpty()) {
             for (MedicalAttachment att : itemAttachments) {
@@ -995,21 +935,21 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
                 if (primaryImageUrl == null) {
                     primaryImageUrl = att.getFileUrl();
                 }
-                com.cvdcms.entity.vo.MedicalAttachmentMetaVO meta = att.getFileMeta();
+                com.cvdcms.entity.vo.MedicalAttachmentMetaVO attMeta = att.getFileMeta();
                 attachmentDTOs.add(ParaclinicalOrderItemResponseDTO.AttachmentDTO.builder()
                         .attachmentId(att.getAttachmentId())
                         .fileName(att.getFileName())
                         .fileUrl(att.getFileUrl())
-                        .fileType(meta != null && meta.getFileType() != null ? meta.getFileType() : "IMAGE")
-                        .caption(meta != null ? meta.getCaption() : null)
+                        .fileType(attMeta != null && attMeta.getFileType() != null ? attMeta.getFileType() : "IMAGE")
+                        .caption(attMeta != null ? attMeta.getCaption() : null)
                         .uploadedAt(att.getCreatedAt() != null ? att.getCreatedAt().format(DATE_TIME_FORMATTER) : performedAtStr)
                         .build());
             }
         }
 
-        LabExternalOrder ext = item.getLabExternalOrder();
+        LabExternalMetaVO ext = meta.getLabExternal();
         boolean isExt = isExternalLabItem(item);
-        Visit orderVisit = item.getOrder() != null ? item.getOrder().getVisit() : null;
+        Visit orderVisit = item.getVisit();
         Long originVisitId = orderVisit != null ? orderVisit.getVisitId() : null;
         String originVisitCode = orderVisit != null ? orderVisit.getVisitCode() : null;
         boolean fromPrev = viewingVisitId != null && originVisitId != null && !Objects.equals(viewingVisitId, originVisitId);
@@ -1018,9 +958,9 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         }
 
         return ParaclinicalOrderItemResponseDTO.builder()
-                .orderItemId(item.getOrderItemId())
-                .orderId(item.getOrder() != null ? item.getOrder().getOrderId() : null)
-                .orderCode(item.getOrder() != null ? item.getOrder().getOrderCode() : "")
+                .orderItemId(item.getPerformedId())
+                .orderId(meta.getOrderId() != null ? meta.getOrderId() : item.getPerformedId())
+                .orderCode(meta.getOrderCode() != null ? meta.getOrderCode() : "")
                 .externalRefId(externalRef)
                 .serviceId(item.getService() != null ? item.getService().getServiceId() : null)
                 .serviceCode(item.getService() != null ? item.getService().getServiceCode() : "")
@@ -1028,12 +968,12 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
                 .serviceType(item.getService() != null && item.getService().getServiceType() != null ? item.getService().getServiceType().name() : "XRAY")
                 .price(item.getService() != null ? item.getService().getBasePrice() : BigDecimal.ZERO)
                 .toothNumbers(item.getToothNumbers() != null ? item.getToothNumbers() : "Toàn hàm")
-                .status(item.getStatus() != null ? item.getStatus().name() : "WAITING")
+                .status(itemStatus.name())
                 .statusLabel(statusLabel)
                 .doctorName(doctorName)
                 .orderTime(orderTimeStr)
                 .performedAt(performedAtStr)
-                .resultSummary(item.getResultSummary() != null ? item.getResultSummary() : "")
+                .resultSummary(meta.getResultSummary() != null ? meta.getResultSummary() : "")
                 .imageUrl(primaryImageUrl != null ? primaryImageUrl : "")
                 .attachmentsCount(attachmentDTOs.size())
                 .primaryImageUrl(primaryImageUrl)
@@ -1054,33 +994,29 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
                 .build();
     }
 
-    /**
-     * Chỉ gắn TreatmentPlanItem cho dịch vụ cận lâm sàng khi ca khám hoặc bệnh nhân
-     * đang có WorkflowExecution kích hoạt gắn với hạng mục/giai đoạn phác đồ đó;
-     * tránh tự động ghép nhầm vào phác đồ cũ khi chụp X-quang phát sinh ngoài phác đồ.
-     */
     private TreatmentPlanItem resolveActivePlanItemForOrder(Visit visit, Long serviceId) {
-        if (visit == null || visit.getVisitId() == null || serviceId == null || workflowExecutionRepository == null) {
+        if (visit == null || visit.getVisitId() == null || serviceId == null || workflowStore == null) {
             return null;
         }
-        List<WorkflowExecution> candidates = new ArrayList<>(workflowExecutionRepository.findByVisit_VisitId(visit.getVisitId()));
+        List<PerformedService> candidates = new ArrayList<>(workflowStore.findByVisitId(visit.getVisitId()));
         if (visit.getPatientProfile() != null && visit.getPatientProfile().getProfileId() != null) {
-            for (WorkflowExecution pe : workflowExecutionRepository.findByPatientProfile_ProfileIdOrderByStartedAtDesc(visit.getPatientProfile().getProfileId())) {
-                if (candidates.stream().noneMatch(c -> Objects.equals(c.getExecutionId(), pe.getExecutionId()))) {
+            for (PerformedService pe : workflowStore.findByPatientIdOrderByStartedAtDesc(visit.getPatientProfile().getProfileId())) {
+                if (candidates.stream().noneMatch(c -> Objects.equals(c.getPerformedId(), pe.getPerformedId()))) {
                     candidates.add(pe);
                 }
             }
         }
-        for (WorkflowExecution ex : candidates) {
-            if (ex == null || (ex.getStatus() != WorkflowExecutionStatus.IN_PROGRESS && ex.getStatus() != WorkflowExecutionStatus.PAUSED)) {
+        for (PerformedService ex : candidates) {
+            WorkflowMetaVO wf = ex != null && ex.getExecutionAndResult() != null ? ex.getExecutionAndResult().getWorkflow() : null;
+            if (wf == null || (wf.getStatus() != WorkflowExecutionStatus.IN_PROGRESS && wf.getStatus() != WorkflowExecutionStatus.PAUSED)) {
                 continue;
             }
             TreatmentPlanItem directItem = ex.getPlanItem();
             if (isOpenPlanItemForService(directItem, serviceId)) {
                 return directItem;
             }
-            if (ex.getPlanStage() != null && treatmentPlanItemRepository != null) {
-                List<TreatmentPlanItem> stageItems = treatmentPlanItemRepository.findByStage_StageId(ex.getPlanStage().getStageId());
+            if (wf.getPlanStageId() != null && treatmentPlanStore != null) {
+                List<TreatmentPlanItem> stageItems = treatmentPlanStore.findItemsByStageId(wf.getPlanStageId());
                 for (TreatmentPlanItem stageItem : stageItems) {
                     if (isOpenPlanItemForService(stageItem, serviceId)) {
                         return stageItem;
@@ -1105,24 +1041,20 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
             return false;
         }
         return performedServiceRepository.findByPlanItem_PlanItemId(item.getPlanItemId()).stream()
-                .noneMatch(ps -> ps.getStatus() != PerformedServiceStatus.CANCELLED);
+                .noneMatch(ps -> ps.getStatus() == PerformedServiceStatus.COMPLETED);
     }
 
-    private void saveParaclinicalAttachment(ParaclinicalOrderItem item, String fileName, String fileUrl,
+    private void saveParaclinicalAttachment(PerformedService item, String fileName, String fileUrl,
                                             ParaclinicalFileType fileType, String caption) {
-        if (medicalAttachmentRepository == null || item == null || item.getOrderItemId() == null) {
+        if (medicalAttachmentRepository == null || item == null || item.getPerformedId() == null) {
             return;
         }
-        Visit orderVisit = item.getOrder() != null ? item.getOrder().getVisit() : null;
-        PatientProfile profile = orderVisit != null && orderVisit.getPatientProfile() != null
-                ? orderVisit.getPatientProfile()
-                : (item.getOrder() != null ? item.getOrder().getPatientProfile() : null);
-        if (profile == null) {
-            return;
-        }
+        Visit orderVisit = item.getVisit();
+        PatientProfile profile = orderVisit != null ? orderVisit.getPatientProfile() : null;
+        if (profile == null) return;
         MedicalAttachment att = new MedicalAttachment();
         att.setOwnerType(AttachmentOwnerType.PARACLINICAL);
-        att.setOwnerId(item.getOrderItemId());
+        att.setOwnerId(item.getPerformedId());
         att.setPatientProfile(profile);
         att.setVisit(orderVisit);
         att.setCategoryTag(fileType != null ? fileType.name() : ParaclinicalFileType.IMAGE.name());

@@ -32,12 +32,10 @@ import java.util.*;
 public class DiagnosisServiceImpl implements DiagnosisService {
 
     private final ExaminationDiagnosisRepository diagnosisRepository;
-    private final Icd10DiseaseRepository icd10DiseaseRepository;
     private final VisitRepository visitRepository;
-    private final ClinicalExaminationRepository clinicalExamRepository;
     private final StaffProfileRepository staffProfileRepository;
     private final PerformedServiceRepository performedServiceRepository;
-    private final PrescriptionRepository prescriptionRepository;
+    private final com.cvdcms.service.VisitPrescriptionStore prescriptionRepository;
     private final TreatmentPlanRepository treatmentPlanRepository;
     private final AppointmentRepository appointmentRepository;
     private final PatientProfileRepository patientProfileRepository;
@@ -52,7 +50,7 @@ public class DiagnosisServiceImpl implements DiagnosisService {
     @Autowired(required = false)
     private com.cvdcms.service.ParaclinicalOrderService paraclinicalOrderService;
     @Autowired(required = false)
-    private com.cvdcms.repository.ParaclinicalOrderItemRepository paraclinicalOrderItemRepository;
+    private com.cvdcms.service.PerformedParaclinicalStore paraclinicalOrderItemRepository;
     @Autowired(required = false)
     private org.springframework.context.ApplicationEventPublisher careEventPublisher;
     @Autowired(required = false)
@@ -66,21 +64,17 @@ public class DiagnosisServiceImpl implements DiagnosisService {
     @Autowired
     public DiagnosisServiceImpl(
             ExaminationDiagnosisRepository diagnosisRepository,
-            Icd10DiseaseRepository icd10DiseaseRepository,
             VisitRepository visitRepository,
-            ClinicalExaminationRepository clinicalExamRepository,
             StaffProfileRepository staffProfileRepository,
             PerformedServiceRepository performedServiceRepository,
-            PrescriptionRepository prescriptionRepository,
+            com.cvdcms.service.VisitPrescriptionStore prescriptionRepository,
             TreatmentPlanRepository treatmentPlanRepository,
             AppointmentRepository appointmentRepository,
             PatientProfileRepository patientProfileRepository,
             InvoiceRepository invoiceRepository,
             ClinicalExaminationBootstrapService examinations) {
         this.diagnosisRepository = diagnosisRepository;
-        this.icd10DiseaseRepository = icd10DiseaseRepository;
         this.visitRepository = visitRepository;
-        this.clinicalExamRepository = clinicalExamRepository;
         this.staffProfileRepository = staffProfileRepository;
         this.performedServiceRepository = performedServiceRepository;
         this.prescriptionRepository = prescriptionRepository;
@@ -93,20 +87,16 @@ public class DiagnosisServiceImpl implements DiagnosisService {
 
     public DiagnosisServiceImpl(
             ExaminationDiagnosisRepository diagnosisRepository,
-            Icd10DiseaseRepository icd10DiseaseRepository,
             VisitRepository visitRepository,
-            ClinicalExaminationRepository clinicalExamRepository,
             StaffProfileRepository staffProfileRepository,
             PerformedServiceRepository performedServiceRepository,
-            PrescriptionRepository prescriptionRepository,
+            com.cvdcms.service.VisitPrescriptionStore prescriptionRepository,
             AppointmentRepository appointmentRepository,
             PatientProfileRepository patientProfileRepository,
             InvoiceRepository invoiceRepository) {
         this(
                 diagnosisRepository,
-                icd10DiseaseRepository,
                 visitRepository,
-                clinicalExamRepository,
                 staffProfileRepository,
                 performedServiceRepository,
                 prescriptionRepository,
@@ -160,13 +150,14 @@ public class DiagnosisServiceImpl implements DiagnosisService {
                 visit,
                 "Bệnh án lâm sàng đã được hoàn tất và khóa bất biến. Không thể thêm chẩn đoán mới");
 
-        Icd10Disease disease = icd10DiseaseRepository.findByIcd10Code(request.getIcd10Code().trim())
+        com.cvdcms.DTO.Icd10DiseaseDTO disease = com.cvdcms.util.Icd10DentalCatalog.findByCode(request.getIcd10Code().trim())
                 .orElseThrow(
                         () -> new IllegalArgumentException("Không tìm thấy mã bệnh ICD-10: " + request.getIcd10Code()));
 
-        // Tìm hoặc tạo đợt khám lâm sàng ClinicalExamination tương ứng
-        ClinicalExamination exam = clinicalExamRepository.findByVisit_VisitId(visit.getVisitId())
-                .orElseGet(() -> createDefaultExamination(visit));
+        // Tìm hoặc tạo đợt khám lâm sàng trong visits.clinical_exam_json tương ứng
+        if (visit.getClinicalExam() == null || !Boolean.TRUE.equals(visit.getClinicalExam().getExamInitialized())) {
+            createDefaultExamination(visit);
+        }
 
         // Nếu chẩn đoán mới là MAIN và đã có MAIN trước đó, chuyển MAIN cũ thành
         // SECONDARY để bệnh án chuẩn y khoa
@@ -187,8 +178,8 @@ public class DiagnosisServiceImpl implements DiagnosisService {
 
         ExaminationDiagnosis diagnosis = new ExaminationDiagnosis();
         diagnosis.setVisit(visit);
-        diagnosis.setClinicalExamination(exam);
-        diagnosis.setIcd10Disease(disease);
+        diagnosis.setDoctor(visit.getPrimaryDoctor());
+        diagnosis.setIcd10Code(disease.getIcd10Code());
         diagnosis.setDiagnosisText(diagnosisText);
         diagnosis.setDiagnosisType(type);
         diagnosis.setToothNumbers(request.getToothNumbers() != null ? request.getToothNumbers().trim() : null);
@@ -262,7 +253,7 @@ public class DiagnosisServiceImpl implements DiagnosisService {
                 .map(ps -> ps.getFinalPrice() != null ? ps.getFinalPrice() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, (a, b) -> a.add(b));
 
-        List<Prescription> prescriptions = prescriptionRepository.findByVisit_VisitIdOrderByCreatedAtDesc(visitId)
+        List<com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO> prescriptions = prescriptionRepository.findByVisitId(visitId)
                 .stream()
                 .filter(p -> p.getStatus() != PrescriptionStatus.CANCELLED)
                 .toList();
@@ -271,11 +262,11 @@ public class DiagnosisServiceImpl implements DiagnosisService {
 
         BigDecimal totalPrescriptionAmount = BigDecimal.ZERO;
         List<Map<String, Object>> prescriptionSummaries = new ArrayList<>();
-        for (Prescription p : prescriptions) {
+        for (com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO p : prescriptions) {
             BigDecimal pTotal = BigDecimal.ZERO;
             List<String> drugNames = new ArrayList<>();
             if (p.getItems() != null) {
-                for (PrescriptionItem it : p.getItems()) {
+                for (com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO it : p.getItems()) {
                     BigDecimal qty = it.getQuantity() != null ? it.getQuantity() : BigDecimal.ONE;
                     BigDecimal price = it.getUnitPrice() != null ? it.getUnitPrice() : BigDecimal.ZERO;
                     BigDecimal itTotal = price.multiply(qty);
@@ -335,11 +326,13 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         int reExamCount = upcomingAppointments.size();
         boolean hasReExam = reExamCount > 0;
 
-        List<ParaclinicalOrderItem> visitPcoItems = paraclinicalOrderItemRepository != null
-                ? paraclinicalOrderItemRepository.findByOrder_Visit_VisitIdOrderByOrder_OrderIdDescOrderItemIdDesc(visitId)
+        List<PerformedService> visitPcoItems = paraclinicalOrderItemRepository != null
+                ? paraclinicalOrderItemRepository.findByVisitId(visitId)
                 : Collections.emptyList();
         boolean hasCompletedParaclinical = visitPcoItems.stream()
-                .anyMatch(i -> i.getStatus() == com.cvdcms.entity.enums.ParaclinicalOrderItemStatus.COMPLETED);
+                .anyMatch(i -> i.getExecutionAndResult() != null
+                        && i.getExecutionAndResult().getParaclinical() != null
+                        && i.getExecutionAndResult().getParaclinical().getItemStatus() == com.cvdcms.entity.enums.ParaclinicalOrderItemStatus.COMPLETED);
         boolean hasBillableForCompletion = hasCompletedServices || hasPrescription || hasCompletedParaclinical;
 
         List<String> missingRequirements = new ArrayList<>();
@@ -375,13 +368,17 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         // Kiểm tra chỉ định cận lâm sàng còn chờ thực hiện (tách riêng X-quang tại chỗ và XN máu ngoài viện)
         if (!visitPcoItems.isEmpty()) {
             long waitingOnsiteCount = visitPcoItems.stream()
-                    .filter(i -> i.getStatus() == com.cvdcms.entity.enums.ParaclinicalOrderItemStatus.WAITING)
-                    .filter(i -> i.getLabExternalOrder() == null
+                    .filter(i -> i.getExecutionAndResult() != null
+                            && i.getExecutionAndResult().getParaclinical() != null
+                            && i.getExecutionAndResult().getParaclinical().getItemStatus() == com.cvdcms.entity.enums.ParaclinicalOrderItemStatus.WAITING)
+                    .filter(i -> i.getExecutionAndResult().getParaclinical().getLabExternal() == null
                             && (i.getService() == null || i.getService().getServiceType() != ServiceType.LAB))
                     .count();
             long waitingExtLabCount = visitPcoItems.stream()
-                    .filter(i -> i.getStatus() == com.cvdcms.entity.enums.ParaclinicalOrderItemStatus.WAITING)
-                    .filter(i -> i.getLabExternalOrder() != null
+                    .filter(i -> i.getExecutionAndResult() != null
+                            && i.getExecutionAndResult().getParaclinical() != null
+                            && i.getExecutionAndResult().getParaclinical().getItemStatus() == com.cvdcms.entity.enums.ParaclinicalOrderItemStatus.WAITING)
+                    .filter(i -> i.getExecutionAndResult().getParaclinical().getLabExternal() != null
                             || (i.getService() != null && i.getService().getServiceType() == ServiceType.LAB))
                     .count();
             if (waitingOnsiteCount > 0) {
@@ -406,9 +403,9 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         List<Map<String, Object>> diagnosisSummaries = diagnoses.stream().map(d -> {
             Map<String, Object> map = new HashMap<>();
             map.put("diagnosisId", d.getDiagnosisId());
-            map.put("icd10Code", d.getIcd10Disease() != null ? d.getIcd10Disease().getIcd10Code() : "");
+            map.put("icd10Code", d.getIcd10Code() != null ? d.getIcd10Code() : "");
             map.put("diseaseName", d.getDiagnosisText() != null ? d.getDiagnosisText()
-                    : (d.getIcd10Disease() != null ? d.getIcd10Disease().getDiseaseNameVi() : ""));
+                    : (d.getIcd10DiseaseNameVi() != null ? d.getIcd10DiseaseNameVi() : ""));
             map.put("diagnosisType", d.getDiagnosisType() != null ? d.getDiagnosisType().name() : "MAIN");
             map.put("toothNumbers", d.getToothNumbers() != null ? d.getToothNumbers() : "Toàn hàm");
             return map;
@@ -505,15 +502,15 @@ public class DiagnosisServiceImpl implements DiagnosisService {
                 .map(ps -> ps.getFinalPrice() != null ? ps.getFinalPrice() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        List<Prescription> payablePrescriptions = prescriptionRepository.findByVisit_VisitIdOrderByCreatedAtDesc(visitId).stream()
+        List<com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO> payablePrescriptions = prescriptionRepository.findByVisitId(visitId).stream()
                 .filter(p -> p.getStatus() != com.cvdcms.entity.enums.PrescriptionStatus.CANCELLED
                         && p.getStatus() != com.cvdcms.entity.enums.PrescriptionStatus.EXTERNAL_PURCHASE)
                 .toList();
         boolean hasPayablePrescription = !payablePrescriptions.isEmpty();
         BigDecimal totalPresc = BigDecimal.ZERO;
-        for (Prescription p : payablePrescriptions) {
+        for (com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO p : payablePrescriptions) {
             if (p.getItems() != null) {
-                for (PrescriptionItem it : p.getItems()) {
+                for (com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO it : p.getItems()) {
                     BigDecimal qty = it.getQuantity() != null ? it.getQuantity() : BigDecimal.ONE;
                     BigDecimal price = it.getUnitPrice() != null ? it.getUnitPrice() : BigDecimal.ZERO;
                     totalPresc = totalPresc.add(price.multiply(qty));
@@ -608,7 +605,8 @@ public class DiagnosisServiceImpl implements DiagnosisService {
             }
         }
 
-        ClinicalExamination exam = clinicalExamRepository.findByVisit_VisitId(visitId).orElse(null);
+        com.cvdcms.entity.vo.VisitClinicalExamVO exam = visit.getClinicalExam() != null && Boolean.TRUE.equals(visit.getClinicalExam().getExamInitialized())
+                ? visit.getClinicalExam() : null;
         if (exam == null && examinations != null && visit.getPatientProfile() != null && visit.getPrimaryDoctor() != null) {
             exam = createDefaultExamination(visit);
         }
@@ -627,7 +625,7 @@ public class DiagnosisServiceImpl implements DiagnosisService {
                     exam.setSummaryAssessment(synthesized);
                 }
             }
-            clinicalExamRepository.save(exam);
+            visitRepository.save(visit);
         }
 
         NumberFormat vndFmt = NumberFormat.getInstance(Locale.forLanguageTag("vi-VN"));
@@ -681,13 +679,13 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         return null;
     }
 
-    private String buildDefaultSummaryAssessment(Visit visit, ClinicalExamination exam, List<PerformedService> completedServices) {
+    private String buildDefaultSummaryAssessment(Visit visit, com.cvdcms.entity.vo.VisitClinicalExamVO exam, List<PerformedService> completedServices) {
         List<String> parts = new ArrayList<>();
         diagnosisRepository.findByVisit_VisitId(visit.getVisitId()).stream()
                 .filter(d -> d.getDiagnosisType() == DiagnosisType.MAIN)
                 .findFirst()
                 .ifPresent(main -> {
-                    String code = main.getIcd10Disease() != null ? main.getIcd10Disease().getIcd10Code() + " - " : "";
+                    String code = main.getIcd10Code() != null && !main.getIcd10Code().isBlank() ? main.getIcd10Code() + " - " : "";
                     String text = main.getDiagnosisText() != null ? main.getDiagnosisText() : "";
                     if (!(code + text).isBlank()) {
                         parts.add("Chẩn đoán chính: " + code + text.trim());
@@ -815,9 +813,12 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         return saved;
     }
 
-    private ClinicalExamination createDefaultExamination(Visit visit) {
+    private com.cvdcms.entity.vo.VisitClinicalExamVO createDefaultExamination(Visit visit) {
         if (examinations == null) {
-            throw new IllegalStateException("Không thể khởi tạo hồ sơ lâm sàng: dịch vụ khởi tạo chưa sẵn sàng.");
+            if (visit.getClinicalExam() == null) {
+                visit.setClinicalExam(new com.cvdcms.entity.vo.VisitClinicalExamVO());
+            }
+            return visit.getClinicalExam();
         }
         return examinations.ensureForAssignedVisit(visit.getVisitId());
     }
@@ -829,17 +830,17 @@ public class DiagnosisServiceImpl implements DiagnosisService {
             case DIFFERENTIAL -> "Phân biệt";
         };
 
-        Icd10Disease disease = ed.getIcd10Disease();
+        com.cvdcms.DTO.Icd10DiseaseDTO disease = ed.getIcd10DiseaseInfo();
         Visit visit = ed.getVisit();
         PatientProfile patient = (visit != null) ? visit.getPatientProfile() : null;
 
         return DiagnosisResponseDTO.builder()
                 .diagnosisId(ed.getDiagnosisId())
-                .examId(ed.getClinicalExamination() != null ? ed.getClinicalExamination().getExamId() : null)
+                .examId(visit != null ? visit.getVisitId() : null)
                 .visitId(visit != null ? visit.getVisitId() : null)
                 .visitCode(visit != null ? visit.getVisitCode() : null)
                 .patientName(patient != null ? patient.getFullName() : null)
-                .icd10Code(disease != null ? disease.getIcd10Code() : null)
+                .icd10Code(ed.getIcd10Code())
                 .diseaseNameVi(disease != null ? disease.getDiseaseNameVi() : null)
                 .diseaseNameEn(disease != null ? disease.getDiseaseNameEn() : null)
                 .diagnosisText(ed.getDiagnosisText())
@@ -852,10 +853,13 @@ public class DiagnosisServiceImpl implements DiagnosisService {
 
     @Override
     @Transactional(readOnly = true)
-    public ClinicalExamination getClinicalExaminationByVisitId(Long visitId) {
+    public com.cvdcms.entity.vo.VisitClinicalExamVO getClinicalExaminationByVisitId(Long visitId) {
         if (visitId == null)
             return null;
-        return clinicalExamRepository.findByVisit_VisitId(visitId).orElse(null);
+        return visitRepository.findById(visitId)
+                .map(Visit::getClinicalExam)
+                .filter(e -> Boolean.TRUE.equals(e.getExamInitialized()))
+                .orElse(null);
     }
 
     @Override
@@ -863,7 +867,8 @@ public class DiagnosisServiceImpl implements DiagnosisService {
     public GeneralExaminationRequestDTO getGeneralExamination(Long visitId) {
         Visit visit = getVisitOrThrow(visitId);
         PatientProfile patient = visit.getPatientProfile();
-        ClinicalExamination exam = clinicalExamRepository.findByVisit_VisitId(visitId).orElse(null);
+        com.cvdcms.entity.vo.VisitClinicalExamVO exam = visit.getClinicalExam() != null && Boolean.TRUE.equals(visit.getClinicalExam().getExamInitialized())
+                ? visit.getClinicalExam() : null;
 
         boolean hasCardio = patient != null && Boolean.TRUE.equals(patient.getHasCardiovascularDisease());
         boolean hasAllergies = patient != null && Boolean.TRUE.equals(patient.getHasAllergies());
@@ -955,9 +960,10 @@ public class DiagnosisServiceImpl implements DiagnosisService {
             patientProfileRepository.save(patient);
         }
 
-        // 3. Cập nhật hoặc khởi tạo ClinicalExamination
-        ClinicalExamination exam = clinicalExamRepository.findByVisit_VisitId(visit.getVisitId())
-                .orElseGet(() -> createDefaultExamination(visit));
+        // 3. Cập nhật hoặc khởi tạo VisitClinicalExamVO trong visits.clinical_exam_json
+        com.cvdcms.entity.vo.VisitClinicalExamVO exam = (visit.getClinicalExam() != null && Boolean.TRUE.equals(visit.getClinicalExam().getExamInitialized()))
+                ? visit.getClinicalExam()
+                : createDefaultExamination(visit);
 
         if (request.getInitialSymptoms() != null && !request.getInitialSymptoms().trim().isEmpty()) {
             exam.setChiefComplaint(request.getInitialSymptoms().trim());
@@ -975,7 +981,7 @@ public class DiagnosisServiceImpl implements DiagnosisService {
             String trimmedSummary = request.getSummaryAssessment().trim();
             exam.setSummaryAssessment(trimmedSummary.isEmpty() ? null : trimmedSummary);
         }
-        clinicalExamRepository.save(exam);
+        visitRepository.save(visit);
         log.info("Đã lưu kết quả khám tổng quát cho ca khám visitId={}", visit.getVisitId());
     }
 
@@ -1037,9 +1043,9 @@ public class DiagnosisServiceImpl implements DiagnosisService {
         visitRepository.save(visit);
 
         // Đồng bộ sang đơn thuốc nếu ca khám đã có đơn thuốc
-        List<com.cvdcms.entity.Prescription> prescriptions = prescriptionRepository.findByVisit_VisitIdOrderByCreatedAtDesc(visitId);
+        List<com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO> prescriptions = prescriptionRepository.findByVisitId(visitId);
         if (!prescriptions.isEmpty()) {
-            for (com.cvdcms.entity.Prescription p : prescriptions) {
+            for (com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO p : prescriptions) {
                 p.setAdviceNotes(trimmedNotes);
                 prescriptionRepository.save(p);
             }

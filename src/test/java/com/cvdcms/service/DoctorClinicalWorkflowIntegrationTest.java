@@ -52,21 +52,18 @@ public class DoctorClinicalWorkflowIntegrationTest {
 
     @Autowired private BranchRepository branchRepository;
     @Autowired private UserRepository userRepository;
-    @Autowired private RoleRepository roleRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
     @Autowired private VisitRepository visitRepository;
-    @Autowired private ClinicalExaminationRepository clinicalExamRepository;
-    @Autowired private Icd10DiseaseRepository icd10DiseaseRepository;
+    @Autowired private ClinicalExaminationBootstrapService clinicalExaminationBootstrapService;
     @Autowired private ServiceCategoryRepository serviceCategoryRepository;
     @Autowired private ServiceRepository serviceRepository;
-    @Autowired private MedicationRepository medicationRepository;
+    @Autowired private InventoryItemRepository inventoryItemRepository;
     @Autowired private SupplierRepository supplierRepository;
     @Autowired private SystemAuditLogRepository systemAuditLogRepository;
     @Autowired private ExaminationDiagnosisRepository diagnosisRepository;
     @Autowired private PerformedServiceRepository performedServiceRepository;
-    @Autowired private PrescriptionRepository prescriptionRepository;
+    @Autowired private VisitPrescriptionStore prescriptionRepository;
     @Autowired private AppointmentRepository appointmentRepository;
 
     @Autowired private DiagnosisService diagnosisService;
@@ -83,11 +80,9 @@ public class DoctorClinicalWorkflowIntegrationTest {
     private StaffProfile doctorStaff;
     private User patientUser;
     private PatientProfile patient;
-    private Icd10Disease diseaseK021;
-    private Icd10Disease diseaseK050;
     private com.cvdcms.entity.Service compositeService;
-    private Medication amoxMed;
-    private Medication paraMed;
+    private InventoryItem amoxMed;
+    private InventoryItem paraMed;
     private Supplier laboSupplier;
 
     @BeforeEach
@@ -106,15 +101,6 @@ public class DoctorClinicalWorkflowIntegrationTest {
             return branchRepository.save(b);
         });
 
-        // 2. Táº¡o vai trÃ² BÃ¡c sÄ© (Role BAC_SI)
-        Role doctorRole = roleRepository.findByRoleName("BAC_SI").orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName("BAC_SI");
-            r.setDescription("BÃ¡c sÄ© Ä‘iá»u trá»‹ nha khoa");
-            r.setIsActive(true);
-            return roleRepository.save(r);
-        });
-
         // 3. Táº¡o tÃ i khoáº£n BÃ¡c sÄ© (Doctor User)
         String doctorUsername = "dr.workflow." + System.currentTimeMillis();
         doctorUser = new User();
@@ -124,9 +110,8 @@ public class DoctorClinicalWorkflowIntegrationTest {
         doctorUser.setPhoneNumber("0988" + (System.currentTimeMillis() % 1000000));
         doctorUser.setStatus("ACTIVE");
         doctorUser.setIsActive(true);
-        doctorUser.setUserType(UserType.STAFF);
+        doctorUser.setPrimaryRole(PrimaryRole.DOCTOR);
         doctorUser.setBranch(branch);
-        doctorUser.setRoles(Set.of(doctorRole));
         doctorUser = userRepository.save(doctorUser);
 
         // 4. Táº¡o há»“ sÆ¡ nhÃ¢n viÃªn y táº¿ (StaffProfile cho BÃ¡c sÄ©)
@@ -134,21 +119,14 @@ public class DoctorClinicalWorkflowIntegrationTest {
         doctorStaff.setStaffCode("BS" + (System.currentTimeMillis() % 10000));
         doctorStaff.setFullName("BÃ¡c sÄ© CKI Nguyá»…n VÄƒn Minh");
         doctorStaff.setUser(doctorUser);
+        doctorStaff.setPrimaryBranch(branch);
         doctorStaff.setGender(StaffGender.MALE);
         doctorStaff.setStatus(StaffStatus.ACTIVE);
         doctorStaff.setDepartment("Khoa Äiá»u trá»‹ tá»•ng quÃ¡t");
         doctorStaff.setPositionTitle("BÃ¡c sÄ© Ä‘iá»u trá»‹ chÃ­nh");
         doctorStaff = staffProfileRepository.save(doctorStaff);
 
-        // PhÃ¢n bá»• cÆ¡ sá»Ÿ
-        StaffBranchAssignment assignment = new StaffBranchAssignment();
-        assignment.setStaff(doctorStaff);
-        assignment.setBranch(branch);
-        assignment.setRole(doctorRole);
-        assignment.setStatus(AssignmentStatus.ACTIVE);
-        assignment.setStartDate(LocalDate.now());
-        assignment.setIsPrimary(true);
-        staffBranchAssignmentRepository.save(assignment);
+        // Branch assignment via User.branch & StaffProfile.branchIds
 
         // 5. Táº¡o tÃ i khoáº£n & Há»“ sÆ¡ bá»‡nh nhÃ¢n (PatientProfile)
         String patientUsername = "patient." + System.currentTimeMillis();
@@ -159,7 +137,7 @@ public class DoctorClinicalWorkflowIntegrationTest {
         patientUser.setPhoneNumber("0912" + (System.currentTimeMillis() % 1000000));
         patientUser.setStatus("ACTIVE");
         patientUser.setIsActive(true);
-        patientUser.setUserType(UserType.PATIENT);
+        patientUser.setPrimaryRole(PrimaryRole.PATIENT);
         patientUser = userRepository.save(patientUser);
 
         patient = new PatientProfile();
@@ -175,26 +153,7 @@ public class DoctorClinicalWorkflowIntegrationTest {
         patient.setDepositBalance(BigDecimal.ZERO);
         patient = patientProfileRepository.save(patient);
 
-        // 6. Danh má»¥c bá»‡nh ICD-10
-        diseaseK021 = icd10DiseaseRepository.findByIcd10Code("K02.1").orElseGet(() -> {
-            Icd10Disease d = new Icd10Disease();
-            d.setIcd10Code("K02.1");
-            d.setDiseaseNameVi("SÃ¢u ngÃ  rÄƒng");
-            d.setDiseaseNameEn("Caries of dentine");
-            d.setIsDentalCommon(true);
-            d.setIsActive(true);
-            return icd10DiseaseRepository.save(d);
-        });
-
-        diseaseK050 = icd10DiseaseRepository.findByIcd10Code("K05.0").orElseGet(() -> {
-            Icd10Disease d = new Icd10Disease();
-            d.setIcd10Code("K05.0");
-            d.setDiseaseNameVi("ViÃªm nÆ°á»›u cáº¥p");
-            d.setDiseaseNameEn("Acute gingivitis");
-            d.setIsDentalCommon(true);
-            d.setIsActive(true);
-            return icd10DiseaseRepository.save(d);
-        });
+        // 6. ICD-10 K02.1 & K05.0 loaded from static Icd10DentalCatalog
 
         // 7. NhÃ³m danh má»¥c vÃ  Dá»‹ch vá»¥ nha khoa
         ServiceCategory category = serviceCategoryRepository.findByCategoryCode("NHAKHOA_DT").orElseGet(() -> {
@@ -219,27 +178,33 @@ public class DoctorClinicalWorkflowIntegrationTest {
             return serviceRepository.save(s);
         });
 
-        // 8. Thuá»‘c nha khoa
-        amoxMed = medicationRepository.findByDrugCodeIgnoreCase("MED-AMOX-500").orElseGet(() -> {
-            Medication m = new Medication();
-            m.setDrugCode("MED-AMOX-500");
-            m.setDrugName("Amoxicillin 500mg");
-            m.setUnit("ViÃªn");
-            m.setUsageInstruction("1 viÃªn x 3 láº§n/ngÃ y");
-            m.setSalePrice(new BigDecimal("5000.00"));
+        // 8. Thuốc nha khoa (InventoryItem MEDICATION)
+        amoxMed = inventoryItemRepository.findByItemCodeIgnoreCase("MED-AMOX-500").orElseGet(() -> {
+            InventoryItem m = new InventoryItem();
+            m.setItemCode("MED-AMOX-500");
+            m.setItemName("Amoxicillin 500mg");
+            m.setItemType(InventoryItemType.MEDICATION);
+            m.setBaseUnit("Viên");
+            m.setSellingPrice(new BigDecimal("5000.00"));
+            m.setCostPrice(new BigDecimal("2500.00"));
+            m.setIsPrescriptionDrug(true);
+            m.getPharmaSpecsSafe().setUsageInstruction("1 viên x 3 lần/ngày");
             m.setIsActive(true);
-            return medicationRepository.save(m);
+            return inventoryItemRepository.save(m);
         });
 
-        paraMed = medicationRepository.findByDrugCodeIgnoreCase("MED-PARA-500").orElseGet(() -> {
-            Medication m = new Medication();
-            m.setDrugCode("MED-PARA-500");
-            m.setDrugName("Paracetamol 500mg");
-            m.setUnit("ViÃªn");
-            m.setUsageInstruction("1 viÃªn khi Ä‘au");
-            m.setSalePrice(new BigDecimal("3000.00"));
+        paraMed = inventoryItemRepository.findByItemCodeIgnoreCase("MED-PARA-500").orElseGet(() -> {
+            InventoryItem m = new InventoryItem();
+            m.setItemCode("MED-PARA-500");
+            m.setItemName("Paracetamol 500mg");
+            m.setItemType(InventoryItemType.MEDICATION);
+            m.setBaseUnit("Viên");
+            m.setSellingPrice(new BigDecimal("3000.00"));
+            m.setCostPrice(new BigDecimal("1500.00"));
+            m.setIsPrescriptionDrug(true);
+            m.getPharmaSpecsSafe().setUsageInstruction("1 viên khi đau");
             m.setIsActive(true);
-            return medicationRepository.save(m);
+            return inventoryItemRepository.save(m);
         });
 
         // 9. NhÃ  cung cáº¥p Labo ngoÃ i
@@ -272,8 +237,15 @@ public class DoctorClinicalWorkflowIntegrationTest {
     @DisplayName("Ká»‹ch báº£n 3a (Happy Path E2E): Luá»“ng khÃ¡m hoÃ n chá»‰nh tá»« Tiáº¿p nháº­n -> KhÃ¡m -> CLS/Labo -> ICD-10 -> Thá»§ thuáº­t -> KÃª Ä‘Æ¡n & TÃ¡i khÃ¡m -> HoÃ n táº¥t WAITING_PAYMENT & EMR")
     void doctorClinicalWorkflowCompleteEndToEndHappyPath() throws Exception {
         // =========================================================================
-        // BÆ°á»›c 1: Tiáº¿p nháº­n Visit tá»« hÃ ng Ä‘á»£i (FT10)
+        // Bước 1: Tiếp nhận Visit từ hàng đợi (FT10)
         // =========================================================================
+        org.springframework.mock.web.MockHttpServletRequest mockReq = new org.springframework.mock.web.MockHttpServletRequest();
+        MockHttpSession doctorSession = new MockHttpSession();
+        doctorSession.setAttribute("loggedInUser", doctorUser);
+        mockReq.setSession(doctorSession);
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(mockReq));
+        try {
         Visit initialVisit = createInitialWaitingVisit();
         assertEquals(VisitStatus.WAITING, initialVisit.getStatus(), "Ban Ä‘áº§u ca khÃ¡m á»Ÿ tráº¡ng thÃ¡i hÃ ng chá» (WAITING)");
 
@@ -283,16 +255,8 @@ public class DoctorClinicalWorkflowIntegrationTest {
         assertEquals(VisitStatus.IN_EXAM, visit.getStatus(), "BÃ¡c sÄ© tiáº¿p nháº­n ca khÃ¡m chuyá»ƒn tráº¡ng thÃ¡i sang IN_EXAM");
 
         // Äáº£m báº£o táº¡o Ä‘á»£t khÃ¡m lÃ¢m sÃ ng ClinicalExamination ban Ä‘áº§u
-        ClinicalExamination exam = clinicalExamRepository.findByVisit_VisitId(visit.getVisitId()).orElseGet(() -> {
-            ClinicalExamination ce = new ClinicalExamination();
-            ce.setVisit(visit);
-            ce.setPatientProfile(patient);
-            ce.setDoctor(doctorStaff);
-            ce.setChiefComplaint(visit.getInitialSymptoms());
-            ce.setExamTime(LocalDateTime.now());
-            return clinicalExamRepository.save(ce);
-        });
-        assertNotNull(exam.getExamId(), "Báº£n ghi khÃ¡m lÃ¢m sÃ ng ClinicalExamination pháº£i Ä‘Æ°á»£c khá»Ÿi táº¡o");
+        com.cvdcms.entity.vo.VisitClinicalExamVO exam = clinicalExaminationBootstrapService.ensureForAssignedVisit(visit.getVisitId());
+        assertNotNull(exam, "Dữ liệu khám lâm sàng clinical_exam_json phải được khởi tạo");
 
         // =========================================================================
         // BÆ°á»›c 2: BÃ¡c sÄ© cáº­p nháº­t triá»‡u chá»©ng lÃ¢m sÃ ng & tiá»n sá»­ y khoa (FT11)
@@ -389,22 +353,22 @@ public class DoctorClinicalWorkflowIntegrationTest {
         // Cháº©n Ä‘oÃ¡n chÃ­nh: K02.1 - SÃ¢u ngÃ  rÄƒng, vá»‹ trÃ­ RÄƒng 46 (Máº·t O - Nhai)
         DiagnosisRequestDTO diagMainReq = DiagnosisRequestDTO.builder()
                 .visitId(visit.getVisitId())
-                .icd10Code(diseaseK021.getIcd10Code())
+                .icd10Code("K02.1")
                 .diagnosisType(DiagnosisType.MAIN)
-                .toothNumbers("46 (Máº·t O)")
-                .notes("SÃ¢u ngÃ  sÃ¢u sÃ¡t tá»§y rÄƒng 46, tá»§y cÃ²n sá»‘ng")
+                .toothNumbers("46 (Mặt O)")
+                .notes("Sâu ngà sâu sát tủy răng 46, tủy còn sống")
                 .build();
 
         DiagnosisResponseDTO mainDiag = diagnosisService.addDiagnosis(diagMainReq);
-        assertNotNull(mainDiag.getDiagnosisId(), "Cháº©n Ä‘oÃ¡n chÃ­nh pháº£i Ä‘Æ°á»£c lÆ°u vá»›i ID há»£p lá»‡");
+        assertNotNull(mainDiag.getDiagnosisId(), "Chẩn đoán chính phải được lưu với ID hợp lệ");
         assertEquals("K02.1", mainDiag.getIcd10Code());
-        assertEquals("46 (Máº·t O)", mainDiag.getToothNumbers());
+        assertEquals("46 (Mặt O)", mainDiag.getToothNumbers());
         assertEquals(DiagnosisType.MAIN, mainDiag.getDiagnosisType());
 
-        // Cháº©n Ä‘oÃ¡n phá»¥: K05.0 - ViÃªm nÆ°á»›u cáº¥p
+        // Chẩn đoán phụ: K05.0 - Viêm nướu cấp
         DiagnosisRequestDTO diagSecReq = DiagnosisRequestDTO.builder()
                 .visitId(visit.getVisitId())
-                .icd10Code(diseaseK050.getIcd10Code())
+                .icd10Code("K05.0")
                 .diagnosisType(DiagnosisType.SECONDARY)
                 .toothNumbers("ToÃ n hÃ m")
                 .notes("NÆ°á»›u viá»n Ä‘á» nháº¹, cÃ³ máº£ng bÃ¡m vÃ´i rÄƒng")
@@ -449,25 +413,25 @@ public class DoctorClinicalWorkflowIntegrationTest {
         // =========================================================================
         // 6.1. KÃª Ä‘Æ¡n thuá»‘c
         PrescriptionItemRequestDTO itemAmox = PrescriptionItemRequestDTO.builder()
-                .medicationId(amoxMed.getMedicationId())
-                .drugName(amoxMed.getDrugName())
-                .dosage("1 viÃªn x 3 láº§n/ngÃ y")
+                .medicationId(amoxMed.getItemId())
+                .drugName(amoxMed.getItemName())
+                .dosage("1 viên x 3 lần/ngày")
                 .durationDays(5)
                 .quantity(new BigDecimal("15"))
-                .unit("ViÃªn")
-                .usageInstruction("Uá»‘ng sau khi Äƒn no")
-                .unitPrice(amoxMed.getSalePrice())
+                .unit("Viên")
+                .usageInstruction("Uống sau khi ăn no")
+                .unitPrice(amoxMed.getSellingPrice())
                 .build();
 
         PrescriptionItemRequestDTO itemPara = PrescriptionItemRequestDTO.builder()
-                .medicationId(paraMed.getMedicationId())
-                .drugName(paraMed.getDrugName())
-                .dosage("1 viÃªn khi Ä‘au")
+                .medicationId(paraMed.getItemId())
+                .drugName(paraMed.getItemName())
+                .dosage("1 viên khi đau")
                 .durationDays(3)
                 .quantity(new BigDecimal("6"))
-                .unit("ViÃªn")
-                .usageInstruction("Uá»‘ng cÃ¡ch nhau tá»‘i thiá»ƒu 4-6 tiáº¿ng khi Ä‘au buá»‘t")
-                .unitPrice(paraMed.getSalePrice())
+                .unit("Viên")
+                .usageInstruction("Uống cách nhau tối thiểu 4-6 tiếng khi đau buốt")
+                .unitPrice(paraMed.getSellingPrice())
                 .build();
 
         PrescriptionRequestDTO prescReq = PrescriptionRequestDTO.builder()
@@ -477,6 +441,7 @@ public class DoctorClinicalWorkflowIntegrationTest {
                 .diagnosisText("SÃ¢u ngÃ  rÄƒng 46 (K02.1)")
                 .adviceNotes("KiÃªng nhai Ä‘á»“ quÃ¡ cá»©ng hoáº·c quÃ¡ nÃ³ng/láº¡nh táº¡i vá»‹ trÃ­ rÄƒng 46 trong 24 giá» Ä‘áº§u")
                 .followupDays(7)
+                .confirmAllergyWarning(true)
                 .items(List.of(itemAmox, itemPara))
                 .build();
 
@@ -519,10 +484,7 @@ public class DoctorClinicalWorkflowIntegrationTest {
         assertEquals(VisitStatus.WAITING_PAYMENT, completedVisit.getStatus(),
                 "Tráº¡ng thÃ¡i ca khÃ¡m pháº£i chuyá»ƒn sang WAITING_PAYMENT Ä‘á»ƒ bÃ n giao Káº¿ toÃ¡n thu tiá»n");
 
-        // 7.3. Táº¡o bá»‡nh Ã¡n Ä‘iá»‡n tá»­ EMR tá»« lÆ°á»£t khÃ¡m vá»«a hoÃ n táº¥t
-        MockHttpSession doctorSession = new MockHttpSession();
-        doctorSession.setAttribute("loggedInUser", doctorUser);
-
+        // 7.3. Tạo bệnh án điện tử EMR từ lượt khám vừa hoàn tất
         Long emrRecordId = emrModuleService.create(doctorSession, visit.getVisitId());
         assertNotNull(emrRecordId, "Bá»‡nh Ã¡n Ä‘iá»‡n tá»­ EMR pháº£i Ä‘Æ°á»£c táº¡o thÃ nh cÃ´ng");
 
@@ -543,7 +505,10 @@ public class DoctorClinicalWorkflowIntegrationTest {
 
         assertThrows(IllegalStateException.class, () -> {
             performedServiceService.createPerformedService(psReq);
-        }, "Quy táº¯c BR-EMR-02: KhÃ´ng thá»ƒ thÃªm dá»‹ch vá»¥ thá»±c hiá»‡n khi ca khÃ¡m Ä‘Ã£ chuyá»ƒn WAITING_PAYMENT");
+        }, "Quy tắc BR-EMR-02: Không thể thêm dịch vụ thực hiện khi ca khám đã chuyển WAITING_PAYMENT");
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
     }
 
     @Test
@@ -553,15 +518,15 @@ public class DoctorClinicalWorkflowIntegrationTest {
         visit.setStatus(VisitStatus.IN_EXAM);
         visit = visitRepository.save(visit);
 
-        long prescriptionCountBefore = prescriptionRepository.findByVisit_VisitIdOrderByCreatedAtDesc(visit.getVisitId()).size();
+        long prescriptionCountBefore = prescriptionRepository.findByVisitId(visit.getVisitId()).size();
 
         // Táº¡o DTO Ä‘Æ¡n thuá»‘c vá»›i sá»‘ lÆ°á»£ng thuá»‘c khÃ´ng há»£p lá»‡ (<= 0)
         PrescriptionItemRequestDTO invalidItem = PrescriptionItemRequestDTO.builder()
-                .medicationId(amoxMed.getMedicationId())
-                .drugName(amoxMed.getDrugName())
-                .quantity(BigDecimal.ZERO) // Vi pháº¡m nghiá»‡p vá»¥: Sá»‘ lÆ°á»£ng pháº£i > 0
-                .unit("ViÃªn")
-                .unitPrice(amoxMed.getSalePrice())
+                .medicationId(amoxMed.getItemId())
+                .drugName(amoxMed.getItemName())
+                .quantity(BigDecimal.ZERO) // Vi phạm nghiệp vụ: Số lượng phải > 0
+                .unit("Viên")
+                .unitPrice(amoxMed.getSellingPrice())
                 .build();
 
         PrescriptionRequestDTO invalidPrescReq = PrescriptionRequestDTO.builder()
@@ -577,7 +542,7 @@ public class DoctorClinicalWorkflowIntegrationTest {
         }, "Pháº£i nÃ©m ngoáº¡i lá»‡ IllegalArgumentException do sá»‘ lÆ°á»£ng thuá»‘c khÃ´ng há»£p lá»‡");
 
         // Kiá»ƒm tra tÃ­nh toÃ n váº¹n Transaction: Giao dá»‹ch pháº£i rollback sáº¡ch sáº½
-        long prescriptionCountAfter = prescriptionRepository.findByVisit_VisitIdOrderByCreatedAtDesc(visit.getVisitId()).size();
+        long prescriptionCountAfter = prescriptionRepository.findByVisitId(visit.getVisitId()).size();
         assertEquals(prescriptionCountBefore, prescriptionCountAfter,
                 "Transaction pháº£i rollback sáº¡ch sáº½: KhÃ´ng Ä‘Æ°á»£c tá»“n táº¡i Ä‘Æ¡n thuá»‘c rÃ¡c hoáº·c má»“ cÃ´i trong CSDL");
     }

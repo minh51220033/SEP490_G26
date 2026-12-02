@@ -4,8 +4,8 @@ import com.cvdcms.DTO.MedicationDTO;
 import com.cvdcms.entity.InventoryItem;
 import com.cvdcms.entity.enums.InventoryItemType;
 import com.cvdcms.repository.InventoryItemRepository;
-import com.cvdcms.repository.PrescriptionItemRepository;
 import com.cvdcms.service.MedicationService;
+import com.cvdcms.service.VisitPrescriptionStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -30,7 +30,7 @@ public class MedicationServiceImpl implements MedicationService {
     private static final BigDecimal DEFAULT_MIN_STOCK = new BigDecimal("10.00");
 
     private final InventoryItemRepository inventoryItemRepository;
-    private final PrescriptionItemRepository prescriptionItemRepository;
+    private final VisitPrescriptionStore visitPrescriptionStore;
 
     @Override
     @Transactional(readOnly = true)
@@ -119,7 +119,7 @@ public class MedicationServiceImpl implements MedicationService {
     @Transactional(rollbackFor = Exception.class)
     public void deleteMedication(Long id) {
         InventoryItem entity = findOrThrow(id);
-        long usedCount = prescriptionItemRepository.countByMedication_ItemId(id);
+        long usedCount = visitPrescriptionStore.countItemsByMedicationId(id);
         if (usedCount > 0) {
             throw new IllegalArgumentException(
                     "Không thể xóa: thuốc '" + entity.getItemName() + "' đang được dùng trong " + usedCount + " đơn thuốc. Hãy chuyển sang Ngừng sử dụng thay thế.");

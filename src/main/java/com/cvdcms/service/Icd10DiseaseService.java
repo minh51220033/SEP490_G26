@@ -1,7 +1,6 @@
 package com.cvdcms.service;
 
 import com.cvdcms.DTO.Icd10DiseaseDTO;
-import com.cvdcms.entity.Icd10Disease;
 
 import java.util.List;
 
@@ -12,7 +11,7 @@ public interface Icd10DiseaseService {
 
     List<Icd10DiseaseDTO> getCommonDentalDiseases();
 
-    Icd10Disease getByCode(String icd10Code);
+    Icd10DiseaseDTO getByCode(String icd10Code);
 
     // ── Admin CRUD (SCR-02.4) ───────────────────────────────
     /** Lấy toàn bộ danh mục ICD-10 (kể cả ngừng sử dụng) */

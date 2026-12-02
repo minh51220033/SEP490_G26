@@ -42,7 +42,7 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
     private final PatientProfileRepository patientProfileRepository;
     private final VisitRepository visitRepository;
     private final StaffProfileRepository staffProfileRepository;
-    private final ParaclinicalOrderItemRepository paraclinicalOrderItemRepository;
+    private final com.cvdcms.service.PerformedParaclinicalStore paraclinicalOrderItemRepository;
     private final MedicalAttachmentRepository attachmentRepository;
 
     @Value("${app.upload.dir:uploads}")
@@ -193,12 +193,11 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
         // ---------------------------------------------------------------------
         // MỨC 1: ĐỐI CHIẾU TRỰC TIẾP THEO MÃ CHỈ ĐỊNH (orderItemId hoặc externalRefId / XQ...)
         // ---------------------------------------------------------------------
-        ParaclinicalOrderItem directItem = resolveDirectOrderItem(orderItemId, orderCode);
+        PerformedService directItem = resolveDirectOrderItem(orderItemId, orderCode);
         if (directItem != null) {
-            ParaclinicalOrder parentOrder = directItem.getOrder();
-            Visit itemVisit = parentOrder != null ? parentOrder.getVisit() : null;
-            PatientProfile itemPatient = itemVisit != null ? itemVisit.getPatientProfile()
-                    : (parentOrder != null ? parentOrder.getPatientProfile() : null);
+            Visit itemVisit = directItem.getVisit();
+            PatientProfile itemPatient = itemVisit != null ? itemVisit.getPatientProfile() : null;
+            var directMeta = directItem.executionAndResultOrCreate().paraclinicalOrCreate();
 
             if (itemVisit == null || itemPatient == null) {
                 meta.setSyncStatus(NanopixSyncStatus.UNMATCHED);
@@ -224,7 +223,7 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
                 return;
             }
 
-            if (directItem.getStatus() == ParaclinicalOrderItemStatus.CANCELLED) {
+            if (directMeta.getItemStatus() == ParaclinicalOrderItemStatus.CANCELLED) {
                 meta.setMatchedProfileId(itemPatient.getProfileId());
                 meta.setMatchedVisitId(itemVisit.getVisitId());
                 meta.setSyncStatus(NanopixSyncStatus.UNMATCHED);
@@ -320,25 +319,31 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
         }
 
         // Tìm các phiếu chỉ định X-quang đang chờ thực hiện trong ca khám này
-        List<ParaclinicalOrderItem> allItems = paraclinicalOrderItemRepository
-                .findByOrder_Visit_VisitIdOrderByOrder_OrderIdDescOrderItemIdDesc(activeVisit.getVisitId());
+        List<PerformedService> allItems = paraclinicalOrderItemRepository.findByVisitId(activeVisit.getVisitId());
 
-        List<ParaclinicalOrderItem> pendingXrayItems = allItems.stream()
-                .filter(i -> i.getStatus() == ParaclinicalOrderItemStatus.WAITING || i.getStatus() == ParaclinicalOrderItemStatus.IN_PROGRESS)
+        List<PerformedService> pendingXrayItems = allItems.stream()
+                .filter(i -> {
+                    var pm = i.getExecutionAndResult() != null ? i.getExecutionAndResult().getParaclinical() : null;
+                    return pm != null && (pm.getItemStatus() == ParaclinicalOrderItemStatus.WAITING
+                            || pm.getItemStatus() == ParaclinicalOrderItemStatus.IN_PROGRESS);
+                })
                 .filter(i -> i.getService() == null || i.getService().getServiceType() == null || i.getService().getServiceType() == ServiceType.XRAY)
                 .collect(Collectors.toList());
 
         if (orderCode != null) {
             String codeNorm = orderCode.trim();
             pendingXrayItems = pendingXrayItems.stream()
-                    .filter(i -> (i.getOrder() != null && codeNorm.equalsIgnoreCase(i.getOrder().getOrderCode()))
-                            || codeNorm.equalsIgnoreCase(i.getExternalRefId()))
+                    .filter(i -> {
+                        var pm = i.getExecutionAndResult() != null ? i.getExecutionAndResult().getParaclinical() : null;
+                        return (pm != null && codeNorm.equalsIgnoreCase(pm.getOrderCode()))
+                                || codeNorm.equalsIgnoreCase(i.getNanopixStudyUid());
+                    })
                     .collect(Collectors.toList());
         }
 
         if (pendingXrayItems.size() > 1 && StringUtils.hasText(meta.getToothNumbers())) {
             String normalizedTargetTooth = normalizeToothToken(meta.getToothNumbers());
-            List<ParaclinicalOrderItem> toothMatched = pendingXrayItems.stream()
+            List<PerformedService> toothMatched = pendingXrayItems.stream()
                     .filter(i -> StringUtils.hasText(i.getToothNumbers())
                             && normalizeToothToken(i.getToothNumbers()).equals(normalizedTargetTooth))
                     .collect(Collectors.toList());
@@ -360,7 +365,7 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
         }
     }
 
-    private ParaclinicalOrderItem resolveDirectOrderItem(Long orderItemId, String orderCode) {
+    private PerformedService resolveDirectOrderItem(Long orderItemId, String orderCode) {
         if (orderItemId != null && orderItemId > 0) {
             return paraclinicalOrderItemRepository.findById(orderItemId).orElse(null);
         }
@@ -368,16 +373,16 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
             return null;
         }
         String cleanCode = orderCode.trim();
-        // Mã định danh riêng của từng chỉ định X-quang (external_ref_id, tiền tố XQ...)
+        // Mã định danh riêng của từng chỉ định X-quang (nanopix_study_uid, tiền tố XQ...)
         if (cleanCode.toUpperCase().startsWith("XQ")) {
             return paraclinicalOrderItemRepository.findByExternalRefIdIgnoreCase(cleanCode).orElse(null);
         }
         // Nếu là mã phiếu chỉ định tổng (order_code, tiền tố CĐ.../CD.../CLS...), chỉ khớp trực tiếp khi phiếu có đúng 1 mục X-quang
-        Optional<ParaclinicalOrderItem> byRef = paraclinicalOrderItemRepository.findByExternalRefIdIgnoreCase(cleanCode);
+        Optional<PerformedService> byRef = paraclinicalOrderItemRepository.findByExternalRefIdIgnoreCase(cleanCode);
         if (byRef.isPresent()) {
             return byRef.get();
         }
-        List<ParaclinicalOrderItem> byOrderCode = paraclinicalOrderItemRepository.findByOrder_OrderCodeIgnoreCase(cleanCode);
+        List<PerformedService> byOrderCode = paraclinicalOrderItemRepository.findByOrderCodeIgnoreCase(cleanCode);
         if (byOrderCode != null && byOrderCode.size() == 1) {
             return byOrderCode.get(0);
         }
@@ -413,13 +418,13 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
             NanopixSyncMetaVO meta,
             PatientProfile patient,
             Visit visit,
-            ParaclinicalOrderItem targetItem,
+            PerformedService targetItem,
             Long staffId
     ) {
         meta.setMatchedProfileId(patient.getProfileId());
         meta.setMatchedUserId(patient.getUser() != null ? patient.getUser().getUserId() : null);
         meta.setMatchedVisitId(visit.getVisitId());
-        meta.setMatchedItemId(targetItem.getOrderItemId());
+        meta.setMatchedItemId(targetItem.getPerformedId());
         if (visit.getBranch() != null) {
             syncLog.setBranch(visit.getBranch());
             meta.setBranchId(visit.getBranch().getBranchId());
@@ -438,30 +443,33 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
             });
         }
 
-        targetItem.setStatus(ParaclinicalOrderItemStatus.COMPLETED);
-        targetItem.setPerformedAt(LocalDateTime.now());
-        if (!StringUtils.hasText(targetItem.getExternalRefId()) && targetItem.getOrderItemId() != null) {
-            targetItem.setExternalRefId("XQ" + targetItem.getOrderItemId());
+        var pm = targetItem.executionAndResultOrCreate().paraclinicalOrCreate();
+        pm.setItemStatus(ParaclinicalOrderItemStatus.COMPLETED);
+        pm.setPerformedAt(LocalDateTime.now());
+        if (!StringUtils.hasText(targetItem.getNanopixStudyUid()) && targetItem.getPerformedId() != null) {
+            targetItem.setNanopixStudyUid("XQ" + targetItem.getPerformedId());
         }
-        if (!StringUtils.hasText(targetItem.getResultSummary())) {
-            targetItem.setResultSummary("Đã đồng bộ ảnh X-quang từ máy NanoPix (" + meta.getExternalStudyUid() + ")");
+        if (!StringUtils.hasText(pm.getResultSummary())) {
+            pm.setResultSummary("Đã đồng bộ ảnh X-quang từ máy NanoPix (" + meta.getExternalStudyUid() + ")");
         }
         paraclinicalOrderItemRepository.save(targetItem);
 
-        ParaclinicalOrder parentOrder = targetItem.getOrder();
-        if (parentOrder != null) {
-            List<ParaclinicalOrderItem> allItems = paraclinicalOrderItemRepository.findByOrder_OrderId(parentOrder.getOrderId());
-            boolean allCompleted = !allItems.isEmpty() && allItems.stream().allMatch(i -> i.getStatus() == ParaclinicalOrderItemStatus.COMPLETED);
-            if (allCompleted) {
-                parentOrder.setStatus(ParaclinicalOrderStatus.COMPLETED);
-                parentOrder.setCompletedAt(LocalDateTime.now());
-                if (visit != null && visit.getStatus() == VisitStatus.WAITING_PARACLINICAL) {
-                    visit.setStatus(VisitStatus.WAITING_RESULT);
-                    visitRepository.save(visit);
-                    if (clinicQueueCoordinatorService != null) {
-                        clinicQueueCoordinatorService.promoteReturningParaclinicalPatient(
-                                visit.getVisitId(), parentOrder.getDoctor());
-                    }
+        List<PerformedService> allItems = paraclinicalOrderItemRepository.findByVisitId(visit.getVisitId());
+        boolean allCompleted = !allItems.isEmpty() && allItems.stream().allMatch(i -> {
+            var m = i.getExecutionAndResult() != null ? i.getExecutionAndResult().getParaclinical() : null;
+            return m != null && (m.getItemStatus() == ParaclinicalOrderItemStatus.COMPLETED
+                    || m.getItemStatus() == ParaclinicalOrderItemStatus.CANCELLED);
+        });
+        if (allCompleted) {
+            pm.setOrderStatus(ParaclinicalOrderStatus.COMPLETED);
+            pm.setOrderCompletedAt(LocalDateTime.now());
+            paraclinicalOrderItemRepository.save(targetItem);
+            if (visit.getStatus() == VisitStatus.WAITING_PARACLINICAL) {
+                visit.setStatus(VisitStatus.WAITING_RESULT);
+                visitRepository.save(visit);
+                if (clinicQueueCoordinatorService != null) {
+                    clinicQueueCoordinatorService.promoteReturningParaclinicalPatient(
+                            visit.getVisitId(), targetItem.getDoctor());
                 }
             }
         }
@@ -471,12 +479,12 @@ public class NanoPixIntegrationServiceImpl implements NanoPixIntegrationService 
         attachment.setPatientProfile(patient);
         attachment.setVisit(visit);
         attachment.setOwnerType(AttachmentOwnerType.PARACLINICAL);
-        attachment.setOwnerId(targetItem.getOrderItemId() != null ? targetItem.getOrderItemId() : 0L);
+        attachment.setOwnerId(targetItem.getPerformedId() != null ? targetItem.getPerformedId() : 0L);
         attachment.setToothNumbers(meta.getToothNumbers());
         attachment.setFileName("XRAY_" + meta.getExternalStudyUid() + ".jpg");
         attachment.setFileUrl(meta.getImageUrl());
         attachment.setFileMeta(MedicalAttachmentMetaVO.builder()
-                .performedServiceId(targetItem.getOrderItemId())
+                .performedServiceId(targetItem.getPerformedId())
                 .fileType(ParaclinicalFileType.IMAGE.name())
                 .caption("Ảnh chụp từ cảm biến NanoPix1 ("
                         + (meta.getToothNumbers() != null ? "Răng: " + meta.getToothNumbers() : "Không rõ vị trí") + ")")

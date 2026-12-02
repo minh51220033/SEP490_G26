@@ -46,10 +46,9 @@ public class PortalPatientService {
     private final BranchRepository branches;
     private final PatientSearchRepository duplicates;
     private final PatientVisitReadRepository visits;
-    private final ClinicalExaminationRepository examinations;
     private final ExaminationDiagnosisRepository diagnoses;
     private final PerformedServiceRepository performed;
-    private final PrescriptionRepository prescriptions;
+    private final VisitPrescriptionStore prescriptions;
     private final MedicalAttachmentRepository photos;
     private final TreatmentPlanRepository plans;
     private final PatientAuditRepository audit;
@@ -78,12 +77,12 @@ public class PortalPatientService {
     public PortalPatientService(PortalAccess access, PatientProfileRepository profiles,
             AccountPatientProfileRepository links, BranchRepository branches,
             PatientSearchRepository duplicates, PatientVisitReadRepository visits,
-            ClinicalExaminationRepository examinations, ExaminationDiagnosisRepository diagnoses,
-            PerformedServiceRepository performed, PrescriptionRepository prescriptions,
+            ExaminationDiagnosisRepository diagnoses,
+            PerformedServiceRepository performed, VisitPrescriptionStore prescriptions,
             PatientAuditRepository audit, MedicalAttachmentRepository photos,
             TreatmentPlanRepository plans, ObjectMapper mapper) {
         this.access = access; this.profiles = profiles; this.links = links; this.branches = branches;
-        this.duplicates = duplicates; this.visits = visits; this.examinations = examinations;
+        this.duplicates = duplicates; this.visits = visits;
         this.diagnoses = diagnoses; this.performed = performed; this.prescriptions = prescriptions;
         this.audit = audit; this.photos = photos; this.plans = plans; this.mapper = mapper;
     }
@@ -259,10 +258,10 @@ public class PortalPatientService {
         Visit visit = visits.oneForPatient(id, visitId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         return new VisitDetails(VisitView.from(visit),
-                examinations.findByVisit_VisitId(visitId).map(ClinicalExamination::getSummaryAssessment).orElse(null),
+                visit.getClinicalExam() != null ? visit.getClinicalExam().getSummaryAssessment() : null,
                 diagnoses.findByVisit_VisitId(visitId).stream().map(ExaminationDiagnosis::getDiagnosisText).toList(),
                 performed.findByVisitIdWithDetails(visitId).stream().map(item -> item.getService().getServiceName()).toList(),
-                prescriptions.findByVisit_VisitIdOrderByCreatedAtDesc(visitId).stream().map(Prescription::getPrescriptionCode).toList());
+                prescriptions.findByVisitId(visitId).stream().map(com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO::getPrescriptionCode).toList());
     }
 
     @Transactional(readOnly = true)
@@ -275,13 +274,11 @@ public class PortalPatientService {
         // 1. Lượt khám, chẩn đoán, thủ thuật & đơn thuốc theo hồ sơ
         List<Visit> rawVisits = visits.forPatient(id);
         Map<Long, String> assessmentByVisit = new HashMap<>();
-        try {
-            for (ClinicalExamination exam : examinations.findByProfileIdWithDetails(id)) {
-                if (exam.getVisit() != null && exam.getSummaryAssessment() != null && !exam.getSummaryAssessment().isBlank()) {
-                    assessmentByVisit.put(exam.getVisit().getVisitId(), exam.getSummaryAssessment().trim());
-                }
+        for (Visit v : rawVisits) {
+            if (v.getClinicalExam() != null && v.getClinicalExam().getSummaryAssessment() != null
+                    && !v.getClinicalExam().getSummaryAssessment().isBlank()) {
+                assessmentByVisit.put(v.getVisitId(), v.getClinicalExam().getSummaryAssessment().trim());
             }
-        } catch (Exception ignored) {
         }
 
         List<ExaminationDiagnosis> allDiagnoses = List.of();
@@ -294,7 +291,7 @@ public class PortalPatientService {
             if (d.getVisit() == null) continue;
             diagByVisit.computeIfAbsent(d.getVisit().getVisitId(), k -> new ArrayList<>())
                     .add(new PortalRecordOverviewDTO.DiagnosisItem(
-                            d.getIcd10Disease() != null ? d.getIcd10Disease().getIcd10Code() : null,
+                            d.getIcd10Code(),
                             d.getDiagnosisText(),
                             labelDiagnosisType(d.getDiagnosisType()),
                             d.getToothNumbers()
@@ -322,10 +319,10 @@ public class PortalPatientService {
                     ));
         }
 
-        List<Prescription> rawPrescriptions = prescriptions.findByPatientProfile_ProfileIdOrderByCreatedAtDesc(id);
+        List<com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO> rawPrescriptions = prescriptions.findByPatientId(id);
         Map<Long, List<String>> rxCodesByVisit = new LinkedHashMap<>();
         List<PortalRecordOverviewDTO.PrescriptionCard> prescriptionCards = new ArrayList<>();
-        for (Prescription rx : rawPrescriptions) {
+        for (com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO rx : rawPrescriptions) {
             if (rx.getVisit() != null) {
                 rxCodesByVisit.computeIfAbsent(rx.getVisit().getVisitId(), k -> new ArrayList<>())
                         .add(rx.getPrescriptionCode());
@@ -383,16 +380,16 @@ public class PortalPatientService {
 
         List<PortalRecordOverviewDTO.PlanCard> planCards = new ArrayList<>();
         for (TreatmentPlan plan : visiblePlans) {
-            List<TreatmentPlanStage> sortedStages = plan.getStages() == null ? List.of() :
+            List<com.cvdcms.entity.vo.TreatmentPlanStageVO> sortedStages = plan.getStages() == null ? List.of() :
                     plan.getStages().stream()
-                            .sorted(Comparator.comparing(TreatmentPlanStage::getStageOrder,
+                            .sorted(Comparator.comparing(com.cvdcms.entity.vo.TreatmentPlanStageVO::getStageOrder,
                                     Comparator.nullsLast(Comparator.naturalOrder())))
                             .toList();
 
             int totalItems = 0;
             int completedItems = 0;
             List<PortalRecordOverviewDTO.PlanStageItem> stageItems = new ArrayList<>();
-            for (TreatmentPlanStage st : sortedStages) {
+            for (com.cvdcms.entity.vo.TreatmentPlanStageVO st : sortedStages) {
                 List<PortalRecordOverviewDTO.PlanStepItem> stepItems = new ArrayList<>();
                 if (st.getItems() != null) {
                     for (TreatmentPlanItem it : st.getItems()) {
@@ -707,7 +704,7 @@ public class PortalPatientService {
         if (diags != null) {
             for (ExaminationDiagnosis d : diags) {
                 if (d.getToothNumbers() == null) continue;
-                String label = (d.getIcd10Disease() != null ? "[" + d.getIcd10Disease().getIcd10Code() + "] " : "")
+                String label = (d.getIcd10Code() != null && !d.getIcd10Code().isBlank() ? "[" + d.getIcd10Code() + "] " : "")
                         + (d.getDiagnosisText() != null ? d.getDiagnosisText() : "");
                 for (String tooth : extractFdiTeeth(d.getToothNumbers())) {
                     if (!label.isBlank()) diagMap.computeIfAbsent(tooth, k -> new LinkedHashSet<>()).add(label.trim());
@@ -728,7 +725,7 @@ public class PortalPatientService {
         if (visiblePlans != null) {
             for (TreatmentPlan plan : visiblePlans) {
                 if (plan.getStages() == null) continue;
-                for (TreatmentPlanStage st : plan.getStages()) {
+                for (com.cvdcms.entity.vo.TreatmentPlanStageVO st : plan.getStages()) {
                     if (st.getItems() == null) continue;
                     for (TreatmentPlanItem it : st.getItems()) {
                         if (it.getStatus() == TreatmentPlanItemStatus.CANCELLED || it.getToothNumbers() == null) continue;

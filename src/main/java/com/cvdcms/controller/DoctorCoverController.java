@@ -1,10 +1,9 @@
 package com.cvdcms.controller;
 
-import com.cvdcms.entity.DoctorCoverGrant;
 import com.cvdcms.entity.SystemAuditLog;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.VisitStatus;
-import com.cvdcms.repository.DoctorCoverGrantRepository;
+import com.cvdcms.entity.vo.VisitClinicalExamVO;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.repository.UserRepository;
@@ -12,6 +11,7 @@ import com.cvdcms.repository.VisitRepository;
 import jakarta.servlet.http.HttpSession;
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,7 +22,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/doctor/visits/{visitId}/cover-grants")
 @RequiredArgsConstructor
 public class DoctorCoverController {
-    private final DoctorCoverGrantRepository grants;
     private final VisitRepository visits;
     private final StaffProfileRepository staff;
     private final UserRepository users;
@@ -30,7 +29,7 @@ public class DoctorCoverController {
 
     public record GrantRequest(Long coveringDoctorId, String reason, Integer hours) {}
 
-    /** Cấp quyền khám thay tạm thời (1–8 giờ) cho bác sĩ khác trên ca đang khám. */
+    /** Cấp quyền khám thay tạm thời (1–8 giờ) cho bác sĩ khác trên ca đang khám (lưu trong visits.clinical_exam_json). */
     @PostMapping
     @Transactional
     public Map<String, Long> grant(@PathVariable Long visitId, @RequestBody GrantRequest request, HttpSession session) {
@@ -50,11 +49,27 @@ public class DoctorCoverController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bác sĩ khám thay phải khác bác sĩ chính.");
         if (doctor.getUser() == null || !doctor.getActiveBranchIds().contains(visit.getBranch().getBranchId()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bác sĩ khám thay chưa được phân công tại chi nhánh.");
-        DoctorCoverGrant grant = new DoctorCoverGrant();
-        grant.setVisit(visit); grant.setCoveringDoctor(doctor); grant.setGrantedBy(actor);
-        grant.setReason(request.reason().trim()); grant.setGrantedAt(LocalDateTime.now());
+
+        var exam = visit.clinicalExamOrCreate();
+        long nextId = exam.getCoverGrants().stream()
+                .map(VisitClinicalExamVO.CoverGrantVO::getId)
+                .filter(Objects::nonNull)
+                .mapToLong(Long::longValue)
+                .max()
+                .orElse(0L) + 1L;
+
+        VisitClinicalExamVO.CoverGrantVO grant = new VisitClinicalExamVO.CoverGrantVO();
+        grant.setId(nextId);
+        grant.setCoveringDoctorId(doctor.getStaffId());
+        grant.setCoveringDoctorName(doctor.getFullName());
+        grant.setGrantedByUserId(actor.getUserId());
+        grant.setGrantedByUsername(actor.getUsername());
+        grant.setReason(request.reason().trim());
+        grant.setGrantedAt(LocalDateTime.now());
         grant.setExpiresAt(grant.getGrantedAt().plusHours(request.hours()));
-        grants.save(grant);
+        exam.getCoverGrants().add(grant);
+        visits.saveAndFlush(visit);
+
         audit(visitId, actor, "GRANT_DOCTOR_COVER", grant.getReason(), visit.getBranch());
         return Map.of("grantId", grant.getId());
     }
@@ -64,12 +79,17 @@ public class DoctorCoverController {
     @Transactional
     public void revoke(@PathVariable Long visitId, @PathVariable Long grantId, HttpSession session) {
         User actor = admin(session);
-        var grant = grants.findById(grantId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!grant.getVisit().getVisitId().equals(visitId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        var visit = visits.lockById(visitId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var exam = visit.getClinicalExam();
+        var grant = exam == null ? null : exam.getCoverGrants().stream()
+                .filter(g -> Objects.equals(g.getId(), grantId))
+                .findFirst()
+                .orElse(null);
+        if (grant == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         if (grant.getRevokedAt() != null) return;
         grant.setRevokedAt(LocalDateTime.now());
-        grants.save(grant);
-        audit(visitId, actor, "REVOKE_DOCTOR_COVER", "grantId=" + grantId, grant.getVisit().getBranch());
+        visits.saveAndFlush(visit);
+        audit(visitId, actor, "REVOKE_DOCTOR_COVER", "grantId=" + grantId, visit.getBranch());
     }
 
     private User admin(HttpSession session) {

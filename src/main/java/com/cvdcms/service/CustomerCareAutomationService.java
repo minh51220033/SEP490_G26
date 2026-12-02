@@ -2,6 +2,7 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO;
 import com.cvdcms.event.CustomerCareDomainEvents.*;
 import com.cvdcms.repository.*;
 import lombok.RequiredArgsConstructor;
@@ -37,13 +38,13 @@ public class CustomerCareAutomationService {
 
     private final CrmTaskRepository taskRepository;
     private final VisitRepository visitRepository;
-    private final PrescriptionRepository prescriptionRepository;
+    private final VisitPrescriptionStore visitPrescriptionStore;
     private final AppointmentRepository appointmentRepository;
     private final BranchRepository branchRepository;
     private final StaffProfileRepository staffRepository;
     private final CustomerCareNotificationService notificationService;
     private final LeaveRequestRepository leaveRequestRepository;
-    private final TreatmentPlanInstallmentRepository installmentRepository;
+    private final TreatmentPlanStore treatmentPlanStore;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -197,7 +198,7 @@ public class CustomerCareAutomationService {
 
     @Transactional
     public boolean createMedicationReminderIfMissing(Long prescriptionId) {
-        Prescription pr = prescriptionRepository.findByIdWithDetails(prescriptionId).orElse(null);
+        PrescriptionEntryVO pr = visitPrescriptionStore.findById(prescriptionId).orElse(null);
         if (pr == null || pr.getPatientProfile() == null || pr.getBranch() == null) {
             return false;
         }
@@ -520,14 +521,14 @@ public class CustomerCareAutomationService {
 
     @Transactional
     public int reconcileDueInstallments() {
-        if (installmentRepository == null) return 0;
+        if (treatmentPlanStore == null) return 0;
         LocalDate today = LocalDate.now(CLINIC_ZONE);
         LocalDate cutoff = today.plusDays(3);
         int affected = 0;
 
-        List<TreatmentPlanInstallment> dueInstallments = taskRepository.findDueInstallmentsForCareReminder(cutoff);
+        List<com.cvdcms.entity.vo.TreatmentPlanInstallmentVO> dueInstallments = treatmentPlanStore.findDueInstallmentsForCareReminder(cutoff);
         if (dueInstallments != null) {
-            for (TreatmentPlanInstallment inst : dueInstallments) {
+            for (com.cvdcms.entity.vo.TreatmentPlanInstallmentVO inst : dueInstallments) {
                 if (syncSingleInstallmentTask(inst, today)) {
                     affected++;
                 }
@@ -539,16 +540,16 @@ public class CustomerCareAutomationService {
 
     @Transactional
     public void reconcileInstallmentsForPlan(Long planId) {
-        if (installmentRepository == null || planId == null) return;
+        if (treatmentPlanStore == null || planId == null) return;
         LocalDate today = LocalDate.now(CLINIC_ZONE);
-        List<TreatmentPlanInstallment> list = installmentRepository.findByPlan_PlanIdOrderByInstallmentOrderAsc(planId);
+        List<com.cvdcms.entity.vo.TreatmentPlanInstallmentVO> list = treatmentPlanStore.findInstallmentsByPlanId(planId);
         if (list == null) return;
-        for (TreatmentPlanInstallment inst : list) {
+        for (com.cvdcms.entity.vo.TreatmentPlanInstallmentVO inst : list) {
             syncSingleInstallmentTask(inst, today);
         }
     }
 
-    private boolean syncSingleInstallmentTask(TreatmentPlanInstallment inst, LocalDate today) {
+    private boolean syncSingleInstallmentTask(com.cvdcms.entity.vo.TreatmentPlanInstallmentVO inst, LocalDate today) {
         if (inst == null || inst.getInstallmentId() == null || inst.getPlan() == null) return false;
         TreatmentPlan plan = inst.getPlan();
         if (plan.getPatientProfile() == null || plan.getBranch() == null) return false;
@@ -645,7 +646,7 @@ public class CustomerCareAutomationService {
         for (CrmTask task : openTasks) {
             if (task.getCareTaskType() != CustomerCareTaskType.PAYMENT_REMINDER) continue;
             if (task.getInstallmentId() == null) continue;
-            installmentRepository.findById(task.getInstallmentId())
+            treatmentPlanStore.findInstallmentById(task.getInstallmentId())
                     .ifPresent(inst -> syncSingleInstallmentTask(inst, today));
         }
     }

@@ -1,8 +1,6 @@
 package com.cvdcms.repository;
 
 import com.cvdcms.entity.CrmTask;
-import com.cvdcms.entity.Prescription;
-import com.cvdcms.entity.TreatmentPlanInstallment;
 import com.cvdcms.entity.Visit;
 import com.cvdcms.entity.enums.CrmTaskType;
 import jakarta.persistence.LockModeType;
@@ -196,20 +194,6 @@ public interface CrmTaskRepository extends JpaRepository<CrmTask, Long> {
         """)
     List<Visit> findValidVisitsByBranchForLookup(@Param("branchId") Long branchId);
 
-    @Query("""
-        SELECT pr
-        FROM Prescription pr
-        JOIN FETCH pr.patientProfile p
-        JOIN FETCH pr.branch b
-        JOIN FETCH pr.visit v
-        JOIN FETCH v.patientProfile vp
-        JOIN FETCH v.branch vb
-        JOIN FETCH pr.doctor d
-        WHERE (:branchId IS NULL OR b.branchId = :branchId)
-        ORDER BY pr.prescriptionId DESC
-        """)
-    List<Prescription> findValidPrescriptionsByBranchForCare(@Param("branchId") Long branchId);
-
     @Query(value = """
         SELECT DISTINCT UPPER(r.role_name)
         FROM users u
@@ -256,8 +240,6 @@ public interface CrmTaskRepository extends JpaRepository<CrmTask, Long> {
             SELECT branch_id FROM visits WHERE primary_doctor_id = :staffId
             UNION
             SELECT branch_id FROM appointments WHERE doctor_id = :staffId
-            UNION
-            SELECT branch_id FROM prescriptions WHERE doctor_id = :staffId
         ) AS staff_branches
         WHERE branch_id IS NOT NULL
         ORDER BY branch_id ASC
@@ -295,19 +277,6 @@ public interface CrmTaskRepository extends JpaRepository<CrmTask, Long> {
           )
         """, nativeQuery = true)
     List<Long> findActiveStaffIdsByBranch(@Param("branchId") Long branchId);
-
-    @Query("""
-        SELECT i FROM TreatmentPlanInstallment i
-        JOIN FETCH i.plan p
-        JOIN FETCH p.patientProfile pat
-        JOIN FETCH p.branch b
-        WHERE p.status <> com.cvdcms.entity.enums.TreatmentPlanStatus.CANCELLED
-          AND i.status <> com.cvdcms.entity.enums.TreatmentPlanInstallmentStatus.PAID
-          AND i.expectedDate IS NOT NULL
-          AND i.expectedDate <= :cutoffDate
-        ORDER BY i.expectedDate ASC, i.installmentOrder ASC
-        """)
-    List<TreatmentPlanInstallment> findDueInstallmentsForCareReminder(@Param("cutoffDate") LocalDate cutoffDate);
 
     @Query(value = """
         SELECT DISTINCT u.user_id

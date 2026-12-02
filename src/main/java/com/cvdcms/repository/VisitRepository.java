@@ -277,6 +277,8 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
      * 3. Walk-in (appointment_id IS NULL và visit_type != APPOINTMENT) -> check_in_at ASC
      * 4. Lịch hẹn check-in trễ hơn 15 phút -> check_in_at ASC
      */
+    Optional<Visit> findByCheckinKeyToken(String checkinKeyToken);
+
     @Query("""
         SELECT v FROM Visit v
         JOIN FETCH v.patientProfile pp
@@ -287,9 +289,8 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
         ORDER BY
             CASE
                 WHEN v.isEmergency = true OR v.visitType = com.cvdcms.entity.enums.VisitType.EMERGENCY THEN 1
-                WHEN v.isBookedAndOnTime = true AND (v.appointmentId IS NOT NULL OR v.visitType = com.cvdcms.entity.enums.VisitType.APPOINTMENT) THEN 2
-                WHEN v.appointmentId IS NULL AND v.visitType <> com.cvdcms.entity.enums.VisitType.APPOINTMENT THEN 3
-                ELSE 4
+                WHEN v.appointmentId IS NOT NULL OR v.visitType = com.cvdcms.entity.enums.VisitType.APPOINTMENT THEN 2
+                ELSE 3
             END ASC,
             v.checkInAt ASC,
             v.visitId ASC
@@ -315,7 +316,7 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
         WHERE b.branchId = :branchId
           AND d.staffId = :doctorId
           AND v.status IN :statuses
-        ORDER BY v.actualStartTime DESC, v.visitId DESC
+        ORDER BY v.checkInAt DESC, v.visitId DESC
     """)
     List<Visit> findActiveExamsForDoctorAtBranch(
             @Param("branchId") Long branchId,
@@ -333,7 +334,7 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
           AND v.status IN :statuses
           AND v.checkInAt >= :startOfDay
           AND v.checkInAt < :endOfDay
-        ORDER BY v.actualStartTime DESC, v.visitId DESC
+        ORDER BY v.checkInAt DESC, v.visitId DESC
     """)
     List<Visit> findActiveExamsForDoctorAtBranchOnDay(
             @Param("branchId") Long branchId,

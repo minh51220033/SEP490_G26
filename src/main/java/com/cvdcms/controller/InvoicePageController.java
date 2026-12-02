@@ -33,8 +33,9 @@ import java.util.List;
 import com.cvdcms.DTO.MedicineInvoiceCreateRequestDTO;
 import com.cvdcms.DTO.PrescriptionResponseDTO;
 import com.cvdcms.entity.enums.PrescriptionStatus;
-import com.cvdcms.repository.PrescriptionRepository;
+import com.cvdcms.entity.vo.VisitPrescriptionVO;
 import com.cvdcms.repository.TreatmentPlanRepository;
+import com.cvdcms.service.VisitPrescriptionStore;
 
 /**
  * [Phân hệ]: Thanh toán & Hóa đơn (Giao diện Web MVC)
@@ -55,7 +56,7 @@ public class InvoicePageController {
     private final PatientLoyaltyWalletRepository patientLoyaltyWalletRepository;
     private final UserRepository userRepository;
     private final StaffProfileRepository staffProfileRepository;
-    private final PrescriptionRepository prescriptionRepository;
+    private final VisitPrescriptionStore visitPrescriptionStore;
     private final TreatmentPlanRepository treatmentPlanRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.PaymentAllocationService paymentAllocationService;
@@ -74,7 +75,7 @@ public class InvoicePageController {
             PatientLoyaltyWalletRepository patientLoyaltyWalletRepository,
             UserRepository userRepository,
             StaffProfileRepository staffProfileRepository,
-            PrescriptionRepository prescriptionRepository,
+            VisitPrescriptionStore visitPrescriptionStore,
             TreatmentPlanRepository treatmentPlanRepository
     ) {
         this.invoiceService = invoiceService;
@@ -88,7 +89,7 @@ public class InvoicePageController {
         this.patientLoyaltyWalletRepository = patientLoyaltyWalletRepository;
         this.userRepository = userRepository;
         this.staffProfileRepository = staffProfileRepository;
-        this.prescriptionRepository = prescriptionRepository;
+        this.visitPrescriptionStore = visitPrescriptionStore;
         this.treatmentPlanRepository = treatmentPlanRepository;
     }
 
@@ -463,7 +464,7 @@ public class InvoicePageController {
             model.addAttribute("returnUrl", safeReturnUrl);
         }
 
-        Prescription prescription = prescriptionRepository.findByIdWithDetails(prescriptionId)
+        VisitPrescriptionVO.PrescriptionEntryVO prescription = visitPrescriptionStore.findById(prescriptionId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn thuốc ID: " + prescriptionId));
 
         resolveBranchId(prescription.getBranch() != null ? prescription.getBranch().getBranchId() : null, currentUserId);

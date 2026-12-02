@@ -26,9 +26,9 @@ public interface InvoiceItemRepository extends JpaRepository<InvoiceItem, Long> 
         LEFT JOIN FETCH ii.service s
         LEFT JOIN FETCH ii.performedService ps
         LEFT JOIN FETCH ps.planItem pli
-        LEFT JOIN FETCH pli.stage stg
         LEFT JOIN FETCH ps.doctor doc
-        LEFT JOIN FETCH ps.branch psb
+        LEFT JOIN FETCH ps.visit psv
+        LEFT JOIN FETCH psv.branch psb
         LEFT JOIN FETCH ii.inventoryItem m
         LEFT JOIN FETCH ii.batch b
         WHERE ii.invoice.invoiceId = :invoiceId

@@ -4,6 +4,7 @@ import com.cvdcms.entity.enums.InvoicePaymentStatus;
 import com.cvdcms.entity.enums.InvoiceStatus;
 import com.cvdcms.entity.enums.InvoiceType;
 import com.cvdcms.entity.vo.InvoicePricingBreakdownVO;
+import com.cvdcms.entity.vo.VisitPrescriptionVO;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -108,7 +109,7 @@ public class Invoice {
     private PatientVoucher voucherTransient;
 
     @Transient
-    private Prescription prescriptionTransient;
+    private VisitPrescriptionVO.PrescriptionEntryVO prescriptionTransient;
 
     @Transient
     private StaffProfile adjustedByTransient;
@@ -194,11 +195,11 @@ public class Invoice {
     }
 
     @Transient
-    public Prescription getPrescription() {
+    public VisitPrescriptionVO.PrescriptionEntryVO getPrescription() {
         return prescriptionTransient;
     }
 
-    public void setPrescription(Prescription prescription) {
+    public void setPrescription(VisitPrescriptionVO.PrescriptionEntryVO prescription) {
         this.prescriptionTransient = prescription;
         if (prescription != null) {
             getPricingBreakdownSafe().setPrescriptionId(prescription.getPrescriptionId());

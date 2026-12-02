@@ -47,8 +47,7 @@ public class InvoiceServiceImpl implements InvoiceService {
     private final PointTransactionRepository pointTransactionRepository;
     private final UserRepository userRepository;
     private final FinancialTransactionRepository financialTransactionRepository;
-    private final PrescriptionRepository prescriptionRepository;
-    private final PrescriptionItemRepository prescriptionItemRepository;
+    private final com.cvdcms.service.VisitPrescriptionStore visitPrescriptionStore;
     private final InventoryBatchRepository inventoryBatchRepository;
     private final InventoryItemRepository inventoryItemRepository;
     private final StockMovementRepository stockMovementRepository;
@@ -85,8 +84,7 @@ public class InvoiceServiceImpl implements InvoiceService {
             PointTransactionRepository pointTransactionRepository,
             UserRepository userRepository,
             FinancialTransactionRepository financialTransactionRepository,
-            PrescriptionRepository prescriptionRepository,
-            PrescriptionItemRepository prescriptionItemRepository,
+            com.cvdcms.service.VisitPrescriptionStore visitPrescriptionStore,
             InventoryBatchRepository inventoryBatchRepository,
             InventoryItemRepository inventoryItemRepository,
             StockMovementRepository stockMovementRepository
@@ -106,8 +104,7 @@ public class InvoiceServiceImpl implements InvoiceService {
         this.pointTransactionRepository = pointTransactionRepository;
         this.userRepository = userRepository;
         this.financialTransactionRepository = financialTransactionRepository;
-        this.prescriptionRepository = prescriptionRepository;
-        this.prescriptionItemRepository = prescriptionItemRepository;
+        this.visitPrescriptionStore = visitPrescriptionStore;
         this.inventoryBatchRepository = inventoryBatchRepository;
         this.inventoryItemRepository = inventoryItemRepository;
         this.stockMovementRepository = stockMovementRepository;
@@ -308,12 +305,12 @@ public class InvoiceServiceImpl implements InvoiceService {
         }
 
         // B. Xử lý thuốc mua tại phòng khám (nếu có)
-        Prescription prescription = null;
+        com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO prescription = null;
         if (hasMedicines) {
             if (request.getPrescriptionId() == null) {
                 throw new IllegalArgumentException("Thiếu prescriptionId khi chọn mua thuốc tại phòng khám.");
             }
-            prescription = prescriptionRepository.findByIdForUpdate(request.getPrescriptionId())
+            prescription = visitPrescriptionStore.findByIdForUpdate(request.getPrescriptionId())
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn thuốc ID: " + request.getPrescriptionId()));
 
             // Cách ly ca khám: Kiểm tra đơn thuốc thuộc đúng ca khám
@@ -348,12 +345,11 @@ public class InvoiceServiceImpl implements InvoiceService {
                     throw new IllegalArgumentException("Dòng thuốc ID " + medDto.getPrescriptionItemId() + " bị gửi trùng lặp trong yêu cầu lập hóa đơn.");
                 }
 
-                PrescriptionItem pItem = prescriptionItemRepository.findByIdForUpdate(medDto.getPrescriptionItemId())
+                final com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO targetPrescription = prescription;
+                com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO pItem = targetPrescription.getItems().stream()
+                        .filter(it -> medDto.getPrescriptionItemId().equals(it.getItemId()))
+                        .findFirst()
                         .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy dòng đơn thuốc ID: " + medDto.getPrescriptionItemId()));
-
-                if (!pItem.getPrescription().getPrescriptionId().equals(prescription.getPrescriptionId())) {
-                    throw new IllegalArgumentException("Dòng thuốc ID " + pItem.getItemId() + " không thuộc đơn thuốc chỉ định.");
-                }
 
                 BigDecimal requestedQty = medDto.getQuantity();
                 if (requestedQty == null || requestedQty.compareTo(BigDecimal.ZERO) <= 0) {
@@ -391,7 +387,6 @@ public class InvoiceServiceImpl implements InvoiceService {
                     totalMedicineAmount = totalMedicineAmount.add(lineTotal);
 
                     pItem.setBoughtQuantity(boughtQty.add(requestedQty));
-                    prescriptionItemRepository.save(pItem);
                     continue;
                 }
 
@@ -473,7 +468,6 @@ public class InvoiceServiceImpl implements InvoiceService {
                 }
 
                 pItem.setBoughtQuantity(boughtQty.add(requestedQty));
-                prescriptionItemRepository.save(pItem);
             }
 
             if (!stockMovements.isEmpty()) {
@@ -481,7 +475,7 @@ public class InvoiceServiceImpl implements InvoiceService {
             }
 
             boolean allCompleted = true;
-            for (PrescriptionItem pi : prescription.getItems()) {
+            for (com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO pi : prescription.getItems()) {
                 BigDecimal pQty = pi.getQuantity() != null ? pi.getQuantity() : BigDecimal.ZERO;
                 BigDecimal bQty = pi.getBoughtQuantity() != null ? pi.getBoughtQuantity() : BigDecimal.ZERO;
                 if (bQty.compareTo(pQty) < 0) {
@@ -491,7 +485,7 @@ public class InvoiceServiceImpl implements InvoiceService {
             }
             prescription.setStatus(allCompleted ? PrescriptionStatus.CLINIC_PURCHASE_COMPLETED : PrescriptionStatus.CLINIC_PURCHASE_PARTIAL);
             prescription.setPurchaseChoice(PrescriptionPurchaseChoice.CLINIC);
-            prescriptionRepository.save(prescription);
+            visitPrescriptionStore.save(prescription);
 
             invoice.setPrescription(prescription);
         }
@@ -632,7 +626,7 @@ public class InvoiceServiceImpl implements InvoiceService {
                 BigDecimal requestedQty = mReq.getQuantity() != null ? mReq.getQuantity() : BigDecimal.ZERO;
                 if (requestedQty.compareTo(BigDecimal.ZERO) <= 0) continue;
 
-                PrescriptionItem pItem = prescriptionItemRepository.findById(mReq.getPrescriptionItemId())
+                com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO pItem = visitPrescriptionStore.findItemById(mReq.getPrescriptionItemId())
                         .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy dòng thuốc ID: " + mReq.getPrescriptionItemId()));
 
                 BigDecimal unitPrice = resolveMedicineSalePrice(pItem);
@@ -758,7 +752,7 @@ public class InvoiceServiceImpl implements InvoiceService {
             patientVoucherRepository.findById(invoice.getLoyaltyVoucherLedgerId()).ifPresent(invoice::setVoucher);
         }
         if (invoice.getPrescription() == null && invoice.getPrescriptionId() != null) {
-            prescriptionRepository.findById(invoice.getPrescriptionId()).ifPresent(invoice::setPrescription);
+            visitPrescriptionStore.findById(invoice.getPrescriptionId()).ifPresent(invoice::setPrescription);
         }
         if (invoice.getItems() != null) {
             invoice.getItems().forEach(it -> {
@@ -1637,7 +1631,7 @@ public class InvoiceServiceImpl implements InvoiceService {
         }
 
         // 1. Khóa và tải đơn thuốc nguồn
-        Prescription prescription = prescriptionRepository.findByIdForUpdate(request.getPrescriptionId())
+        com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO prescription = visitPrescriptionStore.findByIdForUpdate(request.getPrescriptionId())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn thuốc ID: " + request.getPrescriptionId()));
 
         if (prescription.getStatus() == PrescriptionStatus.CANCELLED) {
@@ -1711,12 +1705,10 @@ public class InvoiceServiceImpl implements InvoiceService {
                 continue;
             }
 
-            PrescriptionItem prescItem = prescriptionItemRepository.findByIdForUpdate(reqItem.getPrescriptionItemId())
+            com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO prescItem = prescription.getItems().stream()
+                    .filter(it -> reqItem.getPrescriptionItemId().equals(it.getItemId()))
+                    .findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy dòng thuốc ID: " + reqItem.getPrescriptionItemId()));
-
-            if (!prescItem.getPrescription().getPrescriptionId().equals(prescription.getPrescriptionId())) {
-                throw new IllegalArgumentException("Dòng thuốc ID " + prescItem.getItemId() + " không thuộc đơn thuốc này.");
-            }
             if (prescription.getPatientProfile() == null || !prescription.getPatientProfile().getProfileId().equals(patient.getProfileId())) {
                 throw new IllegalArgumentException("Đơn thuốc không khớp với hồ sơ bệnh nhân.");
             }
@@ -1762,7 +1754,6 @@ public class InvoiceServiceImpl implements InvoiceService {
 
                 BigDecimal newBought = (prescItem.getBoughtQuantity() != null ? prescItem.getBoughtQuantity() : BigDecimal.ZERO).add(buyQty);
                 prescItem.setBoughtQuantity(newBought);
-                prescriptionItemRepository.save(prescItem);
                 continue;
             }
 
@@ -1849,7 +1840,6 @@ public class InvoiceServiceImpl implements InvoiceService {
 
             BigDecimal newBought = (prescItem.getBoughtQuantity() != null ? prescItem.getBoughtQuantity() : BigDecimal.ZERO).add(buyQty);
             prescItem.setBoughtQuantity(newBought);
-            prescriptionItemRepository.save(prescItem);
         }
 
         if (invoiceItems.isEmpty()) {
@@ -1862,12 +1852,12 @@ public class InvoiceServiceImpl implements InvoiceService {
 
         // Cập nhật trạng thái đơn thuốc
         boolean allFinished = prescription.getItems().stream()
-                .allMatch(PrescriptionItem::isFullyBought);
+                .allMatch(com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO::isFullyBought);
         prescription.setStatus(allFinished ? PrescriptionStatus.CLINIC_PURCHASE_COMPLETED : PrescriptionStatus.CLINIC_PURCHASE_PARTIAL);
         prescription.setPurchaseChoice(PrescriptionPurchaseChoice.CLINIC);
         prescription.setHandledBy(cashier);
         prescription.setHandledAt(LocalDateTime.now());
-        prescriptionRepository.save(prescription);
+        visitPrescriptionStore.save(prescription);
 
         // Lưu Hóa đơn thuốc độc lập (Không tự động áp ưu đãi dịch vụ cho thuốc)
         invoice.setTotalServiceAmount(BigDecimal.ZERO);
@@ -1924,7 +1914,7 @@ public class InvoiceServiceImpl implements InvoiceService {
         if (prescriptionId == null) {
             throw new IllegalArgumentException("Mã đơn thuốc không hợp lệ.");
         }
-        Prescription prescription = prescriptionRepository.findByIdForUpdate(prescriptionId)
+        com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO prescription = visitPrescriptionStore.findByIdForUpdate(prescriptionId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn thuốc ID: " + prescriptionId));
 
         if (prescription.getStatus() == PrescriptionStatus.CANCELLED) {
@@ -1936,7 +1926,7 @@ public class InvoiceServiceImpl implements InvoiceService {
         boolean anyBought = prescription.getItems() != null && prescription.getItems().stream()
                 .anyMatch(it -> it.getBoughtQuantity() != null && it.getBoughtQuantity().compareTo(BigDecimal.ZERO) > 0);
         boolean allBought = prescription.getItems() != null && !prescription.getItems().isEmpty()
-                && prescription.getItems().stream().allMatch(PrescriptionItem::isFullyBought);
+                && prescription.getItems().stream().allMatch(com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO::isFullyBought);
 
         if ("EXTERNAL".equalsIgnoreCase(choice)) {
             if (allBought) {
@@ -1962,13 +1952,13 @@ public class InvoiceServiceImpl implements InvoiceService {
         }
         prescription.setHandledBy(staff);
         prescription.setHandledAt(LocalDateTime.now());
-        prescriptionRepository.save(prescription);
+        visitPrescriptionStore.save(prescription);
     }
 
     /**
      * [Hàm hỗ trợ]: Xác định đơn giá bán thuốc chuẩn từ cơ sở dữ liệu (không tin giá từ client): ưu tiên `Medication.salePrice` hiện hành trong danh mục dược phẩm, sau đó mới dùng `PrescriptionItem.unitPrice`; ném `IllegalStateException` nếu thuốc chưa có giá bán hợp lệ (> 0).
      */
-    private BigDecimal resolveMedicineSalePrice(PrescriptionItem item) {
+    private BigDecimal resolveMedicineSalePrice(com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO item) {
         if (item == null) {
             throw new IllegalArgumentException("Dòng thuốc không hợp lệ.");
         }
@@ -1990,13 +1980,13 @@ public class InvoiceServiceImpl implements InvoiceService {
     @Override
     @Transactional(readOnly = true)
     public List<com.cvdcms.DTO.PrescriptionResponseDTO> getHandedOverPrescriptions(Long branchId, Long visitId, Long profileId) {
-        List<Prescription> list;
+        List<com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO> list;
         if (visitId != null) {
-            list = prescriptionRepository.findByVisit_VisitIdOrderByCreatedAtDesc(visitId);
+            list = visitPrescriptionStore.findByVisitId(visitId);
         } else if (profileId != null) {
-            list = prescriptionRepository.findByPatientProfile_ProfileIdOrderByCreatedAtDesc(profileId);
+            list = visitPrescriptionStore.findByPatientId(profileId);
         } else {
-            list = prescriptionRepository.findByBranchOrderByCreatedAtDesc(branchId);
+            list = visitPrescriptionStore.findByBranchOrderByCreatedAtDesc(branchId);
         }
 
         return list.stream()
@@ -2021,7 +2011,7 @@ public class InvoiceServiceImpl implements InvoiceService {
             List<com.cvdcms.DTO.PrescriptionItemResponseDTO> items = new ArrayList<>();
             BigDecimal totalAmount = BigDecimal.ZERO;
             if (p.getItems() != null) {
-                for (PrescriptionItem it : p.getItems()) {
+                for (com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO it : p.getItems()) {
                     BigDecimal uPrice = (it.getMedication() != null && it.getMedication().getSalePrice() != null && it.getMedication().getSalePrice().compareTo(BigDecimal.ZERO) > 0)
                             ? it.getMedication().getSalePrice()
                             : (it.getUnitPrice() != null && it.getUnitPrice().compareTo(BigDecimal.ZERO) > 0 ? it.getUnitPrice() : BigDecimal.ZERO);

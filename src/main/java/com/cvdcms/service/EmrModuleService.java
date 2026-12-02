@@ -75,10 +75,9 @@ public class EmrModuleService {
     private final EmrAccess access;
     private final SystemAuditLogRepository audits;
     private final VisitRepository visits;
-    private final ClinicalExaminationRepository examinations;
     private final ExaminationDiagnosisRepository diagnoses;
     private final PerformedServiceRepository performedServices;
-    private final PrescriptionRepository prescriptions;
+    private final VisitPrescriptionStore prescriptions;
     private final LaboOrderRepository laboOrders;
     private final MedicalAttachmentRepository attachments;
     private final EmrAttachmentStorage attachmentStorage;
@@ -86,13 +85,11 @@ public class EmrModuleService {
     private final StaffProfileRepository staffProfiles;
     private final PatientProfileRepository patientProfiles;
     private final ObjectMapper mapper;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private DoctorCoverGrantRepository coverGrants;
 
     public EmrModuleService(EmrAccess access, SystemAuditLogRepository audits,
-            VisitRepository visits, ClinicalExaminationRepository examinations,
+            VisitRepository visits,
             ExaminationDiagnosisRepository diagnoses, PerformedServiceRepository performedServices,
-            PrescriptionRepository prescriptions, LaboOrderRepository laboOrders,
+            VisitPrescriptionStore prescriptions, LaboOrderRepository laboOrders,
             TreatmentPlanRepository treatmentPlans,
             MedicalAttachmentRepository attachments, EmrAttachmentStorage attachmentStorage,
             StaffProfileRepository staffProfiles, PatientProfileRepository patientProfiles,
@@ -100,7 +97,6 @@ public class EmrModuleService {
         this.access = access;
         this.audits = audits;
         this.visits = visits;
-        this.examinations = examinations;
         this.diagnoses = diagnoses;
         this.performedServices = performedServices;
         this.prescriptions = prescriptions;
@@ -796,10 +792,11 @@ public class EmrModuleService {
     }
 
     private Map<String, Object> buildSource(Visit visit) {
-        ClinicalExamination exam = examinations.findByVisit_VisitId(visit.getVisitId()).orElse(null);
+        com.cvdcms.entity.vo.VisitClinicalExamVO exam = visit.getClinicalExam() != null && Boolean.TRUE.equals(visit.getClinicalExam().getExamInitialized())
+                ? visit.getClinicalExam() : null;
         List<ExaminationDiagnosis> diagnosisRows = diagnoses.findByVisitIdWithDetails(visit.getVisitId());
         List<PerformedService> serviceRows = performedServices.findByVisitIdWithDetails(visit.getVisitId());
-        List<Prescription> prescriptionRows = prescriptions.findByVisit_VisitIdOrderByCreatedAtDesc(visit.getVisitId());
+        List<com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO> prescriptionRows = prescriptions.findByVisitId(visit.getVisitId());
         List<MedicalAttachment> photoRows = attachments
                 .findByOwnerTypeAndVisit_VisitIdOrderByCreatedAtDesc(
                         AttachmentOwnerType.CLINICAL_PHOTO, visit.getVisitId());
@@ -870,9 +867,9 @@ public class EmrModuleService {
         root.put("diagnoses", diagnosisRows.stream().map(d -> mapOf(
                 "diagnosisId", d.getDiagnosisId(),
                 "type", text(d.getDiagnosisType()),
-                "icd10Code", d.getIcd10Disease() == null ? null : d.getIcd10Disease().getIcd10Code(),
-                "diseaseNameVi", d.getIcd10Disease() == null ? null : d.getIcd10Disease().getDiseaseNameVi(),
-                "diseaseNameEn", d.getIcd10Disease() == null ? null : d.getIcd10Disease().getDiseaseNameEn(),
+                "icd10Code", d.getIcd10Code(),
+                "diseaseNameVi", d.getIcd10DiseaseNameVi(),
+                "diseaseNameEn", d.getIcd10DiseaseNameEn(),
                 "diagnosisText", d.getDiagnosisText(),
                 "toothNumbers", d.getToothNumbers(),
                 "notes", d.getNotes())).toList());
@@ -953,7 +950,7 @@ public class EmrModuleService {
         for (ExaminationDiagnosis d : diagnosisRows) {
             List<String> teeth = extractTeeth(d.getToothNumbers());
             String diag = d.getDiagnosisText()
-                    + (d.getIcd10Disease() != null ? " (" + d.getIcd10Disease().getIcd10Code() + ")" : "");
+                    + (d.getIcd10Code() != null && !d.getIcd10Code().isBlank() ? " (" + d.getIcd10Code() + ")" : "");
             for (String t : teeth) {
                 if (!allIntervenedTeeth.contains(t))
                     allIntervenedTeeth.add(t);
@@ -1129,7 +1126,8 @@ public class EmrModuleService {
     }
 
     private List<String> warningsFor(Visit visit) {
-        ClinicalExamination exam = examinations.findByVisit_VisitId(visit.getVisitId()).orElse(null);
+        com.cvdcms.entity.vo.VisitClinicalExamVO exam = visit.getClinicalExam() != null && Boolean.TRUE.equals(visit.getClinicalExam().getExamInitialized())
+                ? visit.getClinicalExam() : null;
         List<String> warnings = new ArrayList<>();
         if (exam == null)
             return warnings;
@@ -1148,7 +1146,8 @@ public class EmrModuleService {
 
     private List<String> validateSource(Visit visit) {
         List<String> missing = new ArrayList<>();
-        ClinicalExamination exam = examinations.findByVisit_VisitId(visit.getVisitId()).orElse(null);
+        com.cvdcms.entity.vo.VisitClinicalExamVO exam = visit.getClinicalExam() != null && Boolean.TRUE.equals(visit.getClinicalExam().getExamInitialized())
+                ? visit.getClinicalExam() : null;
         if (exam == null)
             missing.add("Chưa có phiếu khám lâm sàng.");
         String complaint = exam == null ? visit.getInitialSymptoms() : exam.getChiefComplaint();
@@ -1161,7 +1160,7 @@ public class EmrModuleService {
                 .filter(d -> d.getDiagnosisType() == DiagnosisType.MAIN).findFirst();
         if (main.isEmpty())
             missing.add("Thiếu chẩn đoán chính.");
-        else if (main.get().getIcd10Disease() == null)
+        else if (main.get().getIcd10Code() == null || main.get().getIcd10Code().isBlank())
             missing.add("Chẩn đoán chính chưa có mã ICD-10.");
         if (exam != null && blank(exam.getSummaryAssessment())
                 && blank(visit.getNotes())
@@ -1207,11 +1206,10 @@ public class EmrModuleService {
                 && Objects.equals(visit.getPrimaryDoctor().getUser().getUserId(), actor.getUserId())) {
             return true;
         }
-        if (coverGrants != null && staffProfiles != null && visit.getVisitId() != null) {
+        if (staffProfiles != null && visit.getVisitId() != null) {
             Optional<StaffProfile> staffOpt = staffProfiles.findByUser_UserId(actor.getUserId());
             if (staffOpt.isPresent()) {
-                return coverGrants.existsByVisitVisitIdAndCoveringDoctorStaffIdAndRevokedAtIsNullAndExpiresAtAfter(
-                        visit.getVisitId(), staffOpt.get().getStaffId(), LocalDateTime.now());
+                return visit.hasActiveCoverGrantForDoctor(staffOpt.get().getStaffId(), LocalDateTime.now());
             }
         }
         return false;
