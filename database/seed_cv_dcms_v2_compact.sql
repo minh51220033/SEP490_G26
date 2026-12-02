@@ -429,13 +429,13 @@ INSERT INTO `treatment_plans` (
  'Phác đồ Nhổ răng khôn 48 & Phục hình bảo tồn',
  'Răng 48 mọc lệch gây viêm lợi trùm; răng 16 sâu mặt nhai cần phục hình',
  JSON_ARRAY(
-   JSON_OBJECT('stageOrder', 1, 'stageName', 'Giai đoạn 1: Chụp phim & Nhổ răng khôn 48', 'status', 'COMPLETED'),
-   JSON_OBJECT('stageOrder', 2, 'stageName', 'Giai đoạn 2: Tái khám cắt chỉ & Bọc sứ răng 16', 'status', 'PLANNED')
+   JSON_OBJECT('stageId', 1, 'stageOrder', 1, 'stageName', 'Giai đoạn 1: Chụp phim & Nhổ răng khôn 48', 'status', 'COMPLETED'),
+   JSON_OBJECT('stageId', 2, 'stageOrder', 2, 'stageName', 'Giai đoạn 2: Tái khám cắt chỉ & Bọc sứ răng 16', 'status', 'PENDING')
  ),
  1,
  JSON_ARRAY(
-   JSON_OBJECT('installmentNo', 1, 'dueDate', CURDATE(), 'amount', 2650000, 'status', 'PAID'),
-   JSON_OBJECT('installmentNo', 2, 'dueDate', DATE_ADD(CURDATE(), INTERVAL 14 DAY), 'amount', 4500000, 'status', 'PENDING')
+   JSON_OBJECT('installmentId', 1, 'stageId', 1, 'installmentOrder', 1, 'phaseName', 'Đợt 1', 'expectedDate', CURDATE(), 'expectedAmount', 2650000, 'paidAmount', 2650000, 'status', 'PAID'),
+   JSON_OBJECT('installmentId', 2, 'stageId', 2, 'installmentOrder', 2, 'phaseName', 'Đợt 2', 'expectedDate', DATE_ADD(CURDATE(), INTERVAL 14 DAY), 'expectedAmount', 4500000, 'paidAmount', 0, 'status', 'PENDING')
  ),
  7150000.00, 2650000.00, 1, 'IN_PROGRESS', CURDATE(), DATE_ADD(CURDATE(), INTERVAL 21 DAY));
 
