@@ -1,5 +1,7 @@
 package com.cvdcms.entity.vo;
 
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.cvdcms.entity.enums.PreferredSession;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -15,6 +17,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class BranchSessionPoliciesVO {
 
     @Builder.Default
@@ -41,6 +44,7 @@ public class BranchSessionPoliciesVO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class SessionWindowVO {
         private Long windowId;
         private PreferredSession preferredSession;
@@ -54,6 +58,7 @@ public class BranchSessionPoliciesVO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class SessionPolicyVO {
         private Long policyId;
         private LocalDate appointmentDate;

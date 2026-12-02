@@ -1,5 +1,7 @@
 package com.cvdcms.entity.vo;
 
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -13,6 +15,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class UserAccessControlVO {
     private List<String> extraRoles;
     private Boolean customPermissionsEnabled;
@@ -53,6 +56,7 @@ public class UserAccessControlVO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ActiveTokenInfo {
         private String token;
         private String tokenType;
@@ -65,6 +69,7 @@ public class UserAccessControlVO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class CommentBanInfo {
         private Boolean active;
         private String reason;

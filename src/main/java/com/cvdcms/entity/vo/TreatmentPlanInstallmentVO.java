@@ -1,5 +1,7 @@
 package com.cvdcms.entity.vo;
 
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.cvdcms.entity.TreatmentPlan;
 import com.cvdcms.entity.enums.TreatmentPlanInstallmentStatus;
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -19,6 +21,7 @@ import java.time.LocalDateTime;
 @Getter
 @Setter
 @NoArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class TreatmentPlanInstallmentVO implements Serializable {
 
     private Long installmentId;

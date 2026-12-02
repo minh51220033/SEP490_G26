@@ -1,5 +1,7 @@
 package com.cvdcms.entity.vo;
 
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.cvdcms.entity.enums.EquipmentType;
 import com.cvdcms.entity.enums.ResourceRequirementKind;
 import com.cvdcms.entity.enums.ResourceUsagePhase;
@@ -17,6 +19,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class ServiceSchedulingConfigVO implements Serializable {
 
     @Builder.Default
@@ -65,6 +68,7 @@ public class ServiceSchedulingConfigVO implements Serializable {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ResourceRequirementVO implements Serializable {
         private Long requirementId;
         private ResourceRequirementKind resourceKind;

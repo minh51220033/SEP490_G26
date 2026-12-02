@@ -1,5 +1,7 @@
 package com.cvdcms.entity.vo;
 
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.cvdcms.entity.PerformedService;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.enums.LabExternalStatus;
@@ -28,6 +30,7 @@ import java.util.List;
 @Getter
 @Setter
 @NoArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class PerformedExecutionResultVO implements Serializable {
 
     public static final String TYPE_SERVICE = "SERVICE";
@@ -55,6 +58,7 @@ public class PerformedExecutionResultVO implements Serializable {
     @Getter
     @Setter
     @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ParaclinicalMetaVO implements Serializable {
         private Long orderId;
         private String orderCode;
@@ -86,6 +90,7 @@ public class PerformedExecutionResultVO implements Serializable {
     @Getter
     @Setter
     @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class LabExternalMetaVO implements Serializable {
         private Long labOrderId;
         private String labPartnerName;
@@ -102,6 +107,7 @@ public class PerformedExecutionResultVO implements Serializable {
     @Getter
     @Setter
     @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class WorkflowMetaVO implements Serializable {
         private Long versionId;
         private Integer versionNumber;
@@ -124,6 +130,7 @@ public class PerformedExecutionResultVO implements Serializable {
     @Getter
     @Setter
     @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class WorkflowStepVO implements Serializable {
         private Long stepExecutionId;
         private Long stepId;

@@ -1,5 +1,7 @@
 package com.cvdcms.entity.vo;
 
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -16,6 +18,7 @@ import java.util.List;
 @Getter
 @Setter
 @NoArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class VisitClinicalExamVO implements Serializable {
 
     // Operational metadata moved from legacy visits columns
@@ -52,6 +55,7 @@ public class VisitClinicalExamVO implements Serializable {
     @Getter
     @Setter
     @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class CoverGrantVO implements Serializable {
         private Long id;
         private Long coveringDoctorId;

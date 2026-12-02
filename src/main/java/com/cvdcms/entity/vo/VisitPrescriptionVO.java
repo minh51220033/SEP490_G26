@@ -1,5 +1,7 @@
 package com.cvdcms.entity.vo;
 
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.InventoryItem;
 import com.cvdcms.entity.PatientProfile;
@@ -26,6 +28,7 @@ import java.util.List;
 @Getter
 @Setter
 @NoArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class VisitPrescriptionVO implements Serializable {
 
     private List<PrescriptionEntryVO> prescriptions = new ArrayList<>();
@@ -40,6 +43,7 @@ public class VisitPrescriptionVO implements Serializable {
     @Getter
     @Setter
     @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class PrescriptionEntryVO implements Serializable {
         private Long prescriptionId;
         private String prescriptionCode;
@@ -119,6 +123,7 @@ public class VisitPrescriptionVO implements Serializable {
     @Getter
     @Setter
     @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class PrescriptionItemVO implements Serializable {
         private Long itemId;
         private Long medicationId;
