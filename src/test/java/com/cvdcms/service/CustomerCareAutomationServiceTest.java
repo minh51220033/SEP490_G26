@@ -287,7 +287,7 @@ class CustomerCareAutomationServiceTest {
         verify(taskRepository, times(1)).save(any(CrmTask.class));
         verify(notificationService, times(1)).notifyTaskCreated(any(), isNull(), eq("Hệ thống tự động"), eq(true));
         verify(taskRepository, never()).findCompletedVisitsByBranchForCare(anyLong());
-        verify(visitPrescriptionStore, never()).findValidPrescriptionsByBranchForCare(anyLong());
+        verifyNoInteractions(visitPrescriptionStore);
     }
 
     @Test
