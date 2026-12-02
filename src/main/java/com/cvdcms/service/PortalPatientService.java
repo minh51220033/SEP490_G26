@@ -42,7 +42,6 @@ import java.util.regex.Pattern;
 public class PortalPatientService {
     private final PortalAccess access;
     private final PatientProfileRepository profiles;
-    private final AccountPatientProfileRepository links;
     private final BranchRepository branches;
     private final PatientSearchRepository duplicates;
     private final PatientVisitReadRepository visits;
@@ -76,13 +75,13 @@ public class PortalPatientService {
     private String uploadDir;
 
     public PortalPatientService(PortalAccess access, PatientProfileRepository profiles,
-            AccountPatientProfileRepository links, BranchRepository branches,
+            BranchRepository branches,
             PatientSearchRepository duplicates, PatientVisitReadRepository visits,
             ClinicalExaminationRepository examinations, ExaminationDiagnosisRepository diagnoses,
             PerformedServiceRepository performed, PrescriptionRepository prescriptions,
             PatientAuditRepository audit, MedicalAttachmentRepository photos,
             TreatmentPlanRepository plans, ObjectMapper mapper) {
-        this.access = access; this.profiles = profiles; this.links = links; this.branches = branches;
+        this.access = access; this.profiles = profiles; this.branches = branches;
         this.duplicates = duplicates; this.visits = visits; this.examinations = examinations;
         this.diagnoses = diagnoses; this.performed = performed; this.prescriptions = prescriptions;
         this.audit = audit; this.photos = photos; this.plans = plans; this.mapper = mapper;
@@ -91,42 +90,23 @@ public class PortalPatientService {
     public List<PortalProfileView> list(HttpSession session) {
         User user = access.requireUser(session);
         Map<Long, PortalProfileView> owned = new LinkedHashMap<>();
-        links.findByAccount_UserIdOrderByProfile_ProfileIdDesc(user.getUserId())
-                .forEach(link -> owned.put(link.getProfile().getProfileId(),
-                        PortalProfileView.from(link.getProfile(),
-                                link.getAccessType() == AccountPatientProfile.AccessType.SELF)));
-        // Hồ sơ tạo qua luồng /profile cũ được gắn vào cùng bảng quyền khi mở portal.
         profiles.findByUser_UserIdOrderByIsDefaultDescProfileIdDesc(user.getUserId())
-                .forEach(profile -> {
-                    if (links.findByProfile_ProfileId(profile.getProfileId()).isEmpty()) {
-                        AccountPatientProfile link = new AccountPatientProfile();
-                        link.setAccount(user);
-                        link.setProfile(profile);
-                        link.setAccessType(Boolean.TRUE.equals(profile.getIsDefault())
-                                ? AccountPatientProfile.AccessType.SELF
-                                : AccountPatientProfile.AccessType.DEPENDENT);
-                        links.save(link);
-                        owned.putIfAbsent(profile.getProfileId(),
-                                PortalProfileView.from(profile, Boolean.TRUE.equals(profile.getIsDefault())));
-                    }
-                });
+                .forEach(profile -> owned.putIfAbsent(profile.getProfileId(),
+                        PortalProfileView.from(profile, isSelf(profile))));
 
         // 1. Tự động liên kết nếu tìm thấy hồ sơ có cùng số điện thoại và chưa thuộc tài khoản nào
         if (owned.isEmpty() && user.getPhoneNumber() != null && !user.getPhoneNumber().isBlank()) {
             for (PatientProfile p : profiles.findByPhoneNumber(user.getPhoneNumber())) {
-                if (p.getUser() == null && links.findByProfile_ProfileId(p.getProfileId()).isEmpty()) {
-                    p.setUser(user);
-                    if (owned.isEmpty()) p.setIsDefault(true);
+                if (p.getOwnerUser() == null) {
+                    boolean isFirst = owned.isEmpty();
+                    p.setOwnerUser(user);
+                    if (isFirst) {
+                        p.setIsDefault(true);
+                    }
+                    p.setAccessType(Boolean.TRUE.equals(p.getIsDefault()) ? "SELF" : "DEPENDENT");
                     profiles.save(p);
-                    AccountPatientProfile link = new AccountPatientProfile();
-                    link.setAccount(user);
-                    link.setProfile(p);
-                    link.setAccessType(Boolean.TRUE.equals(p.getIsDefault())
-                            ? AccountPatientProfile.AccessType.SELF
-                            : AccountPatientProfile.AccessType.DEPENDENT);
-                    links.save(link);
                     owned.putIfAbsent(p.getProfileId(),
-                            PortalProfileView.from(p, Boolean.TRUE.equals(p.getIsDefault())));
+                            PortalProfileView.from(p, isSelf(p)));
                 }
             }
         }
@@ -136,7 +116,7 @@ public class PortalPatientService {
             Branch defaultBranch = branches.findByIsActiveTrueOrderByBranchNameAsc().stream().findFirst().orElse(null);
             if (defaultBranch != null) {
                 PatientProfile starter = new PatientProfile();
-                starter.setUser(user);
+                starter.setOwnerUser(user);
                 starter.setPatientCode("BN" + String.format("%06d", user.getUserId()));
                 starter.setFullName(user.getUsername() != null ? user.getUsername() : "Bệnh nhân");
                 starter.setPhoneNumber(user.getPhoneNumber() != null ? user.getPhoneNumber() : "0900000000");
@@ -145,14 +125,9 @@ public class PortalPatientService {
                 starter.setAddress("Chưa cập nhật địa chỉ");
                 starter.setPreferredBranch(defaultBranch);
                 starter.setIsDefault(true);
+                starter.setAccessType("SELF");
                 starter.setStatus("ACTIVE");
                 starter = profiles.save(starter);
-
-                AccountPatientProfile link = new AccountPatientProfile();
-                link.setAccount(user);
-                link.setProfile(starter);
-                link.setAccessType(AccountPatientProfile.AccessType.SELF);
-                links.save(link);
                 owned.put(starter.getProfileId(), PortalProfileView.from(starter, true));
             }
         }
@@ -192,18 +167,14 @@ public class PortalPatientService {
         Branch branch = activeBranch(form.branchId());
         requireDuplicateConfirmation(session, form, null);
         PatientProfile profile = new PatientProfile();
-        profile.setUser(user);
+        profile.setOwnerUser(user);
         profile.setPatientCode("BN" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase());
         profile.setIsDefault(false);
+        profile.setAccessType("DEPENDENT");
         profile.setStatus("ACTIVE");
         profile.setMedicalHistoryCompleted(false);
         apply(profile, form, branch);
         profiles.saveAndFlush(profile);
-        AccountPatientProfile link = new AccountPatientProfile();
-        link.setAccount(user);
-        link.setProfile(profile);
-        link.setAccessType(AccountPatientProfile.AccessType.DEPENDENT);
-        links.save(link);
         audit(user, profile, "CREATE_DEPENDENT", null, snapshot(profile));
         return view(profile);
     }
@@ -643,9 +614,9 @@ public class PortalPatientService {
         Integer age = profile.getDob() != null ? Period.between(profile.getDob(), LocalDate.now()).getYears() : null;
 
         Branch br = profile.getPreferredBranch();
-        String tierName = profile.getMembershipTier() != null ? profile.getMembershipTier().getTierName() : "Thành viên tiêu chuẩn";
+        String tierName = profile.getMembershipTier() != null ? profile.getMembershipTier().getPromoName() : "Thành viên tiêu chuẩn";
         BigDecimal deposit = profile.getDepositBalance() != null ? profile.getDepositBalance() : BigDecimal.ZERO;
-        String email = self && profile.getUser() != null ? profile.getUser().getEmail() : null;
+        String email = self && profile.getOwnerUser() != null ? profile.getOwnerUser().getEmail() : null;
 
         return new PortalRecordOverviewDTO.ProfileSummary(
                 profile.getProfileId(),
@@ -929,9 +900,10 @@ public class PortalPatientService {
     }
 
     private boolean isSelf(PatientProfile profile) {
-        return links.findByProfile_ProfileId(profile.getProfileId())
-                .map(link -> link.getAccessType() == AccountPatientProfile.AccessType.SELF)
-                .orElse(Boolean.TRUE.equals(profile.getIsDefault()));
+        if (profile.getAccessType() != null) {
+            return "SELF".equalsIgnoreCase(profile.getAccessType());
+        }
+        return Boolean.TRUE.equals(profile.getIsDefault());
     }
 
     public PortalProfileView setDefault(HttpSession session, Long id) {

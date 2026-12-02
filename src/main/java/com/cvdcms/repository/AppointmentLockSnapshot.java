@@ -3,6 +3,7 @@ package com.cvdcms.repository;
 import com.cvdcms.entity.Appointment;
 import com.cvdcms.entity.enums.AppointmentStatus;
 import com.cvdcms.entity.enums.PreferredSession;
+import com.cvdcms.entity.vo.AppointmentSchedulingSnapshotVO;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -22,6 +23,28 @@ public record AppointmentLockSnapshot(
         PreferredSession preferredSession,
         AppointmentStatus status
 ) {
+    public AppointmentLockSnapshot(
+            Long appointmentId,
+            Long patientProfileId,
+            Long branchId,
+            Long doctorId,
+            LocalDate appointmentDate,
+            LocalTime expectedTime,
+            AppointmentSchedulingSnapshotVO schedulingSnapshot,
+            AppointmentStatus status) {
+        this(
+                appointmentId,
+                patientProfileId,
+                branchId,
+                doctorId,
+                appointmentDate,
+                expectedTime,
+                schedulingSnapshot != null && schedulingSnapshot.getSession() != null
+                        ? schedulingSnapshot.getSession()
+                        : PreferredSession.ANY,
+                status
+        );
+    }
     public static AppointmentLockSnapshot from(Appointment appointment) {
         if (appointment == null) {
             return null;

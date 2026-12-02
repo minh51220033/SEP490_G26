@@ -1,19 +1,19 @@
 package com.cvdcms.service;
 
 import com.cvdcms.DTO.CommissionPolicyDTO;
-import com.cvdcms.entity.CommissionPolicy;
+import com.cvdcms.DTO.CommissionPolicyView;
 
 import java.util.List;
 
 public interface CommissionPolicyService {
 
-    List<CommissionPolicy> getAllPolicies();
+    List<CommissionPolicyView> getAllPolicies();
 
-    CommissionPolicy getPolicyById(Long policyId);
+    CommissionPolicyView getPolicyById(Long policyId);
 
-    CommissionPolicy savePolicy(CommissionPolicyDTO dto);
+    CommissionPolicyView savePolicy(CommissionPolicyDTO dto);
 
-    CommissionPolicy savePolicy(CommissionPolicyDTO dto, Long currentUserId);
+    CommissionPolicyView savePolicy(CommissionPolicyDTO dto, Long currentUserId);
 
     void togglePolicyStatus(Long policyId, boolean isActive);
 

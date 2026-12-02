@@ -25,7 +25,7 @@ public interface PortalAppointmentRepository extends JpaRepository<Appointment, 
     @Query("""
         SELECT new com.cvdcms.repository.AppointmentLockSnapshot(
             a.appointmentId, p.profileId, b.branchId, d.staffId,
-            a.appointmentDate, a.expectedTime, a.preferredSession, a.status)
+            a.appointmentDate, a.expectedTime, a.schedulingSnapshot, a.status)
         FROM Appointment a
         LEFT JOIN a.patientProfile p
         LEFT JOIN a.branch b
@@ -36,9 +36,19 @@ public interface PortalAppointmentRepository extends JpaRepository<Appointment, 
 
     List<Appointment> findByPatientProfile_ProfileIdOrderByAppointmentDateDescAppointmentIdDesc(Long profileId);
 
-    @Query("SELECT a FROM Appointment a WHERE a.branch.branchId = :branchId AND a.appointmentDate = :date AND a.preferredSession = :session AND a.status IN :statuses")
-    List<Appointment> findActiveForSession(@Param("branchId") Long branchId, @Param("date") LocalDate date,
-            @Param("session") PreferredSession session, @Param("statuses") List<AppointmentStatus> statuses);
+    @Query(value = "SELECT * FROM appointments WHERE JSON_UNQUOTE(JSON_EXTRACT(scheduling_snapshot_json, '$.requestKey')) = :requestKey LIMIT 1", nativeQuery = true)
+    Optional<Appointment> findByRequestKey(@Param("requestKey") String requestKey);
+
+    @Query("SELECT a FROM Appointment a WHERE a.branch.branchId = :branchId AND a.appointmentDate = :date AND a.status IN :statuses")
+    List<Appointment> findActiveForBranchAndDate(@Param("branchId") Long branchId, @Param("date") LocalDate date,
+            @Param("statuses") List<AppointmentStatus> statuses);
+
+    default List<Appointment> findActiveForSession(Long branchId, LocalDate date,
+            PreferredSession session, List<AppointmentStatus> statuses) {
+        return findActiveForBranchAndDate(branchId, date, statuses).stream()
+                .filter(a -> a.getPreferredSession() == session)
+                .toList();
+    }
 
     @Query("SELECT a FROM Appointment a WHERE a.patientProfile.profileId = :profileId AND a.branch.branchId = :branchId AND a.appointmentDate = :date AND a.status IN :statuses")
     List<Appointment> findActiveForPatientDay(@Param("profileId") Long profileId, @Param("branchId") Long branchId,

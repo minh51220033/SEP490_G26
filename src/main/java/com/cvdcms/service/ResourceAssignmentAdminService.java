@@ -2,6 +2,7 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.ServiceSchedulingConfigVO;
 import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.repository.*;
 import com.cvdcms.security.RbacCatalog;
@@ -86,7 +87,6 @@ public class ResourceAssignmentAdminService {
         public void setNote(String note) { this.note = note; }
     }
 
-    private final ServiceResourceRequirementRepository requirementRepository;
     private final BranchRepository branchRepository;
     private final StaffProfileRepository staffProfileRepository;
     private final ServiceRepository serviceRepository;
@@ -96,6 +96,7 @@ public class ResourceAssignmentAdminService {
     private final Map<Long, DoctorRoomAssignmentView> roomAssignmentStore = new ConcurrentHashMap<>();
     private final AtomicLong roomAssignmentIdSeq = new AtomicLong(1L);
     private final AtomicLong servicePermissionIdSeq = new AtomicLong(1000L);
+    private final AtomicLong resourceReqIdSeq = new AtomicLong(1L);
 
     @Transactional(readOnly = true)
     public List<DoctorRoomAssignmentView> getActiveRoomAssignments(Long branchId, Long staffId) {
@@ -491,7 +492,7 @@ public class ResourceAssignmentAdminService {
     }
 
     @Transactional
-    public ServiceResourceRequirement addServiceRequirement(
+    public com.cvdcms.DTO.ServiceResourceRequirementView addServiceRequirement(
             Long serviceId,
             ResourceRequirementKind kind,
             RoomType roomType,
@@ -507,29 +508,83 @@ public class ResourceAssignmentAdminService {
             throw new IllegalArgumentException("Vui lòng chọn loại yêu cầu tài nguyên.");
         }
 
-        ServiceResourceRequirement req = new ServiceResourceRequirement();
-        req.setService(service);
-        req.setResourceKind(kind);
-        req.setRoomType(roomType);
-        req.setEquipmentType(equipmentType);
-        req.setUsagePhase(usagePhase != null ? usagePhase : ResourceUsagePhase.PROCEDURE);
-        req.setIsRequired(isRequired);
-
+        ClinicResource room = null;
         if (roomId != null) {
-            req.setRoom(clinicResourceRepository
+            room = clinicResourceRepository
                     .findByResourceIdAndResourceType(roomId, ClinicResourceType.ROOM)
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phòng yêu cầu.")));
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phòng yêu cầu."));
         }
+        ClinicResource equipment = null;
         if (equipmentId != null) {
-            req.setEquipment(clinicResourceRepository
+            equipment = clinicResourceRepository
                     .findByResourceIdAndResourceType(equipmentId, ClinicResourceType.EQUIPMENT)
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị yêu cầu.")));
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thiết bị yêu cầu."));
         }
-        return requirementRepository.save(req);
+
+        List<ServiceSchedulingConfigVO.ResourceRequirementVO> reqs =
+                service.getOrCreateSchedulingConfig().getOrCreateResourceRequirements();
+        long nextId = reqs.stream()
+                .map(ServiceSchedulingConfigVO.ResourceRequirementVO::getRequirementId)
+                .filter(Objects::nonNull)
+                .max(Long::compareTo)
+                .map(id -> Math.max(id + 1, resourceReqIdSeq.getAndIncrement()))
+                .orElseGet(resourceReqIdSeq::getAndIncrement);
+
+        ServiceSchedulingConfigVO.ResourceRequirementVO vo = ServiceSchedulingConfigVO.ResourceRequirementVO.builder()
+                .requirementId(nextId)
+                .resourceKind(kind)
+                .roomType(roomType)
+                .roomId(room != null ? room.getResourceId() : null)
+                .equipmentType(equipmentType)
+                .equipmentId(equipment != null ? equipment.getResourceId() : null)
+                .usagePhase(usagePhase != null ? usagePhase : ResourceUsagePhase.PROCEDURE)
+                .isRequired(isRequired)
+                .build();
+        reqs.add(vo);
+        serviceRepository.save(service);
+
+        return toRequirementView(service, vo, room, equipment);
     }
 
     @Transactional(readOnly = true)
-    public List<ServiceResourceRequirement> getServiceRequirements(Long serviceId) {
-        return requirementRepository.findByServiceServiceIdOrderByRequirementIdAsc(serviceId);
+    public List<com.cvdcms.DTO.ServiceResourceRequirementView> getServiceRequirements(Long serviceId) {
+        if (serviceId == null) {
+            return List.of();
+        }
+        com.cvdcms.entity.Service service = serviceRepository.findById(serviceId).orElse(null);
+        if (service == null) {
+            return List.of();
+        }
+        return service.getResourceRequirements().stream()
+                .filter(Objects::nonNull)
+                .map(vo -> {
+                    ClinicResource room = vo.getRoomId() != null
+                            ? clinicResourceRepository.findById(vo.getRoomId()).orElse(null)
+                            : null;
+                    ClinicResource equipment = vo.getEquipmentId() != null
+                            ? clinicResourceRepository.findById(vo.getEquipmentId()).orElse(null)
+                            : null;
+                    return toRequirementView(service, vo, room, equipment);
+                })
+                .toList();
+    }
+
+    private com.cvdcms.DTO.ServiceResourceRequirementView toRequirementView(
+            com.cvdcms.entity.Service service,
+            ServiceSchedulingConfigVO.ResourceRequirementVO vo,
+            ClinicResource room,
+            ClinicResource equipment
+    ) {
+        com.cvdcms.DTO.ServiceResourceRequirementView req = new com.cvdcms.DTO.ServiceResourceRequirementView();
+        req.setRequirementId(vo.getRequirementId());
+        req.setService(service);
+        req.setResourceKind(vo.getResourceKind());
+        req.setRoomType(vo.getRoomType());
+        req.setRoom(room);
+        req.setEquipmentType(vo.getEquipmentType());
+        req.setEquipment(equipment);
+        req.setUsagePhase(vo.getUsagePhase() != null ? vo.getUsagePhase() : ResourceUsagePhase.PROCEDURE);
+        req.setIsRequired(vo.getIsRequired() != null ? vo.getIsRequired() : Boolean.TRUE);
+        return req;
     }
 }

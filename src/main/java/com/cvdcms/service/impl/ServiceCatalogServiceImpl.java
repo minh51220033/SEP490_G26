@@ -5,10 +5,8 @@ import com.cvdcms.DTO.ServiceCreateDTO;
 import com.cvdcms.DTO.ServiceTechnicalConfigDTO;
 import com.cvdcms.DTO.ServiceUpdateDTO;
 import com.cvdcms.entity.Service;
-import com.cvdcms.entity.ServiceCategory;
 import com.cvdcms.entity.enums.ServiceStatus;
 import com.cvdcms.entity.enums.ServiceType;
-import com.cvdcms.repository.ServiceCategoryRepository;
 import com.cvdcms.repository.ServiceRepository;
 import com.cvdcms.service.ServiceCatalogService;
 
@@ -20,12 +18,16 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,18 +47,17 @@ public class ServiceCatalogServiceImpl
         implements ServiceCatalogService {
 
     private final ServiceRepository serviceRepository;
-    private final ServiceCategoryRepository categoryRepository;
     private final Validator validator;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final Map<String, ServiceCategoryDTO> emptyCategoryStore = new ConcurrentHashMap<>();
+    private final AtomicLong fallbackCategoryIdSeq = new AtomicLong(10000L);
 
     public ServiceCatalogServiceImpl(
             ServiceRepository serviceRepository,
-            ServiceCategoryRepository categoryRepository,
             Validator validator
     ) {
         this.serviceRepository = serviceRepository;
-        this.categoryRepository = categoryRepository;
         this.validator = validator;
     }
 
@@ -64,14 +65,33 @@ public class ServiceCatalogServiceImpl
     // 1. NHÓM DANH MỤC DỊCH VỤ
     // =====================================================
 
+    private List<ServiceCategoryDTO> buildCategoriesFromServices() {
+        Map<String, ServiceCategoryDTO> byCode = new LinkedHashMap<>();
+        for (Service s : serviceRepository.findAll()) {
+            ServiceCategoryDTO cat = s.getCategory();
+            if (cat != null && cat.getCategoryCode() != null) {
+                String codeKey = cat.getCategoryCode().trim().toUpperCase(Locale.ROOT);
+                byCode.putIfAbsent(codeKey, cat);
+                emptyCategoryStore.remove(codeKey);
+            }
+        }
+        for (Map.Entry<String, ServiceCategoryDTO> entry : emptyCategoryStore.entrySet()) {
+            byCode.putIfAbsent(entry.getKey(), entry.getValue());
+        }
+        return byCode.values().stream()
+                .sorted(Comparator
+                        .comparingInt((ServiceCategoryDTO c) -> c.getDisplayOrder() != null ? c.getDisplayOrder() : 0)
+                        .thenComparing(c -> c.getCategoryName() != null ? c.getCategoryName() : "", String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
     /**
      * [Chức năng]: Lấy toàn bộ danh sách nhóm dịch vụ trong hệ thống sắp xếp theo thứ tự hiển thị và tên nhóm tăng dần.
      * [Mục đích]: Cung cấp dữ liệu cho trang quản trị danh sách nhóm dịch vụ và bộ lọc quản trị.
      */
     @Override
-    public List<ServiceCategory> getAllCategories() {
-        return categoryRepository
-                .findAllByOrderByDisplayOrderAscCategoryNameAsc();
+    public List<ServiceCategoryDTO> getAllCategories() {
+        return buildCategoriesFromServices();
     }
 
     /**
@@ -79,9 +99,10 @@ public class ServiceCatalogServiceImpl
      * [Mục đích]: Phục vụ form tạo mới dịch vụ và hiển thị danh mục lọc trên cổng tra cứu dịch vụ công khai.
      */
     @Override
-    public List<ServiceCategory> getActiveCategories() {
-        return categoryRepository
-                .findByIsActiveTrueOrderByDisplayOrderAscCategoryNameAsc();
+    public List<ServiceCategoryDTO> getActiveCategories() {
+        return buildCategoriesFromServices().stream()
+                .filter(c -> Boolean.TRUE.equals(c.getIsActive()))
+                .toList();
     }
 
     /**
@@ -89,13 +110,13 @@ public class ServiceCatalogServiceImpl
      * [Mục đích]: Ủy quyền cho requireCategory để kiểm tra ID hợp lệ và ném ngoại lệ nếu không tìm thấy nhóm.
      */
     @Override
-    public ServiceCategory getCategoryById(Long categoryId) {
+    public ServiceCategoryDTO getCategoryById(Long categoryId) {
         return requireCategory(categoryId);
     }
 
     /**
-     * [Chức năng]: Tạo mới một nhóm dịch vụ và lưu vào bảng danh mục nhóm dịch vụ.
-     * [Mục đích]: Xác thực DTO đầu vào, chuẩn hóa mã nhóm viết hoa, kiểm tra không trùng mã (không phân biệt hoa thường) rồi lưu bản ghi mới.
+     * [Chức năng]: Tạo mới một nhóm dịch vụ và lưu vào danh mục nhóm dịch vụ.
+     * [Mục đích]: Xác thực DTO đầu vào, chuẩn hóa mã nhóm viết hoa, kiểm tra không trùng mã (không phân biệt hoa thường) rồi lưu nhóm mới.
      */
     @Override
     @Transactional
@@ -104,23 +125,29 @@ public class ServiceCatalogServiceImpl
 
         String categoryCode = normalizeCode(dto.getCategoryCode());
 
-        if (categoryRepository.existsByCategoryCodeIgnoreCase(
-                categoryCode
-        )) {
+        List<ServiceCategoryDTO> existing = buildCategoriesFromServices();
+        boolean duplicate = existing.stream()
+                .anyMatch(c -> c.getCategoryCode() != null && c.getCategoryCode().equalsIgnoreCase(categoryCode));
+        if (duplicate) {
             throw new IllegalArgumentException(
                     "Mã nhóm dịch vụ đã tồn tại."
             );
         }
 
-        ServiceCategory category = new ServiceCategory();
+        final long baseSyntheticId = ((long) (categoryCode.hashCode() & 0x7fffffff)) + 1L;
+        long syntheticId = existing.stream().anyMatch(c -> Objects.equals(c.getCategoryId(), baseSyntheticId))
+                ? fallbackCategoryIdSeq.getAndIncrement()
+                : baseSyntheticId;
 
+        ServiceCategoryDTO category = new ServiceCategoryDTO();
+        category.setCategoryId(syntheticId);
         category.setCategoryCode(categoryCode);
         category.setCategoryName(dto.getCategoryName().trim());
         category.setCategoryType(dto.getCategoryType());
         category.setDisplayOrder(dto.getDisplayOrder());
         category.setIsActive(dto.getIsActive());
 
-        categoryRepository.save(category);
+        emptyCategoryStore.put(categoryCode, category);
     }
 
     /**
@@ -135,14 +162,14 @@ public class ServiceCatalogServiceImpl
     ) {
         validateInput(dto);
 
-        ServiceCategory category = requireCategory(categoryId);
+        ServiceCategoryDTO category = requireCategory(categoryId);
+        String oldCode = category.getCategoryCode();
         String categoryCode = normalizeCode(dto.getCategoryCode());
 
-        boolean duplicateCode = categoryRepository
-                .existsByCategoryCodeIgnoreCaseAndCategoryIdNot(
-                        categoryCode,
-                        categoryId
-                );
+        boolean duplicateCode = buildCategoriesFromServices().stream()
+                .anyMatch(c -> !Objects.equals(c.getCategoryId(), categoryId)
+                        && c.getCategoryCode() != null
+                        && c.getCategoryCode().equalsIgnoreCase(categoryCode));
 
         if (duplicateCode) {
             throw new IllegalArgumentException(
@@ -150,24 +177,19 @@ public class ServiceCatalogServiceImpl
             );
         }
 
-        // Không đổi loại nhóm khi nhóm đã có dịch vụ.
-        // Nếu đổi sẽ khiến loại nhóm và loại dịch vụ không thống nhất.
+        List<Service> existingServices = oldCode != null
+                ? serviceRepository.findByCategoryCodeOrderByServiceNameAsc(oldCode)
+                : List.of();
+
         boolean categoryTypeChanged = !Objects.equals(
                 category.getCategoryType(),
                 dto.getCategoryType()
         );
 
-        if (categoryTypeChanged) {
-            List<Service> existingServices = serviceRepository
-                    .findByCategory_CategoryIdOrderByServiceNameAsc(
-                            categoryId
-                    );
-
-            if (!existingServices.isEmpty()) {
-                throw new IllegalArgumentException(
-                        "Không thể đổi loại nhóm khi nhóm đã có dịch vụ."
-                );
-            }
+        if (categoryTypeChanged && !existingServices.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Không thể đổi loại nhóm khi nhóm đã có dịch vụ."
+            );
         }
 
         category.setCategoryCode(categoryCode);
@@ -176,7 +198,17 @@ public class ServiceCatalogServiceImpl
         category.setDisplayOrder(dto.getDisplayOrder());
         category.setIsActive(dto.getIsActive());
 
-        categoryRepository.save(category);
+        if (oldCode != null) {
+            emptyCategoryStore.remove(oldCode.toUpperCase(Locale.ROOT));
+        }
+        if (existingServices.isEmpty()) {
+            emptyCategoryStore.put(categoryCode, category);
+        } else {
+            for (Service s : existingServices) {
+                s.setCategory(category);
+            }
+            serviceRepository.saveAll(existingServices);
+        }
     }
 
     /**
@@ -186,18 +218,30 @@ public class ServiceCatalogServiceImpl
     @Override
     @Transactional
     public void toggleCategoryStatus(Long categoryId) {
-        ServiceCategory category = requireCategory(categoryId);
+        ServiceCategoryDTO category = requireCategory(categoryId);
 
         category.setIsActive(
                 !Boolean.TRUE.equals(category.getIsActive())
         );
 
-        categoryRepository.save(category);
+        List<Service> existingServices = category.getCategoryCode() != null
+                ? serviceRepository.findByCategoryCodeOrderByServiceNameAsc(category.getCategoryCode())
+                : List.of();
+        if (existingServices.isEmpty()) {
+            if (category.getCategoryCode() != null) {
+                emptyCategoryStore.put(category.getCategoryCode().toUpperCase(Locale.ROOT), category);
+            }
+        } else {
+            for (Service s : existingServices) {
+                s.setCategory(category);
+            }
+            serviceRepository.saveAll(existingServices);
+        }
     }
 
     /**
      * [Chức năng]: Xóa vĩnh viễn một nhóm dịch vụ theo ID khi chưa có dịch vụ con và chưa bị tham chiếu.
-     * [Mục đích]: Khóa bản ghi qua findForDeletion, chặn xóa nếu tồn tại dịch vụ thuộc nhóm hoặc có lỗi ràng buộc khóa ngoại (DataIntegrityViolationException).
+     * [Mục đích]: Chặn xóa nếu tồn tại dịch vụ thuộc nhóm.
      */
     @Override
     @Transactional
@@ -206,26 +250,18 @@ public class ServiceCatalogServiceImpl
             throw new IllegalArgumentException("ID nhóm dịch vụ không hợp lệ.");
         }
 
-        ServiceCategory category = categoryRepository.findForDeletion(categoryId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Không tìm thấy nhóm dịch vụ."
-                ));
+        ServiceCategoryDTO category = requireCategory(categoryId);
 
-        if (serviceRepository.existsByCategory_CategoryId(categoryId)) {
+        if ((category.getCategoryCode() != null && serviceRepository.existsByCategoryCode(category.getCategoryCode()))
+                || serviceRepository.existsByCategory_CategoryId(categoryId)) {
             throw new IllegalArgumentException(
                     "Không thể xóa nhóm vì nhóm đang chứa dịch vụ. "
                             + "Vui lòng chuyển dịch vụ sang nhóm khác hoặc ngừng sử dụng nhóm."
             );
         }
 
-        try {
-            categoryRepository.delete(category);
-            categoryRepository.flush();
-        } catch (DataIntegrityViolationException ex) {
-            throw new IllegalArgumentException(
-                    "Không thể xóa nhóm vì dữ liệu đang được sử dụng. "
-                            + "Vui lòng ngừng sử dụng nhóm.", ex
-            );
+        if (category.getCategoryCode() != null) {
+            emptyCategoryStore.remove(category.getCategoryCode().toUpperCase(Locale.ROOT));
         }
     }
 
@@ -324,7 +360,7 @@ public class ServiceCatalogServiceImpl
             );
         }
 
-        ServiceCategory category = requireCategory(
+        ServiceCategoryDTO category = requireCategory(
                 dto.getCategoryId()
         );
 
@@ -395,7 +431,7 @@ public class ServiceCatalogServiceImpl
         validateInput(dto);
 
         Service service = requireService(serviceId);
-        ServiceCategory category = requireCategory(
+        ServiceCategoryDTO category = requireCategory(
                 dto.getCategoryId()
         );
 
@@ -700,16 +736,18 @@ public class ServiceCatalogServiceImpl
     // =====================================================
 
     /**
-     * [Hàm hỗ trợ]: Kiểm tra ID nhóm dịch vụ hợp lệ (> 0) và truy vấn bản ghi ServiceCategory từ cơ sở dữ liệu, ném IllegalArgumentException nếu không tồn tại.
+     * [Hàm hỗ trợ]: Kiểm tra ID nhóm dịch vụ hợp lệ (> 0) và truy vấn bản ghi ServiceCategoryDTO từ cơ sở dữ liệu, ném IllegalArgumentException nếu không tồn tại.
      */
-    private ServiceCategory requireCategory(Long categoryId) {
+    private ServiceCategoryDTO requireCategory(Long categoryId) {
         if (categoryId == null || categoryId <= 0) {
             throw new IllegalArgumentException(
                     "ID nhóm dịch vụ không hợp lệ."
             );
         }
 
-        return categoryRepository.findById(categoryId)
+        return buildCategoriesFromServices().stream()
+                .filter(c -> Objects.equals(c.getCategoryId(), categoryId))
+                .findFirst()
                 .orElseThrow(() ->
                         new IllegalArgumentException(
                                 "Không tìm thấy nhóm dịch vụ."
@@ -806,7 +844,7 @@ public class ServiceCatalogServiceImpl
      * [Hàm hỗ trợ]: Đảm bảo loại dịch vụ (serviceType) khớp hoàn toàn với loại của nhóm danh mục (categoryType).
      */
     private void validateCategoryType(
-            ServiceCategory category,
+            ServiceCategoryDTO category,
             ServiceType serviceType
     ) {
         if (category.getCategoryType() != serviceType) {
@@ -1040,9 +1078,8 @@ public class ServiceCatalogServiceImpl
      * [Mục đích]: Làm sạch từ khóa và truy vấn ServiceCategoryRepository.searchAdminCategories phục vụ tra cứu nhóm dịch vụ.
      */
     @Override
-    public List<ServiceCategory> searchCategories(String keyword, Boolean isActive) {
-        String cleanKeyword = (keyword != null && !keyword.trim().isEmpty()) ? keyword.trim() : null;
-        return categoryRepository.searchAdminCategories(cleanKeyword, isActive);
+    public List<ServiceCategoryDTO> searchCategories(String keyword, Boolean isActive) {
+        return searchCategories(keyword, null, isActive);
     }
 
     /**
@@ -1050,9 +1087,20 @@ public class ServiceCatalogServiceImpl
      * [Mục đích]: Phục vụ màn hình quản lý nhóm dịch vụ có bộ lọc mở rộng theo ServiceType.
      */
     @Override
-    public List<ServiceCategory> searchCategories(String keyword, ServiceType categoryType, Boolean isActive) {
-        String cleanKeyword = (keyword != null && !keyword.trim().isEmpty()) ? keyword.trim() : null;
-        return categoryRepository.searchAdminCategoriesByType(cleanKeyword, categoryType, isActive);
+    public List<ServiceCategoryDTO> searchCategories(String keyword, ServiceType categoryType, Boolean isActive) {
+        String cleanKeyword = (keyword != null && !keyword.trim().isEmpty())
+                ? keyword.trim().toLowerCase(Locale.ROOT)
+                : null;
+        return buildCategoriesFromServices().stream()
+                .filter(c -> categoryType == null || c.getCategoryType() == categoryType)
+                .filter(c -> isActive == null || Objects.equals(c.getIsActive(), isActive))
+                .filter(c -> {
+                    if (cleanKeyword == null) return true;
+                    String name = c.getCategoryName() != null ? c.getCategoryName().toLowerCase(Locale.ROOT) : "";
+                    String code = c.getCategoryCode() != null ? c.getCategoryCode().toLowerCase(Locale.ROOT) : "";
+                    return name.contains(cleanKeyword) || code.contains(cleanKeyword);
+                })
+                .toList();
     }
 
     /**

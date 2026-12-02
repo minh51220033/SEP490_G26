@@ -3,8 +3,11 @@ package com.cvdcms.service.impl;
 import com.cvdcms.DTO.MemberCardDTO;
 import com.cvdcms.DTO.PointAdjustmentDTO;
 import com.cvdcms.entity.*;
-import com.cvdcms.entity.enums.PointTransactionType;
-import com.cvdcms.repository.*;
+import com.cvdcms.entity.enums.LoyaltyLedgerEntryType;
+import com.cvdcms.entity.enums.PromotionRecordKind;
+import com.cvdcms.repository.PatientLoyaltyLedgerRepository;
+import com.cvdcms.repository.PatientProfileRepository;
+import com.cvdcms.repository.PromotionRepository;
 import com.cvdcms.service.LoyaltyService;
 import com.cvdcms.service.MembershipTierService;
 import org.springframework.stereotype.Service;
@@ -22,73 +25,45 @@ import java.util.stream.Collectors;
 
 /**
  * [Phân hệ]: Thẻ thành viên & Ví điểm tích lũy
- * [Vai trò]: Service triển khai nghiệp vụ quản lý ví điểm tích lũy của bệnh nhân, cộng điểm khi thanh toán, trừ điểm khi hoàn tiền, điều chỉnh điểm thủ công và tra cứu thẻ thành viên.
+ * [Vai trò]: Service triển khai nghiệp vụ quản lý ví điểm tích lũy của bệnh nhân, cộng điểm khi thanh toán, trừ điểm khi hoàn tiền, điều chỉnh điểm thủ công và tra cứu thẻ thành viên (lưu sổ cái trên patient_loyalty_ledger).
  */
 @Service
 @Transactional
 public class LoyaltyServiceImpl implements LoyaltyService {
 
-    private final PatientLoyaltyWalletRepository patientLoyaltyWalletRepository;
-    private final PointTransactionRepository pointTransactionRepository;
+    private static final List<LoyaltyLedgerEntryType> POINT_ENTRY_TYPES = List.of(
+            LoyaltyLedgerEntryType.POINT_EARN,
+            LoyaltyLedgerEntryType.POINT_REDEEM,
+            LoyaltyLedgerEntryType.POINT_ADJUST
+    );
+
+    private final PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository;
     private final PatientProfileRepository patientProfileRepository;
-    private final MembershipTierRepository membershipTierRepository;
+    private final PromotionRepository promotionRepository;
     private final MembershipTierService membershipTierService;
 
     public LoyaltyServiceImpl(
-            PatientLoyaltyWalletRepository patientLoyaltyWalletRepository,
-            PointTransactionRepository pointTransactionRepository,
+            PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository,
             PatientProfileRepository patientProfileRepository,
-            MembershipTierRepository membershipTierRepository,
+            PromotionRepository promotionRepository,
             MembershipTierService membershipTierService
     ) {
-        this.patientLoyaltyWalletRepository = patientLoyaltyWalletRepository;
-        this.pointTransactionRepository = pointTransactionRepository;
+        this.patientLoyaltyLedgerRepository = patientLoyaltyLedgerRepository;
         this.patientProfileRepository = patientProfileRepository;
-        this.membershipTierRepository = membershipTierRepository;
+        this.promotionRepository = promotionRepository;
         this.membershipTierService = membershipTierService;
     }
 
-    /**
-     * [Chức năng]: Lấy ví điểm tích lũy hiện có của bệnh nhân hoặc tự động khởi tạo ví mới với 0 điểm và 0 đ chi tiêu.
-     * [Mục đích]: Đảm bảo mọi hồ sơ bệnh nhân hợp lệ đều có bản ghi PatientLoyaltyWallet trước khi thực hiện các giao dịch tích/đổi điểm.
-     */
-    @Override
-    public PatientLoyaltyWallet getOrCreateWallet(Long profileId) {
-        return patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(profileId)
-                .orElseGet(() -> {
-                    PatientProfile patient = patientProfileRepository.findById(profileId)
-                            .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy bệnh nhân ID: " + profileId));
-                    PatientLoyaltyWallet wallet = new PatientLoyaltyWallet();
-                    wallet.setPatientProfile(patient);
-                    wallet.setCurrentPoints(0);
-                    wallet.setTotalSpentAmount(BigDecimal.ZERO);
-                    return patientLoyaltyWalletRepository.save(wallet);
-                });
-    }
-
-    /**
-     * [Chức năng]: Tổng hợp đầy đủ thông tin thẻ thành viên (MemberCardDTO) của một bệnh nhân theo profileId.
-     * [Mục đích]: Kết hợp dữ liệu hồ sơ bệnh nhân, ví điểm, hạng thành viên hiện tại (hoặc hạng đủ điều kiện cao nhất), tiến độ lên hạng tiếp theo và danh sách quyền lợi để hiển thị trên màn hình chi tiết thẻ.
-     */
     @Override
     @Transactional(readOnly = true)
     public MemberCardDTO getMemberCard(Long profileId) {
         PatientProfile patient = patientProfileRepository.findById(profileId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy bệnh nhân ID: " + profileId));
 
-        PatientLoyaltyWallet wallet = patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(profileId)
-                .orElseGet(() -> {
-                    PatientLoyaltyWallet w = new PatientLoyaltyWallet();
-                    w.setPatientProfile(patient);
-                    w.setCurrentPoints(0);
-                    w.setTotalSpentAmount(BigDecimal.ZERO);
-                    return w;
-                });
+        BigDecimal totalSpent = patient.getTotalAccumulatedSpend() != null ? patient.getTotalAccumulatedSpend() : BigDecimal.ZERO;
+        Integer currentPoints = patient.getLoyaltyPointsBalance() != null ? patient.getLoyaltyPointsBalance() : 0;
 
-        MembershipTier tier = patient.getMembershipTier();
-        if (tier == null) {
-            tier = membershipTierService.findHighestQualifyingTier(wallet.getTotalSpentAmount());
-        }
+        Promotion tier = resolvePatientTier(patient, totalSpent);
 
         MemberCardDTO card = new MemberCardDTO();
         card.setProfileId(patient.getProfileId());
@@ -108,39 +83,43 @@ public class LoyaltyServiceImpl implements LoyaltyService {
             card.setTierId(tier.getTierId());
             card.setTierCode(tier.getTierCode());
             card.setTierName(tier.getTierName());
-            card.setDiscountPercent(tier.getDiscountPercent() != null ? tier.getDiscountPercent() : BigDecimal.ZERO);
-            card.setSpendPerPoint(tier.getSpendPerPoint() != null ? tier.getSpendPerPoint() : new BigDecimal("10000.00"));
-            card.setPointValue(tier.getPointValue() != null ? tier.getPointValue() : new BigDecimal("10.00"));
+            card.setDiscountPercent(tier.getDiscountPercent());
+            card.setSpendPerPoint(tier.getSpendPerPoint());
+            card.setPointValue(tier.getPointValue());
         }
 
-        card.setCurrentPoints(wallet.getCurrentPoints() != null ? wallet.getCurrentPoints() : 0);
-        card.setTotalSpentAmount(wallet.getTotalSpentAmount() != null ? wallet.getTotalSpentAmount() : BigDecimal.ZERO);
-        card.setLastUpdated(wallet.getLastUpdated());
+        card.setCurrentPoints(currentPoints);
+        card.setTotalSpentAmount(totalSpent);
+        card.setLastUpdated(patient.getUpdatedAt());
 
-        // Tiến trình lên hạng tiếp theo
-        calculateProgression(card, wallet.getTotalSpentAmount(), tier);
-
-        // Quyền lợi thành viên
+        calculateProgression(card, totalSpent, tier);
         buildBenefitsList(card, tier);
 
         return card;
     }
 
-    /**
-     * [Hàm hỗ trợ]: Tải danh sách hạng đang hoạt động và tính tiến độ lên hạng tiếp theo cho thẻ thành viên.
-     */
-    private void calculateProgression(MemberCardDTO card, BigDecimal totalSpent, MembershipTier currentTier) {
-        List<MembershipTier> activeTiers = membershipTierRepository.findByIsActiveTrueOrderByMinTotalSpentAsc();
+    private Promotion resolvePatientTier(PatientProfile patient, BigDecimal totalSpent) {
+        if (patient.getMembershipTier() != null && patient.getMembershipTier().getTierCode() != null) {
+            Promotion byCode = promotionRepository
+                    .findByPromoCodeAndRecordKind(patient.getMembershipTier().getTierCode(), PromotionRecordKind.MEMBERSHIP_TIER)
+                    .orElse(null);
+            if (byCode != null) {
+                return byCode;
+            }
+        }
+        return membershipTierService.findHighestQualifyingTier(totalSpent);
+    }
+
+    private void calculateProgression(MemberCardDTO card, BigDecimal totalSpent, Promotion currentTier) {
+        List<Promotion> activeTiers = promotionRepository
+                .findByRecordKindAndIsActiveTrueOrderByMinAccumulatedSpendAsc(PromotionRecordKind.MEMBERSHIP_TIER);
         calculateProgression(card, totalSpent, currentTier, activeTiers);
     }
 
-    /**
-     * [Hàm hỗ trợ]: Tính tên hạng kế tiếp, số tiền cần chi tiêu thêm và phần trăm hoàn thành tiến độ lên hạng từ danh sách hạng đang hoạt động đã nạp sẵn.
-     */
-    private void calculateProgression(MemberCardDTO card, BigDecimal totalSpent, MembershipTier currentTier, List<MembershipTier> activeTiers) {
-        MembershipTier nextTier = null;
+    private void calculateProgression(MemberCardDTO card, BigDecimal totalSpent, Promotion currentTier, List<Promotion> activeTiers) {
+        Promotion nextTier = null;
         if (activeTiers != null) {
-            for (MembershipTier t : activeTiers) {
+            for (Promotion t : activeTiers) {
                 if (t.getMinTotalSpent().compareTo(totalSpent) > 0) {
                     nextTier = t;
                     break;
@@ -172,10 +151,7 @@ public class LoyaltyServiceImpl implements LoyaltyService {
         }
     }
 
-    /**
-     * [Hàm hỗ trợ]: Xây dựng danh sách mô tả quyền lợi hiển thị trên thẻ thành viên dựa trên chiết khấu, tỷ lệ tích điểm và giá trị quy đổi của hạng hiện tại.
-     */
-    private void buildBenefitsList(MemberCardDTO card, MembershipTier tier) {
+    private void buildBenefitsList(MemberCardDTO card, Promotion tier) {
         List<String> benefits = new ArrayList<>();
         DecimalFormat currencyFmt = new DecimalFormat("#,###");
 
@@ -198,29 +174,22 @@ public class LoyaltyServiceImpl implements LoyaltyService {
         card.setBenefits(benefits);
     }
 
-    /**
-     * [Chức năng]: Lấy toàn bộ lịch sử biến động điểm tích lũy (PointTransaction) của một bệnh nhân theo thời gian giảm dần.
-     * [Mục đích]: Phục vụ hiển thị bảng sao kê lịch sử tích điểm, đổi điểm và điều chỉnh điểm trên trang chi tiết thành viên.
-     */
     @Override
     @Transactional(readOnly = true)
-    public List<PointTransaction> getPointHistory(Long profileId) {
-        return pointTransactionRepository.findByPatientProfile_ProfileIdOrderByCreatedAtDesc(profileId);
+    public List<PatientLoyaltyLedger> getPointHistory(Long profileId) {
+        return patientLoyaltyLedgerRepository
+                .findByPatientProfile_ProfileIdAndEntryTypeInOrderByCreatedAtDesc(profileId, POINT_ENTRY_TYPES);
     }
 
-    /**
-     * [Chức năng]: Ghi nhận chi tiêu và cộng điểm tích lũy cho bệnh nhân từ một giao dịch thanh toán thành công.
-     * [Mục đích]: Chống cộng điểm trùng theo paymentId, khóa bản ghi ví điểm (findByProfileIdForUpdate), tính điểm lũy kế theo spendPerPoint của hạng hiện tại, tạo giao dịch PointTransaction loại EARN và gọi MembershipTierService.recalculatePatientTier để tự động xét nâng hạng.
-     */
     @Override
-    public PointTransaction recordPaymentPoints(FinancialTransaction payment) {
+    public PatientLoyaltyLedger recordPaymentPoints(FinancialTransaction payment) {
         if (payment == null || payment.getPaymentId() == null) {
             throw new IllegalArgumentException("Dữ liệu thanh toán không hợp lệ để tích điểm.");
         }
 
-        // Chống cộng điểm lặp cho cùng một Payment ID
-        if (pointTransactionRepository.existsByPayment_PaymentId(payment.getPaymentId())) {
-            List<PointTransaction> existing = pointTransactionRepository.findByPayment_PaymentId(payment.getPaymentId());
+        if (patientLoyaltyLedgerRepository.existsByReferenceTypeAndReferenceId("PAYMENT", payment.getPaymentId())) {
+            List<PatientLoyaltyLedger> existing = patientLoyaltyLedgerRepository
+                    .findByReferenceTypeAndReferenceId("PAYMENT", payment.getPaymentId());
             return existing.isEmpty() ? null : existing.get(0);
         }
 
@@ -231,68 +200,52 @@ public class LoyaltyServiceImpl implements LoyaltyService {
 
         BigDecimal amount = payment.getAmount();
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            return null; // Không cộng điểm cho giao dịch 0 đ
-        }
-
-        // Chống cộng điểm lặp cho cùng một giao dịch thanh toán
-        if (payment.getPaymentId() != null && pointTransactionRepository.existsByPayment_PaymentId(payment.getPaymentId())) {
             return null;
         }
 
-        // Lấy hoặc tạo ví với khóa cập nhật
-        PatientLoyaltyWallet wallet = patientLoyaltyWalletRepository.findByProfileIdForUpdate(patient.getProfileId())
-                .orElseGet(() -> {
-                    PatientLoyaltyWallet w = new PatientLoyaltyWallet();
-                    w.setPatientProfile(patient);
-                    w.setCurrentPoints(0);
-                    w.setTotalSpentAmount(BigDecimal.ZERO);
-                    return patientLoyaltyWalletRepository.save(w);
-                });
+        PatientProfile lockedPatient = patientProfileRepository.findByIdForUpdate(patient.getProfileId())
+                .orElse(patient);
 
         BigDecimal spendPerPoint = new BigDecimal("10000.00");
-        if (patient.getMembershipTier() != null && patient.getMembershipTier().getSpendPerPoint() != null) {
-            spendPerPoint = patient.getMembershipTier().getSpendPerPoint();
+        if (lockedPatient.getMembershipTier() != null && lockedPatient.getMembershipTier().getSpendPerPoint() != null) {
+            spendPerPoint = lockedPatient.getMembershipTier().getSpendPerPoint();
         }
 
-        BigDecimal oldSpent = wallet.getTotalSpentAmount() != null ? wallet.getTotalSpentAmount() : BigDecimal.ZERO;
+        BigDecimal oldSpent = lockedPatient.getTotalAccumulatedSpend() != null ? lockedPatient.getTotalAccumulatedSpend() : BigDecimal.ZERO;
         BigDecimal newSpent = oldSpent.add(amount);
 
-        // Tính điểm lũy kế: đảm bảo các khoản thanh toán nhỏ không làm mất phần chi tiêu lẻ dồn lại
         int oldPointsEarned = oldSpent.divide(spendPerPoint, 0, RoundingMode.FLOOR).intValue();
         int newPointsEarned = newSpent.divide(spendPerPoint, 0, RoundingMode.FLOOR).intValue();
         int earnedPoints = newPointsEarned - oldPointsEarned;
 
-        wallet.setTotalSpentAmount(newSpent);
+        lockedPatient.setTotalAccumulatedSpend(newSpent);
+        int currentPoints = lockedPatient.getLoyaltyPointsBalance() != null ? lockedPatient.getLoyaltyPointsBalance() : 0;
         if (earnedPoints > 0) {
-            wallet.setCurrentPoints(wallet.getCurrentPoints() + earnedPoints);
+            currentPoints += earnedPoints;
+            lockedPatient.setLoyaltyPointsBalance(currentPoints);
         }
-        patientLoyaltyWalletRepository.save(wallet);
+        patientProfileRepository.save(lockedPatient);
 
-        PointTransaction pt = null;
+        PatientLoyaltyLedger entry = null;
         if (earnedPoints > 0) {
-            pt = new PointTransaction();
-            pt.setPatientProfile(patient);
-            pt.setInvoice(payment.getInvoice());
-            pt.setPayment(payment);
-            pt.setTransactionType(PointTransactionType.EARN);
-            pt.setPoints(earnedPoints);
-            pt.setBalanceAfter(wallet.getCurrentPoints());
-            pt.setReason("Tích " + earnedPoints + " điểm từ thanh toán (" + payment.getPaymentCode() + ")");
-            pt = pointTransactionRepository.save(pt);
+            entry = new PatientLoyaltyLedger();
+            entry.setPatientProfile(lockedPatient);
+            entry.setEntryType(LoyaltyLedgerEntryType.POINT_EARN);
+            entry.setPointsDelta(earnedPoints);
+            entry.setPointsBalanceAfter(currentPoints);
+            entry.setReferenceType("PAYMENT");
+            entry.setReferenceId(payment.getPaymentId());
+            entry.setNotes("Tích " + earnedPoints + " điểm từ thanh toán (" + payment.getPaymentCode() + ")");
+            entry = patientLoyaltyLedgerRepository.save(entry);
         }
 
-        // Tự động kiểm tra và nâng hạng thành viên cao nhất đủ điều kiện
-        membershipTierService.recalculatePatientTier(patient.getProfileId());
+        membershipTierService.recalculatePatientTier(lockedPatient.getProfileId());
 
-        return pt;
+        return entry;
     }
 
-    /**
-     * [Chức năng]: Giảm trừ tổng chi tiêu tích lũy và thu hồi điểm tương ứng khi phát sinh phiếu hoàn tiền (Refund).
-     * [Mục đích]: Chống trừ điểm trùng theo mã phiếu hoàn tiền, khóa ví điểm (findByProfileIdForUpdate), cập nhật lại số dư điểm không âm, ghi PointTransaction loại ADJUST và gọi MembershipTierService.recalculatePatientTier để đánh giá lại hạng thành viên.
-     */
     @Override
-    public PointTransaction recordRefundAdjustment(FinancialTransaction refund) {
+    public PatientLoyaltyLedger recordRefundAdjustment(FinancialTransaction refund) {
         if (refund == null || refund.getAmount() == null || refund.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             return null;
         }
@@ -302,62 +255,56 @@ public class LoyaltyServiceImpl implements LoyaltyService {
             return null;
         }
 
-        // Chống trừ điểm lặp cho cùng một phiếu hoàn tiền
-        if (refund.getRefundCode() != null && pointTransactionRepository.existsByReasonContaining(refund.getRefundCode())) {
+        if (refund.getRefundCode() != null && patientLoyaltyLedgerRepository.existsByNotesContaining(refund.getRefundCode())) {
             return null;
         }
 
-        PatientLoyaltyWallet wallet = patientLoyaltyWalletRepository.findByProfileIdForUpdate(patient.getProfileId())
+        PatientProfile lockedPatient = patientProfileRepository.findByIdForUpdate(patient.getProfileId())
                 .orElse(null);
-        if (wallet == null) {
+        if (lockedPatient == null) {
             return null;
         }
 
         BigDecimal spendPerPoint = new BigDecimal("10000.00");
-        if (patient.getMembershipTier() != null && patient.getMembershipTier().getSpendPerPoint() != null) {
-            spendPerPoint = patient.getMembershipTier().getSpendPerPoint();
+        if (lockedPatient.getMembershipTier() != null && lockedPatient.getMembershipTier().getSpendPerPoint() != null) {
+            spendPerPoint = lockedPatient.getMembershipTier().getSpendPerPoint();
         }
 
-        BigDecimal oldSpent = wallet.getTotalSpentAmount() != null ? wallet.getTotalSpentAmount() : BigDecimal.ZERO;
+        BigDecimal oldSpent = lockedPatient.getTotalAccumulatedSpend() != null ? lockedPatient.getTotalAccumulatedSpend() : BigDecimal.ZERO;
         BigDecimal newSpent = oldSpent.subtract(refund.getAmount()).max(BigDecimal.ZERO);
 
         int oldPointsEarned = oldSpent.divide(spendPerPoint, 0, RoundingMode.FLOOR).intValue();
         int newPointsEarned = newSpent.divide(spendPerPoint, 0, RoundingMode.FLOOR).intValue();
         int pointsToDeduct = oldPointsEarned - newPointsEarned;
 
-        wallet.setTotalSpentAmount(newSpent);
-
-        // Trừ điểm tương ứng
+        lockedPatient.setTotalAccumulatedSpend(newSpent);
+        int currentPoints = lockedPatient.getLoyaltyPointsBalance() != null ? lockedPatient.getLoyaltyPointsBalance() : 0;
         if (pointsToDeduct > 0) {
-            int newPoints = wallet.getCurrentPoints() - pointsToDeduct;
-            wallet.setCurrentPoints(Math.max(newPoints, 0));
+            currentPoints = Math.max(currentPoints - pointsToDeduct, 0);
+            lockedPatient.setLoyaltyPointsBalance(currentPoints);
         }
-        patientLoyaltyWalletRepository.save(wallet);
+        patientProfileRepository.save(lockedPatient);
 
-        PointTransaction pt = null;
+        PatientLoyaltyLedger entry = null;
         if (pointsToDeduct > 0) {
-            pt = new PointTransaction();
-            pt.setPatientProfile(patient);
-            pt.setInvoice(refund.getInvoice());
-            pt.setTransactionType(PointTransactionType.ADJUST);
-            pt.setPoints(-pointsToDeduct);
-            pt.setBalanceAfter(wallet.getCurrentPoints());
-            pt.setReason("Điều chỉnh trừ " + pointsToDeduct + " điểm do hoàn tiền phiếu " + refund.getRefundCode());
-            pt = pointTransactionRepository.save(pt);
+            entry = new PatientLoyaltyLedger();
+            entry.setPatientProfile(lockedPatient);
+            entry.setEntryType(LoyaltyLedgerEntryType.POINT_ADJUST);
+            entry.setPointsDelta(-pointsToDeduct);
+            entry.setPointsBalanceAfter(currentPoints);
+            entry.setReferenceType("REFUND");
+            entry.setReferenceId(refund.getTxId());
+            entry.setNotes("Điều chỉnh trừ " + pointsToDeduct + " điểm do hoàn tiền phiếu " + refund.getRefundCode());
+            entry = patientLoyaltyLedgerRepository.save(entry);
         }
 
-        // Cập nhật lại hạng nếu chi tiêu giảm
-        membershipTierService.recalculatePatientTier(patient.getProfileId());
+        membershipTierService.recalculatePatientTier(lockedPatient.getProfileId());
 
-        return pt;
+        return entry;
     }
 
-    /**
-     * [Chức năng]: Thực hiện cộng hoặc trừ điểm thủ công vào ví điểm bệnh nhân kèm lý do ghi nhận.
-     * [Mục đích]: Kiểm tra số điểm khác 0 và có lý do hợp lệ, khóa ví điểm (findByProfileIdForUpdate), đảm bảo số dư sau điều chỉnh không âm rồi cập nhật ví và lưu PointTransaction loại ADJUST.
-     */
     @Override
-    public PointTransaction adjustPoints(PointAdjustmentDTO dto, Long staffUserId) {
+    public PatientLoyaltyLedger adjustPoints(PointAdjustmentDTO dto, Long staffUserId) {
         if (dto == null || dto.getProfileId() == null || dto.getPoints() == null) {
             throw new IllegalArgumentException("Dữ liệu điều chỉnh điểm không hợp lệ.");
         }
@@ -368,40 +315,30 @@ public class LoyaltyServiceImpl implements LoyaltyService {
             throw new IllegalArgumentException("Cần cung cấp lý do điều chỉnh điểm.");
         }
 
-        PatientProfile patient = patientProfileRepository.findById(dto.getProfileId())
+        PatientProfile patient = patientProfileRepository.findByIdForUpdate(dto.getProfileId())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy bệnh nhân ID: " + dto.getProfileId()));
 
-        PatientLoyaltyWallet wallet = patientLoyaltyWalletRepository.findByProfileIdForUpdate(patient.getProfileId())
-                .orElseGet(() -> {
-                    PatientLoyaltyWallet w = new PatientLoyaltyWallet();
-                    w.setPatientProfile(patient);
-                    w.setCurrentPoints(0);
-                    w.setTotalSpentAmount(BigDecimal.ZERO);
-                    return patientLoyaltyWalletRepository.save(w);
-                });
-
-        int newBalance = wallet.getCurrentPoints() + dto.getPoints();
+        int currentPoints = patient.getLoyaltyPointsBalance() != null ? patient.getLoyaltyPointsBalance() : 0;
+        int newBalance = currentPoints + dto.getPoints();
         if (newBalance < 0) {
-            throw new IllegalArgumentException("Số điểm sau điều chỉnh không được nhỏ hơn 0. Điểm hiện tại: " + wallet.getCurrentPoints());
+            throw new IllegalArgumentException("Số điểm sau điều chỉnh không được nhỏ hơn 0. Điểm hiện tại: " + currentPoints);
         }
 
-        wallet.setCurrentPoints(newBalance);
-        patientLoyaltyWalletRepository.save(wallet);
+        patient.setLoyaltyPointsBalance(newBalance);
+        patientProfileRepository.save(patient);
 
-        PointTransaction pt = new PointTransaction();
-        pt.setPatientProfile(patient);
-        pt.setTransactionType(PointTransactionType.ADJUST);
-        pt.setPoints(dto.getPoints());
-        pt.setBalanceAfter(newBalance);
-        pt.setReason(dto.getReason().trim());
+        PatientLoyaltyLedger entry = new PatientLoyaltyLedger();
+        entry.setPatientProfile(patient);
+        entry.setEntryType(LoyaltyLedgerEntryType.POINT_ADJUST);
+        entry.setPointsDelta(dto.getPoints());
+        entry.setPointsBalanceAfter(newBalance);
+        entry.setReferenceType("MANUAL_ADJUST");
+        entry.setReferenceId(staffUserId);
+        entry.setNotes(dto.getReason().trim());
 
-        return pointTransactionRepository.save(pt);
+        return patientLoyaltyLedgerRepository.save(entry);
     }
 
-    /**
-     * [Chức năng]: Tìm kiếm danh sách thẻ thành viên bệnh nhân theo từ khóa và chi nhánh ưu tiên.
-     * [Mục đích]: Truy vấn hàng loạt bệnh nhân và ví điểm để tránh N+1 query, tính toán hạng thành viên, tiến độ lên hạng và danh sách quyền lợi trả về danh sách MemberCardDTO cho màn hình tra cứu lễ tân.
-     */
     @Override
     @Transactional(readOnly = true)
     public List<MemberCardDTO> searchMemberCards(String keyword, Long branchId) {
@@ -411,25 +348,16 @@ public class LoyaltyServiceImpl implements LoyaltyService {
             return Collections.emptyList();
         }
 
-        List<Long> profileIds = patients.stream().map(PatientProfile::getProfileId).toList();
-        List<PatientLoyaltyWallet> walletList = patientLoyaltyWalletRepository.findByPatientProfile_ProfileIdIn(profileIds);
-        Map<Long, PatientLoyaltyWallet> walletMap = walletList.stream()
-                .filter(w -> w.getPatientProfile() != null && w.getPatientProfile().getProfileId() != null)
-                .collect(Collectors.toMap(w -> w.getPatientProfile().getProfileId(), w -> w, (w1, w2) -> w1));
-
-        List<MembershipTier> activeTiers = membershipTierRepository.findByIsActiveTrueOrderByMinTotalSpentAsc();
+        List<Promotion> activeTiers = promotionRepository
+                .findByRecordKindAndIsActiveTrueOrderByMinAccumulatedSpendAsc(PromotionRecordKind.MEMBERSHIP_TIER);
 
         List<MemberCardDTO> results = new ArrayList<>();
         for (PatientProfile patient : patients) {
-            PatientLoyaltyWallet wallet = walletMap.get(patient.getProfileId());
-            BigDecimal totalSpent = (wallet != null && wallet.getTotalSpentAmount() != null) ? wallet.getTotalSpentAmount() : BigDecimal.ZERO;
-            Integer currentPoints = (wallet != null && wallet.getCurrentPoints() != null) ? wallet.getCurrentPoints() : 0;
-            LocalDateTime lastUpdated = wallet != null ? wallet.getLastUpdated() : null;
+            BigDecimal totalSpent = patient.getTotalAccumulatedSpend() != null ? patient.getTotalAccumulatedSpend() : BigDecimal.ZERO;
+            Integer currentPoints = patient.getLoyaltyPointsBalance() != null ? patient.getLoyaltyPointsBalance() : 0;
+            LocalDateTime lastUpdated = patient.getUpdatedAt();
 
-            MembershipTier tier = patient.getMembershipTier();
-            if (tier == null) {
-                tier = membershipTierService.findHighestQualifyingTier(totalSpent);
-            }
+            Promotion tier = resolvePatientTier(patient, totalSpent);
 
             MemberCardDTO card = new MemberCardDTO();
             card.setProfileId(patient.getProfileId());
@@ -449,9 +377,9 @@ public class LoyaltyServiceImpl implements LoyaltyService {
                 card.setTierId(tier.getTierId());
                 card.setTierCode(tier.getTierCode());
                 card.setTierName(tier.getTierName());
-                card.setDiscountPercent(tier.getDiscountPercent() != null ? tier.getDiscountPercent() : BigDecimal.ZERO);
-                card.setSpendPerPoint(tier.getSpendPerPoint() != null ? tier.getSpendPerPoint() : new BigDecimal("10000.00"));
-                card.setPointValue(tier.getPointValue() != null ? tier.getPointValue() : new BigDecimal("10.00"));
+                card.setDiscountPercent(tier.getDiscountPercent());
+                card.setSpendPerPoint(tier.getSpendPerPoint());
+                card.setPointValue(tier.getPointValue());
             }
 
             card.setCurrentPoints(currentPoints);

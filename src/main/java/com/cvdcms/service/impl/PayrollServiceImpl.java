@@ -31,17 +31,18 @@ public class PayrollServiceImpl implements PayrollService {
     private final PayrollRepository payrollRepository;
     private final FinancialTransactionRepository financialTransactionRepository;
     private final StaffShiftRepository staffShiftRepository;
-    private final ServiceCommissionRepository serviceCommissionRepository;
     private final StaffProfileRepository staffProfileRepository;
     private final BranchRepository branchRepository;
     private final UserRepository userRepository;
+
+    @Autowired(required = false)
+    private com.cvdcms.service.ServiceCommissionService serviceCommissionService;
 
     @Autowired
     public PayrollServiceImpl(
             PayrollRepository payrollRepository,
             FinancialTransactionRepository financialTransactionRepository,
             StaffShiftRepository staffShiftRepository,
-            ServiceCommissionRepository serviceCommissionRepository,
             StaffProfileRepository staffProfileRepository,
             BranchRepository branchRepository,
             UserRepository userRepository
@@ -49,7 +50,6 @@ public class PayrollServiceImpl implements PayrollService {
         this.payrollRepository = payrollRepository;
         this.financialTransactionRepository = financialTransactionRepository;
         this.staffShiftRepository = staffShiftRepository;
-        this.serviceCommissionRepository = serviceCommissionRepository;
         this.staffProfileRepository = staffProfileRepository;
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
@@ -239,11 +239,12 @@ public class PayrollServiceImpl implements PayrollService {
 
             List<Long> boundCommissionIds = new ArrayList<>();
             BigDecimal commission = BigDecimal.ZERO;
-            if (serviceCommissionRepository != null) {
-                List<ServiceCommission> lockedComms = serviceCommissionRepository.findPendingUnboundCommissionsForStaffInPeriodForUpdate(
-                        staff.getStaffId(), periodStartDateTime, periodEndDateExclusive);
+            if (serviceCommissionService != null) {
+                List<com.cvdcms.DTO.ServiceCommissionView> lockedComms = serviceCommissionService
+                        .findPendingUnboundCommissionsForStaffInPeriod(
+                                staff.getStaffId(), periodStartDateTime, periodEndDateExclusive);
                 if (lockedComms != null) {
-                    for (ServiceCommission sc : lockedComms) {
+                    for (var sc : lockedComms) {
                         if (sc.getCommissionAmount() != null) {
                             commission = commission.add(sc.getCommissionAmount());
                         }
@@ -357,11 +358,12 @@ public class PayrollServiceImpl implements PayrollService {
 
         BigDecimal newCommission = BigDecimal.ZERO;
         List<Long> commIds = new ArrayList<>();
-        if (serviceCommissionRepository != null && row.getStaff() != null) {
-            List<ServiceCommission> comms = serviceCommissionRepository.findPendingUnboundCommissionsForStaffInPeriodForUpdate(
-                    row.getStaff().getStaffId(), startDt, endDt);
+        if (serviceCommissionService != null && row.getStaff() != null) {
+            List<com.cvdcms.DTO.ServiceCommissionView> comms = serviceCommissionService
+                    .findPendingUnboundCommissionsForStaffInPeriod(
+                            row.getStaff().getStaffId(), startDt, endDt);
             if (comms != null) {
-                for (ServiceCommission sc : comms) {
+                for (var sc : comms) {
                     if (sc.getStatus() == CommissionStatus.PENDING
                             && (sc.getPerformedService() == null || sc.getPerformedService().getStatus() == PerformedServiceStatus.COMPLETED)
                             && sc.getCommissionAmount() != null) {
@@ -607,14 +609,8 @@ public class PayrollServiceImpl implements PayrollService {
         }
         payrollRepository.saveAll(rows);
 
-        if (serviceCommissionRepository != null && !allCommissionIds.isEmpty()) {
-            List<ServiceCommission> comms = serviceCommissionRepository.findAllById(allCommissionIds);
-            for (ServiceCommission sc : comms) {
-                if (sc.getStatus() == CommissionStatus.PENDING) {
-                    sc.setStatus(CommissionStatus.PAID);
-                }
-            }
-            serviceCommissionRepository.saveAll(comms);
+        if (serviceCommissionService != null && !allCommissionIds.isEmpty()) {
+            serviceCommissionService.markCommissionsPaid(allCommissionIds);
         }
 
         PayrollPeriodView paidView = toPeriodView(rows);
@@ -662,8 +658,8 @@ public class PayrollServiceImpl implements PayrollService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ServiceCommission> getLateUnboundCommissionsForPeriod(Long periodId, Long currentUserId) {
-        if (serviceCommissionRepository == null) return Collections.emptyList();
+    public List<com.cvdcms.DTO.ServiceCommissionView> getLateUnboundCommissionsForPeriod(Long periodId, Long currentUserId) {
+        if (serviceCommissionService == null) return Collections.emptyList();
         Payroll anchor = payrollRepository.findWithDetailsById(periodId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy kỳ lương: " + periodId));
         validateBranchAccess(anchor.getBranch().getBranchId(), currentUserId);
@@ -681,8 +677,9 @@ public class PayrollServiceImpl implements PayrollService {
                 .collect(Collectors.toSet());
 
         LocalDate start = LocalDate.of(resolveYear(anchor), resolveMonth(anchor), 1);
-        List<ServiceCommission> unbound = serviceCommissionRepository.findUnboundPendingCommissionsForStaffListInPeriod(
-                staffIds, start.atStartOfDay(), start.plusMonths(1).atStartOfDay());
+        List<com.cvdcms.DTO.ServiceCommissionView> unbound = serviceCommissionService
+                .findPendingUnboundCommissionsForStaffListInPeriod(
+                        staffIds, start.atStartOfDay(), start.plusMonths(1).atStartOfDay());
         if (unbound == null) return Collections.emptyList();
         return unbound.stream().filter(sc -> !boundIds.contains(sc.getCommissionId())).toList();
     }

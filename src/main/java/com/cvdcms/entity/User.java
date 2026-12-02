@@ -89,7 +89,7 @@ public class User {
 
     // Một tài khoản có thể quản lý nhiều hồ sơ bệnh nhân
     @OneToMany(
-            mappedBy = "user",
+            mappedBy = "ownerUser",
             fetch = FetchType.LAZY
     )
     private Set<PatientProfile> patientProfiles = new HashSet<>();

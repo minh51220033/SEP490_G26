@@ -7,8 +7,6 @@ import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.entity.enums.TokenType;
 import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
-import com.cvdcms.entity.AccountPatientProfile;
-import com.cvdcms.repository.AccountPatientProfileRepository;
 import com.cvdcms.repository.*;
 import com.cvdcms.security.RbacCatalog;
 import com.cvdcms.service.PatientProfileService;
@@ -51,7 +49,6 @@ public class ProfileController {
     private final PatientProfileRepository patientProfileRepository;
     private final PatientProfileService patientProfileService;
     private final StaffProfileRepository staffProfileRepository;
-    private final AccountPatientProfileRepository accountPatientProfileRepository;
 
     @Autowired(required = false)
     private SystemAuditLogRepository systemAuditLogRepository;
@@ -65,8 +62,7 @@ public class ProfileController {
             BranchRepository branchRepository,
             PatientProfileRepository patientProfileRepository,
             PatientProfileService patientProfileService,
-            StaffProfileRepository staffProfileRepository,
-            AccountPatientProfileRepository accountPatientProfileRepository) {
+            StaffProfileRepository staffProfileRepository) {
 
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -74,7 +70,6 @@ public class ProfileController {
         this.patientProfileRepository = patientProfileRepository;
         this.patientProfileService = patientProfileService;
         this.staffProfileRepository = staffProfileRepository;
-        this.accountPatientProfileRepository = accountPatientProfileRepository;
     }
 
     // =========================================================
@@ -120,44 +115,7 @@ public class ProfileController {
         if (user == null || user.getUserId() == null) {
             return Collections.emptyList();
         }
-        Map<Long, PatientProfile> merged = new LinkedHashMap<>();
-
-        List<PatientProfile> directProfiles = patientProfileRepository
-                .findByUser_UserIdOrderByIsDefaultDescProfileIdDesc(user.getUserId());
-
-        for (PatientProfile profile : directProfiles) {
-            merged.put(profile.getProfileId(), profile);
-            if (accountPatientProfileRepository.findByProfile_ProfileId(profile.getProfileId()).isEmpty()) {
-                AccountPatientProfile link = new AccountPatientProfile();
-                link.setAccount(user);
-                link.setProfile(profile);
-                link.setAccessType(Boolean.TRUE.equals(profile.getIsDefault())
-                        ? AccountPatientProfile.AccessType.SELF
-                        : AccountPatientProfile.AccessType.DEPENDENT);
-                accountPatientProfileRepository.save(link);
-            }
-        }
-
-        List<AccountPatientProfile> linkedProfiles = accountPatientProfileRepository
-                .findByAccount_UserIdOrderByProfile_ProfileIdDesc(user.getUserId());
-        for (AccountPatientProfile link : linkedProfiles) {
-            if (link.getProfile() != null) {
-                merged.putIfAbsent(link.getProfile().getProfileId(), link.getProfile());
-            }
-        }
-
-        List<PatientProfile> result = new ArrayList<>(merged.values());
-        result.sort((a, b) -> {
-            boolean aDef = Boolean.TRUE.equals(a.getIsDefault());
-            boolean bDef = Boolean.TRUE.equals(b.getIsDefault());
-            if (aDef != bDef) {
-                return aDef ? -1 : 1;
-            }
-            return Long.compare(
-                    b.getProfileId() != null ? b.getProfileId() : 0L,
-                    a.getProfileId() != null ? a.getProfileId() : 0L);
-        });
-        return result;
+        return patientProfileRepository.findByUser_UserIdOrderByIsDefaultDescProfileIdDesc(user.getUserId());
     }
 
     /**

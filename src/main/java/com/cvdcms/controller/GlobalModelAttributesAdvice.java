@@ -3,7 +3,7 @@ package com.cvdcms.controller;
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.PatientProfile;
 import com.cvdcms.entity.Service;
-import com.cvdcms.entity.ServiceCategory;
+import com.cvdcms.DTO.ServiceCategoryDTO;
 import com.cvdcms.entity.User;
 import com.cvdcms.repository.PatientProfileRepository;
 import com.cvdcms.repository.UserRepository;
@@ -389,7 +389,7 @@ public class GlobalModelAttributesAdvice {
     }
 
     @ModelAttribute("headerServiceCategories")
-    public List<ServiceCategory> populateHeaderServiceCategories() {
+    public List<ServiceCategoryDTO> populateHeaderServiceCategories() {
         ServiceCatalogService catalogService = serviceCatalogServiceProvider != null
                 ? serviceCatalogServiceProvider.getIfAvailable()
                 : null;

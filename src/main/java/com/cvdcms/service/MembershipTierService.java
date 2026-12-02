@@ -1,28 +1,28 @@
 package com.cvdcms.service;
 
 import com.cvdcms.DTO.MembershipTierDTO;
-import com.cvdcms.entity.MembershipTier;
+import com.cvdcms.entity.Promotion;
 
 import java.math.BigDecimal;
 import java.util.List;
 
 public interface MembershipTierService {
 
-    List<MembershipTier> getAllTiers();
+    List<Promotion> getAllTiers();
 
-    List<MembershipTier> getActiveTiers();
+    List<Promotion> getActiveTiers();
 
-    MembershipTier getTierById(Long tierId);
+    Promotion getTierById(Long tierId);
 
-    MembershipTier getTierByCode(String tierCode);
+    Promotion getTierByCode(String tierCode);
 
-    MembershipTier createTier(MembershipTierDTO dto);
+    Promotion createTier(MembershipTierDTO dto);
 
-    MembershipTier updateTier(Long tierId, MembershipTierDTO dto);
+    Promotion updateTier(Long tierId, MembershipTierDTO dto);
 
-    MembershipTier toggleTierStatus(Long tierId);
+    Promotion toggleTierStatus(Long tierId);
 
-    MembershipTier findHighestQualifyingTier(BigDecimal totalSpent);
+    Promotion findHighestQualifyingTier(BigDecimal totalSpent);
 
     void recalculatePatientTier(Long profileId);
 }

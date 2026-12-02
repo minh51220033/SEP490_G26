@@ -37,7 +37,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @Query("""
         SELECT new com.cvdcms.repository.AppointmentLockSnapshot(
             a.appointmentId, p.profileId, b.branchId, d.staffId,
-            a.appointmentDate, a.expectedTime, a.preferredSession, a.status)
+            a.appointmentDate, a.expectedTime, a.schedulingSnapshot, a.status)
         FROM Appointment a
         LEFT JOIN a.patientProfile p
         LEFT JOIN a.branch b
@@ -187,6 +187,23 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     """)
     List<Appointment> findActiveByDoctorIdsAndDateWithDetails(
             @Param("doctorIds") Collection<Long> doctorIds,
+            @Param("appointmentDate") LocalDate appointmentDate,
+            @Param("statuses") Collection<AppointmentStatus> statuses);
+
+    @Query("""
+        SELECT a FROM Appointment a
+        JOIN FETCH a.branch b
+        LEFT JOIN FETCH a.doctor d
+        LEFT JOIN FETCH a.service srv
+        LEFT JOIN FETCH a.assignedRoom ar
+        LEFT JOIN FETCH a.assignedChair ac
+        WHERE b.branchId = :branchId
+          AND a.appointmentDate = :appointmentDate
+          AND a.status IN :statuses
+        ORDER BY a.expectedTime ASC, a.appointmentId ASC
+    """)
+    List<Appointment> findActiveByBranchIdAndDateWithDetails(
+            @Param("branchId") Long branchId,
             @Param("appointmentDate") LocalDate appointmentDate,
             @Param("statuses") Collection<AppointmentStatus> statuses);
 }

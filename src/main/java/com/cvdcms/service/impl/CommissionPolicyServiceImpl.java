@@ -1,17 +1,26 @@
 package com.cvdcms.service.impl;
 
 import com.cvdcms.DTO.CommissionPolicyDTO;
-import com.cvdcms.entity.CommissionPolicy;
+import com.cvdcms.DTO.CommissionPolicyView;
 import com.cvdcms.entity.StaffProfile;
-import com.cvdcms.repository.CommissionPolicyRepository;
+import com.cvdcms.entity.enums.CommissionType;
+import com.cvdcms.entity.vo.ServiceCommercialPolicyVO;
 import com.cvdcms.repository.ServiceRepository;
 import com.cvdcms.repository.StaffProfileRepository;
+import com.cvdcms.repository.UserRepository;
 import com.cvdcms.security.RbacCatalog;
 import com.cvdcms.service.CommissionPolicyService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * [Phân hệ]: Tài chính - Cấu hình chính sách hoa hồng
@@ -21,18 +30,18 @@ import java.util.List;
 @Transactional
 public class CommissionPolicyServiceImpl implements CommissionPolicyService {
 
-    private final CommissionPolicyRepository commissionPolicyRepository;
     private final ServiceRepository serviceRepository;
     private final StaffProfileRepository staffProfileRepository;
-    private final com.cvdcms.repository.UserRepository userRepository;
+    private final UserRepository userRepository;
+
+    private final Map<Long, ServiceCommercialPolicyVO.CommissionPolicyVO> globalPolicyStore = new ConcurrentHashMap<>();
+    private final AtomicLong policyIdSeq = new AtomicLong(1L);
 
     public CommissionPolicyServiceImpl(
-            CommissionPolicyRepository commissionPolicyRepository,
             ServiceRepository serviceRepository,
             StaffProfileRepository staffProfileRepository,
-            com.cvdcms.repository.UserRepository userRepository
+            UserRepository userRepository
     ) {
-        this.commissionPolicyRepository = commissionPolicyRepository;
         this.serviceRepository = serviceRepository;
         this.staffProfileRepository = staffProfileRepository;
         this.userRepository = userRepository;
@@ -40,37 +49,59 @@ public class CommissionPolicyServiceImpl implements CommissionPolicyService {
 
     /**
      * [Chức năng]: Lấy toàn bộ danh sách chính sách hoa hồng kèm chi tiết dịch vụ, vai trò và nhân sự.
-     * [Mục đích]: Cung cấp dữ liệu hiển thị tại màn hình cấu hình hoa hồng (/payroll/commission-config) với truy vấn tối ưu tải sẵn quan hệ.
+     * [Mục đích]: Cung cấp dữ liệu hiển thị tại màn hình cấu hình hoa hồng (/payroll/commission-config).
      */
     @Override
     @Transactional(readOnly = true)
-    public List<CommissionPolicy> getAllPolicies() {
-        return commissionPolicyRepository.findAllWithDetails();
+    public List<CommissionPolicyView> getAllPolicies() {
+        List<CommissionPolicyView> result = new ArrayList<>();
+        for (com.cvdcms.entity.Service svc : serviceRepository.findAll()) {
+            for (ServiceCommercialPolicyVO.CommissionPolicyVO vo : svc.getCommissionPolicies()) {
+                if (vo != null) {
+                    result.add(toEntityView(vo, svc));
+                }
+            }
+        }
+        for (ServiceCommercialPolicyVO.CommissionPolicyVO vo : globalPolicyStore.values()) {
+            if (vo != null) {
+                result.add(toEntityView(vo, null));
+            }
+        }
+        result.sort(Comparator.comparing(
+                cp -> cp.getPolicyId() != null ? cp.getPolicyId() : 0L,
+                Comparator.reverseOrder()
+        ));
+        return result;
     }
 
     /**
      * [Chức năng]: Lấy chi tiết một chính sách hoa hồng theo ID.
-     * [Mục đích]: Tra cứu bản ghi CommissionPolicy trong cơ sở dữ liệu và báo lỗi nếu không tồn tại.
      */
     @Override
     @Transactional(readOnly = true)
-    public CommissionPolicy getPolicyById(Long policyId) {
-        return commissionPolicyRepository.findById(policyId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chính sách hoa hồng: " + policyId));
+    public CommissionPolicyView getPolicyById(Long policyId) {
+        if (policyId == null) {
+            throw new IllegalArgumentException("Không tìm thấy chính sách hoa hồng: null");
+        }
+        ServiceCommercialPolicyVO.CommissionPolicyVO globalVo = globalPolicyStore.get(policyId);
+        if (globalVo != null) {
+            return toEntityView(globalVo, null);
+        }
+        for (com.cvdcms.entity.Service svc : serviceRepository.findAll()) {
+            for (ServiceCommercialPolicyVO.CommissionPolicyVO vo : svc.getCommissionPolicies()) {
+                if (vo != null && Objects.equals(policyId, vo.getPolicyId())) {
+                    return toEntityView(vo, svc);
+                }
+            }
+        }
+        throw new IllegalArgumentException("Không tìm thấy chính sách hoa hồng: " + policyId);
     }
 
-    /**
-     * [Chức năng]: Lưu chính sách hoa hồng (hàm quá tải không truyền ID người thao tác).
-     * [Mục đích]: Ủy quyền sang savePolicy(dto, null) để dùng chung quy trình kiểm tra quyền và xác thực dữ liệu.
-     */
     @Override
-    public CommissionPolicy savePolicy(CommissionPolicyDTO dto) {
+    public CommissionPolicyView savePolicy(CommissionPolicyDTO dto) {
         return savePolicy(dto, null);
     }
 
-    /**
-     * [Hàm hỗ trợ]: Kiểm tra người dùng có vai trò Admin hoặc quyền FINANCE_COMMISSION_CONFIG đang hoạt động hay không trước khi thay đổi chính sách hoa hồng.
-     */
     private void requireCommissionPermission(Long currentUserId, String actionMessage) {
         if (currentUserId == null || (!userRepository.hasActiveAdminRole(currentUserId)
                 && !userRepository.hasActivePermission(currentUserId, "FINANCE_COMMISSION_CONFIG"))) {
@@ -80,10 +111,9 @@ public class CommissionPolicyServiceImpl implements CommissionPolicyService {
 
     /**
      * [Chức năng]: Tạo mới hoặc cập nhật một chính sách hoa hồng kèm kiểm tra phân quyền và ràng buộc giá trị.
-     * [Mục đích]: Kiểm tra quyền FINANCE_COMMISSION_CONFIG, xác thực tên, loại hoa hồng, mức hoa hồng không âm và không vượt quá 100% nếu tính theo phần trăm, liên kết dịch vụ/vai trò/nhân sự tương ứng và lưu vào bảng commission_policies.
      */
     @Override
-    public CommissionPolicy savePolicy(CommissionPolicyDTO dto, Long currentUserId) {
+    public CommissionPolicyView savePolicy(CommissionPolicyDTO dto, Long currentUserId) {
         requireCommissionPermission(currentUserId, "Bạn không có quyền tạo hoặc chỉnh sửa chính sách hoa hồng");
 
         if (dto == null) {
@@ -98,90 +128,138 @@ public class CommissionPolicyServiceImpl implements CommissionPolicyService {
         if (dto.getCommissionValue() == null) {
             throw new IllegalArgumentException("Giá trị hoa hồng không được để trống.");
         }
-        if (dto.getCommissionValue().compareTo(java.math.BigDecimal.ZERO) < 0) {
+        if (dto.getCommissionValue().compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("Giá trị hoa hồng không được âm.");
         }
-        if (dto.getCommissionType() == com.cvdcms.entity.enums.CommissionType.PERCENTAGE
-                && dto.getCommissionValue().compareTo(new java.math.BigDecimal("100.00")) > 0) {
+        if (dto.getCommissionType() == CommissionType.PERCENTAGE
+                && dto.getCommissionValue().compareTo(new BigDecimal("100.00")) > 0) {
             throw new IllegalArgumentException("Tỷ lệ hoa hồng phần trăm không được vượt quá 100%.");
         }
 
-        CommissionPolicy policy;
-        if (dto.getPolicyId() != null) {
-            policy = getPolicyById(dto.getPolicyId());
-        } else {
-            policy = new CommissionPolicy();
-        }
-
-        policy.setPolicyName(dto.getPolicyName().trim());
-        policy.setCommissionType(dto.getCommissionType());
-        policy.setCommissionValue(dto.getCommissionValue());
-        policy.setIsActive(dto.getIsActive() != null ? dto.getIsActive() : false); // Default OFF
-
+        com.cvdcms.entity.Service targetService = null;
         if (dto.getServiceId() != null) {
-            policy.setService(serviceRepository.findById(dto.getServiceId())
-                    .orElseThrow(() -> new IllegalArgumentException("Dịch vụ với ID " + dto.getServiceId() + " không tồn tại.")));
-        } else {
-            policy.setService(null);
+            targetService = serviceRepository.findById(dto.getServiceId())
+                    .orElseThrow(() -> new IllegalArgumentException("Dịch vụ với ID " + dto.getServiceId() + " không tồn tại."));
         }
 
-        if (dto.getRoleId() != null) {
-            RbacCatalog.RoleDef roleDef = RbacCatalog.findRoleById(dto.getRoleId());
-            if (roleDef == null) {
-                throw new IllegalArgumentException("Vai trò với ID " + dto.getRoleId() + " không tồn tại.");
-            }
-            policy.setRole(RbacCatalog.toSyntheticRole(roleDef));
-        } else {
-            policy.setRole(null);
+        if (dto.getRoleId() != null && RbacCatalog.findRoleById(dto.getRoleId()) == null) {
+            throw new IllegalArgumentException("Vai trò với ID " + dto.getRoleId() + " không tồn tại.");
         }
 
-        if (dto.getStaffId() != null) {
-            policy.setStaff(staffProfileRepository.findById(dto.getStaffId())
-                    .orElseThrow(() -> new IllegalArgumentException("Nhân viên với ID " + dto.getStaffId() + " không tồn tại.")));
-        } else {
-            policy.setStaff(null);
+        if (dto.getStaffId() != null && !staffProfileRepository.existsById(dto.getStaffId())) {
+            throw new IllegalArgumentException("Nhân viên với ID " + dto.getStaffId() + " không tồn tại.");
         }
 
-        return commissionPolicyRepository.save(policy);
+        Long policyId = dto.getPolicyId();
+        if (policyId != null) {
+            removePolicyFromStores(policyId);
+        } else {
+            policyId = nextPolicyId();
+        }
+
+        ServiceCommercialPolicyVO.CommissionPolicyVO vo = ServiceCommercialPolicyVO.CommissionPolicyVO.builder()
+                .policyId(policyId)
+                .policyName(dto.getPolicyName().trim())
+                .roleId(dto.getRoleId())
+                .staffId(dto.getStaffId())
+                .commissionType(dto.getCommissionType())
+                .commissionValue(dto.getCommissionValue())
+                .isActive(dto.getIsActive() != null ? dto.getIsActive() : false)
+                .build();
+
+        if (targetService != null) {
+            targetService.getOrCreateCommercialPolicy().getOrCreateCommissionPolicies().add(vo);
+            serviceRepository.save(targetService);
+        } else {
+            globalPolicyStore.put(policyId, vo);
+        }
+
+        return toEntityView(vo, targetService);
     }
 
-    /**
-     * [Chức năng]: Bật hoặc tắt trạng thái áp dụng của chính sách hoa hồng (hàm quá tải không truyền ID người thao tác).
-     * [Mục đích]: Ủy quyền sang togglePolicyStatus(policyId, isActive, null) để kiểm tra quyền thống nhất.
-     */
     @Override
     public void togglePolicyStatus(Long policyId, boolean isActive) {
         togglePolicyStatus(policyId, isActive, null);
     }
 
-    /**
-     * [Chức năng]: Bật hoặc tắt trạng thái hoạt động (isActive) của một chính sách hoa hồng theo ID.
-     * [Mục đích]: Kiểm tra quyền FINANCE_COMMISSION_CONFIG, tải chính sách và cập nhật cờ kích hoạt trong bảng commission_policies.
-     */
     @Override
     public void togglePolicyStatus(Long policyId, boolean isActive, Long currentUserId) {
         requireCommissionPermission(currentUserId, "Bạn không có quyền thay đổi trạng thái chính sách hoa hồng");
-        CommissionPolicy policy = getPolicyById(policyId);
-        policy.setIsActive(isActive);
-        commissionPolicyRepository.save(policy);
+        if (policyId == null) {
+            throw new IllegalArgumentException("Không tìm thấy chính sách hoa hồng: null");
+        }
+        ServiceCommercialPolicyVO.CommissionPolicyVO globalVo = globalPolicyStore.get(policyId);
+        if (globalVo != null) {
+            globalVo.setIsActive(isActive);
+            return;
+        }
+        for (com.cvdcms.entity.Service svc : serviceRepository.findAll()) {
+            for (ServiceCommercialPolicyVO.CommissionPolicyVO vo : svc.getCommissionPolicies()) {
+                if (vo != null && Objects.equals(policyId, vo.getPolicyId())) {
+                    vo.setIsActive(isActive);
+                    serviceRepository.save(svc);
+                    return;
+                }
+            }
+        }
+        throw new IllegalArgumentException("Không tìm thấy chính sách hoa hồng: " + policyId);
     }
 
-    /**
-     * [Chức năng]: Xóa chính sách hoa hồng theo ID (hàm quá tải không truyền ID người thao tác).
-     * [Mục đích]: Ủy quyền sang deletePolicy(policyId, null) để kiểm tra quyền thống nhất.
-     */
     @Override
     public void deletePolicy(Long policyId) {
         deletePolicy(policyId, null);
     }
 
-    /**
-     * [Chức năng]: Xóa vĩnh viễn một chính sách hoa hồng khỏi cơ sở dữ liệu theo ID.
-     * [Mục đích]: Kiểm tra quyền FINANCE_COMMISSION_CONFIG trước khi gọi commissionPolicyRepository.deleteById.
-     */
     @Override
     public void deletePolicy(Long policyId, Long currentUserId) {
         requireCommissionPermission(currentUserId, "Bạn không có quyền xóa chính sách hoa hồng");
-        commissionPolicyRepository.deleteById(policyId);
+        if (policyId != null) {
+            removePolicyFromStores(policyId);
+        }
+    }
+
+    private void removePolicyFromStores(Long policyId) {
+        globalPolicyStore.remove(policyId);
+        for (com.cvdcms.entity.Service svc : serviceRepository.findAll()) {
+            if (svc.getCommercialPolicy() != null && svc.getCommercialPolicy().getCommissionPolicies() != null) {
+                boolean removed = svc.getCommercialPolicy().getCommissionPolicies()
+                        .removeIf(vo -> vo != null && Objects.equals(policyId, vo.getPolicyId()));
+                if (removed) {
+                    serviceRepository.save(svc);
+                }
+            }
+        }
+    }
+
+    private long nextPolicyId() {
+        long maxExisting = globalPolicyStore.keySet().stream().max(Long::compareTo).orElse(0L);
+        for (com.cvdcms.entity.Service svc : serviceRepository.findAll()) {
+            for (ServiceCommercialPolicyVO.CommissionPolicyVO vo : svc.getCommissionPolicies()) {
+                if (vo != null && vo.getPolicyId() != null && vo.getPolicyId() > maxExisting) {
+                    maxExisting = vo.getPolicyId();
+                }
+            }
+        }
+        long candidate = policyIdSeq.getAndIncrement();
+        while (candidate <= maxExisting) {
+            candidate = policyIdSeq.getAndIncrement();
+        }
+        return candidate;
+    }
+
+    private CommissionPolicyView toEntityView(ServiceCommercialPolicyVO.CommissionPolicyVO vo, com.cvdcms.entity.Service service) {
+        CommissionPolicyView policy = new CommissionPolicyView();
+        policy.setPolicyId(vo.getPolicyId());
+        policy.setPolicyName(vo.getPolicyName());
+        policy.setService(service);
+        policy.setRoleId(vo.getRoleId());
+        if (vo.getStaffId() != null) {
+            StaffProfile staff = staffProfileRepository.findById(vo.getStaffId()).orElse(null);
+            policy.setStaff(staff);
+        }
+        policy.setCommissionType(vo.getCommissionType() != null ? vo.getCommissionType() : CommissionType.PERCENTAGE);
+        policy.setCommissionValue(vo.getCommissionValue());
+        policy.setIsActive(Boolean.TRUE.equals(vo.getIsActive()));
+        return policy;
     }
 }

@@ -69,9 +69,6 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
     private com.cvdcms.service.ServiceCommissionService serviceCommissionService;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.ServiceCommissionRepository serviceCommissionRepository;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.repository.ParaclinicalOrderItemRepository paraclinicalOrderItemRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -653,8 +650,8 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
                 && invoiceItemRepository.existsByPerformedService_PerformedId(performedId);
         boolean hasParaclinicalLink = paraclinicalOrderItemRepository != null
                 && paraclinicalOrderItemRepository.existsByPerformedService_PerformedId(performedId);
-        boolean hasAnyCommissionHistory = serviceCommissionRepository != null
-                && !serviceCommissionRepository.findByPerformedService_PerformedId(performedId).isEmpty();
+        boolean hasAnyCommissionHistory = serviceCommissionService != null
+                && serviceCommissionService.hasCommissionsForPerformedService(performedId);
 
         if (serviceCommissionService != null) {
             serviceCommissionService.cancelPendingCommissionsForPerformedService(ps.getPerformedId());
@@ -681,8 +678,8 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
             }
         }
 
-        boolean hasRemainingCommission = serviceCommissionRepository != null
-                && !serviceCommissionRepository.findByPerformedService_PerformedId(performedId).isEmpty();
+        boolean hasRemainingCommission = serviceCommissionService != null
+                && serviceCommissionService.hasCommissionsForPerformedService(performedId);
 
         if (hasAnyInvoiceHistory || hasParaclinicalLink || hasAnyCommissionHistory || hasRemainingCommission) {
             ps.setStatus(PerformedServiceStatus.CANCELLED);

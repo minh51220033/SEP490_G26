@@ -31,7 +31,6 @@ public class PortalAppointmentService {
     private final SystemAuditLogRepository histories;
     private final BranchRepository branches;
     private final AppointmentBookingLockRepository lockedBranches;
-    private final PortalBookingRequestRepository bookingRequests;
     private final ServiceRepository services;
     private final StaffProfileRepository staff;
     private final CrmTaskRepository careTasks;
@@ -58,12 +57,12 @@ public class PortalAppointmentService {
     public PortalAppointmentService(PortalAccess access, PortalAppointmentRepository appointments,
             SystemAuditLogRepository histories, BranchRepository branches,
             AppointmentBookingLockRepository lockedBranches,
-            PortalBookingRequestRepository bookingRequests, ServiceRepository services, StaffProfileRepository staff,
+            ServiceRepository services, StaffProfileRepository staff,
             CrmTaskRepository careTasks, AppointmentPolicyService policy,
             AppointmentLifecycleService lifecycle, AppointmentSlotService slots) {
         this.access = access; this.appointments = appointments; this.histories = histories;
         this.branches = branches; this.lockedBranches = lockedBranches;
-        this.bookingRequests = bookingRequests; this.services = services; this.staff = staff;
+        this.services = services; this.staff = staff;
         this.careTasks = careTasks; this.policy = policy; this.lifecycle = lifecycle; this.slots = slots;
     }
 
@@ -279,7 +278,7 @@ public class PortalAppointmentService {
         if (!Boolean.TRUE.equals(branch.getIsActive())) {
             throw bad("Chi nhánh không hoạt động.");
         }
-        Optional<Appointment> existing = bookingRequests.findById(request.requestKey()).map(PortalBookingRequest::getAppointment);
+        Optional<Appointment> existing = appointments.findByRequestKey(request.requestKey());
         if (existing.isPresent()) {
             Appointment a = existing.get();
             if (!Objects.equals(a.getPatientProfile().getProfileId(), request.profileId())
@@ -322,10 +321,8 @@ public class PortalAppointmentService {
             Appointment appointment = appointments.findById(result.appointmentId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR));
             if (!result.idempotentReplay()) {
-                PortalBookingRequest bookingRequest = new PortalBookingRequest();
-                bookingRequest.setRequestKey(request.requestKey());
-                bookingRequest.setAppointment(appointment);
-                bookingRequests.save(bookingRequest);
+                appointment.setRequestKey(request.requestKey());
+                appointments.save(appointment);
                 history(appointment, user.getUserId(), "CREATE", null, snapshot(appointment), null);
                 if (careEventPublisher != null) {
                     careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.AppointmentUpsertedCareEvent(appointment.getAppointmentId()));
@@ -394,11 +391,8 @@ public class PortalAppointmentService {
         appointment.setInitialSymptoms(clean(request.symptoms()));
         appointment.setSource(AppointmentSource.ONLINE);
         appointment.setStatus(AppointmentStatus.PENDING);
+        appointment.setRequestKey(request.requestKey());
         appointments.saveAndFlush(appointment);
-        PortalBookingRequest bookingRequest = new PortalBookingRequest();
-        bookingRequest.setRequestKey(request.requestKey());
-        bookingRequest.setAppointment(appointment);
-        bookingRequests.save(bookingRequest);
         history(appointment, user.getUserId(), "CREATE", null, snapshot(appointment), null);
         if (careEventPublisher != null && appointment.getAppointmentId() != null) {
             careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.AppointmentUpsertedCareEvent(appointment.getAppointmentId()));
@@ -690,9 +684,8 @@ public class PortalAppointmentService {
         if (request.requestKey() == null || !validKey(request.requestKey())) {
             throw bad("Mã yêu cầu không hợp lệ.");
         }
-        PortalBookingRequest existingReq = bookingRequests.findById(request.requestKey()).orElse(null);
-        if (existingReq != null && existingReq.getAppointment() != null) {
-            Appointment first = existingReq.getAppointment();
+        Appointment first = appointments.findByRequestKey(request.requestKey()).orElse(null);
+        if (first != null) {
             if (!Objects.equals(first.getPatientProfile().getProfileId(), verifiedProfile.getProfileId())) {
                 throw conflict("Mã yêu cầu đã được sử dụng cho hồ sơ khác.");
             }
@@ -788,13 +781,10 @@ public class PortalAppointmentService {
             appointment.setInitialSymptoms(clean(request.symptoms()));
             appointment.setSource(AppointmentSource.ONLINE);
             appointment.setStatus(AppointmentStatus.PENDING);
-            appointments.saveAndFlush(appointment);
             if (i == 0) {
-                PortalBookingRequest bookingRequest = new PortalBookingRequest();
-                bookingRequest.setRequestKey(request.requestKey());
-                bookingRequest.setAppointment(appointment);
-                bookingRequests.save(bookingRequest);
+                appointment.setRequestKey(request.requestKey());
             }
+            appointments.saveAndFlush(appointment);
             history(appointment, user.getUserId(), "CREATE", null, snapshot(appointment), "GROUP:" + groupCode);
             if (careEventPublisher != null && appointment.getAppointmentId() != null) {
                 careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.AppointmentUpsertedCareEvent(appointment.getAppointmentId()));

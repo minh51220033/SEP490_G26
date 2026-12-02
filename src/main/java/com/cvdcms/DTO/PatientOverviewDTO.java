@@ -1,7 +1,5 @@
 package com.cvdcms.DTO;
 
-import com.cvdcms.entity.ReceptionPatientRecord;
-
 import com.cvdcms.DTO.PatientDebtSummaryDTO;
 import com.cvdcms.entity.PatientProfile;
 import lombok.Getter;
@@ -84,7 +82,7 @@ public class PatientOverviewDTO {
         dto.setHasCardiovascularDisease(p.getHasCardiovascularDisease());
         dto.setMedicalHistoryCompleted(p.getMedicalHistoryCompleted());
         if (p.getMembershipTier() != null) {
-            dto.setMembershipTierName(p.getMembershipTier().getTierName());
+            dto.setMembershipTierName(p.getMembershipTier().getPromoName());
         }
         dto.setCreatedAt(p.getCreatedAt());
         dto.setUpdatedAt(p.getUpdatedAt());
@@ -97,51 +95,6 @@ public class PatientOverviewDTO {
             dto.setUnpaidInvoicesCount(debt.getUnpaidInvoicesCount());
         } else if (p.getDepositBalance() != null) {
             dto.setDepositBalance(p.getDepositBalance());
-        }
-        return dto;
-    }
-
-    public static PatientOverviewDTO from(ReceptionPatientRecord r, PatientDebtSummaryDTO debt) {
-        if (r == null) return null;
-        PatientOverviewDTO dto = new PatientOverviewDTO();
-        dto.setId(r.getProfileId());
-        dto.setCode(r.getPatientCode());
-        dto.setFullName(r.getFullName());
-        dto.setDob(r.getDob());
-        dto.setGender(r.getGender());
-        dto.setPhoneNumber(r.getPhoneNumber());
-        dto.setAddress(r.getAddress());
-        if (r.getPreferredBranch() != null) {
-            dto.setBranchId(r.getPreferredBranch().getBranchId());
-            dto.setBranchName(r.getPreferredBranch().getBranchName());
-        }
-        dto.setStatus(r.getStatus());
-        dto.setCustomerSource(r.getCustomerSource() != null ? r.getCustomerSource() : "Trực tiếp");
-        dto.setIdCardNumber(r.getIdCardNumber());
-        dto.setHealthInsuranceNumber(r.getHealthInsuranceNumber());
-        dto.setGuardianName(r.getGuardianName());
-        dto.setGuardianPhone(r.getGuardianPhone());
-        dto.setGuardianRelationship(r.getGuardianRelationship());
-        dto.setAvatarUrl(r.getAvatarUrl());
-        dto.setAllergyDetails(r.getAllergyDetails());
-        dto.setUnderlyingDiseaseDetails(r.getUnderlyingDiseaseDetails());
-        dto.setCardiovascularDetails(null);
-        dto.setHasAllergies(r.getHasAllergies());
-        dto.setHasUnderlyingDisease(r.getHasUnderlyingDisease());
-        dto.setHasCardiovascularDisease(false);
-        dto.setMedicalHistoryCompleted(r.getMedicalHistoryCompleted());
-        dto.setMembershipTierName(null);
-        dto.setCreatedAt(r.getCreatedAt());
-        dto.setUpdatedAt(r.getUpdatedAt());
-
-        if (debt != null) {
-            dto.setDepositBalance(debt.getDepositBalance() != null ? debt.getDepositBalance() : BigDecimal.ZERO);
-            dto.setTotalBilled(debt.getTotalBilled() != null ? debt.getTotalBilled() : BigDecimal.ZERO);
-            dto.setTotalPaid(debt.getTotalPaid() != null ? debt.getTotalPaid() : BigDecimal.ZERO);
-            dto.setTotalDebt(debt.getTotalDebt() != null ? debt.getTotalDebt() : BigDecimal.ZERO);
-            dto.setUnpaidInvoicesCount(debt.getUnpaidInvoicesCount());
-        } else if (r.getDepositBalance() != null) {
-            dto.setDepositBalance(r.getDepositBalance());
         }
         return dto;
     }

@@ -1,28 +1,28 @@
 package com.cvdcms.repository;
 
 import com.cvdcms.entity.PatientProfile;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import jakarta.persistence.LockModeType;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface PatientProfileRepository extends JpaRepository<PatientProfile, Long> {
 
-    // Kiểm tra người dùng đã có hồ sơ mặc định hay chưa
-    boolean existsByUser_UserIdAndIsDefaultTrue(Long userId);
+    List<PatientProfile> findByOwnerUser_UserIdOrderByProfileIdDesc(Long userId);
 
-    // Lấy hồ sơ mặc định của tài khoản
-    Optional<PatientProfile> findFirstByUser_UserIdAndIsDefaultTrue(Long userId);
+    Optional<PatientProfile> findByProfileIdAndOwnerUser_UserId(Long profileId, Long userId);
 
-    // Lấy hồ sơ mặc định của tài khoản có trạng thái chỉ định (ví dụ "ACTIVE")
-    Optional<PatientProfile> findFirstByUser_UserIdAndIsDefaultTrueAndStatus(Long userId, String status);
+    boolean existsByOwnerUser_UserId(Long userId);
+
+    List<PatientProfile> findAllByOwnerUser_UserId(Long userId);
 
     Optional<PatientProfile> findByPatientCode(String patientCode);
 
@@ -30,14 +30,43 @@ public interface PatientProfileRepository extends JpaRepository<PatientProfile, 
 
     boolean existsByPhoneNumberIn(Collection<String> phoneNumbers);
 
-    // Lấy danh sách tất cả hồ sơ thuộc tài khoản đang đăng nhập
-    List<PatientProfile> findByUser_UserIdOrderByIsDefaultDescProfileIdDesc(Long userId);
+    // Compatibility default methods (isDefault is stored in contact_guardian_json)
+    default boolean existsByUser_UserIdAndIsDefaultTrue(Long userId) {
+        return findByOwnerUser_UserIdOrderByProfileIdDesc(userId).stream()
+                .anyMatch(p -> Boolean.TRUE.equals(p.getIsDefault()));
+    }
 
-    Optional<PatientProfile> findByProfileIdAndUser_UserId(Long profileId, Long userId);
+    default Optional<PatientProfile> findFirstByUser_UserIdAndIsDefaultTrue(Long userId) {
+        return findByOwnerUser_UserIdOrderByProfileIdDesc(userId).stream()
+                .filter(p -> Boolean.TRUE.equals(p.getIsDefault()))
+                .findFirst();
+    }
 
-    boolean existsByUser_UserId(Long userId);
+    default Optional<PatientProfile> findFirstByUser_UserIdAndIsDefaultTrueAndStatus(Long userId, String status) {
+        return findByOwnerUser_UserIdOrderByProfileIdDesc(userId).stream()
+                .filter(p -> Boolean.TRUE.equals(p.getIsDefault())
+                        && (status == null || status.equalsIgnoreCase(p.getStatus())))
+                .findFirst();
+    }
 
-    List<PatientProfile> findAllByUser_UserId(Long userId);
+    default List<PatientProfile> findByUser_UserIdOrderByIsDefaultDescProfileIdDesc(Long userId) {
+        return findByOwnerUser_UserIdOrderByProfileIdDesc(userId).stream()
+                .sorted(Comparator.comparing((PatientProfile p) -> Boolean.TRUE.equals(p.getIsDefault())).reversed()
+                        .thenComparing(PatientProfile::getProfileId, Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+    }
+
+    default Optional<PatientProfile> findByProfileIdAndUser_UserId(Long profileId, Long userId) {
+        return findByProfileIdAndOwnerUser_UserId(profileId, userId);
+    }
+
+    default boolean existsByUser_UserId(Long userId) {
+        return existsByOwnerUser_UserId(userId);
+    }
+
+    default List<PatientProfile> findAllByUser_UserId(Long userId) {
+        return findAllByOwnerUser_UserId(userId);
+    }
 
     @Query("""
     SELECT p FROM PatientProfile p
@@ -101,4 +130,12 @@ public interface PatientProfileRepository extends JpaRepository<PatientProfile, 
             @Param("startDate") java.time.LocalDateTime startDate,
             @Param("endDate") java.time.LocalDateTime endDate
     );
+
+    @Query(value = """
+        SELECT * FROM patients
+        WHERE odontogram_state_json IS NOT NULL
+          AND JSON_CONTAINS(odontogram_state_json, CONCAT('{"odontogramId":', :odontogramId, '}'), '$.entries')
+        LIMIT 1
+    """, nativeQuery = true)
+    Optional<PatientProfile> findByOdontogramId(@Param("odontogramId") Long odontogramId);
 }

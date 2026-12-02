@@ -3,8 +3,9 @@ package com.cvdcms.service.impl;
 import com.cvdcms.DTO.IssueVoucherDTO;
 import com.cvdcms.DTO.PromotionDTO;
 import com.cvdcms.entity.*;
+import com.cvdcms.entity.enums.LoyaltyLedgerEntryType;
+import com.cvdcms.entity.enums.PromotionRecordKind;
 import com.cvdcms.entity.enums.PromotionType;
-import com.cvdcms.entity.enums.VoucherStatus;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.PromotionService;
 import org.springframework.stereotype.Service;
@@ -19,43 +20,36 @@ import java.util.UUID;
 
 /**
  * [Phân hệ]: Khuyến mãi & Voucher
- * [Vai trò]: Service triển khai nghiệp vụ quản trị chương trình khuyến mãi, phát hành voucher cho bệnh nhân, tính toán mức chiết khấu và kiểm tra điều kiện áp dụng khuyến mãi trên hóa đơn.
+ * [Vai trò]: Service triển khai nghiệp vụ quản trị chương trình khuyến mãi, phát hành voucher (lưu trên patient_loyalty_ledger), tính toán mức chiết khấu và kiểm tra điều kiện áp dụng khuyến mãi trên hóa đơn.
  */
 @Service
 @Transactional
 public class PromotionServiceImpl implements PromotionService {
 
     private final PromotionRepository promotionRepository;
-    private final PatientVoucherRepository patientVoucherRepository;
+    private final PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository;
     private final PatientProfileRepository patientProfileRepository;
-    private final MembershipTierRepository membershipTierRepository;
     private final ServiceRepository serviceRepository;
     private final BranchRepository branchRepository;
 
     public PromotionServiceImpl(
             PromotionRepository promotionRepository,
-            PatientVoucherRepository patientVoucherRepository,
+            PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository,
             PatientProfileRepository patientProfileRepository,
-            MembershipTierRepository membershipTierRepository,
             ServiceRepository serviceRepository,
             BranchRepository branchRepository
     ) {
         this.promotionRepository = promotionRepository;
-        this.patientVoucherRepository = patientVoucherRepository;
+        this.patientLoyaltyLedgerRepository = patientLoyaltyLedgerRepository;
         this.patientProfileRepository = patientProfileRepository;
-        this.membershipTierRepository = membershipTierRepository;
         this.serviceRepository = serviceRepository;
         this.branchRepository = branchRepository;
     }
 
-    /**
-     * [Chức năng]: Lấy danh sách chương trình khuyến mãi có lọc theo từ khóa (mã/tên), trạng thái hiệu lực và chi nhánh áp dụng.
-     * [Mục đích]: Phục vụ màn hình quản trị danh sách khuyến mãi với các trạng thái ACTIVE, EXPIRED, UPCOMING, INACTIVE hoặc ALL.
-     */
     @Override
     @Transactional(readOnly = true)
     public List<Promotion> getAllPromotions(String keyword, String status, Long branchId) {
-        List<Promotion> all = promotionRepository.findAllByOrderByStartDateDesc();
+        List<Promotion> all = promotionRepository.findByRecordKindOrderByStartDateDesc(PromotionRecordKind.PROMOTION);
         List<Promotion> filtered = new ArrayList<>();
         LocalDateTime now = LocalDateTime.now();
 
@@ -76,15 +70,17 @@ public class PromotionServiceImpl implements PromotionService {
 
             if (status != null && !status.isEmpty() && !"ALL".equalsIgnoreCase(status)) {
                 if ("ACTIVE".equalsIgnoreCase(status)) {
-                    if (!Boolean.TRUE.equals(p.getIsActive()) || p.getStartDate().isAfter(now) || p.getEndDate().isBefore(now)) {
+                    if (!Boolean.TRUE.equals(p.getIsActive())
+                            || (p.getStartDate() != null && p.getStartDate().isAfter(now))
+                            || (p.getEndDate() != null && p.getEndDate().isBefore(now))) {
                         continue;
                     }
                 } else if ("EXPIRED".equalsIgnoreCase(status)) {
-                    if (!p.getEndDate().isBefore(now)) {
+                    if (p.getEndDate() == null || !p.getEndDate().isBefore(now)) {
                         continue;
                     }
                 } else if ("UPCOMING".equalsIgnoreCase(status)) {
-                    if (!p.getStartDate().isAfter(now)) {
+                    if (p.getStartDate() == null || !p.getStartDate().isAfter(now)) {
                         continue;
                     }
                 } else if ("INACTIVE".equalsIgnoreCase(status)) {
@@ -98,10 +94,6 @@ public class PromotionServiceImpl implements PromotionService {
         return filtered;
     }
 
-    /**
-     * [Chức năng]: Tìm kiếm chương trình khuyến mãi theo ID.
-     * [Mục đích]: Trả về thực thể Promotion tương ứng hoặc ném IllegalArgumentException nếu không tồn tại.
-     */
     @Override
     @Transactional(readOnly = true)
     public Promotion getPromotionById(Long promotionId) {
@@ -109,10 +101,6 @@ public class PromotionServiceImpl implements PromotionService {
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chương trình khuyến mãi ID: " + promotionId));
     }
 
-    /**
-     * [Chức năng]: Tìm kiếm chương trình khuyến mãi theo mã khuyến mãi (promoCode).
-     * [Mục đích]: Hỗ trợ tra cứu và áp dụng chương trình khuyến mãi theo mã định danh, ném IllegalArgumentException nếu không tìm thấy.
-     */
     @Override
     @Transactional(readOnly = true)
     public Promotion getPromotionByCode(String promoCode) {
@@ -120,10 +108,6 @@ public class PromotionServiceImpl implements PromotionService {
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chương trình khuyến mãi mã: " + promoCode));
     }
 
-    /**
-     * [Chức năng]: Tạo mới một chương trình khuyến mãi và lưu vào cơ sở dữ liệu.
-     * [Mục đích]: Xác thực dữ liệu qua validatePromotionDto, chuẩn hóa mã viết hoa và kiểm tra trùng mã, gắn liên kết chi nhánh, hạng thành viên và dịch vụ áp dụng (nếu có) với usedCount khởi tạo bằng 0.
-     */
     @Override
     public Promotion createPromotion(PromotionDTO dto) {
         if (dto == null) {
@@ -137,6 +121,7 @@ public class PromotionServiceImpl implements PromotionService {
         }
 
         Promotion promo = new Promotion();
+        promo.setRecordKind(PromotionRecordKind.PROMOTION);
         promo.setPromoCode(cleanCode);
         promo.setPromoName(dto.getPromoName().trim());
         promo.setDescription(dto.getDescription());
@@ -144,6 +129,8 @@ public class PromotionServiceImpl implements PromotionService {
         promo.setDiscountValue(dto.getDiscountValue());
         promo.setMaxDiscountAmount(dto.getMaxDiscountAmount());
         promo.setMinBillAmount(dto.getMinBillAmount() != null ? dto.getMinBillAmount() : BigDecimal.ZERO);
+        promo.setMinAccumulatedSpend(BigDecimal.ZERO);
+        promo.setPointEarnMultiplier(BigDecimal.ONE);
         promo.setStartDate(dto.getStartDate());
         promo.setEndDate(dto.getEndDate());
         promo.setUsageLimit(dto.getUsageLimit());
@@ -157,9 +144,10 @@ public class PromotionServiceImpl implements PromotionService {
         }
 
         if (dto.getApplicableTierId() != null) {
-            MembershipTier tier = membershipTierRepository.findById(dto.getApplicableTierId())
+            Promotion tier = promotionRepository.findById(dto.getApplicableTierId())
+                    .filter(p -> p.getRecordKind() == PromotionRecordKind.MEMBERSHIP_TIER)
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy hạng thành viên ID: " + dto.getApplicableTierId()));
-            promo.setApplicableTier(tier);
+            promo.setApplicableTierPromotion(tier);
         }
 
         if (dto.getApplicableServiceId() != null) {
@@ -171,10 +159,6 @@ public class PromotionServiceImpl implements PromotionService {
         return promotionRepository.save(promo);
     }
 
-    /**
-     * [Chức năng]: Cập nhật thông tin cấu hình của một chương trình khuyến mãi theo ID.
-     * [Mục đích]: Kiểm tra hợp lệ DTO, chống trùng mã với chương trình khác, đảm bảo giới hạn lượt dùng mới không nhỏ hơn số lượt đã dùng thực tế, đồng thời cập nhật lại liên kết chi nhánh/hạng/dịch vụ.
-     */
     @Override
     public Promotion updatePromotion(Long promotionId, PromotionDTO dto) {
         if (dto == null) {
@@ -216,11 +200,12 @@ public class PromotionServiceImpl implements PromotionService {
         }
 
         if (dto.getApplicableTierId() != null) {
-            MembershipTier tier = membershipTierRepository.findById(dto.getApplicableTierId())
+            Promotion tier = promotionRepository.findById(dto.getApplicableTierId())
+                    .filter(p -> p.getRecordKind() == PromotionRecordKind.MEMBERSHIP_TIER)
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy hạng thành viên ID: " + dto.getApplicableTierId()));
-            existing.setApplicableTier(tier);
+            existing.setApplicableTierPromotion(tier);
         } else {
-            existing.setApplicableTier(null);
+            existing.setApplicableTierPromotion(null);
         }
 
         if (dto.getApplicableServiceId() != null) {
@@ -234,10 +219,6 @@ public class PromotionServiceImpl implements PromotionService {
         return promotionRepository.save(existing);
     }
 
-    /**
-     * [Chức năng]: Đảo trạng thái kích hoạt (đang chạy/tạm dừng) của một chương trình khuyến mãi.
-     * [Mục đích]: Cho phép quản trị viên bật hoặc tắt nhanh chương trình khuyến mãi mà không xóa dữ liệu lịch sử.
-     */
     @Override
     public Promotion togglePromotionStatus(Long promotionId) {
         Promotion promo = getPromotionById(promotionId);
@@ -245,12 +226,8 @@ public class PromotionServiceImpl implements PromotionService {
         return promotionRepository.save(promo);
     }
 
-    /**
-     * [Chức năng]: Phát hành voucher cá nhân (PatientVoucher) hàng loạt cho danh sách bệnh nhân từ một chương trình khuyến mãi.
-     * [Mục đích]: Kiểm tra chương trình đang hoạt động và chưa hết hạn, hạn dùng voucher ở tương lai, kiểm tra điều kiện hạng thành viên (nếu chương trình yêu cầu), sinh mã voucher duy nhất và lưu ở trạng thái AVAILABLE.
-     */
     @Override
-    public List<PatientVoucher> issueVouchers(IssueVoucherDTO dto) {
+    public List<PatientLoyaltyLedger> issueVouchers(IssueVoucherDTO dto) {
         if (dto == null || dto.getPromotionId() == null || dto.getPatientProfileIds() == null || dto.getPatientProfileIds().isEmpty()) {
             throw new IllegalArgumentException("Dữ liệu cấp phát voucher không hợp lệ.");
         }
@@ -258,14 +235,14 @@ public class PromotionServiceImpl implements PromotionService {
         if (!Boolean.TRUE.equals(promo.getIsActive())) {
             throw new IllegalStateException("Chương trình khuyến mãi đang bị vô hiệu hóa, không thể cấp phát voucher.");
         }
-        if (promo.getEndDate().isBefore(LocalDateTime.now())) {
+        if (promo.getEndDate() != null && promo.getEndDate().isBefore(LocalDateTime.now())) {
             throw new IllegalStateException("Chương trình khuyến mãi đã hết hạn.");
         }
         if (dto.getExpiresAt().isBefore(LocalDateTime.now())) {
             throw new IllegalArgumentException("Hạn dùng của voucher phải trong tương lai.");
         }
 
-        List<PatientVoucher> issuedList = new ArrayList<>();
+        List<PatientLoyaltyLedger> issuedList = new ArrayList<>();
         String prefix = dto.getCustomPrefix() != null && !dto.getCustomPrefix().trim().isEmpty()
                 ? dto.getCustomPrefix().trim().toUpperCase()
                 : "VC-" + promo.getPromoCode();
@@ -274,7 +251,6 @@ public class PromotionServiceImpl implements PromotionService {
             PatientProfile patient = patientProfileRepository.findById(profileId)
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy bệnh nhân ID: " + profileId));
 
-            // Kiểm tra điều kiện hạng nếu promo có quy định hạng (so sánh theo minTotalSpent và hạng phải đang hoạt động)
             if (promo.getApplicableTier() != null) {
                 if (patient.getMembershipTier() == null || !Boolean.TRUE.equals(patient.getMembershipTier().getIsActive())) {
                     throw new IllegalArgumentException("Bệnh nhân " + patient.getFullName() + " (" + patient.getPatientCode() + ") chưa có hạng thành viên hoạt động đạt yêu cầu.");
@@ -289,49 +265,42 @@ public class PromotionServiceImpl implements PromotionService {
                 }
             }
 
-            // Tạo mã voucher ngẫu nhiên duy nhất
             String voucherCode = prefix + "-" + patient.getPatientCode() + "-" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
-            while (patientVoucherRepository.existsByVoucherCode(voucherCode)) {
+            while (patientLoyaltyLedgerRepository.existsByVoucherCode(voucherCode)) {
                 voucherCode = prefix + "-" + patient.getPatientCode() + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
             }
 
-            PatientVoucher voucher = new PatientVoucher();
+            PatientLoyaltyLedger voucher = new PatientLoyaltyLedger();
             voucher.setPromotion(promo);
             voucher.setPatientProfile(patient);
+            voucher.setEntryType(LoyaltyLedgerEntryType.VOUCHER_ISSUED);
             voucher.setVoucherCode(voucherCode);
-            voucher.setStatus(VoucherStatus.AVAILABLE);
+            voucher.setPointsDelta(0);
+            voucher.setPointsBalanceAfter(0);
+            voucher.setDiscountValueSnapshot(promo.getDiscountValue());
             voucher.setExpiresAt(dto.getExpiresAt());
+            voucher.setReferenceType("PROMOTION");
+            voucher.setReferenceId(promo.getPromotionId());
+            voucher.setNotes("Cấp phát voucher " + voucherCode);
 
-            issuedList.add(patientVoucherRepository.save(voucher));
+            issuedList.add(patientLoyaltyLedgerRepository.save(voucher));
         }
 
         return issuedList;
     }
 
-    /**
-     * [Chức năng]: Lấy danh sách tất cả voucher đã phát hành thuộc một chương trình khuyến mãi sắp xếp theo ngày hết hạn giảm dần.
-     * [Mục đích]: Phục vụ hiển thị danh sách theo dõi trạng thái voucher trên trang chi tiết chương trình khuyến mãi.
-     */
     @Override
     @Transactional(readOnly = true)
-    public List<PatientVoucher> getVouchersByPromotion(Long promotionId) {
-        return patientVoucherRepository.findByPromotion_PromotionIdOrderByExpiresAtDesc(promotionId);
+    public List<PatientLoyaltyLedger> getVouchersByPromotion(Long promotionId) {
+        return patientLoyaltyLedgerRepository.findVouchersByPromotionId(promotionId);
     }
 
-    /**
-     * [Chức năng]: Lấy danh sách các voucher khả dụng (trạng thái AVAILABLE và còn hạn) của một bệnh nhân.
-     * [Mục đích]: Cung cấp danh sách voucher hợp lệ để bệnh nhân hoặc thu ngân chọn áp dụng khi lập hóa đơn thanh toán.
-     */
     @Override
     @Transactional(readOnly = true)
-    public List<PatientVoucher> getAvailableVouchersForPatient(Long profileId) {
-        return patientVoucherRepository.findAvailableVouchersForPatient(profileId, VoucherStatus.AVAILABLE, LocalDateTime.now());
+    public List<PatientLoyaltyLedger> getAvailableVouchersForPatient(Long profileId) {
+        return patientLoyaltyLedgerRepository.findAvailableVouchersForPatient(profileId, LocalDateTime.now());
     }
 
-    /**
-     * [Chức năng]: Tính số tiền giảm giá dự kiến của một chương trình khuyến mãi áp dụng trên giá trị hóa đơn.
-     * [Mục đích]: Trả về 0 nếu chưa đạt giá trị hóa đơn tối thiểu (minBillAmount), ngược lại ủy quyền sang computeBoundedDiscount để tính mức giảm bị chặn trần.
-     */
     @Override
     public BigDecimal calculateDiscount(Promotion promo, BigDecimal billAmount) {
         if (promo == null || billAmount == null || billAmount.compareTo(BigDecimal.ZERO) <= 0) {
@@ -343,10 +312,6 @@ public class PromotionServiceImpl implements PromotionService {
         return computeBoundedDiscount(promo, billAmount);
     }
 
-    /**
-     * [Chức năng]: Tính mức giảm giá khuyến mãi (theo phần trăm có trần maxDiscountAmount hoặc giảm tiền cố định) được giới hạn an toàn trong khoảng [0, eligibleAmount].
-     * [Mục đích]: Dùng chung cho cả màn hình xem trước giá ưu đãi và luồng lập hóa đơn để đảm bảo số tiền giảm không âm và không vượt quá tổng tiền đủ điều kiện.
-     */
     public static BigDecimal computeBoundedDiscount(Promotion promo, BigDecimal eligibleAmount) {
         if (promo == null || eligibleAmount == null || eligibleAmount.compareTo(BigDecimal.ZERO) <= 0) {
             return BigDecimal.ZERO;
@@ -366,10 +331,6 @@ public class PromotionServiceImpl implements PromotionService {
         return discount.max(BigDecimal.ZERO).min(eligibleAmount);
     }
 
-    /**
-     * [Chức năng]: Kiểm tra tính hợp lệ của cấu hình giảm giá trên thực thể Promotion trước khi áp dụng vào hóa đơn.
-     * [Mục đích]: Chặn các cấu hình khuyến mãi sai lệch (thiếu loại chiết khấu, giá trị giảm <= 0, phần trăm > 100%, mức giảm tối đa hoặc hóa đơn tối thiểu bị âm kể cả dữ liệu legacy).
-     */
     public static void validatePromotionDiscountConfig(Promotion promo) {
         if (promo == null) {
             throw new IllegalArgumentException("Không tìm thấy chương trình khuyến mãi.");
@@ -391,10 +352,6 @@ public class PromotionServiceImpl implements PromotionService {
         }
     }
 
-    /**
-     * [Chức năng]: Xác thực toàn bộ điều kiện áp dụng của một chương trình khuyến mãi cho hóa đơn cụ thể.
-     * [Mục đích]: Kiểm tra cấu hình giảm giá, trạng thái kích hoạt, khoảng thời gian hiệu lực, phạm vi chi nhánh, giới hạn lượt dùng, giá trị hóa đơn tối thiểu, điều kiện hạng thành viên hoạt động (FT19) và dịch vụ bắt buộc phải có trong hóa đơn.
-     */
     @Override
     @Transactional(readOnly = true)
     public void validatePromotionForInvoice(
@@ -425,7 +382,6 @@ public class PromotionServiceImpl implements PromotionService {
             throw new IllegalStateException("Giá trị hóa đơn chưa đạt mức tối thiểu " + promo.getMinBillAmount() + " đ để áp dụng ưu đãi này.");
         }
 
-        // Kiểm tra điều kiện hạng thành viên FT19 (so sánh theo minTotalSpent và hạng phải đang hoạt động)
         if (promo.getApplicableTier() != null) {
             if (patient == null || patient.getMembershipTier() == null || !Boolean.TRUE.equals(patient.getMembershipTier().getIsActive())) {
                 String currentTierName = (patient != null && patient.getMembershipTier() != null) ? patient.getMembershipTier().getTierName() : "Chưa có hạng";
@@ -442,7 +398,6 @@ public class PromotionServiceImpl implements PromotionService {
             }
         }
 
-        // Kiểm tra điều kiện dịch vụ áp dụng
         if (promo.getApplicableService() != null) {
             if (serviceIds == null || !serviceIds.contains(promo.getApplicableService().getServiceId())) {
                 throw new IllegalStateException("Chương trình chỉ áp dụng khi hóa đơn có sử dụng dịch vụ: " + promo.getApplicableService().getServiceName());
@@ -450,9 +405,6 @@ public class PromotionServiceImpl implements PromotionService {
         }
     }
 
-    /**
-     * [Hàm hỗ trợ]: Kiểm tra ràng buộc dữ liệu đầu vào của PromotionDTO (mã, tên, loại giảm giá, khoảng ngày hiệu lực, mức giảm, mức trần, hóa đơn tối thiểu và giới hạn lượt dùng).
-     */
     private void validatePromotionDto(PromotionDTO dto) {
         if (dto.getPromoCode() == null || dto.getPromoCode().trim().isEmpty()) {
             throw new IllegalArgumentException("Mã khuyến mãi không được để trống.");
@@ -479,13 +431,13 @@ public class PromotionServiceImpl implements PromotionService {
             }
         }
         if (dto.getMaxDiscountAmount() != null && dto.getMaxDiscountAmount().compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("Mức giảm tối đa không được âm.");
+            throw new IllegalArgumentException("Mức giảm tối đa không được nhỏ hơn 0 đ.");
         }
         if (dto.getMinBillAmount() != null && dto.getMinBillAmount().compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("Giá trị hóa đơn tối thiểu không được âm.");
+            throw new IllegalArgumentException("Giá trị hóa đơn tối thiểu không được nhỏ hơn 0 đ.");
         }
-        if (dto.getUsageLimit() != null && dto.getUsageLimit() < 1) {
-            throw new IllegalArgumentException("Giới hạn lượt dùng phải từ 1 trở lên.");
+        if (dto.getUsageLimit() != null && dto.getUsageLimit() <= 0) {
+            throw new IllegalArgumentException("Giới hạn lượt sử dụng phải lớn hơn 0.");
         }
     }
 }

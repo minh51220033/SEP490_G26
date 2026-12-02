@@ -267,11 +267,11 @@ public class PayrollPageController {
             }
         }
 
-        List<ServiceCommission> lateCommissions = java.util.Collections.emptyList();
+        List<com.cvdcms.DTO.ServiceCommissionView> lateCommissions = java.util.Collections.emptyList();
         java.math.BigDecimal lateCommissionsTotal = java.math.BigDecimal.ZERO;
         if (period.getStatus() != PayrollStatus.DRAFT) {
             lateCommissions = payrollService.getLateUnboundCommissionsForPeriod(id, currentUserId);
-            for (ServiceCommission lc : lateCommissions) {
+            for (com.cvdcms.DTO.ServiceCommissionView lc : lateCommissions) {
                 if (lc.getCommissionAmount() != null) {
                     lateCommissionsTotal = lateCommissionsTotal.add(lc.getCommissionAmount());
                 }
@@ -657,7 +657,7 @@ public class PayrollPageController {
         populateUserAndSidebar(model, session, "payroll");
 
         boolean isAdmin = userRepository.hasActiveAdminRole(currentUserId);
-        List<CommissionPolicy> policies = commissionPolicyService.getAllPolicies();
+        List<com.cvdcms.DTO.CommissionPolicyView> policies = commissionPolicyService.getAllPolicies();
 
         model.addAttribute("policies", policies);
         model.addAttribute("services", serviceRepository.findAll());

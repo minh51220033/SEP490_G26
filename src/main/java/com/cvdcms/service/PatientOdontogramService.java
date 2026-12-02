@@ -2,12 +2,11 @@ package com.cvdcms.service;
 
 import com.cvdcms.DTO.OdontogramRequestDTO;
 import com.cvdcms.DTO.OdontogramResponseDTO;
-import com.cvdcms.entity.PatientOdontogram;
 import com.cvdcms.entity.PatientProfile;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.Visit;
-import com.cvdcms.repository.PatientOdontogramRepository;
+import com.cvdcms.entity.vo.PatientOdontogramStateVO;
 import com.cvdcms.repository.PatientProfileRepository;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.VisitRepository;
@@ -20,7 +19,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -29,24 +30,31 @@ public class PatientOdontogramService {
     private static final DateTimeFormatter DATE_DISPLAY_FMT = DateTimeFormatter.ofPattern("dd-MM-yyyy");
     private static final DateTimeFormatter DATETIME_DISPLAY_FMT = DateTimeFormatter.ofPattern("HH:mm dd-MM-yyyy");
 
-    private final PatientOdontogramRepository odontogramRepository;
     private final PatientProfileRepository patientProfileRepository;
     private final VisitRepository visitRepository;
     private final StaffProfileRepository staffProfileRepository;
 
     @Transactional(readOnly = true)
     public List<OdontogramResponseDTO> listByPatient(Long patientId) {
-        return odontogramRepository
-                .findByPatientProfile_ProfileIdAndIsDeletedFalseOrderByChartDateDescCreatedAtDesc(patientId)
-                .stream()
-                .map(entity -> toDto(entity, false))
+        PatientProfile patient = patientProfileRepository.findById(patientId).orElse(null);
+        if (patient == null || patient.getOdontogramState() == null) {
+            return List.of();
+        }
+        return patient.getOdontogramState().getOrCreateEntries().stream()
+                .filter(e -> !Boolean.TRUE.equals(e.getIsDeleted()))
+                .sorted(Comparator.comparing(PatientOdontogramStateVO.OdontogramEntry::getChartDate,
+                                Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(PatientOdontogramStateVO.OdontogramEntry::getCreatedAt,
+                                Comparator.nullsLast(Comparator.reverseOrder())))
+                .map(entry -> toDto(patientId, entry, false))
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public OdontogramResponseDTO getDetail(Long odontogramId) {
-        PatientOdontogram entity = findActiveOrThrow(odontogramId);
-        return toDto(entity, true);
+        PatientProfile patient = findPatientByOdontogramIdOrThrow(odontogramId);
+        PatientOdontogramStateVO.OdontogramEntry entry = findActiveEntryOrThrow(patient, odontogramId);
+        return toDto(patient.getProfileId(), entry, true);
     }
 
     @Transactional
@@ -54,65 +62,99 @@ public class PatientOdontogramService {
         PatientProfile patient = patientProfileRepository.findById(patientId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ bệnh nhân."));
 
-        PatientOdontogram entity = new PatientOdontogram();
-        entity.setPatientProfile(patient);
-        applyRequestFields(entity, patient, req);
+        PatientOdontogramStateVO state = patient.getOrCreateOdontogramState();
+        List<PatientOdontogramStateVO.OdontogramEntry> entries = state.getOrCreateEntries();
+        long nextId = state.getNextSequenceId() != null
+                ? state.getNextSequenceId()
+                : entries.stream()
+                        .map(PatientOdontogramStateVO.OdontogramEntry::getOdontogramId)
+                        .filter(Objects::nonNull)
+                        .max(Long::compareTo)
+                        .orElse(0L) + 1L;
+        state.setNextSequenceId(nextId + 1L);
+
+        PatientOdontogramStateVO.OdontogramEntry entry = new PatientOdontogramStateVO.OdontogramEntry();
+        entry.setOdontogramId(nextId);
+        entry.setCreatedAt(LocalDateTime.now());
+        entry.setIsDeleted(false);
+        applyRequestFields(entry, patient, req);
 
         if (actor != null) {
-            entity.setCreatedByUserId(actor.getUserId());
-            entity.setCreatedByName(resolveActorDisplayName(actor));
+            entry.setCreatedByUserId(actor.getUserId());
+            entry.setCreatedByName(resolveActorDisplayName(actor));
         }
 
-        PatientOdontogram saved = odontogramRepository.save(entity);
-        return toDto(saved, true);
+        entries.add(entry);
+        state.setLastUpdatedAt(LocalDateTime.now());
+        patient.setOdontogramState(state);
+        patientProfileRepository.save(patient);
+        return toDto(patient.getProfileId(), entry, true);
     }
 
     @Transactional
     public OdontogramResponseDTO update(Long odontogramId, OdontogramRequestDTO req, User actor) {
-        PatientOdontogram entity = findActiveOrThrow(odontogramId);
-        applyRequestFields(entity, entity.getPatientProfile(), req);
+        PatientProfile patient = findPatientByOdontogramIdOrThrow(odontogramId);
+        PatientOdontogramStateVO.OdontogramEntry entry = findActiveEntryOrThrow(patient, odontogramId);
+        applyRequestFields(entry, patient, req);
 
         if (actor != null) {
-            entity.setUpdatedByUserId(actor.getUserId());
-            entity.setUpdatedByName(resolveActorDisplayName(actor));
+            entry.setUpdatedByUserId(actor.getUserId());
+            entry.setUpdatedByName(resolveActorDisplayName(actor));
         }
-        entity.setUpdatedAt(LocalDateTime.now());
-
-        PatientOdontogram saved = odontogramRepository.save(entity);
-        return toDto(saved, true);
+        LocalDateTime now = LocalDateTime.now();
+        entry.setUpdatedAt(now);
+        patient.getOrCreateOdontogramState().setLastUpdatedAt(now);
+        patientProfileRepository.save(patient);
+        return toDto(patient.getProfileId(), entry, true);
     }
 
     @Transactional
     public void softDelete(Long odontogramId, User actor) {
-        PatientOdontogram entity = findActiveOrThrow(odontogramId);
-        entity.setIsDeleted(true);
+        PatientProfile patient = findPatientByOdontogramIdOrThrow(odontogramId);
+        PatientOdontogramStateVO.OdontogramEntry entry = findActiveEntryOrThrow(patient, odontogramId);
+        entry.setIsDeleted(true);
         if (actor != null) {
-            entity.setUpdatedByUserId(actor.getUserId());
-            entity.setUpdatedByName(resolveActorDisplayName(actor));
+            entry.setUpdatedByUserId(actor.getUserId());
+            entry.setUpdatedByName(resolveActorDisplayName(actor));
         }
-        entity.setUpdatedAt(LocalDateTime.now());
-        odontogramRepository.save(entity);
+        LocalDateTime now = LocalDateTime.now();
+        entry.setUpdatedAt(now);
+        patient.getOrCreateOdontogramState().setLastUpdatedAt(now);
+        patientProfileRepository.save(patient);
     }
 
-    private PatientOdontogram findActiveOrThrow(Long odontogramId) {
-        return odontogramRepository.findByOdontogramIdAndIsDeletedFalse(odontogramId)
+    private PatientProfile findPatientByOdontogramIdOrThrow(Long odontogramId) {
+        if (odontogramId == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bản ghi tình trạng răng.");
+        }
+        return patientProfileRepository.findByOdontogramId(odontogramId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bản ghi tình trạng răng."));
     }
 
-    private void applyRequestFields(PatientOdontogram entity, PatientProfile patient, OdontogramRequestDTO req) {
+    private PatientOdontogramStateVO.OdontogramEntry findActiveEntryOrThrow(PatientProfile patient, Long odontogramId) {
+        if (patient.getOdontogramState() == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bản ghi tình trạng răng.");
+        }
+        return patient.getOdontogramState().getOrCreateEntries().stream()
+                .filter(e -> Objects.equals(e.getOdontogramId(), odontogramId) && !Boolean.TRUE.equals(e.getIsDeleted()))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bản ghi tình trạng răng."));
+    }
+
+    private void applyRequestFields(PatientOdontogramStateVO.OdontogramEntry entry, PatientProfile patient, OdontogramRequestDTO req) {
         if (req == null) {
             throw new IllegalArgumentException("Dữ liệu sơ đồ răng không hợp lệ.");
         }
         String normalizedType = "CHILD".equalsIgnoreCase(req.getChartType()) ? "CHILD" : "ADULT";
-        entity.setChartType(normalizedType);
-        entity.setChartDate(req.getChartDate() != null ? req.getChartDate() : LocalDate.now());
-        entity.setNote(req.getNote() != null ? req.getNote().trim() : null);
+        entry.setChartType(normalizedType);
+        entry.setChartDate(req.getChartDate() != null ? req.getChartDate() : LocalDate.now());
+        entry.setNote(req.getNote() != null ? req.getNote().trim() : null);
 
         String payload = req.getPayloadJson();
-        entity.setPayloadJson(payload != null && !payload.isBlank() ? payload : "{}");
-        entity.setStatusCount(req.getStatusCount() != null && req.getStatusCount() >= 0 ? req.getStatusCount() : 0);
-        entity.setPlanCount(req.getPlanCount() != null && req.getPlanCount() >= 0 ? req.getPlanCount() : 0);
-        entity.setAffectedTeethCount(req.getAffectedTeethCount() != null && req.getAffectedTeethCount() >= 0 ? req.getAffectedTeethCount() : 0);
+        entry.setPayloadJson(payload != null && !payload.isBlank() ? payload : "{}");
+        entry.setStatusCount(req.getStatusCount() != null && req.getStatusCount() >= 0 ? req.getStatusCount() : 0);
+        entry.setPlanCount(req.getPlanCount() != null && req.getPlanCount() >= 0 ? req.getPlanCount() : 0);
+        entry.setAffectedTeethCount(req.getAffectedTeethCount() != null && req.getAffectedTeethCount() >= 0 ? req.getAffectedTeethCount() : 0);
 
         if (req.getVisitId() != null) {
             Visit visit = visitRepository.findById(req.getVisitId())
@@ -120,7 +162,8 @@ public class PatientOdontogramService {
             if (visit.getPatientProfile() == null || !visit.getPatientProfile().getProfileId().equals(patient.getProfileId())) {
                 throw new IllegalArgumentException("Ca khám được chọn không thuộc hồ sơ bệnh nhân này.");
             }
-            entity.setVisit(visit);
+            entry.setVisitId(visit.getVisitId());
+            entry.setVisitCode(visit.getVisitCode());
         }
     }
 
@@ -137,14 +180,13 @@ public class PatientOdontogramService {
         return user.getUsername();
     }
 
-    private OdontogramResponseDTO toDto(PatientOdontogram e, boolean includePayload) {
+    private OdontogramResponseDTO toDto(Long patientId, PatientOdontogramStateVO.OdontogramEntry e, boolean includePayload) {
         LocalDate cDate = e.getChartDate();
-        Visit visit = e.getVisit();
         return OdontogramResponseDTO.builder()
                 .odontogramId(e.getOdontogramId())
-                .patientId(e.getPatientProfile() != null ? e.getPatientProfile().getProfileId() : null)
-                .visitId(visit != null ? visit.getVisitId() : null)
-                .visitCode(visit != null ? visit.getVisitCode() : null)
+                .patientId(patientId)
+                .visitId(e.getVisitId())
+                .visitCode(e.getVisitCode())
                 .chartDate(cDate != null ? cDate.toString() : null)
                 .chartDateDisplay(cDate != null ? cDate.format(DATE_DISPLAY_FMT) : "—")
                 .chartType(e.getChartType())

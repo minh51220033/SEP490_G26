@@ -2,27 +2,35 @@ package com.cvdcms.entity;
 
 import com.cvdcms.entity.enums.ServiceStatus;
 import com.cvdcms.entity.enums.ServiceType;
+import com.cvdcms.entity.vo.ServiceClinicalSpecsVO;
+import com.cvdcms.entity.vo.ServiceCommercialPolicyVO;
+import com.cvdcms.entity.vo.ServiceSchedulingConfigVO;
 import com.cvdcms.entity.vo.WorkflowDefinitionVO;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
-
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.safety.Safelist;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
 @Entity
 @Table(
         name = "services",
         uniqueConstraints = {
-                @UniqueConstraint(name = "uk_service_code", columnNames = "service_code")
+                @UniqueConstraint(name = "uk_services_code", columnNames = "service_code")
+        },
+        indexes = {
+                @Index(name = "idx_services_category_active", columnList = "category_code, is_active"),
+                @Index(name = "idx_services_type_bookable", columnList = "service_type, is_bookable_online")
         }
 )
 @Getter
@@ -35,9 +43,11 @@ public class Service {
     @Column(name = "service_id")
     private Long serviceId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "category_id", nullable = false)
-    private ServiceCategory category;
+    @Column(name = "category_code", nullable = false, length = 40)
+    private String categoryCode = "GENERAL";
+
+    @Column(name = "category_name", nullable = false, length = 120)
+    private String categoryName = "Dịch vụ chung";
 
     @Column(name = "service_code", nullable = false, length = 30, unique = true)
     private String serviceCode;
@@ -55,78 +65,318 @@ public class Service {
     @Column(name = "base_price", nullable = false, precision = 15, scale = 2)
     private BigDecimal basePrice = BigDecimal.ZERO;
 
-    @Column(name = "surcharge_amount", nullable = false, precision = 15, scale = 2)
-    private BigDecimal surchargeAmount = BigDecimal.ZERO;
-
     @Column(name = "requires_tooth", nullable = false)
     private Boolean requiresTooth = false;
 
     @Column(name = "is_paraclinical", nullable = false)
     private Boolean isParaclinical = false;
 
-    @Column(name = "result_template_json", columnDefinition = "json")
-    private String resultTemplateJson;
-
-    @Column(name = "technical_requirements", columnDefinition = "TEXT")
-    private String technicalRequirements;
-
     @Column(name = "is_bookable_online", nullable = false)
     private Boolean isBookableOnline = false;
 
-    @Column(name = "warranty_months")
-    private Integer warrantyMonths;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "scheduling_config_json")
+    private ServiceSchedulingConfigVO schedulingConfig;
 
-    @Column(name = "estimated_duration_minutes", nullable = false)
-    private Integer estimatedDurationMinutes = 30;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "commercial_policy_json")
+    private ServiceCommercialPolicyVO commercialPolicy;
 
-    @Column(name = "preparation_duration_minutes", nullable = false)
-    private Integer preparationDurationMinutes = 0;
-
-    @Column(name = "procedure_duration_minutes", nullable = false)
-    private Integer procedureDurationMinutes = 30;
-
-    @Column(name = "turnover_duration_minutes", nullable = false)
-    private Integer turnoverDurationMinutes = 0;
-
-    @Column(name = "requires_chair", nullable = false)
-    private Boolean requiresChair = true;
-
-    @Column(name = "is_room_exclusive", nullable = false)
-    private Boolean isRoomExclusive = false;
-
-    @Column(name = "doctor_required_in_prep", nullable = false)
-    private Boolean doctorRequiredInPrep = false;
-
-    @Column(name = "doctor_required_in_turnover", nullable = false)
-    private Boolean doctorRequiredInTurnover = false;
-
-    @Column(name = "is_default_consultation", nullable = false)
-    private Boolean isDefaultConsultation = false;
-
-    @Column(name = "allow_same_visit", columnDefinition = "TINYINT(1) DEFAULT 1")
-    private Boolean allowSameVisit = true;
-
-    @Column(name = "description", columnDefinition = "TEXT")
-    private String description;
-
-    @Column(name = "image_url", length = 500)
-    private String imageUrl;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false, length = 20)
-    private ServiceStatus status = ServiceStatus.ACTIVE;
-
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "clinical_specs_json")
+    private ServiceClinicalSpecsVO clinicalSpecs;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "workflow_definition_json")
     private WorkflowDefinitionVO workflowDefinition;
 
+    @Column(name = "is_active", nullable = false)
+    private Boolean isActive = true;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
+
+    // =========================================================================
+    // JSON VO Helpers
+    // =========================================================================
+
+    @Transient
+    public ServiceSchedulingConfigVO getOrCreateSchedulingConfig() {
+        if (this.schedulingConfig == null) {
+            this.schedulingConfig = new ServiceSchedulingConfigVO();
+        }
+        return this.schedulingConfig;
+    }
+
+    @Transient
+    public ServiceCommercialPolicyVO getOrCreateCommercialPolicy() {
+        if (this.commercialPolicy == null) {
+            this.commercialPolicy = new ServiceCommercialPolicyVO();
+        }
+        return this.commercialPolicy;
+    }
+
+    @Transient
+    public ServiceClinicalSpecsVO getOrCreateClinicalSpecs() {
+        if (this.clinicalSpecs == null) {
+            this.clinicalSpecs = new ServiceClinicalSpecsVO();
+        }
+        return this.clinicalSpecs;
+    }
+
+    // =========================================================================
+    // @Transient Compatibility Getters / Setters
+    // =========================================================================
+
+    @Transient
+    public ServiceStatus getStatus() {
+        return Boolean.FALSE.equals(this.isActive) ? ServiceStatus.INACTIVE : ServiceStatus.ACTIVE;
+    }
+
+    public void setStatus(ServiceStatus status) {
+        this.isActive = (status == null || status == ServiceStatus.ACTIVE);
+    }
+
+    @Transient
+    public com.cvdcms.DTO.ServiceCategoryDTO getCategory() {
+        if (this.categoryCode == null && this.categoryName == null) {
+            return null;
+        }
+        com.cvdcms.DTO.ServiceCategoryDTO view = new com.cvdcms.DTO.ServiceCategoryDTO();
+        ServiceClinicalSpecsVO specs = this.clinicalSpecs;
+        Long catId = specs != null ? specs.getCategoryId() : null;
+        if (catId == null && this.categoryCode != null) {
+            catId = ((long) (this.categoryCode.hashCode() & 0x7fffffff)) + 1L;
+        }
+        view.setCategoryId(catId);
+        view.setCategoryCode(this.categoryCode);
+        view.setCategoryName(this.categoryName);
+        view.setCategoryType(specs != null && specs.getCategoryType() != null
+                ? specs.getCategoryType()
+                : (this.serviceType != null ? this.serviceType : ServiceType.PROCEDURE));
+        view.setDisplayOrder(specs != null && specs.getCategoryDisplayOrder() != null
+                ? specs.getCategoryDisplayOrder()
+                : 0);
+        view.setIsActive(specs == null || specs.getCategoryIsActive() == null
+                ? Boolean.TRUE
+                : specs.getCategoryIsActive());
+        return view;
+    }
+
+    public void setCategory(com.cvdcms.DTO.ServiceCategoryDTO category) {
+        if (category == null) {
+            this.categoryCode = "GENERAL";
+            this.categoryName = "Dịch vụ chung";
+            return;
+        }
+        this.categoryCode = category.getCategoryCode() != null ? category.getCategoryCode() : "GENERAL";
+        this.categoryName = category.getCategoryName() != null ? category.getCategoryName() : "Dịch vụ chung";
+        ServiceClinicalSpecsVO specs = getOrCreateClinicalSpecs();
+        specs.setCategoryId(category.getCategoryId());
+        specs.setCategoryType(category.getCategoryType());
+        specs.setCategoryDisplayOrder(category.getDisplayOrder() != null ? category.getDisplayOrder() : 0);
+        specs.setCategoryIsActive(category.getIsActive() != null ? category.getIsActive() : Boolean.TRUE);
+    }
+
+    @Transient
+    public BigDecimal getSurchargeAmount() {
+        return this.commercialPolicy != null && this.commercialPolicy.getSurchargeAmount() != null
+                ? this.commercialPolicy.getSurchargeAmount()
+                : BigDecimal.ZERO;
+    }
+
+    public void setSurchargeAmount(BigDecimal surchargeAmount) {
+        getOrCreateCommercialPolicy().setSurchargeAmount(
+                surchargeAmount != null ? surchargeAmount : BigDecimal.ZERO
+        );
+    }
+
+    @Transient
+    public List<ServiceCommercialPolicyVO.ComboItemVO> getComboItems() {
+        return this.commercialPolicy != null && this.commercialPolicy.getComboItems() != null
+                ? this.commercialPolicy.getComboItems()
+                : List.of();
+    }
+
+    @Transient
+    public List<ServiceCommercialPolicyVO.CommissionPolicyVO> getCommissionPolicies() {
+        return this.commercialPolicy != null && this.commercialPolicy.getCommissionPolicies() != null
+                ? this.commercialPolicy.getCommissionPolicies()
+                : List.of();
+    }
+
+    @Transient
+    public List<ServiceSchedulingConfigVO.ResourceRequirementVO> getResourceRequirements() {
+        return this.schedulingConfig != null && this.schedulingConfig.getResourceRequirements() != null
+                ? this.schedulingConfig.getResourceRequirements()
+                : List.of();
+    }
+
+    @Transient
+    public String getResultTemplateJson() {
+        return this.clinicalSpecs != null ? this.clinicalSpecs.getResultTemplateJson() : null;
+    }
+
+    public void setResultTemplateJson(String resultTemplateJson) {
+        getOrCreateClinicalSpecs().setResultTemplateJson(resultTemplateJson);
+    }
+
+    @Transient
+    public String getTechnicalRequirements() {
+        return this.clinicalSpecs != null ? this.clinicalSpecs.getTechnicalRequirements() : null;
+    }
+
+    public void setTechnicalRequirements(String technicalRequirements) {
+        getOrCreateClinicalSpecs().setTechnicalRequirements(technicalRequirements);
+    }
+
+    @Transient
+    public String getDescription() {
+        return this.clinicalSpecs != null ? this.clinicalSpecs.getDescription() : null;
+    }
+
+    public void setDescription(String description) {
+        getOrCreateClinicalSpecs().setDescription(description);
+    }
+
+    @Transient
+    public String getImageUrl() {
+        return this.clinicalSpecs != null ? this.clinicalSpecs.getImageUrl() : null;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        getOrCreateClinicalSpecs().setImageUrl(imageUrl);
+    }
+
+    @Transient
+    public Integer getWarrantyMonths() {
+        return this.schedulingConfig != null ? this.schedulingConfig.getWarrantyMonths() : null;
+    }
+
+    public void setWarrantyMonths(Integer warrantyMonths) {
+        getOrCreateSchedulingConfig().setWarrantyMonths(warrantyMonths);
+    }
+
+    @Transient
+    public Integer getEstimatedDurationMinutes() {
+        return this.schedulingConfig != null && this.schedulingConfig.getEstimatedDurationMinutes() != null
+                ? this.schedulingConfig.getEstimatedDurationMinutes()
+                : 30;
+    }
+
+    public void setEstimatedDurationMinutes(Integer estimatedDurationMinutes) {
+        getOrCreateSchedulingConfig().setEstimatedDurationMinutes(
+                estimatedDurationMinutes != null ? estimatedDurationMinutes : 30
+        );
+    }
+
+    @Transient
+    public Integer getPreparationDurationMinutes() {
+        return this.schedulingConfig != null && this.schedulingConfig.getPreparationDurationMinutes() != null
+                ? this.schedulingConfig.getPreparationDurationMinutes()
+                : 0;
+    }
+
+    public void setPreparationDurationMinutes(Integer preparationDurationMinutes) {
+        getOrCreateSchedulingConfig().setPreparationDurationMinutes(
+                preparationDurationMinutes != null ? preparationDurationMinutes : 0
+        );
+    }
+
+    @Transient
+    public Integer getProcedureDurationMinutes() {
+        return this.schedulingConfig != null && this.schedulingConfig.getProcedureDurationMinutes() != null
+                ? this.schedulingConfig.getProcedureDurationMinutes()
+                : 30;
+    }
+
+    public void setProcedureDurationMinutes(Integer procedureDurationMinutes) {
+        getOrCreateSchedulingConfig().setProcedureDurationMinutes(
+                procedureDurationMinutes != null ? procedureDurationMinutes : 30
+        );
+    }
+
+    @Transient
+    public Integer getTurnoverDurationMinutes() {
+        return this.schedulingConfig != null && this.schedulingConfig.getTurnoverDurationMinutes() != null
+                ? this.schedulingConfig.getTurnoverDurationMinutes()
+                : 0;
+    }
+
+    public void setTurnoverDurationMinutes(Integer turnoverDurationMinutes) {
+        getOrCreateSchedulingConfig().setTurnoverDurationMinutes(
+                turnoverDurationMinutes != null ? turnoverDurationMinutes : 0
+        );
+    }
+
+    @Transient
+    public Boolean getRequiresChair() {
+        return this.schedulingConfig == null || this.schedulingConfig.getRequiresChair() == null
+                ? Boolean.TRUE
+                : this.schedulingConfig.getRequiresChair();
+    }
+
+    public void setRequiresChair(Boolean requiresChair) {
+        getOrCreateSchedulingConfig().setRequiresChair(requiresChair != null ? requiresChair : Boolean.TRUE);
+    }
+
+    @Transient
+    public Boolean getIsRoomExclusive() {
+        return this.schedulingConfig != null && Boolean.TRUE.equals(this.schedulingConfig.getIsRoomExclusive());
+    }
+
+    public void setIsRoomExclusive(Boolean isRoomExclusive) {
+        getOrCreateSchedulingConfig().setIsRoomExclusive(Boolean.TRUE.equals(isRoomExclusive));
+    }
+
+    @Transient
+    public Boolean getDoctorRequiredInPrep() {
+        return this.schedulingConfig != null && Boolean.TRUE.equals(this.schedulingConfig.getDoctorRequiredInPrep());
+    }
+
+    public void setDoctorRequiredInPrep(Boolean doctorRequiredInPrep) {
+        getOrCreateSchedulingConfig().setDoctorRequiredInPrep(Boolean.TRUE.equals(doctorRequiredInPrep));
+    }
+
+    @Transient
+    public Boolean getDoctorRequiredInTurnover() {
+        return this.schedulingConfig != null && Boolean.TRUE.equals(this.schedulingConfig.getDoctorRequiredInTurnover());
+    }
+
+    public void setDoctorRequiredInTurnover(Boolean doctorRequiredInTurnover) {
+        getOrCreateSchedulingConfig().setDoctorRequiredInTurnover(Boolean.TRUE.equals(doctorRequiredInTurnover));
+    }
+
+    @Transient
+    public Boolean getIsDefaultConsultation() {
+        return this.schedulingConfig != null && Boolean.TRUE.equals(this.schedulingConfig.getIsDefaultConsultation());
+    }
+
+    public void setIsDefaultConsultation(Boolean isDefaultConsultation) {
+        getOrCreateSchedulingConfig().setIsDefaultConsultation(Boolean.TRUE.equals(isDefaultConsultation));
+    }
+
+    @Transient
+    public Boolean getAllowSameVisit() {
+        return this.schedulingConfig == null || this.schedulingConfig.getAllowSameVisit() == null
+                ? Boolean.TRUE
+                : this.schedulingConfig.getAllowSameVisit();
+    }
+
+    public void setAllowSameVisit(Boolean allowSameVisit) {
+        getOrCreateSchedulingConfig().setAllowSameVisit(allowSameVisit == null || allowSameVisit);
+    }
+
+    @Transient
+    public LocalDateTime getCreatedAt() {
+        return this.updatedAt;
+    }
+
     @Transient
     public String getSanitizedDescription() {
-        if (this.description == null || this.description.isBlank()) {
+        String desc = getDescription();
+        if (desc == null || desc.isBlank()) {
             return null;
         }
         Safelist safelist = Safelist.relaxed()
@@ -150,7 +400,7 @@ public class Service {
                 .addAttributes("a", "href", "title", "target", "rel", "class", "style")
                 .preserveRelativeLinks(true);
 
-        String cleaned = Jsoup.clean(this.description, "https://cvdcms.local", safelist);
+        String cleaned = Jsoup.clean(desc, "https://cvdcms.local", safelist);
         Document doc = Jsoup.parseBodyFragment(cleaned);
         for (Element el : doc.select("[style]")) {
             String style = el.attr("style");
@@ -168,7 +418,7 @@ public class Service {
                 }
             }
         }
-        if (doc.text().replace(" ", "").isBlank() && doc.select("img").isEmpty()) {
+        if (doc.text().replace("\u00A0", "").isBlank() && doc.select("img").isEmpty()) {
             return null;
         }
         return doc.body().html();

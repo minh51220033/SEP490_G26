@@ -31,7 +31,7 @@ public interface DoctorRecordRepository extends JpaRepository<PatientProfile, Lo
     @Query("""
             SELECT p FROM PatientProfile p
             LEFT JOIN FETCH p.preferredBranch
-            LEFT JOIN FETCH p.user
+            LEFT JOIN FETCH p.ownerUser
             WHERE p.profileId = :profileId
             """)
     java.util.Optional<PatientProfile> findDetailsById(@Param("profileId") Long profileId);

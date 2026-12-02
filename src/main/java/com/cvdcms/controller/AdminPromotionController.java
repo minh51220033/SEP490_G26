@@ -3,9 +3,10 @@ package com.cvdcms.controller;
 import com.cvdcms.DTO.IssueVoucherDTO;
 import com.cvdcms.DTO.PromotionDTO;
 import com.cvdcms.entity.*;
+import com.cvdcms.entity.enums.PromotionRecordKind;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.MembershipTierRepository;
 import com.cvdcms.repository.PatientProfileRepository;
+import com.cvdcms.repository.PromotionRepository;
 import com.cvdcms.repository.ServiceRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.PromotionService;
@@ -33,7 +34,7 @@ public class AdminPromotionController {
 
     private final PromotionService promotionService;
     private final BranchRepository branchRepository;
-    private final MembershipTierRepository membershipTierRepository;
+    private final PromotionRepository promotionRepository;
     private final ServiceRepository serviceRepository;
     private final PatientProfileRepository patientProfileRepository;
     private final UserRepository userRepository;
@@ -41,14 +42,14 @@ public class AdminPromotionController {
     public AdminPromotionController(
             PromotionService promotionService,
             BranchRepository branchRepository,
-            MembershipTierRepository membershipTierRepository,
+            PromotionRepository promotionRepository,
             ServiceRepository serviceRepository,
             PatientProfileRepository patientProfileRepository,
             UserRepository userRepository
     ) {
         this.promotionService = promotionService;
         this.branchRepository = branchRepository;
-        this.membershipTierRepository = membershipTierRepository;
+        this.promotionRepository = promotionRepository;
         this.serviceRepository = serviceRepository;
         this.patientProfileRepository = patientProfileRepository;
         this.userRepository = userRepository;
@@ -128,7 +129,7 @@ public class AdminPromotionController {
 
         model.addAttribute("promotionForm", dto);
         model.addAttribute("branches", branchRepository.findAll());
-        model.addAttribute("tiers", membershipTierRepository.findByIsActiveTrueOrderByDisplayOrderAsc());
+        model.addAttribute("tiers", promotionRepository.findByRecordKindAndIsActiveTrueOrderByMinAccumulatedSpendAsc(PromotionRecordKind.MEMBERSHIP_TIER));
         model.addAttribute("services", serviceRepository.findAll());
         model.addAttribute("isEdit", false);
 
@@ -168,7 +169,7 @@ public class AdminPromotionController {
 
         model.addAttribute("promotionForm", dto);
         model.addAttribute("branches", branchRepository.findAll());
-        model.addAttribute("tiers", membershipTierRepository.findByIsActiveTrueOrderByDisplayOrderAsc());
+        model.addAttribute("tiers", promotionRepository.findByRecordKindAndIsActiveTrueOrderByMinAccumulatedSpendAsc(PromotionRecordKind.MEMBERSHIP_TIER));
         model.addAttribute("services", serviceRepository.findAll());
         model.addAttribute("isEdit", true);
 
@@ -193,7 +194,7 @@ public class AdminPromotionController {
         if (bindingResult.hasErrors()) {
             addLayoutAttributes(session, model);
             model.addAttribute("branches", branchRepository.findAll());
-            model.addAttribute("tiers", membershipTierRepository.findByIsActiveTrueOrderByDisplayOrderAsc());
+            model.addAttribute("tiers", promotionRepository.findByRecordKindAndIsActiveTrueOrderByMinAccumulatedSpendAsc(PromotionRecordKind.MEMBERSHIP_TIER));
             model.addAttribute("services", serviceRepository.findAll());
             model.addAttribute("isEdit", dto.getPromotionId() != null);
             return "admin/promotions/form";
@@ -254,7 +255,7 @@ public class AdminPromotionController {
         addLayoutAttributes(session, model);
 
         Promotion promo = promotionService.getPromotionById(id);
-        List<PatientVoucher> vouchers = promotionService.getVouchersByPromotion(id);
+        List<PatientLoyaltyLedger> vouchers = promotionService.getVouchersByPromotion(id);
         List<PatientProfile> patients = patientProfileRepository.findAll();
 
         IssueVoucherDTO issueDTO = new IssueVoucherDTO();
@@ -295,7 +296,7 @@ public class AdminPromotionController {
         }
 
         try {
-            List<PatientVoucher> issued = promotionService.issueVouchers(dto);
+            List<PatientLoyaltyLedger> issued = promotionService.issueVouchers(dto);
             redirectAttributes.addFlashAttribute("successMessage", "Đã phát hành thành công " + issued.size() + " voucher cho bệnh nhân.");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Lỗi cấp phát: " + e.getMessage());

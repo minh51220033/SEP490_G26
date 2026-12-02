@@ -42,9 +42,8 @@ public class PaymentServiceImpl implements PaymentService {
     private final PatientProfileRepository patientProfileRepository;
     private final BranchRepository branchRepository;
     private final StaffProfileRepository staffProfileRepository;
-    private final PatientLoyaltyWalletRepository patientLoyaltyWalletRepository;
-    private final PointTransactionRepository pointTransactionRepository;
-    private final MembershipTierRepository membershipTierRepository;
+    private final PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository;
+    private final PromotionRepository promotionRepository;
     private final UserRepository userRepository;
     private final com.cvdcms.service.LoyaltyService loyaltyService;
     private final com.cvdcms.service.InvoiceService invoiceService;
@@ -64,9 +63,8 @@ public class PaymentServiceImpl implements PaymentService {
             PatientProfileRepository patientProfileRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
-            PatientLoyaltyWalletRepository patientLoyaltyWalletRepository,
-            PointTransactionRepository pointTransactionRepository,
-            MembershipTierRepository membershipTierRepository,
+            PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository,
+            PromotionRepository promotionRepository,
             UserRepository userRepository,
             com.cvdcms.service.LoyaltyService loyaltyService,
             @org.springframework.context.annotation.Lazy com.cvdcms.service.InvoiceService invoiceService,
@@ -80,9 +78,8 @@ public class PaymentServiceImpl implements PaymentService {
         this.patientProfileRepository = patientProfileRepository;
         this.branchRepository = branchRepository;
         this.staffProfileRepository = staffProfileRepository;
-        this.patientLoyaltyWalletRepository = patientLoyaltyWalletRepository;
-        this.pointTransactionRepository = pointTransactionRepository;
-        this.membershipTierRepository = membershipTierRepository;
+        this.patientLoyaltyLedgerRepository = patientLoyaltyLedgerRepository;
+        this.promotionRepository = promotionRepository;
         this.userRepository = userRepository;
         this.loyaltyService = loyaltyService;
         this.invoiceService = invoiceService;
@@ -98,17 +95,15 @@ public class PaymentServiceImpl implements PaymentService {
             PatientProfileRepository patientProfileRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
-            PatientLoyaltyWalletRepository patientLoyaltyWalletRepository,
-            PointTransactionRepository pointTransactionRepository,
-            MembershipTierRepository membershipTierRepository,
+            PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository,
+            PromotionRepository promotionRepository,
             UserRepository userRepository,
             com.cvdcms.service.LoyaltyService loyaltyService,
             com.cvdcms.service.InvoiceService invoiceService
     ) {
         this(financialTransactionRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
-                patientLoyaltyWalletRepository,
-                pointTransactionRepository, membershipTierRepository, userRepository,
+                patientLoyaltyLedgerRepository, promotionRepository, userRepository,
                 loyaltyService, invoiceService, null, null, null);
     }
 
@@ -119,9 +114,8 @@ public class PaymentServiceImpl implements PaymentService {
             PatientProfileRepository patientProfileRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
-            PatientLoyaltyWalletRepository patientLoyaltyWalletRepository,
-            PointTransactionRepository pointTransactionRepository,
-            MembershipTierRepository membershipTierRepository,
+            PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository,
+            PromotionRepository promotionRepository,
             UserRepository userRepository,
             com.cvdcms.service.LoyaltyService loyaltyService,
             com.cvdcms.service.InvoiceService invoiceService,
@@ -130,8 +124,7 @@ public class PaymentServiceImpl implements PaymentService {
     ) {
         this(financialTransactionRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
-                patientLoyaltyWalletRepository,
-                pointTransactionRepository, membershipTierRepository, userRepository,
+                patientLoyaltyLedgerRepository, promotionRepository, userRepository,
                 loyaltyService, invoiceService, visitRepository, appointmentLifecycleService, null);
     }
 
@@ -142,16 +135,14 @@ public class PaymentServiceImpl implements PaymentService {
             PatientProfileRepository patientProfileRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
-            PatientLoyaltyWalletRepository patientLoyaltyWalletRepository,
-            PointTransactionRepository pointTransactionRepository,
-            MembershipTierRepository membershipTierRepository,
+            PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository,
+            PromotionRepository promotionRepository,
             UserRepository userRepository,
             com.cvdcms.service.LoyaltyService loyaltyService
     ) {
         this(financialTransactionRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
-                patientLoyaltyWalletRepository,
-                pointTransactionRepository, membershipTierRepository, userRepository, loyaltyService,
+                patientLoyaltyLedgerRepository, promotionRepository, userRepository, loyaltyService,
                 null, null, null, null);
     }
 
@@ -162,15 +153,13 @@ public class PaymentServiceImpl implements PaymentService {
             PatientProfileRepository patientProfileRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
-            PatientLoyaltyWalletRepository patientLoyaltyWalletRepository,
-            PointTransactionRepository pointTransactionRepository,
-            MembershipTierRepository membershipTierRepository,
+            PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository,
+            PromotionRepository promotionRepository,
             UserRepository userRepository
     ) {
         this(financialTransactionRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
-                patientLoyaltyWalletRepository,
-                pointTransactionRepository, membershipTierRepository, userRepository, null,
+                patientLoyaltyLedgerRepository, promotionRepository, userRepository, null,
                 null, null, null, null);
     }
 
@@ -502,49 +491,46 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     private void updateLoyaltyAndTier(PatientProfile patient, BigDecimal amount, Invoice invoice) {
-        PatientLoyaltyWallet wallet = patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(patient.getProfileId())
-                .orElseGet(() -> {
-                    PatientLoyaltyWallet w = new PatientLoyaltyWallet();
-                    w.setPatientProfile(patient);
-                    w.setCurrentPoints(0);
-                    PatientLoyaltyWallet saved = patientLoyaltyWalletRepository.save(w);
-                    return saved != null ? saved : w;
-                });
-
         BigDecimal spendPerPoint = new BigDecimal("10000.00");
         if (patient.getMembershipTier() != null && patient.getMembershipTier().getSpendPerPoint() != null) {
             spendPerPoint = patient.getMembershipTier().getSpendPerPoint();
         }
 
+        int currentPoints = patient.getLoyaltyPointsBalance() != null ? patient.getLoyaltyPointsBalance() : 0;
         int earnedPoints = amount.divide(spendPerPoint, 0, RoundingMode.DOWN).intValue();
         if (earnedPoints > 0) {
-            wallet.setCurrentPoints(wallet.getCurrentPoints() + earnedPoints);
+            currentPoints += earnedPoints;
+            patient.setLoyaltyPointsBalance(currentPoints);
         }
-        wallet.setTotalSpentAmount(wallet.getTotalSpentAmount().add(amount));
-        patientLoyaltyWalletRepository.save(wallet);
+        BigDecimal totalSpent = (patient.getTotalAccumulatedSpend() != null ? patient.getTotalAccumulatedSpend() : BigDecimal.ZERO)
+                .add(amount);
+        patient.setTotalAccumulatedSpend(totalSpent);
 
         if (earnedPoints > 0) {
-            PointTransaction pt = new PointTransaction();
-            pt.setPatientProfile(patient);
-            pt.setInvoice(invoice);
-            pt.setTransactionType(PointTransactionType.EARN);
-            pt.setPoints(earnedPoints);
-            pt.setBalanceAfter(wallet.getCurrentPoints());
-            pt.setReason("Tích " + earnedPoints + " điểm từ thanh toán " + amount + " đ");
-            pointTransactionRepository.save(pt);
+            PatientLoyaltyLedger entry = new PatientLoyaltyLedger();
+            entry.setPatientProfile(patient);
+            entry.setEntryType(com.cvdcms.entity.enums.LoyaltyLedgerEntryType.POINT_EARN);
+            entry.setPointsDelta(earnedPoints);
+            entry.setPointsBalanceAfter(currentPoints);
+            entry.setReferenceType("INVOICE");
+            entry.setReferenceId(invoice != null ? invoice.getInvoiceId() : null);
+            entry.setNotes("Tích " + earnedPoints + " điểm từ thanh toán " + amount + " đ");
+            patientLoyaltyLedgerRepository.save(entry);
         }
 
-        List<MembershipTier> tiers = membershipTierRepository.findByIsActiveTrueOrderByMinTotalSpentAsc();
-        MembershipTier highestQualifying = null;
-        for (MembershipTier tier : tiers) {
-            if (wallet.getTotalSpentAmount().compareTo(tier.getMinTotalSpent()) >= 0) {
+        List<Promotion> tiers = promotionRepository
+                .findByRecordKindAndIsActiveTrueOrderByMinAccumulatedSpendAsc(com.cvdcms.entity.enums.PromotionRecordKind.MEMBERSHIP_TIER);
+        Promotion highestQualifying = null;
+        for (Promotion tier : tiers) {
+            if (totalSpent.compareTo(tier.getMinTotalSpent()) >= 0) {
                 highestQualifying = tier;
             }
         }
-        if (highestQualifying != null && (patient.getMembershipTier() == null || !highestQualifying.getTierId().equals(patient.getMembershipTier().getTierId()))) {
+        if (highestQualifying != null && (patient.getMembershipTier() == null
+                || !highestQualifying.getPromotionId().equals(patient.getMembershipTier().getPromotionId()))) {
             patient.setMembershipTier(highestQualifying);
-            patientProfileRepository.save(patient);
         }
+        patientProfileRepository.save(patient);
     }
 
     @Override

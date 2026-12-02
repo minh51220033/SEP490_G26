@@ -5,7 +5,6 @@ import com.cvdcms.DTO.ServiceCreateDTO;
 import com.cvdcms.DTO.ServiceTechnicalConfigDTO;
 import com.cvdcms.DTO.ServiceUpdateDTO;
 import com.cvdcms.entity.Service;
-import com.cvdcms.entity.ServiceCategory;
 import com.cvdcms.entity.enums.ServiceType;
 import com.cvdcms.entity.enums.ServiceStatus;
 
@@ -17,11 +16,11 @@ public interface ServiceCatalogService {
     // NHÓM DANH MỤC DỊCH VỤ
     // =====================================================
 
-    List<ServiceCategory> getAllCategories();
+    List<ServiceCategoryDTO> getAllCategories();
 
-    List<ServiceCategory> getActiveCategories();
+    List<ServiceCategoryDTO> getActiveCategories();
 
-    ServiceCategory getCategoryById(Long categoryId);
+    ServiceCategoryDTO getCategoryById(Long categoryId);
 
     void createCategory(ServiceCategoryDTO dto);
 
@@ -34,9 +33,9 @@ public interface ServiceCatalogService {
 
     void deleteCategory(Long categoryId);
 
-    List<ServiceCategory> searchCategories(String keyword, Boolean isActive);
+    List<ServiceCategoryDTO> searchCategories(String keyword, Boolean isActive);
 
-    List<ServiceCategory> searchCategories(String keyword, ServiceType categoryType, Boolean isActive);
+    List<ServiceCategoryDTO> searchCategories(String keyword, ServiceType categoryType, Boolean isActive);
 
     // =====================================================
     // DỊCH VỤ VÀ BẢNG GIÁ

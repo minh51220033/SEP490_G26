@@ -42,9 +42,7 @@ public class InvoiceServiceImpl implements InvoiceService {
     private final ServiceRepository serviceRepository;
     private final PerformedServiceRepository performedServiceRepository;
     private final PromotionRepository promotionRepository;
-    private final PatientVoucherRepository patientVoucherRepository;
-    private final PatientLoyaltyWalletRepository patientLoyaltyWalletRepository;
-    private final PointTransactionRepository pointTransactionRepository;
+    private final PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository;
     private final UserRepository userRepository;
     private final FinancialTransactionRepository financialTransactionRepository;
     private final PrescriptionRepository prescriptionRepository;
@@ -55,18 +53,12 @@ public class InvoiceServiceImpl implements InvoiceService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.PaymentAllocationService paymentAllocationService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private MembershipTierRepository membershipTierRepository;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.ParaclinicalOrderService paraclinicalOrderService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.AppointmentLifecycleService appointmentLifecycleService;
 
     public void setAppointmentLifecycleService(com.cvdcms.service.AppointmentLifecycleService appointmentLifecycleService) {
         this.appointmentLifecycleService = appointmentLifecycleService;
-    }
-
-    public void setMembershipTierRepository(MembershipTierRepository membershipTierRepository) {
-        this.membershipTierRepository = membershipTierRepository;
     }
 
     public InvoiceServiceImpl(
@@ -80,9 +72,7 @@ public class InvoiceServiceImpl implements InvoiceService {
             ServiceRepository serviceRepository,
             PerformedServiceRepository performedServiceRepository,
             PromotionRepository promotionRepository,
-            PatientVoucherRepository patientVoucherRepository,
-            PatientLoyaltyWalletRepository patientLoyaltyWalletRepository,
-            PointTransactionRepository pointTransactionRepository,
+            PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository,
             UserRepository userRepository,
             FinancialTransactionRepository financialTransactionRepository,
             PrescriptionRepository prescriptionRepository,
@@ -101,9 +91,7 @@ public class InvoiceServiceImpl implements InvoiceService {
         this.serviceRepository = serviceRepository;
         this.performedServiceRepository = performedServiceRepository;
         this.promotionRepository = promotionRepository;
-        this.patientVoucherRepository = patientVoucherRepository;
-        this.patientLoyaltyWalletRepository = patientLoyaltyWalletRepository;
-        this.pointTransactionRepository = pointTransactionRepository;
+        this.patientLoyaltyLedgerRepository = patientLoyaltyLedgerRepository;
         this.userRepository = userRepository;
         this.financialTransactionRepository = financialTransactionRepository;
         this.prescriptionRepository = prescriptionRepository;
@@ -702,10 +690,8 @@ public class InvoiceServiceImpl implements InvoiceService {
                 ? payableBeforePoints.divide(pointVal, 0, RoundingMode.CEILING).intValue()
                 : 0;
         int walletPoints = 0;
-        if (patientOpt.isPresent()) {
-            walletPoints = patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(patientOpt.get().getProfileId())
-                    .map(PatientLoyaltyWallet::getCurrentPoints)
-                    .orElse(0);
+        if (patientOpt.isPresent() && patientOpt.get().getLoyaltyPointsBalance() != null) {
+            walletPoints = patientOpt.get().getLoyaltyPointsBalance();
         }
         preview.setMaxPointsAllowed(Math.min(walletPoints, maxPointsForInvoice));
 
@@ -755,7 +741,7 @@ public class InvoiceServiceImpl implements InvoiceService {
         Invoice invoice = invoiceRepository.findWithDetailsById(invoiceId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy hóa đơn ID: " + invoiceId));
         if (invoice.getVoucher() == null && invoice.getLoyaltyVoucherLedgerId() != null) {
-            patientVoucherRepository.findById(invoice.getLoyaltyVoucherLedgerId()).ifPresent(invoice::setVoucher);
+            patientLoyaltyLedgerRepository.findById(invoice.getLoyaltyVoucherLedgerId()).ifPresent(invoice::setVoucher);
         }
         if (invoice.getPrescription() == null && invoice.getPrescriptionId() != null) {
             prescriptionRepository.findById(invoice.getPrescriptionId()).ifPresent(invoice::setPrescription);
@@ -1059,16 +1045,19 @@ public class InvoiceServiceImpl implements InvoiceService {
 
         // Hoàn nguyên điểm nếu đã dùng (chỉ khi ĐÃ TỪNG trừ điểm và CHƯA từng hoàn lại)
         if (invoice.getPointDiscount() != null && invoice.getPointDiscount().compareTo(BigDecimal.ZERO) > 0) {
-            boolean wasRedeemed = pointTransactionRepository.existsByInvoice_InvoiceIdAndTransactionType(
-                    invoice.getInvoiceId(), PointTransactionType.REDEEM);
-            boolean alreadyReverted = pointTransactionRepository.existsByInvoice_InvoiceIdAndTransactionTypeAndPointsGreaterThan(
-                    invoice.getInvoiceId(), PointTransactionType.ADJUST, 0);
+            boolean wasRedeemed = patientLoyaltyLedgerRepository.existsByReferenceTypeAndReferenceIdAndEntryType(
+                    "INVOICE", invoice.getInvoiceId(), com.cvdcms.entity.enums.LoyaltyLedgerEntryType.POINT_REDEEM);
+            List<PatientLoyaltyLedger> invoiceLedgers = patientLoyaltyLedgerRepository
+                    .findByReferenceTypeAndReferenceId("INVOICE", invoice.getInvoiceId());
+            boolean alreadyReverted = invoiceLedgers.stream()
+                    .anyMatch(l -> l.getEntryType() == com.cvdcms.entity.enums.LoyaltyLedgerEntryType.POINT_ADJUST
+                            && l.getPointsDelta() != null && l.getPointsDelta() > 0);
 
             if (wasRedeemed && !alreadyReverted && invoice.getPatientProfile() != null) {
-                List<PointTransaction> txList = pointTransactionRepository.findByInvoice_InvoiceId(invoice.getInvoiceId());
-                int points = txList.stream()
-                        .filter(pt -> pt.getTransactionType() == PointTransactionType.REDEEM && pt.getPoints() != null)
-                        .mapToInt(PointTransaction::getPoints)
+                int points = invoiceLedgers.stream()
+                        .filter(l -> l.getEntryType() == com.cvdcms.entity.enums.LoyaltyLedgerEntryType.POINT_REDEEM
+                                && l.getPointsDelta() != null)
+                        .mapToInt(l -> Math.abs(l.getPointsDelta()))
                         .findFirst()
                         .orElseGet(() -> {
                             if (invoice.getPointsRedeemed() != null && invoice.getPointsRedeemed() > 0) {
@@ -1077,20 +1066,23 @@ public class InvoiceServiceImpl implements InvoiceService {
                             BigDecimal pointVal = resolvePointValue(invoice.getPatientProfile());
                             return invoice.getPointDiscount().divide(pointVal, 0, RoundingMode.HALF_UP).intValue();
                         });
-                Optional<PatientLoyaltyWallet> walletOpt = patientLoyaltyWalletRepository.findByProfileIdForUpdate(invoice.getPatientProfile().getProfileId());
-                walletOpt.ifPresent(wallet -> {
-                    wallet.setCurrentPoints(wallet.getCurrentPoints() + points);
-                    patientLoyaltyWalletRepository.save(wallet);
+                patientProfileRepository.findByIdForUpdate(invoice.getPatientProfile().getProfileId())
+                        .ifPresent(lockedPatient -> {
+                            int current = lockedPatient.getLoyaltyPointsBalance() != null ? lockedPatient.getLoyaltyPointsBalance() : 0;
+                            int newBalance = current + points;
+                            lockedPatient.setLoyaltyPointsBalance(newBalance);
+                            patientProfileRepository.save(lockedPatient);
 
-                    PointTransaction pt = new PointTransaction();
-                    pt.setPatientProfile(invoice.getPatientProfile());
-                    pt.setInvoice(invoice);
-                    pt.setTransactionType(PointTransactionType.ADJUST);
-                    pt.setPoints(points);
-                    pt.setBalanceAfter(wallet.getCurrentPoints());
-                    pt.setReason("Hoàn trả " + points + " điểm do hủy hóa đơn " + invoice.getInvoiceCode());
-                    pointTransactionRepository.save(pt);
-                });
+                            PatientLoyaltyLedger pt = new PatientLoyaltyLedger();
+                            pt.setPatientProfile(lockedPatient);
+                            pt.setEntryType(com.cvdcms.entity.enums.LoyaltyLedgerEntryType.POINT_ADJUST);
+                            pt.setPointsDelta(points);
+                            pt.setPointsBalanceAfter(newBalance);
+                            pt.setReferenceType("INVOICE");
+                            pt.setReferenceId(invoice.getInvoiceId());
+                            pt.setNotes("Hoàn trả " + points + " điểm do hủy hóa đơn " + invoice.getInvoiceCode());
+                            patientLoyaltyLedgerRepository.save(pt);
+                        });
             }
         }
 
@@ -1099,7 +1091,7 @@ public class InvoiceServiceImpl implements InvoiceService {
                 ? invoice.getVoucher().getVoucherId()
                 : invoice.getLoyaltyVoucherLedgerId();
         if (cancelVoucherId != null) {
-            PatientVoucher voucher = patientVoucherRepository.findByIdForUpdate(cancelVoucherId)
+            PatientLoyaltyLedger voucher = patientLoyaltyLedgerRepository.findByIdForUpdate(cancelVoucherId)
                     .orElse(invoice.getVoucher());
             if (voucher != null) {
                 if (voucher.getStatus() == VoucherStatus.USED) {
@@ -1108,7 +1100,7 @@ public class InvoiceServiceImpl implements InvoiceService {
                     if (!isExpired && !usedByOther) {
                         voucher.setStatus(VoucherStatus.AVAILABLE);
                         voucher.setUsedAt(null);
-                        patientVoucherRepository.save(voucher);
+                        patientLoyaltyLedgerRepository.save(voucher);
                     }
                 }
                 boolean voucherWasApplied = invoiceAuditLogRepository.existsByEntityTableAndEntityIdAndAction(
@@ -1284,7 +1276,7 @@ public class InvoiceServiceImpl implements InvoiceService {
                     && invoiceAuditLogRepository.existsByEntityTableAndEntityIdAndAction(
                             com.cvdcms.DTO.InvoiceAuditLogView.ENTITY_TABLE, invoice.getInvoiceId(), "VOUCHER_APPLIED");
             if (!voucherAlreadyApplied) {
-                PatientVoucher voucher = patientVoucherRepository.findByIdForUpdate(finalizeVoucherId)
+                PatientLoyaltyLedger voucher = patientLoyaltyLedgerRepository.findByIdForUpdate(finalizeVoucherId)
                         .orElse(invoice.getVoucher());
                 if (voucher == null) {
                     throw new IllegalStateException("Không tìm thấy voucher ID: " + finalizeVoucherId);
@@ -1294,7 +1286,7 @@ public class InvoiceServiceImpl implements InvoiceService {
                 }
                 voucher.setStatus(VoucherStatus.USED);
                 voucher.setUsedAt(LocalDateTime.now());
-                patientVoucherRepository.save(voucher);
+                patientLoyaltyLedgerRepository.save(voucher);
 
                 if (voucher.getPromotion() != null) {
                     Long promoId = voucher.getPromotion().getPromotionId();
@@ -1339,8 +1331,8 @@ public class InvoiceServiceImpl implements InvoiceService {
 
         // 3. Trừ điểm Loyalty và ghi nhận giao dịch REDEEM (đúng một lần duy nhất)
         if (invoice.getPointDiscount() != null && invoice.getPointDiscount().compareTo(BigDecimal.ZERO) > 0) {
-            boolean alreadyRedeemed = pointTransactionRepository.existsByInvoice_InvoiceIdAndTransactionType(
-                    invoice.getInvoiceId(), PointTransactionType.REDEEM);
+            boolean alreadyRedeemed = patientLoyaltyLedgerRepository.existsByReferenceTypeAndReferenceIdAndEntryType(
+                    "INVOICE", invoice.getInvoiceId(), com.cvdcms.entity.enums.LoyaltyLedgerEntryType.POINT_REDEEM);
             if (!alreadyRedeemed && invoice.getPatientProfile() != null) {
                 PatientProfile patient = invoice.getPatientProfile();
                 int pointsToDeduct;
@@ -1351,24 +1343,25 @@ public class InvoiceServiceImpl implements InvoiceService {
                     pointsToDeduct = invoice.getPointDiscount().divide(pointVal, 0, RoundingMode.HALF_UP).intValue();
                 }
                 if (pointsToDeduct > 0) {
-                    PatientLoyaltyWallet wallet = patientLoyaltyWalletRepository.findByProfileIdForUpdate(patient.getProfileId())
-                            .orElseThrow(() -> new IllegalStateException("Không tìm thấy ví điểm tích lũy của khách hàng ID: " + patient.getProfileId()));
-                    int current = wallet.getCurrentPoints() != null ? wallet.getCurrentPoints() : 0;
+                    PatientProfile lockedPatient = patientProfileRepository.findByIdForUpdate(patient.getProfileId())
+                            .orElseThrow(() -> new IllegalStateException("Không tìm thấy hồ sơ bệnh nhân ID: " + patient.getProfileId()));
+                    int current = lockedPatient.getLoyaltyPointsBalance() != null ? lockedPatient.getLoyaltyPointsBalance() : 0;
                     if (current < pointsToDeduct) {
                         throw new IllegalStateException("Số điểm trong ví (" + current + " điểm) không đủ để trừ " + pointsToDeduct + " điểm cho hóa đơn " + invoice.getInvoiceCode() + ".");
                     }
                     int newBalance = current - pointsToDeduct;
-                    wallet.setCurrentPoints(newBalance);
-                    patientLoyaltyWalletRepository.save(wallet);
+                    lockedPatient.setLoyaltyPointsBalance(newBalance);
+                    patientProfileRepository.save(lockedPatient);
 
-                    PointTransaction pt = new PointTransaction();
-                    pt.setPatientProfile(patient);
-                    pt.setInvoice(invoice);
-                    pt.setTransactionType(PointTransactionType.REDEEM);
-                    pt.setPoints(pointsToDeduct);
-                    pt.setBalanceAfter(newBalance);
-                    pt.setReason("Đổi " + pointsToDeduct + " điểm thanh toán hóa đơn " + invoice.getInvoiceCode());
-                    pointTransactionRepository.save(pt);
+                    PatientLoyaltyLedger pt = new PatientLoyaltyLedger();
+                    pt.setPatientProfile(lockedPatient);
+                    pt.setEntryType(com.cvdcms.entity.enums.LoyaltyLedgerEntryType.POINT_REDEEM);
+                    pt.setPointsDelta(-pointsToDeduct);
+                    pt.setPointsBalanceAfter(newBalance);
+                    pt.setReferenceType("INVOICE");
+                    pt.setReferenceId(invoice.getInvoiceId());
+                    pt.setNotes("Đổi " + pointsToDeduct + " điểm thanh toán hóa đơn " + invoice.getInvoiceCode());
+                    patientLoyaltyLedgerRepository.save(pt);
                 }
             }
         }
@@ -1381,7 +1374,7 @@ public class InvoiceServiceImpl implements InvoiceService {
     private static class BenefitCalculationResult {
         BigDecimal memberDiscount = BigDecimal.ZERO;
         Promotion promotion = null;
-        PatientVoucher voucher = null;
+        PatientLoyaltyLedger voucher = null;
         BigDecimal promoOrVoucherDiscount = BigDecimal.ZERO;
         String promoOrVoucherName = null;
         int pointsToRedeem = 0;
@@ -1391,9 +1384,6 @@ public class InvoiceServiceImpl implements InvoiceService {
         BigDecimal netAmount = BigDecimal.ZERO;
     }
 
-    /**
-     * [Hàm hỗ trợ]: Xác định đơn giá quy đổi 1 điểm Loyalty ra tiền (VNĐ) theo hạng thành viên đang hoạt động của bệnh nhân; nếu chưa có hạng thì lấy từ hạng hoạt động thấp nhất trong `MembershipTierRepository`, mặc định fallback `10.00` đ/điểm.
-     */
     private BigDecimal resolvePointValue(PatientProfile patient) {
         if (patient != null && patient.getMembershipTier() != null
                 && Boolean.TRUE.equals(patient.getMembershipTier().getIsActive())
@@ -1401,9 +1391,10 @@ public class InvoiceServiceImpl implements InvoiceService {
                 && patient.getMembershipTier().getPointValue().compareTo(BigDecimal.ZERO) >= 0) {
             return patient.getMembershipTier().getPointValue();
         }
-        if (membershipTierRepository != null) {
-            List<MembershipTier> activeTiers = membershipTierRepository.findByIsActiveTrueOrderByMinTotalSpentAsc();
-            for (MembershipTier t : activeTiers) {
+        if (promotionRepository != null) {
+            List<Promotion> activeTiers = promotionRepository
+                    .findByRecordKindAndIsActiveTrueOrderByMinAccumulatedSpendAsc(com.cvdcms.entity.enums.PromotionRecordKind.MEMBERSHIP_TIER);
+            for (Promotion t : activeTiers) {
                 if (t.getPointValue() != null && t.getPointValue().compareTo(BigDecimal.ZERO) >= 0) {
                     return t.getPointValue();
                 }
@@ -1481,9 +1472,9 @@ public class InvoiceServiceImpl implements InvoiceService {
             result.promoOrVoucherName = promo.getPromoName();
             remaining = remaining.subtract(result.promoOrVoucherDiscount);
         } else if (voucherId != null) {
-            PatientVoucher voucher = (acquireLocks
-                    ? patientVoucherRepository.findByIdForUpdate(voucherId).or(() -> patientVoucherRepository.findById(voucherId))
-                    : patientVoucherRepository.findById(voucherId))
+            PatientLoyaltyLedger voucher = (acquireLocks
+                    ? patientLoyaltyLedgerRepository.findByIdForUpdate(voucherId).or(() -> patientLoyaltyLedgerRepository.findById(voucherId))
+                    : patientLoyaltyLedgerRepository.findById(voucherId))
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy voucher ID: " + voucherId));
 
             if (patient == null || !voucher.getPatientProfile().getProfileId().equals(patient.getProfileId())) {
@@ -1523,13 +1514,13 @@ public class InvoiceServiceImpl implements InvoiceService {
 
         // 5. Điểm tích lũy Loyalty: Tuyệt đối không giảm vượt quá số tiền còn lại của hóa đơn và trừ điểm chờ trên hóa đơn khác
         if (pointsToRedeem != null && pointsToRedeem > 0 && patient != null) {
-            Optional<PatientLoyaltyWallet> walletOpt = acquireLocks
-                    ? patientLoyaltyWalletRepository.findByProfileIdForUpdate(patient.getProfileId())
-                            .or(() -> patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(patient.getProfileId()))
-                    : patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(patient.getProfileId());
-            if (walletOpt.isPresent()) {
-                PatientLoyaltyWallet wallet = walletOpt.get();
-                int currentPoints = wallet.getCurrentPoints() != null ? wallet.getCurrentPoints() : 0;
+            Optional<PatientProfile> lockedOpt = acquireLocks
+                    ? patientProfileRepository.findByIdForUpdate(patient.getProfileId())
+                            .or(() -> patientProfileRepository.findById(patient.getProfileId()))
+                    : Optional.of(patient);
+            if (lockedOpt.isPresent()) {
+                PatientProfile lockedPatient = lockedOpt.get();
+                int currentPoints = lockedPatient.getLoyaltyPointsBalance() != null ? lockedPatient.getLoyaltyPointsBalance() : 0;
                 Integer pendingPoints = invoiceRepository.sumPendingPointsRedeemedByProfileId(patient.getProfileId(), null);
                 int availablePoints = Math.max(0, currentPoints - (pendingPoints != null ? pendingPoints : 0));
 

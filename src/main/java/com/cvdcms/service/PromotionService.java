@@ -3,8 +3,8 @@ package com.cvdcms.service;
 import com.cvdcms.DTO.IssueVoucherDTO;
 import com.cvdcms.DTO.PromotionDTO;
 import com.cvdcms.entity.Branch;
+import com.cvdcms.entity.PatientLoyaltyLedger;
 import com.cvdcms.entity.PatientProfile;
-import com.cvdcms.entity.PatientVoucher;
 import com.cvdcms.entity.Promotion;
 
 import java.math.BigDecimal;
@@ -24,11 +24,11 @@ public interface PromotionService {
 
     Promotion togglePromotionStatus(Long promotionId);
 
-    List<PatientVoucher> issueVouchers(IssueVoucherDTO dto);
+    List<PatientLoyaltyLedger> issueVouchers(IssueVoucherDTO dto);
 
-    List<PatientVoucher> getVouchersByPromotion(Long promotionId);
+    List<PatientLoyaltyLedger> getVouchersByPromotion(Long promotionId);
 
-    List<PatientVoucher> getAvailableVouchersForPatient(Long profileId);
+    List<PatientLoyaltyLedger> getAvailableVouchersForPatient(Long profileId);
 
     BigDecimal calculateDiscount(Promotion promo, BigDecimal billAmount);
 
