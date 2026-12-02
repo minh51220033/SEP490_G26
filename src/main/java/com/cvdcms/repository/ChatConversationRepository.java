@@ -104,19 +104,15 @@ public interface ChatConversationRepository extends JpaRepository<ChatConversati
      * Lấy danh sách các role đang hoạt động của một tài khoản.
      */
     @Query(value = """
-        SELECT DISTINCT UPPER(TRIM(r.role_name))
+        SELECT DISTINCT UPPER(TRIM(u.primary_role))
         FROM users u
-        JOIN user_roles ur ON ur.user_id = u.user_id
-        JOIN roles r ON r.role_id = ur.role_id
         WHERE u.user_id = :userId
-          AND u.is_active = 1
           AND UPPER(u.status) = 'ACTIVE'
-          AND r.is_active = 1
     """, nativeQuery = true)
     List<String> findActiveRoleNamesByUserId(@Param("userId") Long userId);
 
     /**
-     * Lấy danh sách branch_id được phân công cho nhân viên (từ staff_branch_assignments hoặc users.branch_id).
+     * Lấy danh sách branch_id được phân công cho nhân viên (từ staff_profiles.primary_branch_id hoặc users.primary_branch_id).
      */
     @Query(value = """
         SELECT DISTINCT b.branch_id
@@ -124,20 +120,17 @@ public interface ChatConversationRepository extends JpaRepository<ChatConversati
         WHERE b.is_active = 1
           AND (
               b.branch_id IN (
-                  SELECT sba.branch_id
+                  SELECT sp.primary_branch_id
                   FROM staff_profiles sp
-                  JOIN staff_branch_assignments sba ON sba.staff_id = sp.staff_id
                   WHERE sp.user_id = :userId
                     AND UPPER(sp.status) = 'ACTIVE'
-                    AND UPPER(sba.status) = 'ACTIVE'
-                    AND sba.start_date <= CURDATE()
-                    AND (sba.end_date IS NULL OR sba.end_date >= CURDATE())
+                    AND sp.primary_branch_id IS NOT NULL
               )
               OR b.branch_id IN (
-                  SELECT u.branch_id
+                  SELECT u.primary_branch_id
                   FROM users u
                   WHERE u.user_id = :userId
-                    AND u.branch_id IS NOT NULL
+                    AND u.primary_branch_id IS NOT NULL
               )
           )
         ORDER BY b.branch_id ASC

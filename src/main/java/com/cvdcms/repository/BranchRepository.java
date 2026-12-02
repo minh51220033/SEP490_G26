@@ -41,68 +41,20 @@ public interface BranchRepository extends JpaRepository<Branch, Long> {
           EXISTS (
               SELECT 1
               FROM users u
-              JOIN user_roles ur ON ur.user_id = u.user_id
-              JOIN roles r ON r.role_id = ur.role_id
               WHERE u.user_id = :userId
-                AND u.is_active = 1
                 AND UPPER(u.status) = 'ACTIVE'
-                AND r.is_active = 1
-                AND UPPER(r.role_name) IN ('ADMIN', 'ROLE_ADMIN')
+                AND UPPER(u.primary_role) IN ('ADMIN', 'ROLE_ADMIN')
           )
           OR EXISTS (
               SELECT 1
               FROM users u
-              JOIN user_roles ur ON ur.user_id = u.user_id
-              JOIN roles r ON r.role_id = ur.role_id
-              JOIN staff_profiles sp ON sp.user_id = u.user_id
-              JOIN staff_branch_assignments sba
-                ON sba.staff_id = sp.staff_id
-               AND sba.role_id = r.role_id
+              LEFT JOIN staff_profiles sp ON sp.user_id = u.user_id AND UPPER(sp.status) = 'ACTIVE'
               WHERE u.user_id = :userId
-                AND u.is_active = 1
                 AND UPPER(u.status) = 'ACTIVE'
-                AND r.is_active = 1
-                AND UPPER(r.role_name) = 'QUAN_LY_KHO'
-                AND UPPER(sp.status) = 'ACTIVE'
-                AND UPPER(sba.status) = 'ACTIVE'
-                AND sba.start_date <= CURDATE()
                 AND (
-                    sba.end_date IS NULL
-                    OR sba.end_date >= CURDATE()
+                    u.primary_branch_id = b.branch_id
+                    OR sp.primary_branch_id = b.branch_id
                 )
-                AND sba.branch_id = b.branch_id
-          )
-          OR EXISTS (
-              SELECT 1
-              FROM users u
-              JOIN user_roles ur ON ur.user_id = u.user_id
-              JOIN roles r ON r.role_id = ur.role_id
-              JOIN role_permissions rp ON rp.role_id = r.role_id
-              JOIN permissions p ON p.permission_id = rp.permission_id
-              LEFT JOIN user_permissions up
-                     ON up.user_id = u.user_id AND up.permission_id = p.permission_id
-              LEFT JOIN staff_profiles sp ON sp.user_id = u.user_id
-              LEFT JOIN staff_branch_assignments sba
-                     ON sba.staff_id = sp.staff_id
-                    AND sba.branch_id = b.branch_id
-                    AND UPPER(sba.status) = 'ACTIVE'
-                    AND (sba.start_date IS NULL OR sba.start_date <= CURDATE())
-                    AND (sba.end_date IS NULL OR sba.end_date >= CURDATE())
-              WHERE u.user_id = :userId
-                AND u.is_active = 1
-                AND UPPER(u.status) = 'ACTIVE'
-                AND r.is_active = 1
-                AND (
-                    UPPER(COALESCE(p.module, '')) = 'INVENTORY'
-                    OR UPPER(COALESCE(p.permission_code, '')) IN (
-                        'INVENTORY_VIEW', 'INVENTORY_MANAGE', 'SUPPLIER_MANAGE',
-                        'INVENTORY_STOCK', 'INVENTORY_BATCHES', 'INVENTORY_RECEIPT',
-                        'INVENTORY_ISSUE', 'INVENTORY_TRANSFER', 'INVENTORY_MATERIALS',
-                        'INVENTORY_CATEGORIES'
-                    )
-                )
-                AND (COALESCE(u.custom_permissions_enabled, 0) = 0 OR up.permission_id IS NOT NULL)
-                AND (sba.assignment_id IS NOT NULL OR u.branch_id = b.branch_id)
           )
       )
     ORDER BY b.branch_name ASC
@@ -118,20 +70,17 @@ public interface BranchRepository extends JpaRepository<Branch, Long> {
     @Query(value = """
         SELECT (
             (SELECT COUNT(*) FROM clinic_resources WHERE branch_id = :branchId) +
-            (SELECT COUNT(*) FROM staff_branch_assignments WHERE branch_id = :branchId) +
-            (SELECT COUNT(*) FROM staff_schedules WHERE branch_id = :branchId) +
+            (SELECT COUNT(*) FROM staff_profiles WHERE primary_branch_id = :branchId) +
+            (SELECT COUNT(*) FROM staff_shifts WHERE branch_id = :branchId) +
             (SELECT COUNT(*) FROM appointments WHERE branch_id = :branchId) +
             (SELECT COUNT(*) FROM visits WHERE branch_id = :branchId) +
             (SELECT COUNT(*) FROM invoices WHERE branch_id = :branchId) +
-            (SELECT COUNT(*) FROM payments WHERE branch_id = :branchId) +
-            (SELECT COUNT(*) FROM prescriptions WHERE branch_id = :branchId) +
+            (SELECT COUNT(*) FROM financial_transactions WHERE branch_id = :branchId) +
             (SELECT COUNT(*) FROM treatment_plans WHERE branch_id = :branchId) +
             (SELECT COUNT(*) FROM queue_tickets WHERE branch_id = :branchId) +
-            (SELECT COUNT(*) FROM attendance_records WHERE branch_id = :branchId) +
-            (SELECT COUNT(*) FROM branch_inventory WHERE branch_id = :branchId) +
-            (SELECT COUNT(*) FROM stock_receipts WHERE branch_id = :branchId) +
-            (SELECT COUNT(*) FROM stock_issues WHERE branch_id = :branchId OR destination_branch_id = :branchId) +
-            (SELECT COUNT(*) FROM users WHERE branch_id = :branchId)
+            (SELECT COUNT(*) FROM inventory_batches WHERE branch_id = :branchId) +
+            (SELECT COUNT(*) FROM stock_movements WHERE branch_id = :branchId OR destination_branch_id = :branchId) +
+            (SELECT COUNT(*) FROM users WHERE primary_branch_id = :branchId)
         )
     """, nativeQuery = true)
     long countOperationalReferences(@Param("branchId") Long branchId);

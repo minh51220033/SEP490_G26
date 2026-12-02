@@ -31,7 +31,7 @@ INSERT INTO `branches` (
       JSON_OBJECT('code', 'EVENING', 'start', '18:00', 'end', '21:30', 'branchCapacity', 12, 'doctorCapacity', 6)
     )
   ),
-  JSON_OBJECT('defaultBufferMinutes', 10, 'sameFloorMinutes', 5, 'crossFloorMinutes', 15),
+  JSON_ARRAY(),
   1
 ),
 (
@@ -48,7 +48,7 @@ INSERT INTO `branches` (
       JSON_OBJECT('code', 'AFTERNOON', 'start', '13:30', 'end', '17:30', 'branchCapacity', 16, 'doctorCapacity', 8)
     )
   ),
-  JSON_OBJECT('defaultBufferMinutes', 10, 'sameFloorMinutes', 5, 'crossFloorMinutes', 12),
+  JSON_ARRAY(),
   1
 );
 
@@ -214,7 +214,7 @@ INSERT INTO `services` (
      JSON_OBJECT('order', 3, 'name', 'Khâu đóng vết thương & kê đơn')
    )
  ), 1),
-(5, 'IMAGING', 'Cận lâm sàng – X-Quang', 'DV-XQUANG', 'Chụp phim X-Quang cận chóp (NanoPix)', 'PARACLINICAL', 'Phim', 150000.00, 1, 1, 0,
+(5, 'IMAGING', 'Cận lâm sàng – X-Quang', 'DV-XQUANG', 'Chụp phim X-Quang cận chóp (NanoPix)', 'XRAY', 'Phim', 150000.00, 1, 1, 0,
  JSON_OBJECT('prepMinutes', 2, 'procedureMinutes', 8, 'turnoverMinutes', 5, 'requiredEquipmentType', 'IMAGING'),
  JSON_OBJECT('vatRate', 0, 'doctorCommissionRate', 0.05),
  JSON_OBJECT('modality', 'INTRAORAL_XRAY', 'sensor', 'NanoPix 1'),
@@ -269,10 +269,10 @@ INSERT INTO `appointments` (
 (1, 'BK-20261202-001', NULL, 1, 1, 3, 4, 2, 7, CURDATE(), '09:00:00', '09:45:00', 'ONLINE', 'CHECKED_IN',
  JSON_OBJECT('session', 'MORNING', 'prepMinutes', 10, 'procedureMinutes', 45, 'turnoverMinutes', 15),
  'Đau âm ỉ góc hàm dưới phải, sưng lợi trùm răng 48'),
-(2, 'BK-20261202-002', NULL, 2, 1, 2, 3, 1, 5, CURDATE(), '14:00:00', '15:00:00', 'RECEPTION', 'CONFIRMED',
+(2, 'BK-20261202-002', NULL, 2, 1, 2, 3, 1, 5, CURDATE(), '14:00:00', '15:00:00', 'RECEPTIONIST', 'CONFIRMED',
  JSON_OBJECT('session', 'AFTERNOON', 'prepMinutes', 10, 'procedureMinutes', 60, 'turnoverMinutes', 10),
  'Tư vấn bọc sứ răng cửa 11 bị mẻ'),
-(3, 'BK-20261209-003', NULL, 1, 1, 3, 1, 2, 7, DATE_ADD(CURDATE(), INTERVAL 7 DAY), '09:30:00', '09:50:00', 'RECEPTION', 'CONFIRMED',
+(3, 'BK-20261209-003', NULL, 1, 1, 3, 1, 2, 7, DATE_ADD(CURDATE(), INTERVAL 7 DAY), '09:30:00', '09:50:00', 'RECEPTIONIST', 'CONFIRMED',
  JSON_OBJECT('session', 'MORNING', 'reExamination', true),
  'Tái khám cắt chỉ sau nhổ răng khôn 48');
 
@@ -403,7 +403,7 @@ INSERT INTO `queue_tickets` (
   `priority_reason`, `status`, `issued_at`, `called_at`, `completed_at`
 ) VALUES
 (1, 1, 1, 3, 'EXAM', CURDATE(), 1, 'P-01', 1, 0, 75,
- 'ON_TIME: Bệnh nhân đặt lịch hẹn check-in đúng giờ', 'COMPLETED',
+ 'ON_TIME: Bệnh nhân đặt lịch hẹn check-in đúng giờ', 'DONE',
  CONCAT(CURDATE(), ' 08:55:00'), CONCAT(CURDATE(), ' 09:00:00'), CONCAT(CURDATE(), ' 09:50:00'));
 
 -- ============================================================================
@@ -515,7 +515,7 @@ INSERT INTO `financial_transactions` (
   `invoice_id`, `patient_id`, `supplier_id`, `staff_id`, `payroll_id`,
   `bank_snapshot_json`, `allocations_json`, `status`, `created_by_user_id`, `approved_by_user_id`
 ) VALUES
-(1, 'TX-IN-20261202-001', 1, 'IN', 'PATIENT_PAYMENT', 'VIETQR', 2712000.00,
+(1, 'TX-IN-20261202-001', 1, 'IN', 'PATIENT_PAYMENT', 'BANK_TRANSFER', 2712000.00,
  1, 1, NULL, NULL, NULL,
  JSON_OBJECT('bankCode', 'VCB', 'accountNo', '0071001234567', 'vietQrRef', 'VQR20261202001'),
  JSON_ARRAY(JSON_OBJECT('invoiceId', 1, 'allocatedAmount', 2712000)),
@@ -561,7 +561,7 @@ INSERT INTO `chat_conversations` (
   `conversation_id`, `conversation_code`, `branch_id`, `patient_id`, `customer_user_id`,
   `assigned_staff_id`, `channel`, `status`, `user_states_json`, `handover_logs_json`, `last_message_at`
 ) VALUES
-(1, 'CHAT-20261202-001', 1, 1, 9, 7, 'WEB_PORTAL', 'OPEN',
+(1, 'CHAT-20261202-001', 1, 1, 9, 7, 'WEB_WIDGET', 'STAFF_HANDLING',
  JSON_OBJECT('9', JSON_OBJECT('unreadCount', 0), '8', JSON_OBJECT('unreadCount', 0)),
  JSON_ARRAY(), NOW());
 
@@ -572,8 +572,8 @@ INSERT INTO `chat_messages` (
   `message_id`, `conversation_id`, `sender_user_id`, `sender_type`, `message_type`,
   `content`, `attachments_json`, `read_by_json`, `sent_at`
 ) VALUES
-(1, 1, 9, 'PATIENT', 'TEXT', 'Chào phòng khám, sau khi nhổ răng 48 bao lâu thì em ăn uống bình thường được ạ?', NULL, JSON_ARRAY(9, 8), DATE_SUB(NOW(), INTERVAL 10 MINUTE)),
-(2, 1, 8, 'STAFF', 'TEXT', 'Chào chị Khánh Vy, sau 2–3 giờ hết thuốc tê chị có thể ăn cháo/đồ mềm nguội; tránh nhai bên hàm vừa nhổ trong 3 ngày đầu nhé!', NULL, JSON_ARRAY(8, 9), DATE_SUB(NOW(), INTERVAL 8 MINUTE));
+(1, 1, 9, 'PATIENT', 'TEXT', 'Chào phòng khám, sau khi nhổ răng 48 bao lâu thì em ăn uống bình thường được ạ?', NULL, JSON_OBJECT(), DATE_SUB(NOW(), INTERVAL 10 MINUTE)),
+(2, 1, 8, 'STAFF', 'TEXT', 'Chào chị Khánh Vy, sau 2–3 giờ hết thuốc tê chị có thể ăn cháo/đồ mềm nguội; tránh nhai bên hàm vừa nhổ trong 3 ngày đầu nhé!', NULL, JSON_OBJECT(), DATE_SUB(NOW(), INTERVAL 8 MINUTE));
 
 -- ============================================================================
 -- 32. notifications
