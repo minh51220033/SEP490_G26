@@ -35,13 +35,11 @@ class EmrCoverDocumentTest {
     @Mock
     private VisitRepository visits;
     @Mock
-    private ClinicalExaminationRepository examinations;
-    @Mock
     private ExaminationDiagnosisRepository diagnoses;
     @Mock
     private PerformedServiceRepository performedServices;
     @Mock
-    private PrescriptionRepository prescriptions;
+    private VisitPrescriptionStore prescriptions;
     @Mock
     private LaboOrderRepository laboOrders;
     @Mock
@@ -63,7 +61,7 @@ class EmrCoverDocumentTest {
     void setUp() {
         mapper = new ObjectMapper();
         service = new EmrModuleService(
-                access, audits, visits, examinations,
+                access, audits, visits,
                 diagnoses, performedServices, prescriptions,
                 laboOrders, treatmentPlans, attachments, attachmentStorage,
                 staffProfiles, patientProfiles, mapper);

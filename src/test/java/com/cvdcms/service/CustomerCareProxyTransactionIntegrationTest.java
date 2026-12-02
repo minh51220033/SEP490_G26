@@ -1,6 +1,7 @@
 package com.cvdcms.service;
 
 import com.cvdcms.entity.*;
+import com.cvdcms.entity.vo.TreatmentPlanInstallmentVO;
 import com.cvdcms.entity.enums.*;
 import com.cvdcms.repository.*;
 import org.junit.jupiter.api.Test;
@@ -42,7 +43,7 @@ class CustomerCareProxyTransactionIntegrationTest {
     @Autowired private StaffProfileRepository staffRepository;
     @Autowired private PatientProfileRepository patientRepository;
     @Autowired private TreatmentPlanRepository planRepository;
-    @Autowired private TreatmentPlanInstallmentRepository installmentRepository;
+    @Autowired private TreatmentPlanStore treatmentPlanStore;
     @Autowired private CrmTaskRepository taskRepository;
     @Autowired private LeaveRequestRepository leaveRequestRepository;
     @Autowired private AppointmentRepository appointmentRepository;
@@ -101,7 +102,7 @@ class CustomerCareProxyTransactionIntegrationTest {
         plan.setTotalPaidAmount(BigDecimal.ZERO);
         plan = planRepository.save(plan);
 
-        TreatmentPlanInstallment inst = new TreatmentPlanInstallment();
+        TreatmentPlanInstallmentVO inst = new TreatmentPlanInstallmentVO();
         inst.setPlan(plan);
         inst.setInstallmentOrder(1);
         inst.setPhaseName("Đợt 1");
@@ -109,7 +110,8 @@ class CustomerCareProxyTransactionIntegrationTest {
         inst.setExpectedAmount(new BigDecimal("10000000"));
         inst.setPaidAmount(BigDecimal.ZERO);
         inst.setStatus(TreatmentPlanInstallmentStatus.PENDING);
-        inst = installmentRepository.save(inst);
+        plan.setInstallmentsSchedule(new java.util.ArrayList<>(java.util.List.of(inst)));
+        inst = treatmentPlanStore.saveInstallment(inst);
 
         // Scheduler creates T_ZERO task
         automationService.reconcileDueInstallments();
@@ -127,7 +129,7 @@ class CustomerCareProxyTransactionIntegrationTest {
         treatmentPlanService.recordInstallmentPayment(plan.getPlanId(), new BigDecimal("10000000"), null);
 
         TreatmentPlan reloadedPlan = planRepository.findById(plan.getPlanId()).orElseThrow();
-        TreatmentPlanInstallment reloadedInst = installmentRepository.findById(inst.getInstallmentId()).orElseThrow();
+        TreatmentPlanInstallmentVO reloadedInst = treatmentPlanStore.findInstallmentById(inst.getInstallmentId()).orElseThrow();
         assertEquals(0, new BigDecimal("10000000").compareTo(reloadedPlan.getTotalPaidAmount()));
         assertEquals(TreatmentPlanInstallmentStatus.PAID, reloadedInst.getStatus());
 

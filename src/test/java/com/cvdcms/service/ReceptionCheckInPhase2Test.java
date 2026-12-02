@@ -2,7 +2,6 @@ package com.cvdcms.service;
 
 import com.cvdcms.repository.ReceptionAuditRepository;
 import com.cvdcms.repository.ReceptionCheckInAppointmentRepository;
-import com.cvdcms.repository.ReceptionCheckInKeyRepository;
 import com.cvdcms.repository.ReceptionProfileRepository;
 import com.cvdcms.repository.ReceptionVisitRepository;
 import com.cvdcms.security.ReceptionAccess;
@@ -39,7 +38,6 @@ class ReceptionCheckInPhase2Test {
     @Mock ReceptionProfileRepository profiles;
     @Mock ReceptionCheckInAppointmentRepository appointments;
     @Mock ReceptionVisitRepository visits;
-    @Mock ReceptionCheckInKeyRepository keys;
     @Mock ReceptionAuditRepository audits;
     @Mock BranchRepository branches;
     @Mock AppointmentBookingLockRepository lockedBranches;
@@ -55,7 +53,7 @@ class ReceptionCheckInPhase2Test {
 
     @BeforeEach
     void setup() {
-        service = new ReceptionService(access, profiles, appointments, visits, keys, audits, branches,
+        service = new ReceptionService(access, profiles, appointments, visits, audits, branches,
                 new ObjectMapper(), lockedBranches, lifecycle, histories);
         today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
 
@@ -100,7 +98,7 @@ class ReceptionCheckInPhase2Test {
         when(appointments.lockById(200L)).thenReturn(Optional.of(pending));
         when(profiles.lockById(10L)).thenReturn(Optional.of(patient));
         when(visits.findByAppointmentId(200L)).thenReturn(Optional.empty());
-        when(keys.findByRequestKey(anyString())).thenReturn(Optional.empty());
+        when(visits.findByCheckinKeyToken(anyString())).thenReturn(Optional.empty());
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
                 service.checkInAppointment(session, 200L, "Đau răng", UUID.randomUUID().toString()));
@@ -119,7 +117,7 @@ class ReceptionCheckInPhase2Test {
         when(appointments.lockById(200L)).thenReturn(Optional.of(pending));
         when(profiles.lockById(10L)).thenReturn(Optional.of(patient));
         when(visits.findByAppointmentId(200L)).thenReturn(Optional.empty());
-        when(keys.findByRequestKey(anyString())).thenReturn(Optional.empty());
+        when(visits.findByCheckinKeyToken(anyString())).thenReturn(Optional.empty());
         when(visits.activeForProfile(eq(10L), anySet())).thenReturn(List.of());
         when(visits.saveAndFlush(any())).thenAnswer(inv -> {
             Visit v = inv.getArgument(0);
@@ -149,7 +147,7 @@ class ReceptionCheckInPhase2Test {
         when(appointments.lockById(200L)).thenReturn(Optional.of(pending));
         when(profiles.lockById(10L)).thenReturn(Optional.of(patient));
         when(visits.findByAppointmentId(200L)).thenReturn(Optional.empty());
-        when(keys.findByRequestKey(anyString())).thenReturn(Optional.empty());
+        when(visits.findByCheckinKeyToken(anyString())).thenReturn(Optional.empty());
         when(visits.activeForProfile(eq(10L), anySet())).thenReturn(List.of());
 
         // Simulate database exception during visit persist
@@ -165,7 +163,7 @@ class ReceptionCheckInPhase2Test {
     void walkInAndEmergencyDoNotCreateOrMutateAppointment() {
         permitUser();
         when(profiles.lockById(10L)).thenReturn(Optional.of(patient));
-        when(keys.findByRequestKey(anyString())).thenReturn(Optional.empty());
+        when(visits.findByCheckinKeyToken(anyString())).thenReturn(Optional.empty());
         when(visits.activeForProfile(eq(10L), anySet())).thenReturn(List.of());
         when(visits.saveAndFlush(any())).thenAnswer(inv -> {
             Visit v = inv.getArgument(0);
@@ -217,7 +215,7 @@ class ReceptionCheckInPhase2Test {
         when(appointments.lockById(200L)).thenReturn(Optional.of(noShowAppt));
         when(profiles.lockById(10L)).thenReturn(Optional.of(patient));
         when(visits.findByAppointmentId(200L)).thenReturn(Optional.empty());
-        when(keys.findByRequestKey(anyString())).thenReturn(Optional.empty());
+        when(visits.findByCheckinKeyToken(anyString())).thenReturn(Optional.empty());
 
         assertThrows(ResponseStatusException.class, () ->
                 service.checkInAppointment(session, 200L, "Khám", UUID.randomUUID().toString()));

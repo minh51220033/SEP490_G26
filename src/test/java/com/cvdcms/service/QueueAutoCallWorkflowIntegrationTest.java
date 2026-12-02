@@ -74,7 +74,6 @@ class QueueAutoCallWorkflowIntegrationTest {
     @Autowired private ClinicalQueueTicketRepository queueTicketRepository;
     @Autowired private SystemAuditLogRepository auditLogRepository;
     @Autowired private ServiceRepository serviceRepository;
-    @Autowired private Icd10DiseaseRepository icd10DiseaseRepository;
     @Autowired private ExaminationDiagnosisRepository diagnosisRepository;
 
     private MockMvc mockMvc;
@@ -90,7 +89,7 @@ class QueueAutoCallWorkflowIntegrationTest {
     private User doctor2User;
     private StaffProfile doctor2Staff;
     private com.cvdcms.entity.Service examService;
-    private Icd10Disease icdDisease;
+    private String icdCode;
 
     @BeforeEach
     void setUp() {
@@ -171,16 +170,16 @@ class QueueAutoCallWorkflowIntegrationTest {
         examService.setStatus(ServiceStatus.ACTIVE);
         examService = serviceRepository.saveAndFlush(examService);
 
-        String icdCode = "K02." + uid.substring(0, 4);
-        icdDisease = icd10DiseaseRepository.findByIcd10Code(icdCode).orElseGet(() -> {
-            Icd10Disease d = new Icd10Disease();
-            d.setIcd10Code(icdCode);
-            d.setDiseaseNameVi("Sâu răng test");
-            d.setDiseaseNameEn("Dental caries test");
-            d.setIsDentalCommon(true);
-            d.setIsActive(true);
-            return icd10DiseaseRepository.saveAndFlush(d);
-        });
+        icdCode = "K02." + uid.substring(0, 4);
+        if (!com.cvdcms.util.Icd10DentalCatalog.existsByCode(icdCode)) {
+            com.cvdcms.util.Icd10DentalCatalog.add(Icd10DiseaseDTO.builder()
+                    .icd10Code(icdCode)
+                    .diseaseNameVi("Sâu răng test")
+                    .diseaseNameEn("Dental caries test")
+                    .isDentalCommon(true)
+                    .isActive(true)
+                    .build());
+        }
     }
 
     @Test
@@ -272,7 +271,7 @@ class QueueAutoCallWorkflowIntegrationTest {
                 .andExpect(status().isConflict());
 
         DiagnosisRequestDTO blockedDiag = DiagnosisRequestDTO.builder()
-                .visitId(r2.id()).icd10Code(icdDisease.getIcd10Code()).diagnosisType(DiagnosisType.MAIN).build();
+                .visitId(r2.id()).icd10Code(icdCode).diagnosisType(DiagnosisType.MAIN).build();
         mockMvc.perform(post("/api/v1/diagnoses").session(docSession)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(blockedDiag)))
@@ -806,7 +805,7 @@ class QueueAutoCallWorkflowIntegrationTest {
     private void addMinimumDiagnosisAndServiceForCompletion(MockHttpSession docSession, Long visitId, Long doctorId) throws Exception {
         DiagnosisRequestDTO diagReq = DiagnosisRequestDTO.builder()
                 .visitId(visitId)
-                .icd10Code(icdDisease.getIcd10Code())
+                .icd10Code(icdCode)
                 .diagnosisType(DiagnosisType.MAIN)
                 .toothNumbers("46")
                 .notes("Chẩn đoán chính")

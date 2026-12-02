@@ -42,8 +42,8 @@ class PatientMedicalHistoryPersistenceTest {
         });
         PatientService service = new PatientService(access, profiles, search,
                 mock(PatientVisitReadRepository.class), branches, audits,
-                mock(ClinicalExaminationRepository.class), mock(ExaminationDiagnosisRepository.class),
-                mock(PerformedServiceRepository.class), mock(PrescriptionRepository.class),
+                mock(ExaminationDiagnosisRepository.class),
+                mock(PerformedServiceRepository.class), mock(VisitPrescriptionStore.class),
                 mock(AppointmentRepository.class), mock(PatientDocumentStorageService.class), new ObjectMapper());
         PatientProfileForm form = new PatientProfileForm("Nguyễn Văn A", LocalDate.of(1990, 1, 1),
                 "Nam", "0901234567", "Hà Nội", 1L, "Penicillin", "Tăng huyết áp",
@@ -80,8 +80,8 @@ class PatientMedicalHistoryPersistenceTest {
 
         PatientService service = new PatientService(access, profiles, search,
                 mock(PatientVisitReadRepository.class), branches, audits,
-                mock(ClinicalExaminationRepository.class), mock(ExaminationDiagnosisRepository.class),
-                mock(PerformedServiceRepository.class), mock(PrescriptionRepository.class),
+                mock(ExaminationDiagnosisRepository.class),
+                mock(PerformedServiceRepository.class), mock(VisitPrescriptionStore.class),
                 mock(AppointmentRepository.class), mock(PatientDocumentStorageService.class), new ObjectMapper());
 
         List<DuplicateCandidate> result = service.candidates(session, "Lê Văn C", LocalDate.of(1995, 5, 5),

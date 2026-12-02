@@ -40,10 +40,10 @@ class CustomerCareUpgradeUnitTest {
     @Mock private StaffProfileRepository staffRepository;
     @Mock private VisitRepository visitRepository;
     @Mock private AppointmentRepository appointmentRepository;
-    @Mock private PrescriptionRepository prescriptionRepository;
+    @Mock private VisitPrescriptionStore prescriptionRepository;
     @Mock private UserRepository userRepository;
     @Mock private LeaveRequestRepository leaveRequestRepository;
-    @Mock private TreatmentPlanInstallmentRepository installmentRepository;
+    @Mock private TreatmentPlanStore treatmentPlanStore;
     @Mock private SystemNotificationRepository notificationRepository;
     @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private SimpMessagingTemplate messagingTemplate;
@@ -92,7 +92,7 @@ class CustomerCareUpgradeUnitTest {
                 notificationRepository, taskRepository, userRepository, eventPublisher, messagingTemplate);
         automationService = new CustomerCareAutomationService(
                 taskRepository, visitRepository, prescriptionRepository, appointmentRepository,
-                branchRepository, staffRepository, notificationService, leaveRequestRepository, installmentRepository);
+                branchRepository, staffRepository, notificationService, leaveRequestRepository, treatmentPlanStore);
         careService = new CustomerCareServiceImpl(
                 taskRepository, patientRepository, branchRepository,
                 staffRepository, visitRepository, appointmentRepository, prescriptionRepository, userRepository);
@@ -186,7 +186,7 @@ class CustomerCareUpgradeUnitTest {
         plan.setTotalEstimatedCost(new BigDecimal("30000000"));
         plan.setTotalPaidAmount(new BigDecimal("14000000"));
 
-        TreatmentPlanInstallment inst = new TreatmentPlanInstallment();
+        com.cvdcms.entity.vo.TreatmentPlanInstallmentVO inst = new com.cvdcms.entity.vo.TreatmentPlanInstallmentVO();
         inst.setInstallmentId(88L);
         inst.setPlan(plan);
         inst.setInstallmentOrder(2);
@@ -196,7 +196,7 @@ class CustomerCareUpgradeUnitTest {
         inst.setPaidAmount(new BigDecimal("4000000"));
         inst.setStatus(TreatmentPlanInstallmentStatus.PARTIAL);
 
-        when(installmentRepository.findByPlan_PlanIdOrderByInstallmentOrderAsc(77L)).thenReturn(List.of(inst));
+        when(treatmentPlanStore.findInstallmentsByPlanId(77L)).thenReturn(List.of(inst));
         when(taskRepository.findByPatientProfileIdAndTypesWithDetails(eq(10L), any())).thenReturn(List.of());
         when(taskRepository.save(any(CrmTask.class))).thenAnswer(inv -> {
             CrmTask t = inv.getArgument(0);

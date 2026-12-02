@@ -4,9 +4,12 @@ import com.cvdcms.DTO.*;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
 import com.cvdcms.entity.vo.CrmInteractionVO;
+import com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO;
+import com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.CustomerCareNotificationService;
 import com.cvdcms.service.SystemAuditLogService;
+import com.cvdcms.service.VisitPrescriptionStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,9 +44,8 @@ class CustomerCareServiceImplTest {
     @Mock private StaffProfileRepository staffRepository;
     @Mock private VisitRepository visitRepository;
     @Mock private AppointmentRepository appointmentRepository;
-    @Mock private PrescriptionRepository prescriptionRepository;
+    @Mock private VisitPrescriptionStore prescriptionRepository;
     @Mock private UserRepository userRepository;
-    @Mock private ClinicalExaminationRepository clinicalExaminationRepository;
     @Mock private ExaminationDiagnosisRepository examinationDiagnosisRepository;
     @Mock private CustomerCareNotificationService notificationService;
     @Mock private SystemAuditLogService systemAuditLogService;
@@ -70,7 +72,6 @@ class CustomerCareServiceImplTest {
                 appointmentRepository,
                 prescriptionRepository,
                 userRepository,
-                clinicalExaminationRepository,
                 examinationDiagnosisRepository
         );
         ReflectionTestUtils.setField(service, "notificationService", notificationService);
@@ -285,7 +286,7 @@ class CustomerCareServiceImplTest {
         visit.setStatus(VisitStatus.COMPLETED);
         visit.setPrimaryDoctor(doctorStaff);
 
-        Prescription pr = new Prescription();
+        PrescriptionEntryVO pr = new PrescriptionEntryVO();
         pr.setPrescriptionId(80L);
         pr.setPrescriptionCode("DT-80");
         pr.setPatientProfile(patient);
@@ -300,7 +301,7 @@ class CustomerCareServiceImplTest {
         when(taskRepository.findActiveStaffIdsByBranch(1L)).thenReturn(List.of(100L, 200L));
         when(appointmentRepository.findByBranchWithDetails(1L)).thenReturn(List.of());
         when(taskRepository.findValidVisitsByBranchForLookup(1L)).thenReturn(List.of(visit));
-        when(taskRepository.findValidPrescriptionsByBranchForCare(1L)).thenReturn(List.of(pr));
+        when(prescriptionRepository.findByBranchOrderByCreatedAtDesc(1L)).thenReturn(List.of(pr));
         when(taskRepository.findAllByBranchAndTypesWithDetails(1L, CrmTaskRepository.CUSTOMER_CARE_TYPES)).thenReturn(List.of());
         when(patientRepository.findAll()).thenReturn(List.of(patient, otherPatient));
 
@@ -561,7 +562,7 @@ class CustomerCareServiceImplTest {
         visit.setPatientProfile(patient);
         visit.setBranch(branch1);
 
-        Prescription pr = new Prescription();
+        PrescriptionEntryVO pr = new PrescriptionEntryVO();
         pr.setPrescriptionId(2L);
         pr.setPrescriptionCode("DT-2");
         pr.setPatientProfile(patient);
@@ -817,24 +818,21 @@ class CustomerCareServiceImplTest {
         visit.setStatus(VisitStatus.COMPLETED);
         visit.setNotes("Tái khám sau 7 ngày");
 
-        ClinicalExamination exam = new ClinicalExamination();
-        exam.setExamId(11L);
-        exam.setChiefComplaint("Đau răng hàm");
-        exam.setSummaryAssessment("Viêm quanh cuống");
+        visit.clinicalExamOrCreate().setExamInitialized(true);
+        visit.clinicalExamOrCreate().setChiefComplaint("Đau răng hàm");
+        visit.clinicalExamOrCreate().setSummaryAssessment("Viêm quanh cuống");
 
-        Icd10Disease icd = new Icd10Disease();
-        icd.setIcd10Code("K04.5");
         ExaminationDiagnosis diag = new ExaminationDiagnosis();
         diag.setDiagnosisId(22L);
         diag.setDiagnosisType(DiagnosisType.MAIN);
-        diag.setIcd10Disease(icd);
+        diag.setIcd10Code("K04.5");
         diag.setDiagnosisText("Viêm quanh cuống mạn");
         diag.setToothNumbers("36");
 
-        PrescriptionItem pItem = new PrescriptionItem();
+        PrescriptionItemVO pItem = new PrescriptionItemVO();
         pItem.setItemId(33L);
         pItem.setDrugName("Augmentin 1g");
-        Prescription pr = new Prescription();
+        PrescriptionEntryVO pr = new PrescriptionEntryVO();
         pr.setPrescriptionId(44L);
         pr.setPrescriptionCode("DT-44");
         pr.setAdviceNotes("Uống đủ 5 ngày");
@@ -842,10 +840,8 @@ class CustomerCareServiceImplTest {
         pr.setItems(List.of(pItem));
 
         when(visitRepository.findWithDetailsById(70L)).thenReturn(Optional.of(visit));
-        when(clinicalExaminationRepository.findByVisit_VisitId(70L)).thenReturn(Optional.of(exam));
         when(examinationDiagnosisRepository.findByVisitIdWithDetails(70L)).thenReturn(List.of(diag));
-        when(prescriptionRepository.findByVisit_VisitIdOrderByCreatedAtDesc(70L)).thenReturn(List.of(pr));
-        when(prescriptionRepository.findByIdWithDetails(44L)).thenReturn(Optional.of(pr));
+        when(prescriptionRepository.findByVisitId(70L)).thenReturn(List.of(pr));
 
         Map<String, Object> summary = service.getVisitExaminationSummary(70L, 10L);
         assertEquals("[K04.5] Viêm quanh cuống mạn (Răng: 36)", summary.get("diagnosisSummary"));
@@ -935,7 +931,7 @@ class CustomerCareServiceImplTest {
         when(taskRepository.findActiveStaffIdsByBranch(1L)).thenReturn(List.of(100L));
         when(appointmentRepository.findByBranchWithDetails(1L)).thenReturn(List.of());
         when(taskRepository.findValidVisitsByBranchForLookup(1L)).thenReturn(List.of());
-        when(taskRepository.findValidPrescriptionsByBranchForCare(1L)).thenReturn(List.of());
+        when(prescriptionRepository.findByBranchOrderByCreatedAtDesc(1L)).thenReturn(List.of());
         when(taskRepository.findAllByBranchAndTypesWithDetails(1L, CrmTaskRepository.CUSTOMER_CARE_TYPES)).thenReturn(List.of());
         when(patientRepository.findAll()).thenReturn(List.of());
 
@@ -1084,7 +1080,7 @@ class CustomerCareServiceImplTest {
         when(branchRepository.findById(1L)).thenReturn(Optional.of(branch1));
         when(patientRepository.findById(1000L)).thenReturn(Optional.of(patient));
 
-        Prescription pr = new Prescription();
+        PrescriptionEntryVO pr = new PrescriptionEntryVO();
         pr.setPrescriptionId(60L);
         CrmTask active = sampleTask(1L, CustomerCareTaskStatus.IN_PROGRESS, LocalDate.now());
         active.setCareTaskType(CustomerCareTaskType.MEDICATION_REMINDER);
@@ -1426,16 +1422,14 @@ class CustomerCareServiceImplTest {
         visit.setBranch(branch1);
         visit.setPatientProfile(patient);
 
-        Prescription pr = new Prescription();
+        PrescriptionEntryVO pr = new PrescriptionEntryVO();
         pr.setPrescriptionId(90L);
         pr.setPrescriptionCode("DT-90");
         pr.setDiagnosisText("Chẩn đoán từ đơn thuốc");
 
         when(visitRepository.findWithDetailsById(80L)).thenReturn(Optional.of(visit));
-        when(clinicalExaminationRepository.findByVisit_VisitId(80L)).thenReturn(Optional.empty());
         when(examinationDiagnosisRepository.findByVisitIdWithDetails(80L)).thenReturn(List.of());
-        when(prescriptionRepository.findByVisit_VisitIdOrderByCreatedAtDesc(80L)).thenReturn(List.of(pr));
-        when(prescriptionRepository.findByIdWithDetails(90L)).thenReturn(Optional.of(pr));
+        when(prescriptionRepository.findByVisitId(80L)).thenReturn(List.of(pr));
 
         Map<String, Object> summary = service.getVisitExaminationSummary(80L, 1L);
         assertEquals("Chẩn đoán từ đơn thuốc", summary.get("diagnosisSummary"));

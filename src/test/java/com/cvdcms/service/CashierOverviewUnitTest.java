@@ -11,7 +11,7 @@ import com.cvdcms.entity.enums.PrescriptionStatus;
 import com.cvdcms.entity.enums.VisitStatus;
 import com.cvdcms.repository.InvoiceRepository;
 import com.cvdcms.repository.PatientProfileRepository;
-import com.cvdcms.repository.PrescriptionRepository;
+import com.cvdcms.service.VisitPrescriptionStore;
 import com.cvdcms.repository.VisitRepository;
 import com.cvdcms.service.InvoiceService;
 import com.cvdcms.service.impl.CashierOverviewServiceImpl;
@@ -46,7 +46,7 @@ public class CashierOverviewUnitTest {
     private VisitRepository visitRepository;
 
     @Mock
-    private PrescriptionRepository prescriptionRepository;
+    private VisitPrescriptionStore prescriptionRepository;
 
     @Mock
     private InvoiceService invoiceService;

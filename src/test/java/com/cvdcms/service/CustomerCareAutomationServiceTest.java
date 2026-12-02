@@ -32,7 +32,7 @@ class CustomerCareAutomationServiceTest {
     private VisitRepository visitRepository;
 
     @Mock
-    private PrescriptionRepository prescriptionRepository;
+    private VisitPrescriptionStore visitPrescriptionStore;
 
     @Mock
     private AppointmentRepository appointmentRepository;
@@ -97,7 +97,7 @@ class CustomerCareAutomationServiceTest {
         automationService.onAppointmentUpserted(new AppointmentUpsertedCareEvent(null));
         automationService.onAppointmentNoShow(null);
         automationService.onAppointmentNoShow(new AppointmentNoShowCareEvent(null));
-        verifyNoInteractions(visitRepository, prescriptionRepository, appointmentRepository);
+        verifyNoInteractions(visitRepository, visitPrescriptionStore, appointmentRepository);
 
         when(visitRepository.findWithDetailsById(1L)).thenThrow(new RuntimeException("DB fail"));
         assertDoesNotThrow(() -> automationService.onVisitCompleted(new VisitCompletedCareEvent(1L)));
@@ -166,17 +166,17 @@ class CustomerCareAutomationServiceTest {
         Visit cancelledVisit = new Visit();
         cancelledVisit.setStatus(VisitStatus.CANCELLED);
 
-        Prescription prCancelled = new Prescription();
+        com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO prCancelled = new com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO();
         prCancelled.setPrescriptionId(1L);
         prCancelled.setPatientProfile(patient);
         prCancelled.setBranch(branch);
         prCancelled.setVisit(cancelledVisit);
-        when(prescriptionRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(prCancelled));
+        when(visitPrescriptionStore.findById(1L)).thenReturn(Optional.of(prCancelled));
         assertFalse(automationService.createMedicationReminderIfMissing(1L));
 
         Visit validVisit = new Visit();
         validVisit.setStatus(VisitStatus.COMPLETED);
-        Prescription pr = new Prescription();
+        com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO pr = new com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO();
         pr.setPrescriptionId(2L);
         pr.setPrescriptionCode("DT-002");
         pr.setPatientProfile(patient);
@@ -186,7 +186,7 @@ class CustomerCareAutomationServiceTest {
         pr.setDiagnosisText("Viêm nướu");
         pr.setAdviceNotes("Súc miệng nước muối");
 
-        when(prescriptionRepository.findByIdWithDetails(2L)).thenReturn(Optional.of(pr));
+        when(visitPrescriptionStore.findById(2L)).thenReturn(Optional.of(pr));
         when(taskRepository.findByPatientProfileIdAndTypesWithDetails(eq(10L), any())).thenReturn(List.of());
         when(taskRepository.findActiveStaffIdsByBranch(1L)).thenReturn(List.of());
         when(staffRepository.findByStatus(StaffStatus.ACTIVE)).thenReturn(List.of(receptionist));
@@ -287,12 +287,12 @@ class CustomerCareAutomationServiceTest {
         verify(taskRepository, times(1)).save(any(CrmTask.class));
         verify(notificationService, times(1)).notifyTaskCreated(any(), isNull(), eq("Hệ thống tự động"), eq(true));
         verify(taskRepository, never()).findCompletedVisitsByBranchForCare(anyLong());
-        verify(taskRepository, never()).findValidPrescriptionsByBranchForCare(anyLong());
+        verify(visitPrescriptionStore, never()).findValidPrescriptionsByBranchForCare(anyLong());
     }
 
     @Test
     void onPrescriptionCreated_SwallowsException_WhenRepositoryFails() {
-        when(prescriptionRepository.findByIdWithDetails(77L)).thenThrow(new RuntimeException("DB fail"));
+        when(visitPrescriptionStore.findById(77L)).thenThrow(new RuntimeException("DB fail"));
         assertDoesNotThrow(() -> automationService.onPrescriptionCreated(new PrescriptionCreatedCareEvent(77L)));
     }
 
@@ -330,14 +330,14 @@ class CustomerCareAutomationServiceTest {
 
     @Test
     void createMedicationReminderIfMissing_ReturnsFalse_WhenMissingOrAlreadyExists() {
-        when(prescriptionRepository.findByIdWithDetails(404L)).thenReturn(Optional.empty());
+        when(visitPrescriptionStore.findById(404L)).thenReturn(Optional.empty());
         assertFalse(automationService.createMedicationReminderIfMissing(404L));
 
-        Prescription pr = new Prescription();
+        com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO pr = new com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO();
         pr.setPrescriptionId(5L);
         pr.setPatientProfile(patient);
         pr.setBranch(branch);
-        when(prescriptionRepository.findByIdWithDetails(5L)).thenReturn(Optional.of(pr));
+        when(visitPrescriptionStore.findById(5L)).thenReturn(Optional.of(pr));
         CrmTask existingPrescTask = new CrmTask();
         existingPrescTask.setCareTaskType(CustomerCareTaskType.MEDICATION_REMINDER);
         existingPrescTask.getOrCreatePayload().setPrescriptionId(5L);
@@ -350,6 +350,6 @@ class CustomerCareAutomationServiceTest {
     void catchUpMissedTasks_ReturnsImmediately_WhenNoActiveBranches() {
         when(branchRepository.findByIsActiveTrueOrderByBranchNameAsc()).thenReturn(List.of());
         automationService.catchUpMissedTasks();
-        verifyNoInteractions(taskRepository, appointmentRepository, visitRepository, prescriptionRepository);
+        verifyNoInteractions(taskRepository, appointmentRepository, visitRepository, visitPrescriptionStore);
     }
 }

@@ -119,7 +119,7 @@ public class PatientOverviewUnitTest {
 
         PatientOverviewService service = new PatientOverviewService(
                 userRepository, patientProfileRepository, null, null, null,
-                debtService, null, null, null, null, null, null, null, null, null, null, null, null, null
+                debtService, null, null, null, null, null, null, null, null, null, null, null, null
         );
 
         MockHttpSession session = new MockHttpSession();
@@ -135,7 +135,7 @@ public class PatientOverviewUnitTest {
     void testRequireAdminOrManagerUnauthorized() {
         PatientOverviewService service = new PatientOverviewService(
                 userRepository, patientProfileRepository, null, null, null,
-                debtService, null, null, null, null, null, null, null, null, null, null, null, null, null
+                debtService, null, null, null, null, null, null, null, null, null, null, null, null
         );
 
         MockHttpSession emptySession = new MockHttpSession();

@@ -9,6 +9,7 @@ import com.cvdcms.entity.enums.InventoryItemType;
 import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.BranchAccessService;
+import com.cvdcms.service.VisitPrescriptionStore;
 import com.cvdcms.service.impl.MaterialServiceImpl;
 import com.cvdcms.service.impl.MedicationServiceImpl;
 import com.cvdcms.service.impl.StockReceiptServiceImpl;
@@ -38,7 +39,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class MedicationInventorySyncUnitTest {
 
-    @Mock private PrescriptionItemRepository prescriptionItemRepository;
+    @Mock private VisitPrescriptionStore visitPrescriptionStore;
     @Mock private InventoryItemRepository inventoryItemRepository;
 
     // Phục vụ kiểm thử nhập kho (case 8)
@@ -55,7 +56,7 @@ class MedicationInventorySyncUnitTest {
 
     @BeforeEach
     void setUp() {
-        medicationService = new MedicationServiceImpl(inventoryItemRepository, prescriptionItemRepository);
+        medicationService = new MedicationServiceImpl(inventoryItemRepository, visitPrescriptionStore);
     }
 
     private MedicationDTO dto(String code, String name, String unit) {
@@ -288,7 +289,7 @@ class MedicationInventorySyncUnitTest {
         med.setItemName("Amoxicillin");
         med.setItemType(InventoryItemType.MEDICATION);
         when(inventoryItemRepository.findById(7L)).thenReturn(Optional.of(med));
-        when(prescriptionItemRepository.countByMedication_ItemId(7L)).thenReturn(0L);
+        when(visitPrescriptionStore.countItemsByMedicationId(7L)).thenReturn(0L);
         when(inventoryItemRepository.countBatches(7L)).thenReturn(1L);
 
         assertThrows(IllegalArgumentException.class, () -> medicationService.deleteMedication(7L));
@@ -352,6 +353,6 @@ class MedicationInventorySyncUnitTest {
 
         medicationService.createMedication(dto("AMOX500", "Amoxicillin", "Viên"));
 
-        verifyNoInteractions(prescriptionItemRepository);
+        verifyNoInteractions(visitPrescriptionStore);
     }
 }

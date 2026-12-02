@@ -5,6 +5,7 @@ import com.cvdcms.DTO.WorkflowHistoryEntryDTO;
 import com.cvdcms.DTO.WorkflowVisitOverviewDTO;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.PerformedExecutionResultVO;
 import com.cvdcms.entity.vo.WorkflowDefinitionVO;
 import com.cvdcms.entity.vo.WorkflowDefinitionVO.WorkflowStepVO;
 import com.cvdcms.entity.vo.WorkflowDefinitionVO.WorkflowVersionVO;
@@ -31,8 +32,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class ClinicalWorkflowExecutionUnitTest {
 
-    @Mock private WorkflowExecutionRepository executionRepo;
-    @Mock private WorkflowStepExecutionRepository stepExecutionRepo;
+    @Mock private PerformedWorkflowStore executionRepo;
     @Mock private ServiceRepository serviceRepo;
     @Mock private BranchRepository branchRepo;
     @Mock private VisitRepository visitRepo;
@@ -40,7 +40,7 @@ class ClinicalWorkflowExecutionUnitTest {
     @Mock private GeminiAiService geminiAiService;
     @Mock private UserRepository userRepo;
     @Mock private PerformedServiceRepository performedServiceRepo;
-    @Mock private ParaclinicalOrderItemRepository paraclinicalItemRepo;
+    @Mock private PerformedParaclinicalStore paraclinicalItemRepo;
     @Mock private SystemAuditLogRepository auditRepo;
     @Mock private SystemAuditLogService auditService;
 
@@ -61,7 +61,7 @@ class ClinicalWorkflowExecutionUnitTest {
     @BeforeEach
     void setUp() {
         service = new ClinicalWorkflowServiceImpl(
-                executionRepo, stepExecutionRepo,
+                executionRepo,
                 serviceRepo, branchRepo, visitRepo, staffProfileRepo, geminiAiService,
                 userRepo, performedServiceRepo, paraclinicalItemRepo, auditRepo, auditService
         );
@@ -150,10 +150,10 @@ class ClinicalWorkflowExecutionUnitTest {
         dentalService.setWorkflowDefinition(workflowDef);
     }
 
-    private WorkflowStepExecution toStepExec(WorkflowExecution ex, Long execStepId, WorkflowStepVO s) {
-        WorkflowStepExecution se = new WorkflowStepExecution();
+    private PerformedExecutionResultVO.WorkflowStepVO toStepExec(PerformedService ex, Long execStepId, WorkflowStepVO s) {
+        PerformedExecutionResultVO.WorkflowStepVO se = new PerformedExecutionResultVO.WorkflowStepVO();
         se.setStepExecutionId(execStepId);
-        se.setExecution(ex);
+        se.setExecutionOwner(ex);
         se.setStepId(s.getStepId());
         se.setStepCode(s.getStepCode());
         se.setStepName(s.getStepName());
@@ -168,48 +168,44 @@ class ClinicalWorkflowExecutionUnitTest {
         return se;
     }
 
-    private WorkflowExecution buildExecutionWithSteps(List<WorkflowStepExecution> stepExecs) {
-        WorkflowExecution ex = new WorkflowExecution();
-        ex.setExecutionId(900L);
+    private PerformedService buildExecutionWithSteps(List<PerformedExecutionResultVO.WorkflowStepVO> stepExecs) {
+        PerformedService ex = new PerformedService();
+        ex.setPerformedId(900L);
         ex.setService(dentalService);
-        ex.setVersionId(400L);
-        ex.setVersionNumber(1);
         ex.setVisit(visit);
         ex.setPatientProfile(patient);
         ex.setBranch(branch);
-        ex.setCurrentStepId(step1.getStepId());
-        ex.setCurrentStepName(step1.getStepName());
-        ex.setStatus(WorkflowExecutionStatus.IN_PROGRESS);
-        ex.setStartedAt(LocalDateTime.now().minusMinutes(10));
+
+        PerformedExecutionResultVO vo = ex.executionAndResultOrCreate();
+        vo.setRecordType(PerformedExecutionResultVO.TYPE_WORKFLOW);
+        PerformedExecutionResultVO.WorkflowMetaVO wf = vo.workflowOrCreate();
+        wf.setVersionId(400L);
+        wf.setVersionNumber(1);
+        wf.setCurrentStepId(step1.getStepId());
+        wf.setCurrentStepName(step1.getStepName());
+        wf.setStatus(WorkflowExecutionStatus.IN_PROGRESS);
+        wf.setStartedAt(LocalDateTime.now().minusMinutes(10));
 
         stepExecs.add(toStepExec(ex, 2001L, step1));
         stepExecs.add(toStepExec(ex, 2002L, step2OptionalParaclinical));
         stepExecs.add(toStepExec(ex, 2003L, step3Treatment));
+        wf.setSteps(stepExecs);
         return ex;
     }
 
     @Test
     @DisplayName("FT43-01: Khởi tạo quy trình mới cho lượt khám theo phiên bản mẫu đang áp dụng")
     void startExecution_createsExecutionAndSteps() {
-        List<WorkflowStepExecution> savedSteps = new ArrayList<>();
         when(visitRepo.findById(500L)).thenReturn(Optional.of(visit));
-        when(executionRepo.findFirstByVisit_VisitIdAndService_ServiceId(500L, 200L))
+        when(executionRepo.findFirstByVisitIdAndServiceId(500L, 200L))
                 .thenReturn(Optional.empty());
         when(serviceRepo.findById(200L)).thenReturn(Optional.of(dentalService));
 
-        when(executionRepo.save(any(WorkflowExecution.class))).thenAnswer(inv -> {
-            WorkflowExecution e = inv.getArgument(0);
-            e.setExecutionId(900L);
+        when(executionRepo.save(any(PerformedService.class))).thenAnswer(inv -> {
+            PerformedService e = inv.getArgument(0);
+            e.setPerformedId(900L);
             return e;
         });
-        when(stepExecutionRepo.save(any(WorkflowStepExecution.class))).thenAnswer(inv -> {
-            WorkflowStepExecution se = inv.getArgument(0);
-            se.setStepExecutionId(2000L + savedSteps.size() + 1);
-            savedSteps.add(se);
-            return se;
-        });
-        when(stepExecutionRepo.findByExecution_ExecutionIdOrderBySequenceOrderAsc(900L))
-                .thenReturn(savedSteps);
 
         WorkflowExecutionDTO dto = service.startExecution(500L, 200L, 100L);
 
@@ -227,11 +223,10 @@ class ClinicalWorkflowExecutionUnitTest {
     @Test
     @DisplayName("FT43-02: Chặn thao tác sai thứ tự bước và kiểm tra xác nhận điều kiện hoàn tất (SCR-43.2)")
     void performStepAction_enforcesOrderAndCompletionCriteria() {
-        List<WorkflowStepExecution> stepExecs = new ArrayList<>();
-        WorkflowExecution ex = buildExecutionWithSteps(stepExecs);
+        List<PerformedExecutionResultVO.WorkflowStepVO> stepExecs = new ArrayList<>();
+        PerformedService ex = buildExecutionWithSteps(stepExecs);
 
         when(executionRepo.findForUpdate(900L)).thenReturn(Optional.of(ex));
-        when(stepExecutionRepo.findByExecution_ExecutionIdOrderBySequenceOrderAsc(900L)).thenReturn(stepExecs);
         when(staffProfileRepo.findByUserUserId(100L)).thenReturn(Optional.of(doctor));
 
         // 1. Thử bắt đầu Bước 2 khi Bước 1 chưa hoàn tất -> phải báo lỗi
@@ -258,12 +253,11 @@ class ClinicalWorkflowExecutionUnitTest {
     @Test
     @DisplayName("FT43-03: Tạm dừng (INTERRUPTIBLE), Tiếp tục, Bỏ qua bước tùy chọn và hoàn tất toàn bộ quy trình (SCR-43.3)")
     void performStepAction_pauseResumeSkipAndCompleteWorkflow() {
-        List<WorkflowStepExecution> stepExecs = new ArrayList<>();
-        WorkflowExecution ex = buildExecutionWithSteps(stepExecs);
+        List<PerformedExecutionResultVO.WorkflowStepVO> stepExecs = new ArrayList<>();
+        PerformedService ex = buildExecutionWithSteps(stepExecs);
         stepExecs.get(0).setStatus(WorkflowStepExecutionStatus.COMPLETED); // Bước 1 đã xong
 
         when(executionRepo.findForUpdate(900L)).thenReturn(Optional.of(ex));
-        when(stepExecutionRepo.findByExecution_ExecutionIdOrderBySequenceOrderAsc(900L)).thenReturn(stepExecs);
         when(staffProfileRepo.findByUserUserId(100L)).thenReturn(Optional.of(doctor));
         when(userRepo.hasActiveAdminRole(100L)).thenReturn(false);
         when(userRepo.hasActivePermission(100L, "CLINICAL_DAILY_VISITS")).thenReturn(true);
@@ -300,17 +294,17 @@ class ClinicalWorkflowExecutionUnitTest {
     @Test
     @DisplayName("FT43-04: Bước cận lâm sàng chặn hoàn tất khi chỉ định chưa có kết quả & Khóa quy trình khi ca khám đã khóa (BR-EMR-02)")
     void performStepAction_checksParaclinicalAndVisitLock() {
-        List<WorkflowStepExecution> stepExecs = new ArrayList<>();
-        WorkflowExecution ex = buildExecutionWithSteps(stepExecs);
+        List<PerformedExecutionResultVO.WorkflowStepVO> stepExecs = new ArrayList<>();
+        PerformedService ex = buildExecutionWithSteps(stepExecs);
         stepExecs.get(0).setStatus(WorkflowStepExecutionStatus.COMPLETED);
         stepExecs.get(1).setStatus(WorkflowStepExecutionStatus.IN_PROGRESS);
 
         when(executionRepo.findForUpdate(900L)).thenReturn(Optional.of(ex));
-        when(stepExecutionRepo.findByExecution_ExecutionIdOrderBySequenceOrderAsc(900L)).thenReturn(stepExecs);
 
-        ParaclinicalOrderItem pendingItem = new ParaclinicalOrderItem();
-        pendingItem.setStatus(ParaclinicalOrderItemStatus.WAITING);
-        when(paraclinicalItemRepo.findByOrder_Visit_VisitIdOrderByOrder_OrderIdDescOrderItemIdDesc(500L))
+        PerformedService pendingItem = new PerformedService();
+        pendingItem.executionAndResultOrCreate().setRecordType(PerformedExecutionResultVO.TYPE_PARACLINICAL);
+        pendingItem.executionAndResultOrCreate().paraclinicalOrCreate().setItemStatus(ParaclinicalOrderItemStatus.WAITING);
+        when(paraclinicalItemRepo.findByVisitId(500L))
                 .thenReturn(List.of(pendingItem));
 
         // Chỉ định còn WAITING -> chặn hoàn tất bước PARACLINICAL
@@ -324,7 +318,7 @@ class ClinicalWorkflowExecutionUnitTest {
                 service.performStepAction(900L, 1002L, "COMPLETE", "Đã chụp", true, 100L));
 
         when(visitRepo.findById(500L)).thenReturn(Optional.of(visit));
-        when(executionRepo.findByVisit_VisitId(500L)).thenReturn(List.of(ex));
+        when(executionRepo.findByVisitId(500L)).thenReturn(List.of(ex));
         when(performedServiceRepo.findByVisit_VisitIdOrderByCompletedAtDesc(500L)).thenReturn(List.of());
         WorkflowVisitOverviewDTO overview = service.getVisitOverview(500L);
         assertTrue(overview.getLocked());

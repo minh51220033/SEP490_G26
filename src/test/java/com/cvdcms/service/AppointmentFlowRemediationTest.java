@@ -514,7 +514,6 @@ class AppointmentFlowRemediationTest {
         ReceptionProfileRepository profiles = mock(ReceptionProfileRepository.class);
         ReceptionCheckInAppointmentRepository appts = mock(ReceptionCheckInAppointmentRepository.class);
         ReceptionVisitRepository visits = mock(ReceptionVisitRepository.class);
-        ReceptionCheckInKeyRepository keys = mock(ReceptionCheckInKeyRepository.class);
         ReceptionAuditRepository audits = mock(ReceptionAuditRepository.class);
         BranchRepository branchRepo = mock(BranchRepository.class);
         AppointmentBookingLockRepository lockRepo = mock(AppointmentBookingLockRepository.class);
@@ -522,7 +521,7 @@ class AppointmentFlowRemediationTest {
         HttpSession session = mock(HttpSession.class);
 
         ReceptionService service = new ReceptionService(
-                access, profiles, appts, visits, keys, audits, branchRepo,
+                access, profiles, appts, visits, audits, branchRepo,
                 new ObjectMapper(), lockRepo, new AppointmentLifecycleServiceImpl(), histories);
         service.setClock(Clock.fixed(LocalDateTime.of(date, checkInTime).atZone(ZONE).toInstant(), ZONE));
 
@@ -546,7 +545,7 @@ class AppointmentFlowRemediationTest {
         when(appts.lockById(20L)).thenReturn(Optional.of(a));
         when(visits.findByAppointmentId(20L)).thenReturn(Optional.empty());
         when(visits.activeForProfile(eq(7L), anySet())).thenReturn(List.of());
-        when(keys.findByRequestKey(anyString())).thenReturn(Optional.empty());
+        when(visits.findByCheckinKeyToken(anyString())).thenReturn(Optional.empty());
 
         List<Visit> savedVisits = new ArrayList<>();
         when(visits.saveAndFlush(any())).thenAnswer(inv -> {

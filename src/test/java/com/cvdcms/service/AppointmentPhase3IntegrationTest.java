@@ -13,7 +13,6 @@ import com.cvdcms.security.PortalAccess;
 import com.cvdcms.service.PortalAppointmentService;
 import com.cvdcms.security.ReceptionAccess;
 import com.cvdcms.repository.ReceptionCheckInAppointmentRepository;
-import com.cvdcms.repository.ReceptionCheckInKeyRepository;
 import com.cvdcms.service.ReceptionService;
 import com.cvdcms.repository.ReceptionVisitRepository;
 import com.cvdcms.repository.BranchRepository;
@@ -80,7 +79,6 @@ class AppointmentPhase3IntegrationTest {
     @jakarta.annotation.Resource PatientProfileRepository profiles;
     @jakarta.annotation.Resource ReceptionCheckInAppointmentRepository appointments;
     @jakarta.annotation.Resource ReceptionVisitRepository visits;
-    @jakarta.annotation.Resource ReceptionCheckInKeyRepository keys;
     @jakarta.annotation.Resource SystemAuditLogRepository histories;
 
     @BeforeEach
@@ -122,8 +120,7 @@ class AppointmentPhase3IntegrationTest {
         assertEquals(0, visitCountFor(fixture.appointmentId()));
         assertTrue(histories.findByEntityTableAndEntityIdOrderByCreatedAtAscLogIdAsc(
                 "APPOINTMENT", fixture.appointmentId()).isEmpty());
-        assertEquals(0, keys.findAll().stream()
-                .filter(key -> requestKey.equals(key.getRequestKey())).count());
+        assertTrue(visits.findByCheckinKeyToken(requestKey).isEmpty());
     }
 
     @Test
@@ -148,8 +145,7 @@ class AppointmentPhase3IntegrationTest {
 
             assertEquals(first.get().id(), second.get().id());
             assertEquals(1, visitCountFor(fixture.appointmentId()));
-            assertEquals(1, keys.findAll().stream()
-                    .filter(key -> requestKey.equals(key.getRequestKey())).count());
+            assertTrue(visits.findByCheckinKeyToken(requestKey).isPresent());
             assertEquals(1, histories
                     .findByEntityTableAndEntityIdOrderByCreatedAtAscLogIdAsc("APPOINTMENT", fixture.appointmentId())
                     .stream().filter(h -> "CHECK_IN".equals(h.getAction())).count());

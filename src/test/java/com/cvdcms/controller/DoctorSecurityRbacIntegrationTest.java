@@ -3,7 +3,10 @@ package com.cvdcms.controller;
 import com.cvdcms.DTO.DiagnosisRequestDTO;
 import com.cvdcms.DTO.GeneralExaminationRequestDTO;
 import com.cvdcms.DTO.PerformedServiceRequestDTO;
+import com.cvdcms.DTO.Icd10DiseaseDTO;
 import com.cvdcms.DTO.PrescriptionItemRequestDTO;
+import com.cvdcms.entity.vo.VisitClinicalExamVO;
+import com.cvdcms.util.Icd10DentalCatalog;
 import com.cvdcms.DTO.PrescriptionRequestDTO;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
@@ -71,8 +74,6 @@ public class DoctorSecurityRbacIntegrationTest {
     @Autowired private StaffProfileRepository staffProfileRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
     @Autowired private VisitRepository visitRepository;
-    @Autowired private ClinicalExaminationRepository clinicalExamRepository;
-    @Autowired private Icd10DiseaseRepository icd10DiseaseRepository;
     @Autowired private ServiceRepository serviceRepository;
     @Autowired private InventoryItemRepository inventoryItemRepository;
 
@@ -84,7 +85,7 @@ public class DoctorSecurityRbacIntegrationTest {
     private User patientUser;
     private PatientProfile patient;
     private Visit activeVisit;
-    private Icd10Disease icd10Disease;
+    private Icd10DiseaseDTO icd10Disease;
     private com.cvdcms.entity.Service dentalService;
     private InventoryItem medication;
 
@@ -187,24 +188,15 @@ public class DoctorSecurityRbacIntegrationTest {
         activeVisit.setInitialSymptoms("Äau nhá»©c Ãª buá»‘t vÃ¹ng rÄƒng hÃ m");
         activeVisit = visitRepository.save(activeVisit);
 
-        ClinicalExamination exam = new ClinicalExamination();
-        exam.setVisit(activeVisit);
-        exam.setPatientProfile(patient);
-        exam.setDoctor(doctorStaff);
+        VisitClinicalExamVO exam = activeVisit.clinicalExamOrCreate();
+        exam.setExamInitialized(true);
+        exam.setExamDoctorId(doctorStaff.getStaffId());
         exam.setChiefComplaint(activeVisit.getInitialSymptoms());
         exam.setExamTime(LocalDateTime.now());
-        clinicalExamRepository.save(exam);
+        activeVisit = visitRepository.save(activeVisit);
 
         // 9. Dá»¯ liá»‡u Danh má»¥c bá»‡nh & Dá»‹ch vá»¥ & Thuá»‘c
-        icd10Disease = icd10DiseaseRepository.findByIcd10Code("K02.1").orElseGet(() -> {
-            Icd10Disease d = new Icd10Disease();
-            d.setIcd10Code("K02.1");
-            d.setDiseaseNameVi("SÃ¢u ngÃ  rÄƒng");
-            d.setDiseaseNameEn("Caries of dentine");
-            d.setIsDentalCommon(true);
-            d.setIsActive(true);
-            return icd10DiseaseRepository.save(d);
-        });
+        icd10Disease = Icd10DentalCatalog.findByCode("K02.1").orElseThrow();
 
         dentalService = serviceRepository.findByServiceCode("SRV_COMP").orElseGet(() -> {
             com.cvdcms.entity.Service s = new com.cvdcms.entity.Service();

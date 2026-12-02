@@ -8,7 +8,10 @@ import com.cvdcms.DTO.*;
 import com.cvdcms.config.FinanceAccessInterceptor;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO;
+import com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO;
 import com.cvdcms.repository.*;
+import com.cvdcms.service.VisitPrescriptionStore;
 import com.cvdcms.service.impl.*;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,9 +72,7 @@ public class InvoiceCreateReportTest {
     @Mock
     private UserRepository userRepository;
     @Mock
-    private PrescriptionRepository prescriptionRepository;
-    @Mock
-    private PrescriptionItemRepository prescriptionItemRepository;
+    private VisitPrescriptionStore visitPrescriptionStore;
     @Mock
     private InventoryBatchRepository inventoryBatchRepository;
     @Mock
@@ -99,7 +100,7 @@ public class InvoiceCreateReportTest {
                 visitRepository, patientProfileRepository, branchRepository,
                 staffProfileRepository, serviceRepository, performedServiceRepository,
                 promotionRepository, patientLoyaltyLedgerRepository, userRepository,
-                financialTransactionRepository, prescriptionRepository, prescriptionItemRepository,
+                financialTransactionRepository, visitPrescriptionStore,
                 inventoryBatchRepository, inventoryItemRepository, stockMovementRepository
         );
 
@@ -383,7 +384,7 @@ public class InvoiceCreateReportTest {
                 when(performedServiceRepository.findByIdForUpdate(200L)).thenReturn(Optional.of(mockPerformedService));
         
                 // Thuốc 50.000đ
-                Prescription presc = new Prescription();
+                PrescriptionEntryVO presc = new PrescriptionEntryVO();
                 presc.setPrescriptionId(900L);
                 presc.setVisit(mockVisit);
                 presc.setBranch(mockBranch);
@@ -395,7 +396,7 @@ public class InvoiceCreateReportTest {
                 med.setItemName("Paracetamol 500mg");
                 med.setSellingPrice(new BigDecimal("5000.00"));
         
-                PrescriptionItem pItem = new PrescriptionItem();
+                PrescriptionItemVO pItem = new PrescriptionItemVO();
                 pItem.setItemId(901L);
                 pItem.setPrescription(presc);
                 pItem.setMedication(med);
@@ -414,8 +415,8 @@ public class InvoiceCreateReportTest {
                 batch.setQuantityRemaining(new BigDecimal("100.00"));
                 batch.setExpiryDate(LocalDate.now().plusMonths(12));
         
-                when(prescriptionRepository.findByIdForUpdate(900L)).thenReturn(Optional.of(presc));
-                when(prescriptionItemRepository.findByIdForUpdate(901L)).thenReturn(Optional.of(pItem));
+                when(visitPrescriptionStore.findByIdForUpdate(900L)).thenReturn(Optional.of(presc));
+                when(visitPrescriptionStore.findItemById(901L)).thenReturn(Optional.of(pItem));
                 when(inventoryBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(10L), any(LocalDate.class)))
                         .thenReturn(List.of(batch));
                 when(invoiceRepository.save(any(Invoice.class))).thenAnswer(i -> i.getArgument(0));
@@ -483,7 +484,7 @@ public class InvoiceCreateReportTest {
                 assertEquals(new BigDecimal("500000.00"), invoice.getTotalServiceAmount());
                 assertEquals(new BigDecimal("0.00"), invoice.getTotalMedicineAmount());
                 assertEquals(new BigDecimal("500000.00"), invoice.getTotalAmount());
-                verify(prescriptionRepository, never()).findByIdForUpdate(anyLong());
+                verify(visitPrescriptionStore, never()).findByIdForUpdate(anyLong());
                 verify(stockMovementRepository, never()).save(any(StockMovement.class));
     }
 
@@ -493,7 +494,7 @@ public class InvoiceCreateReportTest {
         mockCashierAuthSuccess();
                 when(visitRepository.findById(mockVisit.getVisitId())).thenReturn(Optional.of(mockVisit));
         
-                Prescription presc = new Prescription();
+                PrescriptionEntryVO presc = new PrescriptionEntryVO();
                 presc.setPrescriptionId(900L);
                 presc.setVisit(mockVisit);
                 presc.setBranch(mockBranch);
@@ -505,7 +506,7 @@ public class InvoiceCreateReportTest {
                 med.setItemName("Amoxicillin 500mg");
                 med.setSellingPrice(new BigDecimal("5000.00"));
         
-                PrescriptionItem pItem = new PrescriptionItem();
+                PrescriptionItemVO pItem = new PrescriptionItemVO();
                 pItem.setItemId(901L);
                 pItem.setPrescription(presc);
                 pItem.setMedication(med);
@@ -524,8 +525,8 @@ public class InvoiceCreateReportTest {
                 batch.setQuantityRemaining(new BigDecimal("100.00"));
                 batch.setExpiryDate(LocalDate.now().plusMonths(12));
         
-                when(prescriptionRepository.findByIdForUpdate(900L)).thenReturn(Optional.of(presc));
-                when(prescriptionItemRepository.findByIdForUpdate(901L)).thenReturn(Optional.of(pItem));
+                when(visitPrescriptionStore.findByIdForUpdate(900L)).thenReturn(Optional.of(presc));
+                when(visitPrescriptionStore.findItemById(901L)).thenReturn(Optional.of(pItem));
                 when(inventoryBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(10L), any(LocalDate.class)))
                         .thenReturn(List.of(batch));
                 when(invoiceRepository.save(any(Invoice.class))).thenAnswer(i -> i.getArgument(0));
@@ -555,7 +556,7 @@ public class InvoiceCreateReportTest {
         mockCashierAuthSuccess();
                 when(visitRepository.findById(mockVisit.getVisitId())).thenReturn(Optional.of(mockVisit));
         
-                Prescription presc = new Prescription();
+                PrescriptionEntryVO presc = new PrescriptionEntryVO();
                 presc.setPrescriptionId(900L);
                 presc.setVisit(mockVisit);
                 presc.setBranch(mockBranch);
@@ -567,7 +568,7 @@ public class InvoiceCreateReportTest {
                 med.setItemName("Paracetamol 500mg");
                 med.setSellingPrice(new BigDecimal("5000.00"));
         
-                PrescriptionItem pItem = new PrescriptionItem();
+                PrescriptionItemVO pItem = new PrescriptionItemVO();
                 pItem.setItemId(901L);
                 pItem.setPrescription(presc);
                 pItem.setMedication(med);
@@ -586,8 +587,8 @@ public class InvoiceCreateReportTest {
                 batch.setQuantityRemaining(new BigDecimal("100.00"));
                 batch.setExpiryDate(LocalDate.now().plusMonths(12));
         
-                when(prescriptionRepository.findByIdForUpdate(900L)).thenReturn(Optional.of(presc));
-                when(prescriptionItemRepository.findByIdForUpdate(901L)).thenReturn(Optional.of(pItem));
+                when(visitPrescriptionStore.findByIdForUpdate(900L)).thenReturn(Optional.of(presc));
+                when(visitPrescriptionStore.findItemById(901L)).thenReturn(Optional.of(pItem));
                 when(inventoryBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(10L), any(LocalDate.class)))
                         .thenReturn(List.of(batch));
                 when(invoiceRepository.save(any(Invoice.class))).thenAnswer(i -> i.getArgument(0));
@@ -619,12 +620,12 @@ public class InvoiceCreateReportTest {
                 anotherVisit.setVisitId(999L);
                 anotherVisit.setVisitCode("VIS999");
         
-                Prescription prescOfAnotherVisit = new Prescription();
+                PrescriptionEntryVO prescOfAnotherVisit = new PrescriptionEntryVO();
                 prescOfAnotherVisit.setPrescriptionId(900L);
                 prescOfAnotherVisit.setVisit(anotherVisit);
                 prescOfAnotherVisit.setBranch(mockBranch);
         
-                when(prescriptionRepository.findByIdForUpdate(900L)).thenReturn(Optional.of(prescOfAnotherVisit));
+                when(visitPrescriptionStore.findByIdForUpdate(900L)).thenReturn(Optional.of(prescOfAnotherVisit));
         
                 InvoiceCreateRequestDTO req = new InvoiceCreateRequestDTO();
                 req.setVisitId(mockVisit.getVisitId());
@@ -645,7 +646,7 @@ public class InvoiceCreateReportTest {
         mockCashierAuthSuccess();
                 when(visitRepository.findById(mockVisit.getVisitId())).thenReturn(Optional.of(mockVisit));
         
-                Prescription presc = new Prescription();
+                PrescriptionEntryVO presc = new PrescriptionEntryVO();
                 presc.setPrescriptionId(900L);
                 presc.setVisit(mockVisit);
                 presc.setBranch(mockBranch);
@@ -656,7 +657,7 @@ public class InvoiceCreateReportTest {
                 medWithoutPrice.setItemName("Thuốc Thử Nghiệm");
                 medWithoutPrice.setSellingPrice(null); // Không có giá
         
-                PrescriptionItem pItem = new PrescriptionItem();
+                PrescriptionItemVO pItem = new PrescriptionItemVO();
                 pItem.setItemId(901L);
                 pItem.setPrescription(presc);
                 pItem.setMedication(medWithoutPrice);
@@ -665,8 +666,8 @@ public class InvoiceCreateReportTest {
                 pItem.setBoughtQuantity(BigDecimal.ZERO);
                 presc.setItems(new java.util.ArrayList<>(List.of(pItem)));
         
-                when(prescriptionRepository.findByIdForUpdate(900L)).thenReturn(Optional.of(presc));
-                when(prescriptionItemRepository.findByIdForUpdate(901L)).thenReturn(Optional.of(pItem));
+                when(visitPrescriptionStore.findByIdForUpdate(900L)).thenReturn(Optional.of(presc));
+                when(visitPrescriptionStore.findItemById(901L)).thenReturn(Optional.of(pItem));
         
                 InvoiceCreateRequestDTO req = new InvoiceCreateRequestDTO();
                 req.setVisitId(mockVisit.getVisitId());

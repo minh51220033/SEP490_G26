@@ -139,7 +139,7 @@ class HieuUtReportTest {
     class ManageMaterialSupplier {
         @Mock InventoryItemRepository inventoryItemRepository;
         @Mock SupplierRepository supplierRepository;
-        @Mock PrescriptionItemRepository prescriptionItemRepository;
+        @Mock VisitPrescriptionStore visitPrescriptionStore;
 
         MaterialServiceImpl materialService;
         SupplierServiceImpl supplierService;
@@ -149,7 +149,7 @@ class HieuUtReportTest {
         void setUp() {
             materialService = new MaterialServiceImpl(inventoryItemRepository);
             supplierService = new SupplierServiceImpl(supplierRepository);
-            medicationService = new MedicationServiceImpl(inventoryItemRepository, prescriptionItemRepository);
+            medicationService = new MedicationServiceImpl(inventoryItemRepository, visitPrescriptionStore);
         }
 
         @Test

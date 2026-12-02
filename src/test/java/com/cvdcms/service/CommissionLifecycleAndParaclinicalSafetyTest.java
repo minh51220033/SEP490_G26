@@ -41,9 +41,7 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
     private PayrollService payrollService;
 
     @Mock
-    private ParaclinicalOrderRepository paraclinicalOrderRepository;
-    @Mock
-    private ParaclinicalOrderItemRepository paraclinicalOrderItemRepository;
+    private PerformedParaclinicalStore paraclinicalOrderItemRepository;
     @Mock
     private VisitRepository visitRepository;
     @Mock
@@ -54,8 +52,6 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
     private PerformedServiceRepository performedServiceRepository;
     @Mock
     private TreatmentPlanItemRepository treatmentPlanItemRepository;
-    @Mock
-    private TreatmentPlanStageRepository treatmentPlanStageRepository;
     @Mock
     private TreatmentPlanRepository treatmentPlanRepository;
 
@@ -171,7 +167,6 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
     @DisplayName("DB10-03: Hủy chỉ định WAITING có externalRefId nhưng chưa có ảnh vẫn hủy mềm giữ nguyên mã/ID")
     void deleteOrder_SoftCancelsWhenWaitingHasExternalRefId() {
         ParaclinicalOrderServiceImpl paraSvc = new ParaclinicalOrderServiceImpl(
-                paraclinicalOrderRepository,
                 paraclinicalOrderItemRepository,
                 visitRepository,
                 serviceRepository,
@@ -183,21 +178,19 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
         Visit visit = new Visit();
         visit.setStatus(VisitStatus.IN_EXAM);
 
-        ParaclinicalOrder order = new ParaclinicalOrder();
-        order.setVisit(visit);
-
-        ParaclinicalOrderItem item = new ParaclinicalOrderItem();
-        item.setOrderItemId(77L);
-        item.setOrder(order);
-        item.setStatus(ParaclinicalOrderItemStatus.WAITING);
-        item.setExternalRefId("XQ900123");
+        PerformedService item = new PerformedService();
+        item.setPerformedId(77L);
+        item.setVisit(visit);
+        item.executionAndResultOrCreate().setRecordType(com.cvdcms.entity.vo.PerformedExecutionResultVO.TYPE_PARACLINICAL);
+        item.executionAndResultOrCreate().paraclinicalOrCreate().setItemStatus(ParaclinicalOrderItemStatus.WAITING);
+        item.setNanopixStudyUid("XQ900123");
 
         when(paraclinicalOrderItemRepository.findByIdForUpdate(77L)).thenReturn(Optional.of(item));
 
         paraSvc.deleteOrder(77L);
 
-        assertEquals(ParaclinicalOrderItemStatus.CANCELLED, item.getStatus());
-        assertEquals("XQ900123", item.getExternalRefId());
+        assertEquals(ParaclinicalOrderItemStatus.CANCELLED, item.executionAndResultOrCreate().paraclinicalOrCreate().getItemStatus());
+        assertEquals("XQ900123", item.getNanopixStudyUid());
         verify(paraclinicalOrderItemRepository).save(item);
         verify(paraclinicalOrderItemRepository, never()).delete(any());
     }

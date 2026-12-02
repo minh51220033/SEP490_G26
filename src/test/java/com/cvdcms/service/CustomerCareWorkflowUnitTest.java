@@ -44,7 +44,7 @@ class CustomerCareWorkflowUnitTest {
     @Mock private StaffProfileRepository staffProfileRepository;
     @Mock private VisitRepository visitRepository;
     @Mock private AppointmentRepository appointmentRepository;
-    @Mock private PrescriptionRepository prescriptionRepository;
+    @Mock private VisitPrescriptionStore prescriptionRepository;
     @Mock private UserRepository userRepository;
 
     private CustomerCareServiceImpl customerCareService;

@@ -44,9 +44,6 @@ class CvDcmsApplicationTests {
     @Autowired
     private com.cvdcms.repository.InventoryBatchRepository inventoryBatchRepository;
 
-    @Autowired
-    private com.cvdcms.repository.PrescriptionRepository prescriptionRepository;
-
     @Test
     void contextLoads() {
     }
@@ -119,9 +116,9 @@ class CvDcmsApplicationTests {
         var stockIssues = stockMovementRepository.findIssuesByBranchWithDetails(1L, null, null, null);
         org.junit.jupiter.api.Assertions.assertNotNull(stockIssues);
 
-        // 4. Verify PrescriptionRepository queries execute against real MySQL
-        var prescriptions = prescriptionRepository.findByVisit_VisitIdOrderByCreatedAtDesc(1L);
-        org.junit.jupiter.api.Assertions.assertNotNull(prescriptions);
+        // 4. Verify VisitRepository (clinical_exam_json & prescription_json VOs) queries execute against real MySQL
+        var visitOpt = visitRepository.findById(1L);
+        org.junit.jupiter.api.Assertions.assertNotNull(visitOpt);
     }
 
     @Test

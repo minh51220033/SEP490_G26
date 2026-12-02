@@ -94,10 +94,7 @@ class FullPatientJourneyE2EIntegrationTest {
     @org.springframework.beans.factory.annotation.Autowired DispatchTicketRepository ticketRepository;
     @org.springframework.beans.factory.annotation.Autowired ClinicalQueueTicketRepository clinicalQueueTicketRepository;
     @org.springframework.beans.factory.annotation.Autowired SystemAuditLogRepository historyRepository;
-    @org.springframework.beans.factory.annotation.Autowired ReceptionCheckInKeyRepository keyRepository;
-    @org.springframework.beans.factory.annotation.Autowired ClinicalExaminationRepository examinationRepository;
     @org.springframework.beans.factory.annotation.Autowired ExaminationDiagnosisRepository diagnosisRepository;
-    @org.springframework.beans.factory.annotation.Autowired Icd10DiseaseRepository icdRepository;
     @org.springframework.beans.factory.annotation.Autowired EmrModuleService emrModuleService;
 
     private User staffUser;
@@ -381,17 +378,14 @@ class FullPatientJourneyE2EIntegrationTest {
         assertEquals(VisitStatus.IN_EXAM, examVisit.getStatus());
 
         // Doctor records the clinical conclusion and a coded main diagnosis.
-        ClinicalExamination examination = examinationRepository.findByVisit_VisitId(visit.getVisitId()).orElseThrow();
-        examination.setSummaryAssessment("Sâu răng cần điều trị và theo dõi");
-        examinationRepository.saveAndFlush(examination);
-        Icd10Disease disease = new Icd10Disease();
-        disease.setIcd10Code("K02." + UUID.randomUUID().toString().substring(0, 6));
-        disease.setDiseaseNameVi("Sâu răng");
-        disease = icdRepository.saveAndFlush(disease);
+        assertTrue(Boolean.TRUE.equals(examVisit.clinicalExamOrCreate().getExamInitialized()));
+        examVisit.clinicalExamOrCreate().setSummaryAssessment("Sâu răng cần điều trị và theo dõi");
+        examVisit = visitRepository.saveAndFlush(examVisit);
         ExaminationDiagnosis diagnosis = new ExaminationDiagnosis();
-        diagnosis.setClinicalExamination(examination); diagnosis.setVisit(examVisit);
+        diagnosis.setVisit(examVisit);
         diagnosis.setDiagnosisType(DiagnosisType.MAIN);
-        diagnosis.setIcd10Disease(disease); diagnosis.setDiagnosisText("Sâu răng");
+        diagnosis.setIcd10Code("K02.9");
+        diagnosis.setDiagnosisText("Sâu răng");
         diagnosisRepository.saveAndFlush(diagnosis);
 
         // Doctor acting on clinical record creates draft EMR

@@ -49,7 +49,7 @@ class PatientServiceTest {
     void setUp() {
         service = new PatientService(
                 access, profiles, search, visits, branches, auditRepository,
-                null, null, null, null, null, null, new ObjectMapper()
+                null, null, null, null, null, new ObjectMapper()
         );
         branch = new Branch();
         branch.setBranchId(1L);

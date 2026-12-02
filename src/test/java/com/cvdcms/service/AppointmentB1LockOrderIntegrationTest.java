@@ -6,7 +6,6 @@ import com.cvdcms.entity.enums.*;
 import com.cvdcms.entity.vo.BranchSessionPoliciesVO;
 import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.service.PortalAppointmentService;
-import com.cvdcms.repository.ReceptionCheckInKeyRepository;
 import com.cvdcms.service.ReceptionService;
 import com.cvdcms.repository.ReceptionVisitRepository;
 import com.cvdcms.repository.*;
@@ -189,7 +188,6 @@ class AppointmentB1LockOrderIntegrationTest {
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private CrmTaskRepository careTaskRepository;
     @Autowired private ReceptionVisitRepository visitRepository;
-    @Autowired private ReceptionCheckInKeyRepository checkInKeyRepository;
     @Autowired private ClinicalQueueTicketRepository queueTicketRepository;
     @Autowired private SystemAuditLogRepository auditLogRepository;
 
@@ -275,7 +273,6 @@ class AppointmentB1LockOrderIntegrationTest {
     private void cleanTransientVisitData() {
         queueTicketRepository.deleteAll();
         jdbcTemplate.execute("DELETE FROM clinical_examinations");
-        checkInKeyRepository.deleteAll();
         visitRepository.deleteAll();
     }
 

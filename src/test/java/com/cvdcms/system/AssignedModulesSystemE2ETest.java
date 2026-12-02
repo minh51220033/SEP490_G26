@@ -78,7 +78,6 @@ public class AssignedModulesSystemE2ETest {
     @Autowired private StockMovementRepository stockMovementRepository;
     @Autowired private FinancialTransactionRepository financialTransactionRepository;
     @Autowired private VisitRepository visitRepository;
-    @Autowired private PrescriptionRepository prescriptionRepository;
     @Autowired private CrmTaskRepository careTaskRepository;
     @Autowired private SystemAuditLogRepository auditLogRepository;
     @Autowired private ChatMessageRepository chatMessageRepository;

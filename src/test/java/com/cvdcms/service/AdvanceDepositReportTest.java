@@ -69,9 +69,7 @@ public class AdvanceDepositReportTest {
     @Mock
     private UserRepository userRepository;
     @Mock
-    private PrescriptionRepository prescriptionRepository;
-    @Mock
-    private PrescriptionItemRepository prescriptionItemRepository;
+    private com.cvdcms.service.VisitPrescriptionStore visitPrescriptionStore;
     @Mock
     private InventoryBatchRepository inventoryBatchRepository;
     @Mock
@@ -102,7 +100,7 @@ public class AdvanceDepositReportTest {
                 serviceRepository, performedServiceRepository, promotionRepository,
                 patientLoyaltyLedgerRepository,
                 userRepository, financialTransactionRepository,
-                prescriptionRepository, prescriptionItemRepository, inventoryBatchRepository,
+                visitPrescriptionStore, inventoryBatchRepository,
                 inventoryItemRepository, stockMovementRepository
         );
 

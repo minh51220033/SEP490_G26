@@ -8,6 +8,7 @@ import com.cvdcms.repository.*;
 import com.cvdcms.service.InvoiceService;
 import com.cvdcms.service.PaymentService;
 import com.cvdcms.service.RefundService;
+import com.cvdcms.service.VisitPrescriptionStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -49,7 +50,7 @@ class InvoicePageControllerReturnUrlTest {
     @Mock
     private StaffProfileRepository staffProfileRepository;
     @Mock
-    private PrescriptionRepository prescriptionRepository;
+    private VisitPrescriptionStore visitPrescriptionStore;
     @Mock
     private TreatmentPlanRepository treatmentPlanRepository;
 
@@ -69,7 +70,7 @@ class InvoicePageControllerReturnUrlTest {
                 patientLoyaltyLedgerRepository,
                 userRepository,
                 staffProfileRepository,
-                prescriptionRepository,
+                visitPrescriptionStore,
                 treatmentPlanRepository
         );
 

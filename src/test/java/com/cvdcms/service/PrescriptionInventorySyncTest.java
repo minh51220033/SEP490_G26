@@ -3,6 +3,8 @@ package com.cvdcms.service;
 import com.cvdcms.DTO.*;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO;
+import com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionItemVO;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.impl.PrescriptionServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,7 +30,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class PrescriptionInventorySyncTest {
 
-    @Mock private PrescriptionRepository prescriptionRepository;
+    @Mock private VisitPrescriptionStore visitPrescriptionStore;
     @Mock private InventoryItemRepository inventoryItemRepository;
     @Mock private VisitRepository visitRepository;
     @Mock private StaffProfileRepository staffProfileRepository;
@@ -50,7 +52,7 @@ class PrescriptionInventorySyncTest {
     @BeforeEach
     void setUp() {
         prescriptionService = new PrescriptionServiceImpl(
-                prescriptionRepository,
+                visitPrescriptionStore,
                 inventoryItemRepository,
                 visitRepository,
                 staffProfileRepository,
@@ -182,8 +184,8 @@ class PrescriptionInventorySyncTest {
         when(visitRepository.findById(100L)).thenReturn(Optional.of(visit));
         when(staffProfileRepository.findById(10L)).thenReturn(Optional.of(doctor));
         when(inventoryItemRepository.findById(1L)).thenReturn(Optional.of(medPara));
-        when(prescriptionRepository.saveAndFlush(any(Prescription.class))).thenAnswer(inv -> {
-            Prescription p = inv.getArgument(0);
+        when(visitPrescriptionStore.save(any(PrescriptionEntryVO.class))).thenAnswer(inv -> {
+            PrescriptionEntryVO p = inv.getArgument(0);
             p.setPrescriptionId(999L);
             return p;
         });
@@ -199,7 +201,7 @@ class PrescriptionInventorySyncTest {
         PrescriptionResponseDTO res = prescriptionService.createPrescription(requestWith(medPara, new BigDecimal("10"), "REQ-001"));
         assertEquals(999L, res.getPrescriptionId());
 
-        Prescription presc = new Prescription();
+        PrescriptionEntryVO presc = new PrescriptionEntryVO();
         presc.setPrescriptionId(999L);
         presc.setPrescriptionCode(res.getPrescriptionCode());
         presc.setBranch(branchA);
@@ -240,7 +242,7 @@ class PrescriptionInventorySyncTest {
         when(inventoryBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(1L), any(LocalDate.class)))
                 .thenReturn(List.of(lot1));
 
-        Prescription presc = new Prescription();
+        PrescriptionEntryVO presc = new PrescriptionEntryVO();
         presc.setPrescriptionId(998L);
         presc.setPrescriptionCode("DT-OVER");
         presc.setBranch(branchA);
@@ -268,7 +270,7 @@ class PrescriptionInventorySyncTest {
         when(inventoryBatchRepository.findExpiredBatchesForUpdate(eq(1L), eq(2L), any(LocalDate.class)))
                 .thenReturn(List.of(expiredLot));
 
-        Prescription presc = new Prescription();
+        PrescriptionEntryVO presc = new PrescriptionEntryVO();
         presc.setPrescriptionId(997L);
         presc.setPrescriptionCode("DT-EXP");
         presc.setBranch(branchA);
@@ -289,7 +291,7 @@ class PrescriptionInventorySyncTest {
     @Test
     @DisplayName("TEST 09: Chống bấm lưu nhiều lần bằng clientRequestId → không trừ kho hai lần")
     void createPrescription_duplicateClientRequestId_idempotentNoDoubleDeduct() {
-        Prescription existing = new Prescription();
+        PrescriptionEntryVO existing = new PrescriptionEntryVO();
         existing.setPrescriptionId(777L);
         existing.setPrescriptionCode("DT261127-ABC123");
         existing.setBranch(branchA);
@@ -298,7 +300,7 @@ class PrescriptionInventorySyncTest {
         existing.setVisit(visit);
         existing.setInventoryDeducted(true);
 
-        when(prescriptionRepository.findByClientRequestId("REQ-DUP-1")).thenReturn(Optional.of(existing));
+        when(visitPrescriptionStore.findByClientRequestId("REQ-DUP-1")).thenReturn(Optional.of(existing));
         when(stockMovementRepository.findByReferenceWithDetails("PRESCRIPTION", 777L)).thenReturn(Collections.emptyList());
 
         PrescriptionResponseDTO res = prescriptionService.createPrescription(requestWith(medPara, new BigDecimal("5"), "REQ-DUP-1"));
@@ -311,7 +313,7 @@ class PrescriptionInventorySyncTest {
     @Test
     @DisplayName("TEST 12: Hủy đơn thuốc chưa cấp phát → hoàn kho về đúng lô gốc & ghi phiếu hoàn kho ADJUSTMENT (không xóa phiếu cũ)")
     void cancelPrescription_restoresOriginalBatchAndRecordsReturnIssue() {
-        Prescription p = new Prescription();
+        PrescriptionEntryVO p = new PrescriptionEntryVO();
         p.setPrescriptionId(888L);
         p.setPrescriptionCode("DT261127-CANCEL");
         p.setBranch(branchA);
@@ -333,11 +335,11 @@ class PrescriptionInventorySyncTest {
         outMov.setReferenceId(888L);
         outMov.setQtyChange(new BigDecimal("-10"));
 
-        when(prescriptionRepository.findByIdForUpdate(888L)).thenReturn(Optional.of(p));
+        when(visitPrescriptionStore.findByIdForUpdate(888L)).thenReturn(Optional.of(p));
         when(stockMovementRepository.findByReferenceWithDetails("PRESCRIPTION", 888L)).thenReturn(List.of(outMov));
         when(inventoryBatchRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(lot1));
         when(stockMovementRepository.saveAndFlush(any(StockMovement.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(prescriptionRepository.saveAndFlush(any(Prescription.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(visitPrescriptionStore.save(any(PrescriptionEntryVO.class))).thenAnswer(inv -> inv.getArgument(0));
 
         PrescriptionResponseDTO res = prescriptionService.cancelPrescription(888L, "Đổi phác đồ");
 
@@ -362,7 +364,7 @@ class PrescriptionInventorySyncTest {
         when(inventoryBatchRepository.findExpiredBatchesForUpdate(eq(1L), eq(1L), any(LocalDate.class)))
                 .thenReturn(Collections.emptyList());
 
-        Prescription presc = new Prescription();
+        PrescriptionEntryVO presc = new PrescriptionEntryVO();
         presc.setPrescriptionId(996L);
         presc.setPrescriptionCode("DT-BRANCH");
         presc.setBranch(branchA);
@@ -382,7 +384,7 @@ class PrescriptionInventorySyncTest {
     @Test
     @DisplayName("TEST 11: Sửa đơn thuốc đã xác nhận (giảm số lượng từ 10 xuống 6) → hoàn đúng 4 viên vào lô gốc & ghi phiếu hoàn kho ADJUSTMENT")
     void updatePrescription_reduceQuantity_returnsDeltaToOriginalBatch() {
-        Prescription p = new Prescription();
+        PrescriptionEntryVO p = new PrescriptionEntryVO();
         p.setPrescriptionId(889L);
         p.setPrescriptionCode("DT261127-EDIT");
         p.setBranch(branchA);
@@ -392,7 +394,7 @@ class PrescriptionInventorySyncTest {
         p.setStatus(PrescriptionStatus.PENDING);
         p.setInventoryDeducted(true);
 
-        PrescriptionItem oldItem = new PrescriptionItem();
+        PrescriptionItemVO oldItem = new PrescriptionItemVO();
         oldItem.setPrescription(p);
         oldItem.setMedication(medPara);
         oldItem.setDrugName(medPara.getItemName());
@@ -412,12 +414,12 @@ class PrescriptionInventorySyncTest {
         outMov.setReferenceId(889L);
         outMov.setQtyChange(new BigDecimal("-10"));
 
-        when(prescriptionRepository.findByIdForUpdate(889L)).thenReturn(Optional.of(p));
+        when(visitPrescriptionStore.findByIdForUpdate(889L)).thenReturn(Optional.of(p));
         when(inventoryItemRepository.findById(1L)).thenReturn(Optional.of(medPara));
         when(stockMovementRepository.findByReferenceWithDetails("PRESCRIPTION", 889L)).thenReturn(List.of(outMov));
         when(inventoryBatchRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(lot1));
         when(stockMovementRepository.saveAndFlush(any(StockMovement.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(prescriptionRepository.saveAndFlush(any(Prescription.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(visitPrescriptionStore.save(any(PrescriptionEntryVO.class))).thenAnswer(inv -> inv.getArgument(0));
 
         PrescriptionResponseDTO res = prescriptionService.updatePrescription(889L, requestWith(medPara, new BigDecimal("6"), null));
 

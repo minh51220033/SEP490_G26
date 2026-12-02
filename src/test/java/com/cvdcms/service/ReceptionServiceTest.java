@@ -2,7 +2,6 @@ package com.cvdcms.service;
 
 import com.cvdcms.repository.ReceptionAuditRepository;
 import com.cvdcms.repository.ReceptionCheckInAppointmentRepository;
-import com.cvdcms.repository.ReceptionCheckInKeyRepository;
 import com.cvdcms.repository.ReceptionProfileRepository;
 import com.cvdcms.repository.ReceptionVisitRepository;
 import com.cvdcms.security.ReceptionAccess;
@@ -40,7 +39,6 @@ class ReceptionServiceTest {
     @Mock ReceptionProfileRepository profiles;
     @Mock ReceptionCheckInAppointmentRepository appointments;
     @Mock ReceptionVisitRepository visits;
-    @Mock ReceptionCheckInKeyRepository keys;
     @Mock ReceptionAuditRepository audits;
     @Mock BranchRepository branches;
     @Mock AppointmentBookingLockRepository lockedBranches;
@@ -56,7 +54,7 @@ class ReceptionServiceTest {
 
     @BeforeEach
     void setup() {
-        service = new ReceptionService(access, profiles, appointments, visits, keys, audits, branches,
+        service = new ReceptionService(access, profiles, appointments, visits, audits, branches,
                 new ObjectMapper(), lockedBranches, lifecycle, histories);
         today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
         branch = new Branch(); branch.setBranchId(1L); branch.setBranchName("CN01"); branch.setIsActive(true);
@@ -80,13 +78,13 @@ class ReceptionServiceTest {
         permitted(); Appointment a = appointment(AppointmentStatus.CONFIRMED, today);
         when(appointments.findById(20L)).thenReturn(Optional.of(a)); when(appointments.lockById(20L)).thenReturn(Optional.of(a));
         when(profiles.lockById(7L)).thenReturn(Optional.of(patient)); when(visits.findByAppointmentId(20L)).thenReturn(Optional.empty());
-        when(keys.findByRequestKey(anyString())).thenReturn(Optional.empty()); when(visits.activeForProfile(eq(7L), anySet())).thenReturn(List.of());
+        when(visits.findByCheckinKeyToken(anyString())).thenReturn(Optional.empty()); when(visits.activeForProfile(eq(7L), anySet())).thenReturn(List.of());
         when(visits.saveAndFlush(any())).thenAnswer(invocation -> { Visit v = invocation.getArgument(0); v.setVisitId(100L); return v; });
         var result = service.checkInAppointment(session, 20L, "Đau tăng khi nhai", UUID.randomUUID().toString());
         assertEquals(100L, result.id()); assertEquals(VisitStatus.WAITING, result.status()); assertEquals(AppointmentStatus.CHECKED_IN, a.getStatus());
         ArgumentCaptor<Visit> captured = ArgumentCaptor.forClass(Visit.class); verify(visits).saveAndFlush(captured.capture());
         assertEquals(VisitType.APPOINTMENT, captured.getValue().getVisitType()); assertEquals(20L, captured.getValue().getAppointmentId());
-        assertEquals("Đau tăng khi nhai", captured.getValue().getInitialSymptoms()); verify(keys).save(any()); verify(audits).save(any());
+        assertEquals("Đau tăng khi nhai", captured.getValue().getInitialSymptoms()); assertNotNull(captured.getValue().getCheckinKeyToken()); verify(audits).save(any());
         verify(histories).save(any());
     }
 
@@ -97,7 +95,7 @@ class ReceptionServiceTest {
         when(appointments.lockById(20L)).thenReturn(Optional.of(a));
         when(profiles.lockById(7L)).thenReturn(Optional.of(patient));
         when(visits.findByAppointmentId(20L)).thenReturn(Optional.empty());
-        when(keys.findByRequestKey(anyString())).thenReturn(Optional.empty());
+        when(visits.findByCheckinKeyToken(anyString())).thenReturn(Optional.empty());
 
         assertThrows(ResponseStatusException.class, () ->
                 service.checkInAppointment(session, 20L, "Đau răng", UUID.randomUUID().toString()));
@@ -112,7 +110,7 @@ class ReceptionServiceTest {
         when(appointments.lockById(20L)).thenReturn(Optional.of(a));
         when(profiles.lockById(7L)).thenReturn(Optional.of(patient));
         when(visits.findByAppointmentId(20L)).thenReturn(Optional.empty());
-        when(keys.findByRequestKey(anyString())).thenReturn(Optional.empty());
+        when(visits.findByCheckinKeyToken(anyString())).thenReturn(Optional.empty());
         when(visits.activeForProfile(eq(7L), anySet())).thenReturn(List.of());
         when(visits.saveAndFlush(any())).thenAnswer(invocation -> { Visit v = invocation.getArgument(0); v.setVisitId(105L); return v; });
 
@@ -146,7 +144,7 @@ class ReceptionServiceTest {
 
     @Test
     void activeVisitBlocksAnotherWalkIn() {
-        permitted(); when(profiles.lockById(7L)).thenReturn(Optional.of(patient)); when(keys.findByRequestKey(anyString())).thenReturn(Optional.empty());
+        permitted(); when(profiles.lockById(7L)).thenReturn(Optional.of(patient)); when(visits.findByCheckinKeyToken(anyString())).thenReturn(Optional.empty());
         Visit active = new Visit(); active.setVisitCode("VACTIVE"); when(visits.activeForProfile(eq(7L), anySet())).thenReturn(List.of(active));
         var ex = assertThrows(ResponseStatusException.class, () -> service.checkInWalkIn(session, 1L, 7L, "Đau răng", false, UUID.randomUUID().toString()));
         assertTrue(ex.getReason().contains("VACTIVE")); verify(visits, never()).saveAndFlush(any());
@@ -171,14 +169,14 @@ class ReceptionServiceTest {
     void repeatedWalkInKeyReturnsExistingVisit() {
         permitted(); when(profiles.lockById(7L)).thenReturn(Optional.of(patient));
         Visit existing = new Visit(); existing.setVisitId(44L); existing.setVisitCode("VWALK"); existing.setPatientProfile(patient); existing.setBranch(branch); existing.setVisitType(VisitType.WALK_IN); existing.setStatus(VisitStatus.WAITING);
-        ReceptionCheckInKey key = new ReceptionCheckInKey(); key.setVisit(existing); when(keys.findByRequestKey(anyString())).thenReturn(Optional.of(key));
+        when(visits.findByCheckinKeyToken(anyString())).thenReturn(Optional.of(existing));
         assertEquals(44L, service.checkInWalkIn(session, 1L, 7L, "Đau răng", false, UUID.randomUUID().toString()).id());
         verify(visits, never()).saveAndFlush(any());
     }
 
     @Test
     void emergencyRequiresMeaningfulReason() {
-        permitted(); when(profiles.lockById(7L)).thenReturn(Optional.of(patient)); when(keys.findByRequestKey(anyString())).thenReturn(Optional.empty()); when(visits.activeForProfile(eq(7L), anySet())).thenReturn(List.of());
+        permitted(); when(profiles.lockById(7L)).thenReturn(Optional.of(patient)); when(visits.findByCheckinKeyToken(anyString())).thenReturn(Optional.empty()); when(visits.activeForProfile(eq(7L), anySet())).thenReturn(List.of());
         assertThrows(ResponseStatusException.class, () -> service.checkInWalkIn(session, 1L, 7L, "Đau", true, UUID.randomUUID().toString()));
         verify(visits, never()).saveAndFlush(any());
     }

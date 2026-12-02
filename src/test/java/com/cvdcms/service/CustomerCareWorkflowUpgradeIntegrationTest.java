@@ -65,11 +65,10 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
     @Autowired private StaffProfileRepository staffRepository;
     @Autowired private PatientProfileRepository patientRepository;
     @Autowired private VisitRepository visitRepository;
-    @Autowired private ClinicalExaminationRepository clinicalExaminationRepository;
     @Autowired private ExaminationDiagnosisRepository diagnosisRepository;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private CrmTaskRepository taskRepository;
-    @Autowired private PrescriptionRepository prescriptionRepository;
+    @Autowired private VisitPrescriptionStore visitPrescriptionStore;
     @Autowired private TreatmentPlanRepository treatmentPlanRepository;
 
     private Branch branch1;
@@ -135,7 +134,7 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
         assertEquals(1, count);
 
         // Prescription opt-out: scheduler & manual auto-generate MUST NOT create MEDICATION_REMINDER
-        Prescription prOptOut = new Prescription();
+        com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO prOptOut = new com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO();
         prOptOut.setPrescriptionCode("DT_OPT_OUT");
         prOptOut.setBranch(branch1);
         prOptOut.setPatientProfile(patient);
@@ -143,14 +142,14 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
         prOptOut.setVisit(visitOptOut);
         prOptOut.setDiagnosisText("Sâu men răng");
         prOptOut.setStatus(PrescriptionStatus.PENDING);
-        prOptOut = prescriptionRepository.save(prOptOut);
+        prOptOut = visitPrescriptionStore.save(prOptOut);
 
         automationService.catchUpMissedTasks();
         customerCareService.autoGenerateTasks(branch1.getBranchId(), adminUser.getUserId());
         assertFalse(existsByPrescriptionAndCareType(prOptOut.getPrescriptionId(), CustomerCareTaskType.MEDICATION_REMINDER));
 
         // Prescription opt-in: creates exactly 1 MEDICATION_REMINDER and never duplicates
-        Prescription prOptIn = new Prescription();
+        com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO prOptIn = new com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO();
         prOptIn.setPrescriptionCode("DT_OPT_IN");
         prOptIn.setBranch(branch1);
         prOptIn.setPatientProfile(patient);
@@ -158,7 +157,7 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
         prOptIn.setVisit(visitOptIn);
         prOptIn.setDiagnosisText("Viêm nướu");
         prOptIn.setStatus(PrescriptionStatus.PENDING);
-        prOptIn = prescriptionRepository.save(prOptIn);
+        prOptIn = visitPrescriptionStore.save(prOptIn);
 
         assertTrue(automationService.createMedicationReminderIfMissing(prOptIn.getPrescriptionId()));
         assertFalse(automationService.createMedicationReminderIfMissing(prOptIn.getPrescriptionId()));
@@ -373,18 +372,13 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
         v.setPrimaryDoctor(doctorStaff);
         v.setStatus(VisitStatus.IN_EXAM);
         v.setCheckInAt(LocalDateTime.now());
+        v.clinicalExamOrCreate().setExamInitialized(true);
+        v.clinicalExamOrCreate().setExamDoctorId(doctorStaff.getStaffId());
+        v.clinicalExamOrCreate().setChiefComplaint("Khám kiểm tra định kỳ");
         v = visitRepository.save(v);
-
-        ClinicalExamination exam = new ClinicalExamination();
-        exam.setVisit(v);
-        exam.setPatientProfile(patient);
-        exam.setDoctor(doctorStaff);
-        exam.setChiefComplaint("Khám kiểm tra định kỳ");
-        exam = clinicalExaminationRepository.save(exam);
 
         ExaminationDiagnosis diag = new ExaminationDiagnosis();
         diag.setVisit(v);
-        diag.setClinicalExamination(exam);
         diag.setDiagnosisType(DiagnosisType.MAIN);
         diag.setDiagnosisText("Sâu men răng");
         diagnosisRepository.save(diag);

@@ -69,7 +69,6 @@ class ReceptionPatientSearchSecurityTest {
     @Mock private ReceptionProfileRepository receptionProfiles;
     @Mock private ReceptionCheckInAppointmentRepository checkInAppointments;
     @Mock private ReceptionVisitRepository receptionVisits;
-    @Mock private ReceptionCheckInKeyRepository checkInKeys;
     @Mock private ReceptionAuditRepository audits;
     @Mock private AppointmentPolicyService policyService;
     @Mock private ClinicalExaminationBootstrapService clinicalExaminations;
@@ -97,7 +96,7 @@ class ReceptionPatientSearchSecurityTest {
         );
         walkInService = new ReceptionService(
                 receptionAccess, receptionProfiles, checkInAppointments, receptionVisits,
-                checkInKeys, audits, branches, new ObjectMapper(), lockedBranches,
+                audits, branches, new ObjectMapper(), lockedBranches,
                 lifecycle, histories, policyService, clinicalExaminations
         );
 

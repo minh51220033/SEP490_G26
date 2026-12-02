@@ -2,7 +2,6 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
-import com.cvdcms.repository.ReceptionCheckInKeyRepository;
 import com.cvdcms.service.ReceptionConsultationService;
 import com.cvdcms.service.ReceptionService;
 import com.cvdcms.repository.ReceptionVisitRepository;
@@ -66,7 +65,6 @@ class AppointmentReceptionPartCIntegrationTest {
     @Autowired private CrmTaskRepository crmTaskRepository;
     @Autowired private SystemNotificationRepository notificationRepository;
     @Autowired private ReceptionVisitRepository visitRepository;
-    @Autowired private ReceptionCheckInKeyRepository checkInKeyRepository;
     @Autowired private ClinicalQueueTicketRepository queueTicketRepository;
     @Autowired private SystemAuditLogRepository auditLogRepository;
 
@@ -477,7 +475,6 @@ class AppointmentReceptionPartCIntegrationTest {
         crmTaskRepository.deleteAll();
         jdbcTemplate.execute("DELETE FROM clinical_examinations");
         queueTicketRepository.deleteAll();
-        checkInKeyRepository.deleteAll();
         visitRepository.deleteAll();
         appointmentRepository.deleteAll();
         leaveRequestRepository.deleteAll();
