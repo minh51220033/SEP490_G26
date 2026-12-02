@@ -5,13 +5,14 @@ import com.cvdcms.DTO.SupplierDebtSummaryDTO;
 import com.cvdcms.DTO.SupplierPaymentCreateDTO;
 import com.cvdcms.DTO.SupplierPaymentResponseDTO;
 import com.cvdcms.entity.*;
-import com.cvdcms.entity.enums.AssignmentStatus;
-import com.cvdcms.entity.enums.StaffStatus;
+import com.cvdcms.entity.enums.*;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.BranchAccessService;
 import com.cvdcms.service.SupplierPaymentService;
+import com.cvdcms.util.StockMovementNoteCodec;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -24,35 +25,25 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.time.LocalTime;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
-/**
- * [Phân hệ]: Tài chính & Kho - Công nợ và thanh toán nhà cung cấp
- * [Vai trò]: Triển khai nghiệp vụ tổng hợp công nợ NCC theo chi nhánh (tối ưu chống N+1 query), tra cứu phiếu nhập/lịch sử thanh toán và tạo phiếu thanh toán NCC với khóa bi quan (Pessimistic Write Lock), chống gửi trùng (clientRequestId + cửa sổ 5 giây) và kiểm soát không chi vượt công nợ.
- */
 @Service
 public class SupplierPaymentServiceImpl implements SupplierPaymentService {
 
     private static final Set<String> ALLOWED_METHODS = Set.of("CASH", "BANK_TRANSFER");
-    private static final Pattern REFERENCE_NO_PATTERN =
-            Pattern.compile("^[A-Za-z0-9._/-]{1,100}$");
+    private static final Pattern REFERENCE_NO_PATTERN = Pattern.compile("^[A-Za-z0-9._/-]{1,100}$");
     private static final AtomicLong CODE_SEQ = new AtomicLong(System.currentTimeMillis());
 
-    // Chống double-submit theo clientRequestId trong cửa sổ 30 giây
     private final Map<String, Long> recentRequestIds = new ConcurrentHashMap<>();
 
     private final SupplierRepository supplierRepository;
     private final BranchRepository branchRepository;
-    private final StockReceiptRepository receiptRepository;
-    private final SupplierPaymentRepository paymentRepository;
+    private final StockMovementRepository stockMovementRepository;
+    private final FinancialTransactionRepository financialTransactionRepository;
     private final StaffProfileRepository staffRepository;
     private final UserRepository userRepository;
     private final BranchAccessService accessService;
@@ -62,30 +53,20 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
     public SupplierPaymentServiceImpl(
             SupplierRepository supplierRepository,
             BranchRepository branchRepository,
-            StockReceiptRepository receiptRepository,
-            SupplierPaymentRepository paymentRepository,
+            StockMovementRepository stockMovementRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             StaffProfileRepository staffRepository,
             UserRepository userRepository,
             BranchAccessService accessService) {
         this.supplierRepository = supplierRepository;
         this.branchRepository = branchRepository;
-        this.receiptRepository = receiptRepository;
-        this.paymentRepository = paymentRepository;
+        this.stockMovementRepository = stockMovementRepository;
+        this.financialTransactionRepository = financialTransactionRepository;
         this.staffRepository = staffRepository;
         this.userRepository = userRepository;
         this.accessService = accessService;
     }
 
-    /**
-     * Tổng hợp công nợ nhà cung cấp tại chi nhánh cho phân hệ Kho (kiểm tra quyền qua {@link BranchAccessService}).
-     *
-     * <p><b>Được gọi từ:</b> {@link com.cvdcms.controller.SupplierPaymentController#getDebtSummaries}.</p>
-     *
-     * @param branchId ID chi nhánh
-     * @param keyword  từ khóa tìm kiếm NCC (tùy chọn)
-     * @param userId   ID người dùng hiện tại
-     * @return danh sách {@link SupplierDebtSummaryDTO}
-     */
     @Override
     @Transactional(readOnly = true)
     public List<SupplierDebtSummaryDTO> getDebtSummaries(Long branchId, String keyword, Long userId) {
@@ -98,17 +79,6 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
         return getDebtSummariesInternal(branchId, keyword);
     }
 
-    /**
-     * Tổng hợp công nợ nhà cung cấp tại chi nhánh cho phân hệ Tài chính
-     * (kiểm tra quyền chi nhánh qua {@link #canAccessBranchForFinance}).
-     *
-     * <p><b>Được gọi từ:</b> {@link com.cvdcms.controller.SupplierPaymentPageController}.</p>
-     *
-     * @param branchId ID chi nhánh
-     * @param keyword  từ khóa tìm kiếm NCC (tùy chọn)
-     * @param userId   ID người dùng hiện tại
-     * @return danh sách {@link SupplierDebtSummaryDTO}
-     */
     @Override
     @Transactional(readOnly = true)
     public List<SupplierDebtSummaryDTO> getDebtSummariesForFinance(Long branchId, String keyword, Long userId) {
@@ -121,26 +91,7 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
         return getDebtSummariesInternal(branchId, keyword);
     }
 
-    /**
-     * Logic lõi tính công nợ động {@code remainingDebt = max(0, totalImport - totalPaid)} cho danh sách nhà cung cấp tại chi nhánh.
-     *
-     * <p><b>Xử lý tối ưu chống N+1 query:</b>
-     * <ol>
-     *   <li>Truy vấn tối đa 500 nhà cung cấp khớp {@code keyword}, sắp xếp theo {@code supplierName} tăng dần.</li>
-     *   <li>Thực hiện 2 truy vấn tổng hợp theo lô ({@code GROUP BY supplierId}):
-     *   {@code receiptRepository.aggregateReceiptsByBranchAndSuppliers} (đếm số phiếu nhập + tổng tiền nhập)
-     *   và {@code paymentRepository.aggregatePaidByBranchAndSuppliers} (tổng tiền đã trả).</li>
-     *   <li>Nếu batch trả về rỗng (ví dụ trong unit test mock hoặc chưa có dữ liệu batch), fallback sang truy vấn đơn lẻ theo từng NCC.</li>
-     *   <li>Tính {@code remainingDebt = totalImport.subtract(totalPaid)} (nếu âm thì kẹp về {@code 0}) và map ra {@link SupplierDebtSummaryDTO}.</li>
-     * </ol>
-     * </p>
-     *
-     * @param branchId ID chi nhánh
-     * @param keyword  từ khóa tìm kiếm NCC (có thể {@code null})
-     * @return danh sách tổng hợp công nợ nhà cung cấp
-     */
     private List<SupplierDebtSummaryDTO> getDebtSummariesInternal(Long branchId, String keyword) {
-
         Page<Supplier> suppliers = supplierRepository.searchSuppliers(
                 trimToNull(keyword),
                 null,
@@ -156,7 +107,7 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
 
         List<Long> supplierIds = supplierList.stream()
                 .map(Supplier::getSupplierId)
-                .filter(id -> id != null)
+                .filter(Objects::nonNull)
                 .toList();
 
         Map<Long, Integer> receiptCountMap = new HashMap<>();
@@ -166,7 +117,7 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
         boolean hasBatchPaidAgg = false;
 
         if (!supplierIds.isEmpty()) {
-            List<Object[]> receiptAggs = receiptRepository.aggregateReceiptsByBranchAndSuppliers(branchId, supplierIds);
+            List<Object[]> receiptAggs = stockMovementRepository.aggregateReceiptsByBranchAndSuppliers(branchId, supplierIds);
             if (receiptAggs != null && !receiptAggs.isEmpty()) {
                 hasBatchReceiptAgg = true;
                 for (Object[] row : receiptAggs) {
@@ -178,7 +129,7 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
                     }
                 }
             }
-            List<Object[]> paidAggs = paymentRepository.aggregatePaidByBranchAndSuppliers(branchId, supplierIds);
+            List<Object[]> paidAggs = financialTransactionRepository.aggregateSupplierPaidByBranchAndSuppliers(branchId, supplierIds);
             if (paidAggs != null && !paidAggs.isEmpty()) {
                 hasBatchPaidAgg = true;
                 for (Object[] row : paidAggs) {
@@ -199,9 +150,9 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
                 receiptCount = receiptCountMap.getOrDefault(sid, 0);
                 totalImport = importSumMap.getOrDefault(sid, BigDecimal.ZERO);
             } else {
-                long countedReceipts = receiptRepository.countReceiptsByBranchAndSupplier(branchId, sid);
+                long countedReceipts = stockMovementRepository.countReceiptsByBranchAndSupplier(branchId, sid);
                 receiptCount = (int) countedReceipts;
-                totalImport = receiptRepository.sumTotalAmountByBranchAndSupplier(branchId, sid);
+                totalImport = stockMovementRepository.sumReceiptAmountByBranchAndSupplier(branchId, sid);
                 if (totalImport == null) totalImport = BigDecimal.ZERO;
             }
 
@@ -209,7 +160,7 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
             if (hasBatchPaidAgg) {
                 totalPaid = paidSumMap.getOrDefault(sid, BigDecimal.ZERO);
             } else {
-                totalPaid = paymentRepository.sumPaidAmountByBranchAndSupplier(branchId, sid);
+                totalPaid = financialTransactionRepository.sumSupplierPaidByBranchAndSupplier(branchId, sid);
                 if (totalPaid == null) totalPaid = BigDecimal.ZERO;
             }
 
@@ -234,11 +185,6 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
         return result;
     }
 
-    /**
-     * Tra cứu lịch sử thanh toán nhà cung cấp có phân trang cho phân hệ Kho.
-     *
-     * <p><b>Được gọi từ:</b> {@link com.cvdcms.controller.SupplierPaymentController#listPayments}.</p>
-     */
     @Override
     @Transactional(readOnly = true)
     public Page<SupplierPaymentResponseDTO> searchPayments(
@@ -249,21 +195,13 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
             LocalDate toDate,
             Pageable pageable,
             Long userId) {
-
-        if (branchId == null || branchId <= 0) {
-            bad("Chi nhánh không hợp lệ.");
-        }
+        if (branchId == null || branchId <= 0) bad("Chi nhánh không hợp lệ.");
         if (!accessService.canAccessBranch(userId, branchId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập chi nhánh này.");
         }
         return searchPaymentsInternal(branchId, supplierId, keyword, fromDate, toDate, pageable);
     }
 
-    /**
-     * Tra cứu lịch sử thanh toán nhà cung cấp có phân trang cho phân hệ Tài chính.
-     *
-     * <p><b>Được gọi từ:</b> {@link com.cvdcms.controller.SupplierPaymentPageController}.</p>
-     */
     @Override
     @Transactional(readOnly = true)
     public Page<SupplierPaymentResponseDTO> searchPaymentsForFinance(
@@ -274,20 +212,13 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
             LocalDate toDate,
             Pageable pageable,
             Long userId) {
-
-        if (branchId == null || branchId <= 0) {
-            bad("Chi nhánh không hợp lệ.");
-        }
+        if (branchId == null || branchId <= 0) bad("Chi nhánh không hợp lệ.");
         if (!canAccessBranchForFinance(userId, branchId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập chi nhánh này.");
         }
         return searchPaymentsInternal(branchId, supplierId, keyword, fromDate, toDate, pageable);
     }
 
-    /**
-     * Logic lõi tra cứu lịch sử thanh toán: kiểm tra {@code fromDate <= toDate}, truy vấn
-     * {@link SupplierPaymentRepository#searchPayments} và chuyển đổi sang {@link SupplierPaymentResponseDTO}.
-     */
     private Page<SupplierPaymentResponseDTO> searchPaymentsInternal(
             Long branchId,
             Long supplierId,
@@ -299,56 +230,58 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
             bad("Từ ngày không được sau đến ngày.");
         }
 
-        Page<SupplierPayment> page = paymentRepository.searchPayments(
-                branchId, supplierId, trimToNull(keyword), fromDate, toDate, pageable);
+        LocalDateTime fromDt = fromDate != null ? fromDate.atStartOfDay() : null;
+        LocalDateTime toDt = toDate != null ? toDate.atTime(LocalTime.MAX) : null;
+        List<FinancialTransaction> rows = financialTransactionRepository.findSupplierPayments(branchId, supplierId, fromDt, toDt);
 
-        return page.map(this::toDTO);
+        String kw = trimToNull(keyword);
+        String kwLower = kw != null ? kw.toLowerCase(Locale.ROOT) : null;
+
+        List<SupplierPaymentResponseDTO> list = new ArrayList<>();
+        if (rows != null) {
+            for (FinancialTransaction tx : rows) {
+                SupplierPaymentResponseDTO dto = toDTO(tx);
+                if (kwLower != null) {
+                    boolean match = containsIgnoreCase(dto.getPaymentCode(), kwLower)
+                            || containsIgnoreCase(dto.getSupplierName(), kwLower)
+                            || containsIgnoreCase(dto.getSupplierCode(), kwLower)
+                            || containsIgnoreCase(dto.getReferenceNo(), kwLower)
+                            || containsIgnoreCase(dto.getReceiptCode(), kwLower);
+                    if (!match) continue;
+                }
+                list.add(dto);
+            }
+        }
+
+        int total = list.size();
+        if (pageable == null || pageable.isUnpaged()) {
+            return new PageImpl<>(list);
+        }
+        int start = (int) Math.min((long) pageable.getPageNumber() * pageable.getPageSize(), total);
+        int end = Math.min(start + pageable.getPageSize(), total);
+        return new PageImpl<>(list.subList(start, end), pageable, total);
     }
 
-    /**
-     * Tạo mới phiếu thanh toán công nợ nhà cung cấp cho phân hệ Kho (kiểm tra quyền chi nhánh qua {@link BranchAccessService}).
-     *
-     * <p><b>Được gọi từ:</b> {@link com.cvdcms.controller.SupplierPaymentController#createPayment}.</p>
-     */
     @Override
     @Transactional
     public SupplierPaymentResponseDTO createPayment(SupplierPaymentCreateDTO dto, Long userId) {
-        if (dto == null || dto.getBranchId() == null || dto.getBranchId() <= 0) {
-            bad("Chi nhánh không hợp lệ.");
-        }
+        if (dto == null || dto.getBranchId() == null || dto.getBranchId() <= 0) bad("Chi nhánh không hợp lệ.");
         if (!accessService.canAccessBranch(userId, dto.getBranchId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền tạo thanh toán tại chi nhánh này.");
         }
         return createPaymentInternal(dto, userId);
     }
 
-    /**
-     * Tạo mới phiếu thanh toán công nợ nhà cung cấp cho phân hệ Tài chính
-     * (kiểm tra quyền chi nhánh qua {@link #canAccessBranchForFinance}).
-     *
-     * <p><b>Được gọi từ:</b> {@link com.cvdcms.controller.SupplierPaymentPageController#createSupplierPayment}.</p>
-     */
     @Override
     @Transactional
     public SupplierPaymentResponseDTO createPaymentForFinance(SupplierPaymentCreateDTO dto, Long userId) {
-        if (dto == null || dto.getBranchId() == null || dto.getBranchId() <= 0) {
-            bad("Chi nhánh không hợp lệ.");
-        }
+        if (dto == null || dto.getBranchId() == null || dto.getBranchId() <= 0) bad("Chi nhánh không hợp lệ.");
         if (!canAccessBranchForFinance(userId, dto.getBranchId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền tạo thanh toán tại chi nhánh này.");
         }
         return createPaymentInternal(dto, userId);
     }
 
-    /**
-     * Lấy danh sách phiếu nhập kho ({@link StockReceipt}) còn công nợ ({@code totalAmount - paidAmount > 0})
-     * của một nhà cung cấp tại chi nhánh.
-     *
-     * <p><b>Xử lý:</b> Truy vấn toàn bộ phiếu nhập của NCC tại chi nhánh, tổng hợp theo lô số tiền đã trả
-     * của từng phiếu qua {@link SupplierPaymentRepository#sumPaidAmountByReceipts}, tính {@code remaining = total - paid}
-     * và chỉ giữ lại các phiếu có {@code remaining > 0}.</p>
-     * <p><b>Được gọi từ:</b> {@link com.cvdcms.controller.SupplierPaymentPageController}.</p>
-     */
     @Override
     @Transactional(readOnly = true)
     public List<StockReceiptResponseDTO> getUnpaidReceiptsForFinance(Long branchId, Long supplierId, Long userId) {
@@ -358,41 +291,46 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
         if (!canAccessBranchForFinance(userId, branchId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xem phiếu nhập của chi nhánh này.");
         }
-        List<StockReceipt> receipts = receiptRepository.findByBranchAndSupplierOrderByReceiptDateDesc(branchId, supplierId);
-        if (receipts == null || receipts.isEmpty()) {
+        List<StockMovement> allRows = stockMovementRepository.findReceiptsByBranchWithDetails(branchId, supplierId, null, null);
+        if (allRows == null || allRows.isEmpty()) {
             return List.of();
         }
-        List<Long> receiptIds = receipts.stream()
-                .map(StockReceipt::getReceiptId)
-                .filter(id -> id != null)
-                .toList();
-        Map<Long, BigDecimal> paidMap = new HashMap<>();
-        if (!receiptIds.isEmpty()) {
-            List<Object[]> rows = paymentRepository.sumPaidAmountByReceipts(receiptIds);
-            if (rows != null) {
-                for (Object[] row : rows) {
-                    if (row != null && row.length >= 2 && row[0] instanceof Number rid) {
-                        BigDecimal sum = row[1] instanceof BigDecimal bd ? bd : BigDecimal.ZERO;
-                        paidMap.put(rid.longValue(), sum);
-                    }
-                }
+
+        Map<String, List<StockMovement>> grouped = new LinkedHashMap<>();
+        for (StockMovement m : allRows) {
+            grouped.computeIfAbsent(m.getMovementCode(), k -> new ArrayList<>()).add(m);
+        }
+
+        Map<String, BigDecimal> paidByCode = new HashMap<>();
+        Map<Long, BigDecimal> paidById = new HashMap<>();
+        List<FinancialTransaction> txs = financialTransactionRepository.findSupplierPayments(branchId, supplierId, null, null);
+        if (txs != null) {
+            for (FinancialTransaction tx : txs) {
+                if (tx.getStatus() == FinancialTxStatus.CANCELLED || tx.getAmount() == null) continue;
+                if (tx.getReceiptCode() != null) paidByCode.merge(tx.getReceiptCode(), tx.getAmount(), BigDecimal::add);
+                if (tx.getReceiptMovementId() != null) paidById.merge(tx.getReceiptMovementId(), tx.getAmount(), BigDecimal::add);
             }
         }
+
         List<StockReceiptResponseDTO> result = new ArrayList<>();
-        for (StockReceipt r : receipts) {
-            BigDecimal total = r.getTotalAmount() != null ? r.getTotalAmount() : BigDecimal.ZERO;
-            BigDecimal paid = paidMap.getOrDefault(r.getReceiptId(), BigDecimal.ZERO);
+        for (List<StockMovement> lines : grouped.values()) {
+            lines.sort(Comparator.comparing(StockMovement::getMovementId, Comparator.nullsLast(Comparator.naturalOrder())));
+            StockMovement head = lines.get(0);
+            BigDecimal total = computeReceiptTotal(lines);
+            BigDecimal paid = paidByCode.getOrDefault(head.getMovementCode(),
+                    paidById.getOrDefault(head.getMovementId(), BigDecimal.ZERO));
             BigDecimal remaining = total.subtract(paid);
             if (remaining.compareTo(BigDecimal.ZERO) > 0) {
+                Map<String, String> meta = StockMovementNoteCodec.decode(head.getNotes());
                 StockReceiptResponseDTO dto = new StockReceiptResponseDTO(
-                        r.getReceiptId(),
-                        r.getReceiptCode(),
+                        head.getMovementId(),
+                        head.getMovementCode(),
                         branchId,
                         supplierId,
-                        r.getReceiptDate(),
+                        head.getMovementAt() != null ? head.getMovementAt().toLocalDate() : LocalDate.now(),
                         total
                 );
-                dto.setSupplierInvoiceNo(r.getSupplierInvoiceNo());
+                dto.setSupplierInvoiceNo(meta.get("inv"));
                 dto.setPaidAmount(paid);
                 dto.setRemainingDebt(remaining);
                 result.add(dto);
@@ -401,11 +339,6 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
         return result;
     }
 
-    /**
-     * Lấy chi tiết tổng hợp công nợ của một nhà cung cấp cụ thể tại chi nhánh (tính động {@code totalImport - totalPaid}).
-     *
-     * <p><b>Được gọi từ:</b> {@link com.cvdcms.controller.SupplierPaymentPageController#supplierPaymentDetail}.</p>
-     */
     @Override
     @Transactional(readOnly = true)
     public SupplierDebtSummaryDTO getSupplierDebtDetailForFinance(Long branchId, Long supplierId, Long userId) {
@@ -418,15 +351,13 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
         Supplier s = supplierRepository.findById(supplierId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy nhà cung cấp."));
 
-        long receiptCount = receiptRepository.countReceiptsByBranchAndSupplier(branchId, supplierId);
-        BigDecimal totalImport = receiptRepository.sumTotalAmountByBranchAndSupplier(branchId, supplierId);
+        long receiptCount = stockMovementRepository.countReceiptsByBranchAndSupplier(branchId, supplierId);
+        BigDecimal totalImport = stockMovementRepository.sumReceiptAmountByBranchAndSupplier(branchId, supplierId);
         if (totalImport == null) totalImport = BigDecimal.ZERO;
-        BigDecimal totalPaid = paymentRepository.sumPaidAmountByBranchAndSupplier(branchId, supplierId);
+        BigDecimal totalPaid = financialTransactionRepository.sumSupplierPaidByBranchAndSupplier(branchId, supplierId);
         if (totalPaid == null) totalPaid = BigDecimal.ZERO;
         BigDecimal remaining = totalImport.subtract(totalPaid);
-        if (remaining.compareTo(BigDecimal.ZERO) < 0) {
-            remaining = BigDecimal.ZERO;
-        }
+        if (remaining.compareTo(BigDecimal.ZERO) < 0) remaining = BigDecimal.ZERO;
 
         return new SupplierDebtSummaryDTO(
                 s.getSupplierId(),
@@ -442,12 +373,6 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
         );
     }
 
-    /**
-     * Tra cứu phân trang danh sách phiếu nhập kho ({@link StockReceipt}) của nhà cung cấp tại chi nhánh,
-     * đồng thời tính động {@code paidAmount} và {@code remainingDebt} cho từng phiếu nhập theo lô (batch).
-     *
-     * <p><b>Được gọi từ:</b> {@link com.cvdcms.controller.SupplierPaymentPageController#supplierPaymentDetail} (tab {@code receipts}).</p>
-     */
     @Override
     @Transactional(readOnly = true)
     public Page<StockReceiptResponseDTO> getReceiptsForFinance(
@@ -458,139 +383,112 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
             LocalDate toDate,
             Pageable pageable,
             Long userId) {
-        if (branchId == null || branchId <= 0) {
-            bad("Chi nhánh không hợp lệ.");
-        }
+        if (branchId == null || branchId <= 0) bad("Chi nhánh không hợp lệ.");
         if (!canAccessBranchForFinance(userId, branchId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xem phiếu nhập của chi nhánh này.");
         }
         if (fromDate != null && toDate != null && fromDate.isAfter(toDate)) {
             bad("Từ ngày không được sau đến ngày.");
         }
-        Page<StockReceipt> page = receiptRepository.searchReceipts(
-                branchId, supplierId, trimToNull(keyword), fromDate, toDate, pageable);
-        List<Long> receiptIds = page.getContent().stream()
-                .map(StockReceipt::getReceiptId)
-                .filter(id -> id != null)
-                .toList();
-        Map<Long, BigDecimal> paidMap = new HashMap<>();
-        if (!receiptIds.isEmpty()) {
-            List<Object[]> rows = paymentRepository.sumPaidAmountByReceipts(receiptIds);
-            if (rows != null) {
-                for (Object[] row : rows) {
-                    if (row != null && row.length >= 2 && row[0] instanceof Number rid) {
-                        BigDecimal sum = row[1] instanceof BigDecimal bd ? bd : BigDecimal.ZERO;
-                        paidMap.put(rid.longValue(), sum);
-                    }
-                }
+
+        LocalDateTime fromDt = fromDate != null ? fromDate.atStartOfDay() : null;
+        LocalDateTime toDt = toDate != null ? toDate.atTime(LocalTime.MAX) : null;
+        List<StockMovement> allRows = stockMovementRepository.findReceiptsByBranchWithDetails(branchId, supplierId, fromDt, toDt);
+
+        Map<String, List<StockMovement>> grouped = new LinkedHashMap<>();
+        if (allRows != null) {
+            for (StockMovement m : allRows) {
+                grouped.computeIfAbsent(m.getMovementCode(), k -> new ArrayList<>()).add(m);
             }
         }
-        return page.map(r -> {
-            BigDecimal total = r.getTotalAmount() != null ? r.getTotalAmount() : BigDecimal.ZERO;
-            BigDecimal paid = paidMap.getOrDefault(r.getReceiptId(), BigDecimal.ZERO);
-            BigDecimal remaining = total.subtract(paid);
-            if (remaining.compareTo(BigDecimal.ZERO) < 0) {
-                remaining = BigDecimal.ZERO;
+
+        Map<String, BigDecimal> paidByCode = new HashMap<>();
+        Map<Long, BigDecimal> paidById = new HashMap<>();
+        List<FinancialTransaction> txs = financialTransactionRepository.findSupplierPayments(branchId, supplierId, null, null);
+        if (txs != null) {
+            for (FinancialTransaction tx : txs) {
+                if (tx.getStatus() == FinancialTxStatus.CANCELLED || tx.getAmount() == null) continue;
+                if (tx.getReceiptCode() != null) paidByCode.merge(tx.getReceiptCode(), tx.getAmount(), BigDecimal::add);
+                if (tx.getReceiptMovementId() != null) paidById.merge(tx.getReceiptMovementId(), tx.getAmount(), BigDecimal::add);
             }
+        }
+
+        String kw = trimToNull(keyword);
+        String kwLower = kw != null ? kw.toLowerCase(Locale.ROOT) : null;
+
+        List<StockReceiptResponseDTO> list = new ArrayList<>();
+        for (List<StockMovement> lines : grouped.values()) {
+            lines.sort(Comparator.comparing(StockMovement::getMovementId, Comparator.nullsLast(Comparator.naturalOrder())));
+            StockMovement head = lines.get(0);
+            Map<String, String> meta = StockMovementNoteCodec.decode(head.getNotes());
+            BigDecimal total = computeReceiptTotal(lines);
+            BigDecimal paid = paidByCode.getOrDefault(head.getMovementCode(),
+                    paidById.getOrDefault(head.getMovementId(), BigDecimal.ZERO));
+            BigDecimal remaining = total.subtract(paid).max(BigDecimal.ZERO);
+
             StockReceiptResponseDTO dto = new StockReceiptResponseDTO(
-                    r.getReceiptId(),
-                    r.getReceiptCode(),
-                    r.getBranch() != null ? r.getBranch().getBranchId() : branchId,
-                    r.getSupplier() != null ? r.getSupplier().getSupplierId() : supplierId,
-                    r.getReceiptDate(),
+                    head.getMovementId(),
+                    head.getMovementCode(),
+                    head.getBranch() != null ? head.getBranch().getBranchId() : branchId,
+                    head.getSupplier() != null ? head.getSupplier().getSupplierId() : supplierId,
+                    head.getMovementAt() != null ? head.getMovementAt().toLocalDate() : LocalDate.now(),
                     total
             );
-            dto.setBranchName(r.getBranch() != null ? r.getBranch().getBranchName() : null);
-            dto.setSupplierCode(r.getSupplier() != null ? r.getSupplier().getSupplierCode() : null);
-            dto.setSupplierName(r.getSupplier() != null ? r.getSupplier().getSupplierName() : null);
-            dto.setSupplierInvoiceNo(r.getSupplierInvoiceNo());
+            dto.setBranchName(head.getBranch() != null ? head.getBranch().getBranchName() : null);
+            if (head.getSupplier() != null) {
+                dto.setSupplierCode(head.getSupplier().getSupplierCode());
+                dto.setSupplierName(head.getSupplier().getSupplierName());
+            }
+            dto.setSupplierInvoiceNo(meta.get("inv"));
             dto.setPaidAmount(paid);
             dto.setRemainingDebt(remaining);
-            dto.setReceiverName(r.getReceiver() != null ? r.getReceiver().getFullName() : null);
-            dto.setNotes(r.getNotes());
-            return dto;
-        });
+            dto.setNotes(meta.get("note"));
+
+            if (kwLower != null) {
+                boolean match = containsIgnoreCase(dto.getReceiptCode(), kwLower)
+                        || containsIgnoreCase(dto.getSupplierInvoiceNo(), kwLower)
+                        || containsIgnoreCase(dto.getSupplierName(), kwLower)
+                        || containsIgnoreCase(dto.getSupplierCode(), kwLower);
+                if (!match) continue;
+            }
+            list.add(dto);
+        }
+
+        int total = list.size();
+        if (pageable == null || pageable.isUnpaged()) {
+            return new PageImpl<>(list);
+        }
+        int start = (int) Math.min((long) pageable.getPageNumber() * pageable.getPageSize(), total);
+        int end = Math.min(start + pageable.getPageSize(), total);
+        return new PageImpl<>(list.subList(start, end), pageable, total);
     }
 
-    /**
-     * Kiểm tra quyền truy cập chi nhánh mở rộng cho phân hệ Tài chính.
-     *
-     * <p><b>Xử lý:</b> Cho phép nếu {@link BranchAccessService#canAccessBranch} trả về {@code true};
-     * nếu không, kiểm tra người dùng có ít nhất một quyền tài chính/NCC ({@code FINANCE_EXPENSES},
-     * {@code FINANCE_DASHBOARD}, {@code SUPPLIER_MANAGE}) VÀ được phân công chi nhánh {@code branchId}
-     * trong {@code staff_branch_assignments} (hoặc thuộc chi nhánh chính của user khi chưa có bản ghi phân công).</p>
-     */
     private boolean canAccessBranchForFinance(Long userId, Long branchId) {
-        if (accessService.canAccessBranch(userId, branchId)) {
-            return true;
-        }
-        if (userId == null || userId <= 0 || branchId == null || branchId <= 0) {
-            return false;
-        }
+        if (accessService.canAccessBranch(userId, branchId)) return true;
+        if (userId == null || userId <= 0 || branchId == null || branchId <= 0) return false;
         boolean hasFinancePerm = userRepository.hasActivePermission(userId, "FINANCE_EXPENSES")
                 || userRepository.hasActivePermission(userId, "FINANCE_DASHBOARD")
                 || userRepository.hasActivePermission(userId, "SUPPLIER_MANAGE");
-        if (!hasFinancePerm) {
-            return false;
-        }
-        java.util.Set<Long> activeBranches = staffProfileRepository != null
+        if (!hasFinancePerm) return false;
+        Set<Long> activeBranches = staffProfileRepository != null
                 ? staffProfileRepository.findByUser_UserId(userId)
                         .map(StaffProfile::getActiveBranchIds)
-                        .orElse(java.util.Collections.emptySet())
-                : java.util.Collections.emptySet();
-        if (activeBranches.contains(branchId)) {
-            return true;
-        }
-        if (!activeBranches.isEmpty()) {
-            return false;
-        }
+                        .orElse(Collections.emptySet())
+                : Collections.emptySet();
+        if (activeBranches.contains(branchId)) return true;
+        if (!activeBranches.isEmpty()) return false;
         return userRepository.findById(userId)
                 .map(u -> u.getBranch() != null && branchId.equals(u.getBranch().getBranchId()))
                 .orElse(false);
     }
 
-    /**
-     * Logic lõi ghi nhận một phiếu thanh toán công nợ Nhà cung cấp ({@link SupplierPayment}).
-     *
-     * <p><b>Quy trình xử lý từng bước:</b>
-     * <ol>
-     *   <li><b>Validate đầu vào:</b> Kiểm tra {@code supplierId > 0}, {@code amount > 0},
-     *   {@code paymentDate <= hôm nay}, {@code paymentMethod} thuộc {@code {CASH, BANK_TRANSFER}},
-     *   định dạng {@code referenceNo} (regex {@code ^[A-Za-z0-9._/-]{1,100}$}) và độ dài {@code notes <= 255}.</li>
-     *   <li><b>Chống double-submit tầng bộ nhớ (30 giây):</b> Dọn các khóa hết hạn trong {@code recentRequestIds}
-     *   và kiểm tra {@code userId + "::" + clientRequestId}; nếu trùng thì từ chối ngay.</li>
-     *   <li><b>Khóa bi quan Nhà cung cấp ({@code PESSIMISTIC_WRITE}):</b> Gọi {@code supplierRepository.findByIdForUpdate}
-     *   để tuần tự hóa các giao dịch thanh toán đồng thời cùng NCC, tránh race condition thanh toán vượt nợ.</li>
-     *   <li><b>Chống double-submit tầng CSDL (5 giây):</b> Gọi {@code paymentRepository.existsRecentDuplicatePayment}
-     *   với cùng {@code (branchId, supplierId, receiptId, amount)} trong 5 giây gần nhất.</li>
-     *   <li><b>Liên kết &amp; kiểm tra công nợ phiếu nhập đối ứng ({@code StockReceipt ↔ SupplierPayment}):</b>
-     *   Nếu có {@code receiptId}, khóa bi quan phiếu nhập qua {@code receiptRepository.findByIdForUpdate},
-     *   xác minh phiếu thuộc đúng chi nhánh và NCC, tính công nợ còn lại của phiếu
-     *   ({@code receipt.totalAmount - sumPaidByReceipt}) và đảm bảo {@code amount <= receiptRemaining}.</li>
-     *   <li><b>Kiểm tra tổng công nợ động toàn chi nhánh:</b> Tính {@code totalRemaining = totalImport - totalPaid};
-     *   đảm bảo NCC còn công nợ và {@code amount <= totalRemaining}.</li>
-     *   <li><b>Lưu phiếu thanh toán:</b> Xác định nhân viên chi qua {@link #resolveOrCreateStaffProfile},
-     *   sinh mã phiếu duy nhất {@code PC<seq>}, lưu ảnh chữ ký (nếu có {@code signatureData}) và persist {@link SupplierPayment}.</li>
-     * </ol>
-     * </p>
-     *
-     * @param dto    dữ liệu thanh toán từ client
-     * @param userId ID người dùng thực hiện thanh toán
-     * @return {@link SupplierPaymentResponseDTO} của phiếu vừa lưu
-     */
     private SupplierPaymentResponseDTO createPaymentInternal(SupplierPaymentCreateDTO dto, Long userId) {
-        if (dto.getSupplierId() == null || dto.getSupplierId() <= 0) {
-            bad("Vui lòng chọn nhà cung cấp.");
-        }
-        if (dto.getAmount() == null || dto.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
-            bad("Số tiền thanh toán phải lớn hơn 0.");
-        }
+        if (dto.getSupplierId() == null || dto.getSupplierId() <= 0) bad("Vui lòng chọn nhà cung cấp.");
+        if (dto.getAmount() == null || dto.getAmount().compareTo(BigDecimal.ZERO) <= 0) bad("Số tiền thanh toán phải lớn hơn 0.");
 
         LocalDate today = LocalDate.now();
         LocalDate paymentDate = dto.getPaymentDate() == null ? today : dto.getPaymentDate();
-        if (paymentDate.isAfter(today)) {
-            bad("Ngày thanh toán không được ở tương lai.");
-        }
+        if (paymentDate.isAfter(today)) bad("Ngày thanh toán không được ở tương lai.");
 
         String method = dto.getPaymentMethod() == null || dto.getPaymentMethod().isBlank()
                 ? "BANK_TRANSFER"
@@ -605,11 +503,8 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
         }
 
         String notes = trimToNull(dto.getNotes());
-        if (notes != null && notes.length() > 255) {
-            bad("Ghi chú thanh toán tối đa 255 ký tự.");
-        }
+        if (notes != null && notes.length() > 255) bad("Ghi chú thanh toán tối đa 255 ký tự.");
 
-        // Chống gửi trùng qua clientRequestId
         String clientReqId = trimToNull(dto.getClientRequestId());
         long nowMs = System.currentTimeMillis();
         recentRequestIds.entrySet().removeIf(e -> nowMs - e.getValue() > 30_000L);
@@ -623,7 +518,6 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
         Branch branch = branchRepository.findById(dto.getBranchId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chi nhánh."));
 
-        // Khóa bi quan nhà cung cấp để chống thanh toán vượt công nợ khi gửi đồng thời
         Supplier supplier = supplierRepository.findByIdForUpdate(dto.getSupplierId())
                 .orElseGet(() -> supplierRepository.findById(dto.getSupplierId())
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy nhà cung cấp.")));
@@ -631,47 +525,65 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
         BigDecimal amount = dto.getAmount().setScale(2, RoundingMode.HALF_UP);
 
         Long targetReceiptId = (dto.getReceiptId() != null && dto.getReceiptId() > 0) ? dto.getReceiptId() : null;
-        if (paymentRepository.existsRecentDuplicatePayment(
-                branch.getBranchId(),
-                supplier.getSupplierId(),
-                targetReceiptId,
-                amount,
-                LocalDateTime.now().minusSeconds(5))) {
-            bad("Giao dịch thanh toán cùng số tiền vừa được ghi nhận cách đây vài giây. Vui lòng kiểm tra lại lịch sử thanh toán.");
+        List<FinancialTransaction> recentDups = financialTransactionRepository.findRecentDuplicateSupplierPayments(
+                branch.getBranchId(), supplier.getSupplierId(), amount, LocalDateTime.now().minusSeconds(5));
+        if (recentDups != null) {
+            for (FinancialTransaction dup : recentDups) {
+                if (Objects.equals(targetReceiptId, dup.getReceiptMovementId())) {
+                    bad("Giao dịch thanh toán cùng số tiền vừa được ghi nhận cách đây vài giây. Vui lòng kiểm tra lại lịch sử thanh toán.");
+                }
+            }
         }
 
-        StockReceipt linkedReceipt = null;
+        StockMovement linkedReceiptHead = null;
         if (targetReceiptId != null) {
-            linkedReceipt = receiptRepository.findByIdForUpdate(targetReceiptId)
-                    .orElseGet(() -> receiptRepository.findById(targetReceiptId)
+            linkedReceiptHead = stockMovementRepository.findByIdForUpdate(targetReceiptId)
+                    .orElseGet(() -> stockMovementRepository.findById(targetReceiptId)
                             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiếu nhập kho.")));
 
-            if (!linkedReceipt.getBranch().getBranchId().equals(branch.getBranchId())
-                    || !linkedReceipt.getSupplier().getSupplierId().equals(supplier.getSupplierId())) {
+            if (!linkedReceiptHead.getBranch().getBranchId().equals(branch.getBranchId())
+                    || linkedReceiptHead.getSupplier() == null
+                    || !linkedReceiptHead.getSupplier().getSupplierId().equals(supplier.getSupplierId())) {
                 bad("Phiếu nhập được chọn không thuộc nhà cung cấp hoặc chi nhánh này.");
             }
-            BigDecimal paidForReceipt = paymentRepository.sumPaidAmountByReceipt(linkedReceipt.getReceiptId());
-            if (paidForReceipt == null) paidForReceipt = BigDecimal.ZERO;
-            BigDecimal receiptRemaining = linkedReceipt.getTotalAmount().subtract(paidForReceipt);
+            BigDecimal receiptTotal = stockMovementRepository.sumReceiptTotalByMovementCode(linkedReceiptHead.getMovementCode());
+            if (receiptTotal == null || receiptTotal.compareTo(BigDecimal.ZERO) == 0) {
+                BigDecimal q = linkedReceiptHead.getQtyChange() != null ? linkedReceiptHead.getQtyChange().abs() : BigDecimal.ZERO;
+                BigDecimal u = linkedReceiptHead.getUnitCost() != null ? linkedReceiptHead.getUnitCost() : BigDecimal.ZERO;
+                receiptTotal = q.multiply(u).setScale(2, RoundingMode.HALF_UP);
+            }
+
+            BigDecimal paidForReceipt = BigDecimal.ZERO;
+            List<FinancialTransaction> existingTxs = financialTransactionRepository.findSupplierPayments(
+                    branch.getBranchId(), supplier.getSupplierId(), null, null);
+            if (existingTxs != null) {
+                for (FinancialTransaction tx : existingTxs) {
+                    if (tx.getStatus() == FinancialTxStatus.CANCELLED || tx.getAmount() == null) continue;
+                    if (Objects.equals(linkedReceiptHead.getMovementCode(), tx.getReceiptCode())
+                            || Objects.equals(targetReceiptId, tx.getReceiptMovementId())) {
+                        paidForReceipt = paidForReceipt.add(tx.getAmount());
+                    }
+                }
+            }
+            BigDecimal receiptRemaining = receiptTotal.subtract(paidForReceipt);
             if (receiptRemaining.compareTo(BigDecimal.ZERO) <= 0) {
-                bad("Phiếu nhập " + linkedReceipt.getReceiptCode() + " đã được thanh toán đủ, không còn công nợ.");
+                bad("Phiếu nhập " + linkedReceiptHead.getMovementCode() + " đã được thanh toán đủ, không còn công nợ.");
             }
             if (amount.compareTo(receiptRemaining) > 0) {
                 bad("Số tiền thanh toán (" + amount + ") vượt quá công nợ còn lại của phiếu nhập "
-                        + linkedReceipt.getReceiptCode() + " (Còn nợ: " + receiptRemaining + ").");
+                        + linkedReceiptHead.getMovementCode() + " (Còn nợ: " + receiptRemaining + ").");
             }
         }
 
-        // Luôn kiểm tra tổng công nợ còn lại của nhà cung cấp tại chi nhánh (kể cả khi chọn hoặc không chọn phiếu nhập)
-        BigDecimal totalImport = receiptRepository.sumTotalAmountByBranchAndSupplier(
+        BigDecimal totalImport = stockMovementRepository.sumReceiptAmountByBranchAndSupplier(
                 branch.getBranchId(), supplier.getSupplierId());
         if (totalImport == null) totalImport = BigDecimal.ZERO;
-        BigDecimal totalPaid = paymentRepository.sumPaidAmountByBranchAndSupplier(
+        BigDecimal totalPaid = financialTransactionRepository.sumSupplierPaidByBranchAndSupplier(
                 branch.getBranchId(), supplier.getSupplierId());
         if (totalPaid == null) totalPaid = BigDecimal.ZERO;
         BigDecimal totalRemaining = totalImport.subtract(totalPaid);
 
-        if (linkedReceipt == null || totalImport.compareTo(BigDecimal.ZERO) > 0) {
+        if (linkedReceiptHead == null || totalImport.compareTo(BigDecimal.ZERO) > 0) {
             if (totalRemaining.compareTo(BigDecimal.ZERO) <= 0) {
                 bad("Nhà cung cấp " + supplier.getSupplierName() + " không còn công nợ tại chi nhánh này.");
             }
@@ -682,17 +594,28 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
         }
 
         StaffProfile paidBy = resolveOrCreateStaffProfile(userId);
+        User actorUser = paidBy.getUser() != null
+                ? paidBy.getUser()
+                : (userId != null ? userRepository.findById(userId).orElse(null) : null);
 
-        SupplierPayment payment = new SupplierPayment();
-        payment.setPaymentCode(generateUniquePaymentCode());
+        FinancialTransaction payment = new FinancialTransaction();
+        payment.setTxCode(generateUniquePaymentCode());
+        payment.setDirection(FinancialDirection.OUT);
+        payment.setTxCategory(FinancialTxCategory.SUPPLIER_PAYMENT);
+        payment.setTxPaymentMethod("CASH".equals(method) ? FinancialPaymentMethod.CASH : FinancialPaymentMethod.BANK_TRANSFER);
         payment.setBranch(branch);
         payment.setSupplier(supplier);
-        payment.setReceipt(linkedReceipt);
-        payment.setPaymentDate(paymentDate);
+        payment.setStaff(paidBy);
+        payment.setCreatedBy(actorUser);
         payment.setAmount(amount);
-        payment.setPaymentMethod(method);
+        payment.setStatus(FinancialTxStatus.COMPLETED);
+        payment.setTransactedAt(paymentDate.equals(today) ? LocalDateTime.now() : paymentDate.atTime(LocalTime.NOON));
+        if (linkedReceiptHead != null) {
+            payment.setReceiptMovementId(linkedReceiptHead.getMovementId());
+            payment.setReceiptCode(linkedReceiptHead.getMovementCode());
+        }
+        payment.setPaymentDate(paymentDate);
         payment.setReferenceNo(refNo);
-        payment.setPaidBy(paidBy);
         payment.setNotes(notes);
         String rawSig = trimToNull(dto.getSignatureData());
         if (rawSig != null) {
@@ -700,28 +623,19 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
                     rawSig, "supplier-payment"));
         }
 
-        SupplierPayment saved = paymentRepository.save(payment);
+        FinancialTransaction saved = financialTransactionRepository.save(payment);
         return toDTO(saved != null ? saved : payment);
     }
 
-    /**
-     * Sinh mã phiếu thanh toán duy nhất theo định dạng {@code PC<số tăng dần theo timestamp>},
-     * kiểm tra vòng lặp {@link SupplierPaymentRepository#existsByPaymentCode} để đảm bảo không trùng trong DB.
-     */
     private String generateUniquePaymentCode() {
         String code;
         do {
             long next = CODE_SEQ.updateAndGet(prev -> Math.max(System.currentTimeMillis(), prev + 1));
             code = "PC" + next;
-        } while (paymentRepository.existsByPaymentCode(code));
+        } while (financialTransactionRepository.existsByTxCode(code));
         return code;
     }
 
-    /**
-     * Tìm hồ sơ nhân viên ({@link StaffProfile}) gắn với {@code userId} để ghi nhận người lập phiếu chi ({@code paidBy}).
-     * Nếu chưa có hồ sơ và người dùng là Admin, tự động khởi tạo một {@link StaffProfile} quản trị viên tương ứng;
-     * nếu không phải Admin thì ném HTTP {@code 400 Bad Request}.
-     */
     private StaffProfile resolveOrCreateStaffProfile(Long userId) {
         return staffRepository.findByUser_UserId(userId).orElseGet(() -> {
             if (!accessService.isAdmin(userId)) {
@@ -743,43 +657,46 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
         });
     }
 
-    /**
-     * Ánh xạ entity {@link SupplierPayment} (đã fetch sẵn branch, supplier, receipt, paidBy) sang {@link SupplierPaymentResponseDTO}.
-     */
-    private SupplierPaymentResponseDTO toDTO(SupplierPayment sp) {
+    private BigDecimal computeReceiptTotal(List<StockMovement> lines) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (StockMovement m : lines) {
+            BigDecimal q = m.getQtyChange() != null ? m.getQtyChange().abs() : BigDecimal.ZERO;
+            BigDecimal u = m.getUnitCost() != null ? m.getUnitCost() : BigDecimal.ZERO;
+            total = total.add(q.multiply(u).setScale(2, RoundingMode.HALF_UP));
+        }
+        return total.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private SupplierPaymentResponseDTO toDTO(FinancialTransaction sp) {
         SupplierPaymentResponseDTO dto = new SupplierPaymentResponseDTO();
-        dto.setSupplierPaymentId(sp.getSupplierPaymentId());
-        dto.setPaymentCode(sp.getPaymentCode());
+        dto.setSupplierPaymentId(sp.getTxId());
+        dto.setPaymentCode(sp.getTxCode());
         dto.setBranchId(sp.getBranch().getBranchId());
         dto.setBranchName(sp.getBranch().getBranchName());
         dto.setSupplierId(sp.getSupplier().getSupplierId());
         dto.setSupplierCode(sp.getSupplier().getSupplierCode());
         dto.setSupplierName(sp.getSupplier().getSupplierName());
-        if (sp.getReceipt() != null) {
-            dto.setReceiptId(sp.getReceipt().getReceiptId());
-            dto.setReceiptCode(sp.getReceipt().getReceiptCode());
-        }
+        dto.setReceiptId(sp.getReceiptMovementId());
+        dto.setReceiptCode(sp.getReceiptCode());
         dto.setPaymentDate(sp.getPaymentDate());
         dto.setAmount(sp.getAmount());
-        dto.setPaymentMethod(sp.getPaymentMethod());
+        dto.setPaymentMethod(sp.getTxPaymentMethod() == FinancialPaymentMethod.CASH ? "CASH" : "BANK_TRANSFER");
         dto.setReferenceNo(sp.getReferenceNo());
-        dto.setPaidByName(sp.getPaidBy() != null ? sp.getPaidBy().getFullName() : null);
+        dto.setPaidByName(sp.getStaff() != null ? sp.getStaff().getFullName() : null);
         dto.setNotes(sp.getNotes());
         dto.setSignatureUrl(sp.getSignatureUrl());
-        dto.setCreatedAt(sp.getCreatedAt());
+        dto.setCreatedAt(sp.getTransactedAt());
         return dto;
     }
 
-    /**
-     * [Hàm hỗ trợ]: Cắt khoảng trắng đầu cuối chuỗi đầu vào và trả về null nếu chuỗi rỗng hoặc toàn khoảng trắng.
-     */
+    private static boolean containsIgnoreCase(String field, String kwLower) {
+        return field != null && field.toLowerCase(Locale.ROOT).contains(kwLower);
+    }
+
     private static String trimToNull(String s) {
         return s == null || s.isBlank() ? null : s.trim();
     }
 
-    /**
-     * [Hàm hỗ trợ]: Ném ResponseStatusException với mã 400 BAD_REQUEST và thông điệp lỗi truyền vào.
-     */
     private static void bad(String message) {
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }

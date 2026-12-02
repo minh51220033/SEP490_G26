@@ -2,12 +2,10 @@ package com.cvdcms.service.impl;
 
 import com.cvdcms.DTO.*;
 import com.cvdcms.entity.*;
-import com.cvdcms.entity.enums.BatchStatus;
-import com.cvdcms.entity.enums.PrescriptionStatus;
-import com.cvdcms.entity.enums.StockIssueType;
-import com.cvdcms.entity.enums.VisitStatus;
+import com.cvdcms.entity.enums.*;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.PrescriptionService;
+import com.cvdcms.util.StockMovementNoteCodec;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -27,14 +25,12 @@ import java.util.stream.Collectors;
 public class PrescriptionServiceImpl implements PrescriptionService {
 
     private final PrescriptionRepository prescriptionRepository;
-    private final MedicationRepository medicationRepository;
+    private final InventoryItemRepository inventoryItemRepository;
     private final VisitRepository visitRepository;
     private final StaffProfileRepository staffProfileRepository;
     private final PatientProfileRepository patientProfileRepository;
-    private final MaterialRepository materialRepository;
-    private final BranchInventoryRepository branchInventoryRepository;
-    private final MaterialBatchRepository materialBatchRepository;
-    private final StockIssueRepository stockIssueRepository;
+    private final InventoryBatchRepository inventoryBatchRepository;
+    private final StockMovementRepository stockMovementRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.context.ApplicationEventPublisher careEventPublisher;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -65,9 +61,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         }
         return visitRepository.findById(visitId)
                 .map(v -> {
-                    if (v.getBranch() != null) {
-                        return v.getBranch().getBranchId();
-                    }
+                    if (v.getBranch() != null) return v.getBranch().getBranchId();
                     if (v.getPatientProfile() != null && v.getPatientProfile().getPreferredBranch() != null) {
                         return v.getPatientProfile().getPreferredBranch().getBranchId();
                     }
@@ -79,60 +73,61 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     @Override
     @Transactional(readOnly = true)
     public List<MedicationDTO> getActiveMedicationsForBranch(Long branchId) {
-        List<Medication> meds = medicationRepository.findByIsActiveTrueOrderByDrugNameAsc();
+        List<InventoryItem> meds = inventoryItemRepository
+                .findByItemTypeAndIsActiveTrueOrderByItemNameAsc(InventoryItemType.MEDICATION);
         if (meds.isEmpty()) {
             return Collections.emptyList();
         }
 
-        Map<Long, Material> medIdToMaterial = new HashMap<>();
-        Set<Long> materialIds = new LinkedHashSet<>();
-        for (Medication med : meds) {
-            Material mat = resolveLinkedMaterial(med);
-            if (mat != null && mat.getMaterialId() != null) {
-                medIdToMaterial.put(med.getMedicationId(), mat);
-                materialIds.add(mat.getMaterialId());
+        Set<Long> itemIds = new LinkedHashSet<>();
+        for (InventoryItem med : meds) {
+            if (med.getItemId() != null) {
+                itemIds.add(med.getItemId());
             }
         }
 
-        Map<Long, BigDecimal> availableByMat = new HashMap<>();
-        Map<Long, LocalDate> nearestExpiryByMat = new HashMap<>();
-        Map<Long, String> nearestBatchByMat = new HashMap<>();
-        Map<Long, BigDecimal> expiredByMat = new HashMap<>();
+        Map<Long, BigDecimal> availableByItem = new HashMap<>();
+        Map<Long, LocalDate> nearestExpiryByItem = new HashMap<>();
+        Map<Long, String> nearestBatchByItem = new HashMap<>();
+        Map<Long, BigDecimal> expiredByItem = new HashMap<>();
 
-        if (branchId != null && !materialIds.isEmpty()) {
+        if (branchId != null && !itemIds.isEmpty()) {
             LocalDate today = LocalDate.now();
-            List<MaterialBatch> activeBatches = materialBatchRepository
-                    .findActiveAvailableBatchesByBranchAndMaterialIds(branchId, materialIds, today);
-            for (MaterialBatch b : activeBatches) {
-                Long matId = b.getMaterial().getMaterialId();
-                BigDecimal qty = b.getQuantityRemaining() != null ? b.getQuantityRemaining() : BigDecimal.ZERO;
-                availableByMat.merge(matId, qty, BigDecimal::add);
-                nearestExpiryByMat.putIfAbsent(matId, b.getExpiryDate());
-                nearestBatchByMat.putIfAbsent(matId, b.getBatchNumber());
+            List<InventoryBatch> activeBatches = inventoryBatchRepository
+                    .findActiveAvailableBatchesByBranchAndItemIds(branchId, itemIds, today);
+            if (activeBatches != null) {
+                for (InventoryBatch b : activeBatches) {
+                    Long itemId = b.getItem().getItemId();
+                    BigDecimal qty = b.getQtyOnHand() != null ? b.getQtyOnHand() : BigDecimal.ZERO;
+                    availableByItem.merge(itemId, qty, BigDecimal::add);
+                    nearestExpiryByItem.putIfAbsent(itemId, b.getExpiryDate());
+                    nearestBatchByItem.putIfAbsent(itemId, b.getBatchNumber());
+                }
             }
-            List<Object[]> expiredRows = materialBatchRepository
-                    .sumExpiredStockByBranchAndMaterialIds(branchId, materialIds, today);
-            for (Object[] row : expiredRows) {
-                if (row != null && row.length >= 2 && row[0] != null) {
-                    Long matId = ((Number) row[0]).longValue();
-                    BigDecimal expQty = row[1] instanceof BigDecimal bd ? bd : new BigDecimal(row[1].toString());
-                    expiredByMat.put(matId, expQty);
+            List<Object[]> expiredRows = inventoryBatchRepository
+                    .sumExpiredStockByBranchAndItemIds(branchId, itemIds, today);
+            if (expiredRows != null) {
+                for (Object[] row : expiredRows) {
+                    if (row != null && row.length >= 2 && row[0] != null) {
+                        Long itemId = ((Number) row[0]).longValue();
+                        BigDecimal expQty = row[1] instanceof BigDecimal bd ? bd : new BigDecimal(row[1].toString());
+                        expiredByItem.put(itemId, expQty);
+                    }
                 }
             }
         }
 
         List<MedicationDTO> result = new ArrayList<>(meds.size());
-        for (Medication med : meds) {
-            Material mat = medIdToMaterial.get(med.getMedicationId());
-            Long matId = mat != null ? mat.getMaterialId() : null;
-            BigDecimal minThreshold = (mat != null && mat.getMinStockThreshold() != null)
-                    ? mat.getMinStockThreshold()
-                    : new BigDecimal("10.000");
+        for (InventoryItem med : meds) {
+            Long itemId = med.getItemId();
+            BigDecimal minThreshold = med.getMinStockThreshold() != null
+                    ? med.getMinStockThreshold()
+                    : new BigDecimal("10.00");
 
-            BigDecimal available = matId != null ? availableByMat.getOrDefault(matId, BigDecimal.ZERO) : BigDecimal.ZERO;
-            BigDecimal expired = matId != null ? expiredByMat.getOrDefault(matId, BigDecimal.ZERO) : BigDecimal.ZERO;
-            LocalDate nearestExpiry = matId != null ? nearestExpiryByMat.get(matId) : null;
-            String nearestBatch = matId != null ? nearestBatchByMat.get(matId) : null;
+            BigDecimal available = itemId != null ? availableByItem.getOrDefault(itemId, BigDecimal.ZERO) : BigDecimal.ZERO;
+            BigDecimal expired = itemId != null ? expiredByItem.getOrDefault(itemId, BigDecimal.ZERO) : BigDecimal.ZERO;
+            LocalDate nearestExpiry = itemId != null ? nearestExpiryByItem.get(itemId) : null;
+            String nearestBatch = itemId != null ? nearestBatchByItem.get(itemId) : null;
 
             String stockStatus;
             if (available.compareTo(BigDecimal.ZERO) > 0) {
@@ -144,15 +139,15 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             }
 
             result.add(MedicationDTO.builder()
-                    .medicationId(med.getMedicationId())
-                    .drugCode(med.getDrugCode())
-                    .drugName(med.getDrugName())
+                    .medicationId(itemId)
+                    .drugCode(med.getItemCode())
+                    .drugName(med.getItemName())
                     .activeIngredient(med.getActiveIngredient())
-                    .unit(med.getUnit())
+                    .unit(med.getBaseUnit())
                     .usageInstruction(med.getUsageInstruction())
                     .isActive(med.getIsActive())
-                    .salePrice(med.getSalePrice())
-                    .materialId(matId)
+                    .salePrice(med.getSellingPrice())
+                    .materialId(itemId)
                     .availableStock(available)
                     .expiredStock(expired)
                     .minStockThreshold(minThreshold)
@@ -187,7 +182,6 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             throw new IllegalArgumentException("Dữ liệu đơn thuốc không hợp lệ!");
         }
 
-        // Chống gửi lặp / bấm lưu nhiều lần (idempotency)
         String normalizedRequestId = (request.getClientRequestId() != null && !request.getClientRequestId().isBlank())
                 ? request.getClientRequestId().trim()
                 : null;
@@ -215,7 +209,6 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             throw new IllegalArgumentException("Không tìm thấy ca khám hoặc hồ sơ bệnh nhân để kê đơn thuốc!");
         }
 
-        // Quy tắc BR-EMR-02: Khóa bệnh án lâm sàng bất biến khi chuyển thanh toán, hoàn tất, hủy hoặc EMR khóa
         com.cvdcms.util.EmrStatePolicy.assertMutableVisitAndEmr(
                 visit,
                 "Bệnh án lâm sàng đã hoàn tất và khóa bất biến. Không thể tạo đơn thuốc mới");
@@ -247,7 +240,6 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             throw new IllegalArgumentException("Vui lòng chọn bác sĩ kê đơn!");
         }
         validateDoctorForPrescription(doctor, visit, targetBranch);
-
         validatePatientAllergySafety(patient, request);
 
         Prescription prescription = new Prescription();
@@ -264,7 +256,6 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         );
         prescription.setAdviceNotes(request.getAdviceNotes());
 
-        // Tính ngày tái khám
         if (request.getFollowupDays() != null && request.getFollowupDays() > 0) {
             prescription.setFollowupDate(LocalDate.now().plusDays(request.getFollowupDays()));
         } else if (request.getFollowupDate() != null && !request.getFollowupDate().trim().isEmpty()) {
@@ -277,11 +268,10 @@ public class PrescriptionServiceImpl implements PrescriptionService {
 
         prescription.setCreatedAt(LocalDateTime.now());
 
-        // Xây dựng dòng thuốc & gom tổng số lượng cần trừ kho theo từng materialId (sắp xếp tăng dần để chống deadlock)
-        TreeMap<Long, BigDecimal> requestedQtyByMaterial = new TreeMap<>();
-        Map<Long, Material> materialById = new HashMap<>();
-        Map<Long, String> drugNameByMaterial = new HashMap<>();
-        buildAndValidatePrescriptionItems(prescription, request.getItems(), requestedQtyByMaterial, materialById, drugNameByMaterial);
+        TreeMap<Long, BigDecimal> requestedQtyByItem = new TreeMap<>();
+        Map<Long, InventoryItem> itemById = new HashMap<>();
+        Map<Long, String> drugNameByItem = new HashMap<>();
+        buildAndValidatePrescriptionItems(prescription, request.getItems(), requestedQtyByItem, itemById, drugNameByItem);
 
         if (prescription.getItems().isEmpty()) {
             throw new IllegalArgumentException("Vui lòng chọn ít nhất 1 loại thuốc hợp lệ trong đơn!");
@@ -318,44 +308,41 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             throw new IllegalStateException("Không xác định được chi nhánh của đơn thuốc.");
         }
 
-        // Tính tổng số lượng cũ theo materialId
-        Map<Long, BigDecimal> oldQtyByMaterial = new HashMap<>();
+        Map<Long, BigDecimal> oldQtyByItem = new HashMap<>();
         if (prescription.getItems() != null) {
             for (PrescriptionItem oldItem : prescription.getItems()) {
-                Material mat = resolveLinkedMaterial(oldItem.getMedication());
-                if (mat != null && mat.getMaterialId() != null && oldItem.getQuantity() != null) {
-                    oldQtyByMaterial.merge(mat.getMaterialId(), oldItem.getQuantity(), BigDecimal::add);
+                InventoryItem med = oldItem.getMedication();
+                if (med != null && med.getItemId() != null && oldItem.getQuantity() != null) {
+                    oldQtyByItem.merge(med.getItemId(), oldItem.getQuantity(), BigDecimal::add);
                 }
             }
         }
 
-        // Validate & gom tổng số lượng mới theo materialId
         Prescription tempHolder = new Prescription();
-        TreeMap<Long, BigDecimal> newQtyByMaterial = new TreeMap<>();
-        Map<Long, Material> materialById = new HashMap<>();
-        Map<Long, String> drugNameByMaterial = new HashMap<>();
-        buildAndValidatePrescriptionItems(tempHolder, request.getItems(), newQtyByMaterial, materialById, drugNameByMaterial);
+        TreeMap<Long, BigDecimal> newQtyByItem = new TreeMap<>();
+        Map<Long, InventoryItem> itemById = new HashMap<>();
+        Map<Long, String> drugNameByItem = new HashMap<>();
+        buildAndValidatePrescriptionItems(tempHolder, request.getItems(), newQtyByItem, itemById, drugNameByItem);
 
         if (tempHolder.getItems().isEmpty()) {
             throw new IllegalArgumentException("Vui lòng chọn ít nhất 1 loại thuốc hợp lệ trong đơn!");
         }
 
-        // Tính chênh lệch tăng/giảm tồn kho theo thứ tự materialId tăng dần
         if (prescription.isInventoryDeducted()) {
-            TreeSet<Long> allMatIds = new TreeSet<>();
-            allMatIds.addAll(oldQtyByMaterial.keySet());
-            allMatIds.addAll(newQtyByMaterial.keySet());
+            TreeSet<Long> allItemIds = new TreeSet<>();
+            allItemIds.addAll(oldQtyByItem.keySet());
+            allItemIds.addAll(newQtyByItem.keySet());
 
             TreeMap<Long, BigDecimal> toDeduct = new TreeMap<>();
             TreeMap<Long, BigDecimal> toReturn = new TreeMap<>();
-            for (Long matId : allMatIds) {
-                BigDecimal oldQ = oldQtyByMaterial.getOrDefault(matId, BigDecimal.ZERO);
-                BigDecimal newQ = newQtyByMaterial.getOrDefault(matId, BigDecimal.ZERO);
+            for (Long itemId : allItemIds) {
+                BigDecimal oldQ = oldQtyByItem.getOrDefault(itemId, BigDecimal.ZERO);
+                BigDecimal newQ = newQtyByItem.getOrDefault(itemId, BigDecimal.ZERO);
                 int cmp = newQ.compareTo(oldQ);
                 if (cmp > 0) {
-                    toDeduct.put(matId, newQ.subtract(oldQ));
+                    toDeduct.put(itemId, newQ.subtract(oldQ));
                 } else if (cmp < 0) {
-                    toReturn.put(matId, oldQ.subtract(newQ));
+                    toReturn.put(itemId, oldQ.subtract(newQ));
                 }
             }
 
@@ -374,15 +361,14 @@ public class PrescriptionServiceImpl implements PrescriptionService {
                         targetBranch,
                         doctor,
                         toDeduct,
-                        materialById,
-                        drugNameByMaterial,
+                        itemById,
+                        drugNameByItem,
                         "Xuất bổ sung khi sửa đơn " + prescription.getPrescriptionCode(),
                         "BS: " + (doctor != null ? doctor.getFullName() : "") + " | Điều chỉnh tăng số lượng đơn thuốc"
                 );
             }
         }
 
-        // Cập nhật thông tin đơn thuốc
         if (request.getDiagnosisText() != null && !request.getDiagnosisText().trim().isEmpty()) {
             prescription.setDiagnosisText(request.getDiagnosisText().trim());
         }
@@ -443,67 +429,6 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         return mapToPrescriptionResponseDTO(saved);
     }
 
-    private void validatePatientAllergySafety(PatientProfile patient, PrescriptionRequestDTO request) {
-        if (patient == null || Boolean.TRUE.equals(request.getConfirmAllergyWarning())) {
-            return;
-        }
-        String rawDetails = patient.getAllergyDetails() != null ? patient.getAllergyDetails().trim() : "";
-        String normalized = rawDetails.toLowerCase();
-        boolean hasBenignNoneText = normalized.isEmpty()
-                || normalized.equals("không")
-                || normalized.equals("khong")
-                || normalized.equals("không có")
-                || normalized.equals("chưa ghi nhận")
-                || normalized.equals("none")
-                || normalized.equals("no");
-        boolean hasAllergyFlag = Boolean.TRUE.equals(patient.getHasAllergies()) || !hasBenignNoneText;
-        if (!hasAllergyFlag) {
-            return;
-        }
-        String desc = !hasBenignNoneText ? rawDetails : "Đã đánh dấu có tiền sử dị ứng trong hồ sơ";
-        throw new IllegalArgumentException(
-                "Cảnh báo dị ứng: Bệnh nhân có tiền sử dị ứng (" + desc + "). Vui lòng kiểm tra kỹ hoạt chất và xác nhận trước khi kê đơn!");
-    }
-
-    private void validateDoctorForPrescription(StaffProfile doctor, Visit visit, Branch targetBranch) {
-        if (doctor.getStatus() != com.cvdcms.entity.enums.StaffStatus.ACTIVE) {
-            throw new IllegalArgumentException("Bác sĩ kê đơn hiện không ở trạng thái hoạt động.");
-        }
-        if (doctor.getUser() != null && Boolean.FALSE.equals(doctor.getUser().getIsActive())) {
-            throw new IllegalArgumentException("Tài khoản bác sĩ kê đơn đã bị khóa.");
-        }
-        if (visit != null && visit.getPrimaryDoctor() != null
-                && doctor.getStaffId().equals(visit.getPrimaryDoctor().getStaffId())) {
-            return;
-        }
-        if (visit != null && doctorCoverGrantRepository != null && doctorCoverGrantRepository
-                .existsByVisitVisitIdAndCoveringDoctorStaffIdAndRevokedAtIsNullAndExpiresAtAfter(
-                        visit.getVisitId(), doctor.getStaffId(), LocalDateTime.now())) {
-            return;
-        }
-        Long branchId = targetBranch != null ? targetBranch.getBranchId() : null;
-        if (branchId == null) {
-            return;
-        }
-        boolean hasBranchMetadata = false;
-        if (doctor.getUser() != null && doctor.getUser().getBranch() != null) {
-            hasBranchMetadata = true;
-            if (branchId.equals(doctor.getUser().getBranch().getBranchId())) {
-                return;
-            }
-        }
-        java.util.Set<Long> branchIds = doctor.getActiveBranchIds();
-        if (!branchIds.isEmpty()) {
-            hasBranchMetadata = true;
-            if (branchIds.contains(branchId)) {
-                return;
-            }
-        }
-        if (hasBranchMetadata) {
-            throw new IllegalArgumentException("Bác sĩ kê đơn không thuộc chi nhánh của ca khám.");
-        }
-    }
-
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deletePrescription(Long prescriptionId) {
@@ -520,18 +445,289 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             prescription.setInventoryDeducted(false);
         }
 
-        // Giữ nguyên lịch sử xuất/hoàn kho (chỉ gỡ FK prescription_id, giữ lại prescription_code snapshot)
-        List<StockIssue> linkedIssues = stockIssueRepository.findByPrescriptionIdWithItemsOrderByIssueIdAsc(prescriptionId);
-        for (StockIssue si : linkedIssues) {
-            si.setPrescription(null);
-            stockIssueRepository.save(si);
-        }
-        stockIssueRepository.flush();
-
         deleteLinkedCareTasks(prescription);
-
         prescriptionRepository.delete(prescription);
         log.info("Đã xóa đơn thuốc ID: {} (lịch sử kho được bảo toàn).", prescriptionId);
+    }
+
+    /**
+     * Xuất kho FEFO theo đơn thuốc (được dùng bởi luồng sửa tăng số lượng đơn đã trừ kho và kiểm thử FEFO).
+     */
+    public List<StockMovement> deductInventoryFefoForPrescription(
+            Prescription prescription,
+            Branch branch,
+            StaffProfile issuer,
+            TreeMap<Long, BigDecimal> requestedQtyByItem,
+            Map<Long, InventoryItem> itemById,
+            Map<Long, String> drugNameByItem,
+            String issueReason,
+            String notes) {
+        LocalDate today = LocalDate.now();
+        Long branchId = branch.getBranchId();
+        String issueCode = generateUniqueIssueCode();
+        User performedBy = issuer != null ? issuer.getUser() : null;
+        LocalDateTime now = LocalDateTime.now();
+
+        List<StockMovement> movements = new ArrayList<>();
+
+        for (Map.Entry<Long, BigDecimal> entry : requestedQtyByItem.entrySet()) {
+            Long itemId = entry.getKey();
+            BigDecimal requestedQty = entry.getValue();
+            InventoryItem item = itemById.get(itemId);
+            String drugName = drugNameByItem.getOrDefault(itemId, item != null ? item.getItemName() : ("ID " + itemId));
+            String unit = item != null && item.getBaseUnit() != null ? item.getBaseUnit() : "Viên";
+
+            List<InventoryBatch> availableBatches = inventoryBatchRepository.findAvailableBatchesFefoForUpdate(branchId, itemId, today);
+            BigDecimal totalAvailable = availableBatches.stream()
+                    .map(b -> b.getQtyOnHand() != null ? b.getQtyOnHand() : BigDecimal.ZERO)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+            if (totalAvailable.compareTo(BigDecimal.ZERO) <= 0) {
+                List<InventoryBatch> expiredBatches = inventoryBatchRepository.findExpiredBatchesForUpdate(branchId, itemId, today);
+                if (expiredBatches != null && !expiredBatches.isEmpty()) {
+                    throw new IllegalStateException("Thuốc '" + drugName + "' tại chi nhánh " + branch.getBranchName()
+                            + " chỉ còn lô đã hết hạn sử dụng (tồn khả dụng: 0 " + unit + "), không thể kê đơn.");
+                }
+                throw new IllegalStateException("Thuốc '" + drugName + "' tại chi nhánh " + branch.getBranchName()
+                        + " hiện đã hết hàng (tồn khả dụng: 0 " + unit + "), không thể kê đơn.");
+            }
+            if (totalAvailable.compareTo(requestedQty) < 0) {
+                throw new IllegalStateException("Thuốc '" + drugName + "' không đủ tồn kho khả dụng tại chi nhánh "
+                        + branch.getBranchName() + " (Tồn còn hạn: " + totalAvailable.stripTrailingZeros().toPlainString()
+                        + " " + unit + ", Yêu cầu kê: " + requestedQty.stripTrailingZeros().toPlainString() + " " + unit + ").");
+            }
+
+            BigDecimal remainingToDeduct = requestedQty;
+            for (InventoryBatch batch : availableBatches) {
+                if (remainingToDeduct.compareTo(BigDecimal.ZERO) <= 0) break;
+                BigDecimal batchQty = batch.getQtyOnHand() != null ? batch.getQtyOnHand() : BigDecimal.ZERO;
+                if (batchQty.compareTo(BigDecimal.ZERO) <= 0) continue;
+
+                BigDecimal take = batchQty.min(remainingToDeduct);
+                BigDecimal after = batchQty.subtract(take);
+                batch.setQtyOnHand(after);
+                if (after.compareTo(BigDecimal.ZERO) <= 0) {
+                    batch.setStatus(BatchStatus.OUT_OF_STOCK);
+                }
+                inventoryBatchRepository.save(batch);
+                remainingToDeduct = remainingToDeduct.subtract(take);
+
+                String itemNote = "Xuất FEFO đơn " + prescription.getPrescriptionCode() + " - Lô: " + batch.getBatchNumber()
+                        + (batch.getExpiryDate() != null ? " (HSD: " + batch.getExpiryDate().format(DATE_FORMATTER) + ")" : "");
+                StockMovement mov = new StockMovement();
+                mov.setMovementCode(issueCode);
+                mov.setMovementType(StockMovementType.PRESCRIPTION_DISPENSE);
+                mov.setBranch(branch);
+                mov.setItem(item);
+                mov.setBatch(batch);
+                mov.setReferenceType("PRESCRIPTION");
+                mov.setReferenceId(prescription.getPrescriptionId());
+                mov.setQtyChange(take.negate());
+                mov.setQtyBalanceAfter(after);
+                mov.setUnitCost(batch.getImportUnitCost() != null ? batch.getImportUnitCost() : BigDecimal.ZERO);
+                mov.setPerformedBy(performedBy);
+                mov.setNotes(StockMovementNoteCodec.encodeIssueMeta(issueReason, prescription.getPrescriptionCode(), notes, itemNote));
+                mov.setMovementAt(now);
+                StockMovement saved = stockMovementRepository.saveAndFlush(mov);
+                movements.add(saved != null ? saved : mov);
+            }
+
+            if (remainingToDeduct.compareTo(BigDecimal.ZERO) > 0) {
+                throw new IllegalStateException("Không thể phân bổ đủ số lượng FEFO cho thuốc '" + drugName + "'.");
+            }
+        }
+
+        return movements;
+    }
+
+    private void restoreAllDeductedStockForPrescription(Prescription prescription, String reason) {
+        List<StockMovement> history = stockMovementRepository.findByReferenceWithDetails("PRESCRIPTION", prescription.getPrescriptionId());
+        if (history == null || history.isEmpty()) {
+            return;
+        }
+        // Số lượng ròng đã xuất theo batchId = -SUM(qtyChange) (vì xuất âm, hoàn dương)
+        Map<Long, BigDecimal> netOutByBatchId = new LinkedHashMap<>();
+        Map<Long, InventoryItem> itemByBatchId = new HashMap<>();
+        for (StockMovement m : history) {
+            if (m.getBatch() == null || m.getBatch().getBatchId() == null || m.getQtyChange() == null) continue;
+            if (m.getMovementType() != StockMovementType.PRESCRIPTION_DISPENSE
+                    && m.getMovementType() != StockMovementType.ADJUSTMENT) {
+                continue;
+            }
+            Long batchId = m.getBatch().getBatchId();
+            netOutByBatchId.merge(batchId, m.getQtyChange().negate(), BigDecimal::add);
+            itemByBatchId.putIfAbsent(batchId, m.getItem());
+        }
+
+        Branch branch = prescription.getBranch();
+        StaffProfile issuer = prescription.getDoctor();
+        User performedBy = issuer != null ? issuer.getUser() : null;
+        LocalDate today = LocalDate.now();
+        LocalDateTime now = LocalDateTime.now();
+        String returnCode = generateUniqueIssueCode();
+
+        for (Map.Entry<Long, BigDecimal> entry : netOutByBatchId.entrySet()) {
+            BigDecimal netQty = entry.getValue();
+            if (netQty == null || netQty.compareTo(BigDecimal.ZERO) <= 0) continue;
+
+            Long batchId = entry.getKey();
+            InventoryBatch batch = inventoryBatchRepository.findByIdForUpdate(batchId).orElse(null);
+            if (batch == null) continue;
+
+            BigDecimal curRem = batch.getQtyOnHand() != null ? batch.getQtyOnHand() : BigDecimal.ZERO;
+            BigDecimal nextRem = curRem.add(netQty);
+            batch.setQtyOnHand(nextRem);
+            if (batch.getStatus() == BatchStatus.OUT_OF_STOCK) {
+                batch.setStatus(batch.getExpiryDate() != null && batch.getExpiryDate().isBefore(today)
+                        ? BatchStatus.EXPIRED : BatchStatus.ACTIVE);
+            }
+            inventoryBatchRepository.save(batch);
+
+            InventoryItem item = batch.getItem() != null ? batch.getItem() : itemByBatchId.get(batchId);
+            StockMovement ret = new StockMovement();
+            ret.setMovementCode(returnCode);
+            ret.setMovementType(StockMovementType.ADJUSTMENT);
+            ret.setBranch(branch);
+            ret.setItem(item);
+            ret.setBatch(batch);
+            ret.setReferenceType("PRESCRIPTION");
+            ret.setReferenceId(prescription.getPrescriptionId());
+            ret.setQtyChange(netQty);
+            ret.setQtyBalanceAfter(nextRem);
+            ret.setUnitCost(batch.getImportUnitCost() != null ? batch.getImportUnitCost() : BigDecimal.ZERO);
+            ret.setPerformedBy(performedBy);
+            ret.setNotes(StockMovementNoteCodec.encodeIssueMeta(
+                    reason, prescription.getPrescriptionCode(),
+                    "Hoàn kho tự động - Đơn thuốc: " + prescription.getPrescriptionCode(),
+                    "Hoàn về lô " + batch.getBatchNumber() + " từ đơn " + prescription.getPrescriptionCode()));
+            ret.setMovementAt(now);
+            stockMovementRepository.saveAndFlush(ret);
+        }
+    }
+
+    private void returnPartialStockForPrescription(
+            Prescription prescription,
+            Branch branch,
+            StaffProfile issuer,
+            TreeMap<Long, BigDecimal> qtyToReturnByItem,
+            String reason) {
+        List<StockMovement> history = stockMovementRepository.findByReferenceWithDetails("PRESCRIPTION", prescription.getPrescriptionId());
+        Map<Long, LinkedHashMap<Long, BigDecimal>> netOutByItemAndBatch = new HashMap<>();
+        if (history != null) {
+            for (StockMovement m : history) {
+                if (m.getItem() == null || m.getBatch() == null || m.getQtyChange() == null) continue;
+                if (m.getMovementType() != StockMovementType.PRESCRIPTION_DISPENSE
+                        && m.getMovementType() != StockMovementType.ADJUSTMENT) {
+                    continue;
+                }
+                Long itemId = m.getItem().getItemId();
+                Long batchId = m.getBatch().getBatchId();
+                netOutByItemAndBatch.computeIfAbsent(itemId, k -> new LinkedHashMap<>())
+                        .merge(batchId, m.getQtyChange().negate(), BigDecimal::add);
+            }
+        }
+
+        LocalDate today = LocalDate.now();
+        LocalDateTime now = LocalDateTime.now();
+        User performedBy = issuer != null ? issuer.getUser() : null;
+        String returnCode = generateUniqueIssueCode();
+
+        for (Map.Entry<Long, BigDecimal> entry : qtyToReturnByItem.entrySet()) {
+            Long itemId = entry.getKey();
+            BigDecimal needReturn = entry.getValue();
+            if (needReturn == null || needReturn.compareTo(BigDecimal.ZERO) <= 0) continue;
+
+            LinkedHashMap<Long, BigDecimal> batchNets = netOutByItemAndBatch.getOrDefault(itemId, new LinkedHashMap<>());
+            List<Long> batchIdsDesc = new ArrayList<>(batchNets.keySet());
+            Collections.reverse(batchIdsDesc);
+
+            for (Long batchId : batchIdsDesc) {
+                if (needReturn.compareTo(BigDecimal.ZERO) <= 0) break;
+                BigDecimal maxReturnable = batchNets.getOrDefault(batchId, BigDecimal.ZERO);
+                if (maxReturnable.compareTo(BigDecimal.ZERO) <= 0) continue;
+
+                InventoryBatch batch = inventoryBatchRepository.findByIdForUpdate(batchId).orElse(null);
+                if (batch == null) continue;
+
+                BigDecimal giveBack = maxReturnable.min(needReturn);
+                BigDecimal curRem = batch.getQtyOnHand() != null ? batch.getQtyOnHand() : BigDecimal.ZERO;
+                BigDecimal nextRem = curRem.add(giveBack);
+                batch.setQtyOnHand(nextRem);
+                if (batch.getStatus() == BatchStatus.OUT_OF_STOCK) {
+                    batch.setStatus(batch.getExpiryDate() != null && batch.getExpiryDate().isBefore(today)
+                            ? BatchStatus.EXPIRED : BatchStatus.ACTIVE);
+                }
+                inventoryBatchRepository.save(batch);
+                needReturn = needReturn.subtract(giveBack);
+
+                StockMovement ret = new StockMovement();
+                ret.setMovementCode(returnCode);
+                ret.setMovementType(StockMovementType.ADJUSTMENT);
+                ret.setBranch(branch);
+                ret.setItem(batch.getItem());
+                ret.setBatch(batch);
+                ret.setReferenceType("PRESCRIPTION");
+                ret.setReferenceId(prescription.getPrescriptionId());
+                ret.setQtyChange(giveBack);
+                ret.setQtyBalanceAfter(nextRem);
+                ret.setUnitCost(batch.getImportUnitCost() != null ? batch.getImportUnitCost() : BigDecimal.ZERO);
+                ret.setPerformedBy(performedBy);
+                ret.setNotes(StockMovementNoteCodec.encodeIssueMeta(
+                        reason, prescription.getPrescriptionCode(),
+                        "Hoàn kho điều chỉnh sửa đơn " + prescription.getPrescriptionCode(),
+                        "Hoàn về lô " + batch.getBatchNumber() + " do giảm số lượng đơn " + prescription.getPrescriptionCode()));
+                ret.setMovementAt(now);
+                stockMovementRepository.saveAndFlush(ret);
+            }
+        }
+    }
+
+    private void validatePatientAllergySafety(PatientProfile patient, PrescriptionRequestDTO request) {
+        if (patient == null || Boolean.TRUE.equals(request.getConfirmAllergyWarning())) return;
+        String rawDetails = patient.getAllergyDetails() != null ? patient.getAllergyDetails().trim() : "";
+        String normalized = rawDetails.toLowerCase();
+        boolean hasBenignNoneText = normalized.isEmpty()
+                || normalized.equals("không") || normalized.equals("khong")
+                || normalized.equals("không có") || normalized.equals("chưa ghi nhận")
+                || normalized.equals("none") || normalized.equals("no");
+        boolean hasAllergyFlag = Boolean.TRUE.equals(patient.getHasAllergies()) || !hasBenignNoneText;
+        if (!hasAllergyFlag) return;
+        String desc = !hasBenignNoneText ? rawDetails : "Đã đánh dấu có tiền sử dị ứng trong hồ sơ";
+        throw new IllegalArgumentException(
+                "Cảnh báo dị ứng: Bệnh nhân có tiền sử dị ứng (" + desc + "). Vui lòng kiểm tra kỹ hoạt chất và xác nhận trước khi kê đơn!");
+    }
+
+    private void validateDoctorForPrescription(StaffProfile doctor, Visit visit, Branch targetBranch) {
+        if (doctor.getStatus() != StaffStatus.ACTIVE) {
+            throw new IllegalArgumentException("Bác sĩ kê đơn hiện không ở trạng thái hoạt động.");
+        }
+        if (doctor.getUser() != null && Boolean.FALSE.equals(doctor.getUser().getIsActive())) {
+            throw new IllegalArgumentException("Tài khoản bác sĩ kê đơn đã bị khóa.");
+        }
+        if (visit != null && visit.getPrimaryDoctor() != null
+                && doctor.getStaffId().equals(visit.getPrimaryDoctor().getStaffId())) {
+            return;
+        }
+        if (visit != null && doctorCoverGrantRepository != null && doctorCoverGrantRepository
+                .existsByVisitVisitIdAndCoveringDoctorStaffIdAndRevokedAtIsNullAndExpiresAtAfter(
+                        visit.getVisitId(), doctor.getStaffId(), LocalDateTime.now())) {
+            return;
+        }
+        Long branchId = targetBranch != null ? targetBranch.getBranchId() : null;
+        if (branchId == null) return;
+        boolean hasBranchMetadata = false;
+        if (doctor.getUser() != null && doctor.getUser().getBranch() != null) {
+            hasBranchMetadata = true;
+            if (branchId.equals(doctor.getUser().getBranch().getBranchId())) return;
+        }
+        Set<Long> branchIds = doctor.getActiveBranchIds();
+        if (!branchIds.isEmpty()) {
+            hasBranchMetadata = true;
+            if (branchIds.contains(branchId)) return;
+        }
+        if (hasBranchMetadata) {
+            throw new IllegalArgumentException("Bác sĩ kê đơn không thuộc chi nhánh của ca khám.");
+        }
     }
 
     private void assertPrescriptionMutableForEditOrCancel(Prescription prescription, String actionVerb) {
@@ -549,21 +745,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         if (anyBought) {
             throw new IllegalStateException("Đơn thuốc đã có dòng thuốc được lập hóa đơn/xuất bán, không thể " + actionVerb + ".");
         }
-
         assertNotReferencedByActiveInvoices(prescription);
-    }
-
-    private Material resolveLinkedMaterial(Medication med) {
-        if (med == null) {
-            return null;
-        }
-        if (med.getMaterial() != null) {
-            return med.getMaterial();
-        }
-        if (med.getMedicationId() != null) {
-            return materialRepository.findByMedication_MedicationId(med.getMedicationId()).orElse(null);
-        }
-        return null;
     }
 
     private String generateUniquePrescriptionCode() {
@@ -581,30 +763,25 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     private void buildAndValidatePrescriptionItems(
             Prescription prescription,
             List<PrescriptionItemRequestDTO> itemDTOs,
-            TreeMap<Long, BigDecimal> requestedQtyByMaterial,
-            Map<Long, Material> materialById,
-            Map<Long, String> drugNameByMaterial) {
+            TreeMap<Long, BigDecimal> requestedQtyByItem,
+            Map<Long, InventoryItem> itemById,
+            Map<Long, String> drugNameByItem) {
         for (PrescriptionItemRequestDTO itemDTO : itemDTOs) {
-            if (itemDTO == null) {
-                continue;
-            }
+            if (itemDTO == null) continue;
             if (itemDTO.getMedicationId() == null && (itemDTO.getDrugName() == null || itemDTO.getDrugName().trim().isEmpty())) {
                 continue;
             }
-
             if (itemDTO.getQuantity() == null || itemDTO.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new IllegalArgumentException("Số lượng thuốc kê đơn phải lớn hơn 0!");
             }
 
-            Medication med = null;
-            Material mat = null;
+            InventoryItem med = null;
             if (itemDTO.getMedicationId() != null) {
-                med = medicationRepository.findById(itemDTO.getMedicationId())
+                med = inventoryItemRepository.findById(itemDTO.getMedicationId())
                         .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thuốc trong danh mục ID: " + itemDTO.getMedicationId()));
                 if (Boolean.FALSE.equals(med.getIsActive())) {
-                    throw new IllegalStateException("Thuốc '" + med.getDrugName() + "' đã ngừng sử dụng trong danh mục.");
+                    throw new IllegalStateException("Thuốc '" + med.getItemName() + "' đã ngừng sử dụng trong danh mục.");
                 }
-                mat = resolveLinkedMaterial(med);
             }
 
             PrescriptionItem item = new PrescriptionItem();
@@ -613,7 +790,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             item.setDrugName(
                     (itemDTO.getDrugName() != null && !itemDTO.getDrugName().trim().isEmpty())
                             ? itemDTO.getDrugName().trim()
-                            : (med != null ? med.getDrugName() : "")
+                            : (med != null ? med.getItemName() : "")
             );
             item.setDosage(
                     (itemDTO.getDosage() != null && !itemDTO.getDosage().trim().isEmpty())
@@ -629,7 +806,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             item.setUnit(
                     (itemDTO.getUnit() != null && !itemDTO.getUnit().trim().isEmpty())
                             ? itemDTO.getUnit().trim()
-                            : (med != null && med.getUnit() != null && !med.getUnit().isBlank() ? med.getUnit() : "Viên")
+                            : (med != null && med.getBaseUnit() != null && !med.getBaseUnit().isBlank() ? med.getBaseUnit() : "Viên")
             );
             item.setUsageInstruction(
                     (itemDTO.getUsageInstruction() != null && !itemDTO.getUsageInstruction().trim().isEmpty())
@@ -641,368 +818,43 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             if (itemDTO.getUnitPrice() != null && itemDTO.getUnitPrice().compareTo(BigDecimal.ZERO) < 0) {
                 throw new IllegalArgumentException("Đơn giá thuốc không được âm!");
             }
-            BigDecimal unitPrice = (med != null && med.getSalePrice() != null)
-                    ? med.getSalePrice()
+            BigDecimal unitPrice = (med != null && med.getSellingPrice() != null)
+                    ? med.getSellingPrice()
                     : (itemDTO.getUnitPrice() != null ? itemDTO.getUnitPrice() : BigDecimal.ZERO);
             item.setUnitPrice(unitPrice);
 
             prescription.getItems().add(item);
 
-            if (mat != null && mat.getMaterialId() != null) {
-                Long matId = mat.getMaterialId();
-                requestedQtyByMaterial.merge(matId, item.getQuantity(), BigDecimal::add);
-                materialById.put(matId, mat);
-                drugNameByMaterial.putIfAbsent(matId, med != null ? med.getDrugName() : item.getDrugName());
+            if (med != null && med.getItemId() != null) {
+                Long itemId = med.getItemId();
+                requestedQtyByItem.merge(itemId, item.getQuantity(), BigDecimal::add);
+                itemById.put(itemId, med);
+                drugNameByItem.putIfAbsent(itemId, med.getItemName());
             }
-        }
-    }
-
-    private StockIssue deductInventoryFefoForPrescription(
-            Prescription prescription,
-            Branch branch,
-            StaffProfile issuer,
-            TreeMap<Long, BigDecimal> requestedQtyByMaterial,
-            Map<Long, Material> materialById,
-            Map<Long, String> drugNameByMaterial,
-            String issueReason,
-            String notes) {
-        LocalDate today = LocalDate.now();
-        Long branchId = branch.getBranchId();
-
-        StockIssue stockIssue = new StockIssue();
-        stockIssue.setIssueCode(generateUniqueIssueCode());
-        stockIssue.setBranch(branch);
-        stockIssue.setIssueType(StockIssueType.PRESCRIPTION_OUT);
-        stockIssue.setIssueDate(today);
-        stockIssue.setIssuer(issuer);
-        stockIssue.setPrescription(prescription);
-        stockIssue.setPrescriptionCode(prescription.getPrescriptionCode());
-        stockIssue.setIssueReason(issueReason);
-        stockIssue.setNotes(notes);
-
-        List<StockIssueItem> issueItems = new ArrayList<>();
-
-        // Duyệt theo thứ tự materialId tăng dần (TreeMap) để khóa bi quan nhất quán, tránh deadlock
-        for (Map.Entry<Long, BigDecimal> entry : requestedQtyByMaterial.entrySet()) {
-            Long matId = entry.getKey();
-            BigDecimal requestedQty = entry.getValue();
-            Material material = materialById.get(matId);
-            String drugName = drugNameByMaterial.getOrDefault(matId, material != null ? material.getMaterialName() : ("ID " + matId));
-            String unit = material != null && material.getUnit() != null ? material.getUnit() : "Viên";
-
-            // 1. Khóa bản ghi tồn kho chi nhánh
-            BranchInventory inventory = branchInventoryRepository.findForUpdate(branchId, matId).orElse(null);
-
-            // 2. Khóa các lô còn hạn, trạng thái ACTIVE theo thứ tự FEFO (hết hạn sớm nhất trước)
-            List<MaterialBatch> availableBatches = materialBatchRepository.findAvailableBatchesFefoForUpdate(branchId, matId, today);
-            BigDecimal totalAvailable = availableBatches.stream()
-                    .map(b -> b.getQuantityRemaining() != null ? b.getQuantityRemaining() : BigDecimal.ZERO)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-            if (totalAvailable.compareTo(BigDecimal.ZERO) <= 0) {
-                List<MaterialBatch> expiredBatches = materialBatchRepository.findExpiredBatchesForUpdate(branchId, matId, today);
-                if (!expiredBatches.isEmpty()) {
-                    throw new IllegalStateException("Thuốc '" + drugName + "' tại chi nhánh " + branch.getBranchName()
-                            + " chỉ còn lô đã hết hạn sử dụng (tồn khả dụng: 0 " + unit + "), không thể kê đơn.");
-                }
-                throw new IllegalStateException("Thuốc '" + drugName + "' tại chi nhánh " + branch.getBranchName()
-                        + " hiện đã hết hàng (tồn khả dụng: 0 " + unit + "), không thể kê đơn.");
-            }
-            if (totalAvailable.compareTo(requestedQty) < 0) {
-                throw new IllegalStateException("Thuốc '" + drugName + "' không đủ tồn kho khả dụng tại chi nhánh "
-                        + branch.getBranchName() + " (Tồn còn hạn: " + totalAvailable.stripTrailingZeros().toPlainString()
-                        + " " + unit + ", Yêu cầu kê: " + requestedQty.stripTrailingZeros().toPlainString() + " " + unit + ").");
-            }
-
-            // 3. Phân bổ trừ kho theo FEFO
-            BigDecimal remainingToDeduct = requestedQty;
-            for (MaterialBatch batch : availableBatches) {
-                if (remainingToDeduct.compareTo(BigDecimal.ZERO) <= 0) {
-                    break;
-                }
-                BigDecimal batchQty = batch.getQuantityRemaining() != null ? batch.getQuantityRemaining() : BigDecimal.ZERO;
-                if (batchQty.compareTo(BigDecimal.ZERO) <= 0) {
-                    continue;
-                }
-                BigDecimal take = batchQty.min(remainingToDeduct);
-                BigDecimal after = batchQty.subtract(take);
-                batch.setQuantityRemaining(after);
-                if (after.compareTo(BigDecimal.ZERO) <= 0) {
-                    batch.setStatus(BatchStatus.OUT_OF_STOCK);
-                }
-                materialBatchRepository.save(batch);
-                remainingToDeduct = remainingToDeduct.subtract(take);
-
-                StockIssueItem issueItem = new StockIssueItem();
-                issueItem.setIssue(stockIssue);
-                issueItem.setMaterial(material);
-                issueItem.setBatch(batch);
-                issueItem.setQuantity(take);
-                issueItem.setNotes("Xuất FEFO đơn " + prescription.getPrescriptionCode() + " - Lô: " + batch.getBatchNumber()
-                        + " (HSD: " + batch.getExpiryDate().format(DATE_FORMATTER) + ")");
-                issueItems.add(issueItem);
-            }
-
-            if (remainingToDeduct.compareTo(BigDecimal.ZERO) > 0) {
-                throw new IllegalStateException("Không thể phân bổ đủ số lượng FEFO cho thuốc '" + drugName + "'.");
-            }
-
-            // 4. Cập nhật tồn kho tổng chi nhánh
-            if (inventory == null) {
-                inventory = new BranchInventory();
-                inventory.setBranch(branch);
-                inventory.setMaterial(material);
-                inventory.setCurrentStock(BigDecimal.ZERO);
-            }
-            BigDecimal currentStock = inventory.getCurrentStock() != null ? inventory.getCurrentStock() : BigDecimal.ZERO;
-            BigDecimal nextStock = currentStock.subtract(requestedQty);
-            if (nextStock.compareTo(BigDecimal.ZERO) < 0) {
-                nextStock = BigDecimal.ZERO;
-            }
-            inventory.setCurrentStock(nextStock);
-            branchInventoryRepository.save(inventory);
-        }
-
-        stockIssue.setItems(issueItems);
-        return stockIssueRepository.saveAndFlush(stockIssue);
-    }
-
-    private void restoreAllDeductedStockForPrescription(Prescription prescription, String reason) {
-        List<StockIssue> history = stockIssueRepository.findByPrescriptionIdWithItemsOrderByIssueIdAsc(prescription.getPrescriptionId());
-        if (history.isEmpty()) {
-            return;
-        }
-        // Tính số lượng ròng đã xuất theo từng batchId (PRESCRIPTION_OUT trừ PRESCRIPTION_RETURN)
-        Map<Long, BigDecimal> netByBatchId = new LinkedHashMap<>();
-        Map<Long, Material> materialByBatchId = new HashMap<>();
-        for (StockIssue si : history) {
-            if (si.getItems() == null) continue;
-            boolean isOut = si.getIssueType() == StockIssueType.PRESCRIPTION_OUT;
-            boolean isReturn = si.getIssueType() == StockIssueType.PRESCRIPTION_RETURN;
-            if (!isOut && !isReturn) continue;
-            for (StockIssueItem it : si.getItems()) {
-                if (it.getBatch() == null || it.getBatch().getBatchId() == null || it.getQuantity() == null) continue;
-                Long batchId = it.getBatch().getBatchId();
-                BigDecimal delta = isOut ? it.getQuantity() : it.getQuantity().negate();
-                netByBatchId.merge(batchId, delta, BigDecimal::add);
-                materialByBatchId.putIfAbsent(batchId, it.getMaterial());
-            }
-        }
-
-        Branch branch = prescription.getBranch();
-        StaffProfile issuer = prescription.getDoctor();
-        LocalDate today = LocalDate.now();
-        StockIssue returnIssue = new StockIssue();
-        returnIssue.setIssueCode(generateUniqueIssueCode());
-        returnIssue.setBranch(branch);
-        returnIssue.setIssueType(StockIssueType.PRESCRIPTION_RETURN);
-        returnIssue.setIssueDate(today);
-        returnIssue.setIssuer(issuer);
-        returnIssue.setPrescription(prescription);
-        returnIssue.setPrescriptionCode(prescription.getPrescriptionCode());
-        returnIssue.setIssueReason(reason);
-        returnIssue.setNotes("Hoàn kho tự động - Đơn thuốc: " + prescription.getPrescriptionCode());
-
-        List<StockIssueItem> returnItems = new ArrayList<>();
-        TreeMap<Long, BigDecimal> restoreByMaterial = new TreeMap<>();
-
-        for (Map.Entry<Long, BigDecimal> entry : netByBatchId.entrySet()) {
-            BigDecimal netQty = entry.getValue();
-            if (netQty == null || netQty.compareTo(BigDecimal.ZERO) <= 0) {
-                continue;
-            }
-            Long batchId = entry.getKey();
-            MaterialBatch batch = materialBatchRepository.findByIdForUpdate(batchId).orElse(null);
-            if (batch == null) {
-                continue;
-            }
-            BigDecimal curRem = batch.getQuantityRemaining() != null ? batch.getQuantityRemaining() : BigDecimal.ZERO;
-            batch.setQuantityRemaining(curRem.add(netQty));
-            if (batch.getStatus() == BatchStatus.OUT_OF_STOCK) {
-                batch.setStatus(batch.getExpiryDate() != null && batch.getExpiryDate().isBefore(today)
-                        ? BatchStatus.EXPIRED : BatchStatus.ACTIVE);
-            }
-            materialBatchRepository.save(batch);
-
-            Material mat = batch.getMaterial() != null ? batch.getMaterial() : materialByBatchId.get(batchId);
-            if (mat != null && mat.getMaterialId() != null) {
-                restoreByMaterial.merge(mat.getMaterialId(), netQty, BigDecimal::add);
-            }
-
-            StockIssueItem retItem = new StockIssueItem();
-            retItem.setIssue(returnIssue);
-            retItem.setMaterial(mat);
-            retItem.setBatch(batch);
-            retItem.setQuantity(netQty);
-            retItem.setNotes("Hoàn về lô " + batch.getBatchNumber() + " từ đơn " + prescription.getPrescriptionCode());
-            returnItems.add(retItem);
-        }
-
-        for (Map.Entry<Long, BigDecimal> matEntry : restoreByMaterial.entrySet()) {
-            BranchInventory inv = branchInventoryRepository.findForUpdate(branch.getBranchId(), matEntry.getKey()).orElse(null);
-            if (inv != null) {
-                BigDecimal cur = inv.getCurrentStock() != null ? inv.getCurrentStock() : BigDecimal.ZERO;
-                inv.setCurrentStock(cur.add(matEntry.getValue()));
-                branchInventoryRepository.save(inv);
-            }
-        }
-
-        if (!returnItems.isEmpty()) {
-            returnIssue.setItems(returnItems);
-            stockIssueRepository.saveAndFlush(returnIssue);
-        }
-    }
-
-    private void returnPartialStockForPrescription(
-            Prescription prescription,
-            Branch branch,
-            StaffProfile issuer,
-            TreeMap<Long, BigDecimal> qtyToReturnByMaterial,
-            String reason) {
-        List<StockIssue> history = stockIssueRepository.findByPrescriptionIdWithItemsOrderByIssueIdAsc(prescription.getPrescriptionId());
-        // Net đã xuất theo (materialId -> LinkedHashMap<batchId, netQty>)
-        Map<Long, LinkedHashMap<Long, BigDecimal>> netByMatAndBatch = new HashMap<>();
-        for (StockIssue si : history) {
-            if (si.getItems() == null) continue;
-            boolean isOut = si.getIssueType() == StockIssueType.PRESCRIPTION_OUT;
-            boolean isReturn = si.getIssueType() == StockIssueType.PRESCRIPTION_RETURN;
-            if (!isOut && !isReturn) continue;
-            for (StockIssueItem it : si.getItems()) {
-                if (it.getMaterial() == null || it.getBatch() == null || it.getQuantity() == null) continue;
-                Long matId = it.getMaterial().getMaterialId();
-                Long batchId = it.getBatch().getBatchId();
-                BigDecimal delta = isOut ? it.getQuantity() : it.getQuantity().negate();
-                netByMatAndBatch.computeIfAbsent(matId, k -> new LinkedHashMap<>())
-                        .merge(batchId, delta, BigDecimal::add);
-            }
-        }
-
-        LocalDate today = LocalDate.now();
-        StockIssue returnIssue = new StockIssue();
-        returnIssue.setIssueCode(generateUniqueIssueCode());
-        returnIssue.setBranch(branch);
-        returnIssue.setIssueType(StockIssueType.PRESCRIPTION_RETURN);
-        returnIssue.setIssueDate(today);
-        returnIssue.setIssuer(issuer);
-        returnIssue.setPrescription(prescription);
-        returnIssue.setPrescriptionCode(prescription.getPrescriptionCode());
-        returnIssue.setIssueReason(reason);
-        returnIssue.setNotes("Hoàn kho điều chỉnh sửa đơn " + prescription.getPrescriptionCode());
-
-        List<StockIssueItem> returnItems = new ArrayList<>();
-
-        for (Map.Entry<Long, BigDecimal> entry : qtyToReturnByMaterial.entrySet()) {
-            Long matId = entry.getKey();
-            BigDecimal needReturn = entry.getValue();
-            if (needReturn == null || needReturn.compareTo(BigDecimal.ZERO) <= 0) continue;
-
-            LinkedHashMap<Long, BigDecimal> batchNets = netByMatAndBatch.getOrDefault(matId, new LinkedHashMap<>());
-            List<Long> batchIdsDesc = new ArrayList<>(batchNets.keySet());
-            Collections.reverse(batchIdsDesc);
-
-            BigDecimal actuallyReturned = BigDecimal.ZERO;
-            for (Long batchId : batchIdsDesc) {
-                if (needReturn.compareTo(BigDecimal.ZERO) <= 0) break;
-                BigDecimal maxReturnable = batchNets.getOrDefault(batchId, BigDecimal.ZERO);
-                if (maxReturnable.compareTo(BigDecimal.ZERO) <= 0) continue;
-
-                MaterialBatch batch = materialBatchRepository.findByIdForUpdate(batchId).orElse(null);
-                if (batch == null) continue;
-
-                BigDecimal giveBack = maxReturnable.min(needReturn);
-                BigDecimal curRem = batch.getQuantityRemaining() != null ? batch.getQuantityRemaining() : BigDecimal.ZERO;
-                batch.setQuantityRemaining(curRem.add(giveBack));
-                if (batch.getStatus() == BatchStatus.OUT_OF_STOCK) {
-                    batch.setStatus(batch.getExpiryDate() != null && batch.getExpiryDate().isBefore(today)
-                            ? BatchStatus.EXPIRED : BatchStatus.ACTIVE);
-                }
-                materialBatchRepository.save(batch);
-
-                needReturn = needReturn.subtract(giveBack);
-                actuallyReturned = actuallyReturned.add(giveBack);
-
-                StockIssueItem retItem = new StockIssueItem();
-                retItem.setIssue(returnIssue);
-                retItem.setMaterial(batch.getMaterial());
-                retItem.setBatch(batch);
-                retItem.setQuantity(giveBack);
-                retItem.setNotes("Hoàn về lô " + batch.getBatchNumber() + " do giảm số lượng đơn " + prescription.getPrescriptionCode());
-                returnItems.add(retItem);
-            }
-
-            if (actuallyReturned.compareTo(BigDecimal.ZERO) > 0) {
-                BranchInventory inv = branchInventoryRepository.findForUpdate(branch.getBranchId(), matId).orElse(null);
-                if (inv != null) {
-                    BigDecimal cur = inv.getCurrentStock() != null ? inv.getCurrentStock() : BigDecimal.ZERO;
-                    inv.setCurrentStock(cur.add(actuallyReturned));
-                    branchInventoryRepository.save(inv);
-                }
-            }
-        }
-
-        if (!returnItems.isEmpty()) {
-            returnIssue.setItems(returnItems);
-            stockIssueRepository.saveAndFlush(returnIssue);
         }
     }
 
     private void assertNotReferencedByActiveInvoices(Prescription prescription) {
         Long prescriptionId = prescription.getPrescriptionId();
-        if (prescriptionId == null) {
-            return;
-        }
+        if (prescriptionId == null) return;
         if (invoiceRepository != null && prescription.getPatientProfile() != null) {
             List<Invoice> activeInvoices = invoiceRepository.findByPatientProfile_ProfileIdAndStatusNotOrderByIssuedAtDesc(
                     prescription.getPatientProfile().getProfileId(),
-                    com.cvdcms.entity.enums.InvoiceStatus.CANCELLED
+                    InvoiceStatus.CANCELLED
             );
             if (activeInvoices != null) {
                 for (Invoice inv : activeInvoices) {
-                    if (inv.getPrescription() != null && prescriptionId.equals(inv.getPrescription().getPrescriptionId())) {
+                    if (prescriptionId.equals(inv.getPrescriptionId())) {
                         throw new IllegalStateException("Đơn thuốc đã được lập hóa đơn, không thể xóa.");
                     }
-                    if (invoiceItemRepository != null) {
-                        List<InvoiceItem> items = invoiceItemRepository.findByInvoice_InvoiceId(inv.getInvoiceId());
-                        if (items != null) {
-                            boolean linked = items.stream().anyMatch(ii ->
-                                    ii.getPrescriptionItem() != null
-                                            && ii.getPrescriptionItem().getPrescription() != null
-                                            && prescriptionId.equals(ii.getPrescriptionItem().getPrescription().getPrescriptionId()));
-                            if (linked) {
-                                throw new IllegalStateException("Đơn thuốc đã có dòng thuốc được lập hóa đơn, không thể xóa.");
-                            }
-                        }
-                    }
                 }
-            }
-        }
-        if (entityManager != null) {
-            Long directCount = entityManager.createQuery(
-                            "SELECT COUNT(i) FROM Invoice i WHERE i.prescription.prescriptionId = :pid AND i.status <> :cancelled",
-                            Long.class)
-                    .setParameter("pid", prescriptionId)
-                    .setParameter("cancelled", com.cvdcms.entity.enums.InvoiceStatus.CANCELLED)
-                    .getSingleResult();
-            if (directCount != null && directCount > 0) {
-                throw new IllegalStateException("Đơn thuốc đã được lập hóa đơn, không thể xóa.");
-            }
-            Long itemCount = entityManager.createQuery(
-                            "SELECT COUNT(ii) FROM InvoiceItem ii WHERE ii.prescriptionItem.prescription.prescriptionId = :pid AND ii.invoice.status <> :cancelled",
-                            Long.class)
-                    .setParameter("pid", prescriptionId)
-                    .setParameter("cancelled", com.cvdcms.entity.enums.InvoiceStatus.CANCELLED)
-                    .getSingleResult();
-            if (itemCount != null && itemCount > 0) {
-                throw new IllegalStateException("Đơn thuốc đã có dòng thuốc được lập hóa đơn, không thể xóa.");
             }
         }
     }
 
     private void deleteLinkedCareTasks(Prescription prescription) {
         Long prescriptionId = prescription.getPrescriptionId();
-        if (prescriptionId == null) {
-            return;
-        }
+        if (prescriptionId == null) return;
         if (crmTaskRepository != null && prescription.getPatientProfile() != null) {
             List<CrmTask> patientTasks = crmTaskRepository.findByPatientProfileIdAndTypesWithDetails(
                     prescription.getPatientProfile().getProfileId(), CrmTaskRepository.CUSTOMER_CARE_TYPES);
@@ -1016,20 +868,6 @@ public class PrescriptionServiceImpl implements PrescriptionService {
                 }
             }
         }
-    }
-
-    private MedicationDTO mapToMedicationDTO(Medication entity) {
-        return MedicationDTO.builder()
-                .medicationId(entity.getMedicationId())
-                .drugCode(entity.getDrugCode())
-                .drugName(entity.getDrugName())
-                .activeIngredient(entity.getActiveIngredient())
-                .unit(entity.getUnit())
-                .usageInstruction(entity.getUsageInstruction())
-                .isActive(entity.getIsActive())
-                .salePrice(entity.getSalePrice())
-                .materialId(entity.getMaterial() != null ? entity.getMaterial().getMaterialId() : null)
-                .build();
     }
 
     private PrescriptionResponseDTO mapToPrescriptionResponseDTO(Prescription p) {
@@ -1063,7 +901,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
 
                 itemDTOs.add(PrescriptionItemResponseDTO.builder()
                         .itemId(it.getItemId())
-                        .medicationId(it.getMedication() != null ? it.getMedication().getMedicationId() : null)
+                        .medicationId(it.getMedication() != null ? it.getMedication().getItemId() : null)
                         .drugName(it.getDrugName())
                         .dosage(it.getDosage())
                         .durationDays(it.getDurationDays())
@@ -1090,11 +928,15 @@ public class PrescriptionServiceImpl implements PrescriptionService {
 
         String latestIssueCode = null;
         if (p.getPrescriptionId() != null) {
-            List<StockIssue> issues = stockIssueRepository.findByPrescriptionIdWithItemsOrderByIssueIdAsc(p.getPrescriptionId());
-            for (int i = issues.size() - 1; i >= 0; i--) {
-                if (issues.get(i).getIssueType() == StockIssueType.PRESCRIPTION_OUT) {
-                    latestIssueCode = issues.get(i).getIssueCode();
-                    break;
+            List<StockMovement> movements = stockMovementRepository.findByReferenceWithDetails("PRESCRIPTION", p.getPrescriptionId());
+            if (movements != null) {
+                for (int i = movements.size() - 1; i >= 0; i--) {
+                    if (movements.get(i).getMovementType() == StockMovementType.PRESCRIPTION_DISPENSE
+                            && movements.get(i).getQtyChange() != null
+                            && movements.get(i).getQtyChange().compareTo(BigDecimal.ZERO) < 0) {
+                        latestIssueCode = movements.get(i).getMovementCode();
+                        break;
+                    }
                 }
             }
         }
@@ -1136,31 +978,18 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     }
 
     private BigDecimal getEstimatedPriceForDrug(String drugName) {
-        if (drugName == null || drugName.trim().isEmpty()) {
-            return BigDecimal.valueOf(5000);
-        }
+        if (drugName == null || drugName.trim().isEmpty()) return BigDecimal.valueOf(5000);
         String lower = drugName.toLowerCase();
-        if (lower.contains("augmentin") || lower.contains("amoxicillin clavulanate")) {
-            return BigDecimal.valueOf(22000);
-        } else if (lower.contains("kin") || lower.contains("súc miệng") || lower.contains("suc mieng")) {
-            return BigDecimal.valueOf(130000);
-        } else if (lower.contains("ibuprofen")) {
-            return BigDecimal.valueOf(3500);
-        } else if (lower.contains("alphachymotrypsin") || lower.contains("chymo")) {
-            return BigDecimal.valueOf(3500);
-        } else if (lower.contains("paracetamol") || lower.contains("panadol") || lower.contains("efferalgan")) {
-            return BigDecimal.valueOf(2500);
-        } else if (lower.contains("rodogyl") || lower.contains("spiramycin")) {
-            return BigDecimal.valueOf(7000);
-        } else if (lower.contains("amoxicillin")) {
-            return BigDecimal.valueOf(3000);
-        } else if (lower.contains("cefuroxim") || lower.contains("zinnat")) {
-            return BigDecimal.valueOf(18000);
-        } else if (lower.contains("prednisolon") || lower.contains("medrol")) {
-            return BigDecimal.valueOf(4000);
-        } else if (lower.contains("gaviscon")) {
-            return BigDecimal.valueOf(12000);
-        }
+        if (lower.contains("augmentin") || lower.contains("amoxicillin clavulanate")) return BigDecimal.valueOf(22000);
+        if (lower.contains("kin") || lower.contains("súc miệng") || lower.contains("suc mieng")) return BigDecimal.valueOf(130000);
+        if (lower.contains("ibuprofen")) return BigDecimal.valueOf(3500);
+        if (lower.contains("alphachymotrypsin") || lower.contains("chymo")) return BigDecimal.valueOf(3500);
+        if (lower.contains("paracetamol") || lower.contains("panadol") || lower.contains("efferalgan")) return BigDecimal.valueOf(2500);
+        if (lower.contains("rodogyl") || lower.contains("spiramycin")) return BigDecimal.valueOf(7000);
+        if (lower.contains("amoxicillin")) return BigDecimal.valueOf(3000);
+        if (lower.contains("cefuroxim") || lower.contains("zinnat")) return BigDecimal.valueOf(18000);
+        if (lower.contains("prednisolon") || lower.contains("medrol")) return BigDecimal.valueOf(4000);
+        if (lower.contains("gaviscon")) return BigDecimal.valueOf(12000);
         return BigDecimal.valueOf(5000);
     }
 }

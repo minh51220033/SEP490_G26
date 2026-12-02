@@ -97,7 +97,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
     }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private PaymentRepository paymentRepository;
+    private FinancialTransactionRepository financialTransactionRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private UserRepository userRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -1552,7 +1552,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
     @Override
     @Transactional
     public TreatmentPlanResponseDTO recordInstallmentPayment(Long planId, InstallmentPaymentRequestDTO request, Long cashierUserId) {
-        return recordInstallmentPaymentInternal(planId, request, cashierUserId, paymentRepository != null);
+        return recordInstallmentPaymentInternal(planId, request, cashierUserId, financialTransactionRepository != null);
     }
 
     /**
@@ -1593,9 +1593,12 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                 ? request.getTransactionRef().trim() : null;
 
         if (recordAccountingLedger && idempotencyKey != null) {
-            Optional<Payment> existingOpt = paymentRepository.findByIdempotencyKey(idempotencyKey);
-            if (existingOpt.isPresent()) {
-                Payment existing = existingOpt.get();
+            Optional<FinancialTransaction> existingOpt = financialTransactionRepository.findByIdempotencyKeyNative(
+                    List.of(com.cvdcms.entity.enums.FinancialTxCategory.PATIENT_PAYMENT.name(),
+                            com.cvdcms.entity.enums.FinancialTxCategory.PATIENT_DEPOSIT.name()),
+                    idempotencyKey);
+            if (existingOpt != null && existingOpt.isPresent()) {
+                FinancialTransaction existing = existingOpt.get();
                 boolean matches = existing.getInvoice() == null
                         && existing.getPaymentType() == com.cvdcms.entity.enums.PaymentType.PAYMENT
                         && existing.getPaymentMethod() == paymentMethod
@@ -1611,9 +1614,9 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         }
 
         if (recordAccountingLedger && transactionRef != null) {
-            Optional<Payment> existingRefOpt = paymentRepository.findByTransactionRef(transactionRef);
-            if (existingRefOpt.isPresent()) {
-                Payment existing = existingRefOpt.get();
+            Optional<FinancialTransaction> existingRefOpt = financialTransactionRepository.findByTransactionRefNative(transactionRef);
+            if (existingRefOpt != null && existingRefOpt.isPresent()) {
+                FinancialTransaction existing = existingRefOpt.get();
                 boolean matches = existing.getInvoice() == null
                         && existing.getPaymentType() == com.cvdcms.entity.enums.PaymentType.PAYMENT
                         && existing.getAmount() != null && existing.getAmount().compareTo(amount) == 0
@@ -1655,12 +1658,19 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                 targetPatient = lockedPatient;
             }
 
-            Payment payment = new Payment();
+            FinancialTransaction payment = new FinancialTransaction();
+            payment.setDirection(com.cvdcms.entity.enums.FinancialDirection.IN);
+            payment.setTxCategory(com.cvdcms.entity.enums.FinancialTxCategory.PATIENT_PAYMENT);
+            payment.setStatus(com.cvdcms.entity.enums.FinancialTxStatus.COMPLETED);
+            payment.setTransactedAt(LocalDateTime.now());
             payment.setPaymentCode("TT" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
             payment.setInvoice(null);
             payment.setPatientProfile(targetPatient);
             payment.setBranch(branch);
             payment.setCashier(cashier);
+            if (cashier != null && cashier.getUser() != null) {
+                payment.setCreatedBy(cashier.getUser());
+            }
             payment.setPaymentType(com.cvdcms.entity.enums.PaymentType.PAYMENT);
             payment.setPaymentMethod(paymentMethod);
             payment.setAmount(amount);
@@ -1680,7 +1690,10 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                         (plan.getPlanCode() != null ? plan.getPlanCode() : "KHDT") + " TT ");
             }
 
-            Payment savedPayment = paymentRepository.save(payment);
+            FinancialTransaction savedPayment = financialTransactionRepository.save(payment);
+            if (savedPayment == null) {
+                savedPayment = payment;
+            }
             if (loyaltyService != null && paymentMethod != com.cvdcms.entity.enums.PaymentMethod.DEPOSIT_WALLET) {
                 loyaltyService.recordPaymentPoints(savedPayment);
             }
@@ -1735,7 +1748,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
      * [Chức năng]: Gắn thông tin snapshot tài khoản ngân hàng nhận tiền của chi nhánh và nội dung chuyển khoản kỳ vọng lên bản ghi Payment thu trả góp.
      * [Mục đích]: Kiểm tra tài khoản ngân hàng được chọn (hoặc tài khoản mặc định đang hoạt động của chi nhánh) thuộc đúng chi nhánh giao dịch, sao chép bankBin/bankName/accountNumber/accountHolder vào Payment để đối soát lịch sử không bị ảnh hưởng khi chi nhánh đổi cấu hình sau này.
      */
-    private void attachInstallmentBankTransferSnapshot(Payment payment, InstallmentPaymentRequestDTO request,
+    private void attachInstallmentBankTransferSnapshot(FinancialTransaction payment, InstallmentPaymentRequestDTO request,
                                                        Branch branch, String expectedContentPrefix) {
         com.cvdcms.entity.vo.BranchBankAccountVO chosenAccount = null;
         Long requestedAccountId = request.getBankAccountId();

@@ -3,8 +3,7 @@ package com.cvdcms;
 import com.cvdcms.DTO.*;
 import com.cvdcms.controller.BranchInventoryController;
 import com.cvdcms.entity.*;
-import com.cvdcms.entity.enums.BatchStatus;
-import com.cvdcms.entity.enums.StaffStatus;
+import com.cvdcms.entity.enums.*;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.BranchAccessService;
 import com.cvdcms.service.BranchInventoryService;
@@ -22,6 +21,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,14 +36,12 @@ class InventoryWorkflowUnitTest {
 
     @Mock private BranchRepository branchRepository;
     @Mock private SupplierRepository supplierRepository;
-    @Mock private MaterialRepository materialRepository;
-    @Mock private StockReceiptRepository receiptRepository;
-    @Mock private MaterialBatchRepository batchRepository;
-    @Mock private BranchInventoryRepository inventoryRepository;
+    @Mock private InventoryItemRepository inventoryItemRepository;
+    @Mock private InventoryBatchRepository batchRepository;
+    @Mock private StockMovementRepository stockMovementRepository;
     @Mock private StaffProfileRepository staffRepository;
     @Mock private UserRepository userRepository;
-    @Mock private SupplierPaymentRepository supplierPaymentRepository;
-    @Mock private StockIssueRepository issueRepository;
+    @Mock private FinancialTransactionRepository financialTransactionRepository;
     @Mock private BranchAccessService accessService;
 
     private StockReceiptServiceImpl receiptService;
@@ -52,24 +51,25 @@ class InventoryWorkflowUnitTest {
     private Branch branch1;
     private Branch branch2;
     private Supplier supplier;
-    private Material material;
+    private InventoryItem material;
     private StaffProfile staff;
+    private User staffUser;
 
     @BeforeEach
     void setUp() {
         receiptService = new StockReceiptServiceImpl(
-                branchRepository, supplierRepository, materialRepository,
-                receiptRepository, batchRepository, inventoryRepository,
-                staffRepository, userRepository, supplierPaymentRepository, accessService
+                branchRepository, supplierRepository, inventoryItemRepository,
+                batchRepository, stockMovementRepository,
+                staffRepository, userRepository, financialTransactionRepository, accessService
         );
         issueService = new StockIssueServiceImpl(
-                branchRepository, materialRepository, batchRepository,
-                inventoryRepository, issueRepository, staffRepository,
+                branchRepository, inventoryItemRepository, batchRepository,
+                stockMovementRepository, staffRepository,
                 userRepository, accessService
         );
         paymentService = new SupplierPaymentServiceImpl(
-                supplierRepository, branchRepository, receiptRepository,
-                supplierPaymentRepository, staffRepository, userRepository, accessService
+                supplierRepository, branchRepository, stockMovementRepository,
+                financialTransactionRepository, staffRepository, userRepository, accessService
         );
 
         branch1 = new Branch();
@@ -90,16 +90,22 @@ class InventoryWorkflowUnitTest {
         supplier.setSupplierName("Công ty 3M");
         supplier.setIsActive(true);
 
-        material = new Material();
-        material.setMaterialId(100L);
-        material.setMaterialCode("VT-COMP-01");
-        material.setMaterialName("Composite 3M");
-        material.setCategory("Trám răng");
-        material.setUnit("Ống");
+        material = new InventoryItem();
+        material.setItemId(100L);
+        material.setItemType(InventoryItemType.DENTAL_MATERIAL);
+        material.setItemCode("VT-COMP-01");
+        material.setItemName("Composite 3M");
+        material.setCategoryName("Trám răng");
+        material.setBaseUnit("Ống");
         material.setIsActive(true);
+
+        staffUser = new User();
+        staffUser.setUserId(1L);
+        staffUser.setUsername("kho_user");
 
         staff = new StaffProfile();
         staff.setStaffId(5L);
+        staff.setUser(staffUser);
         staff.setStaffCode("NV001");
         staff.setFullName("Nguyễn Văn Kho");
         staff.setStatus(StaffStatus.ACTIVE);
@@ -111,16 +117,13 @@ class InventoryWorkflowUnitTest {
         when(branchRepository.findById(1L)).thenReturn(Optional.of(branch1));
         when(supplierRepository.findById(10L)).thenReturn(Optional.of(supplier));
         when(staffRepository.findByUser_UserId(1L)).thenReturn(Optional.of(staff));
-        when(materialRepository.findById(100L)).thenReturn(Optional.of(material));
+        when(inventoryItemRepository.findById(100L)).thenReturn(Optional.of(material));
         when(batchRepository.findForUpdate(1L, 100L, "LO-01")).thenReturn(Optional.empty());
-        when(inventoryRepository.findForUpdate(1L, 100L)).thenReturn(Optional.empty());
-        when(batchRepository.save(any(MaterialBatch.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(inventoryRepository.save(any(BranchInventory.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(receiptRepository.save(any(StockReceipt.class))).thenAnswer(inv -> {
-            StockReceipt r = inv.getArgument(0);
-            r.setReceiptId(99L);
-            r.setReceiptCode("PN001");
-            return r;
+        when(batchRepository.save(any(InventoryBatch.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(inv -> {
+            StockMovement m = inv.getArgument(0);
+            m.setMovementId(99L);
+            return m;
         });
 
         StockReceiptCreateDTO dto = new StockReceiptCreateDTO();
@@ -141,11 +144,13 @@ class InventoryWorkflowUnitTest {
         assertNotNull(response);
         assertEquals(new BigDecimal("2500000.00"), response.getTotalAmount());
         verify(batchRepository).save(argThat(b ->
-                b.getQuantityRemaining().compareTo(new BigDecimal("10.000")) == 0
+                b.getQtyOnHand().compareTo(new BigDecimal("10.00")) == 0
                         && b.getStatus() == BatchStatus.ACTIVE
         ));
-        verify(inventoryRepository).save(argThat(inv ->
-                inv.getCurrentStock().compareTo(new BigDecimal("10.000")) == 0
+        verify(stockMovementRepository).save(argThat(m ->
+                m.getMovementType() == StockMovementType.RECEIPT
+                        && m.getQtyChange().compareTo(new BigDecimal("10.00")) == 0
+                        && m.getQtyBalanceAfter().compareTo(new BigDecimal("10.00")) == 0
         ));
     }
 
@@ -155,14 +160,14 @@ class InventoryWorkflowUnitTest {
         when(branchRepository.findById(1L)).thenReturn(Optional.of(branch1));
         when(supplierRepository.findById(10L)).thenReturn(Optional.of(supplier));
         when(staffRepository.findByUser_UserId(1L)).thenReturn(Optional.of(staff));
-        when(materialRepository.findById(100L)).thenReturn(Optional.of(material));
+        when(inventoryItemRepository.findById(100L)).thenReturn(Optional.of(material));
 
-        MaterialBatch existingBatch = new MaterialBatch();
+        InventoryBatch existingBatch = new InventoryBatch();
         existingBatch.setBranch(branch1);
-        existingBatch.setMaterial(material);
+        existingBatch.setItem(material);
         existingBatch.setBatchNumber("LO-01");
         existingBatch.setExpiryDate(LocalDate.now().plusMonths(6));
-        existingBatch.setQuantityRemaining(new BigDecimal("5.000"));
+        existingBatch.setQtyOnHand(new BigDecimal("5.00"));
         when(batchRepository.findForUpdate(1L, 100L, "LO-01")).thenReturn(Optional.of(existingBatch));
 
         StockReceiptCreateDTO dto = new StockReceiptCreateDTO();
@@ -188,13 +193,18 @@ class InventoryWorkflowUnitTest {
         when(accessService.canAccessBranch(1L, 1L)).thenReturn(true);
         when(branchRepository.findById(1L)).thenReturn(Optional.of(branch1));
         when(staffRepository.findByUser_UserId(1L)).thenReturn(Optional.of(staff));
-        when(materialRepository.findById(100L)).thenReturn(Optional.of(material));
+        when(inventoryItemRepository.findById(100L)).thenReturn(Optional.of(material));
 
-        BranchInventory inv = new BranchInventory();
-        inv.setBranch(branch1);
-        inv.setMaterial(material);
-        inv.setCurrentStock(new BigDecimal("3.000")); // Chỉ còn 3
-        when(inventoryRepository.findForUpdate(1L, 100L)).thenReturn(Optional.of(inv));
+        InventoryBatch batch = new InventoryBatch();
+        batch.setBatchId(50L);
+        batch.setBranch(branch1);
+        batch.setItem(material);
+        batch.setBatchNumber("LO-01");
+        batch.setExpiryDate(LocalDate.now().plusMonths(6));
+        batch.setQtyOnHand(new BigDecimal("3.00")); // Chỉ còn 3
+        batch.setStatus(BatchStatus.ACTIVE);
+        when(batchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(100L), any(LocalDate.class)))
+                .thenReturn(List.of(batch));
 
         StockIssueCreateDTO dto = new StockIssueCreateDTO();
         dto.setBranchId(1L);
@@ -208,8 +218,8 @@ class InventoryWorkflowUnitTest {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> issueService.create(dto, 1L));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertEquals(new BigDecimal("3.000"), inv.getCurrentStock());
-        verify(issueRepository, never()).save(any());
+        assertEquals(0, new BigDecimal("3.00").compareTo(batch.getQtyOnHand()));
+        verify(stockMovementRepository, never()).save(any());
     }
 
     @Test
@@ -218,30 +228,24 @@ class InventoryWorkflowUnitTest {
         when(branchRepository.findById(1L)).thenReturn(Optional.of(branch1));
         when(branchRepository.findById(2L)).thenReturn(Optional.of(branch2));
         when(staffRepository.findByUser_UserId(1L)).thenReturn(Optional.of(staff));
-        when(materialRepository.findById(100L)).thenReturn(Optional.of(material));
+        when(inventoryItemRepository.findById(100L)).thenReturn(Optional.of(material));
 
-        BranchInventory sourceInv = new BranchInventory();
-        sourceInv.setBranch(branch1);
-        sourceInv.setMaterial(material);
-        sourceInv.setCurrentStock(new BigDecimal("20.000"));
-        when(inventoryRepository.findForUpdate(1L, 100L)).thenReturn(Optional.of(sourceInv));
-
-        MaterialBatch sourceBatch = new MaterialBatch();
+        InventoryBatch sourceBatch = new InventoryBatch();
         sourceBatch.setBatchId(50L);
         sourceBatch.setBranch(branch1);
-        sourceBatch.setMaterial(material);
+        sourceBatch.setItem(material);
         sourceBatch.setBatchNumber("LO-CHUYEN-01");
         sourceBatch.setExpiryDate(LocalDate.now().plusMonths(8));
-        sourceBatch.setQuantityRemaining(new BigDecimal("20.000"));
-        sourceBatch.setImportPrice(new BigDecimal("100000.00"));
+        sourceBatch.setQtyOnHand(new BigDecimal("20.00"));
+        sourceBatch.setImportUnitCost(new BigDecimal("100000.00"));
         sourceBatch.setSupplier(supplier);
         sourceBatch.setStatus(BatchStatus.ACTIVE);
 
         when(batchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(100L), any(LocalDate.class)))
                 .thenReturn(List.of(sourceBatch));
         when(batchRepository.findForUpdate(2L, 100L, "LO-CHUYEN-01")).thenReturn(Optional.empty());
-        when(inventoryRepository.findForUpdate(2L, 100L)).thenReturn(Optional.empty());
-        when(issueRepository.save(any(StockIssue.class))).thenAnswer(i -> i.getArgument(0));
+        when(batchRepository.save(any(InventoryBatch.class))).thenAnswer(i -> i.getArgument(0));
+        when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(i -> i.getArgument(0));
 
         StockIssueCreateDTO dto = new StockIssueCreateDTO();
         dto.setBranchId(1L);
@@ -257,12 +261,21 @@ class InventoryWorkflowUnitTest {
 
         assertNotNull(res);
         // Nguồn giảm từ 20 xuống 12
-        assertEquals(new BigDecimal("12.000"), sourceBatch.getQuantityRemaining());
-        assertEquals(new BigDecimal("12.000"), sourceInv.getCurrentStock());
+        assertEquals(0, new BigDecimal("12.00").compareTo(sourceBatch.getQtyOnHand()));
         // Đích tăng 8
-        verify(inventoryRepository).save(argThat(bi ->
-                bi.getBranch().getBranchId().equals(2L)
-                        && bi.getCurrentStock().compareTo(new BigDecimal("8.000")) == 0
+        verify(batchRepository).save(argThat(b ->
+                b.getBranch().getBranchId().equals(2L)
+                        && b.getQtyOnHand().compareTo(new BigDecimal("8.00")) == 0
+        ));
+        verify(stockMovementRepository).save(argThat(m ->
+                m.getMovementType() == StockMovementType.TRANSFER_OUT
+                        && m.getBranch().getBranchId().equals(1L)
+                        && m.getQtyChange().compareTo(new BigDecimal("-8.00")) == 0
+        ));
+        verify(stockMovementRepository).save(argThat(m ->
+                m.getMovementType() == StockMovementType.TRANSFER_IN
+                        && m.getBranch().getBranchId().equals(2L)
+                        && m.getQtyChange().compareTo(new BigDecimal("8.00")) == 0
         ));
     }
 
@@ -284,10 +297,10 @@ class InventoryWorkflowUnitTest {
     void testSupplierPaymentExceedingRemainingDebt_Rejected() {
         when(accessService.canAccessBranch(1L, 1L)).thenReturn(true);
         when(branchRepository.findById(1L)).thenReturn(Optional.of(branch1));
-        when(supplierRepository.findById(10L)).thenReturn(Optional.of(supplier));
-        when(receiptRepository.sumTotalAmountByBranchAndSupplier(1L, 10L))
+        when(supplierRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(supplier));
+        when(stockMovementRepository.sumReceiptAmountByBranchAndSupplier(1L, 10L))
                 .thenReturn(new BigDecimal("1000000.00"));
-        when(supplierPaymentRepository.sumPaidAmountByBranchAndSupplier(1L, 10L))
+        when(financialTransactionRepository.sumSupplierPaidByBranchAndSupplier(1L, 10L))
                 .thenReturn(new BigDecimal("700000.00")); // Còn nợ 300.000
 
         SupplierPaymentCreateDTO dto = new SupplierPaymentCreateDTO();
@@ -300,7 +313,7 @@ class InventoryWorkflowUnitTest {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> paymentService.createPayment(dto, 1L));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        verify(supplierPaymentRepository, never()).save(any());
+        verify(financialTransactionRepository, never()).save(any());
     }
 
     /**
@@ -312,37 +325,32 @@ class InventoryWorkflowUnitTest {
         when(accessService.canAccessBranch(1L, 1L)).thenReturn(true);
         when(branchRepository.findById(1L)).thenReturn(Optional.of(branch1));
         when(staffRepository.findByUser_UserId(1L)).thenReturn(Optional.of(staff));
-        when(materialRepository.findById(100L)).thenReturn(Optional.of(material));
+        when(inventoryItemRepository.findById(100L)).thenReturn(Optional.of(material));
 
-        BranchInventory inv = new BranchInventory();
-        inv.setBranch(branch1);
-        inv.setMaterial(material);
-        inv.setCurrentStock(new BigDecimal("10.000"));
-        when(inventoryRepository.findForUpdate(1L, 100L)).thenReturn(Optional.of(inv));
-
-        MaterialBatch batch1 = new MaterialBatch();
+        InventoryBatch batch1 = new InventoryBatch();
         batch1.setBatchId(101L);
         batch1.setBranch(branch1);
-        batch1.setMaterial(material);
+        batch1.setItem(material);
         batch1.setBatchNumber("LO-A");
         batch1.setExpiryDate(LocalDate.now().plusMonths(3));
-        batch1.setQuantityRemaining(new BigDecimal("6.000"));
-        batch1.setImportPrice(new BigDecimal("50000.00"));
+        batch1.setQtyOnHand(new BigDecimal("6.00"));
+        batch1.setImportUnitCost(new BigDecimal("50000.00"));
         batch1.setStatus(BatchStatus.ACTIVE);
 
-        MaterialBatch batch2 = new MaterialBatch();
+        InventoryBatch batch2 = new InventoryBatch();
         batch2.setBatchId(102L);
         batch2.setBranch(branch1);
-        batch2.setMaterial(material);
+        batch2.setItem(material);
         batch2.setBatchNumber("LO-B");
         batch2.setExpiryDate(LocalDate.now().plusMonths(6));
-        batch2.setQuantityRemaining(new BigDecimal("4.000"));
-        batch2.setImportPrice(new BigDecimal("55000.00"));
+        batch2.setQtyOnHand(new BigDecimal("4.00"));
+        batch2.setImportUnitCost(new BigDecimal("55000.00"));
         batch2.setStatus(BatchStatus.ACTIVE);
 
         when(batchRepository.findByIdForUpdate(101L)).thenReturn(Optional.of(batch1));
         when(batchRepository.findByIdForUpdate(102L)).thenReturn(Optional.of(batch2));
-        when(issueRepository.save(any(StockIssue.class))).thenAnswer(i -> i.getArgument(0));
+        when(batchRepository.save(any(InventoryBatch.class))).thenAnswer(i -> i.getArgument(0));
+        when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(i -> i.getArgument(0));
 
         StockIssueCreateDTO dto = new StockIssueCreateDTO();
         dto.setBranchId(1L);
@@ -363,10 +371,12 @@ class InventoryWorkflowUnitTest {
 
         StockIssueResponseDTO res = issueService.create(dto, 1L);
         assertNotNull(res);
-        assertEquals(new BigDecimal("3.000"), inv.getCurrentStock());
-        assertEquals(new BigDecimal("2.000"), batch1.getQuantityRemaining());
-        assertEquals(new BigDecimal("1.000"), batch2.getQuantityRemaining());
-        verify(inventoryRepository, times(1)).findForUpdate(1L, 100L);
+        assertEquals(0, new BigDecimal("2.00").compareTo(batch1.getQtyOnHand()));
+        assertEquals(0, new BigDecimal("1.00").compareTo(batch2.getQtyOnHand()));
+        assertEquals(0, new BigDecimal("3.00").compareTo(batch1.getQtyOnHand().add(batch2.getQtyOnHand())));
+        verify(batchRepository, times(1)).findByIdForUpdate(101L);
+        verify(batchRepository, times(1)).findByIdForUpdate(102L);
+        verify(stockMovementRepository, times(2)).save(any(StockMovement.class));
     }
 
     /**
@@ -409,20 +419,28 @@ class InventoryWorkflowUnitTest {
     void testBranchSummaryEndpoint_CalculatesKpisAccurately() {
         BranchInventoryService mockInvService = mock(BranchInventoryService.class);
         BranchInventoryController controller = new BranchInventoryController(
-                mockInvService, accessService, inventoryRepository, batchRepository, paymentService
+                mockInvService, accessService, batchRepository, paymentService
         );
 
         when(accessService.canAccessBranch(1L, 1L)).thenReturn(true);
-        when(inventoryRepository.countByBranch_BranchId(1L)).thenReturn(15L);
-        when(inventoryRepository.countLowStockByBranch(1L)).thenReturn(3L);
-        when(inventoryRepository.countOutOfStockByBranch(1L)).thenReturn(1L);
+
+        // 15 mặt hàng: 1 hết hàng (0 <= 5), 2 sắp hết (3 <= 5), 12 bình thường (20 > 5)
+        List<Object[]> aggregated = new ArrayList<>();
+        aggregated.add(new Object[]{1L, "CN01", "Cơ sở Quận 1", 100L, "VT0", "Item 0", "Cat", "Ống", BigDecimal.ZERO, new BigDecimal("5.00"), LocalDateTime.now()});
+        for (int i = 1; i <= 2; i++) {
+            aggregated.add(new Object[]{1L, "CN01", "Cơ sở Quận 1", 100L + i, "VT" + i, "Item " + i, "Cat", "Ống", new BigDecimal("3.00"), new BigDecimal("5.00"), LocalDateTime.now()});
+        }
+        for (int i = 3; i < 15; i++) {
+            aggregated.add(new Object[]{1L, "CN01", "Cơ sở Quận 1", 100L + i, "VT" + i, "Item " + i, "Cat", "Ống", new BigDecimal("20.00"), new BigDecimal("5.00"), LocalDateTime.now()});
+        }
+        when(batchRepository.aggregateStockByBranch(1L, null)).thenReturn(aggregated);
         when(batchRepository.countExpiredBatchesWithStock(eq(1L), any(LocalDate.class))).thenReturn(2L);
         when(batchRepository.countExpiringSoonBatchesWithStock(eq(1L), any(LocalDate.class), any(LocalDate.class))).thenReturn(4L);
 
         when(supplierRepository.findAll()).thenReturn(List.of(supplier));
-        when(receiptRepository.countReceiptsByBranchAndSupplier(1L, 10L)).thenReturn(2L);
-        when(receiptRepository.sumTotalAmountByBranchAndSupplier(1L, 10L)).thenReturn(new BigDecimal("5000000.00"));
-        when(supplierPaymentRepository.sumPaidAmountByBranchAndSupplier(1L, 10L)).thenReturn(new BigDecimal("2000000.00"));
+        when(stockMovementRepository.countReceiptsByBranchAndSupplier(1L, 10L)).thenReturn(2L);
+        when(stockMovementRepository.sumReceiptAmountByBranchAndSupplier(1L, 10L)).thenReturn(new BigDecimal("5000000.00"));
+        when(financialTransactionRepository.sumSupplierPaidByBranchAndSupplier(1L, 10L)).thenReturn(new BigDecimal("2000000.00"));
 
         User user = new User();
         user.setUserId(1L);
@@ -470,17 +488,28 @@ class InventoryWorkflowUnitTest {
 
         org.springframework.ui.ExtendedModelMap model = new org.springframework.ui.ExtendedModelMap();
 
+        InventoryBatch sampleBatch = new InventoryBatch();
+        sampleBatch.setBatchId(50L);
+        sampleBatch.setBatchNumber("LO-01");
+        sampleBatch.setExpiryDate(LocalDate.now().plusMonths(6));
+
         // 1. Nhập kho
-        StockReceipt receipt = new StockReceipt();
-        receipt.setReceiptId(100L);
-        receipt.setReceiptCode("PNK-2026-001");
+        StockMovement receipt = new StockMovement();
+        receipt.setMovementId(100L);
+        receipt.setMovementCode("PNK-2026-001");
+        receipt.setMovementType(StockMovementType.RECEIPT);
         receipt.setBranch(branch1);
         receipt.setSupplier(supplier);
-        receipt.setReceiver(staff);
-        receipt.setReceiptDate(LocalDate.now());
-        receipt.setTotalAmount(new BigDecimal("1000000.00"));
-        when(receiptRepository.findByIdWithDetails(100L)).thenReturn(Optional.of(receipt));
-        when(supplierPaymentRepository.sumPaidAmountByReceipt(100L)).thenReturn(new BigDecimal("1000000.00"));
+        receipt.setItem(material);
+        receipt.setBatch(sampleBatch);
+        receipt.setPerformedBy(staffUser);
+        receipt.setQtyChange(new BigDecimal("10.00"));
+        receipt.setUnitCost(new BigDecimal("100000.00"));
+        receipt.setMovementAt(LocalDateTime.now());
+        when(stockMovementRepository.findById(100L)).thenReturn(Optional.of(receipt));
+        when(stockMovementRepository.findByMovementCodeWithDetails("PNK-2026-001", StockMovementType.RECEIPT))
+                .thenReturn(List.of(receipt));
+        when(financialTransactionRepository.findSupplierPayments(1L, 10L, null, null)).thenReturn(List.of());
         when(accessService.canAccessBranch(1L, 1L)).thenReturn(true);
 
         String receiptView = pageController.printReceiptPage(100L, session, model);
@@ -490,14 +519,21 @@ class InventoryWorkflowUnitTest {
         assertEquals("inventory", model.get("activeMenu"));
 
         // 2. Xuất kho thông thường
-        StockIssue issue = new StockIssue();
-        issue.setIssueId(200L);
-        issue.setIssueCode("PXK-2026-001");
+        StockMovement issue = new StockMovement();
+        issue.setMovementId(200L);
+        issue.setMovementCode("PXK-2026-001");
+        issue.setMovementType(StockMovementType.ISSUE);
+        issue.setReferenceType(StockIssueType.DISCARD_EXPIRED.name());
         issue.setBranch(branch1);
-        issue.setIssuer(staff);
-        issue.setIssueType(com.cvdcms.entity.enums.StockIssueType.DISCARD_EXPIRED);
-        issue.setIssueDate(LocalDate.now());
-        when(issueRepository.findByIdWithDetails(200L)).thenReturn(Optional.of(issue));
+        issue.setItem(material);
+        issue.setBatch(sampleBatch);
+        issue.setPerformedBy(staffUser);
+        issue.setQtyChange(new BigDecimal("-5.00"));
+        issue.setUnitCost(new BigDecimal("100000.00"));
+        issue.setMovementAt(LocalDateTime.now());
+        when(stockMovementRepository.findById(200L)).thenReturn(Optional.of(issue));
+        when(stockMovementRepository.findByMovementCodeWithDetails("PXK-2026-001", StockMovementType.ISSUE))
+                .thenReturn(List.of(issue));
 
         org.springframework.ui.ExtendedModelMap modelIssue = new org.springframework.ui.ExtendedModelMap();
         String issueView = pageController.printIssuePage(200L, session, modelIssue);
@@ -505,15 +541,23 @@ class InventoryWorkflowUnitTest {
         assertNotNull(modelIssue.get("issue"));
 
         // 3. Điều chuyển kho liên chi nhánh
-        StockIssue transfer = new StockIssue();
-        transfer.setIssueId(300L);
-        transfer.setIssueCode("PDC-2026-001");
+        StockMovement transfer = new StockMovement();
+        transfer.setMovementId(300L);
+        transfer.setMovementCode("PDC-2026-001");
+        transfer.setMovementType(StockMovementType.TRANSFER_OUT);
+        transfer.setReferenceType("TRANSFER_BRANCH");
+        transfer.setReferenceId(2L);
         transfer.setBranch(branch1);
-        transfer.setDestinationBranch(branch2);
-        transfer.setIssuer(staff);
-        transfer.setIssueType(com.cvdcms.entity.enums.StockIssueType.TRANSFER);
-        transfer.setIssueDate(LocalDate.now());
-        when(issueRepository.findByIdWithDetails(300L)).thenReturn(Optional.of(transfer));
+        transfer.setItem(material);
+        transfer.setBatch(sampleBatch);
+        transfer.setPerformedBy(staffUser);
+        transfer.setQtyChange(new BigDecimal("-4.00"));
+        transfer.setUnitCost(new BigDecimal("100000.00"));
+        transfer.setMovementAt(LocalDateTime.now());
+        when(stockMovementRepository.findById(300L)).thenReturn(Optional.of(transfer));
+        when(stockMovementRepository.findByMovementCodeWithDetails("PDC-2026-001", StockMovementType.TRANSFER_OUT))
+                .thenReturn(List.of(transfer));
+        when(branchRepository.findById(2L)).thenReturn(Optional.of(branch2));
 
         // Gọi qua printIssuePage nhận diện TRANSFER -> print-transfer
         org.springframework.ui.ExtendedModelMap modelTrans1 = new org.springframework.ui.ExtendedModelMap();
@@ -537,10 +581,12 @@ class InventoryWorkflowUnitTest {
         MockHttpSession session = new MockHttpSession();
         session.setAttribute("loggedInUser", user);
 
-        StockReceipt receipt = new StockReceipt();
-        receipt.setReceiptId(101L);
+        StockMovement receipt = new StockMovement();
+        receipt.setMovementId(101L);
+        receipt.setMovementCode("PNK-2026-101");
+        receipt.setMovementType(StockMovementType.RECEIPT);
         receipt.setBranch(branch1);
-        when(receiptRepository.findByIdWithDetails(101L)).thenReturn(Optional.of(receipt));
+        when(stockMovementRepository.findById(101L)).thenReturn(Optional.of(receipt));
         when(accessService.canAccessBranch(99L, 1L)).thenReturn(false);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,

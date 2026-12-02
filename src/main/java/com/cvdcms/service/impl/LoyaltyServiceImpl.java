@@ -213,7 +213,7 @@ public class LoyaltyServiceImpl implements LoyaltyService {
      * [Mục đích]: Chống cộng điểm trùng theo paymentId, khóa bản ghi ví điểm (findByProfileIdForUpdate), tính điểm lũy kế theo spendPerPoint của hạng hiện tại, tạo giao dịch PointTransaction loại EARN và gọi MembershipTierService.recalculatePatientTier để tự động xét nâng hạng.
      */
     @Override
-    public PointTransaction recordPaymentPoints(Payment payment) {
+    public PointTransaction recordPaymentPoints(FinancialTransaction payment) {
         if (payment == null || payment.getPaymentId() == null) {
             throw new IllegalArgumentException("Dữ liệu thanh toán không hợp lệ để tích điểm.");
         }
@@ -292,7 +292,7 @@ public class LoyaltyServiceImpl implements LoyaltyService {
      * [Mục đích]: Chống trừ điểm trùng theo mã phiếu hoàn tiền, khóa ví điểm (findByProfileIdForUpdate), cập nhật lại số dư điểm không âm, ghi PointTransaction loại ADJUST và gọi MembershipTierService.recalculatePatientTier để đánh giá lại hạng thành viên.
      */
     @Override
-    public PointTransaction recordRefundAdjustment(Refund refund) {
+    public PointTransaction recordRefundAdjustment(FinancialTransaction refund) {
         if (refund == null || refund.getAmount() == null || refund.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             return null;
         }

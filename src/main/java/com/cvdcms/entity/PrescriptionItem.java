@@ -25,7 +25,7 @@ public class PrescriptionItem {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "medication_id")
-    private Medication medication;
+    private InventoryItem medication;
 
     @Column(name = "drug_name", nullable = false, length = 200)
     private String drugName;

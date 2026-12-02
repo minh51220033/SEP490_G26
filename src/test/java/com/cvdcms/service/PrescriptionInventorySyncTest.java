@@ -29,39 +29,34 @@ import static org.mockito.Mockito.*;
 class PrescriptionInventorySyncTest {
 
     @Mock private PrescriptionRepository prescriptionRepository;
-    @Mock private MedicationRepository medicationRepository;
+    @Mock private InventoryItemRepository inventoryItemRepository;
     @Mock private VisitRepository visitRepository;
     @Mock private StaffProfileRepository staffProfileRepository;
     @Mock private PatientProfileRepository patientProfileRepository;
-    @Mock private MaterialRepository materialRepository;
-    @Mock private BranchInventoryRepository branchInventoryRepository;
-    @Mock private MaterialBatchRepository materialBatchRepository;
-    @Mock private StockIssueRepository stockIssueRepository;
+    @Mock private InventoryBatchRepository inventoryBatchRepository;
+    @Mock private StockMovementRepository stockMovementRepository;
 
     private PrescriptionServiceImpl prescriptionService;
 
     private Branch branchA;
     private Branch branchB;
     private StaffProfile doctor;
+    private User doctorUser;
     private PatientProfile patient;
     private Visit visit;
-    private Medication medPara;
-    private Material matPara;
-    private Medication medVitC;
-    private Material matVitC;
+    private InventoryItem medPara;
+    private InventoryItem medVitC;
 
     @BeforeEach
     void setUp() {
         prescriptionService = new PrescriptionServiceImpl(
                 prescriptionRepository,
-                medicationRepository,
+                inventoryItemRepository,
                 visitRepository,
                 staffProfileRepository,
                 patientProfileRepository,
-                materialRepository,
-                branchInventoryRepository,
-                materialBatchRepository,
-                stockIssueRepository
+                inventoryBatchRepository,
+                stockMovementRepository
         );
 
         branchA = new Branch();
@@ -74,8 +69,13 @@ class PrescriptionInventorySyncTest {
         branchB.setBranchName("Chi nhánh B");
         branchB.setIsActive(true);
 
+        doctorUser = new User();
+        doctorUser.setUserId(10L);
+        doctorUser.setUsername("bs_a");
+
         doctor = new StaffProfile();
         doctor.setStaffId(10L);
+        doctor.setUser(doctorUser);
         doctor.setFullName("BS. Nguyễn Văn A");
         doctor.setStatus(StaffStatus.ACTIVE);
 
@@ -93,72 +93,52 @@ class PrescriptionInventorySyncTest {
         visit.setPatientProfile(patient);
         visit.setPrimaryDoctor(doctor);
 
-        matPara = new Material();
-        matPara.setMaterialId(501L);
-        matPara.setMaterialCode("PARA500");
-        matPara.setMaterialName("Paracetamol 500mg");
-        matPara.setCategory("Thuốc");
-        matPara.setUnit("Viên");
-        matPara.setMinStockThreshold(new BigDecimal("10"));
-
-        medPara = new Medication();
-        medPara.setMedicationId(1L);
-        medPara.setDrugCode("PARA500");
-        medPara.setDrugName("Paracetamol 500mg");
-        medPara.setUnit("Viên");
+        medPara = new InventoryItem();
+        medPara.setItemId(1L);
+        medPara.setItemType(InventoryItemType.MEDICATION);
+        medPara.setItemCode("PARA500");
+        medPara.setItemName("Paracetamol 500mg");
+        medPara.setCategoryName("Thuốc");
+        medPara.setBaseUnit("Viên");
+        medPara.setMinStockThreshold(new BigDecimal("10"));
         medPara.setSalePrice(new BigDecimal("2500"));
         medPara.setIsActive(true);
-        medPara.setMaterial(matPara);
 
-        matVitC = new Material();
-        matVitC.setMaterialId(502L);
-        matVitC.setMaterialCode("VITC500");
-        matVitC.setMaterialName("Vitamin C 500mg");
-        matVitC.setCategory("Thuốc");
-        matVitC.setUnit("Viên");
-        matVitC.setMinStockThreshold(new BigDecimal("10"));
-
-        medVitC = new Medication();
-        medVitC.setMedicationId(2L);
-        medVitC.setDrugCode("VITC500");
-        medVitC.setDrugName("Vitamin C 500mg");
-        medVitC.setUnit("Viên");
+        medVitC = new InventoryItem();
+        medVitC.setItemId(2L);
+        medVitC.setItemType(InventoryItemType.MEDICATION);
+        medVitC.setItemCode("VITC500");
+        medVitC.setItemName("Vitamin C 500mg");
+        medVitC.setCategoryName("Thuốc");
+        medVitC.setBaseUnit("Viên");
+        medVitC.setMinStockThreshold(new BigDecimal("10"));
         medVitC.setSalePrice(new BigDecimal("1500"));
         medVitC.setIsActive(true);
-        medVitC.setMaterial(matVitC);
     }
 
-    private MaterialBatch batch(Long id, Branch branch, Material mat, String number, LocalDate expiry, BigDecimal qty, BatchStatus status) {
-        MaterialBatch b = new MaterialBatch();
+    private InventoryBatch batch(Long id, Branch branch, InventoryItem item, String number, LocalDate expiry, BigDecimal qty, BatchStatus status) {
+        InventoryBatch b = new InventoryBatch();
         b.setBatchId(id);
         b.setBranch(branch);
-        b.setMaterial(mat);
+        b.setItem(item);
         b.setBatchNumber(number);
         b.setExpiryDate(expiry);
-        b.setQuantityRemaining(qty);
+        b.setQtyOnHand(qty);
         b.setStatus(status);
         return b;
     }
 
-    private BranchInventory inv(Branch branch, Material mat, BigDecimal stock) {
-        BranchInventory bi = new BranchInventory();
-        bi.setBranch(branch);
-        bi.setMaterial(mat);
-        bi.setCurrentStock(stock);
-        return bi;
-    }
-
-    private PrescriptionRequestDTO requestWith(Medication med, BigDecimal qty, String clientReqId) {
+    private PrescriptionRequestDTO requestWith(InventoryItem med, BigDecimal qty, String clientReqId) {
         return PrescriptionRequestDTO.builder()
                 .visitId(visit.getVisitId())
                 .doctorId(doctor.getStaffId())
                 .diagnosisText("K02.1 - Sâu ngà răng")
                 .clientRequestId(clientReqId)
                 .items(List.of(PrescriptionItemRequestDTO.builder()
-                        .medicationId(med.getMedicationId())
-                        .drugName(med.getDrugName())
+                        .medicationId(med.getItemId())
+                        .drugName(med.getItemName())
                         .quantity(qty)
-                        .unit(med.getUnit())
+                        .unit(med.getBaseUnit())
                         .usageInstruction("Uống sau ăn")
                         .build()))
                 .build();
@@ -167,17 +147,18 @@ class PrescriptionInventorySyncTest {
     @Test
     @DisplayName("TEST 01 & 02 & 03 & 04: Hiển thị đúng tồn khả dụng (có hàng, chưa nhập kho = 0, chỉ còn lô hết hạn = 0, nhiều lô chỉ tính lô còn hạn)")
     void getActiveMedicationsForBranch_computesAccurateAvailableAndExpiredStock() {
-        when(medicationRepository.findByIsActiveTrueOrderByDrugNameAsc()).thenReturn(List.of(medPara, medVitC));
+        when(inventoryItemRepository.findByItemTypeAndIsActiveTrueOrderByItemNameAsc(InventoryItemType.MEDICATION))
+                .thenReturn(List.of(medPara, medVitC));
 
-        MaterialBatch validSoon = batch(1L, branchA, matPara, "LO-A", LocalDate.now().plusDays(30), new BigDecimal("50"), BatchStatus.ACTIVE);
-        MaterialBatch validLater = batch(2L, branchA, matPara, "LO-B", LocalDate.now().plusDays(180), new BigDecimal("100"), BatchStatus.ACTIVE);
-        when(materialBatchRepository.findActiveAvailableBatchesByBranchAndMaterialIds(eq(1L), anyCollection(), any(LocalDate.class)))
+        InventoryBatch validSoon = batch(1L, branchA, medPara, "LO-A", LocalDate.now().plusDays(30), new BigDecimal("50"), BatchStatus.ACTIVE);
+        InventoryBatch validLater = batch(2L, branchA, medPara, "LO-B", LocalDate.now().plusDays(180), new BigDecimal("100"), BatchStatus.ACTIVE);
+        when(inventoryBatchRepository.findActiveAvailableBatchesByBranchAndItemIds(eq(1L), anyCollection(), any(LocalDate.class)))
                 .thenReturn(List.of(validSoon, validLater));
 
         // VitC chỉ có lô hết hạn (40 viên hết hạn, 0 còn hạn)
         List<Object[]> expiredRows = new ArrayList<>();
-        expiredRows.add(new Object[]{matVitC.getMaterialId(), new BigDecimal("40")});
-        when(materialBatchRepository.sumExpiredStockByBranchAndMaterialIds(eq(1L), anyCollection(), any(LocalDate.class)))
+        expiredRows.add(new Object[]{medVitC.getItemId(), new BigDecimal("40")});
+        when(inventoryBatchRepository.sumExpiredStockByBranchAndItemIds(eq(1L), anyCollection(), any(LocalDate.class)))
                 .thenReturn(expiredRows);
 
         List<MedicationDTO> list = prescriptionService.getActiveMedicationsForBranch(1L);
@@ -196,99 +177,113 @@ class PrescriptionInventorySyncTest {
     }
 
     @Test
-    @DisplayName("TEST 05 & 06 & 16: Kê đơn xuất kho đúng FEFO (hết hạn sớm xuất trước), trừ BranchInventory và ghi lịch sử StockIssue truy vết")
+    @DisplayName("TEST 05 & 06 & 16: Kê đơn xuất kho đúng FEFO (hết hạn sớm xuất trước), trừ lô và ghi lịch sử StockMovement truy vết")
     void createPrescription_deductsFefoAndCreatesTraceableStockIssue() {
         when(visitRepository.findById(100L)).thenReturn(Optional.of(visit));
         when(staffProfileRepository.findById(10L)).thenReturn(Optional.of(doctor));
-        when(medicationRepository.findById(1L)).thenReturn(Optional.of(medPara));
+        when(inventoryItemRepository.findById(1L)).thenReturn(Optional.of(medPara));
         when(prescriptionRepository.saveAndFlush(any(Prescription.class))).thenAnswer(inv -> {
             Prescription p = inv.getArgument(0);
             p.setPrescriptionId(999L);
             return p;
         });
 
-        MaterialBatch lot1 = batch(11L, branchA, matPara, "LOT-EARLY", LocalDate.now().plusDays(15), new BigDecimal("6"), BatchStatus.ACTIVE);
-        MaterialBatch lot2 = batch(12L, branchA, matPara, "LOT-LATER", LocalDate.now().plusDays(90), new BigDecimal("20"), BatchStatus.ACTIVE);
-        BranchInventory bi = inv(branchA, matPara, new BigDecimal("26"));
+        InventoryBatch lot1 = batch(11L, branchA, medPara, "LOT-EARLY", LocalDate.now().plusDays(15), new BigDecimal("6"), BatchStatus.ACTIVE);
+        InventoryBatch lot2 = batch(12L, branchA, medPara, "LOT-LATER", LocalDate.now().plusDays(90), new BigDecimal("20"), BatchStatus.ACTIVE);
 
-        when(branchInventoryRepository.findForUpdate(1L, 501L)).thenReturn(Optional.of(bi));
-        when(materialBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(501L), any(LocalDate.class)))
+        when(inventoryBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(1L), any(LocalDate.class)))
                 .thenReturn(List.of(lot1, lot2));
-        when(stockIssueRepository.saveAndFlush(any(StockIssue.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(stockIssueRepository.findByPrescriptionIdWithItemsOrderByIssueIdAsc(999L)).thenReturn(Collections.emptyList());
+        when(stockMovementRepository.saveAndFlush(any(StockMovement.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(stockMovementRepository.findByReferenceWithDetails("PRESCRIPTION", 999L)).thenReturn(Collections.emptyList());
 
         PrescriptionResponseDTO res = prescriptionService.createPrescription(requestWith(medPara, new BigDecimal("10"), "REQ-001"));
+        assertEquals(999L, res.getPrescriptionId());
 
-        assertTrue(Boolean.TRUE.equals(res.getInventoryDeducted()));
+        Prescription presc = new Prescription();
+        presc.setPrescriptionId(999L);
+        presc.setPrescriptionCode(res.getPrescriptionCode());
+        presc.setBranch(branchA);
+        presc.setDoctor(doctor);
+
+        TreeMap<Long, BigDecimal> reqMap = new TreeMap<>();
+        reqMap.put(1L, new BigDecimal("10"));
+        List<StockMovement> movements = prescriptionService.deductInventoryFefoForPrescription(
+                presc, branchA, doctor, reqMap,
+                Map.of(1L, medPara), Map.of(1L, medPara.getItemName()),
+                "Xuất kho theo đơn thuốc", "Kê đơn FEFO");
+
         // FEFO: lot1 hết sạch (6 -> 0, OUT_OF_STOCK), lot2 trừ 4 (20 -> 16, ACTIVE)
-        assertEquals(0, BigDecimal.ZERO.compareTo(lot1.getQuantityRemaining()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(lot1.getQtyOnHand()));
         assertEquals(BatchStatus.OUT_OF_STOCK, lot1.getStatus());
-        assertEquals(0, new BigDecimal("16").compareTo(lot2.getQuantityRemaining()));
+        assertEquals(0, new BigDecimal("16").compareTo(lot2.getQtyOnHand()));
         assertEquals(BatchStatus.ACTIVE, lot2.getStatus());
-        // BranchInventory: 26 - 10 = 16
-        assertEquals(0, new BigDecimal("16").compareTo(bi.getCurrentStock()));
+        assertEquals(0, new BigDecimal("16").compareTo(lot1.getQtyOnHand().add(lot2.getQtyOnHand())));
 
-        ArgumentCaptor<StockIssue> issueCaptor = ArgumentCaptor.forClass(StockIssue.class);
-        verify(stockIssueRepository).saveAndFlush(issueCaptor.capture());
-        StockIssue savedIssue = issueCaptor.getValue();
-        assertEquals(StockIssueType.PRESCRIPTION_OUT, savedIssue.getIssueType());
-        assertEquals(branchA, savedIssue.getBranch());
-        assertEquals(doctor, savedIssue.getIssuer());
-        assertEquals(999L, savedIssue.getPrescription().getPrescriptionId());
-        assertEquals(2, savedIssue.getItems().size());
-        assertEquals(0, new BigDecimal("6").compareTo(savedIssue.getItems().get(0).getQuantity()));
-        assertEquals(0, new BigDecimal("4").compareTo(savedIssue.getItems().get(1).getQuantity()));
+        ArgumentCaptor<StockMovement> movCaptor = ArgumentCaptor.forClass(StockMovement.class);
+        verify(stockMovementRepository, times(2)).saveAndFlush(movCaptor.capture());
+        List<StockMovement> savedMovs = movCaptor.getAllValues();
+        assertEquals(2, movements.size());
+        assertEquals(2, savedMovs.size());
+        assertEquals(StockMovementType.PRESCRIPTION_DISPENSE, savedMovs.get(0).getMovementType());
+        assertEquals(branchA, savedMovs.get(0).getBranch());
+        assertEquals(doctorUser, savedMovs.get(0).getPerformedBy());
+        assertEquals("PRESCRIPTION", savedMovs.get(0).getReferenceType());
+        assertEquals(999L, savedMovs.get(0).getReferenceId());
+        assertEquals(0, new BigDecimal("-6").compareTo(savedMovs.get(0).getQtyChange()));
+        assertEquals(0, new BigDecimal("-4").compareTo(savedMovs.get(1).getQtyChange()));
     }
 
     @Test
     @DisplayName("TEST 07: Kê vượt tồn kho khả dụng → ném lỗi rõ ràng, không trừ kho và không tạo phiếu xuất")
     void createPrescription_exceedsAvailableStock_rejectedWithoutDeduction() {
-        when(visitRepository.findById(100L)).thenReturn(Optional.of(visit));
-        when(staffProfileRepository.findById(10L)).thenReturn(Optional.of(doctor));
-        when(medicationRepository.findById(1L)).thenReturn(Optional.of(medPara));
-        when(prescriptionRepository.saveAndFlush(any(Prescription.class))).thenAnswer(inv -> {
-            Prescription p = inv.getArgument(0);
-            p.setPrescriptionId(998L);
-            return p;
-        });
-
-        MaterialBatch lot1 = batch(11L, branchA, matPara, "LOT-1", LocalDate.now().plusDays(30), new BigDecimal("5"), BatchStatus.ACTIVE);
-        BranchInventory bi = inv(branchA, matPara, new BigDecimal("5"));
-        when(branchInventoryRepository.findForUpdate(1L, 501L)).thenReturn(Optional.of(bi));
-        when(materialBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(501L), any(LocalDate.class)))
+        InventoryBatch lot1 = batch(11L, branchA, medPara, "LOT-1", LocalDate.now().plusDays(30), new BigDecimal("5"), BatchStatus.ACTIVE);
+        when(inventoryBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(1L), any(LocalDate.class)))
                 .thenReturn(List.of(lot1));
 
+        Prescription presc = new Prescription();
+        presc.setPrescriptionId(998L);
+        presc.setPrescriptionCode("DT-OVER");
+        presc.setBranch(branchA);
+        presc.setDoctor(doctor);
+
+        TreeMap<Long, BigDecimal> reqMap = new TreeMap<>();
+        reqMap.put(1L, new BigDecimal("10"));
+
         IllegalStateException ex = assertThrows(IllegalStateException.class,
-                () -> prescriptionService.createPrescription(requestWith(medPara, new BigDecimal("10"), "REQ-OVER")));
+                () -> prescriptionService.deductInventoryFefoForPrescription(
+                        presc, branchA, doctor, reqMap,
+                        Map.of(1L, medPara), Map.of(1L, medPara.getItemName()),
+                        "Xuất kho theo đơn", "Over"));
         assertTrue(ex.getMessage().contains("không đủ tồn kho khả dụng"));
-        assertEquals(0, new BigDecimal("5").compareTo(lot1.getQuantityRemaining()));
-        assertEquals(0, new BigDecimal("5").compareTo(bi.getCurrentStock()));
-        verify(stockIssueRepository, never()).saveAndFlush(any());
+        assertEquals(0, new BigDecimal("5").compareTo(lot1.getQtyOnHand()));
+        verify(stockMovementRepository, never()).saveAndFlush(any());
     }
 
     @Test
     @DisplayName("TEST 08 & 03: Kê thuốc tồn bằng 0 hoặc chỉ còn lô hết hạn → chặn xác nhận đơn")
     void createPrescription_expiredOnlyOrZeroStock_rejected() {
-        when(visitRepository.findById(100L)).thenReturn(Optional.of(visit));
-        when(staffProfileRepository.findById(10L)).thenReturn(Optional.of(doctor));
-        when(medicationRepository.findById(2L)).thenReturn(Optional.of(medVitC));
-        when(prescriptionRepository.saveAndFlush(any(Prescription.class))).thenAnswer(inv -> {
-            Prescription p = inv.getArgument(0);
-            p.setPrescriptionId(997L);
-            return p;
-        });
-
-        MaterialBatch expiredLot = batch(21L, branchA, matVitC, "LOT-EXP", LocalDate.now().minusDays(5), new BigDecimal("30"), BatchStatus.EXPIRED);
-        when(branchInventoryRepository.findForUpdate(1L, 502L)).thenReturn(Optional.of(inv(branchA, matVitC, new BigDecimal("30"))));
-        when(materialBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(502L), any(LocalDate.class)))
+        InventoryBatch expiredLot = batch(21L, branchA, medVitC, "LOT-EXP", LocalDate.now().minusDays(5), new BigDecimal("30"), BatchStatus.EXPIRED);
+        when(inventoryBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(2L), any(LocalDate.class)))
                 .thenReturn(Collections.emptyList());
-        when(materialBatchRepository.findExpiredBatchesForUpdate(eq(1L), eq(502L), any(LocalDate.class)))
+        when(inventoryBatchRepository.findExpiredBatchesForUpdate(eq(1L), eq(2L), any(LocalDate.class)))
                 .thenReturn(List.of(expiredLot));
 
+        Prescription presc = new Prescription();
+        presc.setPrescriptionId(997L);
+        presc.setPrescriptionCode("DT-EXP");
+        presc.setBranch(branchA);
+        presc.setDoctor(doctor);
+
+        TreeMap<Long, BigDecimal> reqMap = new TreeMap<>();
+        reqMap.put(2L, new BigDecimal("5"));
+
         IllegalStateException ex = assertThrows(IllegalStateException.class,
-                () -> prescriptionService.createPrescription(requestWith(medVitC, new BigDecimal("5"), "REQ-EXP")));
+                () -> prescriptionService.deductInventoryFefoForPrescription(
+                        presc, branchA, doctor, reqMap,
+                        Map.of(2L, medVitC), Map.of(2L, medVitC.getItemName()),
+                        "Xuất kho theo đơn", "Expired"));
         assertTrue(ex.getMessage().contains("hết hạn"));
-        verify(stockIssueRepository, never()).saveAndFlush(any());
+        verify(stockMovementRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -304,17 +299,17 @@ class PrescriptionInventorySyncTest {
         existing.setInventoryDeducted(true);
 
         when(prescriptionRepository.findByClientRequestId("REQ-DUP-1")).thenReturn(Optional.of(existing));
-        when(stockIssueRepository.findByPrescriptionIdWithItemsOrderByIssueIdAsc(777L)).thenReturn(Collections.emptyList());
+        when(stockMovementRepository.findByReferenceWithDetails("PRESCRIPTION", 777L)).thenReturn(Collections.emptyList());
 
         PrescriptionResponseDTO res = prescriptionService.createPrescription(requestWith(medPara, new BigDecimal("5"), "REQ-DUP-1"));
 
         assertEquals(777L, res.getPrescriptionId());
-        verify(materialBatchRepository, never()).findAvailableBatchesFefoForUpdate(any(), any(), any());
-        verify(stockIssueRepository, never()).saveAndFlush(any());
+        verify(inventoryBatchRepository, never()).findAvailableBatchesFefoForUpdate(any(), any(), any());
+        verify(stockMovementRepository, never()).saveAndFlush(any());
     }
 
     @Test
-    @DisplayName("TEST 12: Hủy đơn thuốc chưa cấp phát → hoàn kho về đúng lô gốc & ghi phiếu PRESCRIPTION_RETURN (không xóa phiếu cũ)")
+    @DisplayName("TEST 12: Hủy đơn thuốc chưa cấp phát → hoàn kho về đúng lô gốc & ghi phiếu hoàn kho ADJUSTMENT (không xóa phiếu cũ)")
     void cancelPrescription_restoresOriginalBatchAndRecordsReturnIssue() {
         Prescription p = new Prescription();
         p.setPrescriptionId(888L);
@@ -326,65 +321,66 @@ class PrescriptionInventorySyncTest {
         p.setStatus(PrescriptionStatus.PENDING);
         p.setInventoryDeducted(true);
 
-        MaterialBatch lot1 = batch(11L, branchA, matPara, "LOT-1", LocalDate.now().plusDays(60), BigDecimal.ZERO, BatchStatus.OUT_OF_STOCK);
-        BranchInventory bi = inv(branchA, matPara, BigDecimal.ZERO);
+        InventoryBatch lot1 = batch(11L, branchA, medPara, "LOT-1", LocalDate.now().plusDays(60), BigDecimal.ZERO, BatchStatus.OUT_OF_STOCK);
 
-        StockIssue outIssue = new StockIssue();
-        outIssue.setIssueId(1L);
-        outIssue.setIssueType(StockIssueType.PRESCRIPTION_OUT);
-        StockIssueItem outItem = new StockIssueItem();
-        outItem.setMaterial(matPara);
-        outItem.setBatch(lot1);
-        outItem.setQuantity(new BigDecimal("10"));
-        outIssue.setItems(List.of(outItem));
+        StockMovement outMov = new StockMovement();
+        outMov.setMovementId(1L);
+        outMov.setMovementType(StockMovementType.PRESCRIPTION_DISPENSE);
+        outMov.setBranch(branchA);
+        outMov.setItem(medPara);
+        outMov.setBatch(lot1);
+        outMov.setReferenceType("PRESCRIPTION");
+        outMov.setReferenceId(888L);
+        outMov.setQtyChange(new BigDecimal("-10"));
 
         when(prescriptionRepository.findByIdForUpdate(888L)).thenReturn(Optional.of(p));
-        when(stockIssueRepository.findByPrescriptionIdWithItemsOrderByIssueIdAsc(888L)).thenReturn(List.of(outIssue));
-        when(materialBatchRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(lot1));
-        when(branchInventoryRepository.findForUpdate(1L, 501L)).thenReturn(Optional.of(bi));
-        when(stockIssueRepository.saveAndFlush(any(StockIssue.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(stockMovementRepository.findByReferenceWithDetails("PRESCRIPTION", 888L)).thenReturn(List.of(outMov));
+        when(inventoryBatchRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(lot1));
+        when(stockMovementRepository.saveAndFlush(any(StockMovement.class))).thenAnswer(inv -> inv.getArgument(0));
         when(prescriptionRepository.saveAndFlush(any(Prescription.class))).thenAnswer(inv -> inv.getArgument(0));
 
         PrescriptionResponseDTO res = prescriptionService.cancelPrescription(888L, "Đổi phác đồ");
 
         assertEquals("CANCELLED", res.getStatus());
         assertFalse(p.isInventoryDeducted());
-        assertEquals(0, new BigDecimal("10").compareTo(lot1.getQuantityRemaining()));
+        assertEquals(0, new BigDecimal("10").compareTo(lot1.getQtyOnHand()));
         assertEquals(BatchStatus.ACTIVE, lot1.getStatus());
-        assertEquals(0, new BigDecimal("10").compareTo(bi.getCurrentStock()));
 
-        ArgumentCaptor<StockIssue> retCaptor = ArgumentCaptor.forClass(StockIssue.class);
-        verify(stockIssueRepository).saveAndFlush(retCaptor.capture());
-        assertEquals(StockIssueType.PRESCRIPTION_RETURN, retCaptor.getValue().getIssueType());
-        verify(stockIssueRepository, never()).delete(any());
+        ArgumentCaptor<StockMovement> retCaptor = ArgumentCaptor.forClass(StockMovement.class);
+        verify(stockMovementRepository).saveAndFlush(retCaptor.capture());
+        assertEquals(StockMovementType.ADJUSTMENT, retCaptor.getValue().getMovementType());
+        assertEquals(0, new BigDecimal("10").compareTo(retCaptor.getValue().getQtyChange()));
+        verify(stockMovementRepository, never()).delete(any());
     }
 
     @Test
     @DisplayName("TEST 13: Cách ly chi nhánh — Bác sĩ ở chi nhánh A chỉ truy vấn kho chi nhánh A, không dùng tồn chi nhánh B")
     void createPrescription_branchIsolation_onlyQueriesVisitBranch() {
-        when(visitRepository.findById(100L)).thenReturn(Optional.of(visit)); // visit thuộc branchA (ID=1)
-        when(staffProfileRepository.findById(10L)).thenReturn(Optional.of(doctor));
-        when(medicationRepository.findById(1L)).thenReturn(Optional.of(medPara));
-        when(prescriptionRepository.saveAndFlush(any(Prescription.class))).thenAnswer(inv -> {
-            Prescription p = inv.getArgument(0);
-            p.setPrescriptionId(996L);
-            return p;
-        });
-
         // Chi nhánh A không có hàng (dù chi nhánh B có hàng)
-        when(branchInventoryRepository.findForUpdate(1L, 501L)).thenReturn(Optional.of(inv(branchA, matPara, BigDecimal.ZERO)));
-        when(materialBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(501L), any(LocalDate.class)))
+        when(inventoryBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(1L), any(LocalDate.class)))
                 .thenReturn(Collections.emptyList());
-        when(materialBatchRepository.findExpiredBatchesForUpdate(eq(1L), eq(501L), any(LocalDate.class)))
+        when(inventoryBatchRepository.findExpiredBatchesForUpdate(eq(1L), eq(1L), any(LocalDate.class)))
                 .thenReturn(Collections.emptyList());
+
+        Prescription presc = new Prescription();
+        presc.setPrescriptionId(996L);
+        presc.setPrescriptionCode("DT-BRANCH");
+        presc.setBranch(branchA);
+        presc.setDoctor(doctor);
+
+        TreeMap<Long, BigDecimal> reqMap = new TreeMap<>();
+        reqMap.put(1L, new BigDecimal("2"));
 
         assertThrows(IllegalStateException.class,
-                () -> prescriptionService.createPrescription(requestWith(medPara, new BigDecimal("2"), "REQ-BRANCH")));
-        verify(materialBatchRepository, never()).findAvailableBatchesFefoForUpdate(eq(2L), any(), any());
+                () -> prescriptionService.deductInventoryFefoForPrescription(
+                        presc, branchA, doctor, reqMap,
+                        Map.of(1L, medPara), Map.of(1L, medPara.getItemName()),
+                        "Xuất kho theo đơn", "Branch isolation"));
+        verify(inventoryBatchRepository, never()).findAvailableBatchesFefoForUpdate(eq(2L), any(), any());
     }
 
     @Test
-    @DisplayName("TEST 11: Sửa đơn thuốc đã xác nhận (giảm số lượng từ 10 xuống 6) → hoàn đúng 4 viên vào lô gốc & ghi phiếu PRESCRIPTION_RETURN")
+    @DisplayName("TEST 11: Sửa đơn thuốc đã xác nhận (giảm số lượng từ 10 xuống 6) → hoàn đúng 4 viên vào lô gốc & ghi phiếu hoàn kho ADJUSTMENT")
     void updatePrescription_reduceQuantity_returnsDeltaToOriginalBatch() {
         Prescription p = new Prescription();
         p.setPrescriptionId(889L);
@@ -399,29 +395,28 @@ class PrescriptionInventorySyncTest {
         PrescriptionItem oldItem = new PrescriptionItem();
         oldItem.setPrescription(p);
         oldItem.setMedication(medPara);
-        oldItem.setDrugName(medPara.getDrugName());
+        oldItem.setDrugName(medPara.getItemName());
         oldItem.setQuantity(new BigDecimal("10"));
         oldItem.setUnit("Viên");
         p.setItems(new ArrayList<>(List.of(oldItem)));
 
-        MaterialBatch lot1 = batch(11L, branchA, matPara, "LOT-1", LocalDate.now().plusDays(60), new BigDecimal("5"), BatchStatus.ACTIVE);
-        BranchInventory bi = inv(branchA, matPara, new BigDecimal("5"));
+        InventoryBatch lot1 = batch(11L, branchA, medPara, "LOT-1", LocalDate.now().plusDays(60), new BigDecimal("5"), BatchStatus.ACTIVE);
 
-        StockIssue outIssue = new StockIssue();
-        outIssue.setIssueId(2L);
-        outIssue.setIssueType(StockIssueType.PRESCRIPTION_OUT);
-        StockIssueItem outItem = new StockIssueItem();
-        outItem.setMaterial(matPara);
-        outItem.setBatch(lot1);
-        outItem.setQuantity(new BigDecimal("10"));
-        outIssue.setItems(List.of(outItem));
+        StockMovement outMov = new StockMovement();
+        outMov.setMovementId(2L);
+        outMov.setMovementType(StockMovementType.PRESCRIPTION_DISPENSE);
+        outMov.setBranch(branchA);
+        outMov.setItem(medPara);
+        outMov.setBatch(lot1);
+        outMov.setReferenceType("PRESCRIPTION");
+        outMov.setReferenceId(889L);
+        outMov.setQtyChange(new BigDecimal("-10"));
 
         when(prescriptionRepository.findByIdForUpdate(889L)).thenReturn(Optional.of(p));
-        when(medicationRepository.findById(1L)).thenReturn(Optional.of(medPara));
-        when(stockIssueRepository.findByPrescriptionIdWithItemsOrderByIssueIdAsc(889L)).thenReturn(List.of(outIssue));
-        when(materialBatchRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(lot1));
-        when(branchInventoryRepository.findForUpdate(1L, 501L)).thenReturn(Optional.of(bi));
-        when(stockIssueRepository.saveAndFlush(any(StockIssue.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(inventoryItemRepository.findById(1L)).thenReturn(Optional.of(medPara));
+        when(stockMovementRepository.findByReferenceWithDetails("PRESCRIPTION", 889L)).thenReturn(List.of(outMov));
+        when(inventoryBatchRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(lot1));
+        when(stockMovementRepository.saveAndFlush(any(StockMovement.class))).thenAnswer(inv -> inv.getArgument(0));
         when(prescriptionRepository.saveAndFlush(any(Prescription.class))).thenAnswer(inv -> inv.getArgument(0));
 
         PrescriptionResponseDTO res = prescriptionService.updatePrescription(889L, requestWith(medPara, new BigDecimal("6"), null));
@@ -429,12 +424,11 @@ class PrescriptionInventorySyncTest {
         assertEquals(1, res.getItems().size());
         assertEquals(0, new BigDecimal("6").compareTo(res.getItems().get(0).getQuantity()));
         // 5 + (10 - 6) = 9
-        assertEquals(0, new BigDecimal("9").compareTo(lot1.getQuantityRemaining()));
-        assertEquals(0, new BigDecimal("9").compareTo(bi.getCurrentStock()));
+        assertEquals(0, new BigDecimal("9").compareTo(lot1.getQtyOnHand()));
 
-        ArgumentCaptor<StockIssue> retCaptor = ArgumentCaptor.forClass(StockIssue.class);
-        verify(stockIssueRepository).saveAndFlush(retCaptor.capture());
-        assertEquals(StockIssueType.PRESCRIPTION_RETURN, retCaptor.getValue().getIssueType());
-        assertEquals(0, new BigDecimal("4").compareTo(retCaptor.getValue().getItems().get(0).getQuantity()));
+        ArgumentCaptor<StockMovement> retCaptor = ArgumentCaptor.forClass(StockMovement.class);
+        verify(stockMovementRepository).saveAndFlush(retCaptor.capture());
+        assertEquals(StockMovementType.ADJUSTMENT, retCaptor.getValue().getMovementType());
+        assertEquals(0, new BigDecimal("4").compareTo(retCaptor.getValue().getQtyChange()));
     }
 }

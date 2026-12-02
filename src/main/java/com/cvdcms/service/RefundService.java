@@ -1,7 +1,7 @@
 package com.cvdcms.service;
 
 import com.cvdcms.DTO.RefundRequestDTO;
-import com.cvdcms.entity.Refund;
+import com.cvdcms.entity.FinancialTransaction;
 import com.cvdcms.entity.enums.RefundMethod;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,9 +11,9 @@ import java.util.List;
 
 public interface RefundService {
 
-    Refund processRefund(RefundRequestDTO request, Long staffUserId);
+    FinancialTransaction processRefund(RefundRequestDTO request, Long staffUserId);
 
-    Page<Refund> getRefunds(
+    Page<FinancialTransaction> getRefunds(
             Long branchId,
             RefundMethod refundMethod,
             String keyword,
@@ -22,11 +22,11 @@ public interface RefundService {
             Pageable pageable
     );
 
-    List<Refund> getRefundsByInvoiceId(Long invoiceId);
+    List<FinancialTransaction> getRefundsByInvoiceId(Long invoiceId);
 
-    List<Refund> getRefundsByProfileId(Long profileId);
+    List<FinancialTransaction> getRefundsByProfileId(Long profileId);
 
-    List<Refund> getRefundsByProfileId(Long profileId, List<Long> allowedBranchIds);
+    List<FinancialTransaction> getRefundsByProfileId(Long profileId, List<Long> allowedBranchIds);
 
-    Refund getRefundById(Long refundId);
+    FinancialTransaction getRefundById(Long refundId);
 }

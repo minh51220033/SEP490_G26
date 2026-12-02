@@ -46,14 +46,12 @@ public class InvoiceServiceImpl implements InvoiceService {
     private final PatientLoyaltyWalletRepository patientLoyaltyWalletRepository;
     private final PointTransactionRepository pointTransactionRepository;
     private final UserRepository userRepository;
-    private final PaymentRepository paymentRepository;
-    private final RefundRepository refundRepository;
+    private final FinancialTransactionRepository financialTransactionRepository;
     private final PrescriptionRepository prescriptionRepository;
     private final PrescriptionItemRepository prescriptionItemRepository;
-    private final MaterialBatchRepository materialBatchRepository;
-    private final BranchInventoryRepository branchInventoryRepository;
-    private final MedicationRepository medicationRepository;
-    private final StockIssueRepository stockIssueRepository;
+    private final InventoryBatchRepository inventoryBatchRepository;
+    private final InventoryItemRepository inventoryItemRepository;
+    private final StockMovementRepository stockMovementRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.PaymentAllocationService paymentAllocationService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -63,16 +61,10 @@ public class InvoiceServiceImpl implements InvoiceService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.AppointmentLifecycleService appointmentLifecycleService;
 
-    /**
-     * [Hàm hỗ trợ]: Tiêm phụ thuộc tùy chọn `AppointmentLifecycleService` (phục vụ kiểm thử hoặc liên kết hoàn tất lịch hẹn khi ca khám kết thúc).
-     */
     public void setAppointmentLifecycleService(com.cvdcms.service.AppointmentLifecycleService appointmentLifecycleService) {
         this.appointmentLifecycleService = appointmentLifecycleService;
     }
 
-    /**
-     * [Hàm hỗ trợ]: Tiêm phụ thuộc tùy chọn `MembershipTierRepository` (phục vụ tra cứu giá trị quy đổi điểm mặc định và kiểm thử đơn vị).
-     */
     public void setMembershipTierRepository(MembershipTierRepository membershipTierRepository) {
         this.membershipTierRepository = membershipTierRepository;
     }
@@ -92,14 +84,12 @@ public class InvoiceServiceImpl implements InvoiceService {
             PatientLoyaltyWalletRepository patientLoyaltyWalletRepository,
             PointTransactionRepository pointTransactionRepository,
             UserRepository userRepository,
-            PaymentRepository paymentRepository,
-            RefundRepository refundRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             PrescriptionRepository prescriptionRepository,
             PrescriptionItemRepository prescriptionItemRepository,
-            MaterialBatchRepository materialBatchRepository,
-            BranchInventoryRepository branchInventoryRepository,
-            MedicationRepository medicationRepository,
-            StockIssueRepository stockIssueRepository
+            InventoryBatchRepository inventoryBatchRepository,
+            InventoryItemRepository inventoryItemRepository,
+            StockMovementRepository stockMovementRepository
     ) {
         this.invoiceRepository = invoiceRepository;
         this.invoiceItemRepository = invoiceItemRepository;
@@ -115,14 +105,12 @@ public class InvoiceServiceImpl implements InvoiceService {
         this.patientLoyaltyWalletRepository = patientLoyaltyWalletRepository;
         this.pointTransactionRepository = pointTransactionRepository;
         this.userRepository = userRepository;
-        this.paymentRepository = paymentRepository;
-        this.refundRepository = refundRepository;
+        this.financialTransactionRepository = financialTransactionRepository;
         this.prescriptionRepository = prescriptionRepository;
         this.prescriptionItemRepository = prescriptionItemRepository;
-        this.materialBatchRepository = materialBatchRepository;
-        this.branchInventoryRepository = branchInventoryRepository;
-        this.medicationRepository = medicationRepository;
-        this.stockIssueRepository = stockIssueRepository;
+        this.inventoryBatchRepository = inventoryBatchRepository;
+        this.inventoryItemRepository = inventoryItemRepository;
+        this.stockMovementRepository = stockMovementRepository;
     }
 
     /**
@@ -348,14 +336,9 @@ public class InvoiceServiceImpl implements InvoiceService {
 
             Set<Long> seenPrescItemIds = new HashSet<>();
             boolean alreadyDeductedOnPrescribe = prescription.isInventoryDeducted();
-            List<StockIssueItem> stockIssueItems = new ArrayList<>();
-            StockIssue stockIssue = new StockIssue();
-            stockIssue.setBranch(branch);
-            stockIssue.setIssueType(StockIssueType.INTERNAL_USE);
-            stockIssue.setIssueDate(LocalDate.now());
-            stockIssue.setIssuer(cashier);
-            stockIssue.setIssueCode("PX" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyMMdd")) + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-            stockIssue.setNotes("Xuất bán thuốc theo Hóa đơn chung " + invoice.getInvoiceCode() + " - Đơn thuốc: " + prescription.getPrescriptionCode());
+            String issueVoucherCode = "PX" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyMMdd")) + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+            String issueVoucherNote = "Xuất bán thuốc theo Hóa đơn chung " + invoice.getInvoiceCode() + " - Đơn thuốc: " + prescription.getPrescriptionCode();
+            List<StockMovement> stockMovements = new ArrayList<>();
 
             for (MedicineItemRequestDTO medDto : request.getMedicineItems()) {
                 if (medDto.getPrescriptionItemId() == null) {
@@ -386,11 +369,9 @@ public class InvoiceServiceImpl implements InvoiceService {
                     throw new IllegalArgumentException("Số lượng mua thuốc '" + pItem.getDrugName() + "' (" + requestedQty + ") vượt quá số lượng còn lại theo đơn (" + remainingQty + ").");
                 }
 
-                // Không đoán giá: Thuốc phải có giá bán hợp lệ trong danh mục hoặc đơn thuốc
                 BigDecimal unitPrice = resolveMedicineSalePrice(pItem);
 
                 if (alreadyDeductedOnPrescribe) {
-                    // Kho đã được trừ FEFO ngay lúc bác sĩ xác nhận kê đơn → chỉ lập dòng hóa đơn, KHÔNG trừ kho lần 2
                     InvoiceItem medItem = new InvoiceItem();
                     medItem.setInvoice(invoice);
                     medItem.setItemType(InvoiceItemType.MEDICINE);
@@ -414,43 +395,28 @@ public class InvoiceServiceImpl implements InvoiceService {
                     continue;
                 }
 
-                // Tích hợp kho: Kiểm tra tồn kho và xuất kho theo FEFO (Chặn bán nếu chưa liên kết vật tư kho)
-                Medication med = pItem.getMedication();
-                if (med == null) {
-                    throw new IllegalStateException("Thuốc '" + pItem.getDrugName() + "' (ID: " + pItem.getItemId() + ") chưa được liên kết với danh mục dược phẩm. Chặn bán tại phòng khám.");
+                InventoryItem med = pItem.getMedication();
+                if (med == null || med.getItemId() == null) {
+                    throw new IllegalStateException("Thuốc '" + pItem.getDrugName() + "' (ID: " + pItem.getItemId() + ") chưa được liên kết với danh mục dược phẩm/kho. Chặn bán tại phòng khám.");
                 }
-                if (med.getMaterial() == null || med.getMaterial().getMaterialId() == null) {
-                    throw new IllegalStateException("Thuốc '" + pItem.getDrugName() + "' chưa được liên kết với vật tư kho. Chặn bán thuốc trong hóa đơn chung khi chưa liên kết kho.");
-                }
-                Material mat = med.getMaterial();
-                if (pItem.getUnit() != null && mat.getUnit() != null
-                        && !pItem.getUnit().trim().equalsIgnoreCase(mat.getUnit().trim())
-                        && (med.getUnit() == null || !pItem.getUnit().trim().equalsIgnoreCase(med.getUnit().trim()))) {
-                    throw new IllegalStateException("Đơn vị bán của thuốc ('" + pItem.getUnit() + "') không tương thích với đơn vị kho ('" + mat.getUnit() + "').");
+                if (pItem.getUnit() != null && med.getUnit() != null
+                        && !pItem.getUnit().trim().equalsIgnoreCase(med.getUnit().trim())) {
+                    throw new IllegalStateException("Đơn vị bán của thuốc ('" + pItem.getUnit() + "') không tương thích với đơn vị kho ('" + med.getUnit() + "').");
                 }
 
-                Long matId = mat.getMaterialId();
-                BranchInventory inventory = branchInventoryRepository.findForUpdate(branch.getBranchId(), matId)
-                        .orElseThrow(() -> new IllegalStateException("Chi nhánh không có dữ liệu tồn kho cho vật tư/thuốc: " + pItem.getDrugName()));
-
-                BigDecimal currentStock = inventory.getCurrentStock() != null ? inventory.getCurrentStock() : BigDecimal.ZERO;
-                if (currentStock.compareTo(requestedQty) < 0) {
-                    throw new IllegalStateException("Kho chi nhánh không đủ số lượng thuốc '" + pItem.getDrugName() + "' để xuất bán (Tồn kho: " + currentStock + ", Yêu cầu: " + requestedQty + ").");
-                }
-
-                List<MaterialBatch> availableBatches = materialBatchRepository.findAvailableBatchesFefoForUpdate(
-                        branch.getBranchId(), matId, LocalDate.now());
+                List<InventoryBatch> availableBatches = inventoryBatchRepository.findAvailableBatchesFefoForUpdate(
+                        branch.getBranchId(), med.getItemId(), LocalDate.now());
 
                 BigDecimal totalBatchStock = availableBatches.stream()
                         .map(b -> b.getQuantityRemaining() != null ? b.getQuantityRemaining() : BigDecimal.ZERO)
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
 
                 if (totalBatchStock.compareTo(requestedQty) < 0) {
-                    throw new IllegalStateException("Tổng tồn các lô còn hạn của thuốc '" + pItem.getDrugName() + "' không đủ để xuất bán (" + totalBatchStock + " < " + requestedQty + ").");
+                    throw new IllegalStateException("Kho chi nhánh không đủ số lượng thuốc '" + pItem.getDrugName() + "' còn hạn để xuất bán (Tồn kho: " + totalBatchStock + ", Yêu cầu: " + requestedQty + ").");
                 }
 
                 BigDecimal qtyToAllocate = requestedQty;
-                for (MaterialBatch batch : availableBatches) {
+                for (InventoryBatch batch : availableBatches) {
                     if (qtyToAllocate.compareTo(BigDecimal.ZERO) <= 0) break;
                     BigDecimal batchRemaining = batch.getQuantityRemaining() != null ? batch.getQuantityRemaining() : BigDecimal.ZERO;
                     if (batchRemaining.compareTo(BigDecimal.ZERO) <= 0) continue;
@@ -461,7 +427,7 @@ public class InvoiceServiceImpl implements InvoiceService {
                     if (nextBatchQty.compareTo(BigDecimal.ZERO) <= 0) {
                         batch.setStatus(BatchStatus.OUT_OF_STOCK);
                     }
-                    materialBatchRepository.save(batch);
+                    inventoryBatchRepository.save(batch);
 
                     qtyToAllocate = qtyToAllocate.subtract(takeFromBatch);
 
@@ -484,25 +450,34 @@ public class InvoiceServiceImpl implements InvoiceService {
                     invoiceItems.add(medItem);
                     totalMedicineAmount = totalMedicineAmount.add(lineTotal);
 
-                    StockIssueItem issueItem = new StockIssueItem();
-                    issueItem.setIssue(stockIssue);
-                    issueItem.setMaterial(med.getMaterial());
-                    issueItem.setBatch(batch);
-                    issueItem.setQuantity(takeFromBatch);
-                    issueItem.setNotes("Xuất bán thuốc theo hóa đơn chung từ đơn " + prescription.getPrescriptionCode() + " (Thuốc: " + pItem.getDrugName() + " - Lô: " + batch.getBatchNumber() + ")");
-                    stockIssueItems.add(issueItem);
+                    StockMovement movement = new StockMovement();
+                    movement.setMovementCode(issueVoucherCode);
+                    movement.setBranch(branch);
+                    movement.setItem(med);
+                    movement.setBatch(batch);
+                    movement.setMovementType(StockMovementType.PRESCRIPTION_DISPENSE);
+                    movement.setQtyChange(takeFromBatch.negate());
+                    movement.setQtyBalanceAfter(nextBatchQty);
+                    movement.setUnitCost(batch.getImportUnitCost() != null ? batch.getImportUnitCost() : BigDecimal.ZERO);
+                    movement.setReferenceType("PRESCRIPTION");
+                    movement.setReferenceId(prescription.getPrescriptionId());
+                    movement.setPerformedBy(cashier != null ? cashier.getUser() : null);
+                    movement.setMovementAt(LocalDateTime.now());
+                    movement.setNotes(com.cvdcms.util.StockMovementNoteCodec.encodeIssueMeta(
+                            StockIssueType.INTERNAL_USE.name(),
+                            prescription.getPrescriptionCode(),
+                            issueVoucherNote,
+                            "Xuất bán thuốc theo hóa đơn chung từ đơn " + prescription.getPrescriptionCode()
+                                    + " (Thuốc: " + pItem.getDrugName() + " - Lô: " + batch.getBatchNumber() + ")"));
+                    stockMovements.add(movement);
                 }
-
-                inventory.setCurrentStock(currentStock.subtract(requestedQty));
-                branchInventoryRepository.save(inventory);
 
                 pItem.setBoughtQuantity(boughtQty.add(requestedQty));
                 prescriptionItemRepository.save(pItem);
             }
 
-            if (!stockIssueItems.isEmpty()) {
-                stockIssue.setItems(stockIssueItems);
-                stockIssueRepository.save(stockIssue);
+            if (!stockMovements.isEmpty()) {
+                stockMovementRepository.saveAll(stockMovements);
             }
 
             boolean allCompleted = true;
@@ -779,6 +754,12 @@ public class InvoiceServiceImpl implements InvoiceService {
     public Invoice getInvoiceWithDetails(Long invoiceId) {
         Invoice invoice = invoiceRepository.findWithDetailsById(invoiceId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy hóa đơn ID: " + invoiceId));
+        if (invoice.getVoucher() == null && invoice.getLoyaltyVoucherLedgerId() != null) {
+            patientVoucherRepository.findById(invoice.getLoyaltyVoucherLedgerId()).ifPresent(invoice::setVoucher);
+        }
+        if (invoice.getPrescription() == null && invoice.getPrescriptionId() != null) {
+            prescriptionRepository.findById(invoice.getPrescriptionId()).ifPresent(invoice::setPrescription);
+        }
         if (invoice.getItems() != null) {
             invoice.getItems().forEach(it -> {
                 if (it.getService() != null) {
@@ -1114,33 +1095,38 @@ public class InvoiceServiceImpl implements InvoiceService {
         }
 
         // Hoàn nguyên voucher nếu đã dùng: chỉ hoàn trả khi chưa hết hạn và không có hóa đơn hiệu lực khác đang gắn
-        if (invoice.getVoucher() != null) {
-            PatientVoucher voucher = patientVoucherRepository.findByIdForUpdate(invoice.getVoucher().getVoucherId())
+        Long cancelVoucherId = invoice.getVoucher() != null
+                ? invoice.getVoucher().getVoucherId()
+                : invoice.getLoyaltyVoucherLedgerId();
+        if (cancelVoucherId != null) {
+            PatientVoucher voucher = patientVoucherRepository.findByIdForUpdate(cancelVoucherId)
                     .orElse(invoice.getVoucher());
-            if (voucher.getStatus() == VoucherStatus.USED) {
-                boolean isExpired = voucher.getExpiresAt() != null && voucher.getExpiresAt().isBefore(LocalDateTime.now());
-                boolean usedByOther = invoiceRepository.existsByVoucher_VoucherIdAndInvoiceIdNotAndStatusNot(voucher.getVoucherId(), invoice.getInvoiceId(), InvoiceStatus.CANCELLED);
-                if (!isExpired && !usedByOther) {
-                    voucher.setStatus(VoucherStatus.AVAILABLE);
-                    voucher.setUsedAt(null);
-                    patientVoucherRepository.save(voucher);
+            if (voucher != null) {
+                if (voucher.getStatus() == VoucherStatus.USED) {
+                    boolean isExpired = voucher.getExpiresAt() != null && voucher.getExpiresAt().isBefore(LocalDateTime.now());
+                    boolean usedByOther = invoiceRepository.existsByVoucher_VoucherIdAndInvoiceIdNotAndStatusNot(voucher.getVoucherId(), invoice.getInvoiceId(), InvoiceStatus.CANCELLED);
+                    if (!isExpired && !usedByOther) {
+                        voucher.setStatus(VoucherStatus.AVAILABLE);
+                        voucher.setUsedAt(null);
+                        patientVoucherRepository.save(voucher);
+                    }
                 }
-            }
-            boolean voucherWasApplied = invoiceAuditLogRepository.existsByEntityTableAndEntityIdAndAction(
-                    com.cvdcms.DTO.InvoiceAuditLogView.ENTITY_TABLE, invoice.getInvoiceId(), "VOUCHER_APPLIED");
-            boolean promoAlreadyReverted = invoiceAuditLogRepository.existsByEntityTableAndEntityIdAndAction(
-                    com.cvdcms.DTO.InvoiceAuditLogView.ENTITY_TABLE, invoice.getInvoiceId(), "PROMOTION_REVERTED");
-            if (voucherWasApplied && !promoAlreadyReverted && voucher.getPromotion() != null) {
-                Promotion vPromo = promotionRepository.findByIdForUpdate(voucher.getPromotion().getPromotionId())
-                        .orElse(voucher.getPromotion());
-                if (vPromo.getUsedCount() != null && vPromo.getUsedCount() > 0) {
-                    vPromo.setUsedCount(vPromo.getUsedCount() - 1);
-                    promotionRepository.save(vPromo);
+                boolean voucherWasApplied = invoiceAuditLogRepository.existsByEntityTableAndEntityIdAndAction(
+                        com.cvdcms.DTO.InvoiceAuditLogView.ENTITY_TABLE, invoice.getInvoiceId(), "VOUCHER_APPLIED");
+                boolean promoAlreadyReverted = invoiceAuditLogRepository.existsByEntityTableAndEntityIdAndAction(
+                        com.cvdcms.DTO.InvoiceAuditLogView.ENTITY_TABLE, invoice.getInvoiceId(), "PROMOTION_REVERTED");
+                if (voucherWasApplied && !promoAlreadyReverted && voucher.getPromotion() != null) {
+                    Promotion vPromo = promotionRepository.findByIdForUpdate(voucher.getPromotion().getPromotionId())
+                            .orElse(voucher.getPromotion());
+                    if (vPromo.getUsedCount() != null && vPromo.getUsedCount() > 0) {
+                        vPromo.setUsedCount(vPromo.getUsedCount() - 1);
+                        promotionRepository.save(vPromo);
+                    }
+                    SystemAuditLog promoRevLog = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
+                            invoice, "PROMOTION_REVERTED", null, null, null, null, null, null,
+                            "Hoàn trả lượt khuyến mãi voucher do hủy hóa đơn", null, null);
+                    invoiceAuditLogRepository.save(promoRevLog);
                 }
-                SystemAuditLog promoRevLog = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
-                        invoice, "PROMOTION_REVERTED", null, null, null, null, null, null,
-                        "Hoàn trả lượt khuyến mãi voucher do hủy hóa đơn", null, null);
-                invoiceAuditLogRepository.save(promoRevLog);
             }
         }
 
@@ -1222,14 +1208,19 @@ public class InvoiceServiceImpl implements InvoiceService {
         FinancialMetricsDTO metrics = new FinancialMetricsDTO();
         metrics.setTodayTotalBilled(invoiceRepository.sumTotalAmount(branchId, startDate, endDate));
 
-        // Thực thu hôm nay = Tổng tiền thực nhận (tiền mặt / chuyển khoản) trừ Hoàn tiền (không ép về 0 nếu âm)
-        BigDecimal realIntake = paymentRepository.sumRealRevenue(branchId, startDate, endDate);
-        BigDecimal refunds = refundRepository.sumRefundAmount(branchId, startDate, endDate);
-        BigDecimal netCollected = realIntake.subtract(refunds);
+        BigDecimal realIntake = financialTransactionRepository.sumRealRevenue(
+                List.of(FinancialTxCategory.PATIENT_PAYMENT, FinancialTxCategory.PATIENT_DEPOSIT),
+                branchId, startDate, endDate);
+        BigDecimal refunds = financialTransactionRepository.sumAmountByCategoryAndBranch(
+                List.of(FinancialTxCategory.PATIENT_REFUND),
+                branchId, startDate, endDate);
+        BigDecimal safeIntake = realIntake != null ? realIntake : BigDecimal.ZERO;
+        BigDecimal safeRefunds = refunds != null ? refunds : BigDecimal.ZERO;
+        BigDecimal netCollected = safeIntake.subtract(safeRefunds);
 
         metrics.setTodayTotalCollected(netCollected);
         metrics.setTodayTotalDebt(invoiceRepository.sumRemainingDebt(branchId, startDate, endDate));
-        metrics.setTodayTotalRefunded(refunds);
+        metrics.setTodayTotalRefunded(safeRefunds);
         metrics.setTodayTotalInvoices(invoiceRepository.countInvoices(branchId, startDate, endDate));
         return metrics;
     }
@@ -1285,13 +1276,19 @@ public class InvoiceServiceImpl implements InvoiceService {
         }
 
         // 1. Chốt sử dụng voucher nếu có (khóa bi quan chống 2 hóa đơn cùng chốt 1 voucher)
-        if (invoice.getVoucher() != null) {
+        Long finalizeVoucherId = invoice.getVoucher() != null
+                ? invoice.getVoucher().getVoucherId()
+                : invoice.getLoyaltyVoucherLedgerId();
+        if (finalizeVoucherId != null) {
             boolean voucherAlreadyApplied = invoice.getInvoiceId() != null
                     && invoiceAuditLogRepository.existsByEntityTableAndEntityIdAndAction(
                             com.cvdcms.DTO.InvoiceAuditLogView.ENTITY_TABLE, invoice.getInvoiceId(), "VOUCHER_APPLIED");
             if (!voucherAlreadyApplied) {
-                PatientVoucher voucher = patientVoucherRepository.findByIdForUpdate(invoice.getVoucher().getVoucherId())
+                PatientVoucher voucher = patientVoucherRepository.findByIdForUpdate(finalizeVoucherId)
                         .orElse(invoice.getVoucher());
+                if (voucher == null) {
+                    throw new IllegalStateException("Không tìm thấy voucher ID: " + finalizeVoucherId);
+                }
                 if (voucher.getStatus() != VoucherStatus.AVAILABLE) {
                     throw new IllegalStateException("Voucher '" + voucher.getVoucherCode() + "' đã được sử dụng hoặc không còn khả dụng.");
                 }
@@ -1691,7 +1688,7 @@ public class InvoiceServiceImpl implements InvoiceService {
         sortedReqItems.sort(Comparator.comparing(com.cvdcms.DTO.MedicineInvoiceCreateRequestDTO.Item::getPrescriptionItemId, Comparator.nullsLast(Comparator.naturalOrder())));
 
         List<InvoiceItem> invoiceItems = new ArrayList<>();
-        List<StockIssueItem> stockIssueItems = new ArrayList<>();
+        List<StockMovement> stockMovements = new ArrayList<>();
         BigDecimal totalMedicineAmount = BigDecimal.ZERO;
 
         Invoice invoice = new Invoice();
@@ -1705,25 +1702,18 @@ public class InvoiceServiceImpl implements InvoiceService {
         invoice.setStatus(InvoiceStatus.CONFIRMED);
         invoice.setInvoiceCode("HDT" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
 
-        StockIssue stockIssue = new StockIssue();
-        stockIssue.setBranch(branch);
         boolean alreadyDeductedOnPrescribe = prescription.isInventoryDeducted();
-        stockIssue.setIssueType(StockIssueType.INTERNAL_USE);
-        stockIssue.setIssueDate(LocalDate.now());
-        stockIssue.setIssuer(cashier);
-        stockIssue.setIssueCode("PX" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyMMdd")) + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-        stockIssue.setNotes("Xuất bán thuốc theo Hóa đơn " + invoice.getInvoiceCode() + " - Đơn thuốc: " + prescription.getPrescriptionCode());
+        String issueVoucherCode = "PX" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyMMdd")) + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String issueVoucherNote = "Xuất bán thuốc theo Hóa đơn " + invoice.getInvoiceCode() + " - Đơn thuốc: " + prescription.getPrescriptionCode();
 
         for (com.cvdcms.DTO.MedicineInvoiceCreateRequestDTO.Item reqItem : sortedReqItems) {
             if (reqItem.getPrescriptionItemId() == null) {
                 continue;
             }
 
-            // Khóa bi quan dòng đơn thuốc để chống mua trùng lặp / race condition
             PrescriptionItem prescItem = prescriptionItemRepository.findByIdForUpdate(reqItem.getPrescriptionItemId())
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy dòng thuốc ID: " + reqItem.getPrescriptionItemId()));
 
-            // Backend kiểm tra thuộc đúng prescription, bệnh nhân, ca khám và chi nhánh
             if (!prescItem.getPrescription().getPrescriptionId().equals(prescription.getPrescriptionId())) {
                 throw new IllegalArgumentException("Dòng thuốc ID " + prescItem.getItemId() + " không thuộc đơn thuốc này.");
             }
@@ -1751,7 +1741,6 @@ public class InvoiceServiceImpl implements InvoiceService {
             }
 
             if (alreadyDeductedOnPrescribe) {
-                // Kho đã trừ FEFO khi bác sĩ kê đơn → chỉ tạo dòng hóa đơn & cập nhật boughtQuantity, KHÔNG trừ kho lần 2
                 BigDecimal unitPrice = resolveMedicineSalePrice(prescItem);
                 BigDecimal lineTotal = unitPrice.multiply(buyQty).setScale(2, RoundingMode.HALF_UP);
                 InvoiceItem invoiceItem = new InvoiceItem();
@@ -1777,64 +1766,46 @@ public class InvoiceServiceImpl implements InvoiceService {
                 continue;
             }
 
-            // 5. Kiểm tra liên kết nguồn tồn kho hợp lệ - KHÔNG âm thầm bỏ qua
-            Medication med = prescItem.getMedication();
-            if (med == null) {
-                throw new IllegalStateException("Thuốc '" + prescItem.getDrugName() + "' (ID dòng: " + prescItem.getItemId() + ") chưa được liên kết với danh mục dược phẩm (Medication). Thiếu cấu hình nguồn bán, chặn bán tại phòng khám.");
-            }
-            if (med.getMaterial() == null || med.getMaterial().getMaterialId() == null) {
-                throw new IllegalStateException("Dược phẩm '" + med.getDrugName() + "' (Mã: " + med.getDrugCode() + ") chưa được liên kết với vật tư/kho (Material). Thiếu cấu hình nguồn tồn kho, chặn bán tại phòng khám.");
-            }
-            Material material = med.getMaterial();
-
-            // Kiểm tra tương thích đơn vị bán và đơn vị kho
-            if (prescItem.getUnit() != null && material.getUnit() != null) {
-                if (!prescItem.getUnit().trim().equalsIgnoreCase(material.getUnit().trim())
-                        && (med.getUnit() == null || !prescItem.getUnit().trim().equalsIgnoreCase(med.getUnit().trim()))) {
-                    throw new IllegalStateException("Đơn vị bán của thuốc ('" + prescItem.getUnit() + "') không tương thích với đơn vị quản lý kho của vật tư ('" + material.getUnit() + "'). Thiếu cấu hình quy đổi đơn vị.");
-                }
+            InventoryItem med = prescItem.getMedication();
+            if (med == null || med.getItemId() == null) {
+                throw new IllegalStateException("Thuốc '" + prescItem.getDrugName() + "' (ID dòng: " + prescItem.getItemId() + ") chưa được liên kết với danh mục dược phẩm/kho. Thiếu cấu hình nguồn tồn kho, chặn bán tại phòng khám.");
             }
 
-            // Kiểm tra và khóa tồn kho chi nhánh
-            BranchInventory inv = branchInventoryRepository.findForUpdate(branch.getBranchId(), material.getMaterialId())
-                    .orElse(null);
-            if (inv == null || inv.getCurrentStock().compareTo(buyQty) < 0) {
-                BigDecimal curr = inv == null ? BigDecimal.ZERO : inv.getCurrentStock();
-                throw new IllegalStateException("Thuốc '" + prescItem.getDrugName() + "' không đủ tồn kho tại chi nhánh " + branch.getBranchName() + " (Tồn kho hiện có: " + curr + " " + material.getUnit() + ", Yêu cầu mua: " + buyQty + " " + prescItem.getUnit() + ").");
+            if (prescItem.getUnit() != null && med.getUnit() != null
+                    && !prescItem.getUnit().trim().equalsIgnoreCase(med.getUnit().trim())) {
+                throw new IllegalStateException("Đơn vị bán của thuốc ('" + prescItem.getUnit() + "') không tương thích với đơn vị quản lý kho của vật tư ('" + med.getUnit() + "'). Thiếu cấu hình quy đổi đơn vị.");
             }
 
-            // Khóa các lô còn hạn dùng theo FEFO (First Expired, First Out)
-            List<MaterialBatch> availableBatches = materialBatchRepository.findAvailableBatchesFefoForUpdate(branch.getBranchId(), material.getMaterialId(), LocalDate.now());
+            List<InventoryBatch> availableBatches = inventoryBatchRepository.findAvailableBatchesFefoForUpdate(
+                    branch.getBranchId(), med.getItemId(), LocalDate.now());
             if (availableBatches.isEmpty()) {
                 throw new IllegalStateException("Không tìm thấy lô thuốc hợp lệ còn hạn sử dụng cho thuốc '" + prescItem.getDrugName() + "' tại chi nhánh " + branch.getBranchName() + ".");
             }
 
             BigDecimal totalBatchStock = availableBatches.stream()
-                    .map(MaterialBatch::getQuantityRemaining)
+                    .map(b -> b.getQuantityRemaining() != null ? b.getQuantityRemaining() : BigDecimal.ZERO)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             if (totalBatchStock.compareTo(buyQty) < 0) {
-                throw new IllegalStateException("Tổng số lượng thuốc còn hạn sử dụng trong các lô (" + totalBatchStock + " " + material.getUnit() + ") không đủ đáp ứng số lượng mua (" + buyQty + " " + prescItem.getUnit() + ") cho thuốc '" + prescItem.getDrugName() + "'.");
+                throw new IllegalStateException("Tổng số lượng thuốc còn hạn sử dụng trong các lô (" + totalBatchStock + " " + med.getUnit() + ") không đủ tồn kho đáp ứng số lượng mua (" + buyQty + " " + prescItem.getUnit() + ") cho thuốc '" + prescItem.getDrugName() + "'.");
             }
 
-            // Đơn giá bán tại thời điểm lập hóa đơn lấy từ DB (không tin client)
             BigDecimal unitPrice = resolveMedicineSalePrice(prescItem);
 
-            // Trừ kho theo từng lô FEFO - Lưu đầy đủ từng lô và số lượng xuất
             BigDecimal needDeduct = buyQty;
-            for (MaterialBatch b : availableBatches) {
+            for (InventoryBatch b : availableBatches) {
                 if (needDeduct.compareTo(BigDecimal.ZERO) <= 0) break;
                 BigDecimal remInBatch = b.getQuantityRemaining();
-                if (remInBatch.compareTo(BigDecimal.ZERO) <= 0) continue;
+                if (remInBatch == null || remInBatch.compareTo(BigDecimal.ZERO) <= 0) continue;
 
                 BigDecimal takeFromBatch = remInBatch.min(needDeduct);
-                b.setQuantityRemaining(remInBatch.subtract(takeFromBatch));
-                if (b.getQuantityRemaining().compareTo(BigDecimal.ZERO) == 0) {
+                BigDecimal nextBatchQty = remInBatch.subtract(takeFromBatch);
+                b.setQuantityRemaining(nextBatchQty);
+                if (nextBatchQty.compareTo(BigDecimal.ZERO) == 0) {
                     b.setStatus(BatchStatus.OUT_OF_STOCK);
                 }
-                materialBatchRepository.save(b);
+                inventoryBatchRepository.save(b);
                 needDeduct = needDeduct.subtract(takeFromBatch);
 
-                // Dòng hóa đơn cho từng lô
                 BigDecimal batchLineTotal = unitPrice.multiply(takeFromBatch).setScale(2, RoundingMode.HALF_UP);
                 InvoiceItem invoiceItem = new InvoiceItem();
                 invoiceItem.setInvoice(invoice);
@@ -1854,20 +1825,28 @@ public class InvoiceServiceImpl implements InvoiceService {
                 invoiceItems.add(invoiceItem);
                 totalMedicineAmount = totalMedicineAmount.add(batchLineTotal);
 
-                // Dòng chứng từ xuất kho cho từng lô
-                StockIssueItem issueItem = new StockIssueItem();
-                issueItem.setIssue(stockIssue);
-                issueItem.setMaterial(material);
-                issueItem.setBatch(b);
-                issueItem.setQuantity(takeFromBatch);
-                issueItem.setNotes("Xuất bán thuốc theo đơn " + prescription.getPrescriptionCode() + " (Thuốc: " + prescItem.getDrugName() + " - Lô: " + b.getBatchNumber() + ")");
-                stockIssueItems.add(issueItem);
+                StockMovement movement = new StockMovement();
+                movement.setMovementCode(issueVoucherCode);
+                movement.setBranch(branch);
+                movement.setItem(med);
+                movement.setBatch(b);
+                movement.setMovementType(StockMovementType.PRESCRIPTION_DISPENSE);
+                movement.setQtyChange(takeFromBatch.negate());
+                movement.setQtyBalanceAfter(nextBatchQty);
+                movement.setUnitCost(b.getImportUnitCost() != null ? b.getImportUnitCost() : BigDecimal.ZERO);
+                movement.setReferenceType("PRESCRIPTION");
+                movement.setReferenceId(prescription.getPrescriptionId());
+                movement.setPerformedBy(cashier != null ? cashier.getUser() : null);
+                movement.setMovementAt(LocalDateTime.now());
+                movement.setNotes(com.cvdcms.util.StockMovementNoteCodec.encodeIssueMeta(
+                        StockIssueType.INTERNAL_USE.name(),
+                        prescription.getPrescriptionCode(),
+                        issueVoucherNote,
+                        "Xuất bán thuốc theo đơn " + prescription.getPrescriptionCode()
+                                + " (Thuốc: " + prescItem.getDrugName() + " - Lô: " + b.getBatchNumber() + ")"));
+                stockMovements.add(movement);
             }
 
-            inv.setCurrentStock(inv.getCurrentStock().subtract(buyQty));
-            branchInventoryRepository.save(inv);
-
-            // Cập nhật số lượng đã mua của dòng đơn thuốc
             BigDecimal newBought = (prescItem.getBoughtQuantity() != null ? prescItem.getBoughtQuantity() : BigDecimal.ZERO).add(buyQty);
             prescItem.setBoughtQuantity(newBought);
             prescriptionItemRepository.save(prescItem);
@@ -1877,10 +1856,8 @@ public class InvoiceServiceImpl implements InvoiceService {
             throw new IllegalArgumentException("Không có dòng thuốc nào hợp lệ để tạo hóa đơn.");
         }
 
-        // Lưu chứng từ xuất kho (chỉ khi hóa đơn trực tiếp trừ kho, tránh lưu phiếu rỗng khi đơn đã trừ kho từ lúc kê)
-        if (!stockIssueItems.isEmpty()) {
-            stockIssue.setItems(stockIssueItems);
-            stockIssueRepository.save(stockIssue);
+        if (!stockMovements.isEmpty()) {
+            stockMovementRepository.saveAll(stockMovements);
         }
 
         // Cập nhật trạng thái đơn thuốc
@@ -1930,7 +1907,7 @@ public class InvoiceServiceImpl implements InvoiceService {
                 null,
                 BigDecimal.ZERO,
                 "Lập hóa đơn thuốc riêng & Xác nhận xuất kho từ đơn thuốc " + prescription.getPrescriptionCode(),
-                "Tổng tiền thuốc: " + totalMedicineAmount + " đ, Số dòng xuất (theo lô): " + invoiceItems.size() + ", Mã phiếu xuất kho: " + stockIssue.getIssueCode(),
+                "Tổng tiền thuốc: " + totalMedicineAmount + " đ, Số dòng xuất (theo lô): " + invoiceItems.size() + ", Mã phiếu xuất kho: " + issueVoucherCode,
                 cashier
         );
         invoiceAuditLogRepository.save(audit);

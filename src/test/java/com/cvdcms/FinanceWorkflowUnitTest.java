@@ -43,9 +43,7 @@ public class FinanceWorkflowUnitTest {
     @Mock
     private SystemAuditLogRepository invoiceAuditLogRepository;
     @Mock
-    private PaymentRepository paymentRepository;
-    @Mock
-    private RefundRepository refundRepository;
+    private FinancialTransactionRepository financialTransactionRepository;
     @Mock
     private VisitRepository visitRepository;
     @Mock
@@ -54,8 +52,6 @@ public class FinanceWorkflowUnitTest {
     private BranchRepository branchRepository;
     @Mock
     private StaffProfileRepository staffProfileRepository;
-    @Mock
-    private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     @Mock
     private ServiceRepository serviceRepository;
     @Mock
@@ -77,13 +73,11 @@ public class FinanceWorkflowUnitTest {
     @Mock
     private PrescriptionItemRepository prescriptionItemRepository;
     @Mock
-    private MaterialBatchRepository materialBatchRepository;
+    private InventoryBatchRepository inventoryBatchRepository;
     @Mock
-    private BranchInventoryRepository branchInventoryRepository;
+    private InventoryItemRepository inventoryItemRepository;
     @Mock
-    private MedicationRepository medicationRepository;
-    @Mock
-    private StockIssueRepository stockIssueRepository;
+    private StockMovementRepository stockMovementRepository;
 
     private InvoiceServiceImpl invoiceService;
     private PaymentServiceImpl paymentService;
@@ -106,35 +100,44 @@ public class FinanceWorkflowUnitTest {
         invoiceService = new InvoiceServiceImpl(
                 invoiceRepository, invoiceItemRepository, invoiceAuditLogRepository,
                 visitRepository, patientProfileRepository, branchRepository,
-                staffProfileRepository, staffBranchAssignmentRepository,
+                staffProfileRepository,
                 serviceRepository, performedServiceRepository, promotionRepository,
                 patientVoucherRepository, patientLoyaltyWalletRepository,
-                pointTransactionRepository, userRepository, paymentRepository, refundRepository,
-                prescriptionRepository, prescriptionItemRepository, materialBatchRepository,
-                branchInventoryRepository, medicationRepository, stockIssueRepository
+                pointTransactionRepository, userRepository, financialTransactionRepository,
+                prescriptionRepository, prescriptionItemRepository, inventoryBatchRepository,
+                inventoryItemRepository, stockMovementRepository
         );
         invoiceService.setMembershipTierRepository(membershipTierRepository);
 
         paymentService = new PaymentServiceImpl(
-                paymentRepository, invoiceRepository, invoiceAuditLogRepository,
+                financialTransactionRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
-                staffBranchAssignmentRepository, patientLoyaltyWalletRepository,
+                patientLoyaltyWalletRepository,
                 pointTransactionRepository, membershipTierRepository, userRepository
         );
 
         refundService = new RefundServiceImpl(
-                refundRepository, invoiceRepository, invoiceAuditLogRepository,
+                financialTransactionRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
-                staffBranchAssignmentRepository, userRepository
+                userRepository
         );
 
         financeAccessInterceptor = new FinanceAccessInterceptor(
-                userRepository, staffBranchAssignmentRepository
+                userRepository, staffProfileRepository
         );
 
         mockBranch = new Branch();
         mockBranch.setBranchId(1L);
         mockBranch.setBranchName("Cơ sở Quận 1");
+        com.cvdcms.entity.vo.BranchBankAccountVO defaultBank = new com.cvdcms.entity.vo.BranchBankAccountVO();
+        defaultBank.setAccountId(1L);
+        defaultBank.setBankBin("970436");
+        defaultBank.setBankName("Vietcombank");
+        defaultBank.setAccountNumber("0123456789");
+        defaultBank.setAccountHolderName("CV DENTAL Q1");
+        defaultBank.setIsDefault(true);
+        defaultBank.setIsActive(true);
+        mockBranch.setBankAccounts(new java.util.ArrayList<>(List.of(defaultBank)));
 
         mockTier = new MembershipTier();
         mockTier.setTierId(2L);
@@ -263,8 +266,11 @@ public class FinanceWorkflowUnitTest {
         when(userRepository.hasActiveAdminRole(1L)).thenReturn(false);
         when(userRepository.hasActiveFinanceRole(1L)).thenReturn(true);
         // Kế toán chỉ được phân công ở chi nhánh 1
-        when(staffBranchAssignmentRepository.findActiveBranchIdsByUserId(1L, AssignmentStatus.ACTIVE))
-                .thenReturn(List.of(1L));
+        com.cvdcms.entity.vo.StaffEmploymentProfileVO.BranchAssignmentVO assign1 = new com.cvdcms.entity.vo.StaffEmploymentProfileVO.BranchAssignmentVO();
+        assign1.setBranchId(1L);
+        assign1.setStatus(AssignmentStatus.ACTIVE);
+        mockAccountantStaff.getOrCreateEmploymentProfile().setBranchAssignments(new java.util.ArrayList<>(List.of(assign1)));
+        when(staffProfileRepository.findByUserUserId(1L)).thenReturn(Optional.of(mockAccountantStaff));
 
         boolean allowed = financeAccessInterceptor.preHandle(request, response, new Object());
 
@@ -390,7 +396,7 @@ public class FinanceWorkflowUnitTest {
         invoice.setBranch(mockBranch);
 
         when(invoiceRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(invoice));
-        when(paymentRepository.save(any(Payment.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(financialTransactionRepository.save(any(FinancialTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
         when(patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(1L)).thenReturn(Optional.empty());
         when(patientLoyaltyWalletRepository.save(any(PatientLoyaltyWallet.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -400,7 +406,7 @@ public class FinanceWorkflowUnitTest {
         payReq1.setAmount(new BigDecimal("300000.00"));
         payReq1.setPaymentMethod(PaymentMethod.CASH);
 
-        Payment payment1 = paymentService.processPayment(payReq1, 1L);
+        FinancialTransaction payment1 = paymentService.processPayment(payReq1, 1L);
         assertNotNull(payment1);
         assertEquals(new BigDecimal("300000.00"), invoice.getPaidAmount());
         assertEquals(new BigDecimal("700000.00"), invoice.getRemainingDebt());
@@ -412,7 +418,7 @@ public class FinanceWorkflowUnitTest {
         payReq2.setAmount(new BigDecimal("700000.00"));
         payReq2.setPaymentMethod(PaymentMethod.BANK_TRANSFER);
 
-        Payment payment2 = paymentService.processPayment(payReq2, 1L);
+        FinancialTransaction payment2 = paymentService.processPayment(payReq2, 1L);
         assertNotNull(payment2);
         assertEquals(new BigDecimal("1000000.00"), invoice.getPaidAmount());
         assertEquals(BigDecimal.ZERO, invoice.getRemainingDebt());
@@ -466,7 +472,7 @@ public class FinanceWorkflowUnitTest {
         mockCashierAuthSuccess();
         when(patientProfileRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(mockPatient));
         when(branchRepository.findById(1L)).thenReturn(Optional.of(mockBranch));
-        when(paymentRepository.save(any(Payment.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(financialTransactionRepository.save(any(FinancialTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
         when(patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(1L)).thenReturn(Optional.empty());
         when(patientLoyaltyWalletRepository.save(any(PatientLoyaltyWallet.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -477,7 +483,7 @@ public class FinanceWorkflowUnitTest {
         depositReq.setAmount(new BigDecimal("1000000.00"));
         depositReq.setPaymentMethod(PaymentMethod.CASH);
 
-        Payment deposit = paymentService.processAdvanceDeposit(depositReq, 1L);
+        FinancialTransaction deposit = paymentService.processAdvanceDeposit(depositReq, 1L);
         assertEquals(PaymentType.ADVANCE_DEPOSIT, deposit.getPaymentType());
         assertEquals(new BigDecimal("1000000.00"), mockPatient.getDepositBalance());
 
@@ -497,17 +503,19 @@ public class FinanceWorkflowUnitTest {
         walletPayReq.setAmount(new BigDecimal("400000.00"));
         walletPayReq.setPaymentMethod(PaymentMethod.DEPOSIT_WALLET);
 
-        Payment walletPay = paymentService.processPayment(walletPayReq, 1L);
+        FinancialTransaction walletPay = paymentService.processPayment(walletPayReq, 1L);
         assertEquals(new BigDecimal("600000.00"), mockPatient.getDepositBalance());
         assertEquals(new BigDecimal("400000.00"), invoice.getPaidAmount());
         assertEquals(new BigDecimal("100000.00"), invoice.getRemainingDebt());
 
-        // 3. Kiểm tra tính thực thu: paymentRepository.sumRealRevenue loại trừ DEPOSIT_WALLET
+        // 3. Kiểm tra tính thực thu: financialTransactionRepository.sumRealRevenue loại trừ DEPOSIT_WALLET
         // Đảm bảo khoản 400.000đ ví tạm ứng không bị cộng đúp vào tiền thu thực tế
         LocalDateTime start = LocalDateTime.now().minusDays(1);
         LocalDateTime end = LocalDateTime.now().plusDays(1);
-        when(paymentRepository.sumRealRevenue(1L, start, end)).thenReturn(new BigDecimal("1000000.00")); // Chỉ tính 1.000.000 nạp tiền
-        when(refundRepository.sumRefundAmount(1L, start, end)).thenReturn(BigDecimal.ZERO);
+        when(financialTransactionRepository.sumRealRevenue(any(), eq(1L), eq(start), eq(end)))
+                .thenReturn(new BigDecimal("1000000.00")); // Chỉ tính 1.000.000 nạp tiền
+        when(financialTransactionRepository.sumAmountByCategoryAndBranch(any(), eq(1L), eq(start), eq(end)))
+                .thenReturn(BigDecimal.ZERO);
 
         FinancialMetricsDTO metrics = invoiceService.getFinancialMetrics(1L, start, end);
         assertEquals(new BigDecimal("1000000.00"), metrics.getTodayTotalCollected());
@@ -600,7 +608,7 @@ public class FinanceWorkflowUnitTest {
         invoice.setBranch(mockBranch);
         invoice.setPatientProfile(mockPatient);
 
-        Payment existingPayment = new Payment();
+        FinancialTransaction existingPayment = new FinancialTransaction();
         existingPayment.setPaymentId(501L);
         existingPayment.setInvoice(invoice);
         existingPayment.setPatientProfile(mockPatient);
@@ -611,7 +619,7 @@ public class FinanceWorkflowUnitTest {
         existingPayment.setPaymentMethod(PaymentMethod.BANK_TRANSFER);
 
         when(invoiceRepository.findByIdForUpdate(103L)).thenReturn(Optional.of(invoice));
-        when(paymentRepository.findByTransactionRef("VNPAY-DUP-9999")).thenReturn(Optional.of(existingPayment));
+        when(financialTransactionRepository.findByTransactionRefNative("VNPAY-DUP-9999")).thenReturn(Optional.of(existingPayment));
 
         PaymentRequestDTO repeatReq = new PaymentRequestDTO();
         repeatReq.setInvoiceId(103L);
@@ -619,11 +627,11 @@ public class FinanceWorkflowUnitTest {
         repeatReq.setTransactionRef("VNPAY-DUP-9999");
         repeatReq.setPaymentMethod(PaymentMethod.BANK_TRANSFER);
 
-        Payment result = paymentService.processPayment(repeatReq, 1L);
+        FinancialTransaction result = paymentService.processPayment(repeatReq, 1L);
 
         // Trả về đúng bản ghi giao dịch đã có, không tạo thêm
         assertSame(existingPayment, result);
-        verify(paymentRepository, never()).save(any(Payment.class));
+        verify(financialTransactionRepository, never()).save(any(FinancialTransaction.class));
     }
 
     // =========================================================================
@@ -808,7 +816,7 @@ public class FinanceWorkflowUnitTest {
         invoice.setBranch(mockBranch);
         invoice.setPatientProfile(mockPatient);
 
-        Payment existingCashPayment = new Payment();
+        FinancialTransaction existingCashPayment = new FinancialTransaction();
         existingCashPayment.setPaymentId(601L);
         existingCashPayment.setInvoice(invoice);
         existingCashPayment.setPatientProfile(mockPatient);
@@ -819,7 +827,8 @@ public class FinanceWorkflowUnitTest {
         existingCashPayment.setIdempotencyKey("KEY-CASH-UUID-123");
 
         when(invoiceRepository.findByIdForUpdate(105L)).thenReturn(Optional.of(invoice));
-        when(paymentRepository.findByIdempotencyKey("KEY-CASH-UUID-123")).thenReturn(Optional.of(existingCashPayment));
+        when(financialTransactionRepository.findByIdempotencyKeyNative(any(), eq("KEY-CASH-UUID-123")))
+                .thenReturn(Optional.of(existingCashPayment));
 
         // Gửi lại request tiền mặt với cùng idempotencyKey
         PaymentRequestDTO cashReq = new PaymentRequestDTO();
@@ -828,11 +837,11 @@ public class FinanceWorkflowUnitTest {
         cashReq.setPaymentMethod(PaymentMethod.CASH);
         cashReq.setIdempotencyKey("KEY-CASH-UUID-123");
 
-        Payment result = paymentService.processPayment(cashReq, 1L);
+        FinancialTransaction result = paymentService.processPayment(cashReq, 1L);
 
         // Phải trả về đúng giao dịch cũ mà không báo lỗi "đã trả hết nợ" và không ghi tiền lần hai
         assertSame(existingCashPayment, result);
-        verify(paymentRepository, never()).save(any(Payment.class));
+        verify(financialTransactionRepository, never()).save(any(FinancialTransaction.class));
     }
 
     // =========================================================================
@@ -847,7 +856,7 @@ public class FinanceWorkflowUnitTest {
         mockPatient.setDepositBalance(new BigDecimal("1000000.00"));
         when(patientProfileRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(mockPatient));
         when(branchRepository.findById(1L)).thenReturn(Optional.of(mockBranch));
-        when(refundRepository.save(any(Refund.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(financialTransactionRepository.save(any(FinancialTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
 
         // 1. Hoàn 400.000đ thành công
         RefundRequestDTO refundReq = new RefundRequestDTO();
@@ -857,7 +866,7 @@ public class FinanceWorkflowUnitTest {
         refundReq.setRefundMethod(RefundMethod.CASH);
         refundReq.setReason("Bệnh nhân tạm ngưng điều trị");
 
-        Refund refund = refundService.processRefund(refundReq, 1L);
+        FinancialTransaction refund = refundService.processRefund(refundReq, 1L);
         assertNotNull(refund);
         assertEquals(new BigDecimal("400000.00"), refund.getAmount());
         assertEquals(new BigDecimal("600000.00"), mockPatient.getDepositBalance()); // Số dư còn lại 600.000đ
@@ -880,8 +889,10 @@ public class FinanceWorkflowUnitTest {
         LocalDateTime todayEnd = LocalDateTime.now().withHour(23).withMinute(59).withSecond(59);
 
         // Giả sử có thanh toán 800.000đ được thực hiện hôm nay cho hóa đơn của ngày hôm qua
-        when(paymentRepository.sumRealRevenue(1L, todayStart, todayEnd)).thenReturn(new BigDecimal("800000.00"));
-        when(refundRepository.sumRefundAmount(1L, todayStart, todayEnd)).thenReturn(new BigDecimal("100000.00"));
+        when(financialTransactionRepository.sumRealRevenue(any(), eq(1L), eq(todayStart), eq(todayEnd)))
+                .thenReturn(new BigDecimal("800000.00"));
+        when(financialTransactionRepository.sumAmountByCategoryAndBranch(any(), eq(1L), eq(todayStart), eq(todayEnd)))
+                .thenReturn(new BigDecimal("100000.00"));
         when(invoiceRepository.sumTotalAmount(1L, todayStart, todayEnd)).thenReturn(BigDecimal.ZERO); // Không lập hóa đơn nào hôm nay
 
         FinancialMetricsDTO metrics = invoiceService.getFinancialMetrics(1L, todayStart, todayEnd);
@@ -935,7 +946,7 @@ public class FinanceWorkflowUnitTest {
         assertEquals(PrescriptionPurchaseChoice.EXTERNAL, presc.getPurchaseChoice());
         verify(prescriptionRepository).save(presc);
         verifyNoInteractions(invoiceRepository);
-        verifyNoInteractions(branchInventoryRepository);
+        verifyNoInteractions(inventoryBatchRepository);
     }
 
    
@@ -952,17 +963,12 @@ public class FinanceWorkflowUnitTest {
         presc.setPatientProfile(mockPatient);
         presc.setStatus(PrescriptionStatus.PENDING);
 
-        Material mat = new Material();
-        mat.setMaterialId(50L);
-        mat.setMaterialName("Paracetamol 500mg");
-        mat.setUnit("Viên");
-
-        Medication med = new Medication();
-        med.setMedicationId(55L);
-        med.setDrugCode("TH001");
-        med.setDrugName("Paracetamol 500mg");
-        med.setMaterial(mat);
-        med.setUnit("Viên");
+        InventoryItem med = new InventoryItem();
+        med.setItemId(50L);
+        med.setItemType(InventoryItemType.MEDICATION);
+        med.setItemCode("TH001");
+        med.setItemName("Paracetamol 500mg");
+        med.setBaseUnit("Viên");
         med.setSalePrice(new BigDecimal("5000.00"));
 
         PrescriptionItem item1 = new PrescriptionItem();
@@ -977,17 +983,12 @@ public class FinanceWorkflowUnitTest {
 
         presc.setItems(new java.util.ArrayList<>(List.of(item1)));
 
-        BranchInventory inv = new BranchInventory();
-        inv.setBranch(mockBranch);
-        inv.setMaterial(mat);
-        inv.setCurrentStock(new BigDecimal("100.00"));
-
-        MaterialBatch batch = new MaterialBatch();
+        InventoryBatch batch = new InventoryBatch();
         batch.setBatchId(60L);
         batch.setBatchNumber("LO202610A");
-        batch.setMaterial(mat);
+        batch.setItem(med);
         batch.setBranch(mockBranch);
-        batch.setQuantityRemaining(new BigDecimal("50.00"));
+        batch.setQtyOnHand(new BigDecimal("50.00"));
         batch.setExpiryDate(LocalDate.now().plusMonths(6));
 
         when(prescriptionRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(presc));
@@ -995,8 +996,7 @@ public class FinanceWorkflowUnitTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(mockAccountantUser));
         when(staffProfileRepository.findByUser_UserId(1L)).thenReturn(Optional.of(mockAccountantStaff));
         when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);
-        when(branchInventoryRepository.findForUpdate(eq(1L), eq(50L))).thenReturn(Optional.of(inv));
-        when(materialBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(50L), any(LocalDate.class)))
+        when(inventoryBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(50L), any(LocalDate.class)))
                 .thenReturn(List.of(batch));
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> {
             Invoice invObj = invocation.getArgument(0);
@@ -1018,7 +1018,7 @@ public class FinanceWorkflowUnitTest {
         assertEquals(new BigDecimal("50000.00"), result.getRemainingDebt());
         assertEquals(new BigDecimal("10.00"), item1.getBoughtQuantity());
         assertEquals(PrescriptionStatus.CLINIC_PURCHASE_COMPLETED, presc.getStatus());
-        verify(stockIssueRepository, times(1)).save(any(StockIssue.class));
+        verify(stockMovementRepository, times(1)).saveAll(anyList());
     }
 
     // =========================================================================
@@ -1101,17 +1101,16 @@ public class FinanceWorkflowUnitTest {
                 invoiceService.createMedicineInvoice(reqA, 1L));
         assertTrue(exA.getMessage().contains("chưa được liên kết với danh mục dược phẩm"));
 
-        // Trường hợp B: Medication không liên kết với Material kho
-        Medication medNoMat = new Medication();
-        medNoMat.setMedicationId(99L);
-        medNoMat.setDrugCode("DUOC_NO_KHO");
-        medNoMat.setDrugName("Thuốc không có kho");
-        medNoMat.setMaterial(null);
-        itemNoMed.setMedication(medNoMat);
+        // Trường hợp B: InventoryItem chưa gắn ID danh mục kho hợp lệ (itemId = null)
+        InventoryItem medNoId = new InventoryItem();
+        medNoId.setItemCode("DUOC_NO_KHO");
+        medNoId.setItemName("Thuốc không có kho");
+        itemNoMed.setMedication(medNoId);
 
         IllegalStateException exB = assertThrows(IllegalStateException.class, () ->
                 invoiceService.createMedicineInvoice(reqA, 1L));
-        assertTrue(exB.getMessage().contains("chưa được liên kết với vật tư/kho (Material)"));
+        assertTrue(exB.getMessage().contains("chưa được liên kết với danh mục dược phẩm/kho"));
+        assertTrue(exB.getMessage().contains("Thiếu cấu hình nguồn tồn kho"));
     }
 
     // =========================================================================
@@ -1224,17 +1223,12 @@ public class FinanceWorkflowUnitTest {
         presc.setPatientProfile(mockPatient);
         presc.setStatus(PrescriptionStatus.PENDING);
 
-        Material mat = new Material();
-        mat.setMaterialId(88L);
-        mat.setMaterialName("Amoxicillin 500mg");
-        mat.setUnit("Viên");
-
-        Medication med = new Medication();
-        med.setMedicationId(89L);
-        med.setDrugCode("AMOX500");
-        med.setDrugName("Amoxicillin 500mg");
-        med.setMaterial(mat);
-        med.setUnit("Viên");
+        InventoryItem med = new InventoryItem();
+        med.setItemId(88L);
+        med.setItemType(InventoryItemType.MEDICATION);
+        med.setItemCode("AMOX500");
+        med.setItemName("Amoxicillin 500mg");
+        med.setBaseUnit("Viên");
         med.setSalePrice(new BigDecimal("3000.00"));
 
         PrescriptionItem item1 = new PrescriptionItem();
@@ -1248,28 +1242,22 @@ public class FinanceWorkflowUnitTest {
         item1.setUnitPrice(new BigDecimal("3000.00"));
         presc.setItems(new java.util.ArrayList<>(List.of(item1)));
 
-        // Tồn kho chi nhánh: 20 viên
-        BranchInventory inv = new BranchInventory();
-        inv.setBranch(mockBranch);
-        inv.setMaterial(mat);
-        inv.setCurrentStock(new BigDecimal("20.00"));
-
         // Lô 1 (hạn gần hơn): chỉ còn 4 viên
-        MaterialBatch batch1 = new MaterialBatch();
+        InventoryBatch batch1 = new InventoryBatch();
         batch1.setBatchId(801L);
         batch1.setBatchNumber("BATCH-EARLY");
-        batch1.setMaterial(mat);
+        batch1.setItem(med);
         batch1.setBranch(mockBranch);
-        batch1.setQuantityRemaining(new BigDecimal("4.00"));
+        batch1.setQtyOnHand(new BigDecimal("4.00"));
         batch1.setExpiryDate(LocalDate.now().plusMonths(1));
 
         // Lô 2 (hạn xa hơn): còn 16 viên
-        MaterialBatch batch2 = new MaterialBatch();
+        InventoryBatch batch2 = new InventoryBatch();
         batch2.setBatchId(802L);
         batch2.setBatchNumber("BATCH-LATER");
-        batch2.setMaterial(mat);
+        batch2.setItem(med);
         batch2.setBranch(mockBranch);
-        batch2.setQuantityRemaining(new BigDecimal("16.00"));
+        batch2.setQtyOnHand(new BigDecimal("16.00"));
         batch2.setExpiryDate(LocalDate.now().plusMonths(6));
 
         when(prescriptionRepository.findByIdForUpdate(80L)).thenReturn(Optional.of(presc));
@@ -1277,8 +1265,7 @@ public class FinanceWorkflowUnitTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(mockAccountantUser));
         when(staffProfileRepository.findByUser_UserId(1L)).thenReturn(Optional.of(mockAccountantStaff));
         when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);
-        when(branchInventoryRepository.findForUpdate(eq(1L), eq(88L))).thenReturn(Optional.of(inv));
-        when(materialBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(88L), any(LocalDate.class)))
+        when(inventoryBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(88L), any(LocalDate.class)))
                 .thenReturn(List.of(batch1, batch2));
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -1303,15 +1290,17 @@ public class FinanceWorkflowUnitTest {
         assertEquals(0, BigDecimal.ZERO.compareTo(batch1.getQuantityRemaining()));
         assertEquals(BatchStatus.OUT_OF_STOCK, batch1.getStatus());
         assertEquals(new BigDecimal("10.00"), batch2.getQuantityRemaining()); // 16 - 6 = 10
-        assertEquals(new BigDecimal("10.00"), inv.getCurrentStock()); // 20 - 10 = 10
+        assertEquals(0, new BigDecimal("10.00").compareTo(batch1.getQuantityRemaining().add(batch2.getQuantityRemaining())));
 
-        // Kiểm tra tạo phiếu xuất kho StockIssue
-        verify(stockIssueRepository, times(1)).save(argThat(issue -> {
-            assertNotNull(issue);
-            assertTrue(issue.getIssueCode().startsWith("PX"));
-            assertEquals(2, issue.getItems().size());
-            assertEquals(new BigDecimal("4.00"), issue.getItems().get(0).getQuantity());
-            assertEquals(new BigDecimal("6.00"), issue.getItems().get(1).getQuantity());
+        // Kiểm tra tạo chứng từ xuất kho StockMovement
+        verify(stockMovementRepository, times(1)).saveAll(argThat(iterable -> {
+            List<StockMovement> movs = new java.util.ArrayList<>();
+            iterable.forEach(movs::add);
+            assertEquals(2, movs.size());
+            assertTrue(movs.get(0).getMovementCode().startsWith("PX"));
+            assertEquals(StockMovementType.PRESCRIPTION_DISPENSE, movs.get(0).getMovementType());
+            assertEquals(0, new BigDecimal("-4.00").compareTo(movs.get(0).getQtyChange()));
+            assertEquals(0, new BigDecimal("-6.00").compareTo(movs.get(1).getQtyChange()));
             return true;
         }));
     }
@@ -1322,17 +1311,12 @@ public class FinanceWorkflowUnitTest {
     @Test
     @DisplayName("Test 23: [Unit/Concurrency] Hai đơn thuốc khác nhau mua đồng thời từ một lô chung được bảo vệ, chặn bán âm khi hết tồn")
     void test23_concurrentPurchaseFromSharedBatch_protectsStockAgainstOverselling() {
-        Material mat = new Material();
-        mat.setMaterialId(90L);
-        mat.setMaterialName("Ibuprofen 400mg");
-        mat.setUnit("Viên");
-
-        Medication med = new Medication();
-        med.setMedicationId(91L);
-        med.setDrugCode("IBU400");
-        med.setDrugName("Ibuprofen 400mg");
-        med.setMaterial(mat);
-        med.setUnit("Viên");
+        InventoryItem med = new InventoryItem();
+        med.setItemId(90L);
+        med.setItemType(InventoryItemType.MEDICATION);
+        med.setItemCode("IBU400");
+        med.setItemName("Ibuprofen 400mg");
+        med.setBaseUnit("Viên");
         med.setSalePrice(new BigDecimal("3500.00"));
 
         // Lô thuốc chỉ còn đúng 10 viên
@@ -1381,32 +1365,25 @@ public class FinanceWorkflowUnitTest {
         when(prescriptionItemRepository.findByIdForUpdate(502L)).thenReturn(Optional.of(itemB));
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        // Giả lập khóa bi quan: mỗi lần findForUpdate trả về tồn kho hiện thời của mảng chia sẻ
-        when(branchInventoryRepository.findForUpdate(eq(1L), eq(90L))).thenAnswer(inv -> {
-            BranchInventory bi = new BranchInventory();
-            bi.setBranch(mockBranch);
-            bi.setMaterial(mat);
-            bi.setCurrentStock(sharedStock[0]);
-            return Optional.of(bi);
-        });
-        when(materialBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(90L), any(LocalDate.class))).thenAnswer(inv -> {
+        // Giả lập khóa bi quan: mỗi lần findAvailableBatchesFefoForUpdate trả về tồn kho hiện thời của mảng chia sẻ
+        when(inventoryBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(90L), any(LocalDate.class))).thenAnswer(inv -> {
             if (sharedStock[0].compareTo(BigDecimal.ZERO) <= 0) return List.of();
-            MaterialBatch mb = new MaterialBatch();
+            InventoryBatch mb = new InventoryBatch();
             mb.setBatchId(999L);
             mb.setBatchNumber("BATCH-SHARED");
-            mb.setMaterial(mat);
+            mb.setItem(med);
             mb.setBranch(mockBranch);
-            mb.setQuantityRemaining(sharedStock[0]);
+            mb.setQtyOnHand(sharedStock[0]);
             mb.setExpiryDate(LocalDate.now().plusMonths(3));
             return List.of(mb);
         });
 
         // Ghi nhận cập nhật tồn kho an toàn
         doAnswer(inv -> {
-            BranchInventory bi = inv.getArgument(0);
-            sharedStock[0] = bi.getCurrentStock();
-            return bi;
-        }).when(branchInventoryRepository).save(any(BranchInventory.class));
+            InventoryBatch mb = inv.getArgument(0);
+            sharedStock[0] = mb.getQtyOnHand();
+            return mb;
+        }).when(inventoryBatchRepository).save(any(InventoryBatch.class));
 
         MedicineInvoiceCreateRequestDTO reqA = new MedicineInvoiceCreateRequestDTO();
         reqA.setPrescriptionId(1001L);
@@ -1470,8 +1447,8 @@ public class FinanceWorkflowUnitTest {
         assertEquals(new BigDecimal("10.00"), prescItem.getBoughtQuantity(), "Số lượng đã mua không được giảm khi hủy hóa đơn tài chính");
         // BẢO VỆ: Không gọi lưu/khôi phục prescriptionItemRepository
         verify(prescriptionItemRepository, never()).save(any(PrescriptionItem.class));
-        // BẢO VỆ: Không tự ý nhập lại kho branchInventoryRepository
-        verify(branchInventoryRepository, never()).save(any(BranchInventory.class));
+        // BẢO VỆ: Không tự ý nhập lại kho inventoryBatchRepository
+        verify(inventoryBatchRepository, never()).save(any(InventoryBatch.class));
     }
 
     // =========================================================================
@@ -1495,17 +1472,12 @@ public class FinanceWorkflowUnitTest {
         presc.setPatientProfile(mockPatient);
         presc.setStatus(PrescriptionStatus.PENDING);
 
-        Material mat = new Material();
-        mat.setMaterialId(10L);
-        mat.setMaterialName("Thuốc súc miệng Kin");
-        mat.setUnit("Chai");
-
-        Medication med = new Medication();
-        med.setMedicationId(11L);
-        med.setDrugCode("KIN001");
-        med.setDrugName("Thuốc súc miệng Kin");
-        med.setMaterial(mat);
-        med.setUnit("Chai");
+        InventoryItem med = new InventoryItem();
+        med.setItemId(10L);
+        med.setItemType(InventoryItemType.MEDICATION);
+        med.setItemCode("KIN001");
+        med.setItemName("Thuốc súc miệng Kin");
+        med.setBaseUnit("Chai");
         med.setSalePrice(new BigDecimal("130000.00"));
 
         PrescriptionItem item = new PrescriptionItem();
@@ -1519,17 +1491,12 @@ public class FinanceWorkflowUnitTest {
         item.setUnitPrice(new BigDecimal("130000.00"));
         presc.setItems(new java.util.ArrayList<>(List.of(item)));
 
-        BranchInventory inv = new BranchInventory();
-        inv.setBranch(mockBranch);
-        inv.setMaterial(mat);
-        inv.setCurrentStock(new BigDecimal("10.00"));
-
-        MaterialBatch batch = new MaterialBatch();
+        InventoryBatch batch = new InventoryBatch();
         batch.setBatchId(12L);
         batch.setBatchNumber("KIN-L1");
-        batch.setMaterial(mat);
+        batch.setItem(med);
         batch.setBranch(mockBranch);
-        batch.setQuantityRemaining(new BigDecimal("10.00"));
+        batch.setQtyOnHand(new BigDecimal("10.00"));
         batch.setExpiryDate(LocalDate.now().plusMonths(12));
 
         // Kiểm tra getHandedOverPrescriptions cho phép truy cập đơn thuốc khi ca khám đã COMPLETED
@@ -1544,8 +1511,7 @@ public class FinanceWorkflowUnitTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(mockAccountantUser));
         when(staffProfileRepository.findByUser_UserId(1L)).thenReturn(Optional.of(mockAccountantStaff));
         when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);
-        when(branchInventoryRepository.findForUpdate(eq(1L), eq(10L))).thenReturn(Optional.of(inv));
-        when(materialBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(10L), any(LocalDate.class)))
+        when(inventoryBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(10L), any(LocalDate.class)))
                 .thenReturn(List.of(batch));
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -1617,14 +1583,10 @@ public class FinanceWorkflowUnitTest {
         presc.setBranch(mockBranch);
         presc.setStatus(PrescriptionStatus.PENDING);
 
-        Material mat = new Material();
-        mat.setMaterialId(10L);
-        mat.setMaterialName("Paracetamol 500mg");
-
-        Medication med = new Medication();
-        med.setMedicationId(11L);
-        med.setMaterial(mat);
-        med.setDrugName("Paracetamol 500mg");
+        InventoryItem med = new InventoryItem();
+        med.setItemId(10L);
+        med.setItemType(InventoryItemType.MEDICATION);
+        med.setItemName("Paracetamol 500mg");
         med.setSalePrice(new BigDecimal("5000.00"));
 
         PrescriptionItem pItem = new PrescriptionItem();
@@ -1637,23 +1599,17 @@ public class FinanceWorkflowUnitTest {
         pItem.setUnitPrice(new BigDecimal("5000.00"));
         presc.setItems(new java.util.ArrayList<>(List.of(pItem)));
 
-        BranchInventory inv = new BranchInventory();
-        inv.setBranch(mockBranch);
-        inv.setMaterial(mat);
-        inv.setCurrentStock(new BigDecimal("100.00"));
-
-        MaterialBatch batch = new MaterialBatch();
+        InventoryBatch batch = new InventoryBatch();
         batch.setBatchId(12L);
         batch.setBatchNumber("PARA-01");
-        batch.setMaterial(mat);
+        batch.setItem(med);
         batch.setBranch(mockBranch);
-        batch.setQuantityRemaining(new BigDecimal("100.00"));
+        batch.setQtyOnHand(new BigDecimal("100.00"));
         batch.setExpiryDate(LocalDate.now().plusMonths(12));
 
         when(prescriptionRepository.findByIdForUpdate(900L)).thenReturn(Optional.of(presc));
         when(prescriptionItemRepository.findByIdForUpdate(901L)).thenReturn(Optional.of(pItem));
-        when(branchInventoryRepository.findForUpdate(eq(1L), eq(10L))).thenReturn(Optional.of(inv));
-        when(materialBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(10L), any(LocalDate.class)))
+        when(inventoryBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(10L), any(LocalDate.class)))
                 .thenReturn(List.of(batch));
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -1684,7 +1640,7 @@ public class FinanceWorkflowUnitTest {
         assertEquals(2, invoice.getItems().size(), "Hóa đơn phải có chính xác 2 items (1 dịch vụ, 1 thuốc)");
         assertEquals(new BigDecimal("10.00"), pItem.getBoughtQuantity(), "Đơn thuốc phải được cập nhật boughtQuantity = 10");
         assertEquals(PrescriptionStatus.CLINIC_PURCHASE_COMPLETED, presc.getStatus());
-        verify(stockIssueRepository).save(any(StockIssue.class));
+        verify(stockMovementRepository).saveAll(anyList());
     }
 
     // =========================================================================
@@ -1724,7 +1680,7 @@ public class FinanceWorkflowUnitTest {
         assertEquals(new BigDecimal("0.00"), invoice.getTotalMedicineAmount());
         assertEquals(new BigDecimal("500000.00"), invoice.getTotalAmount());
         verify(prescriptionRepository, never()).findByIdForUpdate(anyLong());
-        verify(stockIssueRepository, never()).save(any(StockIssue.class));
+        verify(stockMovementRepository, never()).saveAll(any());
     }
 
     // =========================================================================
@@ -1742,14 +1698,10 @@ public class FinanceWorkflowUnitTest {
         presc.setBranch(mockBranch);
         presc.setStatus(PrescriptionStatus.PENDING);
 
-        Material mat = new Material();
-        mat.setMaterialId(10L);
-        mat.setMaterialName("Amoxicillin 500mg");
-
-        Medication med = new Medication();
-        med.setMedicationId(11L);
-        med.setMaterial(mat);
-        med.setDrugName("Amoxicillin 500mg");
+        InventoryItem med = new InventoryItem();
+        med.setItemId(10L);
+        med.setItemType(InventoryItemType.MEDICATION);
+        med.setItemName("Amoxicillin 500mg");
         med.setSalePrice(new BigDecimal("5000.00"));
 
         PrescriptionItem pItem = new PrescriptionItem();
@@ -1762,23 +1714,17 @@ public class FinanceWorkflowUnitTest {
         pItem.setUnitPrice(new BigDecimal("5000.00"));
         presc.setItems(new java.util.ArrayList<>(List.of(pItem)));
 
-        BranchInventory inv = new BranchInventory();
-        inv.setBranch(mockBranch);
-        inv.setMaterial(mat);
-        inv.setCurrentStock(new BigDecimal("100.00"));
-
-        MaterialBatch batch = new MaterialBatch();
+        InventoryBatch batch = new InventoryBatch();
         batch.setBatchId(12L);
         batch.setBatchNumber("AMOX-01");
-        batch.setMaterial(mat);
+        batch.setItem(med);
         batch.setBranch(mockBranch);
-        batch.setQuantityRemaining(new BigDecimal("100.00"));
+        batch.setQtyOnHand(new BigDecimal("100.00"));
         batch.setExpiryDate(LocalDate.now().plusMonths(12));
 
         when(prescriptionRepository.findByIdForUpdate(900L)).thenReturn(Optional.of(presc));
         when(prescriptionItemRepository.findByIdForUpdate(901L)).thenReturn(Optional.of(pItem));
-        when(branchInventoryRepository.findForUpdate(eq(1L), eq(10L))).thenReturn(Optional.of(inv));
-        when(materialBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(10L), any(LocalDate.class)))
+        when(inventoryBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(10L), any(LocalDate.class)))
                 .thenReturn(List.of(batch));
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -1816,14 +1762,10 @@ public class FinanceWorkflowUnitTest {
         presc.setBranch(mockBranch);
         presc.setStatus(PrescriptionStatus.PENDING);
 
-        Material mat = new Material();
-        mat.setMaterialId(10L);
-        mat.setMaterialName("Paracetamol 500mg");
-
-        Medication med = new Medication();
-        med.setMedicationId(11L);
-        med.setMaterial(mat);
-        med.setDrugName("Paracetamol 500mg");
+        InventoryItem med = new InventoryItem();
+        med.setItemId(10L);
+        med.setItemType(InventoryItemType.MEDICATION);
+        med.setItemName("Paracetamol 500mg");
         med.setSalePrice(new BigDecimal("5000.00"));
 
         PrescriptionItem pItem = new PrescriptionItem();
@@ -1836,23 +1778,17 @@ public class FinanceWorkflowUnitTest {
         pItem.setUnitPrice(new BigDecimal("5000.00"));
         presc.setItems(new java.util.ArrayList<>(List.of(pItem)));
 
-        BranchInventory inv = new BranchInventory();
-        inv.setBranch(mockBranch);
-        inv.setMaterial(mat);
-        inv.setCurrentStock(new BigDecimal("100.00"));
-
-        MaterialBatch batch = new MaterialBatch();
+        InventoryBatch batch = new InventoryBatch();
         batch.setBatchId(12L);
         batch.setBatchNumber("PARA-01");
-        batch.setMaterial(mat);
+        batch.setItem(med);
         batch.setBranch(mockBranch);
-        batch.setQuantityRemaining(new BigDecimal("100.00"));
+        batch.setQtyOnHand(new BigDecimal("100.00"));
         batch.setExpiryDate(LocalDate.now().plusMonths(12));
 
         when(prescriptionRepository.findByIdForUpdate(900L)).thenReturn(Optional.of(presc));
         when(prescriptionItemRepository.findByIdForUpdate(901L)).thenReturn(Optional.of(pItem));
-        when(branchInventoryRepository.findForUpdate(eq(1L), eq(10L))).thenReturn(Optional.of(inv));
-        when(materialBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(10L), any(LocalDate.class)))
+        when(inventoryBatchRepository.findAvailableBatchesFefoForUpdate(eq(1L), eq(10L), any(LocalDate.class)))
                 .thenReturn(List.of(batch));
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -1887,9 +1823,10 @@ public class FinanceWorkflowUnitTest {
         presc.setVisit(mockVisit);
         presc.setBranch(mockBranch);
 
-        Medication med = new Medication();
-        med.setMedicationId(11L);
-        med.setDrugName("Paracetamol");
+        InventoryItem med = new InventoryItem();
+        med.setItemId(11L);
+        med.setItemType(InventoryItemType.MEDICATION);
+        med.setItemName("Paracetamol");
         med.setSalePrice(new BigDecimal("5000.00"));
 
         PrescriptionItem pItem = new PrescriptionItem();
@@ -1975,9 +1912,10 @@ public class FinanceWorkflowUnitTest {
         presc.setVisit(mockVisit);
         presc.setBranch(mockBranch);
 
-        Medication medWithoutPrice = new Medication();
-        medWithoutPrice.setMedicationId(11L);
-        medWithoutPrice.setDrugName("Thuốc Thử Nghiệm");
+        InventoryItem medWithoutPrice = new InventoryItem();
+        medWithoutPrice.setItemId(11L);
+        medWithoutPrice.setItemType(InventoryItemType.MEDICATION);
+        medWithoutPrice.setItemName("Thuốc Thử Nghiệm");
         medWithoutPrice.setSalePrice(null); // Không có giá
 
         PrescriptionItem pItem = new PrescriptionItem();
@@ -2227,14 +2165,14 @@ public class FinanceWorkflowUnitTest {
                 branchRepository,
                 invoiceRepository,
                 patientProfileRepository,
-                paymentRepository,
+                financialTransactionRepository,
                 userRepository,
-                staffBranchAssignmentRepository
+                staffProfileRepository
         );
         com.cvdcms.service.PaymentAllocationService mockAllocationService = mock(com.cvdcms.service.PaymentAllocationService.class);
         org.springframework.test.util.ReflectionTestUtils.setField(controller, "paymentAllocationService", mockAllocationService);
 
-        Payment p = new Payment();
+        FinancialTransaction p = new FinancialTransaction();
         p.setPaymentId(101L);
         p.setPaymentCode("TT-101");
         p.setAmount(new BigDecimal("100000"));
@@ -2244,7 +2182,7 @@ public class FinanceWorkflowUnitTest {
         p.setPatientProfile(mockPatient);
         p.setCashier(mockAccountantStaff);
 
-        when(paymentRepository.findWithDetailsById(101L)).thenReturn(Optional.of(p));
+        when(financialTransactionRepository.findWithDetailsById(101L)).thenReturn(Optional.of(p));
         when(userRepository.hasActiveAdminRole(anyLong())).thenReturn(true);
 
         org.springframework.ui.ExtendedModelMap model = new org.springframework.ui.ExtendedModelMap();
@@ -2465,7 +2403,7 @@ public class FinanceWorkflowUnitTest {
 
         when(invoiceRepository.findByIdForUpdate(102L)).thenReturn(Optional.of(inv));
         when(invoiceItemRepository.findByInvoice_InvoiceIdOrderByLineOrderAscItemIdAsc(102L)).thenReturn(List.of(it));
-        when(refundRepository.save(any(Refund.class))).thenAnswer(i -> i.getArgument(0));
+        when(financialTransactionRepository.save(any(FinancialTransaction.class))).thenAnswer(i -> i.getArgument(0));
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(i -> i.getArgument(0));
         when(invoiceItemRepository.save(any(InvoiceItem.class))).thenAnswer(i -> i.getArgument(0));
 

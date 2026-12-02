@@ -7,14 +7,12 @@ import com.cvdcms.DTO.OperationalReportDTO;
 import com.cvdcms.DTO.ReportDashboardDTO;
 
 import com.cvdcms.DTO.PatientDebtSummaryDTO;
+import com.cvdcms.entity.FinancialTransaction;
 import com.cvdcms.entity.Invoice;
-import com.cvdcms.entity.OperatingExpense;
-import com.cvdcms.entity.Payment;
-import com.cvdcms.entity.Refund;
 import com.cvdcms.entity.Visit;
 import com.cvdcms.entity.enums.AppointmentSource;
-import com.cvdcms.entity.enums.PaymentMethod;
-import com.cvdcms.entity.enums.PaymentType;
+import com.cvdcms.entity.enums.FinancialPaymentMethod;
+import com.cvdcms.entity.enums.FinancialTxCategory;
 import com.cvdcms.entity.enums.VisitStatus;
 import com.cvdcms.entity.enums.VisitType;
 import com.cvdcms.repository.*;
@@ -48,10 +46,13 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class ReportServiceImpl implements ReportService {
 
+    private static final List<FinancialTxCategory> PAYMENT_AND_DEPOSIT = List.of(
+            FinancialTxCategory.PATIENT_PAYMENT, FinancialTxCategory.PATIENT_DEPOSIT);
+    private static final List<FinancialTxCategory> PAYMENT_ONLY = List.of(FinancialTxCategory.PATIENT_PAYMENT);
+    private static final List<FinancialTxCategory> REFUND_ONLY = List.of(FinancialTxCategory.PATIENT_REFUND);
+
     private final InvoiceRepository invoiceRepository;
-    private final PaymentRepository paymentRepository;
-    private final RefundRepository refundRepository;
-    private final OperatingExpenseRepository operatingExpenseRepository;
+    private final FinancialTransactionRepository financialTransactionRepository;
     private final VisitRepository visitRepository;
     private final AppointmentRepository appointmentRepository;
     private final PatientProfileRepository patientProfileRepository;
@@ -59,45 +60,31 @@ public class ReportServiceImpl implements ReportService {
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter DATETIME_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
-    /**
-     * [Hàm hỗ trợ]: Constructor tương thích gồm 6 repository cốt lõi (dùng cho test hoặc khởi tạo tối giản không kèm PatientProfileRepository).
-     */
     public ReportServiceImpl(
             InvoiceRepository invoiceRepository,
-            PaymentRepository paymentRepository,
-            RefundRepository refundRepository,
-            OperatingExpenseRepository operatingExpenseRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             VisitRepository visitRepository,
             AppointmentRepository appointmentRepository
     ) {
         this(
                 invoiceRepository,
-                paymentRepository,
-                refundRepository,
-                operatingExpenseRepository,
+                financialTransactionRepository,
                 visitRepository,
                 appointmentRepository,
                 null
         );
     }
 
-    /**
-     * [Hàm hỗ trợ]: Constructor chính được Spring tiêm đầy đủ các repository phục vụ truy vấn tổng hợp báo cáo doanh thu, hoàn tiền, chi phí, lịch hẹn, lượt khám và bệnh nhân mới.
-     */
     @Autowired
     public ReportServiceImpl(
             InvoiceRepository invoiceRepository,
-            PaymentRepository paymentRepository,
-            RefundRepository refundRepository,
-            OperatingExpenseRepository operatingExpenseRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             VisitRepository visitRepository,
             AppointmentRepository appointmentRepository,
             PatientProfileRepository patientProfileRepository
     ) {
         this.invoiceRepository = invoiceRepository;
-        this.paymentRepository = paymentRepository;
-        this.refundRepository = refundRepository;
-        this.operatingExpenseRepository = operatingExpenseRepository;
+        this.financialTransactionRepository = financialTransactionRepository;
         this.visitRepository = visitRepository;
         this.appointmentRepository = appointmentRepository;
         this.patientProfileRepository = patientProfileRepository;
@@ -119,8 +106,8 @@ public class ReportServiceImpl implements ReportService {
         dto.setFilterEndDate(endDate);
 
         // 1. Thực thu theo dòng tiền thực tế (Cash/Bank/POS - Refunds) theo nửa khoảng [startDt, endExclusive)
-        BigDecimal grossRealRevenue = toBigDecimal(paymentRepository.sumRealRevenueByBranches(branchIds, startDt, endExclusive));
-        BigDecimal totalRefund = toBigDecimal(refundRepository.sumRefundAmountByBranches(branchIds, startDt, endExclusive));
+        BigDecimal grossRealRevenue = toBigDecimal(financialTransactionRepository.sumRealRevenueByBranches(PAYMENT_AND_DEPOSIT, branchIds, startDt, endExclusive));
+        BigDecimal totalRefund = toBigDecimal(financialTransactionRepository.sumByCategoryAndBranches(FinancialTxCategory.PATIENT_REFUND, branchIds, startDt, endExclusive));
         BigDecimal netRealRevenue = grossRealRevenue.subtract(totalRefund);
         dto.setTotalRealRevenue(netRealRevenue);
         dto.setTotalRefundAmount(totalRefund);
@@ -134,7 +121,7 @@ public class ReportServiceImpl implements ReportService {
         }
 
         // 3. Chi phí vận hành & Chênh lệch thu chi vận hành
-        BigDecimal totalExpense = toBigDecimal(operatingExpenseRepository.sumActiveExpenses(branchIds, startDate, endDate));
+        BigDecimal totalExpense = toBigDecimal(financialTransactionRepository.sumActiveOperatingExpenses(branchIds, startDt, endExclusive));
         dto.setTotalExpenseAmount(totalExpense);
         dto.setOperatingMargin(netRealRevenue.subtract(dto.getTotalExpenseAmount()));
 
@@ -277,11 +264,16 @@ public class ReportServiceImpl implements ReportService {
         }
 
         // 2. Dòng tiền theo phương thức thanh toán theo nửa khoảng [startDt, endExclusive)
-        dto.setCashAmount(toBigDecimal(paymentRepository.sumAmountByMethodAndBranches(branchIds, PaymentMethod.CASH, PaymentType.PAYMENT, startDt, endExclusive)));
-        dto.setBankTransferAmount(toBigDecimal(paymentRepository.sumAmountByMethodAndBranches(branchIds, PaymentMethod.BANK_TRANSFER, PaymentType.PAYMENT, startDt, endExclusive)));
-        dto.setPosCardAmount(toBigDecimal(paymentRepository.sumAmountByMethodAndBranches(branchIds, PaymentMethod.POS_CARD, PaymentType.PAYMENT, startDt, endExclusive)));
-        dto.setDepositWalletAmount(toBigDecimal(paymentRepository.sumDepositWalletUsedByBranches(branchIds, startDt, endExclusive)));
-        dto.setNewDepositAmount(toBigDecimal(paymentRepository.sumAdvanceDepositByBranches(branchIds, startDt, endExclusive)));
+        dto.setCashAmount(toBigDecimal(financialTransactionRepository.sumAmountByMethodsAndBranches(
+                PAYMENT_ONLY, branchIds, List.of(FinancialPaymentMethod.CASH), startDt, endExclusive)));
+        dto.setBankTransferAmount(toBigDecimal(financialTransactionRepository.sumAmountByMethodsAndBranches(
+                PAYMENT_ONLY, branchIds, List.of(FinancialPaymentMethod.BANK_TRANSFER, FinancialPaymentMethod.VIETQR), startDt, endExclusive)));
+        dto.setPosCardAmount(toBigDecimal(financialTransactionRepository.sumAmountByMethodsAndBranches(
+                PAYMENT_ONLY, branchIds, List.of(FinancialPaymentMethod.CARD), startDt, endExclusive)));
+        dto.setDepositWalletAmount(toBigDecimal(financialTransactionRepository.sumDepositWalletUsedByBranches(
+                PAYMENT_ONLY, branchIds, startDt, endExclusive)));
+        dto.setNewDepositAmount(toBigDecimal(financialTransactionRepository.sumByCategoryAndBranches(
+                FinancialTxCategory.PATIENT_DEPOSIT, branchIds, startDt, endExclusive)));
 
         // Thực thu theo dòng tiền thực tế = Cash + Bank + POS + NewDeposit (không tính thanh toán từ ví cọc)
         BigDecimal grossCollected = dto.getCashAmount().add(dto.getBankTransferAmount())
@@ -289,13 +281,15 @@ public class ReportServiceImpl implements ReportService {
         dto.setTotalCollected(grossCollected);
 
         // 3. Hoàn tiền & Chi phí
-        BigDecimal totalRefund = toBigDecimal(refundRepository.sumRefundAmountByBranches(branchIds, startDt, endExclusive));
+        BigDecimal totalRefund = toBigDecimal(financialTransactionRepository.sumByCategoryAndBranches(
+                FinancialTxCategory.PATIENT_REFUND, branchIds, startDt, endExclusive));
         dto.setTotalRefundAmount(totalRefund);
-        List<Refund> periodRefunds = safeList(refundRepository.findAllRefundsForReport(branchIds, startDt, endExclusive));
+        List<FinancialTransaction> periodRefunds = safeList(financialTransactionRepository.findAllByCategoriesForReport(
+                REFUND_ONLY, branchIds, startDt, endExclusive, false));
         if (!periodRefunds.isEmpty()) {
             BigDecimal invRefund = BigDecimal.ZERO;
             BigDecimal walletRefund = BigDecimal.ZERO;
-            for (Refund ref : periodRefunds) {
+            for (FinancialTransaction ref : periodRefunds) {
                 BigDecimal refAmt = nz(ref.getAmount());
                 if (ref.getInvoice() == null) {
                     walletRefund = walletRefund.add(refAmt);
@@ -311,7 +305,7 @@ public class ReportServiceImpl implements ReportService {
         }
         dto.setNetRevenue(grossCollected.subtract(totalRefund));
 
-        BigDecimal activeExpenses = toBigDecimal(operatingExpenseRepository.sumActiveExpenses(branchIds, startDate, endDate));
+        BigDecimal activeExpenses = toBigDecimal(financialTransactionRepository.sumActiveOperatingExpenses(branchIds, startDt, endExclusive));
         dto.setOperatingExpenses(activeExpenses);
         dto.setOperatingMargin(dto.getNetRevenue().subtract(dto.getOperatingExpenses()));
 
@@ -442,7 +436,7 @@ public class ReportServiceImpl implements ReportService {
 
         // 2. Phân bổ thực thu thanh toán theo ngày (đã trừ hoàn tiền trong ngày để khớp KPI thực thu ròng) theo [startDt, endExclusive)
         LocalDateTime endExclusive = endDate.plusDays(1).atStartOfDay();
-        List<Object[]> pmtAmounts = paymentRepository.findDailyRealPaymentsForPeriod(branchIds, startDt, endExclusive);
+        List<Object[]> pmtAmounts = financialTransactionRepository.findDailyRealPaymentsForPeriod(PAYMENT_AND_DEPOSIT, branchIds, startDt, endExclusive);
         for (Object[] r : pmtAmounts) {
             if (r[0] != null) {
                 LocalDate d = ((LocalDateTime) r[0]).toLocalDate();
@@ -453,7 +447,7 @@ public class ReportServiceImpl implements ReportService {
                 }
             }
         }
-        List<Object[]> refundAmounts = refundRepository.findDailyRefundsForPeriod(branchIds, startDt, endExclusive);
+        List<Object[]> refundAmounts = financialTransactionRepository.findDailyRefundsForPeriod(branchIds, startDt, endExclusive);
         if (refundAmounts != null) {
             for (Object[] r : refundAmounts) {
                 if (r[0] != null) {

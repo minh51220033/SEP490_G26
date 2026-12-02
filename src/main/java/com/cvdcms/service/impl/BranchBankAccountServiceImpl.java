@@ -8,8 +8,8 @@ import com.cvdcms.entity.Invoice;
 import com.cvdcms.entity.SystemAuditLog;
 import com.cvdcms.entity.vo.BranchBankAccountVO;
 import com.cvdcms.repository.BranchRepository;
+import com.cvdcms.repository.FinancialTransactionRepository;
 import com.cvdcms.repository.InvoiceRepository;
-import com.cvdcms.repository.PaymentRepository;
 import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.BranchBankAccountService;
@@ -35,7 +35,7 @@ import java.util.regex.Pattern;
 public class BranchBankAccountServiceImpl implements BranchBankAccountService {
 
     private final BranchRepository branchRepository;
-    private final PaymentRepository paymentRepository;
+    private final FinancialTransactionRepository financialTransactionRepository;
     private final InvoiceRepository invoiceRepository;
     private final UserRepository userRepository;
     private final SystemAuditLogRepository systemAuditLogRepository;
@@ -44,14 +44,14 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
     @Autowired
     public BranchBankAccountServiceImpl(
             BranchRepository branchRepository,
-            PaymentRepository paymentRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             InvoiceRepository invoiceRepository,
             UserRepository userRepository,
             SystemAuditLogRepository systemAuditLogRepository,
             ObjectMapper objectMapper
     ) {
         this.branchRepository = branchRepository;
-        this.paymentRepository = paymentRepository;
+        this.financialTransactionRepository = financialTransactionRepository;
         this.invoiceRepository = invoiceRepository;
         this.userRepository = userRepository;
         this.systemAuditLogRepository = systemAuditLogRepository;
@@ -73,7 +73,7 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
             List<BranchBankAccountVO> sorted = new ArrayList<>(branch.getBankAccountsSafe());
             sorted.sort(accountComparator());
             for (BranchBankAccountVO b : sorted) {
-                boolean hasTx = b.getAccountId() != null && paymentRepository.existsByBankAccountId(b.getAccountId());
+                boolean hasTx = b.getAccountId() != null && financialTransactionRepository.countByBankAccountIdNative(b.getAccountId()) > 0;
                 dtos.add(mapToDTO(branch, b, hasTx));
             }
         }
@@ -109,7 +109,7 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
     public BranchBankAccountDTO getAccountById(Long accountId) {
         AccountLookup found = findAccountAcrossBranches(accountId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản ngân hàng ID: " + accountId));
-        boolean hasTx = paymentRepository.existsByBankAccountId(accountId);
+        boolean hasTx = financialTransactionRepository.countByBankAccountIdNative(accountId) > 0;
         return mapToDTO(found.branch(), found.account(), hasTx);
     }
 
@@ -247,7 +247,7 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
 
         validateAccountDTO(dto, targetBranch, accountId);
 
-        boolean hasTx = paymentRepository.existsByBankAccountId(accountId);
+        boolean hasTx = financialTransactionRepository.countByBankAccountIdNative(accountId) > 0;
         String newAccNum = dto.getAccountNumber().trim().replaceAll("\\s+", "");
         String newBin = dto.getBankBin().trim();
         String newBankName = dto.getBankName().trim();
@@ -377,7 +377,7 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy tài khoản ID: " + accountId));
 
-        boolean hasTx = paymentRepository.existsByBankAccountId(accountId);
+        boolean hasTx = financialTransactionRepository.countByBankAccountIdNative(accountId) > 0;
         if (hasTx) {
             throw new IllegalStateException("Tài khoản ngân hàng (" + account.getAccountNumber() + " - " + account.getBankName()
                     + ") đã được tham chiếu trong các giao dịch thu tiền trước đây. "

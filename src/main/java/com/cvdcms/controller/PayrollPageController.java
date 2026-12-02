@@ -49,7 +49,7 @@ public class PayrollPageController {
     private final StaffProfileRepository staffProfileRepository;
     private final ServiceRepository serviceRepository;
     private final UserRepository userRepository;
-    private final OperatingExpenseRepository operatingExpenseRepository;
+    private final FinancialTransactionRepository financialTransactionRepository;
 
     public PayrollPageController(
             PayrollService payrollService,
@@ -60,7 +60,7 @@ public class PayrollPageController {
             StaffProfileRepository staffProfileRepository,
             ServiceRepository serviceRepository,
             UserRepository userRepository,
-            OperatingExpenseRepository operatingExpenseRepository
+            FinancialTransactionRepository financialTransactionRepository
     ) {
         this.payrollService = payrollService;
         this.salaryAdvanceService = salaryAdvanceService;
@@ -70,7 +70,7 @@ public class PayrollPageController {
         this.staffProfileRepository = staffProfileRepository;
         this.serviceRepository = serviceRepository;
         this.userRepository = userRepository;
-        this.operatingExpenseRepository = operatingExpenseRepository;
+        this.financialTransactionRepository = financialTransactionRepository;
     }
 
     /**
@@ -256,9 +256,15 @@ public class PayrollPageController {
                 ? String.format("%04d-%02d", period.getYear(), period.getMonth())
                 : null;
 
-        OperatingExpense linkedExpense = null;
+        FinancialTransaction linkedExpense = null;
         if (period.getStatus() == PayrollStatus.PAID) {
-            linkedExpense = operatingExpenseRepository.findByPayrollId(period.getPeriodId()).orElse(null);
+            List<FinancialTransaction> linkedList = financialTransactionRepository.findByPayroll_PayrollIdAndTxCategoryIn(
+                    period.getPeriodId(),
+                    List.of(com.cvdcms.entity.enums.FinancialTxCategory.PAYROLL_PAYOUT,
+                            com.cvdcms.entity.enums.FinancialTxCategory.OPERATING_EXPENSE));
+            if (linkedList != null && !linkedList.isEmpty()) {
+                linkedExpense = linkedList.get(0);
+            }
         }
 
         List<ServiceCommission> lateCommissions = java.util.Collections.emptyList();
@@ -467,7 +473,7 @@ public class PayrollPageController {
         List<Long> allowedBranchIds = isPrivileged ? null : allowedBranches.stream().map(Branch::getBranchId).toList();
 
         Pageable pageable = PageRequest.of(page, size);
-        Page<SalaryAdvance> advances = salaryAdvanceService.getAdvances(
+        Page<FinancialTransaction> advances = salaryAdvanceService.getAdvances(
                 branchId,
                 allowedBranchIds,
                 status,
@@ -553,7 +559,7 @@ public class PayrollPageController {
                 return "redirect:/payroll/advances";
             }
 
-            SalaryAdvance created = salaryAdvanceService.createAdvanceRequest(dto, currentUserId);
+            FinancialTransaction created = salaryAdvanceService.createAdvanceRequest(dto, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Đã tạo yêu cầu tạm ứng lương thành công: " + created.getAdvanceCode());
         } catch (IllegalArgumentException | IllegalStateException | AccessDeniedException e) {
@@ -599,7 +605,7 @@ public class PayrollPageController {
     ) {
         try {
             Long currentUserId = getCurrentUserId(session);
-            SalaryAdvance paid = salaryAdvanceService.payAdvance(id, paymentMethod, currentUserId);
+            FinancialTransaction paid = salaryAdvanceService.payAdvance(id, paymentMethod, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Đã chi tạm ứng thành công cho " + paid.getStaff().getFullName()
                     + "! Đã tự động tạo phiếu chi chi phí vận hành.");
@@ -751,7 +757,7 @@ public class PayrollPageController {
         List<Long> allowedBranchIds = isPrivileged ? null : allowedBranches.stream().map(Branch::getBranchId).toList();
 
         Pageable pageable = PageRequest.of(page, size);
-        Page<OwnerDistribution> distributions = ownerDistributionService.getDistributions(allowedBranchIds, month, year, status, pageable);
+        Page<FinancialTransaction> distributions = ownerDistributionService.getDistributions(allowedBranchIds, month, year, status, pageable);
 
         List<StaffProfile> activeStaff = staffProfileRepository.findByStatus(com.cvdcms.entity.enums.StaffStatus.ACTIVE);
         List<com.cvdcms.DTO.StaffOptionDTO> staffOptions = activeStaff.stream()
@@ -789,7 +795,7 @@ public class PayrollPageController {
             return "redirect:/payroll/owner-distributions";
         }
         try {
-            OwnerDistribution dist = ownerDistributionService.createProposal(dto, currentUserId);
+            FinancialTransaction dist = ownerDistributionService.createProposal(dto, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Đã lập đề xuất phân chia lợi nhuận thành công: " + dist.getDistributionCode());
         } catch (Exception e) {

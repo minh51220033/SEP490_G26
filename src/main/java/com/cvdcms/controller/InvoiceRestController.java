@@ -139,7 +139,7 @@ public class InvoiceRestController {
         try {
             request.setInvoiceId(id);
             Long cashierUserId = getCurrentUserId(session);
-            Payment payment = paymentService.processPayment(request, cashierUserId);
+            FinancialTransaction payment = paymentService.processPayment(request, cashierUserId);
             Invoice updated = invoiceService.getInvoiceById(id);
             return ResponseEntity.ok(Map.of(
                     "success", true,

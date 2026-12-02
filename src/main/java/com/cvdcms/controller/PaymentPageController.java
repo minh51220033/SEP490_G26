@@ -6,23 +6,23 @@ import com.cvdcms.DTO.PaymentRequestDTO;
 import com.cvdcms.DTO.RefundRequestDTO;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.AssignmentStatus;
+import com.cvdcms.entity.enums.FinancialPaymentMethod;
+import com.cvdcms.entity.enums.FinancialTxCategory;
 import com.cvdcms.entity.enums.InvoicePaymentStatus;
 import com.cvdcms.entity.enums.InvoiceStatus;
 import com.cvdcms.entity.enums.PaymentMethod;
 import com.cvdcms.entity.enums.PaymentType;
 import com.cvdcms.entity.enums.RefundMethod;
 import com.cvdcms.repository.BranchRepository;
+import com.cvdcms.repository.FinancialTransactionRepository;
 import com.cvdcms.repository.InvoiceRepository;
-import com.cvdcms.repository.OperatingExpenseRepository;
 import com.cvdcms.repository.PatientProfileRepository;
-import com.cvdcms.repository.PaymentRepository;
-import com.cvdcms.repository.RefundRepository;
 import com.cvdcms.repository.StaffProfileRepository;
-import com.cvdcms.repository.SupplierPaymentRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.DebtService;
 import com.cvdcms.service.PaymentService;
 import com.cvdcms.service.RefundService;
+import com.cvdcms.service.impl.PaymentServiceImpl;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -51,6 +51,8 @@ import java.util.List;
 public class PaymentPageController {
 
     private static final DateTimeFormatter VN_DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final List<FinancialTxCategory> PAYMENT_AND_DEPOSIT = List.of(
+            FinancialTxCategory.PATIENT_PAYMENT, FinancialTxCategory.PATIENT_DEPOSIT);
 
     private final PaymentService paymentService;
     private final RefundService refundService;
@@ -58,7 +60,7 @@ public class PaymentPageController {
     private final BranchRepository branchRepository;
     private final InvoiceRepository invoiceRepository;
     private final PatientProfileRepository patientProfileRepository;
-    private final PaymentRepository paymentRepository;
+    private final FinancialTransactionRepository financialTransactionRepository;
     private final UserRepository userRepository;
     private final StaffProfileRepository staffProfileRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -69,30 +71,15 @@ public class PaymentPageController {
     private com.cvdcms.service.CashierOverviewService cashierOverviewService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.InvoiceService invoiceService;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private RefundRepository refundRepository;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private OperatingExpenseRepository operatingExpenseRepository;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private SupplierPaymentRepository supplierPaymentRepository;
 
-    /**
-     * [Hàm hỗ trợ]: Tiêm `CashierOverviewService` phục vụ kiểm thử hoặc cấu hình phụ thuộc tùy chọn.
-     */
     public void setCashierOverviewService(com.cvdcms.service.CashierOverviewService cashierOverviewService) {
         this.cashierOverviewService = cashierOverviewService;
     }
 
-    /**
-     * [Hàm hỗ trợ]: Tiêm `InvoiceService` phục vụ tính toán chỉ số tài chính tổng quan trên dashboard thu ngân.
-     */
     public void setInvoiceService(com.cvdcms.service.InvoiceService invoiceService) {
         this.invoiceService = invoiceService;
     }
 
-    /**
-     * [Hàm hỗ trợ]: Khởi tạo controller thu ngân với các service thanh toán, hoàn tiền, công nợ và các repository nền tảng.
-     */
     @org.springframework.beans.factory.annotation.Autowired
     public PaymentPageController(
             PaymentService paymentService,
@@ -101,7 +88,7 @@ public class PaymentPageController {
             BranchRepository branchRepository,
             InvoiceRepository invoiceRepository,
             PatientProfileRepository patientProfileRepository,
-            PaymentRepository paymentRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             UserRepository userRepository,
             StaffProfileRepository staffProfileRepository
     ) {
@@ -111,14 +98,11 @@ public class PaymentPageController {
         this.branchRepository = branchRepository;
         this.invoiceRepository = invoiceRepository;
         this.patientProfileRepository = patientProfileRepository;
-        this.paymentRepository = paymentRepository;
+        this.financialTransactionRepository = financialTransactionRepository;
         this.userRepository = userRepository;
         this.staffProfileRepository = staffProfileRepository;
     }
 
-    /**
-     * [Hàm hỗ trợ]: Constructor mở rộng kèm `TreatmentPlanRepository` phục vụ kiểm thử hoặc khởi tạo thủ công.
-     */
     public PaymentPageController(
             PaymentService paymentService,
             RefundService refundService,
@@ -126,13 +110,13 @@ public class PaymentPageController {
             BranchRepository branchRepository,
             InvoiceRepository invoiceRepository,
             PatientProfileRepository patientProfileRepository,
-            PaymentRepository paymentRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             UserRepository userRepository,
             StaffProfileRepository staffProfileRepository,
             com.cvdcms.repository.TreatmentPlanRepository treatmentPlanRepository
     ) {
         this(paymentService, refundService, debtService, branchRepository, invoiceRepository,
-                patientProfileRepository, paymentRepository, userRepository, staffProfileRepository);
+                patientProfileRepository, financialTransactionRepository, userRepository, staffProfileRepository);
         this.treatmentPlanRepository = treatmentPlanRepository;
     }
 
@@ -288,15 +272,21 @@ public class PaymentPageController {
         int safePage = Math.max(0, page);
         int safeSize = size <= 0 ? 10 : Math.min(size, 100);
 
-        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "paidAt"));
-        Page<Payment> paymentPage = paymentService.getPayments(effectiveBranchId, paymentType, paymentMethod, keyword, startDt, endDt, pageable);
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "transactedAt"));
+        Page<FinancialTransaction> paymentPage = paymentService.getPayments(effectiveBranchId, paymentType, paymentMethod, keyword, startDt, endDt, pageable);
 
         long totalItems = paymentPage.getTotalElements();
         long fromItem = paymentPage.getContent().isEmpty() ? 0 : (long) safePage * safeSize + 1;
         long toItem = paymentPage.getContent().isEmpty() ? 0 : Math.min((long) (safePage + 1) * safeSize, totalItems);
 
-        BigDecimal filteredTotalAmount = safeMoney(paymentRepository != null
-                ? paymentRepository.sumFilteredPayments(effectiveBranchId, paymentType, paymentMethod, startDt, endDt, keyword)
+        List<FinancialTxCategory> sumCategories = paymentType == null
+                ? PAYMENT_AND_DEPOSIT
+                : List.of(paymentType == PaymentType.ADVANCE_DEPOSIT
+                        ? FinancialTxCategory.PATIENT_DEPOSIT
+                        : FinancialTxCategory.PATIENT_PAYMENT);
+        BigDecimal filteredTotalAmount = safeMoney(financialTransactionRepository != null
+                ? financialTransactionRepository.sumFilteredPatientTransactions(
+                        sumCategories, effectiveBranchId, PaymentServiceImpl.toFinancialPaymentMethods(paymentMethod), startDt, endDt, keyword)
                 : null);
 
         model.addAttribute("payments", paymentPage.getContent());
@@ -554,11 +544,11 @@ public class PaymentPageController {
             }
 
             if (hasValidBranchScope) {
-                filteredTotalIncome = safeMoney(paymentRepository != null
-                        ? paymentRepository.sumRealRevenueByBranches(cashflowBranchIds, filterStartDt, cashflowEndExclusive)
+                filteredTotalIncome = safeMoney(financialTransactionRepository != null
+                        ? financialTransactionRepository.sumRealRevenueByBranches(PAYMENT_AND_DEPOSIT, cashflowBranchIds, filterStartDt, cashflowEndExclusive)
                         : null);
-                filteredRefundExpense = safeMoney(refundRepository != null
-                        ? refundRepository.sumRefundAmountByBranches(cashflowBranchIds, filterStartDt, cashflowEndExclusive)
+                filteredRefundExpense = safeMoney(financialTransactionRepository != null
+                        ? financialTransactionRepository.sumByCategoryAndBranches(FinancialTxCategory.PATIENT_REFUND, cashflowBranchIds, filterStartDt, cashflowEndExclusive)
                         : null);
                 filteredCustomerNetIncome = filteredTotalIncome.subtract(filteredRefundExpense);
             }
@@ -626,29 +616,21 @@ public class PaymentPageController {
                         Math.max(0, paymentPageNumber),
                         10,
                         Sort.by(
-                                Sort.Order.desc("paidAt"),
-                                Sort.Order.desc("paymentId")
+                                Sort.Order.desc("transactedAt"),
+                                Sort.Order.desc("txId")
                         )
                 );
 
-                Page<Payment> paymentResult;
+                Page<FinancialTransaction> paymentResult;
 
                 if (paymentDateRangeInvalid) {
                     paymentResult = Page.empty(paymentPageable);
-                } else if (allowedBranchIds == null) {
-                    // Admin xem giao dịch ở mọi chi nhánh có lọc ngày
-                    paymentResult = paymentRepository.findPaymentsByPatientAndDates(
-                            patient.getProfileId(),
-                            paymentStartDt,
-                            paymentEndDt,
-                            paymentPageable
-                    );
-                } else if (allowedBranchIds.isEmpty()) {
-                    // Không có chi nhánh được phép: không trả giao dịch
+                } else if (allowedBranchIds != null && allowedBranchIds.isEmpty()) {
                     paymentResult = Page.empty(paymentPageable);
                 } else {
-                    paymentResult = paymentRepository.findPaymentsByPatientAndBranchesAndDates(
+                    paymentResult = financialTransactionRepository.findPatientPaymentsByDates(
                             patient.getProfileId(),
+                            PAYMENT_AND_DEPOSIT,
                             allowedBranchIds,
                             paymentStartDt,
                             paymentEndDt,
@@ -667,18 +649,14 @@ public class PaymentPageController {
                     );
 
                     if (!paymentDateRangeInvalid) {
-                        paymentResult = (allowedBranchIds == null)
-                                ? paymentRepository.findPaymentsByPatientAndDates(
-                                        patient.getProfileId(),
-                                        paymentStartDt,
-                                        paymentEndDt,
-                                        paymentPageable)
-                                : paymentRepository.findPaymentsByPatientAndBranchesAndDates(
-                                        patient.getProfileId(),
-                                        allowedBranchIds,
-                                        paymentStartDt,
-                                        paymentEndDt,
-                                        paymentPageable);
+                        paymentResult = financialTransactionRepository.findPatientPaymentsByDates(
+                                patient.getProfileId(),
+                                PAYMENT_AND_DEPOSIT,
+                                allowedBranchIds,
+                                paymentStartDt,
+                                paymentEndDt,
+                                paymentPageable
+                        );
                     }
                 }
 
@@ -851,7 +829,7 @@ public class PaymentPageController {
     ) {
         try {
             Long cashierUserId = getCurrentUserId(session);
-            Payment payment = paymentService.processPayment(request, cashierUserId);
+            FinancialTransaction payment = paymentService.processPayment(request, cashierUserId);
             redirectAttributes.addFlashAttribute("successMessage", "Ghi nhận thanh toán " + payment.getPaymentCode() + " thành công (" + payment.getAmount() + " đ)!");
             if (returnUrl != null && !returnUrl.isBlank()) {
                 return "redirect:" + returnUrl;
@@ -974,7 +952,7 @@ public class PaymentPageController {
     ) {
         Long currentUserId = getCurrentUserId(session);
         populateUserAndSidebar(model, session, "payments");
-        Payment payment = paymentService.getPaymentById(id);
+        FinancialTransaction payment = paymentService.getPaymentById(id);
         resolveBranchId(payment.getBranch().getBranchId(), currentUserId);
         model.addAttribute("payment", payment);
         List<com.cvdcms.DTO.PaymentAllocationDTO> allocations = java.util.Collections.emptyList();
@@ -1012,8 +990,8 @@ public class PaymentPageController {
         LocalDateTime startDt = startDate != null ? startDate.atStartOfDay() : null;
         LocalDateTime endDt = endDate != null ? endDate.atTime(LocalTime.MAX) : null;
 
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "paidAt"));
-        Page<Payment> depositPage = paymentService.getPayments(
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "transactedAt"));
+        Page<FinancialTransaction> depositPage = paymentService.getPayments(
                 effectiveBranchId,
                 PaymentType.ADVANCE_DEPOSIT,
                 null,
@@ -1036,8 +1014,9 @@ public class PaymentPageController {
         model.addAttribute("fromItem", fromItem);
         model.addAttribute("toItem", toItem);
 
-        BigDecimal filteredTotalAmount = safeMoney(paymentRepository != null
-                ? paymentRepository.sumFilteredPayments(effectiveBranchId, PaymentType.ADVANCE_DEPOSIT, null, startDt, endDt, keyword)
+        BigDecimal filteredTotalAmount = safeMoney(financialTransactionRepository != null
+                ? financialTransactionRepository.sumFilteredPatientTransactions(
+                        List.of(FinancialTxCategory.PATIENT_DEPOSIT), effectiveBranchId, null, startDt, endDt, keyword)
                 : null);
 
         model.addAttribute("selectedBranchId", effectiveBranchId);
@@ -1105,7 +1084,7 @@ public class PaymentPageController {
         try {
             Long cashierUserId = getCurrentUserId(session);
 
-            Payment deposit = paymentService.processAdvanceDeposit(
+            FinancialTransaction deposit = paymentService.processAdvanceDeposit(
                     request, cashierUserId
             );
 
@@ -1154,8 +1133,8 @@ public class PaymentPageController {
         int safePage = Math.max(0, page);
         int safeSize = size <= 0 ? 10 : Math.min(size, 100);
 
-        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "refundedAt"));
-        Page<Refund> refundPage = refundService.getRefunds(effectiveBranchId, refundMethod, keyword, startDt, endDt, pageable);
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "transactedAt"));
+        Page<FinancialTransaction> refundPage = refundService.getRefunds(effectiveBranchId, refundMethod, keyword, startDt, endDt, pageable);
 
         long totalItems = refundPage.getTotalElements();
         long fromItem = refundPage.getContent().isEmpty() ? 0 : (long) safePage * safeSize + 1;
@@ -1171,8 +1150,13 @@ public class PaymentPageController {
         model.addAttribute("toItem", toItem);
         model.addAttribute("branches", allowedBranches);
         model.addAttribute("selectedBranchId", effectiveBranchId);
-        BigDecimal filteredTotalAmount = safeMoney(refundRepository != null
-                ? refundRepository.sumFilteredRefunds(effectiveBranchId, refundMethod, startDt, endDt, keyword)
+        List<FinancialPaymentMethod> refundMethods = refundMethod == null ? null
+                : (refundMethod == RefundMethod.CASH
+                        ? List.of(FinancialPaymentMethod.CASH)
+                        : List.of(FinancialPaymentMethod.BANK_TRANSFER, FinancialPaymentMethod.VIETQR));
+        BigDecimal filteredTotalAmount = safeMoney(financialTransactionRepository != null
+                ? financialTransactionRepository.sumFilteredPatientTransactions(
+                        List.of(FinancialTxCategory.PATIENT_REFUND), effectiveBranchId, refundMethods, startDt, endDt, keyword)
                 : null);
 
         model.addAttribute("selectedRefundMethod", refundMethod);
@@ -1199,7 +1183,7 @@ public class PaymentPageController {
     ) {
         try {
             Long staffUserId = getCurrentUserId(session);
-            Refund refund = refundService.processRefund(request, staffUserId);
+            FinancialTransaction refund = refundService.processRefund(request, staffUserId);
 
             redirectAttributes.addFlashAttribute(
                     "successMessage",

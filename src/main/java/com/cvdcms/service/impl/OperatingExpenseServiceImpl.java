@@ -2,14 +2,16 @@ package com.cvdcms.service.impl;
 
 import com.cvdcms.DTO.OperatingExpenseRequestDTO;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.OperatingExpense;
-import com.cvdcms.entity.User;
-import com.cvdcms.entity.enums.AssignmentStatus;
-import com.cvdcms.entity.enums.ExpenseSourceType;
-import com.cvdcms.entity.enums.RefundMethod;
+import com.cvdcms.entity.FinancialTransaction;
 import com.cvdcms.entity.SystemAuditLog;
+import com.cvdcms.entity.User;
+import com.cvdcms.entity.enums.ExpenseSourceType;
+import com.cvdcms.entity.enums.FinancialDirection;
+import com.cvdcms.entity.enums.FinancialTxCategory;
+import com.cvdcms.entity.enums.FinancialTxStatus;
+import com.cvdcms.entity.enums.RefundMethod;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.OperatingExpenseRepository;
+import com.cvdcms.repository.FinancialTransactionRepository;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.repository.UserRepository;
@@ -25,20 +27,23 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * [Phân hệ]: Tài chính - Chi phí hoạt động phòng khám
- * [Vai trò]: Triển khai nghiệp vụ quản lý phiếu chi vận hành (lọc, xem chi tiết, lập phiếu thủ công, cập nhật kèm audit log, hủy phiếu và tổng hợp chi phí hiệu lực).
+ * [Vai trò]: Triển khai nghiệp vụ quản lý phiếu chi vận hành trên bảng {@code financial_transactions} (lọc, xem chi tiết, lập phiếu thủ công, cập nhật kèm audit log, hủy phiếu và tổng hợp chi phí hiệu lực).
  */
 @Service
 @Transactional
 public class OperatingExpenseServiceImpl implements OperatingExpenseService {
 
-    private final OperatingExpenseRepository operatingExpenseRepository;
+    private final FinancialTransactionRepository financialTransactionRepository;
     private final BranchRepository branchRepository;
     private final StaffProfileRepository staffProfileRepository;
     private final UserRepository userRepository;
@@ -46,13 +51,13 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
 
     @org.springframework.beans.factory.annotation.Autowired
     public OperatingExpenseServiceImpl(
-            OperatingExpenseRepository operatingExpenseRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
             UserRepository userRepository,
             SystemAuditLogRepository systemAuditLogRepository
     ) {
-        this.operatingExpenseRepository = operatingExpenseRepository;
+        this.financialTransactionRepository = financialTransactionRepository;
         this.branchRepository = branchRepository;
         this.staffProfileRepository = staffProfileRepository;
         this.userRepository = userRepository;
@@ -60,21 +65,17 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
     }
 
     public OperatingExpenseServiceImpl(
-            OperatingExpenseRepository operatingExpenseRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             BranchRepository branchRepository,
             StaffProfileRepository staffProfileRepository,
             UserRepository userRepository
     ) {
-        this(operatingExpenseRepository, branchRepository, staffProfileRepository, userRepository, null);
+        this(financialTransactionRepository, branchRepository, staffProfileRepository, userRepository, null);
     }
 
-    /**
-     * [Chức năng]: Tìm kiếm và phân trang danh sách phiếu chi vận hành theo chi nhánh, danh mục, nguồn chi, phương thức, khoảng ngày, trạng thái hủy và từ khóa.
-     * [Mục đích]: Áp dụng giới hạn phạm vi chi nhánh được phép (allowedBranchIds) để chống xem chéo chi nhánh và truy vấn OperatingExpenseRepository.findFilteredExpenses.
-     */
     @Override
     @Transactional(readOnly = true)
-    public Page<OperatingExpense> getExpenses(
+    public Page<FinancialTransaction> getExpenses(
             Long branchId,
             List<Long> allowedBranchIds,
             String category,
@@ -86,44 +87,30 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
             String keyword,
             Pageable pageable
     ) {
-        List<Long> targetBranchIds;
-        if (allowedBranchIds != null) {
-            if (allowedBranchIds.isEmpty()) {
-                return new PageImpl<>(Collections.emptyList(), pageable, 0);
-            }
-            if (branchId != null) {
-                if (!allowedBranchIds.contains(branchId)) {
-                    return new PageImpl<>(Collections.emptyList(), pageable, 0);
-                }
-                targetBranchIds = List.of(branchId);
-            } else {
-                targetBranchIds = allowedBranchIds;
-            }
-        } else {
-            targetBranchIds = branchId != null ? List.of(branchId) : null;
+        List<Long> targetBranchIds = resolveTargetBranchIds(branchId, allowedBranchIds);
+        if (targetBranchIds != null && targetBranchIds.isEmpty()) {
+            return new PageImpl<>(Collections.emptyList(), pageable, 0);
         }
 
-        return operatingExpenseRepository.findFilteredExpenses(
-                targetBranchIds,
-                category,
-                sourceType,
-                paymentMethod,
-                startDate,
-                endDate,
-                isCancelled,
-                keyword,
-                pageable
-        );
+        List<FinancialTransaction> all = financialTransactionRepository.findOperatingExpensesByBranches(targetBranchIds);
+        List<FinancialTransaction> filtered = filterExpenses(
+                all, category, sourceType, paymentMethod, startDate, endDate, isCancelled, keyword);
+
+        if (pageable == null || pageable.isUnpaged()) {
+            return new PageImpl<>(filtered);
+        }
+        int start = (int) pageable.getOffset();
+        if (start >= filtered.size()) {
+            return new PageImpl<>(Collections.emptyList(), pageable, filtered.size());
+        }
+        int end = Math.min(start + pageable.getPageSize(), filtered.size());
+        return new PageImpl<>(filtered.subList(start, end), pageable, filtered.size());
     }
 
-    /**
-     * [Chức năng]: Lấy thông tin chi tiết của một phiếu chi vận hành theo ID.
-     * [Mục đích]: Tải đầy đủ chi tiết phiếu chi kèm kiểm tra quyền truy cập chi nhánh nếu người dùng không phải Admin.
-     */
     @Override
     @Transactional(readOnly = true)
-    public OperatingExpense getExpenseDetail(Long expenseId, Long currentUserId) {
-        OperatingExpense expense = operatingExpenseRepository.findWithDetailsById(expenseId)
+    public FinancialTransaction getExpenseDetail(Long expenseId, Long currentUserId) {
+        FinancialTransaction expense = financialTransactionRepository.findWithDetailsById(expenseId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu chi với ID: " + expenseId));
 
         if (currentUserId != null && !userRepository.hasActiveAdminRole(currentUserId)) {
@@ -133,12 +120,8 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
         return expense;
     }
 
-    /**
-     * [Chức năng]: Lập mới một phiếu chi vận hành thủ công (MANUAL) tại chi nhánh chỉ định.
-     * [Mục đích]: Xác thực đăng nhập và quyền chi nhánh (FINANCE_EXPENSES), lưu chữ ký số nếu có, thiết lập nguồn MANUAL và lưu bản ghi vào bảng operating_expenses.
-     */
     @Override
-    public OperatingExpense createManualExpense(OperatingExpenseRequestDTO dto, Long currentUserId) {
+    public FinancialTransaction createManualExpense(OperatingExpenseRequestDTO dto, Long currentUserId) {
         if (currentUserId == null) {
             throw new AccessDeniedException("Người dùng chưa đăng nhập");
         }
@@ -151,11 +134,18 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
         Branch branch = branchRepository.findById(dto.getBranchId())
                 .orElseThrow(() -> new IllegalArgumentException("Chi nhánh không tồn tại"));
 
-        OperatingExpense expense = new OperatingExpense();
+        LocalDate expenseDate = dto.getExpenseDate() != null ? dto.getExpenseDate() : LocalDate.now();
+
+        FinancialTransaction expense = new FinancialTransaction();
+        expense.setDirection(FinancialDirection.OUT);
+        expense.setTxCategory(FinancialTxCategory.OPERATING_EXPENSE);
+        expense.setStatus(FinancialTxStatus.COMPLETED);
+        expense.setExpenseCode("CP" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase());
         expense.setBranch(branch);
         expense.setCategory(dto.getCategory().trim());
         expense.setAmount(dto.getAmount());
-        expense.setExpenseDate(dto.getExpenseDate() != null ? dto.getExpenseDate() : LocalDate.now());
+        expense.setExpenseDate(expenseDate);
+        expense.setTransactedAt(expenseDate.atTime(LocalDateTime.now().toLocalTime()));
         expense.setRecipientName(dto.getRecipientName() != null ? dto.getRecipientName().trim() : null);
         expense.setPaymentMethod(dto.getPaymentMethod() != null ? dto.getPaymentMethod() : RefundMethod.BANK_TRANSFER);
         expense.setSourceType(ExpenseSourceType.MANUAL);
@@ -167,15 +157,11 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
         expense.setCreatedBy(currentUser);
         expense.setIsCancelled(false);
 
-        return operatingExpenseRepository.save(expense);
+        return financialTransactionRepository.save(expense);
     }
 
-    /**
-     * [Chức năng]: Hủy mềm một phiếu chi vận hành thủ công kèm lý do, người hủy và thời điểm hủy.
-     * [Mục đích]: Kiểm tra quyền chi nhánh, chặn hủy phiếu chi tự động từ bảng lương/tạm ứng hoặc phiếu đã hủy trước đó, sau đó cập nhật cờ isCancelled trong bảng operating_expenses.
-     */
     @Override
-    public OperatingExpense cancelExpense(Long expenseId, String reason, Long currentUserId) {
+    public FinancialTransaction cancelExpense(Long expenseId, String reason, Long currentUserId) {
         if (currentUserId == null) {
             throw new AccessDeniedException("Người dùng chưa đăng nhập");
         }
@@ -183,7 +169,7 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
         User currentUser = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thông tin người dùng"));
 
-        OperatingExpense expense = operatingExpenseRepository.findById(expenseId)
+        FinancialTransaction expense = financialTransactionRepository.findById(expenseId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu chi với ID: " + expenseId));
 
         validateBranchAccess(expense.getBranch().getBranchId(), currentUserId);
@@ -202,36 +188,36 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
         expense.setCancelledBy(currentUser);
         expense.setCancelledAt(LocalDateTime.now());
 
-        return operatingExpenseRepository.save(expense);
+        return financialTransactionRepository.save(expense);
     }
 
-    /**
-     * [Chức năng]: Hủy tự động phiếu chi vận hành gắn với một kỳ lương khi kỳ lương bị hủy hoặc trả về.
-     * [Mục đích]: Tìm phiếu chi theo payrollPeriodId và cập nhật trạng thái hủy mềm để đảm bảo chi phí thực tế khớp với trạng thái bảng lương.
-     */
     @Override
     public void cancelAutomatedPayrollExpense(Long periodId, String reason, Long currentUserId) {
         if (periodId == null) {
             return;
         }
-        operatingExpenseRepository.findByPayrollId(periodId).ifPresent(expense -> {
+        List<FinancialTransaction> linked = financialTransactionRepository.findByPayroll_PayrollIdAndTxCategoryIn(
+                periodId, List.of(FinancialTxCategory.PAYROLL_PAYOUT, FinancialTxCategory.OPERATING_EXPENSE));
+        if (linked == null || linked.isEmpty()) {
+            List<FinancialTransaction> all = financialTransactionRepository.findOperatingExpensesByBranches(null);
+            linked = all == null ? List.of() : all.stream()
+                    .filter(e -> periodId.equals(e.getPayrollPeriodId()))
+                    .toList();
+        }
+        User currentUser = currentUserId != null ? userRepository.findById(currentUserId).orElse(null) : null;
+        for (FinancialTransaction expense : linked) {
             if (!Boolean.TRUE.equals(expense.getIsCancelled())) {
                 expense.setIsCancelled(true);
                 expense.setCancelledReason(reason != null ? reason.trim() : "Hủy phiếu chi do bảng lương bị từ chối/hủy");
-                User currentUser = currentUserId != null ? userRepository.findById(currentUserId).orElse(null) : null;
                 expense.setCancelledBy(currentUser);
                 expense.setCancelledAt(LocalDateTime.now());
-                operatingExpenseRepository.save(expense);
+                financialTransactionRepository.save(expense);
             }
-        });
+        }
     }
 
-    /**
-     * [Chức năng]: Cập nhật thông tin phiếu chi vận hành thủ công (MANUAL) và ghi nhận nhật ký kiểm toán thay đổi.
-     * [Mục đích]: Kiểm tra quyền trên chi nhánh cũ và chi nhánh mới, chặn sửa phiếu tự động hoặc đã hủy, yêu cầu bắt buộc có lý do chỉnh sửa, lưu cập nhật vào operating_expenses và ghi bản ghi JSON cũ/mới vào system_audit_logs.
-     */
     @Override
-    public OperatingExpense updateManualExpense(Long expenseId, OperatingExpenseRequestDTO dto, String editReason, Long currentUserId) {
+    public FinancialTransaction updateManualExpense(Long expenseId, OperatingExpenseRequestDTO dto, String editReason, Long currentUserId) {
         if (currentUserId == null) {
             throw new AccessDeniedException("Người dùng chưa đăng nhập");
         }
@@ -239,7 +225,7 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
         User currentUser = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy thông tin người dùng"));
 
-        OperatingExpense expense = operatingExpenseRepository.findById(expenseId)
+        FinancialTransaction expense = financialTransactionRepository.findById(expenseId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu chi với ID: " + expenseId));
 
         if (expense.getSourceType() != ExpenseSourceType.MANUAL) {
@@ -259,12 +245,11 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
             throw new IllegalArgumentException("Bắt buộc nhập lý do chỉnh sửa phiếu chi.");
         }
 
-        // Lưu đúng dữ liệu trước khi sửa (bao gồm chi nhánh cũ trước khi cập nhật sang chi nhánh mới)
         BigDecimal oldAmount = expense.getAmount();
         String oldCategory = expense.getCategory();
         LocalDate oldExpenseDate = expense.getExpenseDate();
         String oldRecipient = expense.getRecipientName();
-        RefundMethod oldMethod = expense.getPaymentMethod();
+        RefundMethod oldMethod = expense.getRefundMethod();
         String oldDescription = expense.getDescription();
         Long oldBranchId = expense.getBranch() != null ? expense.getBranch().getBranchId() : null;
 
@@ -275,9 +260,12 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
             expense.setBranch(newBranch);
         }
 
+        LocalDate newDate = dto.getExpenseDate() != null ? dto.getExpenseDate() : LocalDate.now();
         expense.setCategory(dto.getCategory().trim());
         expense.setAmount(dto.getAmount());
-        expense.setExpenseDate(dto.getExpenseDate() != null ? dto.getExpenseDate() : LocalDate.now());
+        expense.setExpenseDate(newDate);
+        expense.setTransactedAt(newDate.atTime(
+                expense.getTransactedAt() != null ? expense.getTransactedAt().toLocalTime() : LocalDateTime.now().toLocalTime()));
         expense.setRecipientName(dto.getRecipientName() != null ? dto.getRecipientName().trim() : null);
         expense.setPaymentMethod(dto.getPaymentMethod() != null ? dto.getPaymentMethod() : RefundMethod.BANK_TRANSFER);
         expense.setDescription(dto.getDescription() != null ? dto.getDescription().trim() : "");
@@ -286,7 +274,10 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
                     dto.getSignatureData(), "expense"));
         }
 
-        OperatingExpense saved = operatingExpenseRepository.save(expense);
+        FinancialTransaction saved = financialTransactionRepository.save(expense);
+        if (saved == null) {
+            saved = expense;
+        }
 
         if (systemAuditLogRepository != null) {
             try {
@@ -305,7 +296,7 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
                 newValues.put("category", saved.getCategory());
                 newValues.put("expenseDate", saved.getExpenseDate() != null ? saved.getExpenseDate().toString() : null);
                 newValues.put("recipientName", saved.getRecipientName());
-                newValues.put("paymentMethod", saved.getPaymentMethod() != null ? saved.getPaymentMethod().name() : null);
+                newValues.put("paymentMethod", saved.getRefundMethod() != null ? saved.getRefundMethod().name() : null);
                 newValues.put("description", saved.getDescription());
                 newValues.put("branchId", saved.getBranch() != null ? saved.getBranch().getBranchId() : null);
                 newValues.put("editReason", editReason.trim());
@@ -314,7 +305,7 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
                 auditLog.setUser(currentUser);
                 auditLog.setBranch(saved.getBranch());
                 auditLog.setAction("UPDATE_MANUAL_EXPENSE");
-                auditLog.setEntityTable("operating_expenses");
+                auditLog.setEntityTable("financial_transactions");
                 auditLog.setEntityId(saved.getExpenseId());
                 auditLog.setOldValuesJson(mapper.writeValueAsString(oldValues));
                 auditLog.setNewValuesJson(mapper.writeValueAsString(newValues));
@@ -327,20 +318,12 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
         return saved;
     }
 
-    /**
-     * [Chức năng]: Tính tổng số tiền các phiếu chi vận hành còn hiệu lực theo chi nhánh và khoảng ngày.
-     * [Mục đích]: Ủy quyền sang hàm tổng hợp chi phí đầy đủ tham số để phục vụ báo cáo và thẻ tổng quan.
-     */
     @Override
     @Transactional(readOnly = true)
     public BigDecimal getTotalActiveExpenses(Long branchId, List<Long> allowedBranchIds, LocalDate startDate, LocalDate endDate) {
         return getTotalActiveExpenses(branchId, allowedBranchIds, null, null, null, startDate, endDate, null);
     }
 
-    /**
-     * [Chức năng]: Tính tổng số tiền các phiếu chi vận hành chưa bị hủy theo đầy đủ bộ lọc (chi nhánh, danh mục, nguồn, phương thức, khoảng ngày, từ khóa).
-     * [Mục đích]: Giới hạn dữ liệu trong phạm vi chi nhánh được phép và truy vấn OperatingExpenseRepository.sumFilteredActiveExpenses.
-     */
     @Override
     @Transactional(readOnly = true)
     public BigDecimal getTotalActiveExpenses(
@@ -353,38 +336,20 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
             LocalDate endDate,
             String keyword
     ) {
-        List<Long> targetBranchIds;
-        if (allowedBranchIds != null) {
-            if (allowedBranchIds.isEmpty()) {
-                return BigDecimal.ZERO;
-            }
-            if (branchId != null) {
-                if (!allowedBranchIds.contains(branchId)) {
-                    return BigDecimal.ZERO;
-                }
-                targetBranchIds = List.of(branchId);
-            } else {
-                targetBranchIds = allowedBranchIds;
-            }
-        } else {
-            targetBranchIds = branchId != null ? List.of(branchId) : null;
+        List<Long> targetBranchIds = resolveTargetBranchIds(branchId, allowedBranchIds);
+        if (targetBranchIds != null && targetBranchIds.isEmpty()) {
+            return BigDecimal.ZERO;
         }
 
-        return operatingExpenseRepository.sumFilteredActiveExpenses(
-                targetBranchIds,
-                category,
-                sourceType,
-                paymentMethod,
-                startDate,
-                endDate,
-                keyword
-        );
+        List<FinancialTransaction> all = financialTransactionRepository.findOperatingExpensesByBranches(targetBranchIds);
+        List<FinancialTransaction> filtered = filterExpenses(
+                all, category, sourceType, paymentMethod, startDate, endDate, Boolean.FALSE, keyword);
+
+        return filtered.stream()
+                .map(e -> e.getAmount() != null ? e.getAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    /**
-     * [Chức năng]: Trả về danh sách các hạng mục chi phí vận hành phổ biến của phòng khám nha khoa.
-     * [Mục đích]: Cung cấp danh mục chuẩn để hiển thị trên bộ lọc và form lập/chỉnh sửa phiếu chi.
-     */
     @Override
     public List<String> getCommonExpenseCategories() {
         return List.of(
@@ -401,9 +366,63 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
         );
     }
 
-    /**
-     * [Hàm hỗ trợ]: Kiểm tra người dùng có quyền truy cập chi nhánh mục tiêu và quyền nghiệp vụ FINANCE_EXPENSES hay không (Admin được miễn kiểm tra).
-     */
+    private List<Long> resolveTargetBranchIds(Long branchId, List<Long> allowedBranchIds) {
+        if (allowedBranchIds != null) {
+            if (allowedBranchIds.isEmpty()) {
+                return Collections.emptyList();
+            }
+            if (branchId != null) {
+                if (!allowedBranchIds.contains(branchId)) {
+                    return Collections.emptyList();
+                }
+                return List.of(branchId);
+            }
+            return allowedBranchIds;
+        }
+        return branchId != null ? List.of(branchId) : null;
+    }
+
+    private List<FinancialTransaction> filterExpenses(
+            List<FinancialTransaction> source,
+            String category,
+            ExpenseSourceType sourceType,
+            RefundMethod paymentMethod,
+            LocalDate startDate,
+            LocalDate endDate,
+            Boolean isCancelled,
+            String keyword
+    ) {
+        if (source == null || source.isEmpty()) {
+            return Collections.emptyList();
+        }
+        String catTrim = (category != null && !category.trim().isEmpty()) ? category.trim() : null;
+        String kwLower = (keyword != null && !keyword.trim().isEmpty()) ? keyword.trim().toLowerCase(Locale.ROOT) : null;
+
+        return source.stream()
+                .filter(e -> catTrim == null || catTrim.equalsIgnoreCase(e.getCategory()))
+                .filter(e -> sourceType == null || e.getSourceType() == sourceType)
+                .filter(e -> paymentMethod == null || e.getRefundMethod() == paymentMethod)
+                .filter(e -> {
+                    LocalDate d = e.getExpenseDate();
+                    if (startDate != null && (d == null || d.isBefore(startDate))) return false;
+                    if (endDate != null && (d == null || d.isAfter(endDate))) return false;
+                    return true;
+                })
+                .filter(e -> isCancelled == null || isCancelled.equals(e.getIsCancelled()))
+                .filter(e -> {
+                    if (kwLower == null) return true;
+                    return containsIgnoreCase(e.getExpenseCode(), kwLower)
+                            || containsIgnoreCase(e.getCategory(), kwLower)
+                            || containsIgnoreCase(e.getRecipientName(), kwLower)
+                            || containsIgnoreCase(e.getDescription(), kwLower);
+                })
+                .toList();
+    }
+
+    private boolean containsIgnoreCase(String value, String kwLower) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(kwLower);
+    }
+
     private void validateBranchAccess(Long branchId, Long currentUserId) {
         if (currentUserId == null) {
             throw new AccessDeniedException("Người dùng chưa đăng nhập");

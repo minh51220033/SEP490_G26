@@ -2,17 +2,16 @@ package com.cvdcms.controller;
 
 import com.cvdcms.DTO.OperatingExpenseRequestDTO;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.OperatingExpense;
+import com.cvdcms.entity.FinancialTransaction;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.entity.enums.ExpenseSourceType;
+import com.cvdcms.entity.enums.FinancialTxCategory;
 import com.cvdcms.entity.enums.RefundMethod;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.OperatingExpenseRepository;
-import com.cvdcms.repository.RefundRepository;
+import com.cvdcms.repository.FinancialTransactionRepository;
 import com.cvdcms.repository.StaffProfileRepository;
-import com.cvdcms.repository.SupplierPaymentRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.OperatingExpenseService;
 import jakarta.servlet.http.HttpSession;
@@ -57,11 +56,7 @@ public class ExpensePageController {
     private final StaffProfileRepository staffProfileRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private OperatingExpenseRepository operatingExpenseRepository;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private SupplierPaymentRepository supplierPaymentRepository;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private RefundRepository refundRepository;
+    private FinancialTransactionRepository financialTransactionRepository;
 
     public ExpensePageController(
             OperatingExpenseService operatingExpenseService,
@@ -158,8 +153,8 @@ public class ExpensePageController {
             throw new AccessDeniedException("Bạn không có quyền truy cập dữ liệu tại chi nhánh ID: " + branchId);
         }
 
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "expenseDate", "expenseId"));
-        Page<OperatingExpense> expenses = operatingExpenseService.getExpenses(
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "transactedAt", "txId"));
+        Page<FinancialTransaction> expenses = operatingExpenseService.getExpenses(
                 branchId,
                 allowedBranchIds,
                 category,
@@ -187,25 +182,28 @@ public class ExpensePageController {
         boolean invalidDateRange = startDate != null && endDate != null && startDate.isAfter(endDate);
         List<Long> scopeBranchIds = branchId != null ? List.of(branchId) : allowedBranchIds;
 
+        LocalDateTime startDt = startDate != null ? startDate.atStartOfDay() : null;
+        LocalDateTime endExclusive = endDate != null ? endDate.plusDays(1).atStartOfDay() : null;
+
         BigDecimal totalClinicOperatingAmount = safeActiveOperating;
-        if (!invalidDateRange && operatingExpenseRepository != null) {
-            BigDecimal sumOp = operatingExpenseRepository.sumActiveExpenses(scopeBranchIds, startDate, endDate);
+        if (!invalidDateRange && financialTransactionRepository != null) {
+            BigDecimal sumOp = financialTransactionRepository.sumActiveOperatingExpenses(scopeBranchIds, startDt, endExclusive);
             if (sumOp != null) {
                 totalClinicOperatingAmount = sumOp;
             }
         }
         BigDecimal totalSupplierPaymentAmount = BigDecimal.ZERO;
-        if (!invalidDateRange && supplierPaymentRepository != null) {
-            BigDecimal sumSp = supplierPaymentRepository.sumPaidAmountByBranchesAndDates(scopeBranchIds, startDate, endDate);
+        if (!invalidDateRange && financialTransactionRepository != null) {
+            BigDecimal sumSp = financialTransactionRepository.sumByCategoryAndBranches(
+                    FinancialTxCategory.SUPPLIER_PAYMENT, scopeBranchIds, startDt, endExclusive);
             if (sumSp != null) {
                 totalSupplierPaymentAmount = sumSp;
             }
         }
         BigDecimal totalRefundAmount = BigDecimal.ZERO;
-        if (!invalidDateRange && refundRepository != null) {
-            LocalDateTime startDt = startDate != null ? startDate.atStartOfDay() : null;
-            LocalDateTime endExclusive = endDate != null ? endDate.plusDays(1).atStartOfDay() : null;
-            BigDecimal sumRef = refundRepository.sumRefundAmountByBranches(scopeBranchIds, startDt, endExclusive);
+        if (!invalidDateRange && financialTransactionRepository != null) {
+            BigDecimal sumRef = financialTransactionRepository.sumByCategoryAndBranches(
+                    FinancialTxCategory.PATIENT_REFUND, scopeBranchIds, startDt, endExclusive);
             if (sumRef != null) {
                 totalRefundAmount = sumRef;
             }
@@ -366,7 +364,7 @@ public class ExpensePageController {
         }
 
         try {
-            OperatingExpense created = operatingExpenseService.createManualExpense(dto, currentUserId);
+            FinancialTransaction created = operatingExpenseService.createManualExpense(dto, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Lập phiếu chi thành công! Mã phiếu: " + created.getExpenseCode());
             if (saveAndContinue) {
@@ -396,7 +394,7 @@ public class ExpensePageController {
         populateUserAndSidebar(model, session, "expenses");
 
         try {
-            OperatingExpense expense = operatingExpenseService.getExpenseDetail(id, currentUserId);
+            FinancialTransaction expense = operatingExpenseService.getExpenseDetail(id, currentUserId);
             if (expense.getSourceType() != ExpenseSourceType.MANUAL) {
                 redirectAttributes.addFlashAttribute("errorMessage",
                         "Không thể chỉnh sửa phiếu chi tự động (" + expense.getSourceType() + ").");
@@ -413,7 +411,7 @@ public class ExpensePageController {
             dto.setAmount(expense.getAmount());
             dto.setExpenseDate(expense.getExpenseDate());
             dto.setRecipientName(expense.getRecipientName());
-            dto.setPaymentMethod(expense.getPaymentMethod());
+            dto.setPaymentMethod(expense.getRefundMethod());
             dto.setDescription(expense.getDescription());
 
             model.addAttribute("expense", expense);
@@ -449,20 +447,20 @@ public class ExpensePageController {
 
         if (bindingResult.hasErrors()) {
             populateUserAndSidebar(model, session, "expenses");
-            OperatingExpense expense = operatingExpenseService.getExpenseDetail(id, currentUserId);
+            FinancialTransaction expense = operatingExpenseService.getExpenseDetail(id, currentUserId);
             model.addAttribute("expense", expense);
             populateFormOptions(model, currentUserId);
             return "finance/expenses/edit";
         }
 
         try {
-            OperatingExpense updated = operatingExpenseService.updateManualExpense(id, dto, editReason, currentUserId);
+            FinancialTransaction updated = operatingExpenseService.updateManualExpense(id, dto, editReason, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Cập nhật phiếu chi " + updated.getExpenseCode() + " thành công!");
             return "redirect:/expenses";
         } catch (Exception e) {
             populateUserAndSidebar(model, session, "expenses");
-            OperatingExpense expense = operatingExpenseService.getExpenseDetail(id, currentUserId);
+            FinancialTransaction expense = operatingExpenseService.getExpenseDetail(id, currentUserId);
             model.addAttribute("expense", expense);
             model.addAttribute("errorMessage", e.getMessage());
             populateFormOptions(model, currentUserId);
@@ -483,7 +481,7 @@ public class ExpensePageController {
     ) {
         Long currentUserId = getCurrentUserId(session);
         try {
-            OperatingExpense cancelled = operatingExpenseService.cancelExpense(id, reason, currentUserId);
+            FinancialTransaction cancelled = operatingExpenseService.cancelExpense(id, reason, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Hủy phiếu chi " + cancelled.getExpenseCode() + " thành công.");
         } catch (Exception e) {

@@ -1,7 +1,7 @@
 package com.cvdcms.service;
 
 import com.cvdcms.DTO.PaymentRequestDTO;
-import com.cvdcms.entity.Payment;
+import com.cvdcms.entity.FinancialTransaction;
 import com.cvdcms.entity.enums.PaymentMethod;
 import com.cvdcms.entity.enums.PaymentType;
 import org.springframework.data.domain.Page;
@@ -12,11 +12,11 @@ import java.util.List;
 
 public interface PaymentService {
 
-    Payment processPayment(PaymentRequestDTO request, Long cashierUserId);
+    FinancialTransaction processPayment(PaymentRequestDTO request, Long cashierUserId);
 
-    Payment processAdvanceDeposit(PaymentRequestDTO request, Long cashierUserId);
+    FinancialTransaction processAdvanceDeposit(PaymentRequestDTO request, Long cashierUserId);
 
-    Page<Payment> getPayments(
+    Page<FinancialTransaction> getPayments(
             Long branchId,
             PaymentType paymentType,
             PaymentMethod paymentMethod,
@@ -26,9 +26,9 @@ public interface PaymentService {
             Pageable pageable
     );
 
-    List<Payment> getPaymentsByInvoiceId(Long invoiceId);
+    List<FinancialTransaction> getPaymentsByInvoiceId(Long invoiceId);
 
-    List<Payment> getPatientDepositHistory(Long profileId);
+    List<FinancialTransaction> getPatientDepositHistory(Long profileId);
 
-    Payment getPaymentById(Long paymentId);
+    FinancialTransaction getPaymentById(Long paymentId);
 }

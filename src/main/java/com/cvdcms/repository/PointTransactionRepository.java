@@ -13,9 +13,17 @@ public interface PointTransactionRepository extends JpaRepository<PointTransacti
 
     List<PointTransaction> findByInvoice_InvoiceId(Long invoiceId);
 
-    List<PointTransaction> findByPayment_PaymentId(Long paymentId);
+    List<PointTransaction> findByPayment_TxId(Long txId);
 
-    boolean existsByPayment_PaymentId(Long paymentId);
+    boolean existsByPayment_TxId(Long txId);
+
+    default List<PointTransaction> findByPayment_PaymentId(Long paymentId) {
+        return findByPayment_TxId(paymentId);
+    }
+
+    default boolean existsByPayment_PaymentId(Long paymentId) {
+        return existsByPayment_TxId(paymentId);
+    }
 
     boolean existsByInvoice_InvoiceIdAndTransactionType(Long invoiceId, com.cvdcms.entity.enums.PointTransactionType transactionType);
 

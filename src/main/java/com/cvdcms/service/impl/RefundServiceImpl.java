@@ -2,11 +2,8 @@ package com.cvdcms.service.impl;
 
 import com.cvdcms.DTO.RefundRequestDTO;
 import com.cvdcms.entity.*;
-import com.cvdcms.entity.enums.AssignmentStatus;
-import com.cvdcms.entity.enums.InvoicePaymentStatus;
-import com.cvdcms.entity.enums.InvoiceStatus;
-import com.cvdcms.entity.enums.RefundMethod;
-import com.cvdcms.entity.enums.StaffStatus;
+import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.FinancialTxAllocationVO;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.RefundService;
 import org.springframework.data.domain.Page;
@@ -18,19 +15,26 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
  * [Phân hệ]: Quản lý Hoàn tiền (Hóa đơn & Ví tạm ứng)
- * [Vai trò]: Service xử lý nghiệp vụ hoàn tiền có kiểm soát quyền `REFUND_MANAGE`, chống ghi trùng theo `idempotencyKey`, khóa bi quan bản ghi tiền tệ, hỗ trợ hai chế độ hoàn hóa đơn (`reduceInvoiceTotal = true/false`), rollback phân bổ LIFO, tự động mở lại lượt khám khi phát sinh nợ lại và điều chỉnh điểm thành viên.
+ * [Vai trò]: Service xử lý nghiệp vụ hoàn tiền có kiểm soát quyền `REFUND_MANAGE`, chống ghi trùng theo `idempotencyKey`, khóa bi quan bản ghi tiền tệ, hỗ trợ hai chế độ hoàn hóa đơn (`reduceInvoiceTotal = true/false`), rollback phân bổ LIFO trên `financial_transactions.allocations_json`, tự động mở lại lượt khám khi phát sinh nợ lại và điều chỉnh điểm thành viên.
  */
 @Service
 @Transactional
 public class RefundServiceImpl implements RefundService {
 
-    private final RefundRepository refundRepository;
+    private static final List<FinancialTxCategory> REFUND_CATEGORIES = List.of(FinancialTxCategory.PATIENT_REFUND);
+    private static final List<String> REFUND_CATEGORY_NAMES = List.of(FinancialTxCategory.PATIENT_REFUND.name());
+    private static final List<FinancialTxCategory> PAYMENT_CATEGORIES = List.of(FinancialTxCategory.PATIENT_PAYMENT);
+
+    private final FinancialTransactionRepository financialTransactionRepository;
     private final InvoiceRepository invoiceRepository;
     private final SystemAuditLogRepository invoiceAuditLogRepository;
     private final PatientProfileRepository patientProfileRepository;
@@ -45,36 +49,17 @@ public class RefundServiceImpl implements RefundService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private VisitRepository visitRepository;
 
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private PaymentAllocationRepository paymentAllocationRepository;
-
-    /**
-     * [Hàm hỗ trợ]: Tiêm `InvoiceItemRepository` phục vụ rollback số tiền đã thanh toán/phải thu trên từng dòng hóa đơn khi hoàn tiền.
-     */
     public void setInvoiceItemRepository(InvoiceItemRepository invoiceItemRepository) {
         this.invoiceItemRepository = invoiceItemRepository;
     }
 
-    /**
-     * [Hàm hỗ trợ]: Tiêm `VisitRepository` phục vụ mở lại lượt khám (`COMPLETED -> WAITING_PAYMENT`) nếu hoàn tiền làm hóa đơn phát sinh nợ lại.
-     */
     public void setVisitRepository(VisitRepository visitRepository) {
         this.visitRepository = visitRepository;
     }
 
-    /**
-     * [Hàm hỗ trợ]: Tiêm `PaymentAllocationRepository` phục vụ hoàn tác các bản ghi phân bổ chi tiết theo thứ tự LIFO.
-     */
-    public void setPaymentAllocationRepository(PaymentAllocationRepository paymentAllocationRepository) {
-        this.paymentAllocationRepository = paymentAllocationRepository;
-    }
-
-    /**
-     * [Hàm hỗ trợ]: Constructor chính do Spring tiêm các repository hoàn tiền, hóa đơn, nhật ký hóa đơn, bệnh nhân, chi nhánh, nhân sự, người dùng và `LoyaltyService`.
-     */
     @org.springframework.beans.factory.annotation.Autowired
     public RefundServiceImpl(
-            RefundRepository refundRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             InvoiceRepository invoiceRepository,
             SystemAuditLogRepository invoiceAuditLogRepository,
             PatientProfileRepository patientProfileRepository,
@@ -83,7 +68,7 @@ public class RefundServiceImpl implements RefundService {
             UserRepository userRepository,
             com.cvdcms.service.LoyaltyService loyaltyService
     ) {
-        this.refundRepository = refundRepository;
+        this.financialTransactionRepository = financialTransactionRepository;
         this.invoiceRepository = invoiceRepository;
         this.invoiceAuditLogRepository = invoiceAuditLogRepository;
         this.patientProfileRepository = patientProfileRepository;
@@ -93,11 +78,8 @@ public class RefundServiceImpl implements RefundService {
         this.loyaltyService = loyaltyService;
     }
 
-    /**
-     * [Hàm hỗ trợ]: Constructor tương thích ngược (không truyền `LoyaltyService`) phục vụ các bài kiểm thử đơn vị.
-     */
     public RefundServiceImpl(
-            RefundRepository refundRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             InvoiceRepository invoiceRepository,
             SystemAuditLogRepository invoiceAuditLogRepository,
             PatientProfileRepository patientProfileRepository,
@@ -105,14 +87,11 @@ public class RefundServiceImpl implements RefundService {
             StaffProfileRepository staffProfileRepository,
             UserRepository userRepository
     ) {
-        this(refundRepository, invoiceRepository, invoiceAuditLogRepository,
+        this(financialTransactionRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
                 userRepository, null);
     }
 
-    /**
-     * [Hàm hỗ trợ]: Xác thực hồ sơ nhân sự (`StaffProfile`) hợp lệ của người thực hiện hoàn tiền: kiểm tra tài khoản `User` và `StaffProfile` đang `ACTIVE`, bắt buộc có vai trò Admin hoặc quyền `REFUND_MANAGE`, và phải thuộc chi nhánh được phân công `ACTIVE`.
-     */
     private StaffProfile getValidStaffProfile(Long userId, Long branchId) {
         if (userId == null) {
             throw new IllegalArgumentException("Không xác định được danh tính người dùng thực hiện (userId is null).");
@@ -150,15 +129,8 @@ public class RefundServiceImpl implements RefundService {
         return staff;
     }
 
-    /**
-     * [Chức năng]: Xử lý lập phiếu hoàn tiền (`HT...`) từ một hóa đơn đã thu hoặc từ số dư ví tạm ứng của bệnh nhân.
-     * [Mục đích]: Chống gửi trùng bằng `idempotencyKey` (kiểm tra quyền trước khi đối chiếu toàn bộ tham số nghiệp vụ để trả phiếu cũ hoặc báo xung đột); khóa bi quan `Invoice` (khi hoàn hóa đơn, chặn hoàn vượt `paidAmount` và chặn hóa đơn `CANCELLED`) hoặc khóa bi quan `PatientProfile` (khi hoàn từ ví tạm ứng, chặn hoàn vượt `depositBalance` và trừ ví trong cùng transaction); với hóa đơn hỗ trợ 2 chế độ:
-     * - `reduceInvoiceTotal = true`: hoàn tiền kèm giảm nghĩa vụ hóa đơn (giảm phụ thu trước, sau đó giảm `payableAmount`/`paidAmount` và tăng `discountAmount` từng dòng theo thứ tự LIFO + rollback `PaymentAllocation`, giảm `totalAmount`, ghi đủ 2 audit log `REFUND` và `ADJUST`);
-     * - `reduceInvoiceTotal = false`: hoàn tiền đơn thuần (giữ nguyên `totalAmount`, tăng lại `remainingDebt`, hoàn tác `paidAmount` phụ thu và từng dòng theo LIFO + rollback `PaymentAllocation`, ghi audit log `REFUND`);
-     * ở cả hai chế độ nếu `remainingDebt > 0` và lượt khám đã `COMPLETED` thì tự động mở lại lượt khám về `WAITING_PAYMENT`, cuối cùng gọi `loyaltyService.recordRefundAdjustment` để điều chỉnh điểm tích lũy.
-     */
     @Override
-    public Refund processRefund(RefundRequestDTO request, Long staffUserId) {
+    public FinancialTransaction processRefund(RefundRequestDTO request, Long staffUserId) {
         if (request == null) {
             throw new IllegalArgumentException("Dữ liệu hoàn tiền không hợp lệ.");
         }
@@ -169,23 +141,21 @@ public class RefundServiceImpl implements RefundService {
             throw new IllegalArgumentException("Lý do hoàn tiền không được để trống.");
         }
 
-        // Chống gửi trùng request bằng Idempotency Key
         String idempotencyKey = (request.getIdempotencyKey() != null && !request.getIdempotencyKey().trim().isEmpty())
                 ? request.getIdempotencyKey().trim()
                 : UUID.randomUUID().toString();
 
         if (request.getIdempotencyKey() != null && !request.getIdempotencyKey().trim().isEmpty()) {
-            Optional<Refund> existingOpt = refundRepository.findByIdempotencyKey(idempotencyKey);
-            if (existingOpt.isPresent()) {
-                Refund existing = existingOpt.get();
-                // 1. Kiểm tra quyền actor đối với chi nhánh của giao dịch đã ghi nhận
+            Optional<FinancialTransaction> existingOpt = financialTransactionRepository
+                    .findByIdempotencyKeyNative(REFUND_CATEGORY_NAMES, idempotencyKey);
+            if (existingOpt != null && existingOpt.isPresent()) {
+                FinancialTransaction existing = existingOpt.get();
                 if (existing.getBranch() != null) {
                     getValidStaffProfile(staffUserId, existing.getBranch().getBranchId());
                 } else if (staffUserId != null) {
                     getValidStaffProfile(staffUserId, null);
                 }
 
-                // 2. Đối chiếu toàn bộ thông tin nghiệp vụ
                 boolean matchesAmount = existing.getAmount() != null && existing.getAmount().compareTo(request.getAmount()) == 0;
                 boolean matchesPatient = request.getProfileId() == null || (existing.getPatientProfile() != null && existing.getPatientProfile().getProfileId().equals(request.getProfileId()));
                 boolean matchesInvoice = (request.getInvoiceId() == null && existing.getInvoice() == null)
@@ -216,7 +186,6 @@ public class RefundServiceImpl implements RefundService {
                 throw new IllegalStateException("Không thể hoàn tiền cho hóa đơn đã bị hủy.");
             }
 
-            // Sửa để không hoàn vượt số được hoàn; Không ép paidAmount về 0 để che việc hoàn vượt
             if (request.getAmount().compareTo(invoice.getPaidAmount()) > 0) {
                 throw new IllegalArgumentException("Số tiền hoàn (" + request.getAmount() + " đ) vượt quá số tiền đã thực thu của hóa đơn (" + invoice.getPaidAmount() + " đ).");
             }
@@ -236,7 +205,6 @@ public class RefundServiceImpl implements RefundService {
             if (request.getProfileId() == null || request.getBranchId() == null) {
                 throw new IllegalArgumentException("Thiếu thông tin bệnh nhân hoặc chi nhánh hoàn tiền.");
             }
-            // Khóa bi quan PatientProfile để kiểm tra nguồn và trừ số dư tạm ứng an toàn
             patient = patientProfileRepository.findByIdForUpdate(request.getProfileId())
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy hồ sơ bệnh nhân ID: " + request.getProfileId()));
             branch = branchRepository.findById(request.getBranchId())
@@ -247,14 +215,17 @@ public class RefundServiceImpl implements RefundService {
                 throw new IllegalArgumentException("Số tiền hoàn (" + request.getAmount() + " đ) vượt quá số dư ví tạm ứng hiện tại (" + currentDeposit + " đ).");
             }
 
-            // Trừ số dư tạm ứng trong cùng transaction
             patient.setDepositBalance(currentDeposit.subtract(request.getAmount()));
             patientProfileRepository.save(patient);
         }
 
         StaffProfile staff = getValidStaffProfile(staffUserId, branch.getBranchId());
 
-        Refund refund = new Refund();
+        FinancialTransaction refund = new FinancialTransaction();
+        refund.setDirection(FinancialDirection.OUT);
+        refund.setTxCategory(FinancialTxCategory.PATIENT_REFUND);
+        refund.setStatus(FinancialTxStatus.COMPLETED);
+        refund.setTransactedAt(LocalDateTime.now());
         refund.setRefundCode("HT" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         refund.setIdempotencyKey(idempotencyKey);
         refund.setInvoice(invoice);
@@ -269,8 +240,14 @@ public class RefundServiceImpl implements RefundService {
                     request.getSignatureData(), "refund"));
         }
         refund.setRefundedBy(staff);
+        if (staff != null && staff.getUser() != null) {
+            refund.setCreatedBy(staff.getUser());
+        }
 
-        Refund savedRefund = refundRepository.save(refund);
+        FinancialTransaction savedRefund = financialTransactionRepository.save(refund);
+        if (savedRefund == null) {
+            savedRefund = refund;
+        }
 
         if (invoice != null) {
             BigDecimal oldPaid = invoice.getPaidAmount();
@@ -278,14 +255,12 @@ public class RefundServiceImpl implements RefundService {
             invoice.setPaidAmount(newPaid);
 
             if (Boolean.TRUE.equals(request.getReduceInvoiceTotal())) {
-                // Thao tác kết hợp: Hoàn tiền kèm giảm giá trị hóa đơn (giảm nghĩa vụ viện phí)
                 BigDecimal oldTotal = invoice.getTotalAmount();
                 BigDecimal oldDiscount = Optional.ofNullable(invoice.getDiscountAmount()).orElse(BigDecimal.ZERO);
 
                 BigDecimal surchRoll = BigDecimal.ZERO;
                 BigDecimal unrefunded = request.getAmount();
 
-                // Hoàn phụ thu trước nếu có (giảm trực tiếp surchargeAmount, KHÔNG cộng surchRoll vào discountAmount)
                 if (invoice.getSurchargePaidAmount() != null && invoice.getSurchargePaidAmount().compareTo(BigDecimal.ZERO) > 0) {
                     BigDecimal surchPaid = invoice.getSurchargePaidAmount();
                     surchRoll = unrefunded.min(surchPaid);
@@ -298,7 +273,6 @@ public class RefundServiceImpl implements RefundService {
                     unrefunded = unrefunded.subtract(surchRoll);
                 }
 
-                // Cập nhật từng dòng chi tiết để đồng bộ item.payableAmount với discountAmount
                 if (invoiceItemRepository != null && unrefunded.compareTo(BigDecimal.ZERO) > 0) {
                     List<InvoiceItem> items = invoiceItemRepository.findByInvoice_InvoiceIdOrderByLineOrderAscItemIdAsc(invoice.getInvoiceId());
                     if (items != null && !items.isEmpty()) {
@@ -317,9 +291,9 @@ public class RefundServiceImpl implements RefundService {
                                 BigDecimal newItDebt = newPayable.subtract(newItPaid).max(BigDecimal.ZERO);
                                 it.setPaidAmount(newItPaid);
                                 it.setRemainingDebt(newItDebt);
-                                it.setPaymentStatus(newItDebt.compareTo(BigDecimal.ZERO) == 0 ? com.cvdcms.entity.enums.InvoiceItemPaymentStatus.PAID : (newItPaid.compareTo(BigDecimal.ZERO) > 0 ? com.cvdcms.entity.enums.InvoiceItemPaymentStatus.PARTIAL : com.cvdcms.entity.enums.InvoiceItemPaymentStatus.UNPAID));
+                                it.setPaymentStatus(newItDebt.compareTo(BigDecimal.ZERO) == 0 ? InvoiceItemPaymentStatus.PAID : (newItPaid.compareTo(BigDecimal.ZERO) > 0 ? InvoiceItemPaymentStatus.PARTIAL : InvoiceItemPaymentStatus.UNPAID));
                                 invoiceItemRepository.save(it);
-                                rollbackItemAllocations(it.getItemId(), itRollback, savedRefund.getRefundCode());
+                                rollbackItemAllocations(invoice.getInvoiceId(), it.getItemId(), itRollback, savedRefund.getRefundCode());
                                 unrefunded = unrefunded.subtract(itRollback);
                             }
                         }
@@ -356,11 +330,10 @@ public class RefundServiceImpl implements RefundService {
                     invoice.setPaymentStatus(InvoicePaymentStatus.PAID);
                 }
 
-                // Mở lại lượt khám nếu trước đó đã COMPLETED mà nay phát sinh nợ lại
                 if (invoice.getRemainingDebt().compareTo(BigDecimal.ZERO) > 0 && invoice.getVisit() != null && visitRepository != null) {
                     Visit visit = invoice.getVisit();
-                    if (visit.getStatus() == com.cvdcms.entity.enums.VisitStatus.COMPLETED) {
-                        visit.setStatus(com.cvdcms.entity.enums.VisitStatus.WAITING_PAYMENT);
+                    if (visit.getStatus() == VisitStatus.COMPLETED) {
+                        visit.setStatus(VisitStatus.WAITING_PAYMENT);
                         visit.setCompletedAt(null);
                         visitRepository.save(visit);
                     }
@@ -368,7 +341,6 @@ public class RefundServiceImpl implements RefundService {
 
                 invoiceRepository.save(invoice);
 
-                // Lưu Audit 1: REFUND
                 SystemAuditLog refundLog = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
                         invoice,
                         "REFUND",
@@ -384,7 +356,6 @@ public class RefundServiceImpl implements RefundService {
                 );
                 invoiceAuditLogRepository.save(refundLog);
 
-                // Lưu Audit 2: ADJUST (Giảm giá trị hóa đơn)
                 SystemAuditLog adjustLog = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
                         invoice,
                         "ADJUST",
@@ -400,7 +371,6 @@ public class RefundServiceImpl implements RefundService {
                 );
                 invoiceAuditLogRepository.save(adjustLog);
             } else {
-                // Hoàn tiền đơn thuần: giữ nguyên totalAmount, tăng remainingDebt
                 BigDecimal newDebt = invoice.getTotalAmount().subtract(newPaid);
                 invoice.setRemainingDebt(newDebt);
 
@@ -410,12 +380,10 @@ public class RefundServiceImpl implements RefundService {
                     invoice.setPaymentStatus(InvoicePaymentStatus.PAID);
                 }
 
-                // Cập nhật từng dòng chi tiết theo LIFO cho trường hợp hoàn tiền đơn thuần
                 if (invoiceItemRepository != null) {
                     List<InvoiceItem> items = invoiceItemRepository.findByInvoice_InvoiceIdOrderByLineOrderAscItemIdAsc(invoice.getInvoiceId());
                     BigDecimal unrefunded = request.getAmount();
 
-                    // Hoàn phụ thu trước nếu có
                     if (invoice.getSurchargePaidAmount() != null && invoice.getSurchargePaidAmount().compareTo(BigDecimal.ZERO) > 0) {
                         BigDecimal surchPaid = invoice.getSurchargePaidAmount();
                         BigDecimal surchRoll = unrefunded.min(surchPaid);
@@ -437,20 +405,19 @@ public class RefundServiceImpl implements RefundService {
                                 BigDecimal newItDebt = payable.subtract(newItPaid).max(BigDecimal.ZERO);
                                 it.setPaidAmount(newItPaid);
                                 it.setRemainingDebt(newItDebt);
-                                it.setPaymentStatus(newItDebt.compareTo(BigDecimal.ZERO) == 0 ? com.cvdcms.entity.enums.InvoiceItemPaymentStatus.PAID : (newItPaid.compareTo(BigDecimal.ZERO) > 0 ? com.cvdcms.entity.enums.InvoiceItemPaymentStatus.PARTIAL : com.cvdcms.entity.enums.InvoiceItemPaymentStatus.UNPAID));
+                                it.setPaymentStatus(newItDebt.compareTo(BigDecimal.ZERO) == 0 ? InvoiceItemPaymentStatus.PAID : (newItPaid.compareTo(BigDecimal.ZERO) > 0 ? InvoiceItemPaymentStatus.PARTIAL : InvoiceItemPaymentStatus.UNPAID));
                                 invoiceItemRepository.save(it);
-                                rollbackItemAllocations(it.getItemId(), itRollback, savedRefund.getRefundCode());
+                                rollbackItemAllocations(invoice.getInvoiceId(), it.getItemId(), itRollback, savedRefund.getRefundCode());
                                 unrefunded = unrefunded.subtract(itRollback);
                             }
                         }
                     }
                 }
 
-                // Mở lại lượt khám nếu trước đó đã COMPLETED mà nay phát sinh nợ lại
                 if (invoice.getRemainingDebt().compareTo(BigDecimal.ZERO) > 0 && invoice.getVisit() != null && visitRepository != null) {
                     Visit visit = invoice.getVisit();
-                    if (visit.getStatus() == com.cvdcms.entity.enums.VisitStatus.COMPLETED) {
-                        visit.setStatus(com.cvdcms.entity.enums.VisitStatus.WAITING_PAYMENT);
+                    if (visit.getStatus() == VisitStatus.COMPLETED) {
+                        visit.setStatus(VisitStatus.WAITING_PAYMENT);
                         visit.setCompletedAt(null);
                         visitRepository.save(visit);
                     }
@@ -482,13 +449,9 @@ public class RefundServiceImpl implements RefundService {
         return savedRefund;
     }
 
-    /**
-     * [Chức năng]: Truy vấn phân trang danh sách phiếu hoàn tiền theo bộ lọc chi nhánh, phương thức hoàn, từ khóa và khoảng ngày.
-     * [Mục đích]: Phục vụ màn hình lịch sử hoàn tiền `/payments/refunds`.
-     */
     @Override
     @Transactional(readOnly = true)
-    public Page<Refund> getRefunds(
+    public Page<FinancialTransaction> getRefunds(
             Long branchId,
             RefundMethod refundMethod,
             String keyword,
@@ -496,124 +459,126 @@ public class RefundServiceImpl implements RefundService {
             LocalDateTime endDate,
             Pageable pageable
     ) {
-        return refundRepository.findFilteredRefunds(branchId, refundMethod, startDate, endDate, keyword, pageable);
+        Collection<FinancialPaymentMethod> methods = toFinancialMethods(refundMethod);
+        return financialTransactionRepository.findFilteredPatientTransactions(
+                REFUND_CATEGORIES, branchId, methods, startDate, endDate, keyword, pageable);
     }
 
-    /**
-     * [Chức năng]: Lấy toàn bộ lịch sử phiếu hoàn tiền gắn với một hóa đơn cụ thể theo thời gian mới nhất giảm dần.
-     * [Mục đích]: Hiển thị trên trang chi tiết hóa đơn để kế toán đối chiếu các khoản đã hoàn.
-     */
     @Override
     @Transactional(readOnly = true)
-    public List<Refund> getRefundsByInvoiceId(Long invoiceId) {
-        return refundRepository.findByInvoice_InvoiceIdOrderByRefundedAtDesc(invoiceId);
+    public List<FinancialTransaction> getRefundsByInvoiceId(Long invoiceId) {
+        return financialTransactionRepository.findByInvoice_InvoiceIdAndTxCategoryInOrderByTransactedAtDesc(
+                invoiceId, REFUND_CATEGORIES);
     }
 
-    /**
-     * [Chức năng]: Lấy toàn bộ lịch sử phiếu hoàn tiền của một bệnh nhân trên tất cả chi nhánh theo thời gian giảm dần.
-     * [Mục đích]: Hỗ trợ tra cứu lịch sử hoàn tiền toàn hệ thống của bệnh nhân (Admin/báo cáo tổng hợp).
-     */
     @Override
     @Transactional(readOnly = true)
-    public List<Refund> getRefundsByProfileId(Long profileId) {
-        return refundRepository.findByPatientProfile_ProfileIdOrderByRefundedAtDesc(profileId);
+    public List<FinancialTransaction> getRefundsByProfileId(Long profileId) {
+        return financialTransactionRepository.findByPatientProfile_ProfileIdAndTxCategoryInOrderByTransactedAtDesc(
+                profileId, REFUND_CATEGORIES);
     }
 
-    /**
-     * [Chức năng]: Lấy danh sách phiếu hoàn tiền của một bệnh nhân trong phạm vi `allowedBranchIds`.
-     * [Mục đích]: Phục vụ Dashboard tài chính bệnh nhân đảm bảo nhân sự chi nhánh chỉ nhìn thấy phiếu hoàn thuộc chi nhánh mình quản lý.
-     */
     @Override
     @Transactional(readOnly = true)
-    public List<Refund> getRefundsByProfileId(Long profileId, List<Long> allowedBranchIds) {
-        return refundRepository.findByPatientProfile_ProfileIdAndAllowedBranches(profileId, allowedBranchIds);
+    public List<FinancialTransaction> getRefundsByProfileId(Long profileId, List<Long> allowedBranchIds) {
+        return financialTransactionRepository.findByPatientAndBranchesAndCategories(
+                profileId, allowedBranchIds, REFUND_CATEGORIES);
     }
 
-    /**
-     * [Chức năng]: Tải chi tiết một phiếu hoàn tiền theo `refundId`.
-     * [Mục đích]: Phục vụ xem/in chi tiết phiếu hoàn tiền; ném `IllegalArgumentException` nếu không tồn tại.
-     */
     @Override
     @Transactional(readOnly = true)
-    public Refund getRefundById(Long refundId) {
-        return refundRepository.findWithDetailsById(refundId)
+    public FinancialTransaction getRefundById(Long refundId) {
+        return financialTransactionRepository.findWithDetailsById(refundId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu hoàn tiền ID: " + refundId));
     }
 
-    /**
-     * [Hàm hỗ trợ]: Lọc các bản ghi `PaymentAllocation` loại `SURCHARGE` của hóa đơn và hoàn tác số tiền đã phân bổ phụ thu theo thứ tự LIFO.
-     */
     private void rollbackSurchargeAllocations(Long invoiceId, BigDecimal amountToRollback, String refundCode) {
-        if (paymentAllocationRepository == null || invoiceId == null
-                || amountToRollback == null || amountToRollback.compareTo(BigDecimal.ZERO) <= 0) {
-            return;
-        }
-        List<PaymentAllocation> invoiceAllocs = paymentAllocationRepository
-                .findByInvoice_InvoiceIdOrderByLineOrderAscCreatedAtAsc(invoiceId);
-        if (invoiceAllocs == null || invoiceAllocs.isEmpty()) {
-            return;
-        }
-        List<PaymentAllocation> surchargeAllocs = invoiceAllocs.stream()
-                .filter(pa -> "SURCHARGE".equalsIgnoreCase(pa.getItemType()))
-                .toList();
-        rollbackAllocationsList(surchargeAllocs, amountToRollback, refundCode);
+        rollbackInvoiceAllocations(invoiceId, null, true, amountToRollback, refundCode);
     }
 
-    /**
-     * [Hàm hỗ trợ]: Tải các bản ghi `PaymentAllocation` của một dòng hóa đơn (`itemId`) và hoàn tác số tiền phân bổ theo thứ tự LIFO.
-     */
-    private void rollbackItemAllocations(Long itemId, BigDecimal amountToRollback, String refundCode) {
-        if (paymentAllocationRepository == null || itemId == null
-                || amountToRollback == null || amountToRollback.compareTo(BigDecimal.ZERO) <= 0) {
-            return;
-        }
-        List<PaymentAllocation> itemAllocs = paymentAllocationRepository.findByInvoiceItem_ItemIdOrderByCreatedAtAsc(itemId);
-        rollbackAllocationsList(itemAllocs, amountToRollback, refundCode);
+    private void rollbackItemAllocations(Long invoiceId, Long itemId, BigDecimal amountToRollback, String refundCode) {
+        rollbackInvoiceAllocations(invoiceId, itemId, false, amountToRollback, refundCode);
     }
 
-    /**
-     * [Hàm hỗ trợ]: Sắp xếp danh sách `PaymentAllocation` ngược thời gian (LIFO) để trừ dần số tiền hoàn: xóa bản ghi nếu phân bổ về 0 hoặc giảm `allocatedAmount` kèm ghi chú mã phiếu hoàn nếu còn dư.
-     */
-    private void rollbackAllocationsList(List<PaymentAllocation> allocations, BigDecimal amountToRollback, String refundCode) {
-        if (allocations == null || allocations.isEmpty()
-                || amountToRollback == null || amountToRollback.compareTo(BigDecimal.ZERO) <= 0) {
+    private void rollbackInvoiceAllocations(
+            Long invoiceId,
+            Long itemId,
+            boolean surchargeOnly,
+            BigDecimal amountToRollback,
+            String refundCode
+    ) {
+        if (invoiceId == null || amountToRollback == null || amountToRollback.compareTo(BigDecimal.ZERO) <= 0) {
             return;
         }
-        List<PaymentAllocation> lifo = new java.util.ArrayList<>(allocations);
-        lifo.sort(java.util.Comparator
-                .comparing(PaymentAllocation::getCreatedAt, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))
-                .thenComparing(pa -> pa.getAllocationId() != null ? pa.getAllocationId() : 0L)
+        List<FinancialTransaction> payments = financialTransactionRepository
+                .findByInvoice_InvoiceIdAndTxCategoryInOrderByTransactedAtAscTxIdAsc(invoiceId, PAYMENT_CATEGORIES);
+        if (payments == null || payments.isEmpty()) {
+            return;
+        }
+
+        List<FinancialTransaction> lifoPayments = new ArrayList<>(payments);
+        lifoPayments.sort(Comparator
+                .comparing(FinancialTransaction::getTransactedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(tx -> tx.getTxId() != null ? tx.getTxId() : 0L)
                 .reversed());
 
         BigDecimal remaining = amountToRollback;
-        for (PaymentAllocation pa : lifo) {
+        for (FinancialTransaction tx : lifoPayments) {
             if (remaining.compareTo(BigDecimal.ZERO) <= 0) {
                 break;
             }
-            BigDecimal currentAlloc = pa.getAllocatedAmount() != null ? pa.getAllocatedAmount() : BigDecimal.ZERO;
-            if (currentAlloc.compareTo(BigDecimal.ZERO) <= 0) {
+            List<FinancialTxAllocationVO> allocs = tx.getAllocationsSafe();
+            if (allocs.isEmpty()) {
                 continue;
             }
-            BigDecimal delta = remaining.min(currentAlloc);
-            BigDecimal updated = currentAlloc.subtract(delta);
-            if (updated.compareTo(BigDecimal.ZERO) <= 0) {
-                paymentAllocationRepository.delete(pa);
-            } else {
-                pa.setAllocatedAmount(updated);
-                appendRefundNote(pa, refundCode, delta);
-                paymentAllocationRepository.save(pa);
+            boolean modified = false;
+            List<FinancialTxAllocationVO> kept = new ArrayList<>();
+            for (int i = allocs.size() - 1; i >= 0; i--) {
+                FinancialTxAllocationVO vo = allocs.get(i);
+                boolean matches = surchargeOnly
+                        ? "SURCHARGE".equalsIgnoreCase(vo.getItemType())
+                        : (itemId != null && itemId.equals(vo.getInvoiceItemId()));
+                if (!matches || remaining.compareTo(BigDecimal.ZERO) <= 0) {
+                    kept.add(0, vo);
+                    continue;
+                }
+                BigDecimal currentAlloc = vo.getAmount() != null ? vo.getAmount() : BigDecimal.ZERO;
+                if (currentAlloc.compareTo(BigDecimal.ZERO) <= 0) {
+                    kept.add(0, vo);
+                    continue;
+                }
+                BigDecimal delta = remaining.min(currentAlloc);
+                BigDecimal updated = currentAlloc.subtract(delta);
+                modified = true;
+                remaining = remaining.subtract(delta);
+                if (updated.compareTo(BigDecimal.ZERO) > 0) {
+                    vo.setAmount(updated);
+                    appendRefundNote(vo, refundCode, delta);
+                    vo.setUpdatedAt(LocalDateTime.now());
+                    kept.add(0, vo);
+                }
             }
-            remaining = remaining.subtract(delta);
+            if (modified) {
+                tx.setAllocations(kept);
+                financialTransactionRepository.save(tx);
+            }
         }
     }
 
-    /**
-     * [Hàm hỗ trợ]: Nối thêm vết hoàn tiền `[Hoàn <số tiền> đ - <mã phiếu hoàn>]` vào trường `notes` của `PaymentAllocation` và cắt gọn tối đa 255 ký tự.
-     */
-    private void appendRefundNote(PaymentAllocation pa, String refundCode, BigDecimal refundedAmount) {
+    private void appendRefundNote(FinancialTxAllocationVO vo, String refundCode, BigDecimal refundedAmount) {
         String addition = "[Hoàn " + refundedAmount.stripTrailingZeros().toPlainString() + " đ - " + refundCode + "]";
-        String existing = pa.getNotes();
+        String existing = vo.getNotes();
         String merged = (existing == null || existing.isBlank()) ? addition : existing + " " + addition;
-        pa.setNotes(merged.length() > 255 ? merged.substring(0, 255) : merged);
+        vo.setNotes(merged.length() > 255 ? merged.substring(0, 255) : merged);
+    }
+
+    private static Collection<FinancialPaymentMethod> toFinancialMethods(RefundMethod rm) {
+        if (rm == null) {
+            return null;
+        }
+        return switch (rm) {
+            case CASH -> List.of(FinancialPaymentMethod.CASH);
+            case BANK_TRANSFER -> List.of(FinancialPaymentMethod.BANK_TRANSFER, FinancialPaymentMethod.VIETQR);
+        };
     }
 }

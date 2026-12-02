@@ -7,7 +7,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface PrescriptionItemRepository extends JpaRepository<PrescriptionItem, Long> {
 
-    long countByMedication_MedicationId(Long medicationId);
+    long countByMedication_ItemId(Long itemId);
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("SELECT pi FROM PrescriptionItem pi WHERE pi.itemId = :itemId")

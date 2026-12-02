@@ -2,9 +2,9 @@ package com.cvdcms.service;
 
 import com.cvdcms.DTO.PaymentAllocationDTO;
 import com.cvdcms.DTO.PaymentAllocationPreviewDTO;
+import com.cvdcms.entity.FinancialTransaction;
 import com.cvdcms.entity.Invoice;
-import com.cvdcms.entity.Payment;
-import com.cvdcms.entity.PaymentAllocation;
+import com.cvdcms.entity.vo.FinancialTxAllocationVO;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -25,12 +25,12 @@ public interface PaymentAllocationService {
 
     /**
      * Thực hiện phân bổ số tiền thanh toán vào từng dòng chi tiết hóa đơn trong một transaction an toàn.
-     * Cập nhật paidAmount, remainingDebt, paymentStatus của từng dòng và lưu các bản ghi PaymentAllocation.
+     * Cập nhật paidAmount, remainingDebt, paymentStatus của từng dòng và lưu vào {@code payment.allocations}.
      */
-    List<PaymentAllocation> allocatePayment(Payment payment, BigDecimal amount);
+    List<FinancialTxAllocationVO> allocatePayment(FinancialTransaction payment, BigDecimal amount);
 
     /**
-     * Lấy danh sách phân bổ chi tiết của một phiếu thu (Payment).
+     * Lấy danh sách phân bổ chi tiết của một phiếu thu (FinancialTransaction).
      */
     List<PaymentAllocationDTO> getAllocationsByPaymentId(Long paymentId);
 
@@ -44,4 +44,3 @@ public interface PaymentAllocationService {
      */
     boolean hasAllocations(Long invoiceId);
 }
-

@@ -57,16 +57,13 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
     private com.cvdcms.repository.InvoiceItemRepository invoiceItemRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.MaterialConsumptionRepository materialConsumptionRepository;
+    private com.cvdcms.repository.StockMovementRepository stockMovementRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.MaterialRepository materialRepository;
+    private com.cvdcms.repository.InventoryItemRepository inventoryItemRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.MaterialBatchRepository materialBatchRepository;
-
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.BranchInventoryRepository branchInventoryRepository;
+    private com.cvdcms.repository.InventoryBatchRepository inventoryBatchRepository;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.ServiceCommissionService serviceCommissionService;
@@ -704,14 +701,12 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
             StaffProfile doctor,
             List<PerformedServiceRequestDTO.MaterialUsageDTO> usages) {
         if (usages == null || usages.isEmpty()
-                || materialConsumptionRepository == null
-                || materialRepository == null
-                || materialBatchRepository == null
-                || branchInventoryRepository == null
+                || stockMovementRepository == null
+                || inventoryItemRepository == null
+                || inventoryBatchRepository == null
                 || saved.getBranch() == null) {
             return;
         }
-        // Gộp & khử trùng theo materialId theo thứ tự xác định để tránh vi phạm uk_mc_dedup và deadlock
         java.util.Map<Long, BigDecimal> aggregatedUsages = new java.util.TreeMap<>();
         for (PerformedServiceRequestDTO.MaterialUsageDTO usage : usages) {
             if (usage == null || usage.getMaterialId() == null
@@ -725,116 +720,87 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
         }
         Long branchId = saved.getBranch().getBranchId();
         java.time.LocalDate today = java.time.LocalDate.now();
+        String movementCode = "TH-" + saved.getPerformedId();
+        User performedBy = doctor != null ? doctor.getUser() : null;
         for (java.util.Map.Entry<Long, BigDecimal> entry : aggregatedUsages.entrySet()) {
-            Long materialId = entry.getKey();
+            Long itemId = entry.getKey();
             BigDecimal requiredQty = entry.getValue();
-            Material material = materialRepository.findById(materialId)
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy vật tư ID: " + materialId));
-            BranchInventory inventory = branchInventoryRepository.findForUpdate(branchId, material.getMaterialId())
-                    .orElseThrow(() -> new IllegalStateException("Kho chi nhánh chưa có tồn kho vật tư: " + material.getMaterialName()));
-            BigDecimal currentStock = inventory.getCurrentStock() != null ? inventory.getCurrentStock() : BigDecimal.ZERO;
-            if (currentStock.compareTo(requiredQty) < 0) {
-                throw new IllegalStateException("Kho chi nhánh không đủ vật tư tiêu hao '" + material.getMaterialName() + "' (Tồn: " + currentStock + ", Cần: " + requiredQty + ").");
-            }
-            List<MaterialBatch> batches = materialBatchRepository.findAvailableBatchesFefoForUpdate(branchId, material.getMaterialId(), today);
+            InventoryItem item = inventoryItemRepository.findById(itemId)
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy vật tư ID: " + itemId));
+            List<InventoryBatch> batches = inventoryBatchRepository.findAvailableBatchesFefoForUpdate(branchId, item.getItemId(), today);
             BigDecimal totalBatchQty = batches.stream()
-                    .map(b -> b.getQuantityRemaining() != null ? b.getQuantityRemaining() : BigDecimal.ZERO)
+                    .map(b -> b.getQtyOnHand() != null ? b.getQtyOnHand() : BigDecimal.ZERO)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             if (totalBatchQty.compareTo(requiredQty) < 0) {
-                throw new IllegalStateException("Các lô còn hạn của vật tư '" + material.getMaterialName() + "' không đủ để trừ tiêu hao.");
+                throw new IllegalStateException("Các lô còn hạn của vật tư '" + item.getItemName() + "' không đủ để trừ tiêu hao (Tồn: " + totalBatchQty + ", Cần: " + requiredQty + ").");
             }
             BigDecimal remainingToConsume = requiredQty;
-            for (MaterialBatch batch : batches) {
+            for (InventoryBatch batch : batches) {
                 if (remainingToConsume.compareTo(BigDecimal.ZERO) <= 0) break;
-                BigDecimal batchQty = batch.getQuantityRemaining() != null ? batch.getQuantityRemaining() : BigDecimal.ZERO;
+                BigDecimal batchQty = batch.getQtyOnHand() != null ? batch.getQtyOnHand() : BigDecimal.ZERO;
                 if (batchQty.compareTo(BigDecimal.ZERO) <= 0) continue;
                 BigDecimal take = batchQty.min(remainingToConsume);
                 BigDecimal nextQty = batchQty.subtract(take);
-                batch.setQuantityRemaining(nextQty);
+                batch.setQtyOnHand(nextQty);
                 if (nextQty.compareTo(BigDecimal.ZERO) <= 0) {
                     batch.setStatus(com.cvdcms.entity.enums.BatchStatus.OUT_OF_STOCK);
                 }
-                materialBatchRepository.save(batch);
+                inventoryBatchRepository.save(batch);
 
-                MaterialConsumption mc = new MaterialConsumption();
-                mc.setVisit(saved.getVisit());
-                mc.setPerformedService(saved);
-                mc.setBranch(saved.getBranch());
-                mc.setMaterial(material);
-                mc.setBatch(batch);
-                mc.setQuantity(take);
-                mc.setConsumedBy(doctor);
-                materialConsumptionRepository.save(mc);
+                StockMovement mov = new StockMovement();
+                mov.setMovementCode(movementCode);
+                mov.setMovementType(com.cvdcms.entity.enums.StockMovementType.CLINICAL_CONSUMPTION);
+                mov.setBranch(saved.getBranch());
+                mov.setItem(item);
+                mov.setBatch(batch);
+                mov.setReferenceType("PERFORMED_SERVICE");
+                mov.setReferenceId(saved.getPerformedId());
+                mov.setQtyChange(take.negate());
+                mov.setQtyBalanceAfter(nextQty);
+                mov.setUnitCost(batch.getImportUnitCost() != null ? batch.getImportUnitCost() : BigDecimal.ZERO);
+                mov.setPerformedBy(performedBy);
+                mov.setNotes("Tiêu hao lâm sàng dịch vụ #" + saved.getPerformedId());
+                mov.setMovementAt(LocalDateTime.now());
+                stockMovementRepository.save(mov);
 
                 remainingToConsume = remainingToConsume.subtract(take);
             }
-            inventory.setCurrentStock(currentStock.subtract(requiredQty));
-            branchInventoryRepository.save(inventory);
         }
     }
 
-    /**
-     * [Chức năng]: Hoàn trả toàn bộ vật tư tiêu hao lâm sàng vào kho chi nhánh và từng lô vật tư khi hủy dịch vụ thực hiện.
-     * [Mục đích]: Sắp xếp và khóa bi quan đúng thứ tự BranchInventory trước rồi đến MaterialBatch để tránh deadlock, cộng hoàn lại tồn kho chi nhánh và số lượng còn lại từng lô (cập nhật lại trạng thái ACTIVE hoặc EXPIRED theo hạn dùng), sau đó xóa các bản ghi MaterialConsumption.
-     */
     private void revertMaterialConsumptions(PerformedService ps) {
-        if (materialConsumptionRepository == null || ps.getPerformedId() == null) {
+        if (stockMovementRepository == null || ps.getPerformedId() == null) {
             return;
         }
-        List<MaterialConsumption> consumptions = materialConsumptionRepository.findByPerformedService_PerformedId(ps.getPerformedId());
+        List<StockMovement> consumptions = stockMovementRepository
+                .findByReferenceTypeAndReferenceIdOrderByMovementIdAsc("PERFORMED_SERVICE", ps.getPerformedId());
         if (consumptions == null || consumptions.isEmpty()) {
             return;
         }
         java.time.LocalDate today = java.time.LocalDate.now();
-        // Khóa theo đúng thứ tự BranchInventory TRƯỚC rồi mới đến MaterialBatch (khớp recordMaterialConsumptions) để tránh deadlock
-        java.util.List<MaterialConsumption> sorted = new ArrayList<>(consumptions);
+        java.util.List<StockMovement> sorted = new ArrayList<>(consumptions);
         sorted.sort(java.util.Comparator
-                .comparing((MaterialConsumption mc) -> mc.getBranch() != null && mc.getBranch().getBranchId() != null ? mc.getBranch().getBranchId() : Long.MAX_VALUE)
-                .thenComparing(mc -> mc.getMaterial() != null && mc.getMaterial().getMaterialId() != null ? mc.getMaterial().getMaterialId() : Long.MAX_VALUE)
-                .thenComparing(mc -> mc.getBatch() != null && mc.getBatch().getBatchId() != null ? mc.getBatch().getBatchId() : Long.MAX_VALUE));
+                .comparing((StockMovement mc) -> mc.getBatch() != null && mc.getBatch().getBatchId() != null ? mc.getBatch().getBatchId() : Long.MAX_VALUE));
 
-        if (branchInventoryRepository != null) {
-            java.util.Map<String, BigDecimal> invRestores = new java.util.LinkedHashMap<>();
-            java.util.Map<String, Long[]> invKeys = new java.util.LinkedHashMap<>();
-            for (MaterialConsumption mc : sorted) {
-                BigDecimal qty = mc.getQuantity() != null ? mc.getQuantity() : BigDecimal.ZERO;
-                if (qty.compareTo(BigDecimal.ZERO) > 0 && mc.getBranch() != null && mc.getMaterial() != null
-                        && mc.getBranch().getBranchId() != null && mc.getMaterial().getMaterialId() != null) {
-                    String key = mc.getBranch().getBranchId() + ":" + mc.getMaterial().getMaterialId();
-                    invRestores.merge(key, qty, BigDecimal::add);
-                    invKeys.putIfAbsent(key, new Long[]{mc.getBranch().getBranchId(), mc.getMaterial().getMaterialId()});
-                }
-            }
-            for (java.util.Map.Entry<String, BigDecimal> entry : invRestores.entrySet()) {
-                Long[] ids = invKeys.get(entry.getKey());
-                BigDecimal restoreQty = entry.getValue();
-                branchInventoryRepository.findForUpdate(ids[0], ids[1])
-                        .ifPresent(inv -> {
-                            BigDecimal cur = inv.getCurrentStock() != null ? inv.getCurrentStock() : BigDecimal.ZERO;
-                            inv.setCurrentStock(cur.add(restoreQty));
-                            branchInventoryRepository.save(inv);
-                        });
-            }
-        }
-
-        if (materialBatchRepository != null) {
-            for (MaterialConsumption mc : sorted) {
-                BigDecimal qty = mc.getQuantity() != null ? mc.getQuantity() : BigDecimal.ZERO;
+        if (inventoryBatchRepository != null) {
+            for (StockMovement mc : sorted) {
+                if (mc.getMovementType() != com.cvdcms.entity.enums.StockMovementType.CLINICAL_CONSUMPTION) continue;
+                BigDecimal qty = mc.getQtyChange() != null ? mc.getQtyChange().abs() : BigDecimal.ZERO;
                 if (qty.compareTo(BigDecimal.ZERO) > 0 && mc.getBatch() != null) {
-                    MaterialBatch batch = materialBatchRepository.findByIdForUpdate(mc.getBatch().getBatchId()).orElse(mc.getBatch());
-                    BigDecimal curBatch = batch.getQuantityRemaining() != null ? batch.getQuantityRemaining() : BigDecimal.ZERO;
-                    batch.setQuantityRemaining(curBatch.add(qty));
+                    InventoryBatch batch = inventoryBatchRepository.findByIdForUpdate(mc.getBatch().getBatchId()).orElse(mc.getBatch());
+                    BigDecimal curBatch = batch.getQtyOnHand() != null ? batch.getQtyOnHand() : BigDecimal.ZERO;
+                    batch.setQtyOnHand(curBatch.add(qty));
                     if (batch.getExpiryDate() != null && batch.getExpiryDate().isBefore(today)) {
                         batch.setStatus(com.cvdcms.entity.enums.BatchStatus.EXPIRED);
                     } else {
                         batch.setStatus(com.cvdcms.entity.enums.BatchStatus.ACTIVE);
                     }
-                    materialBatchRepository.save(batch);
+                    inventoryBatchRepository.save(batch);
                 }
             }
         }
 
-        materialConsumptionRepository.deleteAll(consumptions);
+        stockMovementRepository.deleteAll(consumptions);
     }
 
     /**

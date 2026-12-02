@@ -1,46 +1,30 @@
 package com.cvdcms.service.impl;
 
 import com.cvdcms.DTO.InventoryItemDTO;
-import com.cvdcms.entity.BranchInventory;
-import com.cvdcms.repository.BranchInventoryRepository;
+import com.cvdcms.repository.InventoryBatchRepository;
 import com.cvdcms.service.BranchInventoryService;
-
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Triển khai nghiệp vụ tìm kiếm và tổng hợp tồn kho vật tư theo cơ sở ({@link BranchInventoryService}).
- * <p>Được gọi từ {@link com.cvdcms.controller.BranchInventoryController#getInventory}.</p>
- */
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
 @Service
-public class BranchInventoryServiceImpl
-        implements BranchInventoryService {
+public class BranchInventoryServiceImpl implements BranchInventoryService {
 
-    private final BranchInventoryRepository inventoryRepository;
+    private final InventoryBatchRepository batchRepository;
 
-    /**
-     * Khởi tạo service với repository tồn kho cơ sở.
-     *
-     * @param inventoryRepository repository truy vấn bảng {@code branch_inventory}
-     */
-    public BranchInventoryServiceImpl(
-            BranchInventoryRepository inventoryRepository) {
-        this.inventoryRepository = inventoryRepository;
+    public BranchInventoryServiceImpl(InventoryBatchRepository batchRepository) {
+        this.batchRepository = batchRepository;
     }
 
-    /**
-     * Tìm kiếm tồn kho phân trang theo cơ sở, từ khóa và trạng thái tồn kho thấp.
-     * <p>Xử lý: kiểm tra hợp lệ {@code branchId} và {@code pageable} → chuẩn hóa từ khóa tìm kiếm
-     * → truy vấn {@link BranchInventoryRepository#searchByBranch} → ánh xạ sang {@link InventoryItemDTO}.</p>
-     *
-     * @param branchId mã cơ sở (&gt; 0)
-     * @param keyword  từ khóa tìm kiếm mã/tên/nhóm vật tư (tùy chọn)
-     * @param lowStock {@code true} để chỉ lọc vật tư chạm ngưỡng tối thiểu (tùy chọn)
-     * @param pageable cấu hình phân trang và sắp xếp
-     * @return trang {@link InventoryItemDTO} phục vụ bảng tồn kho
-     */
     @Override
     @Transactional(readOnly = true)
     public Page<InventoryItemDTO> search(
@@ -49,48 +33,78 @@ public class BranchInventoryServiceImpl
             Boolean lowStock,
             Pageable pageable) {
 
-        // Kiểm tra ID cơ sở.
         if (branchId == null || branchId <= 0) {
-            throw new IllegalArgumentException(
-                    "Chi nhánh không hợp lệ.");
+            throw new IllegalArgumentException("Chi nhánh không hợp lệ.");
         }
-
-        // Kiểm tra thông tin phân trang.
         if (pageable == null) {
-            throw new IllegalArgumentException(
-                    "Thông tin phân trang không hợp lệ.");
+            throw new IllegalArgumentException("Thông tin phân trang không hợp lệ.");
         }
 
-        // Chuẩn hóa từ khóa tìm kiếm.
-        String normalizedKeyword =
-                keyword == null || keyword.isBlank()
-                        ? null
-                        : keyword.trim();
+        String normalizedKeyword = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
 
-        // Truy vấn tồn kho theo cơ sở và các bộ lọc.
-        Page<BranchInventory> inventoryPage =
-                inventoryRepository.searchByBranch(
-                        branchId,
-                        normalizedKeyword,
-                        lowStock,
-                        pageable
-                );
+        List<Object[]> rows = batchRepository.aggregateStockByBranch(branchId, normalizedKeyword);
+        List<InventoryItemDTO> items = new ArrayList<>();
+        if (rows != null) {
+            for (Object[] row : rows) {
+                if (row == null || row.length < 11) continue;
+                Long invId = row[0] instanceof Number n ? n.longValue() : null;
+                Long bId = row[1] instanceof Number n ? n.longValue() : branchId;
+                String bName = row[2] != null ? row[2].toString() : "";
+                Long matId = row[3] instanceof Number n ? n.longValue() : null;
+                String matCode = row[4] != null ? row[4].toString() : "";
+                String matName = row[5] != null ? row[5].toString() : "";
+                String cat = row[6] != null ? row[6].toString() : "";
+                String unit = row[7] != null ? row[7].toString() : "";
+                BigDecimal currentStock = toBigDecimal(row[8]);
+                BigDecimal threshold = toBigDecimal(row[9]);
+                LocalDateTime lastUpdated = row[10] instanceof LocalDateTime ldt ? ldt : null;
 
-        // Chuyển Entity thành DTO để trả về API.
-        return inventoryPage.map(item ->
-                new InventoryItemDTO(
-                        item.getInventoryId(),
-                        item.getBranch().getBranchId(),
-                        item.getBranch().getBranchName(),
-                        item.getMaterial().getMaterialId(),
-                        item.getMaterial().getMaterialCode(),
-                        item.getMaterial().getMaterialName(),
-                        item.getMaterial().getCategory(),
-                        item.getMaterial().getUnit(),
-                        item.getCurrentStock(),
-                        item.getMaterial().getMinStockThreshold(),
-                        item.getLastUpdated()
-                )
-        );
+                boolean isLow = currentStock.compareTo(threshold) <= 0;
+                if (Boolean.TRUE.equals(lowStock) && !isLow) continue;
+                if (Boolean.FALSE.equals(lowStock) && isLow) continue;
+
+                items.add(new InventoryItemDTO(
+                        invId != null ? invId : matId,
+                        bId,
+                        bName,
+                        matId,
+                        matCode,
+                        matName,
+                        cat,
+                        unit,
+                        currentStock,
+                        threshold,
+                        lastUpdated
+                ));
+            }
+        }
+
+        Comparator<InventoryItemDTO> comparator = resolveComparator(pageable.getSort());
+        items.sort(comparator);
+
+        int total = items.size();
+        int start = (int) Math.min((long) pageable.getPageNumber() * pageable.getPageSize(), total);
+        int end = Math.min(start + pageable.getPageSize(), total);
+        return new PageImpl<>(items.subList(start, end), pageable, total);
+    }
+
+    private Comparator<InventoryItemDTO> resolveComparator(Sort sort) {
+        if (sort == null || sort.isUnsorted()) {
+            return Comparator.comparing(InventoryItemDTO::getLastUpdated, Comparator.nullsLast(Comparator.reverseOrder()));
+        }
+        Sort.Order first = sort.iterator().next();
+        Comparator<InventoryItemDTO> cmp = switch (first.getProperty()) {
+            case "inventoryId" -> Comparator.comparing(InventoryItemDTO::getInventoryId, Comparator.nullsLast(Comparator.naturalOrder()));
+            case "currentStock" -> Comparator.comparing(InventoryItemDTO::getCurrentStock, Comparator.nullsLast(Comparator.naturalOrder()));
+            case "materialName" -> Comparator.comparing(InventoryItemDTO::getMaterialName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+            default -> Comparator.comparing(InventoryItemDTO::getLastUpdated, Comparator.nullsLast(Comparator.naturalOrder()));
+        };
+        return first.isDescending() ? cmp.reversed() : cmp;
+    }
+
+    private static BigDecimal toBigDecimal(Object val) {
+        if (val instanceof BigDecimal bd) return bd;
+        if (val instanceof Number n) return new BigDecimal(n.toString());
+        return BigDecimal.ZERO;
     }
 }

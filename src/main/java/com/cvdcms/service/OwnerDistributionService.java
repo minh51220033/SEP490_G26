@@ -1,23 +1,24 @@
 package com.cvdcms.service;
 
 import com.cvdcms.DTO.OwnerDistributionRequestDTO;
-import com.cvdcms.entity.OwnerDistribution;
+import com.cvdcms.entity.FinancialTransaction;
 import com.cvdcms.entity.enums.OwnerDistributionStatus;
 import com.cvdcms.entity.enums.RefundMethod;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+
 import java.util.List;
 
 public interface OwnerDistributionService {
 
-    Page<OwnerDistribution> getDistributions(
+    Page<FinancialTransaction> getDistributions(
             Integer month,
             Integer year,
             OwnerDistributionStatus status,
             Pageable pageable
     );
 
-    Page<OwnerDistribution> getDistributions(
+    Page<FinancialTransaction> getDistributions(
             List<Long> allowedBranchIds,
             Integer month,
             Integer year,
@@ -25,13 +26,13 @@ public interface OwnerDistributionService {
             Pageable pageable
     );
 
-    OwnerDistribution getDistributionDetail(Long distributionId);
+    FinancialTransaction getDistributionDetail(Long distributionId);
 
-    OwnerDistribution createProposal(OwnerDistributionRequestDTO dto, Long currentUserId);
+    FinancialTransaction createProposal(OwnerDistributionRequestDTO dto, Long currentUserId);
 
-    OwnerDistribution approveDistribution(Long distributionId, Long currentUserId);
+    FinancialTransaction approveDistribution(Long distributionId, Long currentUserId);
 
-    OwnerDistribution rejectDistribution(Long distributionId, String reason, Long currentUserId);
+    FinancialTransaction rejectDistribution(Long distributionId, String reason, Long currentUserId);
 
-    OwnerDistribution payDistribution(Long distributionId, RefundMethod paymentMethod, String paymentReference, Long currentUserId);
+    FinancialTransaction payDistribution(Long distributionId, RefundMethod paymentMethod, String paymentReference, Long currentUserId);
 }

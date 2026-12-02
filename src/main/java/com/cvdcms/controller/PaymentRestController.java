@@ -4,8 +4,7 @@ import com.cvdcms.DTO.PaymentAllocationDTO;
 import com.cvdcms.DTO.PaymentAllocationPreviewDTO;
 import com.cvdcms.DTO.PaymentRequestDTO;
 import com.cvdcms.DTO.RefundRequestDTO;
-import com.cvdcms.entity.Payment;
-import com.cvdcms.entity.Refund;
+import com.cvdcms.entity.FinancialTransaction;
 import com.cvdcms.entity.User;
 import com.cvdcms.service.PaymentAllocationService;
 import com.cvdcms.service.PaymentService;
@@ -35,7 +34,7 @@ public class PaymentRestController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.repository.InvoiceRepository invoiceRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cvdcms.repository.PaymentRepository paymentRepository;
+    private com.cvdcms.repository.FinancialTransactionRepository financialTransactionRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.repository.UserRepository userRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -116,25 +115,21 @@ public class PaymentRestController {
      * [Hàm hỗ trợ]: Tải phiếu thu theo `paymentId` và kiểm tra quyền truy cập chi nhánh của phiếu thu đó.
      */
     private void verifyPaymentBranchAccess(Long userId, Long paymentId) {
-        if (paymentId == null || paymentRepository == null) {
+        if (paymentId == null || financialTransactionRepository == null) {
             return;
         }
-        Payment p = paymentRepository.findById(paymentId)
+        FinancialTransaction p = financialTransactionRepository.findById(paymentId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu thu ID: " + paymentId));
         if (p.getBranch() != null) {
             verifyBranchAccess(userId, p.getBranch().getBranchId());
         }
     }
 
-    /**
-     * [Chức năng]: Tiếp nhận nạp tiền tạm ứng vào ví cọc bệnh nhân qua API (`POST /api/payments/deposit`).
-     * [Mục đích]: Xác thực thu ngân đăng nhập, ủy quyền cho `paymentService.processAdvanceDeposit` để cộng số dư ví tạm ứng và tích điểm ngay, sau đó trả mã phiếu `TU...` cùng số dư ví mới nhất (HTTP 401/403/400 nếu lỗi).
-     */
     @PostMapping("/deposit")
     public ResponseEntity<?> deposit(@RequestBody PaymentRequestDTO request, HttpSession session) {
         try {
             Long cashierUserId = getCurrentUserId(session);
-            Payment payment = paymentService.processAdvanceDeposit(request, cashierUserId);
+            FinancialTransaction payment = paymentService.processAdvanceDeposit(request, cashierUserId);
             return ResponseEntity.ok(Map.of(
                     "success", true,
                     "paymentCode", payment.getPaymentCode(),
@@ -151,15 +146,11 @@ public class PaymentRestController {
         }
     }
 
-    /**
-     * [Chức năng]: Xử lý yêu cầu hoàn tiền cho bệnh nhân qua API (`POST /api/payments/refund`).
-     * [Mục đích]: Xác thực nhân sự đăng nhập, gọi `refundService.processRefund` (hỗ trợ hoàn từ hóa đơn kèm/không kèm giảm tổng hóa đơn `reduceInvoiceTotal` hoặc hoàn từ ví tạm ứng) và trả về mã phiếu hoàn `HT...` cùng số tiền hoàn.
-     */
     @PostMapping("/refund")
     public ResponseEntity<?> refund(@RequestBody RefundRequestDTO request, HttpSession session) {
         try {
             Long staffUserId = getCurrentUserId(session);
-            Refund refund = refundService.processRefund(request, staffUserId);
+            FinancialTransaction refund = refundService.processRefund(request, staffUserId);
             return ResponseEntity.ok(Map.of(
                     "success", true,
                     "refundCode", refund.getRefundCode(),

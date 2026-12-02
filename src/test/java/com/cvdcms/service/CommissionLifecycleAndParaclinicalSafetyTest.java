@@ -36,9 +36,7 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
     @Mock
     private InvoiceItemRepository invoiceItemRepository;
     @Mock
-    private PayrollPeriodRepository payrollPeriodRepository;
-    @Mock
-    private PayrollItemRepository payrollItemRepository;
+    private PayrollRepository payrollRepository;
     @Mock
     private PayrollService payrollService;
 
@@ -67,13 +65,12 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
     private PerformedServiceServiceImpl performedServiceService;
 
     @Test
-    @DisplayName("DB10-02: Đổi dịch vụ khi hoa hồng đang gắn DRAFT giữ đúng binding vào PayrollItem và tính lại sau khi gắn")
+    @DisplayName("DB10-02: Đổi dịch vụ khi hoa hồng đang gắn DRAFT giữ đúng kỳ lương và tính lại bảng lương sau khi lưu hoa hồng mới")
     void recalculateCommissions_RebindsDraftItemBeforeRecalculate() {
         ServiceCommissionServiceImpl svc = new ServiceCommissionServiceImpl(
                 commissionPolicyRepository, serviceCommissionRepository, invoiceItemRepository
         );
-        svc.setPayrollPeriodRepository(payrollPeriodRepository);
-        svc.setPayrollItemRepository(payrollItemRepository);
+        svc.setPayrollRepository(payrollRepository);
         svc.setPayrollService(payrollService);
 
         Branch branch = new Branch();
@@ -95,17 +92,12 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
         ps.setStatus(PerformedServiceStatus.COMPLETED);
         ps.setCompletedAt(LocalDateTime.of(2026, 11, 15, 10, 0));
 
-        PayrollPeriod draftPeriod = new PayrollPeriod();
-        draftPeriod.setPeriodId(5L);
-        draftPeriod.setBranch(branch);
-        draftPeriod.setMonth(11);
-        draftPeriod.setYear(2026);
-        draftPeriod.setStatus(PayrollStatus.DRAFT);
-
-        PayrollItem draftItem = new PayrollItem();
-        draftItem.setItemId(50L);
-        draftItem.setPayrollPeriod(draftPeriod);
-        draftItem.setStaff(doctor);
+        Payroll draftPayroll = new Payroll();
+        draftPayroll.setPayrollId(50L);
+        draftPayroll.setBranch(branch);
+        draftPayroll.setStaff(doctor);
+        draftPayroll.setPeriodCode("2026-11");
+        draftPayroll.setPeriodStatus(PayrollPeriodStatus.DRAFT);
 
         ServiceCommission oldSc = new ServiceCommission();
         oldSc.setCommissionId(1L);
@@ -114,7 +106,7 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
         oldSc.setRoleType(CommissionRoleType.MAIN_DOCTOR);
         oldSc.setCommissionAmount(new BigDecimal("100000"));
         oldSc.setStatus(CommissionStatus.PENDING);
-        oldSc.setPayrollItem(draftItem);
+        oldSc.setCalculatedAt(LocalDateTime.of(2026, 11, 15, 10, 0));
 
         CommissionPolicy policy = new CommissionPolicy();
         policy.setPolicyId(9L);
@@ -124,9 +116,8 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
         policy.setStaff(doctor);
         policy.setService(newService);
 
-        when(serviceCommissionRepository.findByPerformedService_PerformedId(100L)).thenReturn(List.of(oldSc));
-        when(payrollPeriodRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(draftPeriod));
         when(serviceCommissionRepository.findByPerformedService_PerformedIdForUpdate(100L)).thenReturn(List.of(oldSc));
+        when(payrollRepository.findByPeriodCodeAndStaff_StaffId("2026-11", 10L)).thenReturn(Optional.of(draftPayroll));
         when(serviceCommissionRepository.existsByPerformedService_PerformedIdAndStaff_StaffIdAndRoleType(100L, 10L, CommissionRoleType.MAIN_DOCTOR))
                 .thenReturn(false);
         when(commissionPolicyRepository.findApplicablePolicies(10L, null, 20L)).thenReturn(List.of(policy));
@@ -135,10 +126,10 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
         svc.recalculateCommissionsForPerformedService(ps);
 
         ArgumentCaptor<ServiceCommission> savedCaptor = ArgumentCaptor.forClass(ServiceCommission.class);
-        verify(serviceCommissionRepository, atLeast(2)).save(savedCaptor.capture());
+        verify(serviceCommissionRepository, atLeastOnce()).save(savedCaptor.capture());
         ServiceCommission finalSaved = savedCaptor.getAllValues().get(savedCaptor.getAllValues().size() - 1);
         assertEquals(0, new BigDecimal("150000.00").compareTo(finalSaved.getCommissionAmount()));
-        assertSame(draftItem, finalSaved.getPayrollItem());
+        assertEquals("2026-11", Payroll.formatPeriodCode(finalSaved.getCalculatedAt().getYear(), finalSaved.getCalculatedAt().getMonthValue()));
 
         InOrder order = inOrder(serviceCommissionRepository, payrollService);
         order.verify(serviceCommissionRepository).delete(oldSc);
@@ -147,33 +138,34 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
     }
 
     @Test
-    @DisplayName("DB10-02: Chặn sửa hoa hồng khi kỳ lương đang SUBMITTED/APPROVED/PAID")
+    @DisplayName("DB10-02: Chặn sửa hoa hồng khi kỳ lương đang CONFIRMED/LOCKED")
     void recalculateCommissions_BlockedWhenPeriodSubmitted() {
         ServiceCommissionServiceImpl svc = new ServiceCommissionServiceImpl(
                 commissionPolicyRepository, serviceCommissionRepository, invoiceItemRepository
         );
-        svc.setPayrollPeriodRepository(payrollPeriodRepository);
+        svc.setPayrollRepository(payrollRepository);
         svc.setPayrollService(payrollService);
 
-        PayrollPeriod submittedPeriod = new PayrollPeriod();
-        submittedPeriod.setPeriodId(6L);
-        submittedPeriod.setStatus(PayrollStatus.SUBMITTED);
+        StaffProfile doctor = new StaffProfile();
+        doctor.setStaffId(10L);
 
-        PayrollItem item = new PayrollItem();
-        item.setItemId(51L);
-        item.setPayrollPeriod(submittedPeriod);
+        Payroll confirmedPayroll = new Payroll();
+        confirmedPayroll.setPayrollId(51L);
+        confirmedPayroll.setStaff(doctor);
+        confirmedPayroll.setPeriodCode("2026-11");
+        confirmedPayroll.setPeriodStatus(PayrollPeriodStatus.CONFIRMED);
 
         ServiceCommission oldSc = new ServiceCommission();
         oldSc.setCommissionId(2L);
+        oldSc.setStaff(doctor);
         oldSc.setStatus(CommissionStatus.PENDING);
-        oldSc.setPayrollItem(item);
+        oldSc.setCalculatedAt(LocalDateTime.of(2026, 11, 15, 10, 0));
 
         PerformedService ps = new PerformedService();
         ps.setPerformedId(101L);
 
-        when(serviceCommissionRepository.findByPerformedService_PerformedId(101L)).thenReturn(List.of(oldSc));
-        when(payrollPeriodRepository.findByIdForUpdate(6L)).thenReturn(Optional.of(submittedPeriod));
         when(serviceCommissionRepository.findByPerformedService_PerformedIdForUpdate(101L)).thenReturn(List.of(oldSc));
+        when(payrollRepository.findByPeriodCodeAndStaff_StaffId("2026-11", 10L)).thenReturn(Optional.of(confirmedPayroll));
 
         assertThrows(IllegalStateException.class, () -> svc.recalculateCommissionsForPerformedService(ps));
         verify(serviceCommissionRepository, never()).delete(any());

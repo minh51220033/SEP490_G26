@@ -76,7 +76,7 @@ public class PatientOverviewService {
     @Autowired(required = false)
     private LaboOrderRepository laboOrderRepository;
     @Autowired(required = false)
-    private PaymentRepository paymentRepository;
+    private FinancialTransactionRepository financialTransactionRepository;
     @Autowired(required = false)
     private ClinicalQueueTicketRepository queueTicketRepository;
     @Autowired(required = false)
@@ -1209,9 +1209,13 @@ public class PatientOverviewService {
             }
         }
 
-        if (paymentRepository != null) {
+        if (financialTransactionRepository != null) {
             try {
-                for (Payment pmt : paymentRepository.findByPatientProfile_ProfileIdOrderByPaidAtDesc(profileId)) {
+                for (FinancialTransaction pmt : financialTransactionRepository
+                        .findByPatientProfile_ProfileIdAndTxCategoryInOrderByTransactedAtDesc(
+                                profileId,
+                                List.of(com.cvdcms.entity.enums.FinancialTxCategory.PATIENT_PAYMENT,
+                                        com.cvdcms.entity.enums.FinancialTxCategory.PATIENT_DEPOSIT))) {
                     String cashierName = pmt.getCashier() != null ? safeText(pmt.getCashier().getFullName(), "Thu ngân") : "Thu ngân";
                     String pmtCode = safeText(pmt.getPaymentCode(), "TT-" + pmt.getPaymentId());
                     String invCode = pmt.getInvoice() != null ? safeText(pmt.getInvoice().getInvoiceCode(), "") : "";

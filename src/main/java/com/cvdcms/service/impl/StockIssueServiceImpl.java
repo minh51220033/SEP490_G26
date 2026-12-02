@@ -3,14 +3,15 @@ package com.cvdcms.service.impl;
 import com.cvdcms.DTO.StockIssueCreateDTO;
 import com.cvdcms.DTO.StockIssueResponseDTO;
 import com.cvdcms.entity.*;
-import com.cvdcms.entity.enums.BatchStatus;
-import com.cvdcms.entity.enums.StaffStatus;
-import com.cvdcms.entity.enums.StockIssueType;
+import com.cvdcms.entity.enums.*;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.BranchAccessService;
 import com.cvdcms.service.StockIssueService;
+import com.cvdcms.util.StockMovementNoteCodec;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,69 +20,41 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 
-/**
- * Xử lý nghiệp vụ Phiếu xuất kho nội bộ / hủy hết hạn / mục đích khác (Stock Issue) và Điều chuyển liên chi nhánh (Transfer):
- * - Hỗ trợ xuất đích danh theo lô hoặc tự động phân bổ theo FEFO (First Expired, First Out).
- * - Khi chọn loại xuất kho là OTHER ("Mục đích khác"): bắt buộc nhập Lý do xuất kho (issueReason).
- * - Chặn xuất sử dụng, mục đích khác hoặc điều chuyển đối với lô đã hết hạn (chỉ cho phép xuất hủy DISCARD_EXPIRED).
- * - Sử dụng bộ nhớ đệm (cache) trong cùng transaction để cộng/trừ tồn kho chính xác khi phiếu có nhiều dòng trùng vật tư.
- * - Tự động trừ kho nguồn và cộng kho đích (kèm tạo/cập nhật lô tương ứng tại chi nhánh đích) khi điều chuyển.
- */
 @Service
 public class StockIssueServiceImpl implements StockIssueService {
 
-    /** Bộ sinh số tuần tự an toàn đa luồng cho mã phiếu xuất ({@code PX...}) và phiếu điều chuyển ({@code DC...}). */
     private static final AtomicLong CODE_SEQ = new AtomicLong(System.currentTimeMillis());
 
     private final BranchRepository branchRepository;
-    private final MaterialRepository materialRepository;
-    private final MaterialBatchRepository batchRepository;
-    private final BranchInventoryRepository inventoryRepository;
-    private final StockIssueRepository issueRepository;
+    private final InventoryItemRepository inventoryItemRepository;
+    private final InventoryBatchRepository batchRepository;
+    private final StockMovementRepository stockMovementRepository;
     private final StaffProfileRepository staffRepository;
     private final UserRepository userRepository;
     private final BranchAccessService accessService;
 
-    /**
-     * Khởi tạo service với các repository chi nhánh, vật tư, lô, tồn kho, phiếu xuất, nhân sự và phân quyền cơ sở.
-     */
     public StockIssueServiceImpl(
             BranchRepository branchRepository,
-            MaterialRepository materialRepository,
-            MaterialBatchRepository batchRepository,
-            BranchInventoryRepository inventoryRepository,
-            StockIssueRepository issueRepository,
+            InventoryItemRepository inventoryItemRepository,
+            InventoryBatchRepository batchRepository,
+            StockMovementRepository stockMovementRepository,
             StaffProfileRepository staffRepository,
             UserRepository userRepository,
             BranchAccessService accessService) {
         this.branchRepository = branchRepository;
-        this.materialRepository = materialRepository;
+        this.inventoryItemRepository = inventoryItemRepository;
         this.batchRepository = batchRepository;
-        this.inventoryRepository = inventoryRepository;
-        this.issueRepository = issueRepository;
+        this.stockMovementRepository = stockMovementRepository;
         this.staffRepository = staffRepository;
         this.userRepository = userRepository;
         this.accessService = accessService;
     }
 
-    /**
-     * Tạo mới phiếu xuất kho hoặc phiếu điều chuyển kho trong một transaction nguyên tử ({@code @Transactional}).
-     * <p>Quy trình xử lý:</p>
-     * <ol>
-     *   <li>Kiểm tra quyền chi nhánh nguồn, danh sách dòng vật tư, loại phiếu ({@link StockIssueType}), ngày lập không ở tương lai,
-     *       lý do bắt buộc khi {@code type == OTHER} và chi nhánh đích hợp lệ (khác chi nhánh nguồn) khi {@code type == TRANSFER}.</li>
-     *   <li>Duyệt từng dòng vật tư: kiểm tra chống trùng lặp vật tư/lô trong cùng phiếu, khóa bi quan {@link BranchInventory} nguồn
-     *       và xác minh tồn kho đủ.</li>
-     *   <li>Nếu chỉ định {@code batchId}: khóa lô, chặn xuất lô hết hạn trừ {@code DISCARD_EXPIRED}, trừ tồn lô qua {@link #deductFromBatch}.</li>
-     *   <li>Nếu không chỉ định {@code batchId}: tự động phân bổ theo danh sách lô hết hạn (khi {@code DISCARD_EXPIRED}) hoặc FEFO còn hạn.</li>
-     *   <li>Nếu là điều chuyển ({@code TRANSFER}): tự động cộng lô và tồn kho sang chi nhánh đích qua {@link #creditDestinationBranch}.</li>
-     *   <li>Trừ tồn kho tổng hợp chi nhánh nguồn, lưu {@link StockIssue} và trả về {@link StockIssueResponseDTO} chi tiết.</li>
-     * </ol>
-     * <p>Được gọi từ: {@link com.cvdcms.controller.StockIssueController#createIssue} và {@code createTransfer}.</p>
-     */
     @Override
     @Transactional
     public StockIssueResponseDTO create(StockIssueCreateDTO dto, Long userId) {
@@ -141,23 +114,18 @@ public class StockIssueServiceImpl implements StockIssueService {
         }
 
         StaffProfile issuer = resolveOrCreateStaffProfile(userId);
+        User performedBy = issuer.getUser() != null
+                ? issuer.getUser()
+                : (userId != null ? userRepository.findById(userId).orElse(null) : null);
 
-        StockIssue issue = new StockIssue();
-        issue.setBranch(sourceBranch);
-        issue.setIssueType(type);
-        issue.setIssueReason(issueReason);
-        issue.setIssueDate(issueDate);
-        issue.setDestinationBranch(destinationBranch);
-        issue.setIssuer(issuer);
-        issue.setNotes(notes);
-        issue.setIssueCode(generateUniqueIssueCode(type == StockIssueType.TRANSFER ? "DC" : "PX"));
+        String issueCode = generateUniqueIssueCode(type == StockIssueType.TRANSFER ? "DC" : "PX");
+        LocalDateTime movementAt = issueDate.equals(today) ? LocalDateTime.now() : issueDate.atTime(LocalTime.NOON);
 
-        List<StockIssueItem> issueItems = new ArrayList<>();
+        List<StockMovement> outMovements = new ArrayList<>();
+        List<StockMovement> inMovements = new ArrayList<>();
 
-        Map<Long, BranchInventory> sourceInventoryCache = new HashMap<>();
-        Map<Long, MaterialBatch> sourceBatchCache = new HashMap<>();
-        Map<Long, BranchInventory> destInventoryCache = new HashMap<>();
-        Map<String, MaterialBatch> destBatchCache = new HashMap<>();
+        Map<Long, InventoryBatch> sourceBatchCache = new HashMap<>();
+        Map<String, InventoryBatch> destBatchCache = new HashMap<>();
         Set<Long> autoBatchMaterialIdsInVoucher = new HashSet<>();
         Set<Long> anyMaterialIdsInVoucher = new HashSet<>();
         Set<String> explicitMaterialBatchesInVoucher = new HashSet<>();
@@ -170,280 +138,268 @@ public class StockIssueServiceImpl implements StockIssueService {
                 bad("Số lượng xuất phải lớn hơn 0.");
             }
 
-            BigDecimal requestedQty = input.getQuantity().setScale(3, RoundingMode.HALF_UP);
+            BigDecimal requestedQty = input.getQuantity().setScale(2, RoundingMode.HALF_UP);
             String itemNote = trimToNull(input.getNotes());
             if (itemNote != null && itemNote.length() > 255) {
                 bad("Ghi chú dòng vật tư tối đa 255 ký tự.");
             }
 
-            Material material = materialRepository.findById(input.getMaterialId())
+            InventoryItem item = inventoryItemRepository.findById(input.getMaterialId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                             "Không tìm thấy vật tư ID " + input.getMaterialId()));
 
-            Long matId = material.getMaterialId();
+            Long matId = item.getItemId();
             Long reqBatchId = (input.getBatchId() != null && input.getBatchId() > 0) ? input.getBatchId() : null;
             if (reqBatchId == null) {
                 if (!anyMaterialIdsInVoucher.add(matId)) {
-                    bad("Vật tư " + material.getMaterialCode() + " (" + material.getMaterialName()
+                    bad("Vật tư " + item.getItemCode() + " (" + item.getItemName()
                             + ") bị chọn trùng lặp trong cùng phiếu. Vui lòng gộp số lượng vào cùng một dòng.");
                 }
                 autoBatchMaterialIdsInVoucher.add(matId);
             } else {
                 if (autoBatchMaterialIdsInVoucher.contains(matId)) {
-                    bad("Vật tư " + material.getMaterialCode() + " (" + material.getMaterialName()
+                    bad("Vật tư " + item.getItemCode() + " (" + item.getItemName()
                             + ") đã có dòng xuất tự động theo FEFO trong phiếu. Không thể chọn trùng vật tư này.");
                 }
                 String matBatchKey = matId + "::" + reqBatchId;
                 if (!explicitMaterialBatchesInVoucher.add(matBatchKey)) {
-                    bad("Vật tư " + material.getMaterialCode() + " (" + material.getMaterialName()
+                    bad("Vật tư " + item.getItemCode() + " (" + item.getItemName()
                             + ") bị chọn trùng cùng một lô trong phiếu. Vui lòng gộp số lượng.");
                 }
                 anyMaterialIdsInVoucher.add(matId);
             }
 
-            BranchInventory sourceInv = sourceInventoryCache.get(material.getMaterialId());
-            if (sourceInv == null) {
-                sourceInv = inventoryRepository.findForUpdate(sourceBranch.getBranchId(), material.getMaterialId())
-                        .orElse(null);
-            }
+            String encodedNote = StockMovementNoteCodec.encodeIssueMeta(issueReason, null, notes, itemNote);
+            StockMovementType movType = (type == StockIssueType.TRANSFER) ? StockMovementType.TRANSFER_OUT : StockMovementType.ISSUE;
+            String refType = (type == StockIssueType.TRANSFER) ? "TRANSFER_BRANCH" : type.name();
+            Long refId = (type == StockIssueType.TRANSFER && destinationBranch != null) ? destinationBranch.getBranchId() : null;
 
-            if (sourceInv == null || sourceInv.getCurrentStock().compareTo(requestedQty) < 0) {
-                BigDecimal current = sourceInv == null ? BigDecimal.ZERO : sourceInv.getCurrentStock();
-                bad("Vật tư " + material.getMaterialCode() + " (" + material.getMaterialName()
-                        + ") không đủ tồn kho tại chi nhánh (Hiện có: " + current + ", Yêu cầu: " + requestedQty + ").");
-            }
-
-            if (input.getBatchId() != null && input.getBatchId() > 0) {
-                MaterialBatch batch = sourceBatchCache.get(input.getBatchId());
+            if (reqBatchId != null) {
+                InventoryBatch batch = sourceBatchCache.get(reqBatchId);
                 if (batch == null) {
-                    batch = batchRepository.findByIdForUpdate(input.getBatchId())
+                    batch = batchRepository.findByIdForUpdate(reqBatchId)
                             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                                    "Không tìm thấy lô vật tư ID " + input.getBatchId()));
+                                    "Không tìm thấy lô vật tư ID " + reqBatchId));
                 }
 
                 if (!batch.getBranch().getBranchId().equals(sourceBranch.getBranchId())
-                        || !batch.getMaterial().getMaterialId().equals(material.getMaterialId())) {
+                        || !batch.getItem().getItemId().equals(item.getItemId())) {
                     bad("Lô " + batch.getBatchNumber() + " không thuộc vật tư hoặc chi nhánh đã chọn.");
                 }
 
                 if ((type == StockIssueType.INTERNAL_USE
                         || type == StockIssueType.TRANSFER
                         || type == StockIssueType.OTHER)
+                        && batch.getExpiryDate() != null
                         && batch.getExpiryDate().isBefore(today)) {
-                    bad("Lô " + batch.getBatchNumber() + " của vật tư " + material.getMaterialCode()
+                    bad("Lô " + batch.getBatchNumber() + " của vật tư " + item.getItemCode()
                             + " đã hết hạn (" + batch.getExpiryDate()
                             + "). Không được xuất sử dụng, mục đích khác hoặc điều chuyển lô hết hạn.");
                 }
 
-                if (batch.getQuantityRemaining().compareTo(requestedQty) < 0) {
+                if (batch.getQtyOnHand().compareTo(requestedQty) < 0) {
                     bad("Số lượng xuất (" + requestedQty + ") vượt quá tồn khả dụng của lô "
-                            + batch.getBatchNumber() + " (Còn lại: " + batch.getQuantityRemaining() + ").");
+                            + batch.getBatchNumber() + " (Còn lại: " + batch.getQtyOnHand() + ").");
                 }
 
                 batch = deductFromBatch(batch, requestedQty, today);
                 sourceBatchCache.put(batch.getBatchId(), batch);
 
-                StockIssueItem issueItem = new StockIssueItem();
-                issueItem.setIssue(issue);
-                issueItem.setMaterial(material);
-                issueItem.setBatch(batch);
-                issueItem.setQuantity(requestedQty);
-                issueItem.setNotes(itemNote);
-                issueItems.add(issueItem);
+                outMovements.add(buildMovement(issueCode, movType, sourceBranch, item, batch,
+                        refType, refId, requestedQty.negate(), batch.getQtyOnHand(),
+                        batch.getImportUnitCost(), performedBy, encodedNote, movementAt));
 
                 if (type == StockIssueType.TRANSFER && destinationBranch != null) {
-                    creditDestinationBranch(destinationBranch, material, batch, requestedQty, today, destBatchCache, destInventoryCache);
+                    InventoryBatch destBatch = creditDestinationBranch(destinationBranch, item, batch, requestedQty, today, destBatchCache);
+                    inMovements.add(buildMovement(issueCode, StockMovementType.TRANSFER_IN, destinationBranch, item, destBatch,
+                            "TRANSFER_FROM_BRANCH", sourceBranch.getBranchId(), requestedQty, destBatch.getQtyOnHand(),
+                            destBatch.getImportUnitCost(), performedBy, encodedNote, movementAt));
                 }
             } else {
-                List<MaterialBatch> candidateBatches;
+                List<InventoryBatch> candidateBatches;
                 if (type == StockIssueType.DISCARD_EXPIRED) {
                     candidateBatches = batchRepository.findExpiredBatchesForUpdate(
-                            sourceBranch.getBranchId(), material.getMaterialId(), today);
+                            sourceBranch.getBranchId(), item.getItemId(), today);
                 } else {
                     candidateBatches = batchRepository.findAvailableBatchesFefoForUpdate(
-                            sourceBranch.getBranchId(), material.getMaterialId(), today);
+                            sourceBranch.getBranchId(), item.getItemId(), today);
                 }
 
-                List<MaterialBatch> syncedCandidates = new ArrayList<>();
-                for (MaterialBatch b : candidateBatches) {
-                    MaterialBatch cached = sourceBatchCache.get(b.getBatchId());
-                    syncedCandidates.add(cached != null ? cached : b);
+                List<InventoryBatch> syncedCandidates = new ArrayList<>();
+                if (candidateBatches != null) {
+                    for (InventoryBatch b : candidateBatches) {
+                        InventoryBatch cached = sourceBatchCache.get(b.getBatchId());
+                        syncedCandidates.add(cached != null ? cached : b);
+                    }
                 }
 
                 BigDecimal totalAvailableInBatches = syncedCandidates.stream()
-                        .map(MaterialBatch::getQuantityRemaining)
+                        .map(b -> b.getQtyOnHand() != null ? b.getQtyOnHand() : BigDecimal.ZERO)
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
 
                 if (totalAvailableInBatches.compareTo(requestedQty) < 0) {
                     if (type == StockIssueType.DISCARD_EXPIRED) {
-                        bad("Tổng lượng tồn các lô đã hết hạn của vật tư " + material.getMaterialCode()
+                        bad("Tổng lượng tồn các lô đã hết hạn của vật tư " + item.getItemCode()
                                 + " (" + totalAvailableInBatches + ") nhỏ hơn số lượng yêu cầu hủy (" + requestedQty
                                 + "). Vui lòng chọn lô cụ thể nếu muốn hủy lô chưa hết hạn.");
                     } else {
-                        bad("Tổng lượng tồn còn hạn sử dụng của vật tư " + material.getMaterialCode()
-                                + " (" + totalAvailableInBatches + ") không đủ để xuất (" + requestedQty + ").");
+                        bad("Vật tư " + item.getItemCode() + " (" + item.getItemName()
+                                + ") không đủ tồn kho khả dụng tại chi nhánh (Hiện có: " + totalAvailableInBatches
+                                + ", Yêu cầu: " + requestedQty + ").");
                     }
                 }
 
                 BigDecimal remainingToDeduct = requestedQty;
-                for (MaterialBatch batch : syncedCandidates) {
-                    if (remainingToDeduct.compareTo(BigDecimal.ZERO) <= 0) {
-                        break;
-                    }
-                    BigDecimal avail = batch.getQuantityRemaining();
-                    if (avail.compareTo(BigDecimal.ZERO) <= 0) {
-                        continue;
-                    }
+                for (InventoryBatch batch : syncedCandidates) {
+                    if (remainingToDeduct.compareTo(BigDecimal.ZERO) <= 0) break;
+                    BigDecimal avail = batch.getQtyOnHand() != null ? batch.getQtyOnHand() : BigDecimal.ZERO;
+                    if (avail.compareTo(BigDecimal.ZERO) <= 0) continue;
+
                     BigDecimal alloc = remainingToDeduct.min(avail);
                     batch = deductFromBatch(batch, alloc, today);
                     sourceBatchCache.put(batch.getBatchId(), batch);
 
-                    StockIssueItem issueItem = new StockIssueItem();
-                    issueItem.setIssue(issue);
-                    issueItem.setMaterial(material);
-                    issueItem.setBatch(batch);
-                    issueItem.setQuantity(alloc);
-                    issueItem.setNotes(itemNote);
-                    issueItems.add(issueItem);
+                    outMovements.add(buildMovement(issueCode, movType, sourceBranch, item, batch,
+                            refType, refId, alloc.negate(), batch.getQtyOnHand(),
+                            batch.getImportUnitCost(), performedBy, encodedNote, movementAt));
 
                     if (type == StockIssueType.TRANSFER && destinationBranch != null) {
-                        creditDestinationBranch(destinationBranch, material, batch, alloc, today, destBatchCache, destInventoryCache);
+                        InventoryBatch destBatch = creditDestinationBranch(destinationBranch, item, batch, alloc, today, destBatchCache);
+                        inMovements.add(buildMovement(issueCode, StockMovementType.TRANSFER_IN, destinationBranch, item, destBatch,
+                                "TRANSFER_FROM_BRANCH", sourceBranch.getBranchId(), alloc, destBatch.getQtyOnHand(),
+                                destBatch.getImportUnitCost(), performedBy, encodedNote, movementAt));
                     }
 
                     remainingToDeduct = remainingToDeduct.subtract(alloc);
                 }
             }
-
-            sourceInv.setCurrentStock(sourceInv.getCurrentStock().subtract(requestedQty));
-            if (sourceInv.getCurrentStock().compareTo(BigDecimal.ZERO) < 0) {
-                bad("Tồn kho tổng hợp của vật tư " + material.getMaterialCode() + " không được âm.");
-            }
-            BranchInventory savedSourceInv = inventoryRepository.save(sourceInv);
-            if (savedSourceInv != null) {
-                sourceInv = savedSourceInv;
-            }
-            sourceInventoryCache.put(material.getMaterialId(), sourceInv);
         }
 
-        issue.setItems(issueItems);
-        StockIssue saved = issueRepository.save(issue);
-        return toDetailDTO(saved != null ? saved : issue);
+        List<StockMovement> savedOuts = new ArrayList<>();
+        for (StockMovement m : outMovements) {
+            StockMovement saved = stockMovementRepository.save(m);
+            savedOuts.add(saved != null ? saved : m);
+        }
+        for (StockMovement m : inMovements) {
+            stockMovementRepository.save(m);
+        }
+
+        return toDetailDTO(savedOuts, destinationBranch, issuer.getFullName());
     }
 
-    /** Sinh mã phiếu xuất ({@code PX...}) hoặc phiếu điều chuyển ({@code DC...}) duy nhất trong CSDL. */
+    private StockMovement buildMovement(
+            String code,
+            StockMovementType type,
+            Branch branch,
+            InventoryItem item,
+            InventoryBatch batch,
+            String refType,
+            Long refId,
+            BigDecimal qtyChange,
+            BigDecimal balanceAfter,
+            BigDecimal unitCost,
+            User performedBy,
+            String notes,
+            LocalDateTime movementAt) {
+        StockMovement m = new StockMovement();
+        m.setMovementCode(code);
+        m.setMovementType(type);
+        m.setBranch(branch);
+        m.setItem(item);
+        m.setBatch(batch);
+        m.setReferenceType(refType);
+        m.setReferenceId(refId);
+        m.setQtyChange(qtyChange);
+        m.setQtyBalanceAfter(balanceAfter != null ? balanceAfter : BigDecimal.ZERO);
+        m.setUnitCost(unitCost != null ? unitCost : BigDecimal.ZERO);
+        m.setPerformedBy(performedBy);
+        m.setNotes(notes);
+        m.setMovementAt(movementAt);
+        return m;
+    }
+
     private String generateUniqueIssueCode(String prefix) {
         String code;
         do {
             long next = CODE_SEQ.updateAndGet(prev -> Math.max(System.currentTimeMillis(), prev + 1));
             code = prefix + next;
-        } while (issueRepository.existsByIssueCode(code));
+        } while (stockMovementRepository.existsByMovementCode(code));
         return code;
     }
 
-    /**
-     * Khấu trừ số lượng {@code qty} khỏi {@link MaterialBatch}, đồng thời cập nhật lại trạng thái lô
-     * ({@code OUT_OF_STOCK}, {@code EXPIRED}, hoặc {@code ACTIVE}) và lưu xuống CSDL.
-     */
-    private MaterialBatch deductFromBatch(MaterialBatch batch, BigDecimal qty, LocalDate today) {
-        BigDecimal nextQty = batch.getQuantityRemaining().subtract(qty);
+    private InventoryBatch deductFromBatch(InventoryBatch batch, BigDecimal qty, LocalDate today) {
+        BigDecimal nextQty = batch.getQtyOnHand().subtract(qty);
         if (nextQty.compareTo(BigDecimal.ZERO) < 0) {
             bad("Số lượng còn lại của lô " + batch.getBatchNumber() + " không được âm.");
         }
-        batch.setQuantityRemaining(nextQty);
+        batch.setQtyOnHand(nextQty);
         if (nextQty.compareTo(BigDecimal.ZERO) == 0) {
             batch.setStatus(BatchStatus.OUT_OF_STOCK);
-        } else if (batch.getExpiryDate().isBefore(today)) {
+        } else if (batch.getExpiryDate() != null && batch.getExpiryDate().isBefore(today)) {
             batch.setStatus(BatchStatus.EXPIRED);
         } else {
             batch.setStatus(BatchStatus.ACTIVE);
         }
-        MaterialBatch savedBatch = batchRepository.save(batch);
+        InventoryBatch savedBatch = batchRepository.save(batch);
         return savedBatch != null ? savedBatch : batch;
     }
 
-    /**
-     * Cộng vật tư vào chi nhánh đích khi thực hiện điều chuyển ({@code TRANSFER}):
-     * tạo mới hoặc cộng dồn {@link MaterialBatch} cùng số lô/hạn sử dụng/giá nhập/NCC từ lô nguồn,
-     * đồng thời khóa bi quan và cộng dồn {@link BranchInventory} tại chi nhánh đích (có dùng cache trong transaction).
-     */
-    private void creditDestinationBranch(
+    private InventoryBatch creditDestinationBranch(
             Branch destinationBranch,
-            Material material,
-            MaterialBatch sourceBatch,
+            InventoryItem item,
+            InventoryBatch sourceBatch,
             BigDecimal qty,
             LocalDate today,
-            Map<String, MaterialBatch> destBatchCache,
-            Map<Long, BranchInventory> destInventoryCache) {
+            Map<String, InventoryBatch> destBatchCache) {
 
-        String destBatchKey = destinationBranch.getBranchId() + "::" + material.getMaterialId() + "::"
+        String destBatchKey = destinationBranch.getBranchId() + "::" + item.getItemId() + "::"
                 + sourceBatch.getBatchNumber().toUpperCase(Locale.ROOT);
 
-        MaterialBatch destBatch = destBatchCache.get(destBatchKey);
+        InventoryBatch destBatch = destBatchCache.get(destBatchKey);
         if (destBatch == null) {
             destBatch = batchRepository.findForUpdate(
                             destinationBranch.getBranchId(),
-                            material.getMaterialId(),
+                            item.getItemId(),
                             sourceBatch.getBatchNumber())
                     .orElse(null);
         }
 
         if (destBatch == null) {
-            destBatch = new MaterialBatch();
+            destBatch = new InventoryBatch();
             destBatch.setBranch(destinationBranch);
-            destBatch.setMaterial(material);
+            destBatch.setItem(item);
             destBatch.setBatchNumber(sourceBatch.getBatchNumber());
             destBatch.setExpiryDate(sourceBatch.getExpiryDate());
-            destBatch.setQuantityRemaining(qty);
-            destBatch.setImportPrice(sourceBatch.getImportPrice() != null ? sourceBatch.getImportPrice() : BigDecimal.ZERO);
+            destBatch.setQtyImported(qty);
+            destBatch.setQtyOnHand(qty);
+            destBatch.setImportUnitCost(sourceBatch.getImportUnitCost() != null ? sourceBatch.getImportUnitCost() : BigDecimal.ZERO);
             destBatch.setSupplier(sourceBatch.getSupplier());
         } else {
-            destBatch.setQuantityRemaining(destBatch.getQuantityRemaining().add(qty));
-            if (destBatch.getImportPrice() == null || destBatch.getImportPrice().compareTo(BigDecimal.ZERO) == 0) {
-                destBatch.setImportPrice(sourceBatch.getImportPrice() != null ? sourceBatch.getImportPrice() : BigDecimal.ZERO);
+            destBatch.setQtyImported((destBatch.getQtyImported() != null ? destBatch.getQtyImported() : BigDecimal.ZERO).add(qty));
+            destBatch.setQtyOnHand((destBatch.getQtyOnHand() != null ? destBatch.getQtyOnHand() : BigDecimal.ZERO).add(qty));
+            if (destBatch.getImportUnitCost() == null || destBatch.getImportUnitCost().compareTo(BigDecimal.ZERO) == 0) {
+                destBatch.setImportUnitCost(sourceBatch.getImportUnitCost() != null ? sourceBatch.getImportUnitCost() : BigDecimal.ZERO);
             }
             if (destBatch.getSupplier() == null && sourceBatch.getSupplier() != null) {
                 destBatch.setSupplier(sourceBatch.getSupplier());
             }
         }
 
-        if (destBatch.getQuantityRemaining().compareTo(BigDecimal.ZERO) <= 0) {
+        if (destBatch.getQtyOnHand().compareTo(BigDecimal.ZERO) <= 0) {
             destBatch.setStatus(BatchStatus.OUT_OF_STOCK);
-        } else if (destBatch.getExpiryDate().isBefore(today)) {
+        } else if (destBatch.getExpiryDate() != null && destBatch.getExpiryDate().isBefore(today)) {
             destBatch.setStatus(BatchStatus.EXPIRED);
         } else {
             destBatch.setStatus(BatchStatus.ACTIVE);
         }
-        MaterialBatch savedDestBatch = batchRepository.save(destBatch);
+        InventoryBatch savedDestBatch = batchRepository.save(destBatch);
         if (savedDestBatch != null) {
             destBatch = savedDestBatch;
         }
         destBatchCache.put(destBatchKey, destBatch);
-
-        BranchInventory destInv = destInventoryCache.get(material.getMaterialId());
-        if (destInv == null) {
-            destInv = inventoryRepository.findForUpdate(
-                            destinationBranch.getBranchId(),
-                            material.getMaterialId())
-                    .orElseGet(() -> {
-                        BranchInventory bi = new BranchInventory();
-                        bi.setBranch(destinationBranch);
-                        bi.setMaterial(material);
-                        bi.setCurrentStock(BigDecimal.ZERO);
-                        return bi;
-                    });
-        }
-        destInv.setCurrentStock(destInv.getCurrentStock().add(qty));
-        BranchInventory savedDestInv = inventoryRepository.save(destInv);
-        if (savedDestInv != null) {
-            destInv = savedDestInv;
-        }
-        destInventoryCache.put(material.getMaterialId(), destInv);
+        return destBatch;
     }
 
-    /**
-     * Tìm kiếm và phân trang lịch sử phiếu xuất kho của chi nhánh (kiểm tra quyền chi nhánh và khoảng ngày hợp lệ).
-     * <p>Được gọi từ: {@link com.cvdcms.controller.StockIssueController#listIssues}.</p>
-     */
     @Override
     @Transactional(readOnly = true)
     public Page<StockIssueResponseDTO> searchIssues(
@@ -471,16 +427,21 @@ public class StockIssueServiceImpl implements StockIssueService {
             parsedType = parseIssueType(issueType);
         }
 
-        Page<StockIssue> page = issueRepository.searchIssues(
-                branchId, parsedType, excludeTransfer, trimToNull(keyword), fromDate, toDate, pageable);
+        List<StockMovementType> queryTypes = new ArrayList<>();
+        queryTypes.add(StockMovementType.ISSUE);
+        queryTypes.add(StockMovementType.PRESCRIPTION_DISPENSE);
+        queryTypes.add(StockMovementType.ADJUSTMENT);
+        if (!excludeTransfer) {
+            queryTypes.add(StockMovementType.TRANSFER_OUT);
+        }
 
-        return page.map(this::toSummaryDTO);
+        LocalDateTime fromDt = fromDate != null ? fromDate.atStartOfDay() : null;
+        LocalDateTime toDt = toDate != null ? toDate.atTime(LocalTime.MAX) : null;
+        List<StockMovement> rows = stockMovementRepository.findIssuesByBranchWithDetails(branchId, queryTypes, fromDt, toDt);
+
+        return groupAndPaginateIssues(rows, parsedType, excludeTransfer, keyword, pageable);
     }
 
-    /**
-     * Tìm kiếm và phân trang lịch sử phiếu điều chuyển kho liên chi nhánh (cả chiều xuất và chiều nhận).
-     * <p>Được gọi từ: {@link com.cvdcms.controller.StockIssueController#listTransfers}.</p>
-     */
     @Override
     @Transactional(readOnly = true)
     public Page<StockIssueResponseDTO> searchTransfers(
@@ -502,39 +463,120 @@ public class StockIssueServiceImpl implements StockIssueService {
             bad("Từ ngày không được sau đến ngày.");
         }
 
-        Page<StockIssue> page = issueRepository.searchTransfers(
-                branchId, destinationBranchId, trimToNull(keyword), fromDate, toDate, pageable);
+        LocalDateTime fromDt = fromDate != null ? fromDate.atStartOfDay() : null;
+        LocalDateTime toDt = toDate != null ? toDate.atTime(LocalTime.MAX) : null;
+        List<StockMovement> rows = stockMovementRepository.findTransfersByBranchWithDetails(
+                branchId, destinationBranchId, fromDt, toDt);
 
-        return page.map(this::toSummaryDTO);
+        return groupAndPaginateIssues(rows, StockIssueType.TRANSFER, false, keyword, pageable);
     }
 
-    /**
-     * Truy vấn chi tiết phiếu xuất kho hoặc phiếu điều chuyển theo {@code issueId}.
-     * Cho phép xem nếu người dùng có quyền ở chi nhánh nguồn HOẶC chi nhánh đích.
-     * <p>Được gọi từ: {@link com.cvdcms.controller.StockIssueController#detail}, {@code exportPdf}
-     * và {@link com.cvdcms.controller.InventoryPageController}.</p>
-     */
     @Override
     @Transactional(readOnly = true)
     public StockIssueResponseDTO getById(Long issueId, Long userId) {
         if (issueId == null || issueId <= 0) {
             bad("Mã phiếu xuất không hợp lệ.");
         }
-        StockIssue issue = issueRepository.findByIdWithDetails(issueId)
+        StockMovement anchor = stockMovementRepository.findById(issueId)
+                .filter(m -> m.getMovementType() != StockMovementType.RECEIPT)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiếu xuất/điều chuyển."));
 
-        boolean canAccessSource = accessService.canAccessBranch(userId, issue.getBranch().getBranchId());
-        boolean canAccessDest = issue.getDestinationBranch() != null
-                && accessService.canAccessBranch(userId, issue.getDestinationBranch().getBranchId());
+        Branch destBranch = resolveDestinationBranch(anchor);
+        boolean canAccessSource = accessService.canAccessBranch(userId, anchor.getBranch().getBranchId());
+        boolean canAccessDest = destBranch != null && accessService.canAccessBranch(userId, destBranch.getBranchId());
 
         if (!canAccessSource && !canAccessDest) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xem phiếu này.");
         }
 
-        return toDetailDTO(issue);
+        List<StockMovement> lines = stockMovementRepository.findByMovementCodeWithDetails(
+                anchor.getMovementCode(), anchor.getMovementType());
+        if (lines == null || lines.isEmpty()) {
+            lines = List.of(anchor);
+        }
+
+        return toDetailDTO(lines, destBranch, resolveUserDisplayName(anchor.getPerformedBy()));
     }
 
-    /** Lấy hồ sơ nhân viên của người lập phiếu; tự động khởi tạo hồ sơ mặc định nếu là Quản trị viên chưa liên kết {@link StaffProfile}. */
+    private Page<StockIssueResponseDTO> groupAndPaginateIssues(
+            List<StockMovement> rows,
+            StockIssueType filterType,
+            boolean excludeTransfer,
+            String keyword,
+            Pageable pageable) {
+
+        Map<String, List<StockMovement>> grouped = new LinkedHashMap<>();
+        if (rows != null) {
+            for (StockMovement m : rows) {
+                grouped.computeIfAbsent(m.getMovementCode(), k -> new ArrayList<>()).add(m);
+            }
+        }
+
+        String kw = trimToNull(keyword);
+        String kwLower = kw != null ? kw.toLowerCase(Locale.ROOT) : null;
+
+        List<StockIssueResponseDTO> list = new ArrayList<>();
+        for (List<StockMovement> lines : grouped.values()) {
+            lines.sort(Comparator.comparing(StockMovement::getMovementId, Comparator.nullsLast(Comparator.naturalOrder())));
+            StockMovement head = lines.get(0);
+            StockIssueType resolvedType = resolveLegacyIssueType(head);
+            if (excludeTransfer && resolvedType == StockIssueType.TRANSFER) continue;
+            if (filterType != null && resolvedType != filterType) continue;
+
+            Branch destBranch = resolveDestinationBranch(head);
+            StockIssueResponseDTO dto = toSummaryDTO(lines, destBranch, resolveUserDisplayName(head.getPerformedBy()));
+            if (kwLower != null) {
+                boolean match = containsIgnoreCase(dto.getIssueCode(), kwLower)
+                        || containsIgnoreCase(dto.getIssueReason(), kwLower)
+                        || containsIgnoreCase(dto.getNotes(), kwLower)
+                        || containsIgnoreCase(dto.getPrescriptionCode(), kwLower)
+                        || containsIgnoreCase(dto.getIssuerName(), kwLower)
+                        || containsIgnoreCase(dto.getBranchName(), kwLower)
+                        || containsIgnoreCase(dto.getDestinationBranchName(), kwLower);
+                if (!match) continue;
+            }
+            list.add(dto);
+        }
+
+        list.sort(resolveIssueComparator(pageable != null ? pageable.getSort() : Sort.unsorted()));
+
+        int total = list.size();
+        if (pageable == null || pageable.isUnpaged()) {
+            return new PageImpl<>(list);
+        }
+        int start = (int) Math.min((long) pageable.getPageNumber() * pageable.getPageSize(), total);
+        int end = Math.min(start + pageable.getPageSize(), total);
+        return new PageImpl<>(list.subList(start, end), pageable, total);
+    }
+
+    private Branch resolveDestinationBranch(StockMovement m) {
+        if (m.getMovementType() == StockMovementType.TRANSFER_OUT && m.getReferenceId() != null) {
+            return branchRepository.findById(m.getReferenceId()).orElse(null);
+        }
+        return null;
+    }
+
+    private StockIssueType resolveLegacyIssueType(StockMovement m) {
+        if (m.getMovementType() == StockMovementType.TRANSFER_OUT) {
+            return StockIssueType.TRANSFER;
+        }
+        if (m.getMovementType() == StockMovementType.PRESCRIPTION_DISPENSE) {
+            return (m.getQtyChange() != null && m.getQtyChange().compareTo(BigDecimal.ZERO) > 0)
+                    ? StockIssueType.PRESCRIPTION_RETURN
+                    : StockIssueType.PRESCRIPTION_OUT;
+        }
+        if (m.getMovementType() == StockMovementType.ADJUSTMENT && "PRESCRIPTION".equalsIgnoreCase(m.getReferenceType())) {
+            return StockIssueType.PRESCRIPTION_RETURN;
+        }
+        if (m.getReferenceType() != null) {
+            try {
+                return StockIssueType.valueOf(m.getReferenceType().trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        return StockIssueType.INTERNAL_USE;
+    }
+
     private StaffProfile resolveOrCreateStaffProfile(Long userId) {
         return staffRepository.findByUser_UserId(userId).orElseGet(() -> {
             if (!accessService.isAdmin(userId)) {
@@ -556,7 +598,17 @@ public class StockIssueServiceImpl implements StockIssueService {
         });
     }
 
-    /** Chuyển chuỗi loại phiếu xuất sang enum {@link StockIssueType} (mặc định {@code INTERNAL_USE} nếu rỗng). */
+    private String resolveUserDisplayName(User user) {
+        if (user == null) return null;
+        if (user.getUserId() != null) {
+            Optional<StaffProfile> sp = staffRepository.findByUser_UserId(user.getUserId());
+            if (sp.isPresent() && sp.get().getFullName() != null) {
+                return sp.get().getFullName();
+            }
+        }
+        return user.getUsername();
+    }
+
     private StockIssueType parseIssueType(String value) {
         if (value == null || value.isBlank()) {
             return StockIssueType.INTERNAL_USE;
@@ -569,88 +621,98 @@ public class StockIssueServiceImpl implements StockIssueService {
         }
     }
 
-    /** Ánh xạ {@link StockIssue} sang DTO tóm tắt kèm tổng số dòng, tổng số lượng và tổng giá trị ước tính theo giá nhập của lô. */
-    private StockIssueResponseDTO toSummaryDTO(StockIssue si) {
+    private StockIssueResponseDTO toSummaryDTO(List<StockMovement> lines, Branch destinationBranch, String issuerName) {
+        StockMovement head = lines.get(0);
+        Map<String, String> meta = StockMovementNoteCodec.decode(head.getNotes());
+        StockIssueType legacyType = resolveLegacyIssueType(head);
+
         StockIssueResponseDTO dto = new StockIssueResponseDTO();
-        dto.setIssueId(si.getIssueId());
-        dto.setIssueCode(si.getIssueCode());
-        dto.setBranchId(si.getBranch().getBranchId());
-        dto.setBranchName(si.getBranch().getBranchName());
-        dto.setIssueType(si.getIssueType() != null ? si.getIssueType().name() : null);
-        dto.setIssueReason(si.getIssueReason());
-        dto.setIssueDate(si.getIssueDate());
-        if (si.getDestinationBranch() != null) {
-            dto.setDestinationBranchId(si.getDestinationBranch().getBranchId());
-            dto.setDestinationBranchName(si.getDestinationBranch().getBranchName());
+        dto.setIssueId(head.getMovementId());
+        dto.setIssueCode(head.getMovementCode());
+        dto.setBranchId(head.getBranch().getBranchId());
+        dto.setBranchName(head.getBranch().getBranchName());
+        dto.setIssueType(legacyType.name());
+        dto.setIssueReason(meta.get("rsn"));
+        dto.setIssueDate(head.getMovementAt() != null ? head.getMovementAt().toLocalDate() : LocalDate.now());
+        if (destinationBranch != null) {
+            dto.setDestinationBranchId(destinationBranch.getBranchId());
+            dto.setDestinationBranchName(destinationBranch.getBranchName());
         }
-        dto.setIssuerName(si.getIssuer() != null ? si.getIssuer().getFullName() : null);
-        dto.setNotes(si.getNotes());
-        dto.setPrescriptionId(si.getPrescription() != null ? si.getPrescription().getPrescriptionId() : null);
-        dto.setPrescriptionCode(si.getPrescriptionCode() != null
-                ? si.getPrescriptionCode()
-                : (si.getPrescription() != null ? si.getPrescription().getPrescriptionCode() : null));
+        dto.setIssuerName(issuerName);
+        dto.setNotes(meta.get("note"));
+        if ("PRESCRIPTION".equalsIgnoreCase(head.getReferenceType())) {
+            dto.setPrescriptionId(head.getReferenceId());
+            dto.setPrescriptionCode(meta.get("rx"));
+        }
 
         BigDecimal totalQty = BigDecimal.ZERO;
         BigDecimal totalVal = BigDecimal.ZERO;
-        int count = 0;
-        if (si.getItems() != null) {
-            count = si.getItems().size();
-            for (StockIssueItem item : si.getItems()) {
-                BigDecimal qty = item.getQuantity() != null ? item.getQuantity() : BigDecimal.ZERO;
-                totalQty = totalQty.add(qty);
-                BigDecimal price = (item.getBatch() != null && item.getBatch().getImportPrice() != null)
-                        ? item.getBatch().getImportPrice()
-                        : BigDecimal.ZERO;
-                totalVal = totalVal.add(qty.multiply(price).setScale(2, RoundingMode.HALF_UP));
-            }
+        for (StockMovement m : lines) {
+            BigDecimal qty = m.getQtyChange() != null ? m.getQtyChange().abs() : BigDecimal.ZERO;
+            totalQty = totalQty.add(qty);
+            BigDecimal price = m.getUnitCost() != null ? m.getUnitCost() : BigDecimal.ZERO;
+            totalVal = totalVal.add(qty.multiply(price).setScale(2, RoundingMode.HALF_UP));
         }
-        dto.setItemCount(count);
+        dto.setItemCount(lines.size());
         dto.setTotalQuantity(totalQty);
         dto.setTotalEstimatedValue(totalVal);
         return dto;
     }
 
-    /** Ánh xạ {@link StockIssue} sang DTO chi tiết đầy đủ bao gồm danh sách {@link StockIssueResponseDTO.ItemDetail} theo từng lô. */
-    private StockIssueResponseDTO toDetailDTO(StockIssue si) {
-        StockIssueResponseDTO dto = toSummaryDTO(si);
+    private StockIssueResponseDTO toDetailDTO(List<StockMovement> lines, Branch destinationBranch, String issuerName) {
+        StockIssueResponseDTO dto = toSummaryDTO(lines, destinationBranch, issuerName);
         List<StockIssueResponseDTO.ItemDetail> details = new ArrayList<>();
-        if (si.getItems() != null) {
-            for (StockIssueItem item : si.getItems()) {
-                StockIssueResponseDTO.ItemDetail d = new StockIssueResponseDTO.ItemDetail();
-                d.setIssueItemId(item.getIssueItemId());
-                d.setMaterialId(item.getMaterial().getMaterialId());
-                d.setMaterialCode(item.getMaterial().getMaterialCode());
-                d.setMaterialName(item.getMaterial().getMaterialName());
-                d.setUnit(item.getMaterial().getUnit());
-                if (item.getBatch() != null) {
-                    d.setBatchId(item.getBatch().getBatchId());
-                    d.setBatchNumber(item.getBatch().getBatchNumber());
-                    d.setExpiryDate(item.getBatch().getExpiryDate());
-                    d.setImportPrice(item.getBatch().getImportPrice());
-                    BigDecimal price = item.getBatch().getImportPrice() != null
-                            ? item.getBatch().getImportPrice()
-                            : BigDecimal.ZERO;
-                    d.setLineValue(item.getQuantity().multiply(price).setScale(2, RoundingMode.HALF_UP));
-                } else {
-                    d.setImportPrice(BigDecimal.ZERO);
-                    d.setLineValue(BigDecimal.ZERO);
-                }
-                d.setQuantity(item.getQuantity());
-                d.setNotes(item.getNotes());
-                details.add(d);
+        for (StockMovement m : lines) {
+            Map<String, String> meta = StockMovementNoteCodec.decode(m.getNotes());
+            BigDecimal qty = m.getQtyChange() != null ? m.getQtyChange().abs() : BigDecimal.ZERO;
+            BigDecimal price = m.getUnitCost() != null ? m.getUnitCost() : BigDecimal.ZERO;
+
+            StockIssueResponseDTO.ItemDetail d = new StockIssueResponseDTO.ItemDetail();
+            d.setIssueItemId(m.getMovementId());
+            if (m.getItem() != null) {
+                d.setMaterialId(m.getItem().getItemId());
+                d.setMaterialCode(m.getItem().getItemCode());
+                d.setMaterialName(m.getItem().getItemName());
+                d.setUnit(m.getItem().getBaseUnit());
             }
+            if (m.getBatch() != null) {
+                d.setBatchId(m.getBatch().getBatchId());
+                d.setBatchNumber(m.getBatch().getBatchNumber());
+                d.setExpiryDate(m.getBatch().getExpiryDate());
+            }
+            d.setImportPrice(price);
+            d.setLineValue(qty.multiply(price).setScale(2, RoundingMode.HALF_UP));
+            d.setQuantity(qty);
+            d.setNotes(meta.getOrDefault("inote", meta.get("note")));
+            details.add(d);
         }
         dto.setItems(details);
         dto.setItemCount(details.size());
         return dto;
     }
 
-    /** Cắt khoảng trắng đầu cuối chuỗi; trả về {@code null} nếu rỗng. */
+    private Comparator<StockIssueResponseDTO> resolveIssueComparator(Sort sort) {
+        if (sort == null || sort.isUnsorted()) {
+            return Comparator.comparing(StockIssueResponseDTO::getIssueDate, Comparator.nullsLast(Comparator.reverseOrder()))
+                    .thenComparing(StockIssueResponseDTO::getIssueId, Comparator.nullsLast(Comparator.reverseOrder()));
+        }
+        Sort.Order first = sort.iterator().next();
+        Comparator<StockIssueResponseDTO> cmp = switch (first.getProperty()) {
+            case "issueId" -> Comparator.comparing(StockIssueResponseDTO::getIssueId, Comparator.nullsLast(Comparator.naturalOrder()));
+            case "issueCode" -> Comparator.comparing(StockIssueResponseDTO::getIssueCode, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+            default -> Comparator.comparing(StockIssueResponseDTO::getIssueDate, Comparator.nullsLast(Comparator.naturalOrder()));
+        };
+        return first.isDescending() ? cmp.reversed() : cmp;
+    }
+
+    private static boolean containsIgnoreCase(String field, String kwLower) {
+        return field != null && field.toLowerCase(Locale.ROOT).contains(kwLower);
+    }
+
     private static String trimToNull(String s) {
         return s == null || s.isBlank() ? null : s.trim();
     }
 
-    /** Ném ngoại lệ HTTP 400 Bad Request kèm thông báo nghiệp vụ tiếng Việt. */
     private static void bad(String message) {
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }

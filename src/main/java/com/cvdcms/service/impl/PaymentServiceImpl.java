@@ -16,6 +16,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,7 +31,12 @@ public class PaymentServiceImpl implements PaymentService {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(PaymentServiceImpl.class);
 
-    private final PaymentRepository paymentRepository;
+    private static final List<FinancialTxCategory> PAYMENT_AND_DEPOSIT_CATEGORIES = List.of(
+            FinancialTxCategory.PATIENT_PAYMENT, FinancialTxCategory.PATIENT_DEPOSIT);
+    private static final List<String> PAYMENT_AND_DEPOSIT_CATEGORY_NAMES = List.of(
+            FinancialTxCategory.PATIENT_PAYMENT.name(), FinancialTxCategory.PATIENT_DEPOSIT.name());
+
+    private final FinancialTransactionRepository financialTransactionRepository;
     private final InvoiceRepository invoiceRepository;
     private final SystemAuditLogRepository invoiceAuditLogRepository;
     private final PatientProfileRepository patientProfileRepository;
@@ -50,12 +56,9 @@ public class PaymentServiceImpl implements PaymentService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.ServiceCommissionService serviceCommissionService;
 
-    /**
-     * [Hàm hỗ trợ]: Constructor chính do Spring tiêm đầy đủ repository và các service liên kết (`LoyaltyService`, `InvoiceService`, `AppointmentLifecycleService`, `PaymentAllocationService`).
-     */
     @org.springframework.beans.factory.annotation.Autowired
     public PaymentServiceImpl(
-            PaymentRepository paymentRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             InvoiceRepository invoiceRepository,
             SystemAuditLogRepository invoiceAuditLogRepository,
             PatientProfileRepository patientProfileRepository,
@@ -71,7 +74,7 @@ public class PaymentServiceImpl implements PaymentService {
             AppointmentLifecycleService appointmentLifecycleService,
             com.cvdcms.service.PaymentAllocationService paymentAllocationService
     ) {
-        this.paymentRepository = paymentRepository;
+        this.financialTransactionRepository = financialTransactionRepository;
         this.invoiceRepository = invoiceRepository;
         this.invoiceAuditLogRepository = invoiceAuditLogRepository;
         this.patientProfileRepository = patientProfileRepository;
@@ -88,11 +91,8 @@ public class PaymentServiceImpl implements PaymentService {
         this.paymentAllocationService = paymentAllocationService;
     }
 
-    /**
-     * [Hàm hỗ trợ]: Constructor tương thích ngược phục vụ các bài kiểm thử tài chính (không truyền `VisitRepository`, `AppointmentLifecycleService` và `PaymentAllocationService`).
-     */
     public PaymentServiceImpl(
-            PaymentRepository paymentRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             InvoiceRepository invoiceRepository,
             SystemAuditLogRepository invoiceAuditLogRepository,
             PatientProfileRepository patientProfileRepository,
@@ -105,18 +105,15 @@ public class PaymentServiceImpl implements PaymentService {
             com.cvdcms.service.LoyaltyService loyaltyService,
             com.cvdcms.service.InvoiceService invoiceService
     ) {
-        this(paymentRepository, invoiceRepository, invoiceAuditLogRepository,
+        this(financialTransactionRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
                 patientLoyaltyWalletRepository,
                 pointTransactionRepository, membershipTierRepository, userRepository,
                 loyaltyService, invoiceService, null, null, null);
     }
 
-    /**
-     * [Hàm hỗ trợ]: Constructor tương thích ngược cho phân hệ Appointment Core (có `VisitRepository` và `AppointmentLifecycleService`, không truyền ngân hàng/phân bổ).
-     */
     public PaymentServiceImpl(
-            PaymentRepository paymentRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             InvoiceRepository invoiceRepository,
             SystemAuditLogRepository invoiceAuditLogRepository,
             PatientProfileRepository patientProfileRepository,
@@ -131,18 +128,15 @@ public class PaymentServiceImpl implements PaymentService {
             VisitRepository visitRepository,
             AppointmentLifecycleService appointmentLifecycleService
     ) {
-        this(paymentRepository, invoiceRepository, invoiceAuditLogRepository,
+        this(financialTransactionRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
                 patientLoyaltyWalletRepository,
                 pointTransactionRepository, membershipTierRepository, userRepository,
                 loyaltyService, invoiceService, visitRepository, appointmentLifecycleService, null);
     }
 
-    /**
-     * [Hàm hỗ trợ]: Constructor tương thích ngược rút gọn kèm `LoyaltyService` phục vụ kiểm thử đơn vị.
-     */
     public PaymentServiceImpl(
-            PaymentRepository paymentRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             InvoiceRepository invoiceRepository,
             SystemAuditLogRepository invoiceAuditLogRepository,
             PatientProfileRepository patientProfileRepository,
@@ -154,18 +148,15 @@ public class PaymentServiceImpl implements PaymentService {
             UserRepository userRepository,
             com.cvdcms.service.LoyaltyService loyaltyService
     ) {
-        this(paymentRepository, invoiceRepository, invoiceAuditLogRepository,
+        this(financialTransactionRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
                 patientLoyaltyWalletRepository,
                 pointTransactionRepository, membershipTierRepository, userRepository, loyaltyService,
                 null, null, null, null);
     }
 
-    /**
-     * [Hàm hỗ trợ]: Constructor tương thích ngược tối giản chỉ nhận các repository lõi phục vụ kiểm thử đơn vị.
-     */
     public PaymentServiceImpl(
-            PaymentRepository paymentRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             InvoiceRepository invoiceRepository,
             SystemAuditLogRepository invoiceAuditLogRepository,
             PatientProfileRepository patientProfileRepository,
@@ -176,30 +167,21 @@ public class PaymentServiceImpl implements PaymentService {
             MembershipTierRepository membershipTierRepository,
             UserRepository userRepository
     ) {
-        this(paymentRepository, invoiceRepository, invoiceAuditLogRepository,
+        this(financialTransactionRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
                 patientLoyaltyWalletRepository,
                 pointTransactionRepository, membershipTierRepository, userRepository, null,
                 null, null, null, null);
     }
 
-    /**
-     * [Hàm hỗ trợ]: Thiết lập thủ công `PaymentAllocationService` khi cần tiêm bổ sung ngoài constructor.
-     */
     public void setPaymentAllocationService(com.cvdcms.service.PaymentAllocationService paymentAllocationService) {
         this.paymentAllocationService = paymentAllocationService;
     }
 
-    /**
-     * [Hàm hỗ trợ]: Thiết lập thủ công `ServiceCommissionService` để kích hoạt ghi nhận hoa hồng dịch vụ khi hóa đơn thanh toán đủ.
-     */
     public void setServiceCommissionService(com.cvdcms.service.ServiceCommissionService serviceCommissionService) {
         this.serviceCommissionService = serviceCommissionService;
     }
 
-    /**
-     * [Hàm hỗ trợ]: Xác thực và trả về hồ sơ nhân sự (`StaffProfile`) đang hoạt động của thu ngân, kiểm tra tài khoản `User` đang `ACTIVE`, có liên kết nhân sự hợp lệ và có phân công chi nhánh `ACTIVE` (trừ Admin); tuyệt đối không tự lấy nhân sự mặc định.
-     */
     private StaffProfile getValidStaffProfile(Long userId, Long branchId) {
         if (userId == null) {
             throw new IllegalArgumentException("Không xác định được danh tính người dùng thực hiện (userId is null).");
@@ -234,27 +216,20 @@ public class PaymentServiceImpl implements PaymentService {
         return staff;
     }
 
-    /**
-     * [Chức năng]: Xử lý ghi nhận một đợt thanh toán (thu một phần hoặc thu đủ) cho hóa đơn theo tiền mặt, chuyển khoản, thẻ POS hoặc ví tạm ứng (`DEPOSIT_WALLET`).
-     * [Mục đích]: Luồng thu tiền trung tâm đảm bảo an toàn đồng thời: khóa bi quan `Invoice` (`findByIdForUpdate`), xác thực quyền thu ngân tại chi nhánh trước khi kiểm tra chống ghi trùng bằng `idempotencyKey` và `transactionRef` (trả lại phiếu cũ nếu khớp toàn bộ nội dung hoặc báo xung đột nếu khác); chặn thu vượt `remainingDebt`; khóa bi quan `PatientProfile` và trừ `depositBalance` nếu dùng `DEPOSIT_WALLET`; lưu snapshot tài khoản ngân hàng khi `BANK_TRANSFER`; phân bổ FIFO vào từng dòng qua `paymentAllocationService.allocatePayment`; cập nhật hóa đơn sang `PARTIAL` hoặc `PAID` (khi trả đủ thì gọi `finalizeInvoiceBenefits`, `ensureCommissionsForInvoice` và `completeVisit`); ghi `InvoiceAuditLog`; và chỉ tích điểm thành viên khi phương thức KHÁC `DEPOSIT_WALLET` để không cộng trùng điểm lần 2 (do đã tích điểm lúc nạp cọc).
-     */
     @Override
-    public Payment processPayment(PaymentRequestDTO request, Long cashierUserId) {
+    public FinancialTransaction processPayment(PaymentRequestDTO request, Long cashierUserId) {
         if (request == null) {
             throw new IllegalArgumentException("Dữ liệu thanh toán không hợp lệ.");
         }
 
-        // 1. Bắt buộc có invoiceId hợp lệ
         if (request.getInvoiceId() == null) {
             throw new IllegalArgumentException("Giao dịch thanh toán bắt buộc phải gắn với mã hóa đơn (invoiceId).");
         }
 
-        // 2. Kiểm tra số tiền thanh toán > 0
         if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Số tiền thanh toán phải lớn hơn 0.");
         }
 
-        // 3. Khóa bi quan Invoice để cập nhật số nợ an toàn và chống race condition
         Invoice invoice = invoiceRepository.findByIdForUpdate(request.getInvoiceId())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy hóa đơn ID: " + request.getInvoiceId()));
 
@@ -265,17 +240,15 @@ public class PaymentServiceImpl implements PaymentService {
         Branch branch = invoice.getBranch();
         PatientProfile patient = invoice.getPatientProfile();
 
-        // 4. KIỂM TRA QUYỀN THU NGÂN TRƯỚC TIÊN (không trả dữ liệu cũ khi chưa xác thực quyền)
         StaffProfile cashier = getValidStaffProfile(cashierUserId, branch != null ? branch.getBranchId() : null);
 
-        // 5. KIỂM TRA IDEMPOTENCY KEY RIÊNG BIỆT (Áp dụng cả tiền mặt và chuyển khoản)
         String idempotencyKey = request.getIdempotencyKey();
         if (idempotencyKey != null && !idempotencyKey.trim().isEmpty()) {
             idempotencyKey = idempotencyKey.trim();
-            Optional<Payment> existingOpt = paymentRepository.findByIdempotencyKey(idempotencyKey);
-            if (existingOpt.isPresent()) {
-                Payment existing = existingOpt.get();
-                // Đối chiếu toàn bộ nội dung: invoice, patient, branch, amount, paymentMethod, paymentType
+            Optional<FinancialTransaction> existingOpt = financialTransactionRepository
+                    .findByIdempotencyKeyNative(PAYMENT_AND_DEPOSIT_CATEGORY_NAMES, idempotencyKey);
+            if (existingOpt != null && existingOpt.isPresent()) {
+                FinancialTransaction existing = existingOpt.get();
                 boolean matches = existing.getInvoice() != null && existing.getInvoice().getInvoiceId().equals(invoice.getInvoiceId())
                         && (patient == null || (existing.getPatientProfile() != null && existing.getPatientProfile().getProfileId().equals(patient.getProfileId())))
                         && (branch == null || (existing.getBranch() != null && existing.getBranch().getBranchId().equals(branch.getBranchId())))
@@ -284,18 +257,18 @@ public class PaymentServiceImpl implements PaymentService {
                         && existing.getPaymentType() == PaymentType.PAYMENT;
 
                 if (matches) {
-                    return existing; // Trả lại kết quả cũ, không ghi tiền lần hai (kể cả khi nợ đã về 0)
+                    return existing;
                 } else {
                     throw new IllegalStateException("Khóa giao dịch (idempotencyKey: " + idempotencyKey + ") đã được sử dụng cho giao dịch khác.");
                 }
             }
         }
 
-        // Kiểm tra thêm transactionRef ngân hàng nếu có
         if (request.getTransactionRef() != null && !request.getTransactionRef().trim().isEmpty()) {
-            Optional<Payment> existingRefOpt = paymentRepository.findByTransactionRef(request.getTransactionRef().trim());
-            if (existingRefOpt.isPresent()) {
-                Payment existingRef = existingRefOpt.get();
+            Optional<FinancialTransaction> existingRefOpt = financialTransactionRepository
+                    .findByTransactionRefNative(request.getTransactionRef().trim());
+            if (existingRefOpt != null && existingRefOpt.isPresent()) {
+                FinancialTransaction existingRef = existingRefOpt.get();
                 boolean matches = existingRef.getInvoice() != null && existingRef.getInvoice().getInvoiceId().equals(invoice.getInvoiceId())
                         && existingRef.getAmount().compareTo(request.getAmount()) == 0;
                 if (matches) {
@@ -306,7 +279,6 @@ public class PaymentServiceImpl implements PaymentService {
             }
         }
 
-        // 6. Kiểm tra trạng thái nợ của hóa đơn
         if (invoice.getPaymentStatus() == InvoicePaymentStatus.PAID || invoice.getRemainingDebt().compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalStateException("Hóa đơn này đã được thanh toán toàn bộ. Số nợ hiện tại là 0 đ.");
         }
@@ -314,7 +286,6 @@ public class PaymentServiceImpl implements PaymentService {
             throw new IllegalArgumentException("Số tiền thanh toán (" + request.getAmount() + " đ) vượt quá số nợ còn lại (" + invoice.getRemainingDebt() + " đ).");
         }
 
-        // 7. Nếu thanh toán bằng DEPOSIT_WALLET (Ví tạm ứng)
         Long patientProfileId = patient.getProfileId();
         if (request.getPaymentMethod() == PaymentMethod.DEPOSIT_WALLET) {
             PatientProfile lockedPatient = patientProfileRepository.findByIdForUpdate(patientProfileId)
@@ -329,13 +300,19 @@ public class PaymentServiceImpl implements PaymentService {
             patient = lockedPatient;
         }
 
-        // 8. Tạo bản ghi Payment với idempotencyKey
-        Payment payment = new Payment();
+        FinancialTransaction payment = new FinancialTransaction();
+        payment.setDirection(FinancialDirection.IN);
+        payment.setTxCategory(FinancialTxCategory.PATIENT_PAYMENT);
+        payment.setStatus(FinancialTxStatus.COMPLETED);
+        payment.setTransactedAt(LocalDateTime.now());
         payment.setPaymentCode("TT" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         payment.setInvoice(invoice);
         payment.setPatientProfile(patient);
         payment.setBranch(branch);
         payment.setCashier(cashier);
+        if (cashier != null && cashier.getUser() != null) {
+            payment.setCreatedBy(cashier.getUser());
+        }
         payment.setPaymentType(PaymentType.PAYMENT);
         payment.setPaymentMethod(request.getPaymentMethod() != null ? request.getPaymentMethod() : PaymentMethod.CASH);
         payment.setAmount(request.getAmount());
@@ -350,13 +327,15 @@ public class PaymentServiceImpl implements PaymentService {
         attachBankTransferSnapshot(payment, request, branch,
                 (invoice != null ? invoice.getInvoiceCode() : "HD") + " TT");
 
-        Payment savedPayment = paymentRepository.save(payment);
+        FinancialTransaction savedPayment = financialTransactionRepository.save(payment);
+        if (savedPayment == null) {
+            savedPayment = payment;
+        }
 
         if (paymentAllocationService != null) {
             paymentAllocationService.allocatePayment(savedPayment, request.getAmount());
         }
 
-        // 9. Cập nhật hóa đơn
         BigDecimal oldPaid = invoice.getPaidAmount();
         BigDecimal newPaid = oldPaid.add(request.getAmount());
         BigDecimal newDebt = invoice.getTotalAmount().subtract(newPaid);
@@ -379,8 +358,7 @@ public class PaymentServiceImpl implements PaymentService {
         }
         invoiceRepository.save(invoice);
 
-        // 10. Ghi Audit Log
-        SystemAuditLog log = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
+        SystemAuditLog auditLog = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
                 invoice,
                 "PAYMENT",
                 null,
@@ -393,9 +371,8 @@ public class PaymentServiceImpl implements PaymentService {
                 "Phương thức: " + savedPayment.getPaymentMethod() + ", Số tiền: " + savedPayment.getAmount() + " đ, Nợ còn lại: " + invoice.getRemainingDebt() + " đ",
                 cashier
         );
-        invoiceAuditLogRepository.save(log);
+        invoiceAuditLogRepository.save(auditLog);
 
-        // 11. Tích điểm và nâng hạng thành viên (chỉ khi không dùng ví tạm ứng để tránh cộng trùng điểm)
         if (request.getPaymentMethod() != PaymentMethod.DEPOSIT_WALLET) {
             if (loyaltyService != null) {
                 loyaltyService.recordPaymentPoints(savedPayment);
@@ -407,9 +384,6 @@ public class PaymentServiceImpl implements PaymentService {
         return savedPayment;
     }
 
-    /**
-     * [Hàm hỗ trợ]: Khóa bi quan lượt khám gắn với hóa đơn đã trả đủ để chuyển trạng thái `WAITING_PAYMENT -> COMPLETED`, nhưng chỉ kết thúc khi không còn hóa đơn khác có nợ và không còn dịch vụ hoàn tất nào chưa lập hóa đơn; sau đó đồng bộ hoàn tất lịch hẹn và phát sự kiện chăm sóc/hàng đợi.
-     */
     private void completeVisit(Invoice invoice, Long actorUserId) {
         if (invoice.getVisit() == null) {
             return;
@@ -424,7 +398,6 @@ public class PaymentServiceImpl implements PaymentService {
             throw new IllegalStateException("Chỉ hoàn tất lượt khám đang chờ thanh toán.");
         }
 
-        // Không kết thúc lượt khám nếu vẫn còn hóa đơn khác chưa thanh toán hết nợ
         List<Invoice> visitInvoices = invoiceRepository.findByVisit_VisitId(visit.getVisitId());
         if (visitInvoices != null) {
             boolean hasOtherDebt = visitInvoices.stream().anyMatch(inv ->
@@ -438,7 +411,6 @@ public class PaymentServiceImpl implements PaymentService {
             }
         }
 
-        // Không kết thúc lượt khám nếu còn dịch vụ hoàn tất chưa lập hóa đơn
         if (invoiceService != null) {
             List<com.cvdcms.entity.PerformedService> unbilled = invoiceService.getUnbilledPerformedServices(visit.getVisitId());
             if (unbilled != null && !unbilled.isEmpty()) {
@@ -468,10 +440,7 @@ public class PaymentServiceImpl implements PaymentService {
         }
     }
 
-    /**
-     * [Hàm hỗ trợ]: Khi phương thức là `BANK_TRANSFER`, chọn tài khoản ngân hàng hợp lệ đang hoạt động của đúng chi nhánh (ưu tiên `bankAccountId` yêu cầu hoặc tài khoản mặc định) và lưu cứng snapshot (`bankBin`, `bankName`, `bankAccountNumber`, `bankAccountHolder`, `expectedTransferContent`) vào `Payment` để bảo toàn lịch sử đối soát.
-     */
-    private void attachBankTransferSnapshot(Payment payment, PaymentRequestDTO request,
+    private void attachBankTransferSnapshot(FinancialTransaction payment, PaymentRequestDTO request,
                                             Branch branch, String expectedContentPrefix) {
         if (payment.getPaymentMethod() != PaymentMethod.BANK_TRANSFER || branch == null) {
             return;
@@ -532,9 +501,6 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setExpectedTransferContent(expectedContent.trim().toUpperCase());
     }
 
-    /**
-     * [Hàm hỗ trợ]: Fallback cộng điểm tích lũy, ghi `PointTransaction` loại `EARN` và xét nâng hạng thành viên (`MembershipTier`) trực tiếp khi `LoyaltyService` không được tiêm.
-     */
     private void updateLoyaltyAndTier(PatientProfile patient, BigDecimal amount, Invoice invoice) {
         PatientLoyaltyWallet wallet = patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(patient.getProfileId())
                 .orElseGet(() -> {
@@ -568,7 +534,6 @@ public class PaymentServiceImpl implements PaymentService {
             pointTransactionRepository.save(pt);
         }
 
-        // Kiểm tra nâng hạng thành viên
         List<MembershipTier> tiers = membershipTierRepository.findByIsActiveTrueOrderByMinTotalSpentAsc();
         MembershipTier highestQualifying = null;
         for (MembershipTier tier : tiers) {
@@ -582,27 +547,20 @@ public class PaymentServiceImpl implements PaymentService {
         }
     }
 
-    /**
-     * [Chức năng]: Xử lý nạp tiền tạm ứng vào ví cọc (`depositBalance`) của bệnh nhân và lập phiếu thu `TU...` loại `ADVANCE_DEPOSIT`.
-     * [Mục đích]: Cấm nạp cọc bằng chính nguồn `DEPOSIT_WALLET`, khóa bi quan `PatientProfile` (`findByIdForUpdate`), xác thực quyền thu ngân tại chi nhánh, chống ghi trùng bằng `idempotencyKey` và `transactionRef`, cộng dồn `depositBalance`, gắn snapshot ngân hàng nếu chuyển khoản và tích điểm tích lũy ngay tại thời điểm nạp cọc (để về sau khi trừ ví cọc thanh toán hóa đơn sẽ không cộng trùng điểm).
-     */
     @Override
-    public Payment processAdvanceDeposit(PaymentRequestDTO request, Long cashierUserId) {
+    public FinancialTransaction processAdvanceDeposit(PaymentRequestDTO request, Long cashierUserId) {
         if (request == null) {
             throw new IllegalArgumentException("Dữ liệu nộp tạm ứng không hợp lệ.");
         }
 
-        // 1. Số tiền phải lớn hơn 0
         if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Số tiền tạm ứng phải lớn hơn 0.");
         }
 
-        // 2. Không cho nạp tạm ứng bằng chính DEPOSIT_WALLET
         if (request.getPaymentMethod() == PaymentMethod.DEPOSIT_WALLET) {
             throw new IllegalArgumentException("Không thể nạp tiền tạm ứng bằng nguồn Ví tạm ứng (DEPOSIT_WALLET). Chỉ chấp nhận tiền mặt hoặc chuyển khoản.");
         }
 
-        // 3. Validate bệnh nhân và chi nhánh
         if (request.getProfileId() == null) {
             throw new IllegalArgumentException("Vui lòng chọn hồ sơ bệnh nhân để nộp tạm ứng.");
         }
@@ -610,24 +568,21 @@ public class PaymentServiceImpl implements PaymentService {
             throw new IllegalArgumentException("Vui lòng chọn chi nhánh tiếp nhận tạm ứng.");
         }
 
-        // 3. Khóa bi quan PatientProfile để kiểm tra và cộng số dư an toàn
         PatientProfile patient = patientProfileRepository.findByIdForUpdate(request.getProfileId())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy hồ sơ bệnh nhân ID: " + request.getProfileId()));
 
         Branch branch = branchRepository.findById(request.getBranchId())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh ID: " + request.getBranchId()));
 
-        // 4. KIỂM TRA QUYỀN THU NGÂN TRƯỚC TIÊN
         StaffProfile cashier = getValidStaffProfile(cashierUserId, branch.getBranchId());
 
-        // 5. KIỂM TRA IDEMPOTENCY KEY RIÊNG BIỆT (cả tiền mặt và chuyển khoản)
         String idempotencyKey = request.getIdempotencyKey();
         if (idempotencyKey != null && !idempotencyKey.trim().isEmpty()) {
             idempotencyKey = idempotencyKey.trim();
-            Optional<Payment> existingOpt = paymentRepository.findByIdempotencyKey(idempotencyKey);
-            if (existingOpt.isPresent()) {
-                Payment existing = existingOpt.get();
-                // Đối chiếu toàn bộ nội dung: patient, branch, amount, paymentMethod, paymentType
+            Optional<FinancialTransaction> existingOpt = financialTransactionRepository
+                    .findByIdempotencyKeyNative(PAYMENT_AND_DEPOSIT_CATEGORY_NAMES, idempotencyKey);
+            if (existingOpt != null && existingOpt.isPresent()) {
+                FinancialTransaction existing = existingOpt.get();
                 boolean matches = existing.getPatientProfile() != null && existing.getPatientProfile().getProfileId().equals(patient.getProfileId())
                         && existing.getBranch() != null && existing.getBranch().getBranchId().equals(branch.getBranchId())
                         && existing.getAmount().compareTo(request.getAmount()) == 0
@@ -643,9 +598,10 @@ public class PaymentServiceImpl implements PaymentService {
         }
 
         if (request.getTransactionRef() != null && !request.getTransactionRef().trim().isEmpty()) {
-            Optional<Payment> existingRefOpt = paymentRepository.findByTransactionRef(request.getTransactionRef().trim());
-            if (existingRefOpt.isPresent()) {
-                Payment existingRef = existingRefOpt.get();
+            Optional<FinancialTransaction> existingRefOpt = financialTransactionRepository
+                    .findByTransactionRefNative(request.getTransactionRef().trim());
+            if (existingRefOpt != null && existingRefOpt.isPresent()) {
+                FinancialTransaction existingRef = existingRefOpt.get();
                 boolean matches = existingRef.getPatientProfile().getProfileId().equals(patient.getProfileId())
                         && existingRef.getAmount().compareTo(request.getAmount()) == 0
                         && existingRef.getPaymentType() == PaymentType.ADVANCE_DEPOSIT;
@@ -657,17 +613,22 @@ public class PaymentServiceImpl implements PaymentService {
             }
         }
 
-        // 6. Cộng tiền vào số dư tạm ứng
         BigDecimal currentBalance = patient.getDepositBalance() != null ? patient.getDepositBalance() : BigDecimal.ZERO;
         patient.setDepositBalance(currentBalance.add(request.getAmount()));
         patientProfileRepository.save(patient);
 
-        // 7. Tạo bản ghi Payment loại ADVANCE_DEPOSIT với idempotencyKey
-        Payment payment = new Payment();
+        FinancialTransaction payment = new FinancialTransaction();
+        payment.setDirection(FinancialDirection.IN);
+        payment.setTxCategory(FinancialTxCategory.PATIENT_DEPOSIT);
+        payment.setStatus(FinancialTxStatus.COMPLETED);
+        payment.setTransactedAt(LocalDateTime.now());
         payment.setPaymentCode("TU" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
         payment.setPatientProfile(patient);
         payment.setBranch(branch);
         payment.setCashier(cashier);
+        if (cashier != null && cashier.getUser() != null) {
+            payment.setCreatedBy(cashier.getUser());
+        }
         payment.setPaymentType(PaymentType.ADVANCE_DEPOSIT);
         payment.setPaymentMethod(request.getPaymentMethod() != null ? request.getPaymentMethod() : PaymentMethod.CASH);
         payment.setAmount(request.getAmount());
@@ -682,9 +643,11 @@ public class PaymentServiceImpl implements PaymentService {
         attachBankTransferSnapshot(payment, request, branch,
                 "TU" + patient.getProfileId() + " REF");
 
-        Payment saved = paymentRepository.save(payment);
+        FinancialTransaction saved = financialTransactionRepository.save(payment);
+        if (saved == null) {
+            saved = payment;
+        }
 
-        // Khi nạp tạm ứng, cộng điểm tích lũy ngay
         if (loyaltyService != null) {
             loyaltyService.recordPaymentPoints(saved);
         } else {
@@ -694,13 +657,9 @@ public class PaymentServiceImpl implements PaymentService {
         return saved;
     }
 
-    /**
-     * [Chức năng]: Truy vấn phân trang danh sách phiếu thu (thanh toán hóa đơn và/hoặc nạp tạm ứng) theo bộ lọc chi nhánh, loại phiếu, phương thức, từ khóa và khoảng thời gian.
-     * [Mục đích]: Phục vụ màn hình lịch sử thanh toán `/payments` và lịch sử tạm ứng `/payments/deposits`.
-     */
     @Override
     @Transactional(readOnly = true)
-    public Page<Payment> getPayments(
+    public Page<FinancialTransaction> getPayments(
             Long branchId,
             PaymentType paymentType,
             PaymentMethod paymentMethod,
@@ -709,37 +668,46 @@ public class PaymentServiceImpl implements PaymentService {
             LocalDateTime endDate,
             Pageable pageable
     ) {
-        return paymentRepository.findFilteredPayments(branchId, paymentType, paymentMethod, startDate, endDate, keyword, pageable);
+        Collection<FinancialTxCategory> categories = paymentType == null
+                ? PAYMENT_AND_DEPOSIT_CATEGORIES
+                : List.of(paymentType == PaymentType.ADVANCE_DEPOSIT
+                        ? FinancialTxCategory.PATIENT_DEPOSIT
+                        : FinancialTxCategory.PATIENT_PAYMENT);
+        Collection<FinancialPaymentMethod> methods = toFinancialPaymentMethods(paymentMethod);
+        return financialTransactionRepository.findFilteredPatientTransactions(
+                categories, branchId, methods, startDate, endDate, keyword, pageable);
     }
 
-    /**
-     * [Chức năng]: Lấy danh sách các đợt thanh toán thuộc một hóa đơn sắp xếp theo thời điểm thu mới nhất giảm dần.
-     * [Mục đích]: Hiển thị lịch sử các đợt thu một phần/đủ trên màn hình chi tiết hóa đơn.
-     */
     @Override
     @Transactional(readOnly = true)
-    public List<Payment> getPaymentsByInvoiceId(Long invoiceId) {
-        return paymentRepository.findByInvoice_InvoiceIdOrderByPaidAtDesc(invoiceId);
+    public List<FinancialTransaction> getPaymentsByInvoiceId(Long invoiceId) {
+        return financialTransactionRepository.findByInvoice_InvoiceIdAndTxCategoryInOrderByTransactedAtDesc(
+                invoiceId, PAYMENT_AND_DEPOSIT_CATEGORIES);
     }
 
-    /**
-     * [Chức năng]: Lấy toàn bộ lịch sử nạp tiền tạm ứng (`ADVANCE_DEPOSIT`) của một bệnh nhân theo thời gian giảm dần.
-     * [Mục đích]: Hiển thị trên màn hình tạo nạp cọc và tra cứu ví tạm ứng của bệnh nhân.
-     */
     @Override
     @Transactional(readOnly = true)
-    public List<Payment> getPatientDepositHistory(Long profileId) {
-        return paymentRepository.findByPatientProfile_ProfileIdAndPaymentTypeOrderByPaidAtDesc(profileId, PaymentType.ADVANCE_DEPOSIT);
+    public List<FinancialTransaction> getPatientDepositHistory(Long profileId) {
+        return financialTransactionRepository.findByPatientProfile_ProfileIdAndTxCategoryInOrderByTransactedAtDesc(
+                profileId, List.of(FinancialTxCategory.PATIENT_DEPOSIT));
     }
 
-    /**
-     * [Chức năng]: Tải chi tiết một phiếu thu (kèm thông tin hóa đơn, bệnh nhân, chi nhánh, thu ngân) theo `paymentId`.
-     * [Mục đích]: Phục vụ trang in biên lai thu tiền `/payments/{id}/receipt`; ném `IllegalArgumentException` nếu không tìm thấy.
-     */
     @Override
     @Transactional(readOnly = true)
-    public Payment getPaymentById(Long paymentId) {
-        return paymentRepository.findWithDetailsById(paymentId)
+    public FinancialTransaction getPaymentById(Long paymentId) {
+        return financialTransactionRepository.findWithDetailsById(paymentId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu thu ID: " + paymentId));
+    }
+
+    public static Collection<FinancialPaymentMethod> toFinancialPaymentMethods(PaymentMethod pm) {
+        if (pm == null) {
+            return null;
+        }
+        return switch (pm) {
+            case CASH -> List.of(FinancialPaymentMethod.CASH);
+            case BANK_TRANSFER -> List.of(FinancialPaymentMethod.BANK_TRANSFER, FinancialPaymentMethod.VIETQR);
+            case POS_CARD -> List.of(FinancialPaymentMethod.CARD);
+            case DEPOSIT_WALLET -> List.of(FinancialPaymentMethod.WALLET_DEPOSIT);
+        };
     }
 }

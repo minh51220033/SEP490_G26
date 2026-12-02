@@ -569,8 +569,8 @@ public class InvoicePageController {
         Long branchId = (invoice.getBranch() != null) ? invoice.getBranch().getBranchId() : null;
         resolveBranchId(branchId, currentUserId);
 
-        List<Payment> payments = paymentService.getPaymentsByInvoiceId(id);
-        List<Refund> refunds = refundService.getRefundsByInvoiceId(id);
+        List<FinancialTransaction> payments = paymentService.getPaymentsByInvoiceId(id);
+        List<FinancialTransaction> refunds = refundService.getRefundsByInvoiceId(id);
         List<InvoiceAuditLogView> auditLogs = invoiceService.getInvoiceAuditLogs(id);
 
         model.addAttribute("invoice", invoice);
@@ -611,7 +611,7 @@ public class InvoicePageController {
         Long branchId = (invoice.getBranch() != null) ? invoice.getBranch().getBranchId() : null;
         resolveBranchId(branchId, currentUserId);
 
-        List<Payment> payments = paymentService.getPaymentsByInvoiceId(id);
+        List<FinancialTransaction> payments = paymentService.getPaymentsByInvoiceId(id);
 
         model.addAttribute("invoice", invoice);
         model.addAttribute("payments", payments);

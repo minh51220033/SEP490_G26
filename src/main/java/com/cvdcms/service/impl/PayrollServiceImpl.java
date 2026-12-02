@@ -29,9 +29,8 @@ import java.util.stream.Collectors;
 public class PayrollServiceImpl implements PayrollService {
 
     private final PayrollRepository payrollRepository;
-    private final SalaryAdvanceRepository salaryAdvanceRepository;
+    private final FinancialTransactionRepository financialTransactionRepository;
     private final StaffShiftRepository staffShiftRepository;
-    private final OperatingExpenseRepository operatingExpenseRepository;
     private final ServiceCommissionRepository serviceCommissionRepository;
     private final StaffProfileRepository staffProfileRepository;
     private final BranchRepository branchRepository;
@@ -40,18 +39,16 @@ public class PayrollServiceImpl implements PayrollService {
     @Autowired
     public PayrollServiceImpl(
             PayrollRepository payrollRepository,
-            SalaryAdvanceRepository salaryAdvanceRepository,
+            FinancialTransactionRepository financialTransactionRepository,
             StaffShiftRepository staffShiftRepository,
-            OperatingExpenseRepository operatingExpenseRepository,
             ServiceCommissionRepository serviceCommissionRepository,
             StaffProfileRepository staffProfileRepository,
             BranchRepository branchRepository,
             UserRepository userRepository
     ) {
         this.payrollRepository = payrollRepository;
-        this.salaryAdvanceRepository = salaryAdvanceRepository;
+        this.financialTransactionRepository = financialTransactionRepository;
         this.staffShiftRepository = staffShiftRepository;
-        this.operatingExpenseRepository = operatingExpenseRepository;
         this.serviceCommissionRepository = serviceCommissionRepository;
         this.staffProfileRepository = staffProfileRepository;
         this.branchRepository = branchRepository;
@@ -558,9 +555,9 @@ public class PayrollServiceImpl implements PayrollService {
         }
 
         List<Long> sortedAdvIds = totalNeededByAdvance.keySet().stream().sorted().toList();
-        Map<Long, SalaryAdvance> lockedAdvances = new HashMap<>();
+        Map<Long, FinancialTransaction> lockedAdvances = new HashMap<>();
         for (Long advId : sortedAdvIds) {
-            SalaryAdvance adv = salaryAdvanceRepository.findByIdForUpdate(advId)
+            FinancialTransaction adv = financialTransactionRepository.findByIdForUpdate(advId)
                     .orElseThrow(() -> new IllegalStateException("Không tìm thấy phiếu tạm ứng ID: " + advId));
             BigDecimal needed = totalNeededByAdvance.get(advId);
             if (adv.getRemainingAmount().compareTo(needed) < 0) {
@@ -568,15 +565,23 @@ public class PayrollServiceImpl implements PayrollService {
             }
             lockedAdvances.put(advId, adv);
         }
+        LocalDateTime settleTime = LocalDateTime.now();
         for (Long advId : sortedAdvIds) {
-            SalaryAdvance adv = lockedAdvances.get(advId);
+            FinancialTransaction adv = lockedAdvances.get(advId);
             BigDecimal needed = totalNeededByAdvance.get(advId);
             adv.setAllocatedAmount(adv.getAllocatedAmount().add(needed));
             adv.setRemainingAmount(adv.getRemainingAmount().subtract(needed));
             if (adv.getRemainingAmount().compareTo(BigDecimal.ZERO) == 0) {
-                adv.setStatus(SalaryAdvanceStatus.SETTLED);
+                adv.setStatus(FinancialTxStatus.SETTLED);
             }
-            salaryAdvanceRepository.save(adv);
+            adv.getAllocationsSafe().add(com.cvdcms.entity.vo.FinancialTxAllocationVO.builder()
+                    .payrollId(anchor.getPayrollId())
+                    .amount(needed)
+                    .status(AdvanceAllocationStatus.SETTLED.name())
+                    .notes("Cấn trừ vào kỳ lương " + anchor.getPeriodCode())
+                    .createdAt(settleTime)
+                    .build());
+            financialTransactionRepository.save(adv);
         }
 
         StaffProfile payerStaff = staffProfileRepository.findByUser_UserId(currentUserId).orElse(null);
@@ -614,22 +619,28 @@ public class PayrollServiceImpl implements PayrollService {
 
         PayrollPeriodView paidView = toPeriodView(rows);
         if (paidView.getTotalRemainingPayable().compareTo(BigDecimal.ZERO) > 0) {
-            OperatingExpense expense = new OperatingExpense();
+            FinancialTransaction expense = new FinancialTransaction();
+            expense.setDirection(FinancialDirection.OUT);
+            expense.setTxCategory(FinancialTxCategory.PAYROLL_PAYOUT);
+            expense.setStatus(FinancialTxStatus.COMPLETED);
+            expense.setExpenseCode("CP" + LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE) + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase());
             expense.setBranch(paidView.getBranch());
+            expense.setPayroll(rows.get(0));
             expense.setCategory("Chi trả lương nhân viên");
             expense.setAmount(paidView.getTotalRemainingPayable());
             expense.setExpenseDate(LocalDate.now());
+            expense.setTransactedAt(now);
             expense.setRecipientName("Toàn thể nhân sự - Kỳ " + paidView.getMonth() + "/" + paidView.getYear());
             expense.setPaymentMethod(method);
             expense.setSourceType(ExpenseSourceType.PAYROLL);
-            expense.setPayrollId(paidView.getPeriodId());
+            expense.setPayrollPeriodId(paidView.getPeriodId());
             expense.setPayrollMonth(Payroll.formatPeriodCode(paidView.getYear(), paidView.getMonth()));
             expense.setDescription("Thực chi trả bảng lương: " + paidView.getPeriodName()
                     + " (Tổng Gross: " + paidView.getTotalGrossSalary() + " VNĐ, Đã cấn trừ tạm ứng: "
                     + paidView.getTotalAdvanceAllocated() + " VNĐ, Thực chi: " + paidView.getTotalRemainingPayable() + " VNĐ)");
             expense.setCreatedBy(currentUser);
             expense.setIsCancelled(false);
-            operatingExpenseRepository.save(expense);
+            financialTransactionRepository.save(expense);
         }
 
         return paidView;
@@ -707,16 +718,17 @@ public class PayrollServiceImpl implements PayrollService {
             Map<Long, BigDecimal> reservedByAdvanceId,
             List<PayrollCalculationBreakdownVO.AdvanceAllocationSnapshot> outAllocations) {
         if (netSalary.compareTo(BigDecimal.ZERO) <= 0) return BigDecimal.ZERO;
-        List<SalaryAdvance> activeAdvances = salaryAdvanceRepository.findActiveAdvancesForSettlementForUpdate(
-                staffId, SalaryAdvanceStatus.PAID, BigDecimal.ZERO);
-        if (activeAdvances == null || activeAdvances.isEmpty()) return BigDecimal.ZERO;
+        List<FinancialTransaction> paidAdvances = financialTransactionRepository.findPaidSalaryAdvancesByStaffForUpdate(staffId);
+        if (paidAdvances == null || paidAdvances.isEmpty()) return BigDecimal.ZERO;
 
-        List<SalaryAdvance> sorted = new ArrayList<>(activeAdvances);
-        sorted.sort(Comparator.comparing(SalaryAdvance::getAdvanceId));
+        List<FinancialTransaction> sorted = paidAdvances.stream()
+                .filter(a -> a.getRemainingAmount() != null && a.getRemainingAmount().compareTo(BigDecimal.ZERO) > 0)
+                .sorted(Comparator.comparing(FinancialTransaction::getAdvanceId))
+                .toList();
 
         BigDecimal available = netSalary;
         BigDecimal totalAllocated = BigDecimal.ZERO;
-        for (SalaryAdvance adv : sorted) {
+        for (FinancialTransaction adv : sorted) {
             if (available.compareTo(BigDecimal.ZERO) <= 0) break;
             BigDecimal reservedElsewhere = reservedByAdvanceId.getOrDefault(adv.getAdvanceId(), BigDecimal.ZERO);
             BigDecimal effectiveRemaining = adv.getRemainingAmount().subtract(reservedElsewhere).max(BigDecimal.ZERO);
