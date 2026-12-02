@@ -2,6 +2,7 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -42,26 +43,18 @@ class WaterfallQueueStrictOrderingIntegrationTest {
     @Autowired private ClinicQueueCoordinatorService coordinator;
     @Autowired private QueueWorkflowService queueWorkflowService;
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoomRepository roomRepository;
-    @Autowired private DentalChairRepository chairRepository;
-    @Autowired private RoleRepository roleRepository;
+    @Autowired private ClinicResourceRepository clinicResourceRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository branchAssignmentRepository;
-    @Autowired private WorkShiftRepository workShiftRepository;
-    @Autowired private StaffScheduleRepository staffScheduleRepository;
-    @Autowired private DoctorServicePermissionRepository doctorServicePermissionRepository;
+    @Autowired private StaffShiftRepository staffShiftRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
-    @Autowired private ServiceCategoryRepository serviceCategoryRepository;
     @Autowired private ServiceRepository serviceRepository;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private VisitRepository visitRepository;
     @Autowired private ClinicalQueueTicketRepository ticketRepository;
 
     private Branch branch;
-    private Room room1;
-    private WorkShift allDayShift;
-    private Role docRole;
+    private ClinicResource room1;
     private User actorUser;
     private Service svcGeneral;
     private Service svcXray;
@@ -82,50 +75,28 @@ class WaterfallQueueStrictOrderingIntegrationTest {
         branch.setClosingTime(LocalTime.of(23, 59));
         branch = branchRepository.saveAndFlush(branch);
 
-        room1 = new Room();
+        room1 = new ClinicResource();
         room1.setBranch(branch);
+        room1.setResourceType(ClinicResourceType.ROOM);
         room1.setRoomCode("PWF-" + id);
         room1.setRoomName("Phong WF");
         room1.setRoomType(RoomType.TREATMENT);
-        room1.setStatus(RoomStatus.ACTIVE);
-        room1 = roomRepository.saveAndFlush(room1);
+        room1.setRoomStatus(RoomStatus.ACTIVE);
+        room1 = clinicResourceRepository.saveAndFlush(room1);
 
-        allDayShift = new WorkShift();
-        allDayShift.setBranch(branch);
-        allDayShift.setShiftCode("ALL-" + id);
-        allDayShift.setShiftName("Ca Ngay");
-        allDayShift.setStartTime(LocalTime.of(0, 0));
-        allDayShift.setEndTime(LocalTime.of(23, 59));
-        allDayShift.setIsActive(true);
-        allDayShift = workShiftRepository.saveAndFlush(allDayShift);
+        actorUser = createUser("adm_wf_" + id, PrimaryRole.ADMIN);
 
-        docRole = ensureRole("BAC_SI");
-        Role adminRole = ensureRole("ADMIN");
-        actorUser = createUser("adm_wf_" + id, adminRole, UserType.STAFF);
+        String catCode = "CAT-WF-" + id;
+        String catName = "Nha khoa WF";
 
-        ServiceCategory cat = new ServiceCategory();
-        cat.setCategoryCode("CAT-WF-" + id);
-        cat.setCategoryName("Nha khoa WF");
-        cat.setCategoryType(ServiceType.PROCEDURE);
-        cat.setIsActive(true);
-        cat = serviceCategoryRepository.saveAndFlush(cat);
-
-        svcGeneral = createService(cat, "DV-GEN-" + id, "Kham tong quat", 30);
-        svcXray = createService(cat, "DV-XR-" + id, "Chup X-Quang", 15);
+        svcGeneral = createService(catCode, catName, "DV-GEN-" + id, "Kham tong quat", 30);
+        svcXray = createService(catCode, catName, "DV-XR-" + id, "Chup X-Quang", 15);
     }
 
-    private Role ensureRole(String name) {
-        return roleRepository.findByRoleName(name).orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName(name);
-            r.setIsActive(true);
-            return roleRepository.saveAndFlush(r);
-        });
-    }
-
-    private Service createService(ServiceCategory cat, String code, String name, int dur) {
+    private Service createService(String catCode, String catName, String code, String name, int dur) {
         Service s = new Service();
-        s.setCategory(cat);
+        s.setCategoryCode(catCode);
+        s.setCategoryName(catName);
         s.setServiceCode(code);
         s.setServiceName(name);
         s.setServiceType(ServiceType.PROCEDURE);
@@ -138,58 +109,63 @@ class WaterfallQueueStrictOrderingIntegrationTest {
         return serviceRepository.saveAndFlush(s);
     }
 
-    private User createUser(String username, Role role, UserType type) {
+    private User createUser(String username, PrimaryRole role) {
         int uSeq = SEQ.incrementAndGet();
         User u = new User();
         u.setUsername(username);
         u.setEmail(username + "@test.local");
         u.setPhoneNumber("094" + String.format("%07d", uSeq));
         u.setPassword("$2a$10$dummy");
-        u.setUserType(type);
+        u.setPrimaryRole(role);
         u.setIsActive(true);
         u.setStatus("ACTIVE");
         u.setBranch(branch);
-        u.setRoles(new HashSet<>(Set.of(role)));
         return userRepository.saveAndFlush(u);
     }
 
     private StaffProfile createDoctor(String name) {
         int id = SEQ.incrementAndGet();
-        User u = createUser("doc_wf_" + id, docRole, UserType.STAFF);
+        User u = createUser("doc_wf_" + id, PrimaryRole.DOCTOR);
         StaffProfile doc = new StaffProfile();
         doc.setUser(u);
+        doc.setPrimaryBranch(branch);
         doc.setStaffCode("BSWF-" + id);
         doc.setFullName(name);
         doc.setStatus(StaffStatus.ACTIVE);
+        doc.getOrCreateEmploymentProfile().getOrCreateBranchAssignments().add(
+                StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                        .branchId(branch.getBranchId())
+                        .branchCode(branch.getBranchCode())
+                        .branchName(branch.getBranchName())
+                        .roleCode(PrimaryRole.DOCTOR.name())
+                        .status(AssignmentStatus.ACTIVE)
+                        .isPrimary(true)
+                        .startDate(today.minusDays(1))
+                        .build()
+        );
         doc = staffProfileRepository.saveAndFlush(doc);
 
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(doc);
-        sba.setBranch(branch);
-        sba.setRole(docRole);
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        sba.setIsPrimary(true);
-        sba.setStartDate(today.minusDays(1));
-        branchAssignmentRepository.saveAndFlush(sba);
-
-        StaffSchedule ss = new StaffSchedule();
-        ss.setBranch(branch);
-        ss.setStaff(doc);
-        ss.setShift(allDayShift);
-        ss.setWorkDate(today);
-        ss.setStatus(ScheduleStatus.SCHEDULED);
-        staffScheduleRepository.saveAndFlush(ss);
+        StaffShift shift = new StaffShift();
+        shift.setBranch(branch);
+        shift.setStaff(doc);
+        shift.setShiftDate(today);
+        shift.setShiftCode(ShiftCode.FULL_DAY);
+        shift.setStartTime(LocalTime.of(0, 0));
+        shift.setEndTime(LocalTime.of(23, 59));
+        shift.setStatus("ACTIVE");
+        staffShiftRepository.saveAndFlush(shift);
         return doc;
     }
 
-    private DentalChair createChair(String code, ChairStatus status) {
-        DentalChair c = new DentalChair();
+    private ClinicResource createChair(String code, ChairStatus status) {
+        ClinicResource c = new ClinicResource();
         c.setBranch(branch);
+        c.setResourceType(ClinicResourceType.DENTAL_CHAIR);
         c.setRoom(room1);
         c.setChairCode(code + "-" + SEQ.incrementAndGet());
         c.setChairName("Ghe " + code);
-        c.setStatus(status);
-        return chairRepository.saveAndFlush(c);
+        c.setChairStatus(status);
+        return clinicResourceRepository.saveAndFlush(c);
     }
 
     private PatientProfile createPatient(String name) {
@@ -312,13 +288,17 @@ class WaterfallQueueStrictOrderingIntegrationTest {
         StaffProfile bsXray = createDoctor("BS X-Quang");
         StaffProfile bsGeneral = createDoctor("BS Tong Quat");
 
-        DoctorServicePermission perm = new DoctorServicePermission();
-        perm.setStaff(bsXray);
-        perm.setService(svcXray);
-        perm.setBranch(branch);
-        perm.setEffectiveFrom(today.minusDays(1));
-        perm.setStatus(DoctorServicePermissionStatus.ACTIVE);
-        doctorServicePermissionRepository.saveAndFlush(perm);
+        bsXray.getOrCreateEmploymentProfile().getOrCreateServicePermissions().add(
+                StaffEmploymentProfileVO.ServicePermissionVO.builder()
+                        .serviceId(svcXray.getServiceId())
+                        .serviceCode(svcXray.getServiceCode())
+                        .serviceName(svcXray.getServiceName())
+                        .branchId(branch.getBranchId())
+                        .effectiveFrom(today.minusDays(1))
+                        .status(DoctorServicePermissionStatus.ACTIVE)
+                        .build()
+        );
+        staffProfileRepository.saveAndFlush(bsXray);
 
         Appointment apptGen = createAppointment(null, false, svcGeneral);
         Appointment apptXray = createAppointment(null, false, svcXray);
@@ -379,7 +359,7 @@ class WaterfallQueueStrictOrderingIntegrationTest {
     @Test
     @DisplayName("Test 6: Hoan thanh ca kham -> giai phong ghe/phong va goi dung benh nhan ke tiep theo thu tu hang doi")
     void test6CompleteVisitReleasesChairAndCallsNextHeadOfQueue() {
-        DentalChair chair = createChair("C1", ChairStatus.IN_USE);
+        ClinicResource chair = createChair("C1", ChairStatus.IN_USE);
         StaffProfile bsPhamD = createDoctor("BS Pham D");
 
         PatientProfile pCurrent = createPatient("BN Dang Kham");

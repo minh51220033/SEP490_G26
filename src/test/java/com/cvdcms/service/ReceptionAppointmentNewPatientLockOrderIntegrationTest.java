@@ -2,6 +2,7 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.service.PatientService;
 import com.cvdcms.service.ReceptionConsultationService;
 import com.cvdcms.repository.*;
@@ -98,15 +99,10 @@ class ReceptionAppointmentNewPatientLockOrderIntegrationTest {
     @Autowired private PatientService patientService;
 
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoleRepository roleRepository;
-    @Autowired private PermissionRepository permissionRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository branchAssignmentRepository;
-    @Autowired private WorkShiftRepository workShiftRepository;
-    @Autowired private StaffScheduleRepository staffScheduleRepository;
-    @Autowired private AppointmentSessionPolicyRepository sessionPolicyRepository;
+    @Autowired private StaffShiftRepository staffShiftRepository;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private CrmTaskRepository crmTaskRepository;
     @Autowired private SystemAuditLogRepository auditLogRepository;
@@ -140,19 +136,13 @@ class ReceptionAppointmentNewPatientLockOrderIntegrationTest {
         uid = UUID.randomUUID().toString().replace("-", "").substring(0, 6);
         futureDate = LocalDate.now(AppointmentPolicyService.CLINIC_ZONE).plusDays(6);
 
-        Permission pView = ensurePermission("APPOINTMENT_VIEW", "Xem lịch hẹn", "RECEPTION");
-        Permission pManage = ensurePermission("APPOINTMENT_MANAGE", "Quản lý lịch hẹn", "RECEPTION");
-        Permission pRecord = ensurePermission("MEDICAL_RECORD_VIEW", "Xem hồ sơ", "CLINICAL");
-
-        Role recepRole = ensureRole("LE_TAN_PA_" + uid, "Lễ tân Phase A", Set.of(pView, pManage));
-        Role doctorRole = ensureRole("BAC_SI", "Bác sĩ", Set.of(pRecord));
-
         branchA = createBranch("PA_A_" + uid, "Chi nhánh A " + uid, true);
         branchB = createBranch("PA_B_" + uid, "Chi nhánh B " + uid, true);
         inactiveBranch = createBranch("PA_I_" + uid, "Chi nhánh Ngừng " + uid, false);
 
-        doctorA = createDoctor("DRPA_" + uid, "BS. Trần An", doctorRole, branchA);
-        receptionistA = createStaffUser("ltPA_" + uid, branchA, recepRole, "Lễ Tân PA", branchA);
+        doctorA = createDoctor("DRPA_" + uid, "BS. Trần An", branchA);
+        receptionistA = createStaffUser("ltPA_" + uid, branchA, PrimaryRole.RECEPTIONIST,
+                List.of("APPOINTMENT_VIEW", "APPOINTMENT_MANAGE"), "Lễ Tân PA", branchA);
         existingProfileA = createPatientProfile("BNPA" + uid, "Bệnh Nhân Cũ", phoneSeq(1), branchA);
     }
 
@@ -213,10 +203,8 @@ class ReceptionAppointmentNewPatientLockOrderIntegrationTest {
     @Test
     @DisplayName("4. Không tạo hồ sơ mới tại Branch INACTIVE (trực tiếp và khi Branch nằm sẵn trong Hibernate L1 Cache)")
     void inactiveBranchRejectedEvenWithStaleHibernateL1Cache() {
-        Role adminRole = ensureRole("ADMIN", "Quản trị viên", Set.of(
-                ensurePermission("APPOINTMENT_VIEW", "Xem lịch hẹn", "RECEPTION"),
-                ensurePermission("APPOINTMENT_MANAGE", "Quản lý lịch hẹn", "RECEPTION")));
-        User adminUser = createStaffUser("admPA_" + uid, null, adminRole, "Admin PA", null);
+        User adminUser = createStaffUser("admPA_" + uid, null, PrimaryRole.ADMIN,
+                List.of("APPOINTMENT_VIEW", "APPOINTMENT_MANAGE"), "Admin PA", null);
 
         // A. Branch đã INACTIVE từ trước (Admin có quyền chi nhánh vẫn bị chặn ở bước kiểm tra isActive)
         String phoneDirectInactive = phoneSeq(3);
@@ -487,27 +475,6 @@ class ReceptionAppointmentNewPatientLockOrderIntegrationTest {
         return crmTaskRepository.saveAndFlush(r);
     }
 
-    private Permission ensurePermission(String code, String description, String module) {
-        return permissionRepository.findByPermissionCode(code).orElseGet(() -> {
-            Permission p = new Permission();
-            p.setPermissionCode(code);
-            p.setDescription(description);
-            p.setModule(module);
-            return permissionRepository.saveAndFlush(p);
-        });
-    }
-
-    private Role ensureRole(String roleName, String displayName, Set<Permission> perms) {
-        return roleRepository.findByRoleName(roleName).orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName(roleName);
-            r.setDisplayName(displayName);
-            r.setIsActive(true);
-            r.setPermissions(new HashSet<>(perms));
-            return roleRepository.saveAndFlush(r);
-        });
-    }
-
     private Branch createBranch(String code, String name, boolean active) {
         Branch b = new Branch();
         b.setBranchCode(code);
@@ -517,83 +484,79 @@ class ReceptionAppointmentNewPatientLockOrderIntegrationTest {
         b.setClosingTime(LocalTime.of(20, 0));
         b.setWorkingDays("2,3,4,5,6,7,CN");
         b.setIsActive(active);
-        b = branchRepository.saveAndFlush(b);
-
-        if (active) {
-            WorkShift am = new WorkShift();
-            am.setBranch(b);
-            am.setShiftCode("AM_" + code);
-            am.setShiftName("Ca Sáng");
-            am.setStartTime(LocalTime.of(8, 0));
-            am.setEndTime(LocalTime.of(12, 0));
-            am.setIsActive(true);
-            workShiftRepository.saveAndFlush(am);
-        }
-        return b;
+        return branchRepository.saveAndFlush(b);
     }
 
-    private StaffProfile createDoctor(String code, String name, Role doctorRole, Branch branch) {
+    private StaffProfile createDoctor(String code, String name, Branch branch) {
         StaffProfile sp = new StaffProfile();
         sp.setStaffCode(code);
         sp.setFullName(name);
+        sp.setPrimaryBranch(branch);
         sp.setStatus(StaffStatus.ACTIVE);
         sp.setBaseSalary(new BigDecimal("20000000"));
+        sp.getOrCreateEmploymentProfile().getOrCreateBranchAssignments().add(
+                StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                        .branchId(branch.getBranchId())
+                        .branchCode(branch.getBranchCode())
+                        .branchName(branch.getBranchName())
+                        .roleCode(PrimaryRole.DOCTOR.name())
+                        .isPrimary(true)
+                        .startDate(futureDate.minusMonths(1))
+                        .status(AssignmentStatus.ACTIVE)
+                        .build()
+        );
         sp = staffProfileRepository.saveAndFlush(sp);
 
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(sp);
-        sba.setBranch(branch);
-        sba.setRole(doctorRole);
-        sba.setIsPrimary(true);
-        sba.setStartDate(futureDate.minusMonths(1));
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        branchAssignmentRepository.saveAndFlush(sba);
-
-        for (WorkShift ws : workShiftRepository.findAll()) {
-            if (ws.getBranch() != null && branch.getBranchId().equals(ws.getBranch().getBranchId())) {
-                StaffSchedule sch = new StaffSchedule();
-                sch.setStaff(sp);
-                sch.setBranch(branch);
-                sch.setShift(ws);
-                sch.setWorkDate(futureDate);
-                sch.setStatus(ScheduleStatus.SCHEDULED);
-                staffScheduleRepository.saveAndFlush(sch);
-            }
-        }
+        StaffShift shift = new StaffShift();
+        shift.setStaff(sp);
+        shift.setBranch(branch);
+        shift.setShiftDate(futureDate);
+        shift.setShiftCode(ShiftCode.MORNING);
+        shift.setStartTime(LocalTime.of(8, 0));
+        shift.setEndTime(LocalTime.of(12, 0));
+        shift.setStatus("ACTIVE");
+        staffShiftRepository.saveAndFlush(shift);
         return sp;
     }
 
-    private User createStaffUser(String username, Branch homeBranch, Role role, String fullName, Branch assignBranch) {
+    private User createStaffUser(String username, Branch homeBranch, PrimaryRole role, List<String> grantedPermissions,
+                                 String fullName, Branch assignBranch) {
         User u = new User();
         u.setUsername(username);
         u.setPassword("secret");
         u.setEmail(username + "@test.local");
         u.setPhoneNumber(phoneSeq(9));
-        u.setUserType(UserType.STAFF);
+        u.setPrimaryRole(role);
         u.setIsActive(true);
         u.setStatus("ACTIVE");
         u.setBranch(homeBranch);
-        u.setRoles(Set.of(role));
+        if (grantedPermissions != null && !grantedPermissions.isEmpty()) {
+            u.setCustomPermissionsEnabled(true);
+            u.getOrCreateAccessControl().setGrantedPermissions(new ArrayList<>(grantedPermissions));
+        }
         u = userRepository.saveAndFlush(u);
 
         StaffProfile sp = new StaffProfile();
         sp.setUser(u);
+        sp.setPrimaryBranch(assignBranch != null ? assignBranch : (homeBranch != null ? homeBranch : branchA));
         sp.setStaffCode("NV_" + username.toUpperCase());
         sp.setFullName(fullName);
         sp.setStatus(StaffStatus.ACTIVE);
         sp.setBaseSalary(new BigDecimal("10000000"));
-        sp = staffProfileRepository.saveAndFlush(sp);
-
         if (assignBranch != null) {
-            StaffBranchAssignment sba = new StaffBranchAssignment();
-            sba.setStaff(sp);
-            sba.setBranch(assignBranch);
-            sba.setRole(role);
-            sba.setIsPrimary(true);
-            sba.setStartDate(futureDate.minusMonths(1));
-            sba.setStatus(AssignmentStatus.ACTIVE);
-            branchAssignmentRepository.saveAndFlush(sba);
+            sp.getOrCreateEmploymentProfile().getOrCreateBranchAssignments().add(
+                    StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                            .branchId(assignBranch.getBranchId())
+                            .branchCode(assignBranch.getBranchCode())
+                            .branchName(assignBranch.getBranchName())
+                            .roleCode(role.name())
+                            .isPrimary(true)
+                            .startDate(futureDate.minusMonths(1))
+                            .status(AssignmentStatus.ACTIVE)
+                            .build()
+            );
         }
+        staffProfileRepository.saveAndFlush(sp);
         return u;
     }
 

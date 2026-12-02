@@ -54,15 +54,10 @@ class DispatchDoctorPermissionIntegrationTest {
     @Autowired private WebApplicationContext webApplicationContext;
     @Autowired private DispatchService dispatchService;
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoomRepository roomRepository;
-    @Autowired private DentalChairRepository chairRepository;
-    @Autowired private RoleRepository roleRepository;
-    @Autowired private PermissionRepository permissionRepository;
+    @Autowired private ClinicResourceRepository clinicResourceRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository branchAssignmentRepository;
-    @Autowired private WorkShiftRepository workShiftRepository;
-    @Autowired private StaffScheduleRepository staffScheduleRepository;
+    @Autowired private StaffShiftRepository staffShiftRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
     @Autowired private VisitRepository visitRepository;
     @Autowired private ClinicalQueueTicketRepository queueTicketRepository;
@@ -72,8 +67,8 @@ class DispatchDoctorPermissionIntegrationTest {
 
     private Branch branch1;
     private Branch branch2;
-    private Room room1;
-    private DentalChair chair1;
+    private ClinicResource room1;
+    private ClinicResource chair1;
     private User leTanUser;
     private User adminUser;
     private StaffProfile doctor1Branch1;
@@ -95,53 +90,46 @@ class DispatchDoctorPermissionIntegrationTest {
         branch1 = createBranch("CN1-" + uid, "Chi nhánh 1 " + uid);
         branch2 = createBranch("CN2-" + uid, "Chi nhánh 2 " + uid);
 
-        room1 = new Room();
+        room1 = new ClinicResource();
+        room1.setResourceType(ClinicResourceType.ROOM);
         room1.setBranch(branch1);
         room1.setRoomCode("R1-" + uid);
         room1.setRoomName("Phòng 101");
         room1.setRoomType(RoomType.TREATMENT);
-        room1.setStatus(RoomStatus.ACTIVE);
-        room1 = roomRepository.saveAndFlush(room1);
+        room1.setRoomStatus(RoomStatus.ACTIVE);
+        room1 = clinicResourceRepository.saveAndFlush(room1);
 
-        chair1 = new DentalChair();
+        chair1 = new ClinicResource();
+        chair1.setResourceType(ClinicResourceType.DENTAL_CHAIR);
         chair1.setBranch(branch1);
         chair1.setRoom(room1);
         chair1.setChairCode("G1-" + uid);
         chair1.setChairName("Ghế 01");
-        chair1.setStatus(ChairStatus.AVAILABLE);
-        chair1 = chairRepository.saveAndFlush(chair1);
+        chair1.setChairStatus(ChairStatus.AVAILABLE);
+        chair1 = clinicResourceRepository.saveAndFlush(chair1);
 
-        Permission dispPerm = ensurePermission("RECEPTION_DISPATCH");
-        Permission checkinPerm = ensurePermission("RECEPTION_CHECKIN");
-        Permission aptManagePerm = ensurePermission("APPOINTMENT_MANAGE");
-        Permission aptViewPerm = ensurePermission("APPOINTMENT_VIEW");
-        Permission clinicalDispPerm = ensurePermission("CLINICAL_DISPATCH");
+        Set<String> leTanPerms = Set.of("RECEPTION_DISPATCH", "RECEPTION_CHECKIN", "APPOINTMENT_MANAGE", "APPOINTMENT_VIEW");
+        Set<String> adminPerms = Set.of("RECEPTION_DISPATCH", "RECEPTION_CHECKIN", "APPOINTMENT_MANAGE", "APPOINTMENT_VIEW", "CLINICAL_DISPATCH");
+        Set<String> docPerms = Set.of("CLINICAL_DISPATCH", "APPOINTMENT_VIEW");
 
-        Role leTanRole = ensureRole("LE_TAN", List.of(dispPerm, checkinPerm, aptManagePerm, aptViewPerm));
-        Role adminRole = ensureRole("ADMIN", List.of(dispPerm, checkinPerm, aptManagePerm, aptViewPerm, clinicalDispPerm));
-        Role docRole = ensureRole("BAC_SI", List.of(clinicalDispPerm, aptViewPerm));
+        leTanUser = createUser("letan_" + uid, branch1, PrimaryRole.RECEPTIONIST, leTanPerms);
+        createStaff(leTanUser, "LT-" + uid, "Lễ tân " + uid, branch1);
 
-        leTanUser = createUser("letan_" + uid, branch1, leTanRole);
-        createStaff(leTanUser, "LT-" + uid, "Lễ tân " + uid, branch1, leTanRole);
+        adminUser = createUser("admin_" + uid, branch1, PrimaryRole.ADMIN, adminPerms);
+        createStaff(adminUser, "ADM-" + uid, "Quản trị " + uid, branch1);
 
-        adminUser = createUser("admin_" + uid, branch1, adminRole);
-        createStaff(adminUser, "ADM-" + uid, "Quản trị " + uid, branch1, adminRole);
+        User doc1User = createUser("doc1_" + uid, branch1, PrimaryRole.DOCTOR, docPerms);
+        doctor1Branch1 = createStaff(doc1User, "BS1-" + uid, "BS. Nguyễn Một " + uid, branch1);
 
-        User doc1User = createUser("doc1_" + uid, branch1, docRole);
-        doctor1Branch1 = createStaff(doc1User, "BS1-" + uid, "BS. Nguyễn Một " + uid, branch1, docRole);
+        User doc2User = createUser("doc2_" + uid, branch1, PrimaryRole.DOCTOR, docPerms);
+        doctor2Branch1 = createStaff(doc2User, "BS2-" + uid, "BS. Trần Hai " + uid, branch1);
 
-        User doc2User = createUser("doc2_" + uid, branch1, docRole);
-        doctor2Branch1 = createStaff(doc2User, "BS2-" + uid, "BS. Trần Hai " + uid, branch1, docRole);
+        User docB2User = createUser("docb2_" + uid, branch2, PrimaryRole.DOCTOR, docPerms);
+        doctorBranch2 = createStaff(docB2User, "BSB2-" + uid, "BS. Chi Nhánh Hai " + uid, branch2);
 
-        User docB2User = createUser("docb2_" + uid, branch2, docRole);
-        doctorBranch2 = createStaff(docB2User, "BSB2-" + uid, "BS. Chi Nhánh Hai " + uid, branch2, docRole);
-
-        WorkShift shiftB1 = createAllDayShift(branch1, "CA1-" + uid);
-        WorkShift shiftB2 = createAllDayShift(branch2, "CA2-" + uid);
-
-        scheduleDoctor(doctor1Branch1, branch1, shiftB1);
-        scheduleDoctor(doctor2Branch1, branch1, shiftB1);
-        scheduleDoctor(doctorBranch2, branch2, shiftB2);
+        scheduleDoctor(doctor1Branch1, branch1);
+        scheduleDoctor(doctor2Branch1, branch1);
+        scheduleDoctor(doctorBranch2, branch2);
     }
 
     @Test
@@ -352,37 +340,7 @@ class DispatchDoctorPermissionIntegrationTest {
         return branchRepository.saveAndFlush(b);
     }
 
-    private Permission ensurePermission(String code) {
-        return permissionRepository.findByPermissionCode(code).orElseGet(() -> {
-            Permission p = new Permission();
-            p.setPermissionCode(code);
-            p.setModule("RECEPTION");
-            p.setDescription(code);
-            return permissionRepository.saveAndFlush(p);
-        });
-    }
-
-    private Role ensureRole(String roleName, List<Permission> perms) {
-        return roleRepository.findAllWithPermissions().stream()
-                .filter(r -> roleName.equalsIgnoreCase(r.getRoleName()))
-                .findFirst()
-                .map(r -> {
-                    Set<Permission> merged = new HashSet<>(r.getPermissions() != null ? r.getPermissions() : Set.of());
-                    merged.addAll(perms);
-                    r.setPermissions(merged);
-                    return roleRepository.saveAndFlush(r);
-                })
-                .orElseGet(() -> {
-                    Role r = new Role();
-                    r.setRoleName(roleName);
-                    r.setDescription(roleName);
-                    r.setIsActive(true);
-                    r.setPermissions(new HashSet<>(perms));
-                    return roleRepository.saveAndFlush(r);
-                });
-    }
-
-    private User createUser(String username, Branch branch, Role role) {
+    private User createUser(String username, Branch branch, PrimaryRole role, Set<String> perms) {
         User u = new User();
         u.setUsername(username);
         u.setPassword("secret");
@@ -392,49 +350,33 @@ class DispatchDoctorPermissionIntegrationTest {
         u.setBranch(branch);
         u.setStatus("ACTIVE");
         u.setIsActive(true);
-        u.setRoles(new HashSet<>(List.of(role)));
+        u.setPrimaryRole(role);
+        u.setCustomPermissionsEnabled(true);
+        u.getOrCreateAccessControl().setGrantedPermissions(new ArrayList<>(perms));
         return userRepository.saveAndFlush(u);
     }
 
-    private StaffProfile createStaff(User user, String code, String fullName, Branch branch, Role role) {
+    private StaffProfile createStaff(User user, String code, String fullName, Branch branch) {
         StaffProfile s = new StaffProfile();
         s.setUser(user);
         s.setStaffCode(code);
         s.setFullName(fullName);
+        s.setPrimaryBranch(branch);
         s.setBaseSalary(new BigDecimal("15000000"));
         s.setStatus(StaffStatus.ACTIVE);
-        s = staffProfileRepository.saveAndFlush(s);
-
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(s);
-        sba.setBranch(branch);
-        sba.setRole(role);
-        sba.setStartDate(today.minusDays(1));
-        sba.setIsPrimary(true);
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        branchAssignmentRepository.saveAndFlush(sba);
-        return s;
+        return staffProfileRepository.saveAndFlush(s);
     }
 
-    private WorkShift createAllDayShift(Branch branch, String code) {
-        WorkShift shift = new WorkShift();
-        shift.setBranch(branch);
-        shift.setShiftCode(code);
-        shift.setShiftName("Ca cả ngày");
-        shift.setStartTime(LocalTime.of(0, 0));
-        shift.setEndTime(LocalTime.of(23, 59));
-        shift.setIsActive(true);
-        return workShiftRepository.saveAndFlush(shift);
-    }
-
-    private void scheduleDoctor(StaffProfile doctor, Branch branch, WorkShift shift) {
-        StaffSchedule sch = new StaffSchedule();
+    private void scheduleDoctor(StaffProfile doctor, Branch branch) {
+        StaffShift sch = new StaffShift();
         sch.setBranch(branch);
         sch.setStaff(doctor);
-        sch.setShift(shift);
-        sch.setWorkDate(today);
-        sch.setStatus(ScheduleStatus.SCHEDULED);
-        staffScheduleRepository.saveAndFlush(sch);
+        sch.setShiftDate(today);
+        sch.setShiftCode(ShiftCode.FULL_DAY);
+        sch.setStartTime(LocalTime.of(0, 0));
+        sch.setEndTime(LocalTime.of(23, 59));
+        sch.setStatus("ACTIVE");
+        staffShiftRepository.saveAndFlush(sch);
     }
 
     private Visit createWaitingVisit(Branch branch, StaffProfile primaryDoctor, String symptoms) {

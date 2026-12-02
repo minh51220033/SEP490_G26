@@ -59,13 +59,7 @@ public class FinanceWorkflowUnitTest {
     @Mock
     private PromotionRepository promotionRepository;
     @Mock
-    private PatientVoucherRepository patientVoucherRepository;
-    @Mock
-    private PatientLoyaltyWalletRepository patientLoyaltyWalletRepository;
-    @Mock
-    private PointTransactionRepository pointTransactionRepository;
-    @Mock
-    private MembershipTierRepository membershipTierRepository;
+    private PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository;
     @Mock
     private UserRepository userRepository;
     @Mock
@@ -78,6 +72,8 @@ public class FinanceWorkflowUnitTest {
     private InventoryItemRepository inventoryItemRepository;
     @Mock
     private StockMovementRepository stockMovementRepository;
+    @Mock
+    private LoyaltyService loyaltyService;
 
     private InvoiceServiceImpl invoiceService;
     private PaymentServiceImpl paymentService;
@@ -93,7 +89,7 @@ public class FinanceWorkflowUnitTest {
     private Visit mockVisit;
     private com.cvdcms.entity.Service mockService;
     private PerformedService mockPerformedService;
-    private MembershipTier mockTier;
+    private Promotion mockTier;
 
     @BeforeEach
     void setUp() {
@@ -102,18 +98,16 @@ public class FinanceWorkflowUnitTest {
                 visitRepository, patientProfileRepository, branchRepository,
                 staffProfileRepository,
                 serviceRepository, performedServiceRepository, promotionRepository,
-                patientVoucherRepository, patientLoyaltyWalletRepository,
-                pointTransactionRepository, userRepository, financialTransactionRepository,
+                patientLoyaltyLedgerRepository, userRepository, financialTransactionRepository,
                 prescriptionRepository, prescriptionItemRepository, inventoryBatchRepository,
                 inventoryItemRepository, stockMovementRepository
         );
-        invoiceService.setMembershipTierRepository(membershipTierRepository);
 
         paymentService = new PaymentServiceImpl(
                 financialTransactionRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
-                patientLoyaltyWalletRepository,
-                pointTransactionRepository, membershipTierRepository, userRepository
+                patientLoyaltyLedgerRepository, promotionRepository, userRepository,
+                loyaltyService, invoiceService
         );
 
         refundService = new RefundServiceImpl(
@@ -139,7 +133,7 @@ public class FinanceWorkflowUnitTest {
         defaultBank.setIsActive(true);
         mockBranch.setBankAccounts(new java.util.ArrayList<>(List.of(defaultBank)));
 
-        mockTier = new MembershipTier();
+        mockTier = new Promotion();
         mockTier.setTierId(2L);
         mockTier.setTierName("Thành viên Bạc");
         mockTier.setDiscountPercent(new BigDecimal("5.00"));
@@ -397,8 +391,8 @@ public class FinanceWorkflowUnitTest {
 
         when(invoiceRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(invoice));
         when(financialTransactionRepository.save(any(FinancialTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(1L)).thenReturn(Optional.empty());
-        when(patientLoyaltyWalletRepository.save(any(PatientLoyaltyWallet.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(patientProfileRepository.findById(1L)).thenReturn(Optional.of(mockPatient));
+        when(patientProfileRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(mockPatient));
 
         // Đợt 1: Thu 300.000đ
         PaymentRequestDTO payReq1 = new PaymentRequestDTO();
@@ -473,8 +467,8 @@ public class FinanceWorkflowUnitTest {
         when(patientProfileRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(mockPatient));
         when(branchRepository.findById(1L)).thenReturn(Optional.of(mockBranch));
         when(financialTransactionRepository.save(any(FinancialTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(1L)).thenReturn(Optional.empty());
-        when(patientLoyaltyWalletRepository.save(any(PatientLoyaltyWallet.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(patientProfileRepository.findById(1L)).thenReturn(Optional.of(mockPatient));
+        when(patientProfileRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(mockPatient));
 
         // 1. Nạp cọc 1.000.000đ
         PaymentRequestDTO depositReq = new PaymentRequestDTO();
@@ -718,12 +712,9 @@ public class FinanceWorkflowUnitTest {
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // Ví chỉ có 50 điểm
-        PatientLoyaltyWallet wallet = new PatientLoyaltyWallet();
-        wallet.setWalletId(1L);
-        wallet.setPatientProfile(mockPatient);
-        wallet.setCurrentPoints(50);
-        wallet.setTotalSpentAmount(BigDecimal.ZERO);
-        when(patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(1L)).thenReturn(Optional.of(wallet));
+        mockPatient.setLoyaltyPointsBalance(50);
+        when(patientProfileRepository.findById(1L)).thenReturn(Optional.of(mockPatient));
+        when(patientProfileRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(mockPatient));
 
         mockPatient.setMembershipTier(null);
 
@@ -746,12 +737,11 @@ public class FinanceWorkflowUnitTest {
         Invoice saved = invoiceService.createInvoice(req, 1L);
         assertEquals(new BigDecimal("500.00"), saved.getPointDiscount());
         assertEquals(new BigDecimal("499500.00"), saved.getTotalAmount());
-        assertEquals(50, wallet.getCurrentPoints()); // Vẫn còn 50 điểm trong ví
+        assertEquals(50, mockPatient.getLoyaltyPointsBalance()); // Vẫn còn 50 điểm trong ví
 
         // Điểm chỉ được trừ khi chốt thanh toán (finalizeInvoiceBenefits)
-        when(patientLoyaltyWalletRepository.findByProfileIdForUpdate(1L)).thenReturn(Optional.of(wallet));
         invoiceService.finalizeInvoiceBenefits(saved);
-        assertEquals(0, wallet.getCurrentPoints()); // Số dư về 0 sau khi chốt thanh toán
+        assertEquals(0, mockPatient.getLoyaltyPointsBalance()); // Số dư về 0 sau khi chốt thanh toán
     }
 
     // =========================================================================
@@ -2015,15 +2005,12 @@ public class FinanceWorkflowUnitTest {
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // Khách hàng có 200 điểm trong ví
-        PatientLoyaltyWallet wallet = new PatientLoyaltyWallet();
-        wallet.setWalletId(10L);
-        wallet.setPatientProfile(mockPatient);
-        wallet.setCurrentPoints(200);
-        wallet.setTotalSpentAmount(BigDecimal.ZERO);
-        when(patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(1L)).thenReturn(Optional.of(wallet));
+        mockPatient.setLoyaltyPointsBalance(200);
+        when(patientProfileRepository.findById(1L)).thenReturn(Optional.of(mockPatient));
+        when(patientProfileRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(mockPatient));
 
         // Bệnh nhân có hạng thành viên với pointValue = 10.00
-        MembershipTier tier10 = new MembershipTier();
+        Promotion tier10 = new Promotion();
         tier10.setTierId(99L);
         tier10.setTierName("Hạng chuẩn 10đ");
         tier10.setDiscountPercent(BigDecimal.ZERO);
@@ -2052,20 +2039,20 @@ public class FinanceWorkflowUnitTest {
         saved.setInvoiceCode("HD-TEST-100PT");
         assertEquals(new BigDecimal("1000.00"), saved.getPointDiscount());
         assertEquals(new BigDecimal("699000.00"), saved.getTotalAmount());
-        assertEquals(200, wallet.getCurrentPoints()); // Chưa thanh toán nên chưa trừ điểm
+        assertEquals(200, mockPatient.getLoyaltyPointsBalance()); // Chưa thanh toán nên chưa trừ điểm
 
         // 3. Thanh toán: trừ đúng 100 điểm
-        when(patientLoyaltyWalletRepository.findByProfileIdForUpdate(1L)).thenReturn(Optional.of(wallet));
         invoiceService.finalizeInvoiceBenefits(saved);
-        assertEquals(100, wallet.getCurrentPoints()); // 200 - 100 = 100
+        assertEquals(100, mockPatient.getLoyaltyPointsBalance()); // 200 - 100 = 100
 
         // 4. Hủy hóa đơn hoàn lại đúng 100 điểm từ transaction REDEEM gốc
-        PointTransaction redeemTx = new PointTransaction();
-        redeemTx.setTransactionType(PointTransactionType.REDEEM);
-        redeemTx.setPoints(100);
-        when(pointTransactionRepository.existsByInvoice_InvoiceIdAndTransactionType(999L, PointTransactionType.REDEEM)).thenReturn(true);
-        when(pointTransactionRepository.existsByInvoice_InvoiceIdAndTransactionTypeAndPointsGreaterThan(999L, PointTransactionType.ADJUST, 0)).thenReturn(false);
-        when(pointTransactionRepository.findByInvoice_InvoiceId(999L)).thenReturn(List.of(redeemTx));
+        PatientLoyaltyLedger redeemTx = new PatientLoyaltyLedger();
+        redeemTx.setEntryType(LoyaltyLedgerEntryType.POINT_REDEEM);
+        redeemTx.setPointsDelta(-100);
+        when(patientLoyaltyLedgerRepository.existsByReferenceTypeAndReferenceIdAndEntryType(
+                "INVOICE", 999L, LoyaltyLedgerEntryType.POINT_REDEEM)).thenReturn(true);
+        when(patientLoyaltyLedgerRepository.findByReferenceTypeAndReferenceId("INVOICE", 999L))
+                .thenReturn(List.of(redeemTx));
         when(invoiceRepository.findByIdForUpdate(999L)).thenReturn(Optional.of(saved));
 
         when(userRepository.findById(1L)).thenReturn(Optional.of(mockAccountantUser));
@@ -2073,7 +2060,7 @@ public class FinanceWorkflowUnitTest {
         when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);
 
         invoiceService.cancelInvoice(999L, "Khách hủy ca", 1L);
-        assertEquals(200, wallet.getCurrentPoints()); // Đã hoàn lại đủ 100 điểm về 200
+        assertEquals(200, mockPatient.getLoyaltyPointsBalance()); // Đã hoàn lại đủ 100 điểm về 200
     }
     @Test
     @DisplayName("Test 41: Đổi điểm Loyalty không bao giờ vượt quá số tiền hóa đơn, chỉ trừ đúng số điểm cần thiết")
@@ -2096,7 +2083,7 @@ public class FinanceWorkflowUnitTest {
         when(visitRepository.findById(10L)).thenReturn(Optional.of(mockVisit));
 
         // Hạng thành viên: 1 điểm = 1.000 VNĐ (100 điểm = 100.000 VNĐ)
-        MembershipTier tier1000 = new MembershipTier();
+        Promotion tier1000 = new Promotion();
         tier1000.setTierId(999L);
         tier1000.setTierName("Hạng 1000đ");
         tier1000.setDiscountPercent(BigDecimal.ZERO);
@@ -2104,13 +2091,10 @@ public class FinanceWorkflowUnitTest {
         mockPatient.setMembershipTier(tier1000);
 
         // Khách hàng có 100 điểm trong ví
-        PatientLoyaltyWallet wallet = new PatientLoyaltyWallet();
-        wallet.setWalletId(88L);
-        wallet.setPatientProfile(mockPatient);
-        wallet.setCurrentPoints(100);
+        mockPatient.setLoyaltyPointsBalance(100);
 
-        when(patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(1L)).thenReturn(Optional.of(wallet));
-        when(patientLoyaltyWalletRepository.findByProfileIdForUpdate(1L)).thenReturn(Optional.of(wallet));
+        when(patientProfileRepository.findById(1L)).thenReturn(Optional.of(mockPatient));
+        when(patientProfileRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(mockPatient));
 
         InvoiceCreateRequestDTO req = new InvoiceCreateRequestDTO();
         req.setVisitId(10L);
@@ -2144,12 +2128,13 @@ public class FinanceWorkflowUnitTest {
 
         // 3. Vì hóa đơn có số tiền còn lại = 0đ (PAID), createInvoice đã tự động finalizeBenefits:
         // Điểm chỉ bị trừ 50 điểm, bệnh nhân còn lại 50 điểm trong ví!
-        assertEquals(50, wallet.getCurrentPoints(), "Chỉ trừ 50 điểm, bệnh nhân còn lại đúng 50 điểm!");
+        assertEquals(50, mockPatient.getLoyaltyPointsBalance(), "Chỉ trừ 50 điểm, bệnh nhân còn lại đúng 50 điểm!");
 
         // 4. Kiểm tra tính idempotent: Đã trừ một lần thì gọi lại finalizeInvoiceBenefits không bị trừ lần 2
-        when(pointTransactionRepository.existsByInvoice_InvoiceIdAndTransactionType(any(), eq(PointTransactionType.REDEEM))).thenReturn(true);
+        when(patientLoyaltyLedgerRepository.existsByReferenceTypeAndReferenceIdAndEntryType(
+                any(), any(), eq(LoyaltyLedgerEntryType.POINT_REDEEM))).thenReturn(true);
         invoiceService.finalizeInvoiceBenefits(invoice);
-        assertEquals(50, wallet.getCurrentPoints(), "Không bị trừ lần hai, số dư ví vẫn là 50 điểm!");
+        assertEquals(50, mockPatient.getLoyaltyPointsBalance(), "Không bị trừ lần hai, số dư ví vẫn là 50 điểm!");
     }
 
     // =========================================================================
@@ -2444,14 +2429,13 @@ public class FinanceWorkflowUnitTest {
         inv.setPointsRedeemed(100);
         inv.setPatientProfile(mockPatient);
 
-        when(pointTransactionRepository.existsByInvoice_InvoiceIdAndTransactionType(103L, PointTransactionType.REDEEM))
+        when(patientLoyaltyLedgerRepository.existsByReferenceTypeAndReferenceIdAndEntryType(
+                "INVOICE", 103L, LoyaltyLedgerEntryType.POINT_REDEEM))
                 .thenReturn(false);
 
-        PatientLoyaltyWallet wallet = new PatientLoyaltyWallet();
-        wallet.setPatientProfile(mockPatient);
-        wallet.setCurrentPoints(20); // only 20 points, but pointsRedeemed is 100
-        when(patientLoyaltyWalletRepository.findByProfileIdForUpdate(mockPatient.getProfileId()))
-                .thenReturn(Optional.of(wallet));
+        mockPatient.setLoyaltyPointsBalance(20); // only 20 points, but pointsRedeemed is 100
+        when(patientProfileRepository.findByIdForUpdate(mockPatient.getProfileId()))
+                .thenReturn(Optional.of(mockPatient));
 
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> {
             invoiceService.finalizeInvoiceBenefits(inv);
@@ -2469,8 +2453,8 @@ public class FinanceWorkflowUnitTest {
         promo.setUsedCount(5);
         promo.setUsageLimit(10);
 
-        PatientVoucher voucher = new PatientVoucher();
-        voucher.setVoucherId(300L);
+        PatientLoyaltyLedger voucher = new PatientLoyaltyLedger();
+        voucher.setLedgerId(300L);
         voucher.setVoucherCode("VOUCHER-300");
         voucher.setStatus(VoucherStatus.AVAILABLE);
         voucher.setPromotion(promo);
@@ -2481,7 +2465,8 @@ public class FinanceWorkflowUnitTest {
         inv.setStatus(InvoiceStatus.CONFIRMED);
         inv.setVoucher(voucher);
 
-        when(patientVoucherRepository.save(any(PatientVoucher.class))).thenAnswer(i -> i.getArgument(0));
+        when(patientLoyaltyLedgerRepository.findByIdForUpdate(300L)).thenReturn(Optional.of(voucher));
+        when(patientLoyaltyLedgerRepository.save(any(PatientLoyaltyLedger.class))).thenAnswer(i -> i.getArgument(0));
         when(promotionRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(promo));
         when(promotionRepository.save(any(Promotion.class))).thenAnswer(i -> i.getArgument(0));
 

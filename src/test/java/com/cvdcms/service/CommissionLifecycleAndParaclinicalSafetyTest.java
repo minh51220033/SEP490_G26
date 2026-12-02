@@ -1,5 +1,7 @@
 package com.cvdcms.service;
 
+import com.cvdcms.DTO.CommissionPolicyView;
+import com.cvdcms.DTO.ServiceCommissionView;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
 import com.cvdcms.repository.*;
@@ -30,9 +32,7 @@ import static org.mockito.Mockito.*;
 class CommissionLifecycleAndParaclinicalSafetyTest {
 
     @Mock
-    private CommissionPolicyRepository commissionPolicyRepository;
-    @Mock
-    private ServiceCommissionRepository serviceCommissionRepository;
+    private CommissionPolicyService commissionPolicyService;
     @Mock
     private InvoiceItemRepository invoiceItemRepository;
     @Mock
@@ -48,8 +48,6 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
     private VisitRepository visitRepository;
     @Mock
     private ServiceRepository serviceRepository;
-    @Mock
-    private ServiceCategoryRepository serviceCategoryRepository;
     @Mock
     private StaffProfileRepository staffProfileRepository;
     @Mock
@@ -68,7 +66,7 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
     @DisplayName("DB10-02: Đổi dịch vụ khi hoa hồng đang gắn DRAFT giữ đúng kỳ lương và tính lại bảng lương sau khi lưu hoa hồng mới")
     void recalculateCommissions_RebindsDraftItemBeforeRecalculate() {
         ServiceCommissionServiceImpl svc = new ServiceCommissionServiceImpl(
-                commissionPolicyRepository, serviceCommissionRepository, invoiceItemRepository
+                commissionPolicyService, invoiceItemRepository
         );
         svc.setPayrollRepository(payrollRepository);
         svc.setPayrollService(payrollService);
@@ -88,7 +86,7 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
         ps.setBranch(branch);
         ps.setDoctor(doctor);
         ps.setService(newService);
-        ps.setFinalPrice(new BigDecimal("1500000"));
+        ps.setFinalPrice(new BigDecimal("1000000"));
         ps.setStatus(PerformedServiceStatus.COMPLETED);
         ps.setCompletedAt(LocalDateTime.of(2026, 11, 15, 10, 0));
 
@@ -99,16 +97,7 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
         draftPayroll.setPeriodCode("2026-11");
         draftPayroll.setPeriodStatus(PayrollPeriodStatus.DRAFT);
 
-        ServiceCommission oldSc = new ServiceCommission();
-        oldSc.setCommissionId(1L);
-        oldSc.setPerformedService(ps);
-        oldSc.setStaff(doctor);
-        oldSc.setRoleType(CommissionRoleType.MAIN_DOCTOR);
-        oldSc.setCommissionAmount(new BigDecimal("100000"));
-        oldSc.setStatus(CommissionStatus.PENDING);
-        oldSc.setCalculatedAt(LocalDateTime.of(2026, 11, 15, 10, 0));
-
-        CommissionPolicy policy = new CommissionPolicy();
+        CommissionPolicyView policy = new CommissionPolicyView();
         policy.setPolicyId(9L);
         policy.setIsActive(true);
         policy.setCommissionType(CommissionType.PERCENTAGE);
@@ -116,32 +105,27 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
         policy.setStaff(doctor);
         policy.setService(newService);
 
-        when(serviceCommissionRepository.findByPerformedService_PerformedIdForUpdate(100L)).thenReturn(List.of(oldSc));
+        when(commissionPolicyService.getAllPolicies()).thenReturn(List.of(policy));
         when(payrollRepository.findByPeriodCodeAndStaff_StaffId("2026-11", 10L)).thenReturn(Optional.of(draftPayroll));
-        when(serviceCommissionRepository.existsByPerformedService_PerformedIdAndStaff_StaffIdAndRoleType(100L, 10L, CommissionRoleType.MAIN_DOCTOR))
-                .thenReturn(false);
-        when(commissionPolicyRepository.findApplicablePolicies(10L, null, 20L)).thenReturn(List.of(policy));
-        when(serviceCommissionRepository.save(any(ServiceCommission.class))).thenAnswer(inv -> inv.getArgument(0));
 
+        svc.calculateCommissionsForPerformedService(ps);
+        ps.setFinalPrice(new BigDecimal("1500000"));
         svc.recalculateCommissionsForPerformedService(ps);
 
-        ArgumentCaptor<ServiceCommission> savedCaptor = ArgumentCaptor.forClass(ServiceCommission.class);
-        verify(serviceCommissionRepository, atLeastOnce()).save(savedCaptor.capture());
-        ServiceCommission finalSaved = savedCaptor.getAllValues().get(savedCaptor.getAllValues().size() - 1);
+        List<ServiceCommissionView> stored = svc.findPendingUnboundCommissionsForStaffInPeriod(10L, null, null);
+        assertEquals(1, stored.size());
+        ServiceCommissionView finalSaved = stored.get(0);
         assertEquals(0, new BigDecimal("150000.00").compareTo(finalSaved.getCommissionAmount()));
         assertEquals("2026-11", Payroll.formatPeriodCode(finalSaved.getCalculatedAt().getYear(), finalSaved.getCalculatedAt().getMonthValue()));
 
-        InOrder order = inOrder(serviceCommissionRepository, payrollService);
-        order.verify(serviceCommissionRepository).delete(oldSc);
-        order.verify(serviceCommissionRepository, atLeastOnce()).save(any(ServiceCommission.class));
-        order.verify(payrollService, times(1)).recalculateDraftItemAfterCommissionChange(50L);
+        verify(payrollService, times(1)).recalculateDraftItemAfterCommissionChange(50L);
     }
 
     @Test
     @DisplayName("DB10-02: Chặn sửa hoa hồng khi kỳ lương đang CONFIRMED/LOCKED")
     void recalculateCommissions_BlockedWhenPeriodSubmitted() {
         ServiceCommissionServiceImpl svc = new ServiceCommissionServiceImpl(
-                commissionPolicyRepository, serviceCommissionRepository, invoiceItemRepository
+                commissionPolicyService, invoiceItemRepository
         );
         svc.setPayrollRepository(payrollRepository);
         svc.setPayrollService(payrollService);
@@ -149,26 +133,37 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
         StaffProfile doctor = new StaffProfile();
         doctor.setStaffId(10L);
 
+        com.cvdcms.entity.Service service = new com.cvdcms.entity.Service();
+        service.setServiceId(20L);
+        service.setBasePrice(new BigDecimal("1000000"));
+
         Payroll confirmedPayroll = new Payroll();
         confirmedPayroll.setPayrollId(51L);
         confirmedPayroll.setStaff(doctor);
         confirmedPayroll.setPeriodCode("2026-11");
         confirmedPayroll.setPeriodStatus(PayrollPeriodStatus.CONFIRMED);
 
-        ServiceCommission oldSc = new ServiceCommission();
-        oldSc.setCommissionId(2L);
-        oldSc.setStaff(doctor);
-        oldSc.setStatus(CommissionStatus.PENDING);
-        oldSc.setCalculatedAt(LocalDateTime.of(2026, 11, 15, 10, 0));
+        CommissionPolicyView policy = new CommissionPolicyView();
+        policy.setPolicyId(9L);
+        policy.setIsActive(true);
+        policy.setCommissionType(CommissionType.PERCENTAGE);
+        policy.setCommissionValue(new BigDecimal("10.00"));
+        policy.setStaff(doctor);
+        policy.setService(service);
 
         PerformedService ps = new PerformedService();
         ps.setPerformedId(101L);
+        ps.setDoctor(doctor);
+        ps.setService(service);
+        ps.setFinalPrice(new BigDecimal("1000000"));
+        ps.setCompletedAt(LocalDateTime.of(2026, 11, 15, 10, 0));
 
-        when(serviceCommissionRepository.findByPerformedService_PerformedIdForUpdate(101L)).thenReturn(List.of(oldSc));
+        when(commissionPolicyService.getAllPolicies()).thenReturn(List.of(policy));
+        svc.calculateCommissionsForPerformedService(ps);
+
         when(payrollRepository.findByPeriodCodeAndStaff_StaffId("2026-11", 10L)).thenReturn(Optional.of(confirmedPayroll));
 
         assertThrows(IllegalStateException.class, () -> svc.recalculateCommissionsForPerformedService(ps));
-        verify(serviceCommissionRepository, never()).delete(any());
         verify(payrollService, never()).recalculateDraftItemAfterCommissionChange(any());
     }
 
@@ -180,7 +175,6 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
                 paraclinicalOrderItemRepository,
                 visitRepository,
                 serviceRepository,
-                serviceCategoryRepository,
                 staffProfileRepository,
                 performedServiceRepository,
                 invoiceItemRepository
@@ -212,7 +206,6 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
     @DisplayName("DB10-03: Hủy dịch vụ từng có commission PENDING phải kiểm tra dấu vết trước khi hủy để không hard-delete mất lịch sử")
     void cancelPerformedService_SoftCancelsWhenHadPendingCommissionBeforeCancel() {
         ServiceCommissionService mockCommissionSvc = mock(ServiceCommissionService.class);
-        ReflectionTestUtils.setField(performedServiceService, "serviceCommissionRepository", serviceCommissionRepository);
         ReflectionTestUtils.setField(performedServiceService, "serviceCommissionService", mockCommissionSvc);
         ReflectionTestUtils.setField(performedServiceService, "invoiceItemRepository", invoiceItemRepository);
         ReflectionTestUtils.setField(performedServiceService, "paraclinicalOrderItemRepository", paraclinicalOrderItemRepository);
@@ -225,19 +218,12 @@ class CommissionLifecycleAndParaclinicalSafetyTest {
         ps.setVisit(visit);
         ps.setStatus(PerformedServiceStatus.COMPLETED);
 
-        ServiceCommission pendingSc = new ServiceCommission();
-        pendingSc.setCommissionId(33L);
-        pendingSc.setStatus(CommissionStatus.PENDING);
-
         when(performedServiceRepository.findByIdForUpdate(88L)).thenReturn(Optional.of(ps));
-        when(serviceCommissionRepository.findByPerformedService_PerformedId(88L)).thenReturn(List.of(pendingSc));
-        doAnswer(inv -> {
-            // Giả lập cancelPendingCommissionsForPerformedService xóa xong hoa hồng PENDING
-            when(serviceCommissionRepository.findByPerformedService_PerformedId(88L)).thenReturn(List.of());
-            return null;
-        }).when(mockCommissionSvc).cancelPendingCommissionsForPerformedService(88L);
+        when(mockCommissionSvc.hasCommissionsForPerformedService(88L)).thenReturn(true, false);
 
         performedServiceService.cancelPerformedService(88L);
+
+        verify(mockCommissionSvc).cancelPendingCommissionsForPerformedService(88L);
 
         assertEquals(PerformedServiceStatus.CANCELLED, ps.getStatus());
         verify(performedServiceRepository).save(ps);

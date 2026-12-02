@@ -1,10 +1,7 @@
 package com.cvdcms.service;
 
 import com.cvdcms.DTO.InventoryItemDTO;
-import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.BranchInventory;
-import com.cvdcms.entity.Material;
-import com.cvdcms.repository.BranchInventoryRepository;
+import com.cvdcms.repository.InventoryBatchRepository;
 import com.cvdcms.service.impl.BranchInventoryServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -13,12 +10,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -28,7 +25,7 @@ import static org.mockito.Mockito.*;
 class BranchInventoryServiceTest {
 
     @Mock
-    private BranchInventoryRepository inventoryRepository;
+    private InventoryBatchRepository inventoryRepository;
 
     private BranchInventoryServiceImpl inventoryService;
 
@@ -64,42 +61,29 @@ class BranchInventoryServiceTest {
     @DisplayName("search - Normalize blank/whitespace keyword to null before querying")
     void search_blankKeyword_normalizedToNull() {
         Pageable pageable = PageRequest.of(0, 10);
-        when(inventoryRepository.searchByBranch(1L, null, Boolean.TRUE, pageable))
-                .thenReturn(Page.empty(pageable));
+        when(inventoryRepository.aggregateStockByBranch(1L, null))
+                .thenReturn(Collections.emptyList());
 
         Page<InventoryItemDTO> result = inventoryService.search(1L, "   ", Boolean.TRUE, pageable);
 
         assertNotNull(result);
         assertEquals(0, result.getTotalElements());
-        verify(inventoryRepository).searchByBranch(1L, null, Boolean.TRUE, pageable);
+        verify(inventoryRepository).aggregateStockByBranch(1L, null);
     }
 
     @Test
-    @DisplayName("search - Trim keyword and map full BranchInventory fields to InventoryItemDTO")
+    @DisplayName("search - Trim keyword and map full aggregated stock fields to InventoryItemDTO")
     void search_validParams_mapsEntityToDto() {
         Pageable pageable = PageRequest.of(0, 10);
-        Branch branch = new Branch();
-        branch.setBranchId(1L);
-        branch.setBranchName("Cơ sở Quận 1");
-
-        Material material = new Material();
-        material.setMaterialId(100L);
-        material.setMaterialCode("VT-01");
-        material.setMaterialName("Composite 3M");
-        material.setCategory("Trám răng");
-        material.setUnit("Ống");
-        material.setMinStockThreshold(new BigDecimal("5.000"));
-
         LocalDateTime updatedAt = LocalDateTime.of(2026, 11, 10, 14, 30);
-        BranchInventory entity = new BranchInventory();
-        entity.setInventoryId(55L);
-        entity.setBranch(branch);
-        entity.setMaterial(material);
-        entity.setCurrentStock(new BigDecimal("18.500"));
-        entity.setLastUpdated(updatedAt);
+        Object[] row = new Object[]{
+                55L, 1L, "Cơ sở Quận 1",
+                100L, "VT-01", "Composite 3M", "Trám răng", "Ống",
+                new BigDecimal("18.500"), new BigDecimal("5.000"), updatedAt
+        };
 
-        when(inventoryRepository.searchByBranch(1L, "composite", null, pageable))
-                .thenReturn(new PageImpl<>(List.of(entity), pageable, 1));
+        when(inventoryRepository.aggregateStockByBranch(1L, "composite"))
+                .thenReturn(List.<Object[]>of(row));
 
         Page<InventoryItemDTO> page = inventoryService.search(1L, "  composite  ", null, pageable);
 

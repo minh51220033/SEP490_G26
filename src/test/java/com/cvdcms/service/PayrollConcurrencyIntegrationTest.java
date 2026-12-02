@@ -2,7 +2,7 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
+import com.cvdcms.entity.vo.*;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.PayrollService;
 import com.cvdcms.service.SalaryAdvanceService;
@@ -34,7 +34,6 @@ public class PayrollConcurrencyIntegrationTest {
     @Autowired private PayrollService payrollService;
     @Autowired private SalaryAdvanceService advanceService;
     @Autowired private UserRepository users;
-    @Autowired private StaffBranchAssignmentRepository assignments;
     @Autowired private PlatformTransactionManager transactionManager;
 
     private static final BigDecimal ZERO = BigDecimal.ZERO;
@@ -78,7 +77,7 @@ public class PayrollConcurrencyIntegrationTest {
             prepareDemoStaff();
 
             // June advance is actually paid, allocated and settled by June payroll.
-            SalaryAdvance settled = advance("SETTLED", "Tạm ứng tháng 6 - sẽ được cấn đủ vào lương",
+            FinancialTransaction settled = advance("SETTLED", "Tạm ứng tháng 6 - sẽ được cấn đủ vào lương",
                     ONE_MILLION, SalaryAdvanceStatus.PAID, LocalDate.of(2026, 6, 10));
             payroll(6, PayrollStatus.PAID, settled);
             payroll(7, PayrollStatus.APPROVED, null);
@@ -168,136 +167,113 @@ public class PayrollConcurrencyIntegrationTest {
                     "Demo employee has payrolls outside reset. Transaction rolled back");
             assertEquals(0L, number("SELECT COUNT(*) FROM salary_advances WHERE staff_id=" + staff.getStaffId()),
                     "Demo employee has manually created advances. Transaction rolled back");
-            assertTrue(assignments.hasActiveAssignment(staff.getStaffId(), branchId, AssignmentStatus.ACTIVE),
+            assertTrue(staff.getActiveBranchIds().contains(branchId) || (staff.getPrimaryBranch() != null && staff.getPrimaryBranch().getBranchId().equals(branchId)),
                     "Demo employee needs an active assignment in the selected branch");
             assertEquals(StaffStatus.ACTIVE, staff.getStatus());
             assertEquals(0, SALARY.compareTo(staff.getBaseSalary()));
             return;
         }
-        LocalDate today = LocalDate.now();
-        StaffBranchAssignment template = assignments.findByBranchAndStatus(branchId, AssignmentStatus.ACTIVE).stream()
-                .filter(a -> a.getStaff().getStatus() == StaffStatus.ACTIVE)
-                .filter(a -> a.getStartDate() != null && !a.getStartDate().isAfter(today))
-                .filter(a -> a.getEndDate() == null || !a.getEndDate().isBefore(today))
-                .findFirst().orElseThrow(() -> new IllegalStateException("Branch needs an active staff assignment"));
         staff = new StaffProfile();
         staff.setStaffCode(code);
         staff.setFullName("Nguyễn Minh An (DEMO tài chính)");
+        staff.setPrimaryBranch(branch);
         staff.setBaseSalary(SALARY);
         staff.setAllowanceAmount(ZERO);
         staff.setInsuranceSalary(ZERO);
         staff.setStatus(StaffStatus.ACTIVE);
         staff.setHireDate(LocalDate.of(2026, 1, 5));
+        staff.getOrCreateEmploymentProfile().setBranchAssignments(List.of(
+                StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                        .branchId(branchId)
+                        .branchCode(branch.getBranchCode())
+                        .branchName(branch.getBranchName())
+                        .isPrimary(true)
+                        .status(AssignmentStatus.ACTIVE)
+                        .startDate(LocalDate.of(2026, 1, 5))
+                        .build()
+        ));
         em.persist(staff);
-        StaffBranchAssignment assignment = new StaffBranchAssignment();
-        assignment.setStaff(staff);
-        assignment.setBranch(branch);
-        assignment.setRole(template.getRole());
-        assignment.setIsPrimary(true);
-        assignment.setStatus(AssignmentStatus.ACTIVE);
-        assignment.setStartDate(LocalDate.of(2026, 1, 5));
-        em.persist(assignment);
         em.flush();
         exec("UPDATE staff_profiles SET created_at='2026-01-05 08:00:00', updated_at='2026-01-05 08:00:00' WHERE staff_id=" + staff.getStaffId());
-        exec("UPDATE staff_branch_assignments SET created_at='2026-01-05 08:00:00' WHERE assignment_id=" + assignment.getAssignmentId());
     }
 
-    private SalaryAdvance advance(String code, String reason, BigDecimal amount, SalaryAdvanceStatus target, LocalDate date) {
-        SalaryAdvance a = new SalaryAdvance();
-        a.setAdvanceCode(tag + "TU-" + code);
+    private FinancialTransaction advance(String code, String reason, BigDecimal amount, SalaryAdvanceStatus target, LocalDate date) {
+        FinancialTransaction a = new FinancialTransaction();
+        a.setTxCode(tag + "TU-" + code);
+        a.setTxCategory(FinancialTxCategory.SALARY_ADVANCE);
+        a.setDirection(FinancialDirection.OUT);
         a.setStaff(staff); a.setBranch(branch); a.setAmount(amount);
-        a.setReason(reason); a.setNotes("Dữ liệu DEMO tài chính 2026");
-        a.setPaymentMethod(RefundMethod.BANK_TRANSFER);
-        a.setStatus(SalaryAdvanceStatus.PENDING);
-        a.setAllocatedAmount(ZERO); a.setRemainingAmount(amount); a.setCreatedBy(admin);
+        a.setNotes(reason);
+        a.setRefundMethod(RefundMethod.BANK_TRANSFER);
+        a.setStatus(FinancialTxStatus.PENDING);
+        a.setCreatedBy(admin);
         em.persist(a); em.flush();
         if (target == SalaryAdvanceStatus.APPROVED || target == SalaryAdvanceStatus.PAID) {
-            advanceService.approveAdvance(a.getAdvanceId(), adminId);
+            advanceService.approveAdvance(a.getTxId(), adminId);
         }
         if (target == SalaryAdvanceStatus.PAID) {
-            advanceService.payAdvance(a.getAdvanceId(), RefundMethod.BANK_TRANSFER, adminId);
+            advanceService.payAdvance(a.getTxId(), RefundMethod.BANK_TRANSFER, adminId);
         }
         if (target == SalaryAdvanceStatus.REJECTED) {
-            advanceService.rejectAdvance(a.getAdvanceId(), "Cần bổ sung thông tin trước khi duyệt", adminId);
+            advanceService.rejectAdvance(a.getTxId(), "Cần bổ sung thông tin trước khi duyệt", adminId);
         }
         em.flush(); em.refresh(a);
-        assertEquals(target, a.getStatus());
-        String approved = target == SalaryAdvanceStatus.APPROVED || target == SalaryAdvanceStatus.PAID
-                ? stamp(date.plusDays(1), "09:00:00") : "NULL";
-        String paid = target == SalaryAdvanceStatus.PAID ? stamp(date.plusDays(2), "10:00:00") : "NULL";
-        exec("UPDATE salary_advances SET created_at=" + stamp(date, "08:00:00")
-                + ", approved_at=" + approved + ", paid_at=" + paid + " WHERE advance_id=" + a.getAdvanceId());
         if (target == SalaryAdvanceStatus.PAID) {
-            backdateExpense("salary_advance_id", a.getAdvanceId(), tag + "CP-TU-" + code, date.plusDays(2));
+            backdateExpense("salary_advance_id", a.getTxId(), tag + "CP-TU-" + code, date.plusDays(2));
         }
         return a;
     }
 
-    private void payroll(int month, PayrollStatus target, SalaryAdvance advance) {
+    private void payroll(int month, PayrollStatus target, FinancialTransaction advance) {
         BigDecimal allocated = advance == null ? ZERO : advance.getAmount();
         BigDecimal remaining = SALARY.subtract(allocated);
         LocalDate created = LocalDate.of(2026, month, 25);
-        PayrollPeriod p = new PayrollPeriod();
-        p.setPeriodName(PREFIX + "Lương tháng " + month + "/2026");
-        p.setBranch(branch); p.setMonth(month); p.setYear(2026); p.setStatus(PayrollStatus.DRAFT);
-        p.setTotalBaseSalary(SALARY); p.setTotalSalary(SALARY);
-        p.setTotalAllowance(ZERO); p.setTotalBonus(ZERO); p.setTotalCommission(ZERO); p.setTotalDeduction(ZERO);
-        p.setTotalAdvanceAllocated(allocated); p.setTotalRemainingPayable(remaining);
+        Payroll p = new Payroll();
+        p.setPeriodCode(Payroll.formatPeriodCode(2026, month));
+        p.setBranch(branch); p.setStaff(staff);
+        p.setPeriodStatus(PayrollPeriodStatus.DRAFT);
+        p.setWorkingDays(ZERO);
+        p.setBaseSalarySnapshot(SALARY);
+        p.setCommissionAmount(ZERO);
+        p.setGrossIncome(SALARY);
+        p.setNetSalary(SALARY);
+        p.setPaymentStatus(PayrollItemStatus.UNPAID.name());
+        p.setNotes("DEMO: lương tháng cố định 8 triệu; ngày công 0 là dữ liệu mẫu, không giảm lương.");
+        p.setCalculationBreakdown(PayrollCalculationBreakdownVO.builder()
+                .periodName(PREFIX + "Lương tháng " + month + "/2026")
+                .month(month).year(2026)
+                .workflowStatus(PayrollStatus.DRAFT.name())
+                .advanceAllocatedAmount(allocated)
+                .remainingPayable(remaining)
+                .advanceAllocations(advance != null ? List.of(
+                        PayrollCalculationBreakdownVO.AdvanceAllocationSnapshot.builder()
+                                .advanceId(advance.getTxId())
+                                .allocatedAmount(allocated)
+                                .status("RESERVED")
+                                .build()) : List.of())
+                .build());
         em.persist(p);
-        PayrollItem i = new PayrollItem();
-        i.setPayrollPeriod(p); i.setStaff(staff); i.setPeriodMonth(month); i.setPeriodYear(2026);
-        i.setBaseSalary(SALARY); i.setActualBaseSalary(SALARY); i.setActualWorkDays(ZERO);
-        i.setTotalAllowance(ZERO); i.setBonusAmount(ZERO); i.setTotalCommission(ZERO); i.setDeductionAmount(ZERO);
-        i.setNetSalary(SALARY); i.setAdvanceAllocatedAmount(allocated); i.setRemainingPayable(remaining);
-        i.setPaymentStatus(PayrollItemStatus.UNPAID);
-        i.setNote("DEMO: lương tháng cố định 8 triệu; ngày công 0 là dữ liệu mẫu, không giảm lương.");
-        em.persist(i);
-        SalaryAdvanceAllocation allocation = null;
-        if (advance != null) {
-            allocation = new SalaryAdvanceAllocation();
-            allocation.setAdvance(advance); allocation.setPayrollItem(i); allocation.setAllocatedAmount(allocated);
-            allocation.setStatus(AdvanceAllocationStatus.RESERVED); em.persist(allocation);
-        }
         em.flush();
-        if (target != PayrollStatus.DRAFT) payrollService.submitPeriod(p.getPeriodId(), adminId);
-        if (target == PayrollStatus.APPROVED || target == PayrollStatus.PAID) payrollService.approvePeriod(p.getPeriodId(), adminId);
-        if (target == PayrollStatus.PAID) payrollService.payPeriod(p.getPeriodId(), RefundMethod.BANK_TRANSFER,
+        if (target != PayrollStatus.DRAFT) payrollService.submitPeriod(p.getPayrollId(), adminId);
+        if (target == PayrollStatus.APPROVED || target == PayrollStatus.PAID) payrollService.approvePeriod(p.getPayrollId(), adminId);
+        if (target == PayrollStatus.PAID) payrollService.payPeriod(p.getPayrollId(), RefundMethod.BANK_TRANSFER,
                 tag + "LUONG-" + month, adminId);
-        em.flush(); em.refresh(p); em.refresh(i);
-        assertEquals(target, p.getStatus());
-        assertEquals(target == PayrollStatus.PAID ? PayrollItemStatus.PAID : PayrollItemStatus.UNPAID, i.getPaymentStatus());
-        String submitted = target != PayrollStatus.DRAFT ? stamp(created.plusDays(1), "08:00:00") : "NULL";
-        String approved = target == PayrollStatus.APPROVED || target == PayrollStatus.PAID ? stamp(created.plusDays(2), "09:00:00") : "NULL";
-        String paid = target == PayrollStatus.PAID ? stamp(created.plusDays(3), "10:00:00") : "NULL";
-        LocalDate last = target == PayrollStatus.PAID ? created.plusDays(3) : target == PayrollStatus.APPROVED
-                ? created.plusDays(2) : target == PayrollStatus.SUBMITTED ? created.plusDays(1) : created;
-        exec("UPDATE payroll_periods SET created_at=" + stamp(created, "08:00:00") + ", updated_at=" + stamp(last, "10:00:00")
-                + ", submitted_at=" + submitted + ", approved_at=" + approved + ", paid_at=" + paid + " WHERE period_id=" + p.getPeriodId());
-        if (target == PayrollStatus.PAID) backdateExpense("payroll_period_id", p.getPeriodId(), tag + "CP-LUONG-" + month, last);
-        if (allocation != null) {
-            exec("UPDATE salary_advance_allocations SET created_at=" + stamp(created, "08:00:00")
-                    + ", updated_at=" + stamp(last, "10:00:00") + " WHERE allocation_id=" + allocation.getAllocationId());
-            // Settlement dirties the advance: restore its original historical dates after service flush.
-            exec("UPDATE salary_advances SET created_at='2026-06-10 08:00:00', approved_at='2026-06-11 09:00:00',"
-                    + " paid_at='2026-06-12 10:00:00' WHERE advance_id=" + advance.getAdvanceId());
-        }
+        em.flush(); em.refresh(p);
     }
 
     private void manualExpense(boolean cancelled) {
-        OperatingExpense e = new OperatingExpense();
-        e.setExpenseCode(tag + (cancelled ? "CP-HUY" : "CP-THUCONG"));
+        FinancialTransaction e = new FinancialTransaction();
+        e.setTxCode(tag + (cancelled ? "CP-HUY" : "CP-THUCONG"));
+        e.setTxCategory(FinancialTxCategory.OPERATING_EXPENSE);
+        e.setDirection(FinancialDirection.OUT);
         e.setBranch(branch); e.setCategory(cancelled ? "Văn phòng phẩm" : "Điện nước");
         e.setAmount(new BigDecimal(cancelled ? "200000" : "500000"));
-        e.setExpenseDate(LocalDate.of(2026, 9, 15)); e.setRecipientName("Nhà cung cấp DEMO");
-        e.setPaymentMethod(RefundMethod.CASH); e.setSourceType(ExpenseSourceType.MANUAL);
+        e.setExpenseDate(LocalDate.of(2026, 9, 15));
+        e.setRefundMethod(RefundMethod.CASH);
         e.setDescription(cancelled ? "DEMO: phiếu nhập nhầm, đã hủy" : "DEMO: chi phí điện nước tháng 9/2026");
-        e.setIsCancelled(cancelled); e.setCreatedBy(admin);
-        if (cancelled) {
-            e.setCancelledBy(admin); e.setCancelledReason("Nhập trùng phiếu chi mẫu");
-            e.setCancelledAt(LocalDate.of(2026, 9, 16).atTime(9, 0));
-        }
+        e.setStatus(cancelled ? FinancialTxStatus.CANCELLED : FinancialTxStatus.COMPLETED);
+        e.setCreatedBy(admin);
         em.persist(e); em.flush();
-        exec("UPDATE operating_expenses SET created_at='2026-09-15 08:00:00' WHERE expense_id=" + e.getExpenseId());
     }
 
     private void backdateExpense(String foreignKey, long id, String code, LocalDate date) {

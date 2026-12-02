@@ -9,10 +9,10 @@ import org.junit.jupiter.api.DisplayName;
 
 import com.cvdcms.DTO.PatientDebtSummaryDTO;
 import com.cvdcms.entity.*;
-import com.cvdcms.entity.enums.PaymentMethod;
+import com.cvdcms.entity.enums.FinancialPaymentMethod;
+import com.cvdcms.entity.enums.FinancialTxCategory;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.impl.ReportServiceImpl;
-import com.cvdcms.entity.enums.PaymentType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,11 +36,7 @@ public class FinancialReportTest {
     @Mock
     private InvoiceRepository invoiceRepository;
     @Mock
-    private PaymentRepository paymentRepository;
-    @Mock
-    private RefundRepository refundRepository;
-    @Mock
-    private OperatingExpenseRepository operatingExpenseRepository;
+    private FinancialTransactionRepository financialTransactionRepository;
     @Mock
     private VisitRepository visitRepository;
     @Mock
@@ -52,9 +48,7 @@ public class FinancialReportTest {
     void setUp() {
         reportService = new ReportServiceImpl(
                 invoiceRepository,
-                paymentRepository,
-                refundRepository,
-                operatingExpenseRepository,
+                financialTransactionRepository,
                 visitRepository,
                 appointmentRepository
         );
@@ -89,25 +83,25 @@ public class FinancialReportTest {
         when(invoiceRepository.sumInvoiceBreakdownByBranches(any(), any(), any())).thenReturn(invoiceTotals);
 
         // 2. Dòng tiền thực tế theo phương thức:
-        when(paymentRepository.sumAmountByMethodAndBranches(any(), eq(PaymentMethod.CASH), any(), any(), any()))
+        when(financialTransactionRepository.sumAmountByMethodsAndBranches(any(), any(), eq(List.of(FinancialPaymentMethod.CASH)), any(), any()))
                 .thenReturn(new BigDecimal("3000000"));
-        when(paymentRepository.sumAmountByMethodAndBranches(any(), eq(PaymentMethod.BANK_TRANSFER), any(), any(), any()))
+        when(financialTransactionRepository.sumAmountByMethodsAndBranches(any(), any(), eq(List.of(FinancialPaymentMethod.BANK_TRANSFER, FinancialPaymentMethod.VIETQR)), any(), any()))
                 .thenReturn(new BigDecimal("3000000"));
-        when(paymentRepository.sumAmountByMethodAndBranches(any(), eq(PaymentMethod.POS_CARD), any(), any(), any()))
+        when(financialTransactionRepository.sumAmountByMethodsAndBranches(any(), any(), eq(List.of(FinancialPaymentMethod.CARD)), any(), any()))
                 .thenReturn(BigDecimal.ZERO);
-        // Tiền nạp cọc trước (ADVANCE_DEPOSIT): 2,000,000
-        when(paymentRepository.sumAdvanceDepositByBranches(any(), any(), any()))
+        // Tiền nạp cọc trước (PATIENT_DEPOSIT): 2,000,000
+        when(financialTransactionRepository.sumByCategoryAndBranches(eq(FinancialTxCategory.PATIENT_DEPOSIT), any(), any(), any()))
                 .thenReturn(new BigDecimal("2000000"));
         // Tiền thanh toán bằng ví cọc: 1,000,000 (được ghi nhận riêng, KHÔNG cộng vào tổng thực thu)
-        when(paymentRepository.sumDepositWalletUsedByBranches(any(), any(), any()))
+        when(financialTransactionRepository.sumDepositWalletUsedByBranches(any(), any(), any(), any()))
                 .thenReturn(new BigDecimal("1000000"));
 
         // Tiền hoàn lại: 500,000
-        when(refundRepository.sumRefundAmountByBranches(any(), any(), any()))
+        when(financialTransactionRepository.sumByCategoryAndBranches(eq(FinancialTxCategory.PATIENT_REFUND), any(), any(), any()))
                 .thenReturn(new BigDecimal("500000"));
 
         // Chi phí vận hành: 2,500,000
-        when(operatingExpenseRepository.sumActiveExpenses(any(), any(), any()))
+        when(financialTransactionRepository.sumActiveOperatingExpenses(any(), any(), any()))
                 .thenReturn(new BigDecimal("2500000"));
 
         // Danh sách công nợ bệnh nhân: 1 bệnh nhân nợ 3,000,000
@@ -171,9 +165,9 @@ public class FinancialReportTest {
     @Test
     @DisplayName("UTCID04 - B - Hoàn tiền lớn hơn thực thu thì doanh thu thuần âm")
     void UTCID04() throws Exception {
-        when(paymentRepository.sumAmountByMethodAndBranches(any(), eq(PaymentMethod.CASH), eq(PaymentType.PAYMENT), any(), any()))
+        when(financialTransactionRepository.sumAmountByMethodsAndBranches(any(), any(), eq(List.of(FinancialPaymentMethod.CASH)), any(), any()))
                 .thenReturn(new BigDecimal("100"));
-        when(refundRepository.sumRefundAmountByBranches(any(), any(), any()))
+        when(financialTransactionRepository.sumByCategoryAndBranches(eq(FinancialTxCategory.PATIENT_REFUND), any(), any(), any()))
                 .thenReturn(new BigDecimal("200"));
         FinancialReportDTO r = financial();
         assertEquals(0, r.getTotalCollected().compareTo(new BigDecimal("100")));
@@ -183,7 +177,7 @@ public class FinancialReportTest {
     @Test
     @DisplayName("UTCID05 - B - Chi phí lớn hơn doanh thu thì chênh lệch Thu - Chi vận hành âm")
     void UTCID05() throws Exception {
-        when(operatingExpenseRepository.sumActiveExpenses(any(), any(), any()))
+        when(financialTransactionRepository.sumActiveOperatingExpenses(any(), any(), any()))
                 .thenReturn(new BigDecimal("100"));
         FinancialReportDTO r = financial();
         assertEquals(0, r.getOperatingMargin().compareTo(new BigDecimal("-100")));
@@ -195,16 +189,20 @@ public class FinancialReportTest {
         Invoice inv = new Invoice();
         inv.setInvoiceId(10L);
 
-        Refund invRefund = new Refund();
+        FinancialTransaction invRefund = new FinancialTransaction();
+        invRefund.setTxCategory(FinancialTxCategory.PATIENT_REFUND);
         invRefund.setInvoice(inv);
         invRefund.setAmount(new BigDecimal("300000"));
 
-        Refund walletRefund = new Refund();
+        FinancialTransaction walletRefund = new FinancialTransaction();
+        walletRefund.setTxCategory(FinancialTxCategory.PATIENT_REFUND);
         walletRefund.setInvoice(null);
         walletRefund.setAmount(new BigDecimal("200000"));
 
-        when(refundRepository.sumRefundAmountByBranches(any(), any(), any())).thenReturn(new BigDecimal("500000"));
-        when(refundRepository.findAllRefundsForReport(any(), any(), any())).thenReturn(List.of(invRefund, walletRefund));
+        when(financialTransactionRepository.sumByCategoryAndBranches(eq(FinancialTxCategory.PATIENT_REFUND), any(), any(), any()))
+                .thenReturn(new BigDecimal("500000"));
+        when(financialTransactionRepository.findAllByCategoriesForReport(any(), any(), any(), any(), eq(false)))
+                .thenReturn(List.of(invRefund, walletRefund));
 
         FinancialReportDTO r = financial();
         assertEquals(0, new BigDecimal("500000").compareTo(r.getTotalRefundAmount()));

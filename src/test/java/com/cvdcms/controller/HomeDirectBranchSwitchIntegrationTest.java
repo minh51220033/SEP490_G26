@@ -2,8 +2,6 @@ package com.cvdcms.controller;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
-import com.cvdcms.entity.AccountPatientProfile;
-import com.cvdcms.repository.AccountPatientProfileRepository;
 import com.cvdcms.repository.*;
 import com.cvdcms.repository.ReceptionVisitRepository;
 import jakarta.servlet.http.Cookie;
@@ -50,10 +48,8 @@ class HomeDirectBranchSwitchIntegrationTest {
 
     @Autowired private WebApplicationContext context;
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoleRepository roleRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
-    @Autowired private AccountPatientProfileRepository accountPatientProfileRepository;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private ReceptionVisitRepository visitRepository;
     @Autowired private PasswordEncoder passwordEncoder;
@@ -78,13 +74,6 @@ class HomeDirectBranchSwitchIntegrationTest {
                 .build();
 
         String uid = UUID.randomUUID().toString().replace("-", "").substring(0, 6);
-        Role patientRole = roleRepository.findByRoleName("BENH_NHAN").orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName("BENH_NHAN");
-            r.setDisplayName("Bệnh nhân");
-            r.setIsActive(true);
-            return roleRepository.saveAndFlush(r);
-        });
 
         b1Q1 = saveBranch("Q1_" + uid, "Cơ sở Quận 1 " + uid, "0901111111", true);
         b2CauGiay = saveBranch("CG_" + uid, "Cơ sở Cầu Giấy " + uid, "0902222222", true);
@@ -103,11 +92,11 @@ class HomeDirectBranchSwitchIntegrationTest {
         patientUser.setIsActive(true);
         // Khởi tạo tài khoản với User.branch = Cơ sở Cầu Giấy (không phải Quận 1)
         patientUser.setBranch(b2CauGiay);
-        patientUser.setRoles(new HashSet<>(Set.of(patientRole)));
+        patientUser.setPrimaryRole(PrimaryRole.PATIENT);
         patientUser = userRepository.saveAndFlush(patientUser);
 
-        profileSelf = saveProfile("BN1_" + uid, "Nguyễn Văn An", b2CauGiay, true, AccountPatientProfile.AccessType.SELF);
-        profileDep = saveProfile("BN2_" + uid, "Nguyễn Bé Bông", b2CauGiay, false, AccountPatientProfile.AccessType.DEPENDENT);
+        profileSelf = saveProfile("BN1_" + uid, "Nguyễn Văn An", b2CauGiay, true);
+        profileDep = saveProfile("BN2_" + uid, "Nguyễn Bé Bông", b2CauGiay, false);
 
         historicalAppt = new Appointment();
         historicalAppt.setAppointmentCode("LH_" + uid);
@@ -340,7 +329,7 @@ class HomeDirectBranchSwitchIntegrationTest {
         return branchRepository.saveAndFlush(b);
     }
 
-    private PatientProfile saveProfile(String code, String name, Branch branch, boolean isDefault, AccountPatientProfile.AccessType type) {
+    private PatientProfile saveProfile(String code, String name, Branch branch, boolean isDefault) {
         PatientProfile p = new PatientProfile();
         p.setUser(patientUser);
         p.setPatientCode(code);
@@ -351,14 +340,7 @@ class HomeDirectBranchSwitchIntegrationTest {
         p.setPreferredBranch(branch);
         p.setIsDefault(isDefault);
         p.setStatus("ACTIVE");
-        p = patientProfileRepository.saveAndFlush(p);
-
-        AccountPatientProfile link = new AccountPatientProfile();
-        link.setAccount(patientUser);
-        link.setProfile(p);
-        link.setAccessType(type);
-        accountPatientProfileRepository.saveAndFlush(link);
-        return p;
+        return patientProfileRepository.saveAndFlush(p);
     }
 
     private static final class SessionJar {

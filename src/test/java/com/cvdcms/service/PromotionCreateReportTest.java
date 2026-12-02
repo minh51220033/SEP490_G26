@@ -25,16 +25,15 @@ import static org.mockito.ArgumentMatchers.*;
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class PromotionCreateReportTest {
 
-    @Mock PromotionRepository promos;@Mock PatientVoucherRepository vouchers;@Mock PatientProfileRepository patients;
-    @Mock MembershipTierRepository tiers;@Mock ServiceRepository services;@Mock BranchRepository branches;
+    @Mock PromotionRepository promos;@Mock PatientLoyaltyLedgerRepository vouchers;@Mock PatientProfileRepository patients;@Mock ServiceRepository services;@Mock BranchRepository branches;
     PromotionServiceImpl service;
-    @BeforeEach void setup(){service=new PromotionServiceImpl(promos,vouchers,patients,tiers,services,branches);}
+    @BeforeEach void setup(){service=new PromotionServiceImpl(promos,vouchers,patients,services,branches);}
     PromotionDTO dto(){PromotionDTO d=new PromotionDTO();d.setPromoCode("SALE");d.setPromoName(" Ưu đãi ");d.setPromoType(PromotionType.PERCENTAGE);d.setDiscountValue(new BigDecimal("10"));d.setMinBillAmount(BigDecimal.ZERO);d.setStartDate(LocalDateTime.of(2000,1,1,0,0));d.setEndDate(LocalDateTime.of(2099,1,1,0,0));d.setIsActive(true);return d;}
     Promotion promo(){Promotion p=new Promotion();p.setPromotionId(1L);p.setPromoCode("SALE");p.setPromoName("Ưu đãi");p.setPromoType(PromotionType.PERCENTAGE);p.setDiscountValue(new BigDecimal("10"));p.setMinBillAmount(BigDecimal.ZERO);p.setStartDate(LocalDateTime.of(2000,1,1,0,0));p.setEndDate(LocalDateTime.of(2099,1,1,0,0));p.setIsActive(true);p.setUsedCount(0);return p;}
     void saveReturnsInput(){when(promos.save(any(Promotion.class))).thenAnswer(i->i.getArgument(0));}
     PatientProfile patient(){PatientProfile p=new PatientProfile();p.setProfileId(10L);p.setPatientCode("BN10");p.setFullName("Nguyễn Văn A");return p;}
     Branch branch(long id){Branch b=new Branch();b.setBranchId(id);b.setBranchName("CN"+id);return b;}
-    MembershipTier tier(String spent){MembershipTier t=new MembershipTier();t.setTierId(1L);t.setTierName("GOLD");t.setMinTotalSpent(new BigDecimal(spent));return t;}
+    Promotion tier(String spent){Promotion t=new Promotion();t.setPromotionId(1L);t.setRecordKind(PromotionRecordKind.MEMBERSHIP_TIER);t.setTierName("GOLD");t.setMinTotalSpent(new BigDecimal(spent));return t;}
     IssueVoucherDTO issue(){IssueVoucherDTO d=new IssueVoucherDTO();d.setPromotionId(1L);d.setPatientProfileIds(List.of(10L));d.setExpiresAt(LocalDateTime.of(2098,1,1,0,0));return d;}
  
 

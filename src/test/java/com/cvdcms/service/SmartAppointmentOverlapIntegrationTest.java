@@ -2,6 +2,7 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,25 +43,17 @@ class SmartAppointmentOverlapIntegrationTest {
     @Autowired private AppointmentOverlapService overlapService;
     @Autowired private PortalAppointmentService portalAppointmentService;
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoomRepository roomRepository;
-    @Autowired private DentalChairRepository chairRepository;
-    @Autowired private RoleRepository roleRepository;
+    @Autowired private ClinicResourceRepository clinicResourceRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository branchAssignmentRepository;
-    @Autowired private WorkShiftRepository workShiftRepository;
-    @Autowired private StaffScheduleRepository staffScheduleRepository;
+    @Autowired private StaffShiftRepository staffShiftRepository;
     @Autowired private LeaveRequestRepository leaveRequestRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
-    @Autowired private ServiceCategoryRepository serviceCategoryRepository;
     @Autowired private ServiceRepository serviceRepository;
     @Autowired private AppointmentRepository appointmentRepository;
 
     private Branch branch;
-    private Room room;
-    private WorkShift morningShift;
-    private Role docRole;
-    private Role patientRole;
+    private ClinicResource room;
     private StaffProfile docA;
     private StaffProfile docB;
     private Service svc15;
@@ -84,60 +77,39 @@ class SmartAppointmentOverlapIntegrationTest {
         branch.setClosingTime(LocalTime.of(21, 0));
         branch = branchRepository.saveAndFlush(branch);
 
-        room = new Room();
+        room = new ClinicResource();
         room.setBranch(branch);
+        room.setResourceType(ClinicResourceType.ROOM);
         room.setRoomCode("ROV-" + id);
         room.setRoomName("Phong OV " + id);
         room.setRoomType(RoomType.TREATMENT);
-        room.setStatus(RoomStatus.ACTIVE);
-        room = roomRepository.saveAndFlush(room);
+        room.setRoomStatus(RoomStatus.ACTIVE);
+        room = clinicResourceRepository.saveAndFlush(room);
 
         createChair("G-OV1-" + id);
         createChair("G-OV2-" + id);
 
-        morningShift = new WorkShift();
-        morningShift.setBranch(branch);
-        morningShift.setShiftCode("SANG-OV-" + id);
-        morningShift.setShiftName("Ca Sang OV");
-        morningShift.setStartTime(LocalTime.of(8, 0));
-        morningShift.setEndTime(LocalTime.of(12, 0));
-        morningShift.setIsActive(true);
-        morningShift = workShiftRepository.saveAndFlush(morningShift);
-
-        docRole = roleRepository.findByRoleName("BAC_SI").orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName("BAC_SI");
-            return roleRepository.saveAndFlush(r);
-        });
-        patientRole = roleRepository.findByRoleName("BENH_NHAN").orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName("BENH_NHAN");
-            return roleRepository.saveAndFlush(r);
-        });
-
         docA = createDoctor("doca_" + id, "BS Doc A " + id);
         docB = createDoctor("docb_" + id, "BS Doc B " + id);
 
-        ServiceCategory cat = new ServiceCategory();
-        cat.setCategoryCode("CAT-OV-" + id);
-        cat.setCategoryName("Danh muc OV " + id);
-        cat.setIsActive(true);
-        cat = serviceCategoryRepository.saveAndFlush(cat);
+        String catCode = "CAT-OV-" + id;
+        String catName = "Danh muc OV " + id;
 
-        svc15 = createService(cat, "OV15-" + id, "Dich vu 15p", 15);
-        svc30 = createService(cat, "OV30-" + id, "Dich vu 30p", 30);
-        svc60 = createService(cat, "OV60-" + id, "Dich vu 60p", 60);
-        svc90 = createService(cat, "OV90-" + id, "Dich vu 90p", 90);
+        svc15 = createService(catCode, catName, "OV15-" + id, "Dich vu 15p", 15);
+        svc30 = createService(catCode, catName, "OV30-" + id, "Dich vu 30p", 30);
+        svc60 = createService(catCode, catName, "OV60-" + id, "Dich vu 60p", 60);
+        svc90 = createService(catCode, catName, "OV90-" + id, "Dich vu 90p", 90);
     }
 
-    private DentalChair createChair(String code) {
-        DentalChair c = new DentalChair();
+    private ClinicResource createChair(String code) {
+        ClinicResource c = new ClinicResource();
         c.setBranch(branch);
+        c.setResourceType(ClinicResourceType.DENTAL_CHAIR);
         c.setRoom(room);
         c.setChairCode(code);
         c.setChairName("Ghe " + code);
-        c.setStatus(ChairStatus.AVAILABLE);
-        return chairRepository.saveAndFlush(c);
+        c.setChairStatus(ChairStatus.AVAILABLE);
+        return clinicResourceRepository.saveAndFlush(c);
     }
 
     private StaffProfile createDoctor(String username, String fullName) {
@@ -147,7 +119,7 @@ class SmartAppointmentOverlapIntegrationTest {
         u.setEmail(username + "@test.local");
         u.setPhoneNumber("091" + String.format("%07d", uSeq));
         u.setPassword("pw");
-        u.setUserType(UserType.STAFF);
+        u.setPrimaryRole(PrimaryRole.DOCTOR);
         u.setIsActive(true);
         u.setStatus("ACTIVE");
         u.setBranch(branch);
@@ -155,32 +127,38 @@ class SmartAppointmentOverlapIntegrationTest {
 
         StaffProfile sp = new StaffProfile();
         sp.setUser(u);
+        sp.setPrimaryBranch(branch);
         sp.setStaffCode("ST-" + username);
         sp.setFullName(fullName);
         sp.setStatus(StaffStatus.ACTIVE);
+        sp.getOrCreateEmploymentProfile().getOrCreateBranchAssignments().add(
+                StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                        .branchId(branch.getBranchId())
+                        .branchCode(branch.getBranchCode())
+                        .branchName(branch.getBranchName())
+                        .roleCode(PrimaryRole.DOCTOR.name())
+                        .startDate(futureDate.minusDays(5))
+                        .status(AssignmentStatus.ACTIVE)
+                        .build()
+        );
         sp = staffProfileRepository.saveAndFlush(sp);
 
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(sp);
-        sba.setBranch(branch);
-        sba.setRole(docRole);
-        sba.setStartDate(futureDate.minusDays(5));
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        branchAssignmentRepository.saveAndFlush(sba);
-
-        StaffSchedule sc = new StaffSchedule();
-        sc.setStaff(sp);
-        sc.setBranch(branch);
-        sc.setShift(morningShift);
-        sc.setWorkDate(futureDate);
-        sc.setStatus(ScheduleStatus.SCHEDULED);
-        staffScheduleRepository.saveAndFlush(sc);
+        StaffShift shift = new StaffShift();
+        shift.setStaff(sp);
+        shift.setBranch(branch);
+        shift.setShiftDate(futureDate);
+        shift.setShiftCode(ShiftCode.MORNING);
+        shift.setStartTime(LocalTime.of(8, 0));
+        shift.setEndTime(LocalTime.of(12, 0));
+        shift.setStatus("ACTIVE");
+        staffShiftRepository.saveAndFlush(shift);
         return sp;
     }
 
-    private Service createService(ServiceCategory cat, String code, String name, int minutes) {
+    private Service createService(String catCode, String catName, String code, String name, int minutes) {
         Service s = new Service();
-        s.setCategory(cat);
+        s.setCategoryCode(catCode);
+        s.setCategoryName(catName);
         s.setServiceCode(code);
         s.setServiceName(name);
         s.setServiceType(ServiceType.PROCEDURE);
@@ -417,7 +395,7 @@ class SmartAppointmentOverlapIntegrationTest {
         leave.setBranch(branch);
         leave.setStartDate(futureDate);
         leave.setEndDate(futureDate);
-        leave.setShift(morningShift);
+        leave.setShiftCode(ShiftCode.MORNING);
         leave.setReason("Nghi phep");
         leave.setStatus(LeaveStatus.APPROVED);
         leaveRequestRepository.saveAndFlush(leave);

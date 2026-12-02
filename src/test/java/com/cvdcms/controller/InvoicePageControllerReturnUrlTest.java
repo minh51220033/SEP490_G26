@@ -43,13 +43,11 @@ class InvoicePageControllerReturnUrlTest {
     @Mock
     private PromotionRepository promotionRepository;
     @Mock
-    private PatientVoucherRepository patientVoucherRepository;
-    @Mock
-    private PatientLoyaltyWalletRepository patientLoyaltyWalletRepository;
+    private PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository;
     @Mock
     private UserRepository userRepository;
     @Mock
-    private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private StaffProfileRepository staffProfileRepository;
     @Mock
     private PrescriptionRepository prescriptionRepository;
     @Mock
@@ -68,10 +66,9 @@ class InvoicePageControllerReturnUrlTest {
                 visitRepository,
                 patientProfileRepository,
                 promotionRepository,
-                patientVoucherRepository,
-                patientLoyaltyWalletRepository,
+                patientLoyaltyLedgerRepository,
                 userRepository,
-                staffBranchAssignmentRepository,
+                staffProfileRepository,
                 prescriptionRepository,
                 treatmentPlanRepository
         );

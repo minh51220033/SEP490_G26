@@ -1,7 +1,7 @@
 package com.cvdcms.service;
 
 import com.cvdcms.DTO.PatientProfileForm;
-import com.cvdcms.entity.ReceptionPatientRecord;
+import com.cvdcms.entity.PatientProfile;
 import com.cvdcms.repository.PatientAuditRepository;
 import com.cvdcms.repository.PatientSearchRepository;
 import com.cvdcms.repository.PatientVisitReadRepository;
@@ -69,7 +69,7 @@ class PatientServiceTest {
     void createPatientRejectsDuplicatePhoneNumberEvenWithDifferentNameAndConfirmDuplicateTrue() {
         mockPermission();
 
-        ReceptionPatientRecord existing = new ReceptionPatientRecord();
+        PatientProfile existing = new PatientProfile();
         existing.setProfileId(10L);
         existing.setPatientCode("BN0010");
         existing.setFullName("Nguyễn Văn A");
@@ -102,7 +102,7 @@ class PatientServiceTest {
     void createPatientRejectsDuplicateIdCardEvenWithConfirmDuplicateTrue() {
         mockPermission();
 
-        ReceptionPatientRecord existing = new ReceptionPatientRecord();
+        PatientProfile existing = new PatientProfile();
         existing.setProfileId(11L);
         existing.setPatientCode("BN0011");
         existing.setFullName("Lê Văn C");

@@ -3,6 +3,7 @@ package com.cvdcms.service;
 import com.cvdcms.DTO.*;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.repository.*;
 import com.cvdcms.security.UrlIdCodec;
 import com.cvdcms.service.ClinicQueueCoordinatorService;
@@ -63,21 +64,15 @@ class QueueAutoCallWorkflowIntegrationTest {
     @Autowired private DiagnosisService diagnosisService;
 
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoomRepository roomRepository;
-    @Autowired private DentalChairRepository chairRepository;
-    @Autowired private RoleRepository roleRepository;
-    @Autowired private PermissionRepository permissionRepository;
+    @Autowired private ClinicResourceRepository clinicResourceRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository branchAssignmentRepository;
-    @Autowired private WorkShiftRepository workShiftRepository;
-    @Autowired private StaffScheduleRepository staffScheduleRepository;
+    @Autowired private StaffShiftRepository staffShiftRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private VisitRepository visitRepository;
     @Autowired private ClinicalQueueTicketRepository queueTicketRepository;
     @Autowired private SystemAuditLogRepository auditLogRepository;
-    @Autowired private ServiceCategoryRepository serviceCategoryRepository;
     @Autowired private ServiceRepository serviceRepository;
     @Autowired private Icd10DiseaseRepository icd10DiseaseRepository;
     @Autowired private ExaminationDiagnosisRepository diagnosisRepository;
@@ -85,16 +80,15 @@ class QueueAutoCallWorkflowIntegrationTest {
     private MockMvc mockMvc;
 
     private Branch branch;
-    private Room room;
-    private DentalChair chair1;
-    private DentalChair chair2;
+    private ClinicResource room;
+    private ClinicResource chair1;
+    private ClinicResource chair2;
     private User receptionUser;
     private StaffProfile receptionStaff;
     private User doctor1User;
     private StaffProfile doctor1Staff;
     private User doctor2User;
     private StaffProfile doctor2Staff;
-    private ServiceCategory serviceCategory;
     private com.cvdcms.entity.Service examService;
     private Icd10Disease icdDisease;
 
@@ -113,80 +107,64 @@ class QueueAutoCallWorkflowIntegrationTest {
         branch.setClosingTime(LocalTime.of(23, 59));
         branch = branchRepository.saveAndFlush(branch);
 
-        room = new Room();
+        room = new ClinicResource();
         room.setBranch(branch);
+        room.setResourceType(ClinicResourceType.ROOM);
         room.setRoomCode("R-" + uid);
         room.setRoomName("Phòng Khám 1");
         room.setRoomType(RoomType.TREATMENT);
-        room.setStatus(RoomStatus.ACTIVE);
-        room = roomRepository.saveAndFlush(room);
+        room.setRoomStatus(RoomStatus.ACTIVE);
+        room = clinicResourceRepository.saveAndFlush(room);
 
-        chair1 = new DentalChair();
+        chair1 = new ClinicResource();
         chair1.setBranch(branch);
+        chair1.setResourceType(ClinicResourceType.DENTAL_CHAIR);
         chair1.setRoom(room);
         chair1.setChairCode("G1-" + uid);
         chair1.setChairName("Ghế 01");
-        chair1.setStatus(ChairStatus.AVAILABLE);
-        chair1 = chairRepository.saveAndFlush(chair1);
+        chair1.setChairStatus(ChairStatus.AVAILABLE);
+        chair1 = clinicResourceRepository.saveAndFlush(chair1);
 
-        chair2 = new DentalChair();
+        chair2 = new ClinicResource();
         chair2.setBranch(branch);
+        chair2.setResourceType(ClinicResourceType.DENTAL_CHAIR);
         chair2.setRoom(room);
         chair2.setChairCode("G2-" + uid);
         chair2.setChairName("Ghế 02");
-        chair2.setStatus(ChairStatus.AVAILABLE);
-        chair2 = chairRepository.saveAndFlush(chair2);
+        chair2.setChairStatus(ChairStatus.AVAILABLE);
+        chair2 = clinicResourceRepository.saveAndFlush(chair2);
 
-        List<Permission> perms = new ArrayList<>();
-        for (String code : List.of(
+        List<String> perms = List.of(
                 "RECEPTION_CHECKIN", "RECEPTION_DISPATCH", "APPOINTMENT_MANAGE", "APPOINTMENT_VIEW",
-                "CLINICAL_DAILY_VISITS", "CLINICAL_WORKFLOWS", "MEDICAL_RECORD_VIEW", "PATIENT_PROFILE_MANAGE")) {
-            perms.add(ensurePermission(code));
-        }
+                "CLINICAL_DAILY_VISITS", "CLINICAL_WORKFLOWS", "MEDICAL_RECORD_VIEW", "PATIENT_PROFILE_MANAGE");
 
-        Role recRole = ensureRole("LE_TAN", perms);
-        Role docRole = ensureRole("BAC_SI", perms);
+        receptionUser = createUser("rec_" + uid, PrimaryRole.RECEPTIONIST, branch, perms);
+        receptionStaff = createStaff(receptionUser, "REC-" + uid, "Lễ tân Test " + uid, branch, PrimaryRole.RECEPTIONIST);
 
-        receptionUser = createUser("rec_" + uid, UserType.STAFF, branch, recRole);
-        receptionStaff = createStaff(receptionUser, "REC-" + uid, "Lễ tân Test " + uid, branch, recRole);
+        doctor1User = createUser("doc1_" + uid, PrimaryRole.DOCTOR, branch, perms);
+        doctor1Staff = createStaff(doctor1User, "BS1-" + uid, "BS. Một " + uid, branch, PrimaryRole.DOCTOR);
 
-        doctor1User = createUser("doc1_" + uid, UserType.STAFF, branch, docRole);
-        doctor1Staff = createStaff(doctor1User, "BS1-" + uid, "BS. Một " + uid, branch, docRole);
-
-        doctor2User = createUser("doc2_" + uid, UserType.STAFF, branch, docRole);
-        doctor2Staff = createStaff(doctor2User, "BS2-" + uid, "BS. Hai " + uid, branch, docRole);
-
-        WorkShift shift = new WorkShift();
-        shift.setBranch(branch);
-        shift.setShiftCode("CA-" + uid);
-        shift.setShiftName("Cả ngày");
-        shift.setStartTime(LocalTime.of(0, 0));
-        shift.setEndTime(LocalTime.of(23, 59));
-        shift.setIsActive(true);
-        shift = workShiftRepository.saveAndFlush(shift);
+        doctor2User = createUser("doc2_" + uid, PrimaryRole.DOCTOR, branch, perms);
+        doctor2Staff = createStaff(doctor2User, "BS2-" + uid, "BS. Hai " + uid, branch, PrimaryRole.DOCTOR);
 
         LocalDate today = LocalDate.now(ZONE);
         for (StaffProfile doc : List.of(doctor1Staff, doctor2Staff)) {
-            StaffSchedule sch = new StaffSchedule();
-            sch.setBranch(branch);
-            sch.setStaff(doc);
-            sch.setShift(shift);
-            sch.setWorkDate(today);
-            sch.setStatus(ScheduleStatus.SCHEDULED);
-            staffScheduleRepository.saveAndFlush(sch);
+            StaffShift shift = new StaffShift();
+            shift.setBranch(branch);
+            shift.setStaff(doc);
+            shift.setShiftDate(today);
+            shift.setShiftCode(ShiftCode.FULL_DAY);
+            shift.setStartTime(LocalTime.of(0, 0));
+            shift.setEndTime(LocalTime.of(23, 59));
+            shift.setStatus("ACTIVE");
+            staffShiftRepository.saveAndFlush(shift);
         }
-
-        serviceCategory = new ServiceCategory();
-        serviceCategory.setCategoryCode("CAT-" + uid);
-        serviceCategory.setCategoryName("Khám tổng quát");
-        serviceCategory.setCategoryType(ServiceType.PROCEDURE);
-        serviceCategory.setIsActive(true);
-        serviceCategory = serviceCategoryRepository.saveAndFlush(serviceCategory);
 
         examService = new com.cvdcms.entity.Service();
         examService.setServiceCode("SV-" + uid);
         examService.setServiceName("Khám & Tư vấn răng");
-        examService.setCategory(serviceCategory);
+        examService.setCategoryCode("CAT-" + uid);
+        examService.setCategoryName("Khám tổng quát");
         examService.setServiceType(ServiceType.PROCEDURE);
         examService.setBasePrice(new BigDecimal("100000"));
         examService.setUnit("Lần");
@@ -583,8 +561,7 @@ class QueueAutoCallWorkflowIntegrationTest {
                 .andExpect(status().isForbidden());
 
         // Ngay cả Admin cũng không được PAUSE lượt đang CALLED để né luồng Vắng mặt của bác sĩ
-        Role adminRole = ensureRole("ADMIN", List.of());
-        User adminUser = createUser("adm_" + UUID.randomUUID().toString().substring(0, 6), UserType.STAFF, branch, adminRole);
+        User adminUser = createUser("adm_" + UUID.randomUUID().toString().substring(0, 6), PrimaryRole.ADMIN, branch, List.of());
         MockHttpSession adminSession = sessionWith(adminUser);
         ResponseStatusException adminPauseCalledEx = assertThrows(ResponseStatusException.class,
                 () -> queueWorkflowService.transition(adminSession, t1.getTicketId(), QueueWorkflowService.Action.PAUSE, null,
@@ -805,8 +782,7 @@ class QueueAutoCallWorkflowIntegrationTest {
                 .andExpect(jsonPath("$.calledVisit.displayNumber").value("P-01"));
 
         // Tạm thời cho phép tài khoản ADMIN vào ca khám để test nhanh
-        Role adminRole = ensureRole("ADMIN", List.of());
-        User adminUser = createUser("adm_test_" + UUID.randomUUID().toString().substring(0, 6), UserType.STAFF, branch, adminRole);
+        User adminUser = createUser("adm_test_" + UUID.randomUUID().toString().substring(0, 6), PrimaryRole.ADMIN, branch, List.of());
         MockHttpSession adminSession = sessionWith(adminUser);
 
         mockMvc.perform(get("/api/doctor/visits/queue-status").session(adminSession))
@@ -870,76 +846,47 @@ class QueueAutoCallWorkflowIntegrationTest {
         return session;
     }
 
-    private Permission ensurePermission(String code) {
-        return permissionRepository.findByPermissionCode(code).orElseGet(() -> {
-            Permission p = new Permission();
-            p.setPermissionCode(code);
-            p.setModule("CLINICAL");
-            p.setDescription(code);
-            return permissionRepository.saveAndFlush(p);
-        });
-    }
-
-    private Role ensureRole(String roleName, List<Permission> permissions) {
-        return roleRepository.findAllWithPermissions().stream()
-                .filter(r -> roleName.equalsIgnoreCase(r.getRoleName()))
-                .findFirst()
-                .map(r -> {
-                    if (!permissions.isEmpty()) {
-                        Set<Permission> merged = new HashSet<>(r.getPermissions() != null ? r.getPermissions() : Set.of());
-                        merged.addAll(permissions);
-                        r.setPermissions(merged);
-                        return roleRepository.saveAndFlush(r);
-                    }
-                    return r;
-                })
-                .orElseGet(() -> {
-                    Role r = new Role();
-                    r.setRoleName(roleName);
-                    r.setDescription(roleName);
-                    r.setIsActive(true);
-                    r.setPermissions(new HashSet<>(permissions));
-                    return roleRepository.saveAndFlush(r);
-                });
-    }
-
-    private User createUser(String username, UserType type, Branch branch, Role role) {
+    private User createUser(String username, PrimaryRole role, Branch branch, List<String> grantedPermissions) {
         User u = new User();
         u.setUsername(username);
         u.setPassword("secret");
         u.setEmail(username + "@clinic.local");
         u.setPhoneNumber("09" + UUID.randomUUID().toString().replaceAll("[^0-9]", "7").substring(0, 8));
-        u.setUserType(type);
+        u.setPrimaryRole(role);
         u.setBranch(branch);
         u.setStatus("ACTIVE");
         u.setIsActive(true);
-        u.setRoles(new HashSet<>(List.of(role)));
+        if (grantedPermissions != null && !grantedPermissions.isEmpty()) {
+            u.setCustomPermissionsEnabled(true);
+            u.getOrCreateAccessControl().setGrantedPermissions(new ArrayList<>(grantedPermissions));
+        }
         return userRepository.saveAndFlush(u);
     }
 
-    private StaffProfile createStaff(User user, String staffCode, String fullName, Branch branch, Role role) {
+    private StaffProfile createStaff(User user, String staffCode, String fullName, Branch branch, PrimaryRole role) {
         StaffProfile s = new StaffProfile();
         s.setUser(user);
+        s.setPrimaryBranch(branch);
         s.setStaffCode(staffCode);
         s.setFullName(fullName);
         s.setBaseSalary(new BigDecimal("20000000"));
         s.setStatus(StaffStatus.ACTIVE);
-        s = staffProfileRepository.saveAndFlush(s);
-
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(s);
-        sba.setBranch(branch);
-        sba.setRole(role);
-        sba.setStartDate(LocalDate.now(ZONE).minusDays(1));
-        sba.setIsPrimary(true);
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        branchAssignmentRepository.saveAndFlush(sba);
-        return s;
+        s.getOrCreateEmploymentProfile().getOrCreateBranchAssignments().add(
+                StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                        .branchId(branch.getBranchId())
+                        .branchCode(branch.getBranchCode())
+                        .branchName(branch.getBranchName())
+                        .roleCode(role.name())
+                        .startDate(LocalDate.now(ZONE).minusDays(1))
+                        .isPrimary(true)
+                        .status(AssignmentStatus.ACTIVE)
+                        .build()
+        );
+        return staffProfileRepository.saveAndFlush(s);
     }
 
     private PatientProfile createPatient(String name, String phone) {
-        Role patRole = ensureRole("BENH_NHAN", List.of());
-        User pu = createUser("pat_" + UUID.randomUUID().toString().substring(0, 6), UserType.PATIENT, branch, patRole);
+        User pu = createUser("pat_" + UUID.randomUUID().toString().substring(0, 6), PrimaryRole.PATIENT, branch, List.of());
         PatientProfile p = new PatientProfile();
         p.setUser(pu);
         p.setPatientCode("BN-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase());

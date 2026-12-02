@@ -1,10 +1,12 @@
 package com.cvdcms.security;
 
-import com.cvdcms.repository.ReceptionAssignmentRepository;
-
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.Role;
+import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
+import com.cvdcms.entity.enums.AssignmentStatus;
+import com.cvdcms.entity.enums.PrimaryRole;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
+import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.Test;
@@ -14,18 +16,16 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ReceptionAccessTest {
     @Mock UserRepository users;
-    @Mock ReceptionAssignmentRepository assignments;
+    @Mock StaffProfileRepository staffProfiles;
     @Mock HttpSession session;
 
     @Test
@@ -33,9 +33,8 @@ class ReceptionAccessTest {
         User user = receptionist();
         when(session.getAttribute("loggedInUser")).thenReturn(user);
         when(users.findById(9L)).thenReturn(Optional.of(user));
-        when(users.hasActivePermission(9L, "APPOINTMENT_MANAGE")).thenReturn(true);
-        when(assignments.activeReceptionBranchIds(eq(9L), any(LocalDate.class))).thenReturn(List.of(1L, 2L));
-        var scope = new ReceptionAccess(users, assignments).require(session);
+        when(staffProfiles.findByUser_UserId(9L)).thenReturn(Optional.of(staffProfileWithBranches(1L, 2L)));
+        var scope = new ReceptionAccess(users, staffProfiles).require(session);
         assertFalse(scope.admin());
         assertTrue(scope.permits(1L));
         assertTrue(scope.permits(2L));
@@ -48,11 +47,10 @@ class ReceptionAccessTest {
         User user = receptionist();
         when(session.getAttribute("loggedInUser")).thenReturn(user);
         when(users.findById(9L)).thenReturn(Optional.of(user));
-        when(users.hasActivePermission(9L, "APPOINTMENT_MANAGE")).thenReturn(true);
-        when(assignments.activeReceptionBranchIds(eq(9L), any(LocalDate.class))).thenReturn(List.of());
+        when(staffProfiles.findByUser_UserId(9L)).thenReturn(Optional.empty());
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> new ReceptionAccess(users, assignments).require(session));
+                () -> new ReceptionAccess(users, staffProfiles).require(session));
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
@@ -66,13 +64,10 @@ class ReceptionAccessTest {
 
         when(session.getAttribute("loggedInUser")).thenReturn(user);
         when(users.findById(9L)).thenReturn(Optional.of(user));
-        when(users.hasActivePermission(9L, "APPOINTMENT_MANAGE")).thenReturn(false);
-        when(users.hasActivePermission(9L, "APPOINTMENT_VIEW")).thenReturn(false);
-        when(users.hasActivePermission(9L, "RECEPTION_CHECKIN")).thenReturn(true);
-        when(assignments.activeReceptionBranchIds(eq(9L), any(LocalDate.class))).thenReturn(List.of());
+        when(staffProfiles.findByUser_UserId(9L)).thenReturn(Optional.empty());
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> new ReceptionAccess(users, assignments).require(session));
+                () -> new ReceptionAccess(users, staffProfiles).require(session));
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
@@ -82,79 +77,73 @@ class ReceptionAccessTest {
         admin.setUserId(1L);
         admin.setStatus("ACTIVE");
         admin.setIsActive(true);
-        Role adminRole = new Role();
-        adminRole.setRoleName("ADMIN");
-        adminRole.setIsActive(true);
-        admin.getRoles().add(adminRole);
+        admin.setPrimaryRole(PrimaryRole.ADMIN);
 
         when(session.getAttribute("loggedInUser")).thenReturn(admin);
         when(users.findById(1L)).thenReturn(Optional.of(admin));
 
-        var scope = new ReceptionAccess(users, assignments).require(session);
+        var scope = new ReceptionAccess(users, staffProfiles).require(session);
         assertTrue(scope.admin());
         assertTrue(scope.canManage());
         assertTrue(scope.permits(1L));
         assertTrue(scope.permits(99L));
-        verifyNoInteractions(assignments);
+        verifyNoInteractions(staffProfiles);
     }
 
     @Test
     void inactiveAdminOrMissingPermissionOrMissingSessionIsRejected() {
         ResponseStatusException unauth = assertThrows(ResponseStatusException.class,
-                () -> new ReceptionAccess(users, assignments).require(session));
+                () -> new ReceptionAccess(users, staffProfiles).require(session));
         assertEquals(HttpStatus.UNAUTHORIZED, unauth.getStatusCode());
 
         User disabledAdmin = new User();
         disabledAdmin.setUserId(2L);
         disabledAdmin.setStatus("INACTIVE");
         disabledAdmin.setIsActive(false);
-        Role adminRole = new Role();
-        adminRole.setRoleName("ADMIN");
-        adminRole.setIsActive(true);
-        disabledAdmin.getRoles().add(adminRole);
+        disabledAdmin.setPrimaryRole(PrimaryRole.ADMIN);
 
         when(session.getAttribute("loggedInUser")).thenReturn(disabledAdmin);
         when(users.findById(2L)).thenReturn(Optional.of(disabledAdmin));
         ResponseStatusException locked = assertThrows(ResponseStatusException.class,
-                () -> new ReceptionAccess(users, assignments).require(session));
+                () -> new ReceptionAccess(users, staffProfiles).require(session));
         assertEquals(HttpStatus.FORBIDDEN, locked.getStatusCode());
 
-        User staffNoPerm = receptionist();
+        User staffNoPerm = new User();
+        staffNoPerm.setUserId(9L);
+        staffNoPerm.setStatus("ACTIVE");
+        staffNoPerm.setIsActive(true);
+        staffNoPerm.setPrimaryRole(PrimaryRole.ACCOUNTANT);
         when(session.getAttribute("loggedInUser")).thenReturn(staffNoPerm);
         when(users.findById(9L)).thenReturn(Optional.of(staffNoPerm));
-        when(users.hasActiveAdminRole(9L)).thenReturn(false);
         ResponseStatusException noPerm = assertThrows(ResponseStatusException.class,
-                () -> new ReceptionAccess(users, assignments).require(session));
+                () -> new ReceptionAccess(users, staffProfiles).require(session));
         assertEquals(HttpStatus.FORBIDDEN, noPerm.getStatusCode());
     }
 
     @Test
     void canAssignDoctorAllowsAdminAndClinicalDispatchNonReceptionistButBlocksLeTan() {
-        ReceptionAccess access = new ReceptionAccess(users, assignments);
+        ReceptionAccess access = new ReceptionAccess(users, staffProfiles);
 
         User adminUser = new User();
         adminUser.setUserId(1L);
-        Role adminRole = new Role();
-        adminRole.setRoleName("ADMIN");
-        adminRole.setIsActive(true);
-        adminUser.getRoles().add(adminRole);
+        adminUser.setStatus("ACTIVE");
+        adminUser.setIsActive(true);
+        adminUser.setPrimaryRole(PrimaryRole.ADMIN);
         assertTrue(access.canAssignDoctor(new ReceptionAccess.Scope(adminUser, true, List.of())));
 
         User adminWithLeTan = receptionist();
-        adminWithLeTan.getRoles().add(adminRole);
+        adminWithLeTan.getOrCreateAccessControl().getOrCreateExtraRoles().add("ADMIN");
         assertTrue(access.canAssignDoctor(new ReceptionAccess.Scope(adminWithLeTan, true, List.of())));
 
         User leTan = receptionist();
         assertFalse(access.canAssignDoctor(new ReceptionAccess.Scope(leTan, false, List.of(1L))));
-        verify(users, never()).hasActivePermission(9L, "CLINICAL_DISPATCH");
 
         User doctorUser = new User();
         doctorUser.setUserId(12L);
-        Role docRole = new Role();
-        docRole.setRoleName("BAC_SI");
-        docRole.setIsActive(true);
-        doctorUser.getRoles().add(docRole);
-        when(users.hasActivePermission(12L, "CLINICAL_DISPATCH")).thenReturn(true);
+        doctorUser.setStatus("ACTIVE");
+        doctorUser.setIsActive(true);
+        doctorUser.setPrimaryRole(PrimaryRole.DOCTOR);
+        doctorUser.getOrCreateAccessControl().getOrCreateGrantedPermissions().add("CLINICAL_DISPATCH");
         assertTrue(access.canAssignDoctor(new ReceptionAccess.Scope(doctorUser, false, List.of(1L))));
 
         assertFalse(access.canAssignDoctor(null));
@@ -162,8 +151,26 @@ class ReceptionAccessTest {
     }
 
     private User receptionist() {
-        User user = new User(); user.setUserId(9L); user.setStatus("ACTIVE"); user.setIsActive(true);
-        Role role = new Role(); role.setRoleName("LE_TAN"); role.setIsActive(true);
-        user.getRoles().add(role); return user;
+        User user = new User();
+        user.setUserId(9L);
+        user.setStatus("ACTIVE");
+        user.setIsActive(true);
+        user.setPrimaryRole(PrimaryRole.RECEPTIONIST);
+        return user;
+    }
+
+    private StaffProfile staffProfileWithBranches(Long... branchIds) {
+        StaffProfile sp = new StaffProfile();
+        StaffEmploymentProfileVO vo = new StaffEmploymentProfileVO();
+        List<StaffEmploymentProfileVO.BranchAssignmentVO> list = new java.util.ArrayList<>();
+        for (Long bid : branchIds) {
+            StaffEmploymentProfileVO.BranchAssignmentVO a = new StaffEmploymentProfileVO.BranchAssignmentVO();
+            a.setBranchId(bid);
+            a.setStatus(AssignmentStatus.ACTIVE);
+            list.add(a);
+        }
+        vo.setBranchAssignments(list);
+        sp.setEmploymentProfile(vo);
+        return sp;
     }
 }

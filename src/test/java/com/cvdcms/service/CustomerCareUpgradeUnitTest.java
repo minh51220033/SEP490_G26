@@ -118,18 +118,13 @@ class CustomerCareUpgradeUnitTest {
     @Test
     void ft01_approvedShiftLeave_createsTaskOnlyForAffectedAppointment_andDeduplicates() {
         LocalDate tomorrow = LocalDate.now().plusDays(1);
-        WorkShift morning = new WorkShift();
-        morning.setShiftId(1L);
-        morning.setShiftName("Ca sáng");
-        morning.setStartTime(LocalTime.of(8, 0));
-        morning.setEndTime(LocalTime.of(12, 0));
 
         LeaveRequest approved = new LeaveRequest();
         approved.setLeaveId(55L);
         approved.setStatus(LeaveStatus.APPROVED);
         approved.setStaff(doctor);
         approved.setBranch(branch);
-        approved.setShift(morning);
+        approved.setShiftCode(ShiftCode.MORNING);
         approved.setStartDate(tomorrow);
         approved.setEndDate(tomorrow);
 

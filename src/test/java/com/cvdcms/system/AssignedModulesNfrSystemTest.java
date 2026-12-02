@@ -87,18 +87,14 @@ public class AssignedModulesNfrSystemTest {
     @Autowired private WebApplicationContext wac;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoleRepository roleRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private StaffProfileRepository staffRepository;
-    @Autowired private StaffBranchAssignmentRepository assignmentRepository;
     @Autowired private PatientProfileRepository patientRepository;
     @Autowired private SupplierRepository supplierRepository;
-    @Autowired private MaterialRepository materialRepository;
-    @Autowired private MaterialBatchRepository batchRepository;
-    @Autowired private BranchInventoryRepository inventoryRepository;
-    @Autowired private StockReceiptRepository receiptRepository;
-    @Autowired private StockIssueRepository issueRepository;
-    @Autowired private SupplierPaymentRepository supplierPaymentRepository;
+    @Autowired private InventoryItemRepository materialRepository;
+    @Autowired private InventoryBatchRepository batchRepository;
+    @Autowired private StockMovementRepository stockMovementRepository;
+    @Autowired private FinancialTransactionRepository financialTransactionRepository;
     @Autowired private VisitRepository visitRepository;
     @Autowired private ChatMessageRepository chatMessageRepository;
 
@@ -184,7 +180,6 @@ public class AssignedModulesNfrSystemTest {
     private record PatientPair(User user, PatientProfile profile) {}
 
     private StaffPair createStaffUser(String username, String roleName, String fullName, Branch branch, boolean assignBranch) {
-        Role role = roleRepository.findByRoleName(roleName).orElseThrow();
         User u = new User();
         u.setUsername(username);
         u.setPassword(encodedPass);
@@ -194,8 +189,7 @@ public class AssignedModulesNfrSystemTest {
         u.setStatus("ACTIVE");
         u.setIsActive(true);
         u.setBranch(branch);
-        u.setRoles(new HashSet<>(Set.of(role)));
-        u.setCustomPermissionsEnabled(false);
+        u.setPrimaryRole(PrimaryRole.fromCode(roleName));
         u = userRepository.saveAndFlush(u);
 
         StaffProfile sp = new StaffProfile();
@@ -207,23 +201,14 @@ public class AssignedModulesNfrSystemTest {
         sp.setDepartment("Clinic");
         sp.setPositionTitle(roleName);
         sp.setStatus(StaffStatus.ACTIVE);
-        sp = staffRepository.saveAndFlush(sp);
-
         if (assignBranch) {
-            StaffBranchAssignment sba = new StaffBranchAssignment();
-            sba.setStaff(sp);
-            sba.setBranch(branch);
-            sba.setRole(role);
-            sba.setStartDate(LocalDate.now().minusDays(7));
-            sba.setIsPrimary(true);
-            sba.setStatus(AssignmentStatus.ACTIVE);
-            assignmentRepository.saveAndFlush(sba);
+            sp.setPrimaryBranch(branch);
         }
+        sp = staffRepository.saveAndFlush(sp);
         return new StaffPair(u, sp);
     }
 
     private PatientPair createPatientUser(String username, String fullName, Branch branch) {
-        Role role = roleRepository.findByRoleName("BENH_NHAN").orElseThrow();
         User u = new User();
         u.setUsername(username);
         u.setPassword(encodedPass);
@@ -233,8 +218,7 @@ public class AssignedModulesNfrSystemTest {
         u.setStatus("ACTIVE");
         u.setIsActive(true);
         u.setBranch(branch);
-        u.setRoles(new HashSet<>(Set.of(role)));
-        u.setCustomPermissionsEnabled(false);
+        u.setPrimaryRole(PrimaryRole.PATIENT);
         u = userRepository.saveAndFlush(u);
 
         PatientProfile p = new PatientProfile();
@@ -743,8 +727,10 @@ public class AssignedModulesNfrSystemTest {
         assertEquals(1, okIssues, "Exactly 1 concurrent stock issue of qty=3 from stock=5 must succeed");
         assertEquals(5, rejectedIssues, "Remaining 5 concurrent issues must be rejected 400 without negative stock");
 
-        BigDecimal remaining = inventoryRepository.findByBranch_BranchIdAndMaterial_MaterialId(cn01.getBranchId(), matId)
-                .orElseThrow().getCurrentStock();
+        BigDecimal remaining = batchRepository.sumActiveStockByBranch(cn01.getBranchId()).stream()
+                .filter(row -> row != null && row.length >= 2 && row[0] instanceof Number n && n.longValue() == matId)
+                .map(row -> row[1] instanceof BigDecimal bd ? bd : BigDecimal.ZERO)
+                .findFirst().orElse(BigDecimal.ZERO);
         assertEquals(0, new BigDecimal("2").compareTo(remaining), "Remaining stock must be exactly 2.000");
 
         // B. 6 concurrent threads each try to pay 600,000 on 1,000,000 receipt debt -> ONLY 1 can succeed (201), 5 rejected (400)
@@ -791,7 +777,7 @@ public class AssignedModulesNfrSystemTest {
         assertEquals(1, okPay, "Exactly 1 concurrent payment of 600,000 against 1,000,000 debt must succeed");
         assertEquals(5, rejPay, "Remaining 5 concurrent overpayments must be rejected 400");
 
-        BigDecimal paidSum = supplierPaymentRepository.sumPaidAmountByBranchAndSupplier(cn01.getBranchId(), supId);
+        BigDecimal paidSum = financialTransactionRepository.sumSupplierPaidByBranchAndSupplier(cn01.getBranchId(), supId);
         assertEquals(0, new BigDecimal("600000").compareTo(paidSum), "Total paid must equal 600,000");
 
         // C. Duplicate clientRequestId idempotency across 6 threads -> ONLY 1 payment of 100,000 applied
@@ -834,6 +820,6 @@ public class AssignedModulesNfrSystemTest {
         assertEquals(1, idemCodes.stream().filter(c -> c == 201).count());
         assertEquals(5, idemCodes.stream().filter(c -> c == 400).count());
         assertEquals(0, new BigDecimal("700000").compareTo(
-                supplierPaymentRepository.sumPaidAmountByBranchAndSupplier(cn01.getBranchId(), supId)));
+                financialTransactionRepository.sumSupplierPaidByBranchAndSupplier(cn01.getBranchId(), supId)));
     }
 }

@@ -7,6 +7,8 @@ import com.cvdcms.DTO.NanopixXrayResponseDTO;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.NanopixSyncStatus;
 import com.cvdcms.entity.enums.ParaclinicalOrderItemStatus;
+import com.cvdcms.entity.enums.PrimaryRole;
+import com.cvdcms.entity.enums.UserType;
 import com.cvdcms.entity.enums.VisitStatus;
 import com.cvdcms.entity.vo.NanopixSyncMetaVO;
 import com.cvdcms.repository.*;
@@ -63,7 +65,6 @@ class NanopixXrayWorkflowUnitTest {
     @Mock private UserRepository userRepository;
     @Mock private NanoPixIntegrationService nanoPixIntegrationService;
     @Mock private BranchRepository branchRepository;
-    @Mock private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
 
     private NanoPixIntegrationServiceImpl integrationService;
     private NanopixXrayServiceImpl xrayService;
@@ -97,18 +98,14 @@ class NanopixXrayWorkflowUnitTest {
                 attachmentRepository,
                 userRepository,
                 nanoPixIntegrationService,
-                branchRepository,
-                staffBranchAssignmentRepository
+                branchRepository
         );
 
         // Doctor User
         doctorUser = new User();
         doctorUser.setUserId(10L);
         doctorUser.setUsername("doctor_nam");
-        Role doctorRole = new Role();
-        doctorRole.setRoleId(2L);
-        doctorRole.setRoleName("BAC_SI");
-        doctorUser.setRoles(Set.of(doctorRole));
+        doctorUser.setPrimaryRole(PrimaryRole.DOCTOR);
 
         doctorStaff = new StaffProfile();
         doctorStaff.setStaffId(100L);
@@ -119,10 +116,8 @@ class NanopixXrayWorkflowUnitTest {
         patientUser = new User();
         patientUser.setUserId(20L);
         patientUser.setUsername("patient_an");
-        Role patientRole = new Role();
-        patientRole.setRoleId(5L);
-        patientRole.setRoleName("BENH_NHAN");
-        patientUser.setRoles(Set.of(patientRole));
+        patientUser.setUserType(UserType.PATIENT);
+        patientUser.setPrimaryRole(PrimaryRole.PATIENT);
 
         // Patient Profile
         patient1 = new PatientProfile();

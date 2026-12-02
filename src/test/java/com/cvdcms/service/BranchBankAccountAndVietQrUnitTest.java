@@ -10,7 +10,10 @@ import com.cvdcms.entity.enums.InvoiceStatus;
 import com.cvdcms.entity.enums.PaymentMethod;
 import com.cvdcms.entity.enums.PaymentType;
 import com.cvdcms.entity.enums.StaffStatus;
+import com.cvdcms.entity.vo.BranchBankAccountVO;
 import com.cvdcms.repository.*;
+import com.cvdcms.service.InvoiceService;
+import com.cvdcms.service.LoyaltyService;
 import com.cvdcms.service.impl.BranchBankAccountServiceImpl;
 import com.cvdcms.service.impl.PaymentServiceImpl;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -38,11 +41,9 @@ import static org.mockito.Mockito.*;
 public class BranchBankAccountAndVietQrUnitTest {
 
     @Mock
-    private BranchBankAccountRepository branchBankAccountRepository;
-    @Mock
     private BranchRepository branchRepository;
     @Mock
-    private PaymentRepository paymentRepository;
+    private FinancialTransactionRepository financialTransactionRepository;
     @Mock
     private InvoiceRepository invoiceRepository;
     @Mock
@@ -52,27 +53,27 @@ public class BranchBankAccountAndVietQrUnitTest {
     @Mock
     private StaffProfileRepository staffProfileRepository;
     @Mock
-    private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository;
     @Mock
-    private PatientLoyaltyWalletRepository patientLoyaltyWalletRepository;
-    @Mock
-    private PointTransactionRepository pointTransactionRepository;
-    @Mock
-    private MembershipTierRepository membershipTierRepository;
+    private PromotionRepository promotionRepository;
     @Mock
     private UserRepository userRepository;
     @Mock
     private SystemAuditLogRepository systemAuditLogRepository;
+    @Mock
+    private LoyaltyService loyaltyService;
+    @Mock
+    private InvoiceService invoiceService;
 
     private BranchBankAccountServiceImpl branchBankAccountService;
     private PaymentServiceImpl paymentService;
 
     private Branch branch1;
     private Branch branch2;
-    private BranchBankAccount accountBranch1Default;
-    private BranchBankAccount accountBranch1Secondary;
-    private BranchBankAccount accountBranch2Default;
-    private BranchBankAccount accountBranch1Inactive;
+    private BranchBankAccountVO accountBranch1Default;
+    private BranchBankAccountVO accountBranch1Secondary;
+    private BranchBankAccountVO accountBranch2Default;
+    private BranchBankAccountVO accountBranch1Inactive;
 
     private User cashierUser;
     private StaffProfile cashierStaff;
@@ -82,9 +83,8 @@ public class BranchBankAccountAndVietQrUnitTest {
     @BeforeEach
     void setUp() {
         branchBankAccountService = new BranchBankAccountServiceImpl(
-                branchBankAccountRepository,
                 branchRepository,
-                paymentRepository,
+                financialTransactionRepository,
                 invoiceRepository,
                 userRepository,
                 systemAuditLogRepository,
@@ -92,20 +92,17 @@ public class BranchBankAccountAndVietQrUnitTest {
         );
 
         paymentService = new PaymentServiceImpl(
-                paymentRepository,
+                financialTransactionRepository,
                 invoiceRepository,
                 invoiceAuditLogRepository,
                 patientProfileRepository,
                 branchRepository,
                 staffProfileRepository,
-                staffBranchAssignmentRepository,
-                patientLoyaltyWalletRepository,
-                pointTransactionRepository,
-                membershipTierRepository,
+                patientLoyaltyLedgerRepository,
+                promotionRepository,
                 userRepository,
-                null,
-                null,
-                branchBankAccountRepository
+                loyaltyService,
+                invoiceService
         );
 
         // Branch 1
@@ -121,9 +118,8 @@ public class BranchBankAccountAndVietQrUnitTest {
         branch2.setBranchCode("CN02");
 
         // Account Branch 1 Default: Vietcombank
-        accountBranch1Default = new BranchBankAccount();
+        accountBranch1Default = new BranchBankAccountVO();
         accountBranch1Default.setAccountId(101L);
-        accountBranch1Default.setBranch(branch1);
         accountBranch1Default.setBankBin("970436");
         accountBranch1Default.setBankName("Vietcombank");
         accountBranch1Default.setAccountNumber("0011004328888");
@@ -132,9 +128,8 @@ public class BranchBankAccountAndVietQrUnitTest {
         accountBranch1Default.setIsActive(true);
 
         // Account Branch 1 Secondary: MBBank
-        accountBranch1Secondary = new BranchBankAccount();
+        accountBranch1Secondary = new BranchBankAccountVO();
         accountBranch1Secondary.setAccountId(102L);
-        accountBranch1Secondary.setBranch(branch1);
         accountBranch1Secondary.setBankBin("970422");
         accountBranch1Secondary.setBankName("MBBank");
         accountBranch1Secondary.setAccountNumber("8888123456789");
@@ -143,9 +138,8 @@ public class BranchBankAccountAndVietQrUnitTest {
         accountBranch1Secondary.setIsActive(true);
 
         // Account Branch 2 Default: Techcombank
-        accountBranch2Default = new BranchBankAccount();
+        accountBranch2Default = new BranchBankAccountVO();
         accountBranch2Default.setAccountId(201L);
-        accountBranch2Default.setBranch(branch2);
         accountBranch2Default.setBankBin("970407");
         accountBranch2Default.setBankName("Techcombank");
         accountBranch2Default.setAccountNumber("19036789999018");
@@ -154,15 +148,17 @@ public class BranchBankAccountAndVietQrUnitTest {
         accountBranch2Default.setIsActive(true);
 
         // Account Branch 1 Inactive
-        accountBranch1Inactive = new BranchBankAccount();
+        accountBranch1Inactive = new BranchBankAccountVO();
         accountBranch1Inactive.setAccountId(103L);
-        accountBranch1Inactive.setBranch(branch1);
         accountBranch1Inactive.setBankBin("970415");
         accountBranch1Inactive.setBankName("VietinBank");
         accountBranch1Inactive.setAccountNumber("101888999000");
         accountBranch1Inactive.setAccountHolderName("NHA KHOA KY THUAT CAO");
         accountBranch1Inactive.setIsDefault(false);
         accountBranch1Inactive.setIsActive(false);
+
+        branch1.getBankAccountsSafe().addAll(List.of(accountBranch1Default, accountBranch1Secondary, accountBranch1Inactive));
+        branch2.getBankAccountsSafe().add(accountBranch2Default);
 
         // Cashier user & staff
         cashierUser = new User();
@@ -209,34 +205,15 @@ public class BranchBankAccountAndVietQrUnitTest {
         when(branchRepository.findById(1L)).thenReturn(Optional.of(branch1));
         when(branchRepository.findById(2L)).thenReturn(Optional.of(branch2));
 
-        // Mock bank account queries
-        when(branchBankAccountRepository.findById(101L)).thenReturn(Optional.of(accountBranch1Default));
-        when(branchBankAccountRepository.findById(102L)).thenReturn(Optional.of(accountBranch1Secondary));
-        when(branchBankAccountRepository.findById(201L)).thenReturn(Optional.of(accountBranch2Default));
-        when(branchBankAccountRepository.findById(103L)).thenReturn(Optional.of(accountBranch1Inactive));
-
-        when(branchBankAccountRepository.findByIdForUpdate(101L)).thenReturn(Optional.of(accountBranch1Default));
-        when(branchBankAccountRepository.findByIdForUpdate(102L)).thenReturn(Optional.of(accountBranch1Secondary));
-        when(branchBankAccountRepository.findByIdForUpdate(201L)).thenReturn(Optional.of(accountBranch2Default));
-        when(branchBankAccountRepository.findByIdForUpdate(103L)).thenReturn(Optional.of(accountBranch1Inactive));
-
-        when(branchBankAccountRepository.findByBranch_BranchIdAndIsDefaultTrueAndIsActiveTrue(1L))
-                .thenReturn(Optional.of(accountBranch1Default));
-        when(branchBankAccountRepository.findByBranch_BranchIdAndIsDefaultTrueAndIsActiveTrue(2L))
-                .thenReturn(Optional.of(accountBranch2Default));
-
-        when(branchBankAccountRepository.findByBranch_BranchIdAndIsActiveTrueOrderByIsDefaultDescCreatedAtDesc(1L))
-                .thenReturn(List.of(accountBranch1Default, accountBranch1Secondary));
-
         when(branchRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(branch1));
         when(branchRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(branch2));
-        when(branchBankAccountRepository.findDuplicates(anyLong(), anyString(), anyString())).thenReturn(Collections.emptyList());
+        when(branchRepository.findAll()).thenReturn(List.of(branch1, branch2));
+        when(branchRepository.findAllByOrderByBranchNameAsc()).thenReturn(List.of(branch1, branch2));
+        when(branchRepository.save(any(Branch.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(branchRepository.saveAndFlush(any(Branch.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        when(branchBankAccountRepository.save(any(BranchBankAccount.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        when(paymentRepository.save(any(Payment.class))).thenAnswer(invocation -> {
-            Payment p = invocation.getArgument(0);
+        when(financialTransactionRepository.save(any(FinancialTransaction.class))).thenAnswer(invocation -> {
+            FinancialTransaction p = invocation.getArgument(0);
             if (p.getPaymentId() == null) {
                 p.setPaymentId(999L);
             }
@@ -303,7 +280,7 @@ public class BranchBankAccountAndVietQrUnitTest {
 
         assertFalse(accountBranch1Default.getIsActive(), "Tài khoản phải chuyển sang ngừng hoạt động");
         assertFalse(accountBranch1Default.getIsDefault(), "Tài khoản ngừng hoạt động không được tiếp tục giữ cờ mặc định");
-        verify(branchBankAccountRepository, atLeastOnce()).save(accountBranch1Default);
+        verify(branchRepository, atLeastOnce()).saveAndFlush(branch1);
     }
 
     @Test
@@ -328,10 +305,6 @@ public class BranchBankAccountAndVietQrUnitTest {
     @Test
     @DisplayName("Kiểm thử 3: Đặt mặc định đồng thời giữa nhiều tài khoản trong cùng chi nhánh -> Chỉ duy nhất 1 mặc định")
     void test3_concurrentSetDefault_ensuresSingleDefault() throws InterruptedException {
-        // Giả lập danh sách tài khoản trong chi nhánh 1
-        List<BranchBankAccount> branchAccounts = new ArrayList<>(List.of(accountBranch1Default, accountBranch1Secondary));
-        when(branchBankAccountRepository.findByBranchIdForUpdate(1L)).thenReturn(branchAccounts);
-
         int threadCount = 4;
         ExecutorService executor = Executors.newFixedThreadPool(threadCount);
         CountDownLatch startLatch = new CountDownLatch(1);
@@ -344,7 +317,7 @@ public class BranchBankAccountAndVietQrUnitTest {
                 try {
                     startLatch.await();
                     // Đồng bộ hóa cấp dịch vụ / database transaction lock
-                    synchronized (branchAccounts) {
+                    synchronized (branch1) {
                         branchBankAccountService.setDefaultAccount(targetAccountId, 5L, "127.0.0.1");
                     }
                     successCount.incrementAndGet();
@@ -360,7 +333,7 @@ public class BranchBankAccountAndVietQrUnitTest {
         executor.shutdown();
 
         // Kiểm tra tính nhất quán: trong branch 1, tối đa và chính xác 1 tài khoản là mặc định
-        long defaultCount = branchAccounts.stream().filter(b -> Boolean.TRUE.equals(b.getIsDefault())).count();
+        long defaultCount = branch1.getBankAccountsSafe().stream().filter(b -> Boolean.TRUE.equals(b.getIsDefault())).count();
         assertEquals(1, defaultCount, "Bắt buộc chỉ có duy nhất 1 tài khoản mặc định cho chi nhánh sau khi thực thi đồng thời");
     }
 
@@ -403,7 +376,7 @@ public class BranchBankAccountAndVietQrUnitTest {
         request.setTransactionRef("VCB-TX-999888"); // Mã thực tế kế toán ghi nhận
         request.setIdempotencyKey("IDEMP-DEP-001");
 
-        Payment saved = paymentService.processAdvanceDeposit(request, 5L);
+        FinancialTransaction saved = paymentService.processAdvanceDeposit(request, 5L);
 
         assertNotNull(saved);
         assertEquals(PaymentType.ADVANCE_DEPOSIT, saved.getPaymentType());
@@ -412,7 +385,7 @@ public class BranchBankAccountAndVietQrUnitTest {
         assertNull(saved.getInvoice(), "Giao dịch nộp tạm ứng không bắt buộc invoiceId");
 
         // Kiểm tra snapshot ngân hàng
-        assertNotNull(saved.getBankAccount(), "Phải lưu liên kết tài khoản ngân hàng");
+        assertNotNull(saved.getBankAccountId(), "Phải lưu liên kết tài khoản ngân hàng");
         assertEquals("970436", saved.getBankBin());
         assertEquals("Vietcombank", saved.getBankName());
         assertEquals("0011004328888", saved.getBankAccountNumber());
@@ -430,20 +403,20 @@ public class BranchBankAccountAndVietQrUnitTest {
     @Test
     @DisplayName("Kiểm thử 5a: Tài khoản đã có giao dịch không thể bị xóa cứng")
     void test5a_referencedAccount_cannotBeDeleted() {
-        when(paymentRepository.existsByBankAccount_AccountId(101L)).thenReturn(true);
+        when(financialTransactionRepository.countByBankAccountIdNative(101L)).thenReturn(1L);
 
         IllegalStateException ex = assertThrows(IllegalStateException.class, () ->
                 branchBankAccountService.deleteAccount(101L, 5L, "127.0.0.1"));
 
         assertTrue(ex.getMessage().contains("không thể xóa cứng"),
                 "Tài khoản đã tham chiếu phải bị chặn xóa cứng");
-        verify(branchBankAccountRepository, never()).delete(any());
+        verify(branchRepository, never()).saveAndFlush(any());
     }
 
     @Test
     @DisplayName("Kiểm thử 5b: Tài khoản đã có giao dịch không thể thay đổi số tài khoản hoặc ngân hàng")
     void test5b_referencedAccount_cannotChangeAccountNumberOrBank() {
-        when(paymentRepository.existsByBankAccount_AccountId(101L)).thenReturn(true);
+        when(financialTransactionRepository.countByBankAccountIdNative(101L)).thenReturn(1L);
 
         BranchBankAccountDTO updateDto = BranchBankAccountDTO.builder()
                 .branchId(1L)
@@ -472,8 +445,6 @@ public class BranchBankAccountAndVietQrUnitTest {
         branch3.setBranchId(3L);
         branch3.setBranchName("Cơ sở Gò Vấp");
         when(branchRepository.findById(3L)).thenReturn(Optional.of(branch3));
-        when(branchBankAccountRepository.findByBranch_BranchIdAndIsActiveTrueOrderByIsDefaultDescCreatedAtDesc(3L))
-                .thenReturn(Collections.emptyList());
 
         // Kiểm tra sinh QR
         PaymentQrInfoDTO qrInfo = branchBankAccountService.getQrInfo(3L, null, null, null, new BigDecimal("1000000"), "TT001");
@@ -511,12 +482,12 @@ public class BranchBankAccountAndVietQrUnitTest {
     @Test
     @DisplayName("Kiểm thử 7: Giao dịch chuyển khoản cũ không có snapshot vẫn tương thích và xem được")
     void test7_oldPaymentWithoutSnapshot_readable() {
-        Payment oldPayment = new Payment();
+        FinancialTransaction oldPayment = new FinancialTransaction();
         oldPayment.setPaymentId(501L);
         oldPayment.setPaymentCode("TT-OLD-001");
         oldPayment.setPaymentMethod(PaymentMethod.BANK_TRANSFER);
         oldPayment.setAmount(new BigDecimal("1500000.00"));
-        oldPayment.setBankAccount(null);
+        oldPayment.setBankAccountId(null);
         oldPayment.setBankBin(null);
         oldPayment.setBankName(null);
         oldPayment.setBankAccountNumber(null);
@@ -524,12 +495,12 @@ public class BranchBankAccountAndVietQrUnitTest {
         oldPayment.setExpectedTransferContent(null);
         oldPayment.setTransactionRef("OLD-REF-99");
 
-        when(paymentRepository.findWithDetailsById(501L)).thenReturn(Optional.of(oldPayment));
+        when(financialTransactionRepository.findWithDetailsById(501L)).thenReturn(Optional.of(oldPayment));
 
-        Payment retrieved = paymentService.getPaymentById(501L);
+        FinancialTransaction retrieved = paymentService.getPaymentById(501L);
         assertNotNull(retrieved);
         assertEquals(PaymentMethod.BANK_TRANSFER, retrieved.getPaymentMethod());
-        assertNull(retrieved.getBankAccount());
+        assertNull(retrieved.getBankAccountId());
         assertNull(retrieved.getBankBin());
         assertEquals("OLD-REF-99", retrieved.getTransactionRef());
     }
@@ -612,10 +583,11 @@ public class BranchBankAccountAndVietQrUnitTest {
     @Test
     @DisplayName("Kiểm thử 12c: Trùng chi nhánh + ngân hàng + STK -> Bị từ chối")
     void test12c_duplicateAccount_throwsException() {
-        BranchBankAccount existing = new BranchBankAccount();
+        BranchBankAccountVO existing = new BranchBankAccountVO();
         existing.setAccountId(888L);
-        when(branchBankAccountRepository.findDuplicates(1L, "970436", "001100223344"))
-                .thenReturn(List.of(existing));
+        existing.setBankBin("970436");
+        existing.setAccountNumber("001100223344");
+        branch1.getBankAccountsSafe().add(existing);
 
         BranchBankAccountDTO dto = BranchBankAccountDTO.builder()
                 .branchId(1L)

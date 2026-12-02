@@ -34,17 +34,11 @@ import static org.mockito.Mockito.*;
 public class LoyaltyAndPromotionUnitTest {
 
     @Mock
-    private MembershipTierRepository membershipTierRepository;
-    @Mock
-    private PatientLoyaltyWalletRepository patientLoyaltyWalletRepository;
-    @Mock
-    private PointTransactionRepository pointTransactionRepository;
+    private PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository;
     @Mock
     private PatientProfileRepository patientProfileRepository;
     @Mock
     private PromotionRepository promotionRepository;
-    @Mock
-    private PatientVoucherRepository patientVoucherRepository;
     @Mock
     private BranchRepository branchRepository;
     @Mock
@@ -54,29 +48,29 @@ public class LoyaltyAndPromotionUnitTest {
     private LoyaltyService loyaltyService;
     private PromotionService promotionService;
 
-    private MembershipTier standardTier;
-    private MembershipTier silverTier;
-    private MembershipTier goldTier;
-    private MembershipTier diamondTier;
+    private Promotion standardTier;
+    private Promotion silverTier;
+    private Promotion goldTier;
+    private Promotion diamondTier;
 
     private PatientProfile mockPatient;
-    private PatientLoyaltyWallet mockWallet;
 
     @BeforeEach
     void setUp() {
         membershipTierService = new MembershipTierServiceImpl(
-                membershipTierRepository, patientLoyaltyWalletRepository, patientProfileRepository
+                promotionRepository, patientProfileRepository
         );
         loyaltyService = new LoyaltyServiceImpl(
-                patientLoyaltyWalletRepository, pointTransactionRepository, patientProfileRepository,
-                membershipTierRepository, membershipTierService
+                patientLoyaltyLedgerRepository, patientProfileRepository,
+                promotionRepository, membershipTierService
         );
         promotionService = new PromotionServiceImpl(
-                promotionRepository, patientVoucherRepository, patientProfileRepository,
-                membershipTierRepository, serviceRepository, branchRepository
+                promotionRepository, patientLoyaltyLedgerRepository, patientProfileRepository,
+                serviceRepository, branchRepository
         );
 
-        standardTier = new MembershipTier();
+        standardTier = new Promotion();
+        standardTier.setRecordKind(PromotionRecordKind.MEMBERSHIP_TIER);
         standardTier.setTierId(1L);
         standardTier.setTierCode("STANDARD");
         standardTier.setTierName("Tiêu chuẩn");
@@ -87,7 +81,8 @@ public class LoyaltyAndPromotionUnitTest {
         standardTier.setDisplayOrder(1);
         standardTier.setIsActive(true);
 
-        silverTier = new MembershipTier();
+        silverTier = new Promotion();
+        silverTier.setRecordKind(PromotionRecordKind.MEMBERSHIP_TIER);
         silverTier.setTierId(2L);
         silverTier.setTierCode("SILVER");
         silverTier.setTierName("Bạc");
@@ -98,7 +93,8 @@ public class LoyaltyAndPromotionUnitTest {
         silverTier.setDisplayOrder(2);
         silverTier.setIsActive(true);
 
-        goldTier = new MembershipTier();
+        goldTier = new Promotion();
+        goldTier.setRecordKind(PromotionRecordKind.MEMBERSHIP_TIER);
         goldTier.setTierId(3L);
         goldTier.setTierCode("GOLD");
         goldTier.setTierName("Vàng");
@@ -109,7 +105,8 @@ public class LoyaltyAndPromotionUnitTest {
         goldTier.setDisplayOrder(3);
         goldTier.setIsActive(true);
 
-        diamondTier = new MembershipTier();
+        diamondTier = new Promotion();
+        diamondTier.setRecordKind(PromotionRecordKind.MEMBERSHIP_TIER);
         diamondTier.setTierId(4L);
         diamondTier.setTierCode("DIAMOND");
         diamondTier.setTierName("Kim cương");
@@ -125,11 +122,8 @@ public class LoyaltyAndPromotionUnitTest {
         mockPatient.setFullName("Nguyễn Văn Bệnh Nhân");
         mockPatient.setMembershipTier(standardTier);
 
-        mockWallet = new PatientLoyaltyWallet();
-        mockWallet.setWalletId(100L);
-        mockWallet.setPatientProfile(mockPatient);
-        mockWallet.setCurrentPoints(50);
-        mockWallet.setTotalSpentAmount(new BigDecimal("1000000.00"));
+        mockPatient.setLoyaltyPointsBalance(50);
+        mockPatient.setTotalAccumulatedSpend(new BigDecimal("1000000.00"));
     }
 
     // ==================== FT19: Membership Tier Tests ====================
@@ -147,19 +141,19 @@ public class LoyaltyAndPromotionUnitTest {
         dto.setDisplayOrder(5);
         dto.setIsActive(true);
 
-        when(membershipTierRepository.existsByTierCode("PLATINUM")).thenReturn(false);
-        when(membershipTierRepository.save(any(MembershipTier.class))).thenAnswer(i -> {
-            MembershipTier t = i.getArgument(0);
+        when(promotionRepository.existsByPromoCode("PLATINUM")).thenReturn(false);
+        when(promotionRepository.save(any(Promotion.class))).thenAnswer(i -> {
+            Promotion t = i.getArgument(0);
             t.setTierId(5L);
             return t;
         });
 
-        MembershipTier created = membershipTierService.createTier(dto);
+        Promotion created = membershipTierService.createTier(dto);
 
         assertNotNull(created);
         assertEquals("PLATINUM", created.getTierCode());
         assertEquals(new BigDecimal("12.00"), created.getDiscountPercent());
-        verify(membershipTierRepository).save(any(MembershipTier.class));
+        verify(promotionRepository).save(any(Promotion.class));
     }
 
     @Test
@@ -169,7 +163,7 @@ public class LoyaltyAndPromotionUnitTest {
         dto.setTierCode("GOLD");
         dto.setTierName("Vàng mới");
 
-        when(membershipTierRepository.existsByTierCode("GOLD")).thenReturn(true);
+        when(promotionRepository.existsByPromoCode("GOLD")).thenReturn(true);
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> membershipTierService.createTier(dto));
         assertTrue(ex.getMessage().contains("đã tồn tại"));
@@ -178,11 +172,11 @@ public class LoyaltyAndPromotionUnitTest {
     @Test
     @DisplayName("FT19 - Xếp hạng chỉ dựa vào tổng chi tiêu lũy kế, chọn hạng cao nhất đủ điều kiện")
     void testFindQualifyingTier_CumulativeSpendingOnly() {
-        List<MembershipTier> activeTiers = List.of(standardTier, silverTier, goldTier, diamondTier);
-        when(membershipTierRepository.findByIsActiveTrueOrderByMinTotalSpentAsc()).thenReturn(activeTiers);
+        List<Promotion> activeTiers = List.of(standardTier, silverTier, goldTier, diamondTier);
+        when(promotionRepository.findByRecordKindAndIsActiveTrueOrderByMinAccumulatedSpendAsc(PromotionRecordKind.MEMBERSHIP_TIER)).thenReturn(activeTiers);
 
         // Chi tiêu 25,000,000 VND -> đạt GOLD (ngưỡng 20M, chưa tới DIAMOND 50M)
-        MembershipTier qualifying = membershipTierService.findHighestQualifyingTier(new BigDecimal("25000000.00"));
+        Promotion qualifying = membershipTierService.findHighestQualifyingTier(new BigDecimal("25000000.00"));
         assertNotNull(qualifying);
         assertEquals("GOLD", qualifying.getTierCode());
 
@@ -200,8 +194,8 @@ public class LoyaltyAndPromotionUnitTest {
     @Test
     @DisplayName("FT19 - Không cho phép vô hiệu hóa hạng cơ sở duy nhất (chi tiêu tối thiểu 0 VND)")
     void testDeactivateBaseTier_ThrowsException() {
-        when(membershipTierRepository.findById(1L)).thenReturn(Optional.of(standardTier));
-        when(membershipTierRepository.findByIsActiveTrueOrderByMinTotalSpentAsc()).thenReturn(List.of(standardTier));
+        when(promotionRepository.findById(1L)).thenReturn(Optional.of(standardTier));
+        when(promotionRepository.findByRecordKindAndIsActiveTrueOrderByMinAccumulatedSpendAsc(PromotionRecordKind.MEMBERSHIP_TIER)).thenReturn(List.of(standardTier));
 
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> membershipTierService.toggleTierStatus(1L));
         assertTrue(ex.getMessage().contains("Không thể vô hiệu hóa hạng"));
@@ -218,77 +212,77 @@ public class LoyaltyAndPromotionUnitTest {
         invoice.setInvoiceCode("HD-001");
         invoice.setPatientProfile(mockPatient);
 
-        Payment payment = new Payment();
+        FinancialTransaction payment = new FinancialTransaction();
         payment.setPaymentId(501L);
         payment.setInvoice(invoice);
         payment.setPatientProfile(mockPatient);
         payment.setAmount(new BigDecimal("2000000.00")); // 2M / 10,000 = 200 điểm
 
-        when(pointTransactionRepository.existsByPayment_PaymentId(501L)).thenReturn(false);
-        when(patientLoyaltyWalletRepository.findByProfileIdForUpdate(10L)).thenReturn(Optional.of(mockWallet));
+        when(patientLoyaltyLedgerRepository.existsByReferenceTypeAndReferenceId("PAYMENT", 501L)).thenReturn(false);
+        when(patientProfileRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(mockPatient));
         when(patientProfileRepository.findById(10L)).thenReturn(Optional.of(mockPatient));
-        when(patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(10L)).thenReturn(Optional.of(mockWallet));
-        when(membershipTierRepository.findByIsActiveTrueOrderByMinTotalSpentAsc())
+        lenient().when(patientProfileRepository.findById(10L)).thenReturn(Optional.of(mockPatient));
+        when(promotionRepository.findByRecordKindAndIsActiveTrueOrderByMinAccumulatedSpendAsc(PromotionRecordKind.MEMBERSHIP_TIER))
                 .thenReturn(List.of(standardTier, silverTier, goldTier, diamondTier));
 
         loyaltyService.recordPaymentPoints(payment);
 
         // Điểm ban đầu 50 + 200 = 250
-        assertEquals(250, mockWallet.getCurrentPoints());
+        assertEquals(250, mockPatient.getLoyaltyPointsBalance());
         // Tổng chi tiêu ban đầu 1M + 2M = 3M
-        assertEquals(new BigDecimal("3000000.00"), mockWallet.getTotalSpentAmount());
-        verify(pointTransactionRepository).save(any(PointTransaction.class));
-        verify(patientLoyaltyWalletRepository).save(mockWallet);
+        assertEquals(new BigDecimal("3000000.00"), mockPatient.getTotalAccumulatedSpend());
+        verify(patientLoyaltyLedgerRepository).save(any(PatientLoyaltyLedger.class));
+        verify(patientProfileRepository).save(mockPatient);
 
         // Gọi lần 2 với cùng payment -> Hệ thống kiểm tra existsByPayment_PaymentId và bỏ qua (idempotency)
-        reset(patientLoyaltyWalletRepository, pointTransactionRepository);
-        when(pointTransactionRepository.existsByPayment_PaymentId(501L)).thenReturn(true);
+        reset(patientLoyaltyLedgerRepository);
+        when(patientLoyaltyLedgerRepository.existsByReferenceTypeAndReferenceId("PAYMENT", 501L)).thenReturn(true);
 
         loyaltyService.recordPaymentPoints(payment);
 
-        verify(pointTransactionRepository, never()).save(any(PointTransaction.class));
-        verify(patientLoyaltyWalletRepository, never()).save(any(PatientLoyaltyWallet.class));
+        verify(patientLoyaltyLedgerRepository, never()).save(any(PatientLoyaltyLedger.class));
+        verify(patientProfileRepository, never()).save(any(PatientProfile.class));
     }
 
     @Test
     @DisplayName("FT19 - Khấu trừ điểm và chi tiêu tích lũy khi hoàn tiền")
     void testRecordRefundAdjustment() {
         mockPatient.setMembershipTier(silverTier);
-        mockWallet.setCurrentPoints(300);
-        mockWallet.setTotalSpentAmount(new BigDecimal("10000000.00"));
+        mockPatient.setLoyaltyPointsBalance(300);
+        mockPatient.setTotalAccumulatedSpend(new BigDecimal("10000000.00"));
 
         Invoice invoice = new Invoice();
         invoice.setInvoiceId(102L);
         invoice.setInvoiceCode("HD-002");
         invoice.setPatientProfile(mockPatient);
 
-        Refund refund = new Refund();
-        refund.setRefundId(601L);
+        FinancialTransaction refund = new FinancialTransaction();
+        refund.setTxId(601L);
         refund.setInvoice(invoice);
         refund.setPatientProfile(mockPatient);
         refund.setAmount(new BigDecimal("1000000.00")); // 1M / 10,000 = 100 điểm cần trừ
 
-        when(patientLoyaltyWalletRepository.findByProfileIdForUpdate(10L)).thenReturn(Optional.of(mockWallet));
+        when(patientProfileRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(mockPatient));
         when(patientProfileRepository.findById(10L)).thenReturn(Optional.of(mockPatient));
-        when(patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(10L)).thenReturn(Optional.of(mockWallet));
-        when(membershipTierRepository.findByIsActiveTrueOrderByMinTotalSpentAsc())
+        lenient().when(patientProfileRepository.findById(10L)).thenReturn(Optional.of(mockPatient));
+        when(promotionRepository.findByRecordKindAndIsActiveTrueOrderByMinAccumulatedSpendAsc(PromotionRecordKind.MEMBERSHIP_TIER))
                 .thenReturn(List.of(standardTier, silverTier, goldTier, diamondTier));
 
         loyaltyService.recordRefundAdjustment(refund);
 
         // Điểm còn 300 - 100 = 200
-        assertEquals(200, mockWallet.getCurrentPoints());
+        assertEquals(200, mockPatient.getLoyaltyPointsBalance());
         // Chi tiêu còn 10M - 1M = 9M
-        assertEquals(new BigDecimal("9000000.00"), mockWallet.getTotalSpentAmount());
-        verify(pointTransactionRepository).save(argThat(pt ->
-                pt.getTransactionType() == PointTransactionType.ADJUST && pt.getPoints() == -100
+        assertEquals(new BigDecimal("9000000.00"), mockPatient.getTotalAccumulatedSpend());
+        verify(patientLoyaltyLedgerRepository).save(argThat(pt ->
+                pt.getEntryType() == LoyaltyLedgerEntryType.POINT_ADJUST && pt.getPointsDelta() == -100
         ));
     }
 
     @Test
     @DisplayName("FT19 - Nhân viên điều chỉnh điểm thủ công có ghi log giao dịch")
     void testAdjustPoints_Manual() {
-        mockWallet.setCurrentPoints(100);
+        mockPatient.setLoyaltyPointsBalance(100);
 
         PointAdjustmentDTO dto = new PointAdjustmentDTO();
         dto.setProfileId(10L);
@@ -296,13 +290,13 @@ public class LoyaltyAndPromotionUnitTest {
         dto.setReason("Thưởng sinh nhật khách hàng");
 
         when(patientProfileRepository.findById(10L)).thenReturn(Optional.of(mockPatient));
-        when(patientLoyaltyWalletRepository.findByProfileIdForUpdate(10L)).thenReturn(Optional.of(mockWallet));
+        when(patientProfileRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(mockPatient));
 
         loyaltyService.adjustPoints(dto, 99L);
 
-        assertEquals(150, mockWallet.getCurrentPoints());
-        verify(pointTransactionRepository).save(argThat(pt ->
-                pt.getTransactionType() == PointTransactionType.ADJUST
+        assertEquals(150, mockPatient.getLoyaltyPointsBalance());
+        verify(patientLoyaltyLedgerRepository).save(argThat(pt ->
+                pt.getEntryType() == LoyaltyLedgerEntryType.POINT_ADJUST
                         && pt.getPoints() == 50
                         && pt.getBalanceAfter() == 150
         ));
@@ -352,20 +346,20 @@ public class LoyaltyAndPromotionUnitTest {
 
         when(promotionRepository.findById(201L)).thenReturn(Optional.of(promo));
         when(patientProfileRepository.findById(10L)).thenReturn(Optional.of(mockPatient));
-        when(patientVoucherRepository.save(any(PatientVoucher.class))).thenAnswer(i -> i.getArgument(0));
+        when(patientLoyaltyLedgerRepository.save(any(PatientLoyaltyLedger.class))).thenAnswer(i -> i.getArgument(0));
 
         IssueVoucherDTO issueDTO = new IssueVoucherDTO();
         issueDTO.setPromotionId(201L);
         issueDTO.setPatientProfileIds(List.of(10L));
         issueDTO.setExpiresAt(LocalDateTime.now().plusDays(30));
 
-        List<PatientVoucher> vouchers = promotionService.issueVouchers(issueDTO);
+        List<PatientLoyaltyLedger> vouchers = promotionService.issueVouchers(issueDTO);
 
         assertNotNull(vouchers);
         assertEquals(1, vouchers.size());
         assertEquals(VoucherStatus.AVAILABLE, vouchers.get(0).getStatus());
         assertEquals(mockPatient, vouchers.get(0).getPatientProfile());
-        verify(patientVoucherRepository).save(any(PatientVoucher.class));
+        verify(patientLoyaltyLedgerRepository).save(any(PatientLoyaltyLedger.class));
     }
 
     @Test
@@ -404,8 +398,8 @@ public class LoyaltyAndPromotionUnitTest {
     @DisplayName("FT19 - Bảo toàn chi tiêu lẻ tích lũy qua nhiều đợt thanh toán nhỏ (15.000 + 15.000 = 3 điểm)")
     void testRecordPaymentPoints_CumulativeFractionalSpendingPreserved() {
         mockPatient.setMembershipTier(standardTier); // spendPerPoint = 10,000 VND
-        mockWallet.setCurrentPoints(0);
-        mockWallet.setTotalSpentAmount(BigDecimal.ZERO);
+        mockPatient.setLoyaltyPointsBalance(0);
+        mockPatient.setTotalAccumulatedSpend(BigDecimal.ZERO);
 
         Invoice invoice = new Invoice();
         invoice.setInvoiceId(103L);
@@ -413,37 +407,37 @@ public class LoyaltyAndPromotionUnitTest {
         invoice.setPatientProfile(mockPatient);
 
         // Thanh toán đợt 1: 15.000 VND -> Floor(15.000/10.000) - Floor(0) = 1 điểm. Còn dư 5.000 VND chi tiêu lẻ
-        Payment payment1 = new Payment();
+        FinancialTransaction payment1 = new FinancialTransaction();
         payment1.setPaymentId(701L);
         payment1.setInvoice(invoice);
         payment1.setPatientProfile(mockPatient);
         payment1.setAmount(new BigDecimal("15000.00"));
 
-        when(pointTransactionRepository.existsByPayment_PaymentId(701L)).thenReturn(false);
-        when(patientLoyaltyWalletRepository.findByProfileIdForUpdate(10L)).thenReturn(Optional.of(mockWallet));
+        when(patientLoyaltyLedgerRepository.existsByReferenceTypeAndReferenceId("PAYMENT", 701L)).thenReturn(false);
+        when(patientProfileRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(mockPatient));
         when(patientProfileRepository.findById(10L)).thenReturn(Optional.of(mockPatient));
-        when(patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(10L)).thenReturn(Optional.of(mockWallet));
-        when(membershipTierRepository.findByIsActiveTrueOrderByMinTotalSpentAsc())
+        lenient().when(patientProfileRepository.findById(10L)).thenReturn(Optional.of(mockPatient));
+        when(promotionRepository.findByRecordKindAndIsActiveTrueOrderByMinAccumulatedSpendAsc(PromotionRecordKind.MEMBERSHIP_TIER))
                 .thenReturn(List.of(standardTier, silverTier, goldTier, diamondTier));
 
         loyaltyService.recordPaymentPoints(payment1);
-        assertEquals(1, mockWallet.getCurrentPoints());
-        assertEquals(new BigDecimal("15000.00"), mockWallet.getTotalSpentAmount());
+        assertEquals(1, mockPatient.getLoyaltyPointsBalance());
+        assertEquals(new BigDecimal("15000.00"), mockPatient.getTotalAccumulatedSpend());
 
         // Thanh toán đợt 2: 15.000 VND nữa -> Tổng chi tiêu = 30.000 VND.
         // Floor(30.000/10.000) - Floor(15.000/10.000) = 3 - 1 = 2 điểm!
-        Payment payment2 = new Payment();
+        FinancialTransaction payment2 = new FinancialTransaction();
         payment2.setPaymentId(702L);
         payment2.setInvoice(invoice);
         payment2.setPatientProfile(mockPatient);
         payment2.setAmount(new BigDecimal("15000.00"));
 
-        when(pointTransactionRepository.existsByPayment_PaymentId(702L)).thenReturn(false);
+        when(patientLoyaltyLedgerRepository.existsByReferenceTypeAndReferenceId("PAYMENT", 702L)).thenReturn(false);
         loyaltyService.recordPaymentPoints(payment2);
 
         // Tổng điểm nhận được qua 2 lần = 1 + 2 = 3 điểm (tương ứng chính xác 30.000 / 10.000, không mất phần lẻ!)
-        assertEquals(3, mockWallet.getCurrentPoints());
-        assertEquals(new BigDecimal("30000.00"), mockWallet.getTotalSpentAmount());
+        assertEquals(3, mockPatient.getLoyaltyPointsBalance());
+        assertEquals(new BigDecimal("30000.00"), mockPatient.getTotalAccumulatedSpend());
     }
 
     // ==================== FT19: Membership Tier Controller & Service Tests ====================
@@ -462,11 +456,11 @@ public class LoyaltyAndPromotionUnitTest {
         dto.setDisplayOrder(2);
         dto.setIsActive(true);
 
-        when(membershipTierRepository.findById(2L)).thenReturn(Optional.of(silverTier));
-        when(membershipTierRepository.existsByTierCodeAndTierIdNot("SILVER_VIP", 2L)).thenReturn(false);
-        when(membershipTierRepository.save(any(MembershipTier.class))).thenAnswer(i -> i.getArgument(0));
+        when(promotionRepository.findById(2L)).thenReturn(Optional.of(silverTier));
+        when(promotionRepository.existsByPromoCodeAndPromotionIdNot("SILVER_VIP", 2L)).thenReturn(false);
+        when(promotionRepository.save(any(Promotion.class))).thenAnswer(i -> i.getArgument(0));
 
-        MembershipTier updated = membershipTierService.updateTier(2L, dto);
+        Promotion updated = membershipTierService.updateTier(2L, dto);
 
         assertNotNull(updated);
         assertEquals(2L, updated.getTierId());
@@ -474,7 +468,7 @@ public class LoyaltyAndPromotionUnitTest {
         assertEquals("Hội viên Bạc VIP", updated.getTierName());
         assertEquals(new BigDecimal("6.00"), updated.getDiscountPercent());
         assertEquals(new BigDecimal("10.00"), updated.getPointValue());
-        verify(membershipTierRepository).save(silverTier);
+        verify(promotionRepository).save(silverTier);
     }
 
     @Test
@@ -490,13 +484,13 @@ public class LoyaltyAndPromotionUnitTest {
         dto.setPointValue(new BigDecimal("10.00"));
         dto.setDisplayOrder(2);
 
-        when(membershipTierRepository.findById(2L)).thenReturn(Optional.of(silverTier));
-        when(membershipTierRepository.existsByTierCodeAndTierIdNot("GOLD", 2L)).thenReturn(true);
+        when(promotionRepository.findById(2L)).thenReturn(Optional.of(silverTier));
+        when(promotionRepository.existsByPromoCodeAndPromotionIdNot("GOLD", 2L)).thenReturn(true);
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
                 membershipTierService.updateTier(2L, dto));
         assertTrue(ex.getMessage().contains("đã được sử dụng"));
-        verify(membershipTierRepository, never()).save(any(MembershipTier.class));
+        verify(promotionRepository, never()).save(any(Promotion.class));
     }
 
     @Test
@@ -521,9 +515,9 @@ public class LoyaltyAndPromotionUnitTest {
         dto.setDisplayOrder(5);
         dto.setIsActive(true);
 
-        when(membershipTierRepository.existsByTierCode("PLATINUM")).thenReturn(false);
-        when(membershipTierRepository.save(any(MembershipTier.class))).thenAnswer(i -> {
-            MembershipTier t = i.getArgument(0);
+        when(promotionRepository.existsByPromoCode("PLATINUM")).thenReturn(false);
+        when(promotionRepository.save(any(Promotion.class))).thenAnswer(i -> {
+            Promotion t = i.getArgument(0);
             t.setTierId(5L);
             return t;
         });
@@ -561,7 +555,7 @@ public class LoyaltyAndPromotionUnitTest {
         dto.setPointValue(new BigDecimal("10.00"));
         dto.setDisplayOrder(3);
 
-        when(membershipTierRepository.existsByTierCode("GOLD")).thenReturn(true);
+        when(promotionRepository.existsByPromoCode("GOLD")).thenReturn(true);
 
         org.springframework.validation.BeanPropertyBindingResult bindingResult =
                 new org.springframework.validation.BeanPropertyBindingResult(dto, "tierForm");

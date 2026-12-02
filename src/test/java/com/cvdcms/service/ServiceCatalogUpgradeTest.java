@@ -1,14 +1,13 @@
 package com.cvdcms.service;
 
+import com.cvdcms.DTO.ServiceCategoryDTO;
 import com.cvdcms.DTO.ServiceCreateDTO;
 import com.cvdcms.DTO.ServiceUpdateDTO;
 import com.cvdcms.controller.AdminServiceCatalogController;
 import com.cvdcms.entity.Service;
-import com.cvdcms.entity.ServiceCategory;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.ServiceStatus;
 import com.cvdcms.entity.enums.ServiceType;
-import com.cvdcms.repository.ServiceCategoryRepository;
 import com.cvdcms.repository.ServiceRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.impl.ServiceCatalogServiceImpl;
@@ -50,15 +49,12 @@ class ServiceCatalogUpgradeTest {
     private ServiceRepository serviceRepository;
 
     @Mock
-    private ServiceCategoryRepository categoryRepository;
-
-    @Mock
     private UserRepository userRepository;
 
     private Validator validator;
     private ServiceCatalogServiceImpl serviceCatalogService;
     private AdminServiceCatalogController controller;
-    private ServiceCategory activeCategory;
+    private ServiceCategoryDTO activeCategory;
     private final List<Path> createdTestFiles = new ArrayList<>();
 
     @BeforeEach
@@ -66,12 +62,11 @@ class ServiceCatalogUpgradeTest {
         validator = Validation.buildDefaultValidatorFactory().getValidator();
         serviceCatalogService = new ServiceCatalogServiceImpl(
                 serviceRepository,
-                categoryRepository,
                 validator
         );
         controller = new AdminServiceCatalogController(serviceCatalogService, userRepository);
 
-        activeCategory = new ServiceCategory();
+        activeCategory = new ServiceCategoryDTO();
         activeCategory.setCategoryId(1L);
         activeCategory.setCategoryCode("NHA_CHU");
         activeCategory.setCategoryName("Nha chu & Điều trị nướu");
@@ -79,7 +74,9 @@ class ServiceCatalogUpgradeTest {
         activeCategory.setDisplayOrder(1);
         activeCategory.setIsActive(true);
 
-        when(categoryRepository.findById(1L)).thenReturn(Optional.of(activeCategory));
+        Service seed = new Service();
+        seed.setCategory(activeCategory);
+        when(serviceRepository.findAll()).thenReturn(List.of(seed));
     }
 
     @AfterEach

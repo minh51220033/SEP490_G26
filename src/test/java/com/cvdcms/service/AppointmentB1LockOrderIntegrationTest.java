@@ -3,8 +3,8 @@ package com.cvdcms.service;
 import com.cvdcms.DTO.ReExaminationResponseDTO;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
-import com.cvdcms.entity.AccountPatientProfile;
-import com.cvdcms.repository.AccountPatientProfileRepository;
+import com.cvdcms.entity.vo.BranchSessionPoliciesVO;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.service.PortalAppointmentService;
 import com.cvdcms.repository.ReceptionCheckInKeyRepository;
 import com.cvdcms.service.ReceptionService;
@@ -182,16 +182,10 @@ class AppointmentB1LockOrderIntegrationTest {
     @Autowired private ReceptionService receptionService;
 
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoleRepository roleRepository;
-    @Autowired private PermissionRepository permissionRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
-    @Autowired private AccountPatientProfileRepository accountPatientProfileRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository branchAssignmentRepository;
-    @Autowired private WorkShiftRepository workShiftRepository;
-    @Autowired private StaffScheduleRepository staffScheduleRepository;
-    @Autowired private AppointmentSessionPolicyRepository sessionPolicyRepository;
+    @Autowired private StaffShiftRepository staffShiftRepository;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private CrmTaskRepository careTaskRepository;
     @Autowired private ReceptionVisitRepository visitRepository;
@@ -208,9 +202,6 @@ class AppointmentB1LockOrderIntegrationTest {
     private LocalDate secondFutureDate;
     private Branch branchA;
     private Branch branchB;
-    private WorkShift morningShiftA;
-    private WorkShift afternoonShiftA;
-    private WorkShift morningShiftB;
     private StaffProfile docLow;
     private StaffProfile docHigh;
     private User dispatcherA;
@@ -231,65 +222,44 @@ class AppointmentB1LockOrderIntegrationTest {
         } catch (Exception ignored) {
         }
 
-        jdbcTemplate.execute("DELETE FROM portal_booking_requests");
-        jdbcTemplate.execute("DELETE FROM booking_consultation_logs");
-        jdbcTemplate.execute("DELETE FROM booking_consultation_requests");
         cleanTransientVisitData();
         careTaskRepository.deleteAll();
         appointmentRepository.deleteAll();
         auditLogRepository.deleteAll();
-        sessionPolicyRepository.deleteAll();
 
         uid = UUID.randomUUID().toString().replace("-", "").substring(0, 6);
         today = LocalDate.now(CLINIC_ZONE);
         futureDate = today.plusDays(4);
         secondFutureDate = today.plusDays(5);
 
-        Permission pView = ensurePermission("APPOINTMENT_VIEW", "Xem lịch hẹn", "RECEPTION");
-        Permission pManage = ensurePermission("APPOINTMENT_MANAGE", "Quản lý lịch hẹn", "RECEPTION");
-        Permission pCheckIn = ensurePermission("RECEPTION_CHECKIN", "Tiếp đón", "RECEPTION");
-        Permission pDispatch = ensurePermission("CLINICAL_DISPATCH", "Điều phối bác sĩ", "RECEPTION");
-        Permission pRecord = ensurePermission("MEDICAL_RECORD_VIEW", "Xem hồ sơ", "CLINICAL");
-
-        Role dispatchRole = ensureRole("DISP_B1_" + uid, "Lễ tân điều phối B1",
-                Set.of(pView, pManage, pCheckIn, pDispatch));
-        Role adminRole = ensureRole("ADMIN", "Quản trị viên",
-                Set.of(pView, pManage, pCheckIn, pDispatch));
-        Role doctorRole = ensureRole("BAC_SI", "Bác sĩ", Set.of(pRecord));
-        Role patientRole = ensureRole("BENH_NHAN", "Bệnh nhân", Set.of());
+        Set<String> dispatchPerms = Set.of("APPOINTMENT_VIEW", "APPOINTMENT_MANAGE", "RECEPTION_CHECKIN", "CLINICAL_DISPATCH");
 
         branchA = createBranch("B1A_" + uid, "Cơ sở B1 A " + uid);
         branchB = createBranch("B1B_" + uid, "Cơ sở B1 B " + uid);
 
-        morningShiftA = createShift(branchA, "SANG_A_" + uid, "Ca sáng A", LocalTime.of(8, 0), LocalTime.of(12, 0));
-        afternoonShiftA = createShift(branchA, "CHIEU_A_" + uid, "Ca chiều A", LocalTime.of(13, 30), LocalTime.of(17, 30));
-        morningShiftB = createShift(branchB, "SANG_B_" + uid, "Ca sáng B", LocalTime.of(8, 0), LocalTime.of(12, 0));
-
         // Đảm bảo docLow.staffId < docHigh.staffId
-        docLow = createDoctor("DR1_" + uid, "BS. Nguyễn Thấp", doctorRole, branchA);
-        docHigh = createDoctor("DR2_" + uid, "BS. Trần Cao", doctorRole, branchA);
+        docLow = createDoctor("DR1_" + uid, "BS. Nguyễn Thấp", branchA);
+        docHigh = createDoctor("DR2_" + uid, "BS. Trần Cao", branchA);
         assertTrue(docLow.getStaffId() < docHigh.getStaffId());
 
         // Cấp phép docLow làm cả ở branchB (cross-branch cùng bác sĩ)
-        addAssignment(docLow, branchB, doctorRole);
+        addAssignment(docLow, branchB);
 
         // Lịch trực cho today, futureDate và secondFutureDate
         for (LocalDate d : List.of(today, futureDate, secondFutureDate)) {
-            createSchedule(docLow, branchA, morningShiftA, d);
-            createSchedule(docLow, branchA, afternoonShiftA, d);
-            createSchedule(docHigh, branchA, morningShiftA, d);
-            createSchedule(docHigh, branchA, afternoonShiftA, d);
+            createSchedule(docLow, branchA, ShiftCode.MORNING, LocalTime.of(8, 0), LocalTime.of(12, 0), d);
+            createSchedule(docLow, branchA, ShiftCode.AFTERNOON, LocalTime.of(13, 30), LocalTime.of(17, 30), d);
+            createSchedule(docHigh, branchA, ShiftCode.MORNING, LocalTime.of(8, 0), LocalTime.of(12, 0), d);
+            createSchedule(docHigh, branchA, ShiftCode.AFTERNOON, LocalTime.of(13, 30), LocalTime.of(17, 30), d);
         }
-        // Riêng docLow trực CN B ở secondFutureDate sáng hoặc CN B ở futureDate?
-        // Lưu ý: không trùng ca với chính nó trên UI, nhưng cùng ngày khác ca hoặc CN B test cross-branch:
-        createSchedule(docLow, branchB, morningShiftB, secondFutureDate);
-        createSchedule(docLow, branchB, morningShiftB, futureDate);
+        createSchedule(docLow, branchB, ShiftCode.MORNING, LocalTime.of(8, 0), LocalTime.of(12, 0), secondFutureDate);
+        createSchedule(docLow, branchB, ShiftCode.MORNING, LocalTime.of(8, 0), LocalTime.of(12, 0), futureDate);
 
-        dispatcherA = createStaffUser("dispA_" + uid, branchA, dispatchRole, "Điều phối A", branchA);
-        dispatcherAdmin = createStaffUser("admB1_" + uid, branchA, adminRole, "Admin B1", branchA);
+        dispatcherA = createStaffUser("dispA_" + uid, branchA, PrimaryRole.RECEPTIONIST, dispatchPerms, "Điều phối A", branchA);
+        dispatcherAdmin = createStaffUser("admB1_" + uid, branchA, PrimaryRole.ADMIN, dispatchPerms, "Admin B1", branchA);
 
-        patientUser1 = createPatientUser("pat1_" + uid, branchA, patientRole);
-        patientUser2 = createPatientUser("pat2_" + uid, branchA, patientRole);
+        patientUser1 = createPatientUser("pat1_" + uid, branchA);
+        patientUser2 = createPatientUser("pat2_" + uid, branchA);
 
         patient1 = createPatientProfile("BNB1_1_" + uid, "Bệnh Nhân Một", phoneSeq(), branchA, patientUser1);
         patient2 = createPatientProfile("BNB1_2_" + uid, "Bệnh Nhân Hai", phoneSeq(), branchA, patientUser2);
@@ -621,13 +591,15 @@ class AppointmentB1LockOrderIntegrationTest {
     @DisplayName("8.B#1, #2, #3, #5 + 8.C: expectedTime == null + doctorId != null khóa bác sĩ, giữ nguyên null và không vượt doctorCapacity")
     void flexibleDoctorBookingLocksDoctorPreservesNullTimeAndEnforcesCapacity() throws Exception {
         // Đặt doctorCapacity = 1 cho branchA futureDate MORNING
-        AppointmentSessionPolicy policy = new AppointmentSessionPolicy();
-        policy.setBranch(branchA);
-        policy.setAppointmentDate(futureDate);
-        policy.setPreferredSession(PreferredSession.MORNING);
-        policy.setBranchCapacity(10);
-        policy.setDoctorCapacity(1);
-        sessionPolicyRepository.saveAndFlush(policy);
+        branchA.getSessionPoliciesSafe().getDatePoliciesSafe().add(
+                BranchSessionPoliciesVO.SessionPolicyVO.builder()
+                        .appointmentDate(futureDate)
+                        .preferredSession(PreferredSession.MORNING)
+                        .branchCapacity(10)
+                        .doctorCapacity(1)
+                        .build()
+        );
+        branchA = branchRepository.saveAndFlush(branchA);
 
         // 1. Tạo lịch linh hoạt (expectedTime == null, doctorId != null) -> phải khóa StaffProfile + StaffSchedule + Appointment
         startCapture();
@@ -651,13 +623,15 @@ class AppointmentB1LockOrderIntegrationTest {
         assertEquals(409, capEx.getStatusCode().value());
 
         // 3. Race condition đồng thời (expectedTime == null & doctorId != null) tranh suất cuối doctorCapacity = 1 ở secondFutureDate
-        AppointmentSessionPolicy racePolicy = new AppointmentSessionPolicy();
-        racePolicy.setBranch(branchA);
-        racePolicy.setAppointmentDate(secondFutureDate);
-        racePolicy.setPreferredSession(PreferredSession.MORNING);
-        racePolicy.setBranchCapacity(10);
-        racePolicy.setDoctorCapacity(1);
-        sessionPolicyRepository.saveAndFlush(racePolicy);
+        branchA.getSessionPoliciesSafe().getDatePoliciesSafe().add(
+                BranchSessionPoliciesVO.SessionPolicyVO.builder()
+                        .appointmentDate(secondFutureDate)
+                        .preferredSession(PreferredSession.MORNING)
+                        .branchCapacity(10)
+                        .doctorCapacity(1)
+                        .build()
+        );
+        branchA = branchRepository.saveAndFlush(branchA);
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CyclicBarrier barrier = new CyclicBarrier(2);
@@ -703,13 +677,15 @@ class AppointmentB1LockOrderIntegrationTest {
         assertEquals(1, conflict.get());
 
         // 4. Kết hợp lịch có expectedTime != null (1) + lịch linh hoạt expectedTime == null (1) không vượt doctorCapacity = 2
-        AppointmentSessionPolicy mixPolicy = new AppointmentSessionPolicy();
-        mixPolicy.setBranch(branchA);
-        mixPolicy.setAppointmentDate(secondFutureDate);
-        mixPolicy.setPreferredSession(PreferredSession.AFTERNOON);
-        mixPolicy.setBranchCapacity(10);
-        mixPolicy.setDoctorCapacity(2);
-        sessionPolicyRepository.saveAndFlush(mixPolicy);
+        branchA.getSessionPoliciesSafe().getDatePoliciesSafe().add(
+                BranchSessionPoliciesVO.SessionPolicyVO.builder()
+                        .appointmentDate(secondFutureDate)
+                        .preferredSession(PreferredSession.AFTERNOON)
+                        .branchCapacity(10)
+                        .doctorCapacity(2)
+                        .build()
+        );
+        branchA = branchRepository.saveAndFlush(branchA);
 
         var slotted = receptionAppointmentService.create(sessionFor(dispatcherA),
                 new ReceptionAppointmentService.CreateRequest(
@@ -826,7 +802,7 @@ class AppointmentB1LockOrderIntegrationTest {
         int pIdx = firstIdx(sqls, s -> s.contains("from patient_profiles") && s.contains("for update"));
         int bIdx = firstIdx(sqls, s -> s.contains("from branches") && s.contains("for update"));
         int sIdx = firstIdx(sqls, s -> s.contains("from staff_profiles") && s.contains("for update"));
-        int schIdx = firstIdx(sqls, s -> s.contains("from staff_schedules") && s.contains("for update"));
+        int schIdx = firstIdx(sqls, s -> s.contains("from staff_shifts") && s.contains("for update"));
         int aIdx = firstIdx(sqls, s -> s.contains("from appointments") && s.contains("for update"));
 
         assertTrue(pIdx >= 0, "Thiếu lock PatientProfile: " + sqls);
@@ -873,23 +849,6 @@ class AppointmentB1LockOrderIntegrationTest {
         return "09" + String.format("%08d", SEQ.incrementAndGet());
     }
 
-    private Permission ensurePermission(String code, String desc, String module) {
-        return permissionRepository.findByPermissionCode(code).orElseGet(() -> {
-            Permission p = new Permission();
-            p.setPermissionCode(code); p.setDescription(desc); p.setModule(module);
-            return permissionRepository.saveAndFlush(p);
-        });
-    }
-
-    private Role ensureRole(String name, String display, Set<Permission> perms) {
-        return roleRepository.findByRoleName(name).orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName(name); r.setDisplayName(display); r.setIsActive(true);
-            r.setPermissions(new HashSet<>(perms));
-            return roleRepository.saveAndFlush(r);
-        });
-    }
-
     private Branch createBranch(String code, String name) {
         Branch b = new Branch();
         b.setBranchCode(code); b.setBranchName(name); b.setAddress("100 Test");
@@ -898,71 +857,72 @@ class AppointmentB1LockOrderIntegrationTest {
         return branchRepository.saveAndFlush(b);
     }
 
-    private WorkShift createShift(Branch branch, String code, String name, LocalTime start, LocalTime end) {
-        WorkShift ws = new WorkShift();
-        ws.setBranch(branch); ws.setShiftCode(code); ws.setShiftName(name);
-        ws.setStartTime(start); ws.setEndTime(end); ws.setIsActive(true);
-        return workShiftRepository.saveAndFlush(ws);
-    }
-
-    private StaffProfile createDoctor(String code, String name, Role doctorRole, Branch branch) {
+    private StaffProfile createDoctor(String code, String name, Branch branch) {
         StaffProfile sp = new StaffProfile();
         sp.setStaffCode(code); sp.setFullName(name); sp.setStatus(StaffStatus.ACTIVE);
+        sp.setPositionTitle("Bác sĩ");
+        sp.setPrimaryBranch(branch);
         sp.setBaseSalary(new BigDecimal("20000000"));
         sp = staffProfileRepository.saveAndFlush(sp);
-        addAssignment(sp, branch, doctorRole);
+        addAssignment(sp, branch);
         return sp;
     }
 
-    private void addAssignment(StaffProfile sp, Branch branch, Role role) {
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(sp); sba.setBranch(branch); sba.setRole(role);
-        sba.setIsPrimary(false); sba.setStartDate(today.minusMonths(1));
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        branchAssignmentRepository.saveAndFlush(sba);
+    private void addAssignment(StaffProfile sp, Branch branch) {
+        sp.getOrCreateEmploymentProfile().getBranchAssignments().add(
+                StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                        .branchId(branch.getBranchId())
+                        .isPrimary(false)
+                        .startDate(today.minusMonths(1))
+                        .status(AssignmentStatus.ACTIVE)
+                        .build()
+        );
+        staffProfileRepository.saveAndFlush(sp);
     }
 
-    private void createSchedule(StaffProfile sp, Branch branch, WorkShift ws, LocalDate date) {
-        StaffSchedule sch = new StaffSchedule();
-        sch.setStaff(sp); sch.setBranch(branch); sch.setShift(ws);
-        sch.setWorkDate(date); sch.setStatus(ScheduleStatus.SCHEDULED);
-        staffScheduleRepository.saveAndFlush(sch);
+    private void createSchedule(StaffProfile sp, Branch branch, ShiftCode shiftCode, LocalTime start, LocalTime end, LocalDate date) {
+        StaffShift sch = new StaffShift();
+        sch.setStaff(sp); sch.setBranch(branch); sch.setShiftCode(shiftCode);
+        sch.setStartTime(start); sch.setEndTime(end);
+        sch.setShiftDate(date); sch.setStatus("ACTIVE");
+        staffShiftRepository.saveAndFlush(sch);
     }
 
-    private User createStaffUser(String username, Branch homeBranch, Role role, String fullName, Branch assignBranch) {
+    private User createStaffUser(String username, Branch homeBranch, PrimaryRole role, Set<String> perms, String fullName, Branch assignBranch) {
         User u = new User();
         u.setUsername(username); u.setPassword("secret"); u.setEmail(username + "@b1.test");
         u.setPhoneNumber(phoneSeq()); u.setUserType(UserType.STAFF);
         u.setIsActive(true); u.setStatus("ACTIVE"); u.setBranch(homeBranch);
-        u.setRoles(Set.of(role));
+        u.setPrimaryRole(role);
+        if (perms != null && !perms.isEmpty()) {
+            u.setCustomPermissionsEnabled(true);
+            u.getOrCreateAccessControl().setGrantedPermissions(new ArrayList<>(perms));
+        }
         u = userRepository.saveAndFlush(u);
 
         StaffProfile sp = new StaffProfile();
         sp.setUser(u); sp.setStaffCode("NV_" + username.toUpperCase()); sp.setFullName(fullName);
         sp.setStatus(StaffStatus.ACTIVE); sp.setBaseSalary(new BigDecimal("10000000"));
+        sp.setPrimaryBranch(assignBranch != null ? assignBranch : homeBranch);
         sp = staffProfileRepository.saveAndFlush(sp);
 
         if (assignBranch != null) {
-            StaffBranchAssignment sba = new StaffBranchAssignment();
-            sba.setStaff(sp); sba.setBranch(assignBranch); sba.setRole(role);
-            sba.setIsPrimary(true); sba.setStartDate(today.minusMonths(1)); sba.setStatus(AssignmentStatus.ACTIVE);
-            branchAssignmentRepository.saveAndFlush(sba);
+            addAssignment(sp, assignBranch);
         }
         return u;
     }
 
     private void addStaffBranchAssignmentForUser(User u, Branch b) {
         StaffProfile sp = staffProfileRepository.findByUser_UserId(u.getUserId()).orElseThrow();
-        Role r = u.getRoles().iterator().next();
-        addAssignment(sp, b, r);
+        addAssignment(sp, b);
     }
 
-    private User createPatientUser(String username, Branch branch, Role role) {
+    private User createPatientUser(String username, Branch branch) {
         User u = new User();
         u.setUsername(username); u.setPassword("secret"); u.setEmail(username + "@pat.test");
         u.setPhoneNumber(phoneSeq()); u.setUserType(UserType.PATIENT);
         u.setIsActive(true); u.setStatus("ACTIVE"); u.setBranch(branch);
-        u.setRoles(Set.of(role));
+        u.setPrimaryRole(PrimaryRole.PATIENT);
         return userRepository.saveAndFlush(u);
     }
 
@@ -971,15 +931,8 @@ class AppointmentB1LockOrderIntegrationTest {
         p.setUser(owner); p.setPatientCode(code); p.setFullName(name);
         p.setDob(LocalDate.of(1992, 6, 15)); p.setGender("Nam"); p.setPhoneNumber(phone);
         p.setAddress("12 Test"); p.setPreferredBranch(branch); p.setIsDefault(true); p.setStatus("ACTIVE");
-        p = patientProfileRepository.saveAndFlush(p);
-
-        if (owner != null) {
-            AccountPatientProfile link = new AccountPatientProfile();
-            link.setAccount(owner); link.setProfile(p);
-            link.setAccessType(AccountPatientProfile.AccessType.SELF);
-            accountPatientProfileRepository.saveAndFlush(link);
-        }
-        return p;
+        p.setAccessType("SELF");
+        return patientProfileRepository.saveAndFlush(p);
     }
 
     private Appointment saveTodayAppointment(PatientProfile p, Branch b, StaffProfile doc, LocalTime time, AppointmentStatus status) {

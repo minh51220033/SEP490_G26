@@ -4,7 +4,7 @@ import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.AppointmentStatus;
 import com.cvdcms.entity.enums.LeaveStatus;
 import com.cvdcms.entity.enums.LeaveType;
-import com.cvdcms.entity.enums.ScheduleStatus;
+import com.cvdcms.entity.enums.ShiftCode;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.LeaveRequestService;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,14 +28,12 @@ import static org.mockito.Mockito.*;
 class DoctorLeaveRequestUnitTest {
 
     @Mock private LeaveRequestRepository leaveRequestRepository;
-    @Mock private StaffScheduleRepository scheduleRepository;
+    @Mock private StaffShiftRepository staffShiftRepository;
     @Mock private AppointmentRepository appointmentRepository;
     @Mock private StaffProfileRepository staffRepository;
     @Mock private BranchRepository branchRepository;
-    @Mock private WorkShiftRepository workShiftRepository;
     @Mock private UserRepository userRepository;
     @Mock private SystemNotificationRepository notificationRepository;
-    @Mock private StaffBranchAssignmentRepository assignmentRepository;
 
     private LeaveRequestService leaveService;
 
@@ -43,20 +41,17 @@ class DoctorLeaveRequestUnitTest {
     private User doctorUser;
     private User adminUser;
     private Branch sampleBranch;
-    private WorkShift morningShift;
 
     @BeforeEach
     void setUp() {
         leaveService = new LeaveRequestService(
                 leaveRequestRepository,
-                scheduleRepository,
+                staffShiftRepository,
                 appointmentRepository,
                 staffRepository,
                 branchRepository,
-                workShiftRepository,
                 userRepository,
-                notificationRepository,
-                assignmentRepository
+                notificationRepository
         );
 
         doctorUser = new User();
@@ -76,13 +71,6 @@ class DoctorLeaveRequestUnitTest {
         sampleBranch = new Branch();
         sampleBranch.setBranchId(2L);
         sampleBranch.setBranchName("Cơ sở Đống Đa");
-
-        morningShift = new WorkShift();
-        morningShift.setShiftId(5L);
-        morningShift.setShiftName("Ca sáng");
-        morningShift.setStartTime(LocalTime.of(8, 0));
-        morningShift.setEndTime(LocalTime.of(12, 0));
-        morningShift.setBranch(sampleBranch);
     }
 
     @Test
@@ -202,15 +190,16 @@ class DoctorLeaveRequestUnitTest {
         req.setEndDate(leaveDate);
         req.setStatus(LeaveStatus.PENDING);
 
-        StaffSchedule schedule = new StaffSchedule();
-        schedule.setScheduleId(88L);
+        StaffShift schedule = new StaffShift();
+        schedule.setShiftId(88L);
         schedule.setStaff(sampleDoctor);
-        schedule.setWorkDate(leaveDate);
-        schedule.setStatus(ScheduleStatus.SCHEDULED);
+        schedule.setBranch(sampleBranch);
+        schedule.setShiftDate(leaveDate);
+        schedule.setStatus("ACTIVE");
 
         when(leaveRequestRepository.findByIdWithDetails(300L)).thenReturn(Optional.of(req));
         when(userRepository.findById(99L)).thenReturn(Optional.of(adminUser));
-        when(scheduleRepository.findByStaffStaffIdAndWorkDateBetween(sampleDoctor.getStaffId(), leaveDate, leaveDate))
+        when(staffShiftRepository.lockByStaffAndDateRangeAndStatusOrderByIdAsc(sampleDoctor.getStaffId(), leaveDate, leaveDate, "ACTIVE"))
                 .thenReturn(List.of(schedule));
 
         leaveService.approveLeaveRequest(300L, 99L, "Đã chấp thuận cho bác sĩ nghỉ");
@@ -220,8 +209,8 @@ class DoctorLeaveRequestUnitTest {
         assertNotNull(req.getReviewedAt());
 
         // Kiểm tra ca trực được tự động khóa sang ON_LEAVE
-        assertEquals(ScheduleStatus.ON_LEAVE, schedule.getStatus());
-        assertTrue(schedule.getNote().contains("#LR-300"));
+        assertEquals("ON_LEAVE", schedule.getStatus());
+        assertTrue(schedule.getNotes().contains("#LR-300"));
 
         // Kiểm tra gửi thông báo hệ thống cho Bác sĩ
         verify(notificationRepository, times(1)).save(any(SystemNotification.class));
@@ -253,7 +242,7 @@ class DoctorLeaveRequestUnitTest {
         req.setStaff(sampleDoctor);
         req.setStartDate(leaveDate);
         req.setEndDate(leaveDate);
-        req.setShift(morningShift); // 08:00 -> 12:00
+        req.setShiftCode(ShiftCode.MORNING); // 08:00 -> 12:00
 
         Appointment apptMorning = new Appointment();
         apptMorning.setAppointmentId(1L);

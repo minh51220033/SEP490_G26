@@ -2,6 +2,9 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.BranchSessionPoliciesVO;
+import com.cvdcms.entity.vo.CrmInteractionVO;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.AppointmentPolicyService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -83,17 +86,11 @@ class ReceptionConsultationWorkflowIntegrationTest {
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private EntityManager entityManager;
     @Autowired private BranchRepository branchRepository;
-    @Autowired private ServiceCategoryRepository serviceCategoryRepository;
     @Autowired private ServiceRepository serviceRepository;
-    @Autowired private RoleRepository roleRepository;
-    @Autowired private PermissionRepository permissionRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository branchAssignmentRepository;
-    @Autowired private WorkShiftRepository workShiftRepository;
-    @Autowired private StaffScheduleRepository staffScheduleRepository;
-    @Autowired private AppointmentSessionPolicyRepository sessionPolicyRepository;
+    @Autowired private StaffShiftRepository staffShiftRepository;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private CrmTaskRepository crmTaskRepository;
     @Autowired private SystemNotificationRepository notificationRepository;
@@ -142,43 +139,34 @@ class ReceptionConsultationWorkflowIntegrationTest {
         uid = UUID.randomUUID().toString().replace("-", "").substring(0, 6);
         futureDate = LocalDate.now(AppointmentPolicyService.CLINIC_ZONE).plusDays(5);
 
-        Permission pView = ensurePermission("APPOINTMENT_VIEW", "Xem lịch hẹn", "RECEPTION");
-        Permission pManage = ensurePermission("APPOINTMENT_MANAGE", "Quản lý lịch hẹn", "RECEPTION");
-        Permission pDispatch = ensurePermission("CLINICAL_DISPATCH", "Điều phối bác sĩ", "RECEPTION");
-        Permission pRecord = ensurePermission("MEDICAL_RECORD_VIEW", "Xem hồ sơ bệnh án", "CLINICAL");
-
-        Role adminRole = ensureRole("ADMIN", "Quản trị viên", Set.of(pView, pManage, pDispatch));
-        Role recepManageRole = ensureRole("LE_TAN_M_" + uid, "Lễ tân quản lý", Set.of(pView, pManage));
-        Role recepDispatchRole = ensureRole("LE_TAN_D_" + uid, "Lễ tân điều phối", Set.of(pView, pManage, pDispatch));
-        Role recepViewRole = ensureRole("LE_TAN_V_" + uid, "Lễ tân chỉ xem", Set.of(pView));
-        Role doctorRole = ensureRole("BAC_SI", "Bác sĩ", Set.of(pRecord));
-
         branchA = createBranch("BA_" + uid, "Chi nhánh Quận 1 " + uid, true);
         branchB = createBranch("BB_" + uid, "Chi nhánh Cầu Giấy " + uid, true);
 
-        ServiceCategory activeCat = new ServiceCategory();
-        activeCat.setCategoryCode("CAT_" + uid);
-        activeCat.setCategoryName("Khám tổng quát");
-        activeCat.setCategoryType(ServiceType.CONSULTATION);
-        activeCat.setIsActive(true);
-        activeCat = serviceCategoryRepository.saveAndFlush(activeCat);
+        String catCode = "CAT_" + uid;
+        String catName = "Khám tổng quát";
 
-        activeOnlineService = createService(activeCat, "S1_" + uid, "Khám online", ServiceStatus.ACTIVE, true);
-        activeOfflineService = createService(activeCat, "S2_" + uid, "Nhổ răng nội bộ", ServiceStatus.ACTIVE, false);
-        inactiveService = createService(activeCat, "S3_" + uid, "Dịch vụ ngừng", ServiceStatus.INACTIVE, true);
+        activeOnlineService = createService(catCode, catName, "S1_" + uid, "Khám online", ServiceStatus.ACTIVE, true);
+        activeOfflineService = createService(catCode, catName, "S2_" + uid, "Nhổ răng nội bộ", ServiceStatus.ACTIVE, false);
+        inactiveService = createService(catCode, catName, "S3_" + uid, "Dịch vụ ngừng", ServiceStatus.INACTIVE, true);
 
-        doctorA = createDoctor("DRA_" + uid, "BS. Nguyễn Văn An", doctorRole, branchA, StaffStatus.ACTIVE, true);
-        inactiveDoctor = createDoctor("DRX_" + uid, "BS. Nghỉ Việc", doctorRole, branchA, StaffStatus.INACTIVE, false);
-        doctorB = createDoctor("DRB_" + uid, "BS. Trần Thị Bình", doctorRole, branchB, StaffStatus.ACTIVE, true);
+        doctorA = createDoctor("DRA_" + uid, "BS. Nguyễn Văn An", branchA, StaffStatus.ACTIVE, true);
+        inactiveDoctor = createDoctor("DRX_" + uid, "BS. Nghỉ Việc", branchA, StaffStatus.INACTIVE, false);
+        doctorB = createDoctor("DRB_" + uid, "BS. Trần Thị Bình", branchB, StaffStatus.ACTIVE, true);
 
-        adminUser = createStaffUser("adm_" + uid, null, adminRole, "Quản Trị Viên", null);
-        receptionistA1 = createStaffUser("ltA1_" + uid, branchA, recepManageRole, "Lễ Tân A1", branchA);
-        receptionistA2 = createStaffUser("ltA2_" + uid, branchA, recepManageRole, "Lễ Tân A2", branchA);
-        receptionistB = createStaffUser("ltB_" + uid, branchB, recepManageRole, "Lễ Tân B", branchB);
-        viewerA = createStaffUser("viewA_" + uid, branchA, recepViewRole, "Chỉ Xem A", branchA);
-        noBranchStaff = createStaffUser("nobrn_" + uid, null, recepManageRole, "Không Chi Nhánh", null);
-        pureDoctorUser = createStaffUser("docu_" + uid, branchA, doctorRole, "Bác Sĩ Thuần Túy", null);
-        dispatchReceptionistA = createStaffUser("ltAD_" + uid, branchA, recepDispatchRole, "Điều Phối A", branchA);
+        List<String> adminPerms = List.of("APPOINTMENT_VIEW", "APPOINTMENT_MANAGE", "CLINICAL_DISPATCH");
+        List<String> managePerms = List.of("APPOINTMENT_VIEW", "APPOINTMENT_MANAGE");
+        List<String> dispatchPerms = List.of("APPOINTMENT_VIEW", "APPOINTMENT_MANAGE", "CLINICAL_DISPATCH");
+        List<String> viewPerms = List.of("APPOINTMENT_VIEW");
+        List<String> docPerms = List.of("MEDICAL_RECORD_VIEW");
+
+        adminUser = createStaffUser("adm_" + uid, null, PrimaryRole.ADMIN, adminPerms, "Quản Trị Viên", null);
+        receptionistA1 = createStaffUser("ltA1_" + uid, branchA, PrimaryRole.RECEPTIONIST, managePerms, "Lễ Tân A1", branchA);
+        receptionistA2 = createStaffUser("ltA2_" + uid, branchA, PrimaryRole.RECEPTIONIST, managePerms, "Lễ Tân A2", branchA);
+        receptionistB = createStaffUser("ltB_" + uid, branchB, PrimaryRole.RECEPTIONIST, managePerms, "Lễ Tân B", branchB);
+        viewerA = createStaffUser("viewA_" + uid, branchA, PrimaryRole.RECEPTIONIST, viewPerms, "Chỉ Xem A", branchA);
+        noBranchStaff = createStaffUser("nobrn_" + uid, null, PrimaryRole.RECEPTIONIST, managePerms, "Không Chi Nhánh", null);
+        pureDoctorUser = createStaffUser("docu_" + uid, branchA, PrimaryRole.DOCTOR, docPerms, "Bác Sĩ Thuần Túy", null);
+        dispatchReceptionistA = createStaffUser("ltAD_" + uid, branchA, PrimaryRole.RECEPTIONIST, dispatchPerms, "Điều Phối A", branchA);
     }
 
     private MockHttpSession sessionFor(User u) {
@@ -313,7 +301,7 @@ class ReceptionConsultationWorkflowIntegrationTest {
                 "branchId", branchB.getBranchId(),
                 "createNewPatient", true,
                 "patientName", "Khách A",
-                "patientPhone", reqA.getGuestPhone(),
+                "patientPhone", reqA.getOrCreatePayload().getGuestPhone(),
                 "patientDob", "1995-05-10",
                 "patientGender", "Nam"
         );
@@ -496,11 +484,12 @@ class ReceptionConsultationWorkflowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.logs.length()").value(2));
 
-        List<BookingConsultationLog> contactLogs = consultationLogRepository.findHistoryByRequestId(req.getTaskId());
+        List<CrmInteractionVO> contactLogs = crmTaskRepository.findById(req.getTaskId())
+                .orElseThrow().getOrCreateInteractionsLog();
         assertEquals("Thuê bao không nghe máy lần 1", contactLogs.get(0).getNotes());
-        assertEquals(ConsultationContactResult.NO_ANSWER, contactLogs.get(0).getContactResult());
+        assertEquals(ConsultationContactResult.NO_ANSWER.name(), contactLogs.get(0).getContactResult());
         assertEquals("Khách hẹn gọi lại chiều mai", contactLogs.get(1).getNotes());
-        assertEquals(ConsultationContactResult.CONNECTED, contactLogs.get(1).getContactResult());
+        assertEquals(ConsultationContactResult.CONNECTED.name(), contactLogs.get(1).getContactResult());
 
         // Đóng yêu cầu -> CLOSED
         mockMvc.perform(post("/reception/consultations/api/" + req.getTaskId() + "/close")
@@ -666,13 +655,15 @@ class ReceptionConsultationWorkflowIntegrationTest {
                 .andExpect(status().isConflict());
 
         // Test #15b: Hết sức chứa chi nhánh/bác sĩ (branchMaxCapacity = 1 đã bị chiếm bởi appointment đầu tiên) -> 409 CONFLICT
-        AppointmentSessionPolicy capPolicy = new AppointmentSessionPolicy();
-        capPolicy.setBranch(branchA);
-        capPolicy.setAppointmentDate(futureDate);
-        capPolicy.setPreferredSession(PreferredSession.AFTERNOON);
-        capPolicy.setBranchCapacity(1);
-        capPolicy.setDoctorCapacity(1);
-        sessionPolicyRepository.saveAndFlush(capPolicy);
+        branchA.getSessionPoliciesSafe().getDatePoliciesSafe().add(
+                BranchSessionPoliciesVO.SessionPolicyVO.builder()
+                        .appointmentDate(futureDate)
+                        .preferredSession(PreferredSession.AFTERNOON)
+                        .branchCapacity(1)
+                        .doctorCapacity(1)
+                        .build()
+        );
+        branchA = branchRepository.saveAndFlush(branchA);
 
         CrmTask reqFull = createConsultation(
                 branchA, "Khách Hết Chỗ", p2.getPhoneNumber(), ConsultationRequestStatus.NEW, doctorA, activeOnlineService);
@@ -884,20 +875,23 @@ class ReceptionConsultationWorkflowIntegrationTest {
     @Test
     @DisplayName("21. Nhân viên chỉ có phân công chi nhánh đã hết hạn nhận 403")
     void expiredBranchAssignmentReceives403() throws Exception {
-        Role mRole = ensureRole("LE_TAN_EXP_" + uid, "Lễ tân hết hạn",
-                Set.of(ensurePermission("APPOINTMENT_MANAGE", "Quản lý lịch hẹn", "RECEPTION")));
-        User expiredStaff = createStaffUser("exp_" + uid, null, mRole, "Hết Hạn", null);
+        User expiredStaff = createStaffUser("exp_" + uid, null, PrimaryRole.RECEPTIONIST,
+                List.of("APPOINTMENT_MANAGE"), "Hết Hạn", null);
         StaffProfile sp = staffProfileRepository.findByUser_UserId(expiredStaff.getUserId()).orElseThrow();
 
-        StaffBranchAssignment expired = new StaffBranchAssignment();
-        expired.setStaff(sp);
-        expired.setBranch(branchA);
-        expired.setRole(mRole);
-        expired.setIsPrimary(true);
-        expired.setStartDate(futureDate.minusMonths(2));
-        expired.setEndDate(LocalDate.now(AppointmentPolicyService.CLINIC_ZONE).minusDays(1));
-        expired.setStatus(AssignmentStatus.ACTIVE);
-        branchAssignmentRepository.saveAndFlush(expired);
+        sp.getOrCreateEmploymentProfile().getOrCreateBranchAssignments().add(
+                StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                        .branchId(branchA.getBranchId())
+                        .branchCode(branchA.getBranchCode())
+                        .branchName(branchA.getBranchName())
+                        .roleCode(PrimaryRole.RECEPTIONIST.name())
+                        .isPrimary(true)
+                        .startDate(futureDate.minusMonths(2))
+                        .endDate(LocalDate.now(AppointmentPolicyService.CLINIC_ZONE).minusDays(1))
+                        .status(AssignmentStatus.ACTIVE)
+                        .build()
+        );
+        staffProfileRepository.saveAndFlush(sp);
 
         mockMvc.perform(get("/reception/consultations/api")
                         .session(sessionFor(expiredStaff)).with(user(expiredStaff.getUsername()).roles("USER")))
@@ -908,27 +902,6 @@ class ReceptionConsultationWorkflowIntegrationTest {
     // Test Setup Helpers
     // =========================================================================
 
-    private Permission ensurePermission(String code, String description, String module) {
-        return permissionRepository.findByPermissionCode(code).orElseGet(() -> {
-            Permission p = new Permission();
-            p.setPermissionCode(code);
-            p.setDescription(description);
-            p.setModule(module);
-            return permissionRepository.saveAndFlush(p);
-        });
-    }
-
-    private Role ensureRole(String roleName, String displayName, Set<Permission> perms) {
-        return roleRepository.findByRoleName(roleName).orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName(roleName);
-            r.setDisplayName(displayName);
-            r.setIsActive(true);
-            r.setPermissions(new HashSet<>(perms));
-            return roleRepository.saveAndFlush(r);
-        });
-    }
-
     private Branch createBranch(String code, String name, boolean active) {
         Branch b = new Branch();
         b.setBranchCode(code);
@@ -938,25 +911,14 @@ class ReceptionConsultationWorkflowIntegrationTest {
         b.setClosingTime(LocalTime.of(20, 0));
         b.setWorkingDays("2,3,4,5,6,7,CN");
         b.setIsActive(active);
-        b = branchRepository.saveAndFlush(b);
-
-        if (active) {
-            WorkShift pm = new WorkShift();
-            pm.setBranch(b);
-            pm.setShiftCode("PM_" + code);
-            pm.setShiftName("Ca Chiều");
-            pm.setStartTime(LocalTime.of(13, 30));
-            pm.setEndTime(LocalTime.of(17, 30));
-            pm.setIsActive(true);
-            workShiftRepository.saveAndFlush(pm);
-        }
-        return b;
+        return branchRepository.saveAndFlush(b);
     }
 
     private com.cvdcms.entity.Service createService(
-            ServiceCategory cat, String code, String name, ServiceStatus status, boolean bookableOnline) {
+            String catCode, String catName, String code, String name, ServiceStatus status, boolean bookableOnline) {
         com.cvdcms.entity.Service s = new com.cvdcms.entity.Service();
-        s.setCategory(cat);
+        s.setCategoryCode(catCode);
+        s.setCategoryName(catName);
         s.setServiceCode(code);
         s.setServiceName(name);
         s.setServiceType(ServiceType.CONSULTATION);
@@ -967,70 +929,78 @@ class ReceptionConsultationWorkflowIntegrationTest {
     }
 
     private StaffProfile createDoctor(
-            String code, String name, Role doctorRole, Branch branch, StaffStatus status, boolean withSchedule) {
+            String code, String name, Branch branch, StaffStatus status, boolean withSchedule) {
         StaffProfile sp = new StaffProfile();
         sp.setStaffCode(code);
         sp.setFullName(name);
+        sp.setPrimaryBranch(branch);
         sp.setStatus(status);
         sp.setBaseSalary(new BigDecimal("20000000"));
+        sp.getOrCreateEmploymentProfile().getOrCreateBranchAssignments().add(
+                StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                        .branchId(branch.getBranchId())
+                        .branchCode(branch.getBranchCode())
+                        .branchName(branch.getBranchName())
+                        .roleCode(PrimaryRole.DOCTOR.name())
+                        .isPrimary(true)
+                        .startDate(futureDate.minusMonths(1))
+                        .status(status == StaffStatus.ACTIVE ? AssignmentStatus.ACTIVE : AssignmentStatus.ENDED)
+                        .build()
+        );
         sp = staffProfileRepository.saveAndFlush(sp);
 
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(sp);
-        sba.setBranch(branch);
-        sba.setRole(doctorRole);
-        sba.setIsPrimary(true);
-        sba.setStartDate(futureDate.minusMonths(1));
-        sba.setStatus(status == StaffStatus.ACTIVE ? AssignmentStatus.ACTIVE : AssignmentStatus.ENDED);
-        branchAssignmentRepository.saveAndFlush(sba);
-
         if (withSchedule) {
-            for (WorkShift ws : workShiftRepository.findAll()) {
-                if (ws.getBranch() != null && branch.getBranchId().equals(ws.getBranch().getBranchId())) {
-                    StaffSchedule sch = new StaffSchedule();
-                    sch.setStaff(sp);
-                    sch.setBranch(branch);
-                    sch.setShift(ws);
-                    sch.setWorkDate(futureDate);
-                    sch.setStatus(ScheduleStatus.SCHEDULED);
-                    staffScheduleRepository.saveAndFlush(sch);
-                }
-            }
+            StaffShift shift = new StaffShift();
+            shift.setStaff(sp);
+            shift.setBranch(branch);
+            shift.setShiftDate(futureDate);
+            shift.setShiftCode(ShiftCode.AFTERNOON);
+            shift.setStartTime(LocalTime.of(13, 30));
+            shift.setEndTime(LocalTime.of(17, 30));
+            shift.setStatus("ACTIVE");
+            staffShiftRepository.saveAndFlush(shift);
         }
         return sp;
     }
 
-    private User createStaffUser(String username, Branch homeBranch, Role role, String fullName, Branch assignBranch) {
+    private User createStaffUser(String username, Branch homeBranch, PrimaryRole role, List<String> grantedPermissions,
+                                 String fullName, Branch assignBranch) {
         User u = new User();
         u.setUsername(username);
         u.setPassword("secret");
         u.setEmail(username + "@test.local");
         u.setPhoneNumber(phoneSeq(9));
-        u.setUserType(UserType.STAFF);
+        u.setPrimaryRole(role);
         u.setIsActive(true);
         u.setStatus("ACTIVE");
         u.setBranch(homeBranch);
-        u.setRoles(Set.of(role));
+        if (grantedPermissions != null && !grantedPermissions.isEmpty()) {
+            u.setCustomPermissionsEnabled(true);
+            u.getOrCreateAccessControl().setGrantedPermissions(new ArrayList<>(grantedPermissions));
+        }
         u = userRepository.saveAndFlush(u);
 
         StaffProfile sp = new StaffProfile();
         sp.setUser(u);
+        sp.setPrimaryBranch(assignBranch != null ? assignBranch : (homeBranch != null ? homeBranch : branchA));
         sp.setStaffCode("NV_" + username.toUpperCase());
         sp.setFullName(fullName);
         sp.setStatus(StaffStatus.ACTIVE);
         sp.setBaseSalary(new BigDecimal("10000000"));
-        sp = staffProfileRepository.saveAndFlush(sp);
-
         if (assignBranch != null) {
-            StaffBranchAssignment sba = new StaffBranchAssignment();
-            sba.setStaff(sp);
-            sba.setBranch(assignBranch);
-            sba.setRole(role);
-            sba.setIsPrimary(true);
-            sba.setStartDate(futureDate.minusMonths(1));
-            sba.setStatus(AssignmentStatus.ACTIVE);
-            branchAssignmentRepository.saveAndFlush(sba);
+            sp.getOrCreateEmploymentProfile().getOrCreateBranchAssignments().add(
+                    StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                            .branchId(assignBranch.getBranchId())
+                            .branchCode(assignBranch.getBranchCode())
+                            .branchName(assignBranch.getBranchName())
+                            .roleCode(role.name())
+                            .isPrimary(true)
+                            .startDate(futureDate.minusMonths(1))
+                            .status(AssignmentStatus.ACTIVE)
+                            .build()
+            );
         }
+        staffProfileRepository.saveAndFlush(sp);
         return u;
     }
 

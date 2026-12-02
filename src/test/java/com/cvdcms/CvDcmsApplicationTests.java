@@ -39,10 +39,10 @@ class CvDcmsApplicationTests {
     private com.cvdcms.repository.InvoiceRepository invoiceRepository;
 
     @Autowired
-    private com.cvdcms.repository.StockIssueRepository stockIssueRepository;
+    private com.cvdcms.repository.StockMovementRepository stockMovementRepository;
 
     @Autowired
-    private com.cvdcms.repository.MaterialBatchRepository materialBatchRepository;
+    private com.cvdcms.repository.InventoryBatchRepository inventoryBatchRepository;
 
     @Autowired
     private com.cvdcms.repository.PrescriptionRepository prescriptionRepository;
@@ -89,7 +89,7 @@ class CvDcmsApplicationTests {
     @DisplayName("Non-admin user on /home does not see 'Quản trị hệ thống'")
     void testNonAdminUserDoesNotSeeAdminGroup() throws Exception {
         var nonAdminOpt = userRepository.findAll().stream()
-                .filter(u -> !userRepository.hasActiveAdminRole(u.getUserId()) && Boolean.TRUE.equals(u.getIsActive()))
+                .filter(u -> !com.cvdcms.security.RbacCatalog.isAdmin(u) && Boolean.TRUE.equals(u.getIsActive()))
                 .findFirst();
 
         if (nonAdminOpt.isPresent()) {
@@ -107,16 +107,16 @@ class CvDcmsApplicationTests {
     @org.springframework.transaction.annotation.Transactional
     @DisplayName("Database Integration: Verify InvoiceType, InvoiceItemType, StockIssue and FEFO locking query against real MySQL DB")
     void testDatabaseSchemaAndRepositoryIntegration() {
-        // 1. Verify MaterialBatchRepository FEFO query executes against real MySQL without SQL syntax error
-        var availableBatches = materialBatchRepository.findAvailableBatchesFefoForUpdate(1L, 1L, java.time.LocalDate.now());
+        // 1. Verify InventoryBatchRepository FEFO query executes against real MySQL without SQL syntax error
+        var availableBatches = inventoryBatchRepository.findAvailableBatchesFefoForUpdate(1L, 1L, java.time.LocalDate.now());
         org.junit.jupiter.api.Assertions.assertNotNull(availableBatches);
 
         // 2. Verify InvoiceRepository queries execute against real MySQL without schema error
         var invoices = invoiceRepository.findByVisit_VisitId(1L);
         org.junit.jupiter.api.Assertions.assertNotNull(invoices);
 
-        // 3. Verify StockIssueRepository queries execute against real MySQL
-        var stockIssues = stockIssueRepository.searchIssues(1L, null, false, null, null, null, org.springframework.data.domain.PageRequest.of(0, 5));
+        // 3. Verify StockMovementRepository queries execute against real MySQL
+        var stockIssues = stockMovementRepository.findIssuesByBranchWithDetails(1L, null, null, null);
         org.junit.jupiter.api.Assertions.assertNotNull(stockIssues);
 
         // 4. Verify PrescriptionRepository queries execute against real MySQL

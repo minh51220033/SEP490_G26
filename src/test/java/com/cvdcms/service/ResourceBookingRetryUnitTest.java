@@ -34,17 +34,10 @@ class ResourceBookingRetryUnitTest {
                 Mockito.mock(BranchRepository.class),
                 serviceRepo,
                 Mockito.mock(StaffProfileRepository.class),
-                Mockito.mock(StaffScheduleRepository.class),
-                Mockito.mock(DoctorShiftAssignmentRepository.class),
-                Mockito.mock(DoctorRoomAssignmentRepository.class),
-                Mockito.mock(DoctorServicePermissionRepository.class),
+                Mockito.mock(StaffShiftRepository.class),
                 Mockito.mock(LeaveRequestRepository.class),
-                Mockito.mock(RoomRepository.class),
-                Mockito.mock(DentalChairRepository.class),
-                Mockito.mock(ClinicEquipmentRepository.class),
-                Mockito.mock(ServiceResourceRequirementRepository.class),
+                Mockito.mock(ClinicResourceRepository.class),
                 Mockito.mock(AppointmentRepository.class),
-                Mockito.mock(AppointmentResourceReservationRepository.class),
                 Mockito.mock(BranchTransitionRuleService.class));
     }
 

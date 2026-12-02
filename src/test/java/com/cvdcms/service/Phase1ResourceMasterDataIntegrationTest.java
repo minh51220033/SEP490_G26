@@ -44,7 +44,6 @@ class Phase1ResourceMasterDataIntegrationTest {
     @Autowired private EquipmentTransferService transferService;
     @Autowired private ResourceAssignmentAdminService assignmentAdminService;
     @Autowired private ServiceCatalogService serviceCatalogService;
-    @Autowired private ServiceCategoryRepository serviceCategoryRepository;
     @Autowired private ServiceRepository serviceRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
     @Autowired private UserRepository userRepository;
@@ -67,7 +66,7 @@ class Phase1ResourceMasterDataIntegrationTest {
         return branchRepository.save(b);
     }
 
-    private Room createRoom(Branch branch, String code, String name, String floorLabel, int floorOrder) {
+    private ClinicResource createRoom(Branch branch, String code, String name, String floorLabel, int floorOrder) {
         RoomDTO dto = new RoomDTO();
         dto.setRoomCode(code);
         dto.setRoomName(name);
@@ -81,9 +80,9 @@ class Phase1ResourceMasterDataIntegrationTest {
     @DisplayName("Transition rules cho phép nhiều SPECIFIC_PAIR cùng chi nhánh, chống trùng và resolve đúng thứ tự ưu tiên")
     void transitionRulesAllowMultipleSpecificPairsAndEnforceUniqueness() {
         Branch b1 = createBranch("BR-TR1", "Cơ sở Transition");
-        Room r1 = createRoom(b1, "P101", "Phòng 101", "Tầng 1", 1);
-        Room r2 = createRoom(b1, "P102", "Phòng 102", "Tầng 2", 2);
-        Room r3 = createRoom(b1, "P103", "Phòng 103", "Tầng 1", 1);
+        ClinicResource r1 = createRoom(b1, "P101", "Phòng 101", "Tầng 1", 1);
+        ClinicResource r2 = createRoom(b1, "P102", "Phòng 102", "Tầng 2", 2);
+        ClinicResource r3 = createRoom(b1, "P103", "Phòng 103", "Tầng 1", 1);
 
         transitionRuleService.createRule(b1.getBranchId(), TransitionRuleScope.SAME_FLOOR_DIFF_ROOM, null, null, null, null, 2);
         transitionRuleService.createRule(b1.getBranchId(), TransitionRuleScope.DIFF_FLOOR, null, null, null, null, 6);
@@ -108,9 +107,9 @@ class Phase1ResourceMasterDataIntegrationTest {
     void equipmentVerificationAndDuplicateSerialAndTransfer() {
         Branch b1 = createBranch("BR-EQ1", "CS Thiết bị 1");
         Branch b2 = createBranch("BR-EQ2", "CS Thiết bị 2");
-        Room p104 = createRoom(b1, "P104", "Phòng X-quang", "Tầng 1", 1);
+        ClinicResource p104 = createRoom(b1, "P104", "Phòng X-quang", "Tầng 1", 1);
 
-        ClinicEquipment unverified = equipmentService.createEquipment(
+        ClinicResource unverified = equipmentService.createEquipment(
                 b1.getBranchId(), "XQ-01", "Máy NanoPix chưa xác minh",
                 EquipmentType.XRAY, EquipmentAllocationMode.FIXED_ROOM, p104.getRoomId(),
                 "SN-UNIQ-001", EquipmentStatus.PENDING_VERIFICATION);
@@ -127,12 +126,12 @@ class Phase1ResourceMasterDataIntegrationTest {
                 EquipmentType.XRAY, EquipmentAllocationMode.BRANCH_SHARED, null, "SN-UNIQ-002", null));
 
         // Xác minh và kích hoạt
-        ClinicEquipment activated = equipmentService.verifyAndActivate(b1.getBranchId(), unverified.getEquipmentId(), "SN-UNIQ-001");
-        assertEquals(EquipmentStatus.ACTIVE, activated.getStatus());
+        ClinicResource activated = equipmentService.verifyAndActivate(b1.getBranchId(), unverified.getEquipmentId(), "SN-UNIQ-001");
+        assertEquals(EquipmentStatus.ACTIVE.name(), activated.getStatus());
         assertEquals(1, equipmentService.getActiveEquipmentsByBranch(b1.getBranchId()).size());
 
         // Điều chuyển sang chi nhánh khác
-        Room p201 = createRoom(b2, "P201", "Phòng X-quang CS2", "Tầng 1", 1);
+        ClinicResource p201 = createRoom(b2, "P201", "Phòng X-quang CS2", "Tầng 1", 1);
         com.cvdcms.DTO.EquipmentTransferLogView log = transferService.transferEquipment(
                 activated.getEquipmentId(), b2.getBranchId(), p201.getRoomId(), "Điều chuyển máy sang CS2", 1L);
         assertEquals(EquipmentTransferType.BRANCH_TRANSFER, log.getTransferType());
@@ -156,7 +155,7 @@ class Phase1ResourceMasterDataIntegrationTest {
     @DisplayName("Phân công BS-Phòng & BS-Dịch vụ có hiệu lực ACTIVE ngay và bị loại khi thu hồi INACTIVE")
     void doctorAssignmentsActiveImmediatelyAndExcludedWhenRevoked() {
         Branch branch = createBranch("BR-DOC1", "CS Bác sĩ");
-        Room room = createRoom(branch, "P105", "Phòng Khám 105", "Tầng 1", 1);
+        ClinicResource room = createRoom(branch, "P105", "Phòng Khám 105", "Tầng 1", 1);
 
         User user = createTestUser("doc_p1", branch);
 
@@ -166,14 +165,8 @@ class Phase1ResourceMasterDataIntegrationTest {
         staff.setFullName("BS Phase 1");
         staff = staffProfileRepository.save(staff);
 
-        ServiceCategory cat = new ServiceCategory();
-        cat.setCategoryCode("CAT-P1-" + System.nanoTime());
-        cat.setCategoryName("Khám");
-        cat.setCategoryType(ServiceType.CONSULTATION);
-        cat = serviceCategoryRepository.save(cat);
-
         ServiceCreateDTO svcDto = new ServiceCreateDTO();
-        svcDto.setCategoryId(cat.getCategoryId());
+        svcDto.setCategoryId(1L);
         svcDto.setServiceCode("SVC-P1-" + System.nanoTime());
         svcDto.setServiceName("Khám nhanh 10 phút");
         svcDto.setServiceType(ServiceType.CONSULTATION);
@@ -191,9 +184,9 @@ class Phase1ResourceMasterDataIntegrationTest {
         Service savedSvc = serviceRepository.findByServiceCode(svcDto.getServiceCode()).orElseThrow();
         assertEquals(10, savedSvc.getEstimatedDurationMinutes(), "Tổng 3 pha (2+5+3=10p < 15p) phải đồng bộ vào estimatedDurationMinutes");
 
-        DoctorRoomAssignment roomAssn = assignmentAdminService.assignDoctorRoom(
+        ResourceAssignmentAdminService.DoctorRoomAssignmentView roomAssn = assignmentAdminService.assignDoctorRoom(
                 branch.getBranchId(), staff.getStaffId(), room.getRoomId(), true, LocalDate.now(), null, null);
-        DoctorServicePermission svcPerm = assignmentAdminService.grantDoctorServicePermission(
+        ResourceAssignmentAdminService.DoctorServicePermissionView svcPerm = assignmentAdminService.grantDoctorServicePermission(
                 staff.getStaffId(), savedSvc.getServiceId(), branch.getBranchId(), LocalDate.now(), null, null, "Cấp trực tiếp");
 
         assertEquals(1, assignmentAdminService.getActiveRoomAssignments(branch.getBranchId(), staff.getStaffId()).size());

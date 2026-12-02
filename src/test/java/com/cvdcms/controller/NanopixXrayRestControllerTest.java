@@ -4,8 +4,8 @@ import com.cvdcms.DTO.NanopixReconciliationRequestDTO;
 import com.cvdcms.DTO.NanopixSyncStatsDTO;
 import com.cvdcms.DTO.NanopixXrayResponseDTO;
 import com.cvdcms.controller.NanopixXrayRestController;
-import com.cvdcms.entity.Role;
 import com.cvdcms.entity.User;
+import com.cvdcms.entity.enums.PrimaryRole;
 import com.cvdcms.service.NanopixXrayService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -52,10 +52,7 @@ class NanopixXrayRestControllerTest {
         doctorUser = new User();
         doctorUser.setUserId(10L);
         doctorUser.setUsername("bacsi");
-        Role role = new Role();
-        role.setRoleId(2L);
-        role.setRoleName("BAC_SI");
-        doctorUser.setRoles(Set.of(role));
+        doctorUser.setPrimaryRole(PrimaryRole.DOCTOR);
 
         sessionWithLoggedInUser = new MockHttpSession();
         sessionWithLoggedInUser.setAttribute("loggedInUser", doctorUser);

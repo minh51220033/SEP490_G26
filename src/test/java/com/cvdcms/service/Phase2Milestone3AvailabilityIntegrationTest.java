@@ -3,10 +3,8 @@ package com.cvdcms.service;
 import com.cvdcms.DTO.availability.AvailabilityCheckRequest;
 import com.cvdcms.DTO.availability.AvailableResourceOption;
 import com.cvdcms.DTO.availability.ResourceAvailabilityResult;
-import com.cvdcms.entity.DoctorShiftAssignment;
 import com.cvdcms.entity.enums.DoctorShiftAssignmentRole;
 import com.cvdcms.repository.AppointmentRepository;
-import com.cvdcms.repository.AppointmentResourceReservationRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -40,7 +38,6 @@ class Phase2Milestone3AvailabilityIntegrationTest {
     @Autowired private DataSource dataSource;
     @Autowired private ResourceAvailabilityService availabilityService;
     @Autowired private DoctorShiftAssignmentService doctorShiftAssignmentService;
-    @Autowired private AppointmentResourceReservationRepository reservationRepository;
     @Autowired private AppointmentRepository appointmentRepository;
 
     private static void prepareIsolatedVerifySchemaBeforeSpringBoot() {
@@ -175,7 +172,7 @@ class Phase2Milestone3AvailabilityIntegrationTest {
                 1L, FUTURE_DATE, 1L, 4L, List.of(3L),
                 DoctorShiftAssignmentRole.PRIMARY, "Ca X-Quang M3", 1L);
 
-        long resCountBefore = reservationRepository.count();
+        long resCountBefore = appointmentRepository.findAll().stream().mapToLong(a -> a.getReservations().size()).sum();
         long apptCountBefore = appointmentRepository.count();
 
         // Dịch vụ 1 (DV-KHAM-TQ): cả BS01 và BS02 đều khả dụng tại P101, không đụng NanoPix/P104
@@ -198,7 +195,7 @@ class Phase2Milestone3AvailabilityIntegrationTest {
         assertFalse(r2Bs02.available());
         assertEquals("DOCTOR_INELIGIBLE_SERVICE", r2Bs02.reasonCode());
 
-        assertEquals(resCountBefore, reservationRepository.count(), "M3 không được ghi reservation");
+        assertEquals(resCountBefore, appointmentRepository.findAll().stream().mapToLong(a -> a.getReservations().size()).sum(), "M3 không được ghi reservation");
         assertEquals(apptCountBefore, appointmentRepository.count(), "M3 không được ghi appointment");
     }
 
@@ -377,6 +374,6 @@ class Phase2Milestone3AvailabilityIntegrationTest {
         assertEquals("DOCTOR_TIME_CONFLICT", crossBranchBlocked.reasonCode());
 
         // Xác nhận cuối cùng: không có bất kỳ reservation mới nào do M3 tự ghi (1 + 3 + 1 + 3 + 1 = 9)
-        assertEquals(9L, reservationRepository.count(), "Chỉ đúng 9 reservation đã seed từ test, M3 không tạo thêm");
+        assertEquals(9L, appointmentRepository.findAll().stream().mapToLong(a -> a.getReservations().size()).sum(), "Chỉ đúng 9 reservation đã seed từ test, M3 không tạo thêm");
     }
 }

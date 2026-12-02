@@ -2,9 +2,9 @@ package com.cvdcms.controller;
 
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.PatientProfile;
-import com.cvdcms.entity.Role;
 import com.cvdcms.entity.SystemAuditLog;
 import com.cvdcms.entity.User;
+import com.cvdcms.entity.enums.PrimaryRole;
 import com.cvdcms.entity.vo.NanopixSyncMetaVO;
 import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.repository.UserRepository;
@@ -67,10 +67,7 @@ class SecuredUploadResourceControllerTest {
         doctorUser.setUserId(100L);
         doctorUser.setUsername("bacsi");
         doctorUser.setBranch(branch1);
-        Role doctorRole = new Role();
-        doctorRole.setRoleId(2L);
-        doctorRole.setRoleName("BAC_SI");
-        doctorUser.setRoles(Set.of(doctorRole));
+        doctorUser.setPrimaryRole(PrimaryRole.DOCTOR);
 
         sessionWithDoctor = new MockHttpSession();
         sessionWithDoctor.setAttribute("loggedInUser", doctorUser);
@@ -79,10 +76,7 @@ class SecuredUploadResourceControllerTest {
         patientUser = new User();
         patientUser.setUserId(200L);
         patientUser.setUsername("benhnhan");
-        Role patientRole = new Role();
-        patientRole.setRoleId(6L);
-        patientRole.setRoleName("BENH_NHAN");
-        patientUser.setRoles(Set.of(patientRole));
+        patientUser.setPrimaryRole(PrimaryRole.PATIENT);
 
         sessionWithPatient = new MockHttpSession();
         sessionWithPatient.setAttribute("loggedInUser", patientUser);
@@ -92,10 +86,7 @@ class SecuredUploadResourceControllerTest {
         adminUser.setUserId(1L);
         adminUser.setUsername("admin");
         adminUser.setBranch(branch1);
-        Role adminRole = new Role();
-        adminRole.setRoleId(1L);
-        adminRole.setRoleName("ADMIN");
-        adminUser.setRoles(Set.of(adminRole));
+        adminUser.setPrimaryRole(PrimaryRole.ADMIN);
 
         sessionWithAdmin = new MockHttpSession();
         sessionWithAdmin.setAttribute("loggedInUser", adminUser);

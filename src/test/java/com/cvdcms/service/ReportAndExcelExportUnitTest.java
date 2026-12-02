@@ -7,8 +7,8 @@ import com.cvdcms.DTO.OperationalReportDTO;
 import com.cvdcms.DTO.PatientDebtSummaryDTO;
 import com.cvdcms.controller.AdminReportController;
 import com.cvdcms.entity.*;
-import com.cvdcms.entity.enums.AssignmentStatus;
-import com.cvdcms.entity.enums.PaymentMethod;
+import com.cvdcms.entity.enums.FinancialPaymentMethod;
+import com.cvdcms.entity.enums.FinancialTxCategory;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.impl.ReportServiceImpl;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -41,11 +41,7 @@ public class ReportAndExcelExportUnitTest {
     @Mock
     private InvoiceRepository invoiceRepository;
     @Mock
-    private PaymentRepository paymentRepository;
-    @Mock
-    private RefundRepository refundRepository;
-    @Mock
-    private OperatingExpenseRepository operatingExpenseRepository;
+    private FinancialTransactionRepository financialTransactionRepository;
     @Mock
     private VisitRepository visitRepository;
     @Mock
@@ -55,7 +51,7 @@ public class ReportAndExcelExportUnitTest {
     @Mock
     private UserRepository userRepository;
     @Mock
-    private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private StaffProfileRepository staffProfileRepository;
 
     private ReportServiceImpl reportService;
     private AdminReportController reportController;
@@ -69,9 +65,7 @@ public class ReportAndExcelExportUnitTest {
     void setUp() {
         reportService = new ReportServiceImpl(
                 invoiceRepository,
-                paymentRepository,
-                refundRepository,
-                operatingExpenseRepository,
+                financialTransactionRepository,
                 visitRepository,
                 appointmentRepository
         );
@@ -80,7 +74,7 @@ public class ReportAndExcelExportUnitTest {
                 reportService,
                 branchRepository,
                 userRepository,
-                staffBranchAssignmentRepository
+                staffProfileRepository
         );
 
         branch1 = new Branch();
@@ -128,8 +122,9 @@ public class ReportAndExcelExportUnitTest {
         session.setAttribute("isAdmin", false);
 
         when(userRepository.hasActiveAdminRole(200L)).thenReturn(false);
-        when(staffBranchAssignmentRepository.findActiveBranchIdsByUserId(eq(200L), any(AssignmentStatus.class)))
-                .thenReturn(List.of(1L));
+        StaffProfile accStaff = new StaffProfile();
+        accStaff.setPrimaryBranch(branch1);
+        when(staffProfileRepository.findByUserUserId(200L)).thenReturn(Optional.of(accStaff));
         when(branchRepository.findAllById(List.of(1L))).thenReturn(List.of(branch1));
 
         List<Object[]> emptyBreakdown = Collections.singletonList(new Object[]{
@@ -137,12 +132,10 @@ public class ReportAndExcelExportUnitTest {
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO
         });
         when(invoiceRepository.sumInvoiceBreakdownByBranches(any(), any(), any())).thenReturn(emptyBreakdown);
-        when(paymentRepository.sumRealRevenueByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-        when(paymentRepository.sumAdvanceDepositByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-        when(paymentRepository.sumDepositWalletUsedByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-        when(paymentRepository.findDailyRealPaymentsForPeriod(any(), any(), any())).thenReturn(new ArrayList<>());
-        when(refundRepository.sumRefundAmountByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-        when(operatingExpenseRepository.sumActiveExpenses(any(), any(), any())).thenReturn(BigDecimal.ZERO);
+        when(financialTransactionRepository.sumRealRevenueByBranches(any(), any(), any(), any())).thenReturn(BigDecimal.ZERO);
+        when(financialTransactionRepository.sumByCategoryAndBranches(any(), any(), any(), any())).thenReturn(BigDecimal.ZERO);
+        when(financialTransactionRepository.findDailyRealPaymentsForPeriod(any(), any(), any(), any())).thenReturn(new ArrayList<>());
+        when(financialTransactionRepository.sumActiveOperatingExpenses(any(), any(), any())).thenReturn(BigDecimal.ZERO);
         when(visitRepository.countVisitsByStatusAndBranches(any(), any(), any())).thenReturn(new ArrayList<>());
 
         Model model = new ConcurrentModel();
@@ -161,8 +154,9 @@ public class ReportAndExcelExportUnitTest {
         session.setAttribute("isAdmin", false);
 
         when(userRepository.hasActiveAdminRole(200L)).thenReturn(false);
-        when(staffBranchAssignmentRepository.findActiveBranchIdsByUserId(eq(200L), any(AssignmentStatus.class)))
-                .thenReturn(List.of(1L));
+        StaffProfile accStaff = new StaffProfile();
+        accStaff.setPrimaryBranch(branch1);
+        when(staffProfileRepository.findByUserUserId(200L)).thenReturn(Optional.of(accStaff));
         when(branchRepository.findAllById(List.of(1L))).thenReturn(List.of(branch1));
 
         Model model = new ConcurrentModel();
@@ -181,8 +175,7 @@ public class ReportAndExcelExportUnitTest {
 
         when(userRepository.hasActiveAdminRole(200L)).thenReturn(false);
         // Kế toán không có chi nhánh nào được phân công
-        when(staffBranchAssignmentRepository.findActiveBranchIdsByUserId(eq(200L), any(AssignmentStatus.class)))
-                .thenReturn(Collections.emptyList());
+        when(staffProfileRepository.findByUserUserId(200L)).thenReturn(Optional.empty());
         when(userRepository.findById(200L)).thenReturn(Optional.of(accountantUser));
 
         Model model = new ConcurrentModel();
@@ -216,25 +209,25 @@ public class ReportAndExcelExportUnitTest {
         when(invoiceRepository.sumInvoiceBreakdownByBranches(any(), any(), any())).thenReturn(invoiceTotals);
 
         // 2. Dòng tiền thực tế theo phương thức:
-        when(paymentRepository.sumAmountByMethodAndBranches(any(), eq(PaymentMethod.CASH), any(), any(), any()))
+        when(financialTransactionRepository.sumAmountByMethodsAndBranches(any(), any(), eq(List.of(FinancialPaymentMethod.CASH)), any(), any()))
                 .thenReturn(new BigDecimal("3000000"));
-        when(paymentRepository.sumAmountByMethodAndBranches(any(), eq(PaymentMethod.BANK_TRANSFER), any(), any(), any()))
+        when(financialTransactionRepository.sumAmountByMethodsAndBranches(any(), any(), eq(List.of(FinancialPaymentMethod.BANK_TRANSFER, FinancialPaymentMethod.VIETQR)), any(), any()))
                 .thenReturn(new BigDecimal("3000000"));
-        when(paymentRepository.sumAmountByMethodAndBranches(any(), eq(PaymentMethod.POS_CARD), any(), any(), any()))
+        when(financialTransactionRepository.sumAmountByMethodsAndBranches(any(), any(), eq(List.of(FinancialPaymentMethod.CARD)), any(), any()))
                 .thenReturn(BigDecimal.ZERO);
-        // Tiền nạp cọc trước (ADVANCE_DEPOSIT): 2,000,000
-        when(paymentRepository.sumAdvanceDepositByBranches(any(), any(), any()))
+        // Tiền nạp cọc trước (PATIENT_DEPOSIT): 2,000,000
+        when(financialTransactionRepository.sumByCategoryAndBranches(eq(FinancialTxCategory.PATIENT_DEPOSIT), any(), any(), any()))
                 .thenReturn(new BigDecimal("2000000"));
         // Tiền thanh toán bằng ví cọc: 1,000,000 (được ghi nhận riêng, KHÔNG cộng vào tổng thực thu)
-        when(paymentRepository.sumDepositWalletUsedByBranches(any(), any(), any()))
+        when(financialTransactionRepository.sumDepositWalletUsedByBranches(any(), any(), any(), any()))
                 .thenReturn(new BigDecimal("1000000"));
 
         // Tiền hoàn lại: 500,000
-        when(refundRepository.sumRefundAmountByBranches(any(), any(), any()))
+        when(financialTransactionRepository.sumByCategoryAndBranches(eq(FinancialTxCategory.PATIENT_REFUND), any(), any(), any()))
                 .thenReturn(new BigDecimal("500000"));
 
         // Chi phí vận hành: 2,500,000
-        when(operatingExpenseRepository.sumActiveExpenses(any(), any(), any()))
+        when(financialTransactionRepository.sumActiveOperatingExpenses(any(), any(), any()))
                 .thenReturn(new BigDecimal("2500000"));
 
         // Danh sách công nợ bệnh nhân: 1 bệnh nhân nợ 3,000,000
@@ -280,15 +273,18 @@ public class ReportAndExcelExportUnitTest {
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO
         }));
-        when(refundRepository.sumRefundAmountByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-        when(operatingExpenseRepository.sumActiveExpenses(any(), any(), any())).thenReturn(BigDecimal.ZERO);
+        when(financialTransactionRepository.sumByCategoryAndBranches(any(), any(), any(), any())).thenReturn(BigDecimal.ZERO);
+        when(financialTransactionRepository.sumActiveOperatingExpenses(any(), any(), any())).thenReturn(BigDecimal.ZERO);
         when(invoiceRepository.findAllPatientDebtsByBranches(any())).thenReturn(Collections.emptyList());
 
         reportService.getFinancialReport(branchIds, start, end);
 
-        verify(paymentRepository).sumAmountByMethodAndBranches(eq(branchIds), eq(PaymentMethod.CASH), eq(com.cvdcms.entity.enums.PaymentType.PAYMENT), any(), any());
-        verify(paymentRepository).sumAmountByMethodAndBranches(eq(branchIds), eq(PaymentMethod.BANK_TRANSFER), eq(com.cvdcms.entity.enums.PaymentType.PAYMENT), any(), any());
-        verify(paymentRepository).sumAmountByMethodAndBranches(eq(branchIds), eq(PaymentMethod.POS_CARD), eq(com.cvdcms.entity.enums.PaymentType.PAYMENT), any(), any());
+        verify(financialTransactionRepository).sumAmountByMethodsAndBranches(
+                eq(List.of(FinancialTxCategory.PATIENT_PAYMENT)), eq(branchIds), eq(List.of(FinancialPaymentMethod.CASH)), any(), any());
+        verify(financialTransactionRepository).sumAmountByMethodsAndBranches(
+                eq(List.of(FinancialTxCategory.PATIENT_PAYMENT)), eq(branchIds), eq(List.of(FinancialPaymentMethod.BANK_TRANSFER, FinancialPaymentMethod.VIETQR)), any(), any());
+        verify(financialTransactionRepository).sumAmountByMethodsAndBranches(
+                eq(List.of(FinancialTxCategory.PATIENT_PAYMENT)), eq(branchIds), eq(List.of(FinancialPaymentMethod.CARD)), any(), any());
     }
 
     // =========================================================================
@@ -362,12 +358,10 @@ public class ReportAndExcelExportUnitTest {
                 BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("5000000"), BigDecimal.ZERO
         });
         when(invoiceRepository.sumInvoiceBreakdownByBranches(any(), any(), any())).thenReturn(emptyBreakdown);
-        when(paymentRepository.sumRealRevenueByBranches(any(), any(), any())).thenReturn(new BigDecimal("5000000"));
-        when(paymentRepository.sumAdvanceDepositByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-        when(paymentRepository.sumDepositWalletUsedByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-        when(paymentRepository.findDailyRealPaymentsForPeriod(any(), any(), any())).thenReturn(new ArrayList<>());
-        when(refundRepository.sumRefundAmountByBranches(any(), any(), any())).thenReturn(BigDecimal.ZERO);
-        when(operatingExpenseRepository.sumActiveExpenses(any(), any(), any())).thenReturn(BigDecimal.ZERO);
+        when(financialTransactionRepository.sumRealRevenueByBranches(any(), any(), any(), any())).thenReturn(new BigDecimal("5000000"));
+        when(financialTransactionRepository.sumByCategoryAndBranches(any(), any(), any(), any())).thenReturn(BigDecimal.ZERO);
+        when(financialTransactionRepository.findDailyRealPaymentsForPeriod(any(), any(), any(), any())).thenReturn(new ArrayList<>());
+        when(financialTransactionRepository.sumActiveOperatingExpenses(any(), any(), any())).thenReturn(BigDecimal.ZERO);
         when(visitRepository.countVisitsByStatusAndBranches(any(), any(), any())).thenReturn(new ArrayList<>());
 
         // Test xuất DASHBOARD

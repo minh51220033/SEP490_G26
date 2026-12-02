@@ -1,7 +1,7 @@
 package com.cvdcms.security;
 
-import com.cvdcms.entity.Role;
 import com.cvdcms.entity.User;
+import com.cvdcms.entity.enums.PrimaryRole;
 import com.cvdcms.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -38,10 +38,7 @@ class SecurityConfigUserDetailsServiceTest {
         user.setPassword("$2a$10$hashed_password");
         user.setIsActive(true);
 
-        Role role = new Role();
-        role.setRoleId(2L);
-        role.setRoleName("BAC_SI");
-        user.setRoles(Set.of(role));
+        user.setPrimaryRole(PrimaryRole.DOCTOR);
 
         when(userRepository.findByUsername("doctor_minh")).thenReturn(Optional.of(user));
 

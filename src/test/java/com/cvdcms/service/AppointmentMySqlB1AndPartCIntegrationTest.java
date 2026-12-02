@@ -60,14 +60,10 @@ class AppointmentMySqlB1AndPartCIntegrationTest {
     @Autowired private ReceptionConsultationService receptionConsultationService;
 
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoleRepository roleRepository;
-    @Autowired private PermissionRepository permissionRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository branchAssignmentRepository;
-    @Autowired private WorkShiftRepository workShiftRepository;
-    @Autowired private StaffScheduleRepository staffScheduleRepository;
+    @Autowired private StaffShiftRepository staffShiftRepository;
     @Autowired private LeaveRequestRepository leaveRequestRepository;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private CrmTaskRepository crmTaskRepository;
@@ -85,8 +81,6 @@ class AppointmentMySqlB1AndPartCIntegrationTest {
     private LocalDate futureDate;
     private Branch branchA;
     private Branch branchB;
-    private WorkShift morningA;
-    private WorkShift morningB;
     private StaffProfile docLow;
     private StaffProfile docHigh;
     private User receptionUser;
@@ -108,36 +102,26 @@ class AppointmentMySqlB1AndPartCIntegrationTest {
         today = LocalDate.now(CLINIC_ZONE);
         futureDate = today.plusDays(4);
 
-        Permission pView = ensurePermission("APPOINTMENT_VIEW", "Xem lịch hẹn", "RECEPTION");
-        Permission pManage = ensurePermission("APPOINTMENT_MANAGE", "Quản lý lịch hẹn", "RECEPTION");
-        Permission pCheckIn = ensurePermission("RECEPTION_CHECKIN", "Tiếp đón", "RECEPTION");
-        Permission pDispatch = ensurePermission("CLINICAL_DISPATCH", "Điều phối", "RECEPTION");
-        Permission pRecord = ensurePermission("MEDICAL_RECORD_VIEW", "Xem hồ sơ", "CLINICAL");
-
-        Role recRole = ensureRole("LE_TAN", "Lễ tân", Set.of(pView, pManage, pCheckIn));
-        Role dispRole = ensureRole("DISP_M_" + uid, "Điều phối", Set.of(pView, pManage, pCheckIn, pDispatch));
-        Role adminRole = ensureRole("ADMIN", "Admin", Set.of(pView, pManage, pCheckIn, pDispatch));
-        Role docRole = ensureRole("BAC_SI", "Bác sĩ", Set.of(pRecord));
+        Set<String> recPerms = Set.of("APPOINTMENT_VIEW", "APPOINTMENT_MANAGE", "RECEPTION_CHECKIN");
+        Set<String> dispPerms = Set.of("APPOINTMENT_VIEW", "APPOINTMENT_MANAGE", "RECEPTION_CHECKIN", "CLINICAL_DISPATCH");
 
         branchA = createBranch("MA_" + uid, "MySQL Branch A");
         branchB = createBranch("MB_" + uid, "MySQL Branch B");
-        morningA = createShift(branchA, "SA_" + uid, LocalTime.of(7, 30), LocalTime.of(12, 0));
-        morningB = createShift(branchB, "SB_" + uid, LocalTime.of(7, 30), LocalTime.of(12, 0));
 
-        docLow = createDoctor("MD1_" + uid, "BS. MySQL 1", docRole, branchA);
-        docHigh = createDoctor("MD2_" + uid, "BS. MySQL 2", docRole, branchA);
+        docLow = createDoctor("MD1_" + uid, "BS. MySQL 1", branchA);
+        docHigh = createDoctor("MD2_" + uid, "BS. MySQL 2", branchA);
         assertTrue(docLow.getStaffId() < docHigh.getStaffId());
-        addAssignment(docLow, branchB, docRole);
+        addAssignment(docLow, branchB);
 
         for (LocalDate d : List.of(today, futureDate)) {
-            createSchedule(docLow, branchA, morningA, d);
-            createSchedule(docHigh, branchA, morningA, d);
-            createSchedule(docLow, branchB, morningB, d);
+            createSchedule(docLow, branchA, LocalTime.of(7, 30), LocalTime.of(12, 0), d);
+            createSchedule(docHigh, branchA, LocalTime.of(7, 30), LocalTime.of(12, 0), d);
+            createSchedule(docLow, branchB, LocalTime.of(7, 30), LocalTime.of(12, 0), d);
         }
 
-        receptionUser = createStaffUser("mrec_" + uid, branchA, recRole, "Lễ tân MySQL");
-        dispatcherUser = createStaffUser("mdisp_" + uid, branchA, dispRole, "Điều phối MySQL");
-        adminUser = createStaffUser("madm_" + uid, branchA, adminRole, "Admin MySQL");
+        receptionUser = createStaffUser("mrec_" + uid, branchA, PrimaryRole.RECEPTIONIST, recPerms, "Lễ tân MySQL");
+        dispatcherUser = createStaffUser("mdisp_" + uid, branchA, PrimaryRole.RECEPTIONIST, dispPerms, "Điều phối MySQL");
+        adminUser = createStaffUser("madm_" + uid, branchA, PrimaryRole.ADMIN, dispPerms, "Admin MySQL");
 
         patient1 = createPatient("MP1_" + uid, "Bệnh Nhân MySQL 1");
         patient2 = createPatient("MP2_" + uid, "Bệnh Nhân MySQL 2");
@@ -213,7 +197,7 @@ class AppointmentMySqlB1AndPartCIntegrationTest {
             LeaveRequest leave = new LeaveRequest();
             leave.setStaff(docLow);
             leave.setBranch(branchA);
-            leave.setShift(morningA);
+            leave.setShiftCode(ShiftCode.MORNING);
             leave.setStartDate(today);
             leave.setEndDate(today);
             leave.setLeaveType(LeaveType.ANNUAL);
@@ -289,7 +273,6 @@ class AppointmentMySqlB1AndPartCIntegrationTest {
     }
 
     private void cleanAll() {
-        jdbcTemplate.execute("DELETE FROM portal_booking_requests");
         crmTaskRepository.deleteAll();
         jdbcTemplate.execute("DELETE FROM clinical_examinations");
         queueTicketRepository.deleteAll();
@@ -297,34 +280,13 @@ class AppointmentMySqlB1AndPartCIntegrationTest {
         visitRepository.deleteAll();
         appointmentRepository.deleteAll();
         leaveRequestRepository.deleteAll();
-        staffScheduleRepository.deleteAll();
+        staffShiftRepository.deleteAll();
         notificationRepository.deleteAll();
         auditLogRepository.deleteAll();
     }
 
     private String phone10() {
         return "09" + String.format("%08d", SEQ.incrementAndGet());
-    }
-
-    private Permission ensurePermission(String code, String desc, String module) {
-        return permissionRepository.findByPermissionCode(code).orElseGet(() -> {
-            Permission p = new Permission();
-            p.setPermissionCode(code);
-            p.setDescription(desc);
-            p.setModule(module);
-            return permissionRepository.saveAndFlush(p);
-        });
-    }
-
-    private Role ensureRole(String name, String desc, Set<Permission> perms) {
-        return roleRepository.findByRoleName(name).orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName(name);
-            r.setDescription(desc);
-            r.setIsActive(true);
-            r.setPermissions(new HashSet<>(perms));
-            return roleRepository.saveAndFlush(r);
-        });
     }
 
     private Branch createBranch(String code, String name) {
@@ -340,83 +302,82 @@ class AppointmentMySqlB1AndPartCIntegrationTest {
         return branchRepository.saveAndFlush(b);
     }
 
-    private WorkShift createShift(Branch b, String code, LocalTime start, LocalTime end) {
-        WorkShift s = new WorkShift();
-        s.setBranch(b);
-        s.setShiftCode(code);
-        s.setShiftName(code);
-        s.setStartTime(start);
-        s.setEndTime(end);
-        s.setIsActive(true);
-        return workShiftRepository.saveAndFlush(s);
-    }
-
-    private StaffProfile createDoctor(String code, String name, Role docRole, Branch primary) {
+    private StaffProfile createDoctor(String code, String name, Branch primary) {
         User u = new User();
         u.setUsername("mu_" + code.toLowerCase(Locale.ROOT));
         u.setPassword("pw");
         u.setEmail(code.toLowerCase(Locale.ROOT) + "@mysql.test");
         u.setPhoneNumber(phone10());
         u.setUserType(UserType.STAFF);
+        u.setPrimaryRole(PrimaryRole.DOCTOR);
         u.setBranch(primary);
         u.setIsActive(true);
         u.setStatus("ACTIVE");
-        u.setRoles(new HashSet<>(Set.of(docRole)));
         u = userRepository.saveAndFlush(u);
 
         StaffProfile sp = new StaffProfile();
         sp.setUser(u);
         sp.setStaffCode(code);
         sp.setFullName(name);
+        sp.setPositionTitle("Bác sĩ");
+        sp.setPrimaryBranch(primary);
         sp.setStatus(StaffStatus.ACTIVE);
         sp.setBaseSalary(new BigDecimal("20000000"));
         sp = staffProfileRepository.saveAndFlush(sp);
-        addAssignment(sp, primary, docRole);
+        addAssignment(sp, primary);
         return sp;
     }
 
-    private void addAssignment(StaffProfile sp, Branch b, Role r) {
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(sp);
-        sba.setBranch(b);
-        sba.setRole(r);
-        sba.setIsPrimary(true);
-        sba.setStartDate(today.minusDays(10));
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        branchAssignmentRepository.saveAndFlush(sba);
+    private void addAssignment(StaffProfile sp, Branch b) {
+        sp.getOrCreateEmploymentProfile().getBranchAssignments().add(
+                com.cvdcms.entity.vo.StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                        .branchId(b.getBranchId())
+                        .isPrimary(true)
+                        .startDate(today.minusDays(10))
+                        .status(AssignmentStatus.ACTIVE)
+                        .build()
+        );
+        staffProfileRepository.saveAndFlush(sp);
     }
 
-    private void createSchedule(StaffProfile sp, Branch b, WorkShift s, LocalDate d) {
-        StaffSchedule sch = new StaffSchedule();
+    private void createSchedule(StaffProfile sp, Branch b, LocalTime start, LocalTime end, LocalDate d) {
+        StaffShift sch = new StaffShift();
         sch.setStaff(sp);
         sch.setBranch(b);
-        sch.setShift(s);
-        sch.setWorkDate(d);
-        sch.setStatus(ScheduleStatus.SCHEDULED);
-        staffScheduleRepository.saveAndFlush(sch);
+        sch.setShiftCode(ShiftCode.MORNING);
+        sch.setStartTime(start);
+        sch.setEndTime(end);
+        sch.setShiftDate(d);
+        sch.setStatus("ACTIVE");
+        staffShiftRepository.saveAndFlush(sch);
     }
 
-    private User createStaffUser(String username, Branch b, Role role, String name) {
+    private User createStaffUser(String username, Branch b, PrimaryRole role, Set<String> perms, String name) {
         User u = new User();
         u.setUsername(username);
         u.setPassword("pw");
         u.setEmail(username + "@mysql.test");
         u.setPhoneNumber(phone10());
         u.setUserType(UserType.STAFF);
+        u.setPrimaryRole(role);
         u.setBranch(b);
         u.setIsActive(true);
         u.setStatus("ACTIVE");
-        u.setRoles(new HashSet<>(Set.of(role)));
+        if (perms != null && !perms.isEmpty()) {
+            u.setCustomPermissionsEnabled(true);
+            u.getOrCreateAccessControl().setGrantedPermissions(new ArrayList<>(perms));
+        }
         u = userRepository.saveAndFlush(u);
 
         StaffProfile sp = new StaffProfile();
         sp.setUser(u);
         sp.setStaffCode("MN_" + SEQ.incrementAndGet());
         sp.setFullName(name);
+        sp.setPrimaryBranch(b);
         sp.setStatus(StaffStatus.ACTIVE);
         sp.setBaseSalary(BigDecimal.ZERO);
         sp = staffProfileRepository.saveAndFlush(sp);
-        addAssignment(sp, b, role);
+        addAssignment(sp, b);
         return u;
     }
 

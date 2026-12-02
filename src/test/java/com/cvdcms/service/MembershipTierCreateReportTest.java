@@ -1,9 +1,8 @@
 package com.cvdcms.service;
 
 import com.cvdcms.DTO.MembershipTierDTO;
-import com.cvdcms.entity.MembershipTier;
-import com.cvdcms.repository.MembershipTierRepository;
-import com.cvdcms.repository.PatientLoyaltyWalletRepository;
+import com.cvdcms.entity.Promotion;
+import com.cvdcms.repository.PromotionRepository;
 import com.cvdcms.repository.PatientProfileRepository;
 import com.cvdcms.service.impl.MembershipTierServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,16 +33,14 @@ import static org.mockito.Mockito.*;
 @DisplayName("CreateTier")
 class MembershipTierCreateReportTest {
 
-    @Mock private MembershipTierRepository membershipTierRepository;
-    @Mock private PatientLoyaltyWalletRepository patientLoyaltyWalletRepository;
+    @Mock private PromotionRepository promotionRepository;
     @Mock private PatientProfileRepository patientProfileRepository;
 
     private MembershipTierServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new MembershipTierServiceImpl(membershipTierRepository,
-                patientLoyaltyWalletRepository, patientProfileRepository);
+        service = new MembershipTierServiceImpl(promotionRepository, patientProfileRepository);
     }
 
     private MembershipTierDTO validInput() {
@@ -61,18 +58,18 @@ class MembershipTierCreateReportTest {
 
     private void assertCreated(MembershipTierDTO dto) {
         String expectedCode = dto.getTierCode().trim().toUpperCase();
-        when(membershipTierRepository.existsByTierCode(expectedCode)).thenReturn(false);
-        when(membershipTierRepository.save(any(MembershipTier.class))).thenAnswer(invocation -> {
-            MembershipTier entity = invocation.getArgument(0);
+        when(promotionRepository.existsByPromoCode(expectedCode)).thenReturn(false);
+        when(promotionRepository.save(any(Promotion.class))).thenAnswer(invocation -> {
+            Promotion entity = invocation.getArgument(0);
             entity.setTierId(1L);
             return entity;
         });
 
-        MembershipTier result = service.createTier(dto);
+        Promotion result = service.createTier(dto);
 
-        ArgumentCaptor<MembershipTier> captor = ArgumentCaptor.forClass(MembershipTier.class);
-        verify(membershipTierRepository).save(captor.capture());
-        verify(membershipTierRepository).existsByTierCode(expectedCode);
+        ArgumentCaptor<Promotion> captor = ArgumentCaptor.forClass(Promotion.class);
+        verify(promotionRepository).save(captor.capture());
+        verify(promotionRepository).existsByPromoCode(expectedCode);
         assertNotNull(result);
         assertSame(captor.getValue(), result);
         assertEquals(Long.valueOf(1L), result.getTierId());
@@ -84,15 +81,15 @@ class MembershipTierCreateReportTest {
         assertEquals(0, dto.getPointValue().compareTo(result.getPointValue()));
         assertEquals(dto.getDisplayOrder(), result.getDisplayOrder());
         assertEquals(dto.getIsActive() == null ? Boolean.TRUE : dto.getIsActive(), result.getIsActive());
-        verifyNoInteractions(patientLoyaltyWalletRepository, patientProfileRepository);
+        verifyNoInteractions(patientProfileRepository);
     }
 
     private void assertRejected(MembershipTierDTO dto, String expectedMessage) {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> service.createTier(dto));
         assertEquals(expectedMessage, error.getMessage());
-        verify(membershipTierRepository, never()).save(any(MembershipTier.class));
-        verifyNoInteractions(patientLoyaltyWalletRepository, patientProfileRepository);
+        verify(promotionRepository, never()).save(any(Promotion.class));
+        verifyNoInteractions(patientProfileRepository);
     }
 
     @Test
@@ -129,7 +126,7 @@ class MembershipTierCreateReportTest {
     @Test
     @DisplayName("UTCID05 (A) - Từ chối mã hạng đã tồn tại")
     void UTCID05_duplicateCode_rejected() {
-        when(membershipTierRepository.existsByTierCode("GOLD")).thenReturn(true);
+        when(promotionRepository.existsByPromoCode("GOLD")).thenReturn(true);
         assertRejected(validInput(), "Mã hạng thành viên 'GOLD' đã tồn tại trong hệ thống.");
     }
 
@@ -137,7 +134,7 @@ class MembershipTierCreateReportTest {
     @DisplayName("UTCID06 (A) - Từ chối DTO null")
     void UTCID06_nullDto_rejected() {
         assertRejected(null, "Dữ liệu hạng thành viên không được rỗng.");
-        verify(membershipTierRepository, never()).existsByTierCode(any());
+        verify(promotionRepository, never()).existsByPromoCode(any());
     }
 
     @Test

@@ -3,7 +3,7 @@ package com.cvdcms.service;
 import com.cvdcms.DTO.DuplicateCandidate;
 import com.cvdcms.DTO.PatientProfileForm;
 import com.cvdcms.DTO.PatientView;
-import com.cvdcms.entity.ReceptionPatientRecord;
+import com.cvdcms.entity.PatientProfile;
 import com.cvdcms.security.PatientAccess;
 
 import com.cvdcms.entity.Branch;
@@ -36,7 +36,7 @@ class PatientMedicalHistoryPersistenceTest {
         when(branches.findById(1L)).thenReturn(Optional.of(branch));
         when(search.candidates(eq(1L), anyString(), any(), anyString(), anyString(), any())).thenReturn(List.of());
         when(profiles.saveAndFlush(any())).thenAnswer(invocation -> {
-            ReceptionPatientRecord record = invocation.getArgument(0);
+            PatientProfile record = invocation.getArgument(0);
             record.setProfileId(10L);
             return record;
         });
@@ -67,7 +67,7 @@ class PatientMedicalHistoryPersistenceTest {
         HttpSession session = mock(HttpSession.class);
         User user = new User(); user.setUserId(5L);
         Branch branch = new Branch(); branch.setBranchId(1L); branch.setBranchName("Cơ sở 1");
-        ReceptionPatientRecord existing = new ReceptionPatientRecord();
+        PatientProfile existing = new PatientProfile();
         existing.setProfileId(99L);
         existing.setPatientCode("BN0099");
         existing.setFullName("Trần Thị B");

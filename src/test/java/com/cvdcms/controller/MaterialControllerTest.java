@@ -3,7 +3,7 @@ package com.cvdcms.controller;
 import com.cvdcms.DTO.MaterialCategoryDTO;
 import com.cvdcms.DTO.MaterialCreateDTO;
 import com.cvdcms.DTO.MaterialUpdateDTO;
-import com.cvdcms.entity.Material;
+import com.cvdcms.entity.InventoryItem;
 import com.cvdcms.entity.User;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.MaterialService;
@@ -94,10 +94,10 @@ class MaterialControllerTest {
     @Test
     void list_DelegatesToService_WithValidatedPageable() {
         when(userRepository.hasActiveSupplierManagementRole(5L)).thenReturn(true);
-        Page<Material> page = new PageImpl<>(List.of(new Material()));
+        Page<InventoryItem> page = new PageImpl<>(List.of(new InventoryItem()));
         when(materialService.search(eq("găng"), eq("Tiêu hao"), eq(true), any(Pageable.class))).thenReturn(page);
 
-        Page<Material> result = controller.list("găng", "Tiêu hao", true, 2, 50, "materialCode", "desc", session);
+        Page<InventoryItem> result = controller.list("găng", "Tiêu hao", true, 2, 50, "materialCode", "desc", session);
 
         assertSame(page, result);
         ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
@@ -110,7 +110,7 @@ class MaterialControllerTest {
     @Test
     void listActiveAndGetCategories_ReturnServiceDataWhenAuthorized() {
         when(userRepository.hasActiveSupplierManagementRole(5L)).thenReturn(true);
-        Material m = new Material();
+        InventoryItem m = new InventoryItem();
         m.setMaterialCode("VT01");
         MaterialCategoryDTO cat = new MaterialCategoryDTO("Thuốc", 3L, 2L);
 
@@ -145,11 +145,11 @@ class MaterialControllerTest {
         createDto.setUnit("Gói");
         createDto.setMinStockThreshold(new BigDecimal("10"));
 
-        Material created = new Material();
+        InventoryItem created = new InventoryItem();
         created.setMaterialId(10L);
         when(materialService.create(createDto)).thenReturn(created);
 
-        ResponseEntity<Material> createRes = controller.create(createDto, session);
+        ResponseEntity<InventoryItem> createRes = controller.create(createDto, session);
         assertEquals(HttpStatus.CREATED, createRes.getStatusCode());
         assertEquals(10L, createRes.getBody().getMaterialId());
 

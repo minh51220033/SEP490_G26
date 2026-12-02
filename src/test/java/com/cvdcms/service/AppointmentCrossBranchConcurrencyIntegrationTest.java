@@ -65,15 +65,10 @@ class AppointmentCrossBranchConcurrencyIntegrationTest {
     @jakarta.annotation.Resource PatientProfileService patientProfileService;
 
     @jakarta.annotation.Resource UserRepository users;
-    @jakarta.annotation.Resource RoleRepository roles;
     @jakarta.annotation.Resource BranchRepository branches;
     @jakarta.annotation.Resource PatientProfileRepository profiles;
-    @jakarta.annotation.Resource AccountPatientProfileRepository accountLinks;
     @jakarta.annotation.Resource StaffProfileRepository staffProfiles;
-    @jakarta.annotation.Resource StaffBranchAssignmentRepository branchAssignments;
-    @jakarta.annotation.Resource WorkShiftRepository workShifts;
-    @jakarta.annotation.Resource StaffScheduleRepository staffSchedules;
-    @jakarta.annotation.Resource AppointmentSessionPolicyRepository sessionPolicies;
+    @jakarta.annotation.Resource StaffShiftRepository staffShifts;
     @jakarta.annotation.Resource PortalAppointmentRepository appointments;
     @jakarta.annotation.Resource ReceptionVisitRepository visits;
 
@@ -92,10 +87,6 @@ class AppointmentCrossBranchConcurrencyIntegrationTest {
         String uid = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
         futureDate = LocalDate.now(AppointmentPolicyService.CLINIC_ZONE).plusDays(5);
 
-        Role doctorRole = roles.findByRoleName("BAC_SI").orElseGet(() -> {
-            Role r = new Role(); r.setRoleName("BAC_SI"); r.setIsActive(true); return roles.saveAndFlush(r);
-        });
-
         branch1 = createBranch("CN1_" + uid, "Cơ sở Quận 1 " + uid);
         branch2 = createBranch("CN2_" + uid, "Cơ sở Cầu Giấy " + uid);
 
@@ -105,16 +96,17 @@ class AppointmentCrossBranchConcurrencyIntegrationTest {
         familyAccount.setEmail("pat_" + uid + "@test.local");
         familyAccount.setPhoneNumber("091" + uid.substring(0, 7));
         familyAccount.setUserType(UserType.PATIENT);
+        familyAccount.setPrimaryRole(PrimaryRole.PATIENT);
         familyAccount.setIsActive(true);
         familyAccount.setStatus("ACTIVE");
         familyAccount.setBranch(branch1);
         familyAccount = users.saveAndFlush(familyAccount);
 
-        profileA = createLinkedProfile("BNA_" + uid, "Đinh Xuân Hiếu", "0981" + uid.substring(0, 6), branch1, AccountPatientProfile.AccessType.SELF, true);
-        profileB = createLinkedProfile("BNB_" + uid, "Đinh Xuân Hoàn", "0982" + uid.substring(0, 6), branch1, AccountPatientProfile.AccessType.DEPENDENT, false);
+        profileA = createLinkedProfile("BNA_" + uid, "Đinh Xuân Hiếu", "0981" + uid.substring(0, 6), branch1, "SELF", true);
+        profileB = createLinkedProfile("BNB_" + uid, "Đinh Xuân Hoàn", "0982" + uid.substring(0, 6), branch1, "DEPENDENT", false);
 
-        docBranch1 = createDoctorWithSchedule("DOC1_" + uid, "BS. Trần Minh Hoàng", doctorRole, branch1);
-        docBranch2 = createDoctorWithSchedule("DOC2_" + uid, "BS. Nguyễn Lan Anh", doctorRole, branch2);
+        docBranch1 = createDoctorWithSchedule("DOC1_" + uid, "BS. Trần Minh Hoàng", branch1);
+        docBranch2 = createDoctorWithSchedule("DOC2_" + uid, "BS. Nguyễn Lan Anh", branch2);
 
         session = new MockHttpSession();
         session.setAttribute("loggedInUser", familyAccount);
@@ -325,24 +317,26 @@ class AppointmentCrossBranchConcurrencyIntegrationTest {
 
         // Đặt giới hạn sức chứa buổi chiều ngày futureDate+1 còn đúng 1 chỗ (branchCapacity = 1) để kiểm thử concurrency last-slot
         LocalDate raceDate = futureDate.plusDays(1);
-        AppointmentSessionPolicy tightPolicy = new AppointmentSessionPolicy();
-        tightPolicy.setBranch(branch1);
-        tightPolicy.setAppointmentDate(raceDate);
-        tightPolicy.setPreferredSession(PreferredSession.AFTERNOON);
-        tightPolicy.setBranchCapacity(1);
-        tightPolicy.setDoctorCapacity(1);
-        sessionPolicies.saveAndFlush(tightPolicy);
+        branch1.getSessionPoliciesSafe().getDatePoliciesSafe().add(
+                com.cvdcms.entity.vo.BranchSessionPoliciesVO.SessionPolicyVO.builder()
+                        .appointmentDate(raceDate)
+                        .preferredSession(PreferredSession.AFTERNOON)
+                        .branchCapacity(1)
+                        .doctorCapacity(1)
+                        .build()
+        );
+        branch1 = branches.saveAndFlush(branch1);
 
         // Cấp lịch trực cho BS1 vào raceDate
-        StaffSchedule schRace = new StaffSchedule();
+        StaffShift schRace = new StaffShift();
         schRace.setStaff(docBranch1);
         schRace.setBranch(branch1);
-        schRace.setShift(workShifts.findAll().stream()
-                .filter(w -> w.getBranch().getBranchId().equals(branch1.getBranchId()) && w.getShiftCode().startsWith("PM"))
-                .findFirst().orElseThrow());
-        schRace.setWorkDate(raceDate);
-        schRace.setStatus(ScheduleStatus.SCHEDULED);
-        staffSchedules.saveAndFlush(schRace);
+        schRace.setShiftCode(ShiftCode.AFTERNOON);
+        schRace.setStartTime(LocalTime.of(13, 30));
+        schRace.setEndTime(LocalTime.of(17, 30));
+        schRace.setShiftDate(raceDate);
+        schRace.setStatus("ACTIVE");
+        staffShifts.saveAndFlush(schRace);
 
         ExecutorService executor = Executors.newFixedThreadPool(2);
         CyclicBarrier barrier = new CyclicBarrier(2);
@@ -447,23 +441,12 @@ class AppointmentCrossBranchConcurrencyIntegrationTest {
         b.setClosingTime(LocalTime.of(20, 0));
         b.setWorkingDays("2,3,4,5,6,7,CN");
         b.setIsActive(true);
-        b = branches.saveAndFlush(b);
-
-        WorkShift am = new WorkShift();
-        am.setBranch(b); am.setShiftCode("AM_" + code); am.setShiftName("Ca Sáng");
-        am.setStartTime(LocalTime.of(8, 0)); am.setEndTime(LocalTime.of(12, 0)); am.setIsActive(true);
-        workShifts.saveAndFlush(am);
-
-        WorkShift pm = new WorkShift();
-        pm.setBranch(b); pm.setShiftCode("PM_" + code); pm.setShiftName("Ca Chiều");
-        pm.setStartTime(LocalTime.of(13, 30)); pm.setEndTime(LocalTime.of(17, 30)); pm.setIsActive(true);
-        workShifts.saveAndFlush(pm);
-        return b;
+        return branches.saveAndFlush(b);
     }
 
     private PatientProfile createLinkedProfile(
             String code, String name, String phone, Branch branch,
-            AccountPatientProfile.AccessType accessType, boolean isDefault) {
+            String accessType, boolean isDefault) {
         PatientProfile p = new PatientProfile();
         p.setUser(familyAccount);
         p.setPatientCode(code);
@@ -473,24 +456,19 @@ class AppointmentCrossBranchConcurrencyIntegrationTest {
         p.setAddress("HCM");
         p.setPreferredBranch(branch);
         p.setIsDefault(isDefault);
+        p.setAccessType(accessType);
         p.setStatus("ACTIVE");
-        p = profiles.saveAndFlush(p);
-
-        AccountPatientProfile link = new AccountPatientProfile();
-        link.setAccount(familyAccount);
-        link.setProfile(p);
-        link.setAccessType(accessType);
-        accountLinks.saveAndFlush(link);
-        return p;
+        return profiles.saveAndFlush(p);
     }
 
-    private StaffProfile createDoctorWithSchedule(String code, String name, Role doctorRole, Branch branch) {
+    private StaffProfile createDoctorWithSchedule(String code, String name, Branch branch) {
         User docUser = new User();
         docUser.setUsername("u_" + code);
         docUser.setPassword("secret");
         docUser.setEmail("u_" + code + "@test.local");
         docUser.setPhoneNumber("097" + String.format("%07d", Math.abs(code.hashCode() % 10000000)));
         docUser.setUserType(UserType.STAFF);
+        docUser.setPrimaryRole(PrimaryRole.DOCTOR);
         docUser.setIsActive(true);
         docUser.setStatus("ACTIVE");
         docUser.setBranch(branch);
@@ -500,30 +478,24 @@ class AppointmentCrossBranchConcurrencyIntegrationTest {
         sp.setUser(docUser);
         sp.setStaffCode(code);
         sp.setFullName(name);
+        sp.setPositionTitle("Bác sĩ");
+        sp.setPrimaryBranch(branch);
         sp.setStatus(StaffStatus.ACTIVE);
         sp.setBaseSalary(new BigDecimal("20000000"));
         sp = staffProfiles.saveAndFlush(sp);
 
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(sp);
-        sba.setBranch(branch);
-        sba.setRole(doctorRole);
-        sba.setIsPrimary(true);
-        sba.setStartDate(futureDate.minusMonths(1));
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        branchAssignments.saveAndFlush(sba);
+        StaffShift am = new StaffShift();
+        am.setStaff(sp); am.setBranch(branch); am.setShiftCode(ShiftCode.MORNING);
+        am.setStartTime(LocalTime.of(8, 0)); am.setEndTime(LocalTime.of(12, 0));
+        am.setShiftDate(futureDate); am.setStatus("ACTIVE");
+        staffShifts.saveAndFlush(am);
 
-        for (WorkShift ws : workShifts.findAll()) {
-            if (ws.getBranch() != null && branch.getBranchId().equals(ws.getBranch().getBranchId())) {
-                StaffSchedule sch = new StaffSchedule();
-                sch.setStaff(sp);
-                sch.setBranch(branch);
-                sch.setShift(ws);
-                sch.setWorkDate(futureDate);
-                sch.setStatus(ScheduleStatus.SCHEDULED);
-                staffSchedules.saveAndFlush(sch);
-            }
-        }
+        StaffShift pm = new StaffShift();
+        pm.setStaff(sp); pm.setBranch(branch); pm.setShiftCode(ShiftCode.AFTERNOON);
+        pm.setStartTime(LocalTime.of(13, 30)); pm.setEndTime(LocalTime.of(17, 30));
+        pm.setShiftDate(futureDate); pm.setStatus("ACTIVE");
+        staffShifts.saveAndFlush(pm);
+
         return sp;
     }
 }

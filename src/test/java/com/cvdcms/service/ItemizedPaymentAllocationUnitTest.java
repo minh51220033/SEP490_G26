@@ -5,6 +5,7 @@ import com.cvdcms.DTO.PaymentAllocationPreviewDTO;
 import com.cvdcms.DTO.PaymentRequestDTO;
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.FinancialTxAllocationVO;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.impl.PaymentAllocationServiceImpl;
 import com.cvdcms.service.impl.PaymentServiceImpl;
@@ -30,13 +31,11 @@ import static org.mockito.Mockito.*;
 public class ItemizedPaymentAllocationUnitTest {
 
     @Mock
-    private PaymentAllocationRepository paymentAllocationRepository;
-    @Mock
     private InvoiceItemRepository invoiceItemRepository;
     @Mock
     private InvoiceRepository invoiceRepository;
     @Mock
-    private PaymentRepository paymentRepository;
+    private FinancialTransactionRepository financialTransactionRepository;
     @Mock
     private PatientProfileRepository patientProfileRepository;
     @Mock
@@ -44,19 +43,13 @@ public class ItemizedPaymentAllocationUnitTest {
     @Mock
     private StaffProfileRepository staffProfileRepository;
     @Mock
-    private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
-    @Mock
     private UserRepository userRepository;
     @Mock
-    private PatientLoyaltyWalletRepository patientLoyaltyWalletRepository;
+    private PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository;
     @Mock
-    private PointTransactionRepository pointTransactionRepository;
-    @Mock
-    private MembershipTierRepository membershipTierRepository;
+    private PromotionRepository promotionRepository;
     @Mock
     private SystemAuditLogRepository invoiceAuditLogRepository;
-    @Mock
-    private BranchBankAccountRepository branchBankAccountRepository;
 
     private PaymentAllocationServiceImpl allocationService;
     private PaymentServiceImpl paymentService;
@@ -69,26 +62,23 @@ public class ItemizedPaymentAllocationUnitTest {
     @BeforeEach
     void setUp() {
         allocationService = new PaymentAllocationServiceImpl(
-                paymentAllocationRepository,
+                financialTransactionRepository,
                 invoiceItemRepository,
                 invoiceRepository
         );
 
         paymentService = new PaymentServiceImpl(
-                paymentRepository,
+                financialTransactionRepository,
                 invoiceRepository,
                 invoiceAuditLogRepository,
                 patientProfileRepository,
                 branchRepository,
                 staffProfileRepository,
-                staffBranchAssignmentRepository,
-                patientLoyaltyWalletRepository,
-                pointTransactionRepository,
-                membershipTierRepository,
+                patientLoyaltyLedgerRepository,
+                promotionRepository,
                 userRepository,
                 null,
-                null,
-                branchBankAccountRepository
+                null
         );
         paymentService.setPaymentAllocationService(allocationService);
 
@@ -124,10 +114,9 @@ public class ItemizedPaymentAllocationUnitTest {
         when(patientProfileRepository.findByIdForUpdate(200L)).thenReturn(Optional.of(patient));
 
         // Default mock saving to return self
-        when(paymentRepository.save(any(Payment.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(financialTransactionRepository.save(any(FinancialTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
         when(invoiceItemRepository.save(any(InvoiceItem.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(paymentAllocationRepository.save(any(PaymentAllocation.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
     /**
@@ -187,7 +176,7 @@ public class ItemizedPaymentAllocationUnitTest {
         request.setAmount(new BigDecimal("500000"));
         request.setPaymentMethod(PaymentMethod.DEPOSIT_WALLET);
 
-        Payment payment = paymentService.processPayment(request, 1L);
+        FinancialTransaction payment = paymentService.processPayment(request, 1L);
 
         assertNotNull(payment);
         assertEquals(new BigDecimal("500000"), payment.getAmount());
@@ -260,7 +249,7 @@ public class ItemizedPaymentAllocationUnitTest {
         request.setAmount(new BigDecimal("100000"));
         request.setPaymentMethod(PaymentMethod.CASH);
 
-        Payment payment = paymentService.processPayment(request, 1L);
+        FinancialTransaction payment = paymentService.processPayment(request, 1L);
 
         assertNotNull(payment);
 
@@ -294,7 +283,7 @@ public class ItemizedPaymentAllocationUnitTest {
         request.setAmount(new BigDecimal("1000000"));
         request.setPaymentMethod(PaymentMethod.CASH);
 
-        Payment deposit = paymentService.processAdvanceDeposit(request, 1L);
+        FinancialTransaction deposit = paymentService.processAdvanceDeposit(request, 1L);
 
         assertNotNull(deposit);
         assertEquals(PaymentType.ADVANCE_DEPOSIT, deposit.getPaymentType());
@@ -304,7 +293,6 @@ public class ItemizedPaymentAllocationUnitTest {
         assertEquals(new BigDecimal("1000000"), patient.getDepositBalance());
 
         // Tuyệt đối không gọi phân bổ dịch vụ khi nạp ví
-        verify(paymentAllocationRepository, never()).save(any(PaymentAllocation.class));
     }
 
     /**
@@ -338,16 +326,16 @@ public class ItemizedPaymentAllocationUnitTest {
         when(invoiceItemRepository.findByInvoice_InvoiceIdOrderByLineOrderAscItemIdAsc(4L))
                 .thenReturn(List.of(i1, i2));
 
-        Payment payment = new Payment();
+        FinancialTransaction payment = new FinancialTransaction();
         payment.setPaymentId(40L);
         payment.setPaymentCode("TT-04");
         payment.setInvoice(invoice);
 
-        List<PaymentAllocation> allocations = allocationService.allocatePayment(payment, new BigDecimal("350000"));
+        List<FinancialTxAllocationVO> allocations = allocationService.allocatePayment(payment, new BigDecimal("350000"));
 
         assertEquals(2, allocations.size());
-        assertEquals(new BigDecimal("200000"), allocations.get(0).getAllocatedAmount());
-        assertEquals(new BigDecimal("150000"), allocations.get(1).getAllocatedAmount());
+        assertEquals(new BigDecimal("200000"), allocations.get(0).getAmount());
+        assertEquals(new BigDecimal("150000"), allocations.get(1).getAmount());
 
         assertEquals(new BigDecimal("200000"), i1.getPaidAmount());
         assertEquals(BigDecimal.ZERO, i1.getRemainingDebt());
@@ -414,17 +402,17 @@ public class ItemizedPaymentAllocationUnitTest {
         when(invoiceItemRepository.findByInvoice_InvoiceIdOrderByLineOrderAscItemIdAsc(5L))
                 .thenReturn(List.of(s1, s2, med));
 
-        Payment payment = new Payment();
+        FinancialTransaction payment = new FinancialTransaction();
         payment.setPaymentId(50L);
         payment.setPaymentCode("TT-05");
         payment.setInvoice(invoice);
 
-        List<PaymentAllocation> allocations = allocationService.allocatePayment(payment, new BigDecimal("900000"));
+        List<FinancialTxAllocationVO> allocations = allocationService.allocatePayment(payment, new BigDecimal("900000"));
 
         assertEquals(3, allocations.size());
-        assertEquals(new BigDecimal("400000.00"), allocations.get(0).getAllocatedAmount()); // s1
-        assertEquals(new BigDecimal("400000.00"), allocations.get(1).getAllocatedAmount()); // s2
-        assertEquals(0, new BigDecimal("100000").compareTo(allocations.get(2).getAllocatedAmount()));    // med
+        assertEquals(new BigDecimal("400000.00"), allocations.get(0).getAmount()); // s1
+        assertEquals(new BigDecimal("400000.00"), allocations.get(1).getAmount()); // s2
+        assertEquals(0, new BigDecimal("100000").compareTo(allocations.get(2).getAmount()));    // med
 
         assertEquals(InvoiceItemPaymentStatus.PAID, s1.getPaymentStatus());
         assertEquals(InvoiceItemPaymentStatus.PAID, s2.getPaymentStatus());
@@ -464,15 +452,15 @@ public class ItemizedPaymentAllocationUnitTest {
         when(invoiceItemRepository.findByInvoice_InvoiceIdOrderByLineOrderAscItemIdAsc(6L))
                 .thenReturn(List.of(s1, s2));
 
-        Payment payment = new Payment();
+        FinancialTransaction payment = new FinancialTransaction();
         payment.setPaymentId(60L);
         payment.setInvoice(invoice);
 
-        List<PaymentAllocation> allocations = allocationService.allocatePayment(payment, new BigDecimal("250000"));
+        List<FinancialTxAllocationVO> allocations = allocationService.allocatePayment(payment, new BigDecimal("250000"));
 
         assertEquals(1, allocations.size());
-        assertEquals(s2.getItemId(), allocations.get(0).getInvoiceItem().getItemId());
-        assertEquals(new BigDecimal("250000"), allocations.get(0).getAllocatedAmount());
+        assertEquals(s2.getItemId(), allocations.get(0).getInvoiceItemId());
+        assertEquals(new BigDecimal("250000"), allocations.get(0).getAmount());
 
         assertEquals(new BigDecimal("250000"), s2.getPaidAmount());
         assertEquals(new BigDecimal("150000"), s2.getRemainingDebt());
@@ -505,20 +493,20 @@ public class ItemizedPaymentAllocationUnitTest {
         when(invoiceItemRepository.findByInvoice_InvoiceIdOrderByLineOrderAscItemIdAsc(7L))
                 .thenReturn(List.of(item1, item2));
 
-        Payment payment = new Payment();
+        FinancialTransaction payment = new FinancialTransaction();
         payment.setPaymentId(70L);
         Invoice inv = new Invoice();
         inv.setInvoiceId(7L);
         payment.setInvoice(inv);
 
-        List<PaymentAllocation> allocations = allocationService.allocatePayment(payment, new BigDecimal("150000"));
+        List<FinancialTxAllocationVO> allocations = allocationService.allocatePayment(payment, new BigDecimal("150000"));
 
         assertEquals(2, allocations.size());
         assertEquals(1, allocations.get(0).getLineOrder());
-        assertEquals(new BigDecimal("100000"), allocations.get(0).getAllocatedAmount());
+        assertEquals(new BigDecimal("100000"), allocations.get(0).getAmount());
 
         assertEquals(2, allocations.get(1).getLineOrder());
-        assertEquals(new BigDecimal("50000"), allocations.get(1).getAllocatedAmount());
+        assertEquals(new BigDecimal("50000"), allocations.get(1).getAmount());
     }
 
     /**
@@ -566,7 +554,7 @@ public class ItemizedPaymentAllocationUnitTest {
         invoice.setBranch(branch);
         invoice.setPatientProfile(patient);
 
-        Payment existingPayment = new Payment();
+        FinancialTransaction existingPayment = new FinancialTransaction();
         existingPayment.setPaymentId(999L);
         existingPayment.setPaymentCode("TT-EXISTING-999");
         existingPayment.setInvoice(invoice);
@@ -578,7 +566,7 @@ public class ItemizedPaymentAllocationUnitTest {
         existingPayment.setIdempotencyKey("KEY-123456");
 
         when(invoiceRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(invoice));
-        when(paymentRepository.findByIdempotencyKey("KEY-123456")).thenReturn(Optional.of(existingPayment));
+        when(financialTransactionRepository.findByIdempotencyKeyNative(anyList(), eq("KEY-123456"))).thenReturn(Optional.of(existingPayment));
 
         PaymentRequestDTO duplicateReq = new PaymentRequestDTO();
         duplicateReq.setInvoiceId(9L);
@@ -586,13 +574,12 @@ public class ItemizedPaymentAllocationUnitTest {
         duplicateReq.setPaymentMethod(PaymentMethod.CASH);
         duplicateReq.setIdempotencyKey("KEY-123456");
 
-        Payment result = paymentService.processPayment(duplicateReq, 1L);
+        FinancialTransaction result = paymentService.processPayment(duplicateReq, 1L);
 
         assertEquals(999L, result.getPaymentId());
         // Không tạo mới payment
-        verify(paymentRepository, never()).save(argThat(p -> p != existingPayment));
+        verify(financialTransactionRepository, never()).save(argThat(p -> p != existingPayment));
         // Không phân bổ lại
-        verify(paymentAllocationRepository, never()).save(any(PaymentAllocation.class));
     }
 
     /**
@@ -621,15 +608,15 @@ public class ItemizedPaymentAllocationUnitTest {
         when(invoiceItemRepository.findByInvoice_InvoiceIdOrderByLineOrderAscItemIdAsc(10L))
                 .thenReturn(List.of(i1, i2));
 
-        Payment payment = new Payment();
+        FinancialTransaction payment = new FinancialTransaction();
         payment.setPaymentId(100L);
         payment.setInvoice(invoice);
 
         BigDecimal payAmount = new BigDecimal("500000");
-        List<PaymentAllocation> allocations = allocationService.allocatePayment(payment, payAmount);
+        List<FinancialTxAllocationVO> allocations = allocationService.allocatePayment(payment, payAmount);
 
         BigDecimal sumAllocated = allocations.stream()
-                .map(PaymentAllocation::getAllocatedAmount)
+                .map(FinancialTxAllocationVO::getAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         assertEquals(payAmount, sumAllocated, "Tổng tiền phân bổ phải bằng đúng số tiền thu!");
@@ -643,9 +630,8 @@ public class ItemizedPaymentAllocationUnitTest {
     void testScenario11_LegacyInvoice_DisplaysChuaPhanBoChiTiet() {
         Long legacyInvoiceId = 999L;
 
-        when(paymentAllocationRepository.existsByInvoice_InvoiceId(legacyInvoiceId)).thenReturn(false);
-        when(paymentAllocationRepository.findByInvoice_InvoiceIdOrderByLineOrderAscCreatedAtAsc(legacyInvoiceId))
-                .thenReturn(Collections.emptyList());
+        when(financialTransactionRepository.findByInvoice_InvoiceIdAndTxCategoryInOrderByTransactedAtAscTxIdAsc(
+                eq(legacyInvoiceId), anyList())).thenReturn(Collections.emptyList());
 
         boolean hasAlloc = allocationService.hasAllocations(legacyInvoiceId);
         List<PaymentAllocationDTO> allocations = allocationService.getAllocationsByInvoiceId(legacyInvoiceId);

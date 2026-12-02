@@ -28,6 +28,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Set;
@@ -60,8 +61,6 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
     @Autowired private PasswordEncoder passwordEncoder;
 
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoleRepository roleRepository;
-    @Autowired private PermissionRepository permissionRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private StaffProfileRepository staffRepository;
     @Autowired private PatientProfileRepository patientRepository;
@@ -88,24 +87,16 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
         branch1 = createBranch("CN_U1", "Cơ sở Upgrade 1");
         branch2 = createBranch("CN_U2", "Cơ sở Upgrade 2");
 
-        Permission pCare = ensurePermission("CUSTOMER_CARE_MANAGE", "Quản lý CSKH");
-        Permission pAppt = ensurePermission("APPOINTMENT_MANAGE", "Quản lý lịch hẹn");
-        Permission pClin = ensurePermission("CLINICAL_DAILY_VISITS", "Khám trong ngày");
-
-        Role rAdmin = ensureRole("ADMIN", Set.of(pCare, pAppt, pClin));
-        Role rRec = ensureRole("LE_TAN", Set.of(pCare, pAppt));
-        Role rDoc = ensureRole("BAC_SI", Set.of(pCare, pClin));
-
-        adminUser = createUser("admin_u1", "admin123", "0909000101", branch1, rAdmin);
-        receptionistBranch1 = createUser("letan_u1", "admin123", "0909000102", branch1, rRec);
-        receptionistBranch2 = createUser("letan_u2", "admin123", "0909000103", branch2, rRec);
-        doctorBranch1 = createUser("bacsi_u1", "admin123", "0909000104", branch1, rDoc);
+        adminUser = createUser("admin_u1", "admin123", "0909000101", branch1, PrimaryRole.ADMIN, Set.of("CUSTOMER_CARE_MANAGE", "APPOINTMENT_MANAGE", "CLINICAL_DAILY_VISITS"));
+        receptionistBranch1 = createUser("letan_u1", "admin123", "0909000102", branch1, PrimaryRole.RECEPTIONIST, Set.of("CUSTOMER_CARE_MANAGE", "APPOINTMENT_MANAGE"));
+        receptionistBranch2 = createUser("letan_u2", "admin123", "0909000103", branch2, PrimaryRole.RECEPTIONIST, Set.of("CUSTOMER_CARE_MANAGE", "APPOINTMENT_MANAGE"));
+        doctorBranch1 = createUser("bacsi_u1", "admin123", "0909000104", branch1, PrimaryRole.DOCTOR, Set.of("CUSTOMER_CARE_MANAGE", "CLINICAL_DAILY_VISITS"));
 
         doctorStaff = createStaff("BS_U1", "BS. Nguyễn Upgrade", "Bác sĩ RHM", doctorBranch1);
         recStaff1 = createStaff("LT_U1", "Lê Thị Lễ Tân 1", "Lễ tân", receptionistBranch1);
         createStaff("LT_U2", "Trần Thị Lễ Tân 2", "Lễ tân", receptionistBranch2);
 
-        User patUser = createUser("pat_u1", "admin123", "0909000199", branch1, null);
+        User patUser = createUser("pat_u1", "admin123", "0909000199", branch1, null, Set.of());
         patient = new PatientProfile();
         patient.setUser(patUser);
         patient.setPatientCode("BN_UPG_01");
@@ -346,28 +337,7 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
         return branchRepository.save(b);
     }
 
-    private Permission ensurePermission(String code, String name) {
-        return permissionRepository.findByPermissionCode(code).orElseGet(() -> {
-            Permission p = new Permission();
-            p.setPermissionCode(code);
-            p.setDescription(name);
-            p.setModule("CSKH");
-            return permissionRepository.save(p);
-        });
-    }
-
-    private Role ensureRole(String name, Set<Permission> perms) {
-        return roleRepository.findByRoleName(name).orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName(name);
-            r.setDescription(name);
-            r.setIsActive(true);
-            r.setPermissions(perms);
-            return roleRepository.save(r);
-        });
-    }
-
-    private User createUser(String username, String rawPassword, String phone, Branch branch, Role role) {
+    private User createUser(String username, String rawPassword, String phone, Branch branch, PrimaryRole role, Set<String> perms) {
         User u = new User();
         u.setUsername(username);
         u.setPassword(passwordEncoder.encode(rawPassword));
@@ -377,8 +347,10 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
         u.setStatus("ACTIVE");
         u.setBranch(branch);
         u.setUserType(role == null ? UserType.PATIENT : UserType.STAFF);
-        if (role != null) {
-            u.setRoles(Set.of(role));
+        u.setPrimaryRole(role != null ? role : PrimaryRole.PATIENT);
+        if (perms != null && !perms.isEmpty()) {
+            u.setCustomPermissionsEnabled(true);
+            u.getOrCreateAccessControl().setGrantedPermissions(new ArrayList<>(perms));
         }
         return userRepository.save(u);
     }
@@ -432,7 +404,7 @@ class CustomerCareWorkflowUpgradeIntegrationTest {
     }
 
     private PatientProfile createExtraPatient(String username, String code, String phone) {
-        User u = createUser(username, "admin123", phone, branch1, null);
+        User u = createUser(username, "admin123", phone, branch1, null, Set.of());
         PatientProfile p = new PatientProfile();
         p.setUser(u);
         p.setPatientCode(code);

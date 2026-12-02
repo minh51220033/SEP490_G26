@@ -38,20 +38,13 @@ class FullWorkflowLogicAuditIntegrationTest {
     private static final AtomicInteger SEQ = new AtomicInteger(1);
 
     @Autowired private BranchRepository branchRepo;
-    @Autowired private RoomRepository roomRepo;
-    @Autowired private DentalChairRepository chairRepo;
-    @Autowired private WorkShiftRepository shiftRepo;
-    @Autowired private RoleRepository roleRepo;
+    @Autowired private ClinicResourceRepository resourceRepo;
+    @Autowired private StaffShiftRepository staffShiftRepo;
     @Autowired private UserRepository userRepo;
     @Autowired private StaffProfileRepository staffRepo;
-    @Autowired private StaffBranchAssignmentRepository branchAssignRepo;
-    @Autowired private StaffScheduleRepository scheduleRepo;
     @Autowired private LeaveRequestRepository leaveRepo;
     @Autowired private PatientProfileRepository patientRepo;
-    @Autowired private ServiceCategoryRepository categoryRepo;
     @Autowired private ServiceRepository serviceRepo;
-    @Autowired private ServiceResourceRequirementRepository reqRepo;
-    @Autowired private ClinicEquipmentRepository equipmentRepo;
     @Autowired private AppointmentRepository appointmentRepo;
     @Autowired private VisitRepository visitRepo;
     @Autowired private ClinicalQueueTicketRepository ticketRepo;
@@ -59,6 +52,8 @@ class FullWorkflowLogicAuditIntegrationTest {
     @Autowired private AppointmentOverlapService overlapService;
     @Autowired private ClinicQueueCoordinatorService coordinator;
     @Autowired private DoctorClinicalCapabilityService capabilityService;
+
+    private record ShiftSpec(ShiftCode code, LocalTime start, LocalTime end) {}
 
     private int next() {
         return SEQ.getAndIncrement();
@@ -78,47 +73,38 @@ class FullWorkflowLogicAuditIntegrationTest {
         return branchRepo.saveAndFlush(b);
     }
 
-    private Room seedRoom(Branch branch, RoomType type) {
+    private ClinicResource seedRoom(Branch branch, RoomType type) {
         int n = next();
-        Room r = new Room();
+        ClinicResource r = new ClinicResource();
+        r.setResourceType(ClinicResourceType.ROOM);
         r.setBranch(branch);
         r.setRoomCode("RM-" + n);
         r.setRoomName("Phòng " + type + " " + n);
         r.setRoomType(type);
-        r.setStatus(RoomStatus.ACTIVE);
-        return roomRepo.saveAndFlush(r);
+        r.setRoomStatus(RoomStatus.ACTIVE);
+        return resourceRepo.saveAndFlush(r);
     }
 
-    private DentalChair seedChair(Branch branch, Room room) {
+    private ClinicResource seedChair(Branch branch, ClinicResource room) {
         int n = next();
-        DentalChair c = new DentalChair();
+        ClinicResource c = new ClinicResource();
+        c.setResourceType(ClinicResourceType.DENTAL_CHAIR);
         c.setBranch(branch);
         c.setRoom(room);
         c.setChairCode("CH-" + n);
         c.setChairName("Ghế " + n);
-        c.setStatus(ChairStatus.AVAILABLE);
-        return chairRepo.saveAndFlush(c);
+        c.setChairStatus(ChairStatus.AVAILABLE);
+        return resourceRepo.saveAndFlush(c);
     }
 
-    private WorkShift seedShift(String code, LocalTime start, LocalTime end) {
-        int n = next();
-        WorkShift s = new WorkShift();
-        s.setShiftCode(code + "-" + n);
-        s.setShiftName("Ca " + code + " " + n);
-        s.setStartTime(start);
-        s.setEndTime(end);
-        s.setIsActive(true);
-        return shiftRepo.saveAndFlush(s);
+    private ShiftSpec seedShift(String code, LocalTime start, LocalTime end) {
+        ShiftCode sc = "AFT".equalsIgnoreCase(code) ? ShiftCode.AFTERNOON
+                : ("ALL".equalsIgnoreCase(code) ? ShiftCode.FULL_DAY : ShiftCode.MORNING);
+        return new ShiftSpec(sc, start, end);
     }
 
-    private StaffProfile seedDoctor(Branch branch, WorkShift shift, LocalDate date) {
+    private StaffProfile seedDoctor(Branch branch, ShiftSpec shift, LocalDate date) {
         int n = next();
-        Role role = roleRepo.findByRoleName("BAC_SI").orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName("BAC_SI");
-            r.setIsActive(true);
-            return roleRepo.saveAndFlush(r);
-        });
         User u = new User();
         u.setUsername("doc_fw_" + n);
         u.setPassword("hashed");
@@ -126,6 +112,7 @@ class FullWorkflowLogicAuditIntegrationTest {
         u.setPhoneNumber("090100" + String.format("%04d", n));
         u.setBranch(branch);
         u.setUserType(UserType.STAFF);
+        u.setPrimaryRole(PrimaryRole.DOCTOR);
         u.setStatus("ACTIVE");
         u.setIsActive(true);
         u = userRepo.saveAndFlush(u);
@@ -134,26 +121,21 @@ class FullWorkflowLogicAuditIntegrationTest {
         sp.setUser(u);
         sp.setStaffCode("BS-FW-" + n);
         sp.setFullName("BS Test " + n);
+        sp.setPositionTitle("Bác sĩ");
+        sp.setPrimaryBranch(branch);
         sp.setStatus(StaffStatus.ACTIVE);
         sp = staffRepo.saveAndFlush(sp);
 
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(sp);
-        sba.setBranch(branch);
-        sba.setRole(role);
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        sba.setIsPrimary(true);
-        sba.setStartDate(LocalDate.now(ZONE).minusDays(1));
-        branchAssignRepo.saveAndFlush(sba);
-
         if (shift != null && date != null) {
-            StaffSchedule sc = new StaffSchedule();
+            StaffShift sc = new StaffShift();
             sc.setStaff(sp);
             sc.setBranch(branch);
-            sc.setShift(shift);
-            sc.setWorkDate(date);
-            sc.setStatus(ScheduleStatus.SCHEDULED);
-            scheduleRepo.saveAndFlush(sc);
+            sc.setShiftCode(shift.code());
+            sc.setStartTime(shift.start());
+            sc.setEndTime(shift.end());
+            sc.setShiftDate(date);
+            sc.setStatus("ACTIVE");
+            staffShiftRepo.saveAndFlush(sc);
         }
         return sp;
     }
@@ -174,18 +156,11 @@ class FullWorkflowLogicAuditIntegrationTest {
 
     private Service seedService(int durationMinutes) {
         int n = next();
-        ServiceCategory cat = categoryRepo.findAll().stream().findFirst().orElseGet(() -> {
-            ServiceCategory c = new ServiceCategory();
-            c.setCategoryCode("CAT-FW");
-            c.setCategoryName("Tổng quát");
-            c.setCategoryType(ServiceType.PROCEDURE);
-            c.setIsActive(true);
-            return categoryRepo.saveAndFlush(c);
-        });
         Service svc = new Service();
         svc.setServiceCode("SVC-FW-" + n);
         svc.setServiceName("Dịch vụ " + n);
-        svc.setCategory(cat);
+        svc.setCategoryCode("CAT-FW");
+        svc.setCategoryName("Tổng quát");
         svc.setServiceType(ServiceType.PROCEDURE);
         svc.setBasePrice(BigDecimal.valueOf(200000));
         svc.setEstimatedDurationMinutes(durationMinutes);
@@ -202,19 +177,21 @@ class FullWorkflowLogicAuditIntegrationTest {
     @Test
     void fullSessionOverlapReturnsAlternativeSessionSuggestions() {
         Branch branch = seedBranch();
-        Room room = seedRoom(branch, RoomType.EXAM);
+        ClinicResource room = seedRoom(branch, RoomType.EXAM);
         seedChair(branch, room);
         LocalDate futureDate = LocalDate.now(ZONE).plusDays(7);
-        WorkShift morning = seedShift("MOR", LocalTime.of(8, 0), LocalTime.of(12, 0));
-        WorkShift afternoon = seedShift("AFT", LocalTime.of(13, 30), LocalTime.of(17, 30));
+        ShiftSpec morning = seedShift("MOR", LocalTime.of(8, 0), LocalTime.of(12, 0));
+        ShiftSpec afternoon = seedShift("AFT", LocalTime.of(13, 30), LocalTime.of(17, 30));
         StaffProfile doc = seedDoctor(branch, morning, futureDate);
-        StaffSchedule aftSched = new StaffSchedule();
+        StaffShift aftSched = new StaffShift();
         aftSched.setStaff(doc);
         aftSched.setBranch(branch);
-        aftSched.setShift(afternoon);
-        aftSched.setWorkDate(futureDate);
-        aftSched.setStatus(ScheduleStatus.SCHEDULED);
-        scheduleRepo.saveAndFlush(aftSched);
+        aftSched.setShiftCode(afternoon.code());
+        aftSched.setStartTime(afternoon.start());
+        aftSched.setEndTime(afternoon.end());
+        aftSched.setShiftDate(futureDate);
+        aftSched.setStatus("ACTIVE");
+        staffShiftRepo.saveAndFlush(aftSched);
 
         Service svc = seedService(120); // 2-hour service; 2 bookings fill entire 08:00-12:00 morning window
         PatientProfile p1 = seedPatient(branch);
@@ -273,7 +250,7 @@ class FullWorkflowLogicAuditIntegrationTest {
         coordinator.setClock(morningClock);
         try {
             Branch branch = seedBranch();
-            Room room = seedRoom(branch, RoomType.EXAM);
+            ClinicResource room = seedRoom(branch, RoomType.EXAM);
             seedChair(branch, room);
             Service svc = seedService(30);
 
@@ -349,12 +326,12 @@ class FullWorkflowLogicAuditIntegrationTest {
         coordinator.setClock(midDayClock);
         try {
             Branch branch = seedBranch();
-            Room examRoom = seedRoom(branch, RoomType.EXAM);
+            ClinicResource examRoom = seedRoom(branch, RoomType.EXAM);
             seedChair(branch, examRoom);
 
             // Morning-only doctor (ended at 12:00) vs Afternoon doctor (13:00-18:00)
-            WorkShift endedShift = seedShift("END", LocalTime.of(8, 0), LocalTime.of(12, 0));
-            WorkShift activeShift = seedShift("ACT", LocalTime.of(13, 0), LocalTime.of(18, 0));
+            ShiftSpec endedShift = seedShift("END", LocalTime.of(8, 0), LocalTime.of(12, 0));
+            ShiftSpec activeShift = seedShift("ACT", LocalTime.of(13, 0), LocalTime.of(18, 0));
             StaffProfile endedDoc = seedDoctor(branch, endedShift, today);
             StaffProfile activeDoc = seedDoctor(branch, activeShift, today);
 
@@ -364,12 +341,14 @@ class FullWorkflowLogicAuditIntegrationTest {
 
             // Service 1 requires XRAY equipment (NOT installed in branch -> cannot allocate)
             Service svcNeedsEquip = seedService(30);
-            ServiceResourceRequirement equipReq = new ServiceResourceRequirement();
-            equipReq.setService(svcNeedsEquip);
-            equipReq.setResourceKind(ResourceRequirementKind.EQUIPMENT_TYPE);
-            equipReq.setEquipmentType(EquipmentType.XRAY);
-            equipReq.setIsRequired(true);
-            reqRepo.saveAndFlush(equipReq);
+            svcNeedsEquip.getOrCreateSchedulingConfig().getOrCreateResourceRequirements().add(
+                    com.cvdcms.entity.vo.ServiceSchedulingConfigVO.ResourceRequirementVO.builder()
+                            .resourceKind(ResourceRequirementKind.EQUIPMENT_TYPE)
+                            .equipmentType(EquipmentType.XRAY)
+                            .isRequired(true)
+                            .build()
+            );
+            svcNeedsEquip = serviceRepo.saveAndFlush(svcNeedsEquip);
 
             // Verify DoctorClinicalCapabilityService rejects room without equipment
             var capFail = capabilityService.checkDoctorAndRoomCapability(
@@ -466,10 +445,10 @@ class FullWorkflowLogicAuditIntegrationTest {
         coordinator.setClock(midDayClock);
         try {
             Branch branch = seedBranch();
-            Room r1 = seedRoom(branch, RoomType.EXAM);
-            DentalChair ch1 = seedChair(branch, r1);
-            DentalChair ch2 = seedChair(branch, r1);
-            WorkShift shift = seedShift("ALL", LocalTime.of(8, 0), LocalTime.of(20, 0));
+            ClinicResource r1 = seedRoom(branch, RoomType.EXAM);
+            ClinicResource ch1 = seedChair(branch, r1);
+            ClinicResource ch2 = seedChair(branch, r1);
+            ShiftSpec shift = seedShift("ALL", LocalTime.of(8, 0), LocalTime.of(20, 0));
             StaffProfile leavingDoc = seedDoctor(branch, shift, today);
             StaffProfile backupDoc = seedDoctor(branch, shift, today);
 
@@ -486,8 +465,8 @@ class FullWorkflowLogicAuditIntegrationTest {
             vGeneral.setCheckInAt(today.atTime(13, 50));
             vGeneral.setStatus(VisitStatus.WAITING);
             vGeneral = visitRepo.saveAndFlush(vGeneral);
-            ch1.setStatus(ChairStatus.IN_USE);
-            chairRepo.saveAndFlush(ch1);
+            ch1.setChairStatus(ChairStatus.IN_USE);
+            resourceRepo.saveAndFlush(ch1);
 
             QueueTicket tGeneral = new QueueTicket();
             tGeneral.setVisit(vGeneral);
@@ -517,8 +496,8 @@ class FullWorkflowLogicAuditIntegrationTest {
             vInService.setCheckInAt(today.atTime(13, 30));
             vInService.setStatus(VisitStatus.IN_EXAM);
             vInService = visitRepo.saveAndFlush(vInService);
-            ch2.setStatus(ChairStatus.IN_USE);
-            chairRepo.saveAndFlush(ch2);
+            ch2.setChairStatus(ChairStatus.IN_USE);
+            resourceRepo.saveAndFlush(ch2);
 
             QueueTicket tInService = new QueueTicket();
             tInService.setVisit(vInService);
@@ -556,9 +535,9 @@ class FullWorkflowLogicAuditIntegrationTest {
 
             // IN_SERVICE ticket and ch2 must remain untouched
             QueueTicket afterIns = ticketRepo.findById(tInService.getTicketId()).orElseThrow();
-            DentalChair afterCh2 = chairRepo.findById(ch2.getChairId()).orElseThrow();
+            ClinicResource afterCh2 = resourceRepo.findById(ch2.getChairId()).orElseThrow();
             assertEquals(QueueStatus.IN_SERVICE, afterIns.getStatus());
-            assertEquals(ChairStatus.IN_USE, afterCh2.getStatus());
+            assertEquals(ChairStatus.IN_USE, afterCh2.getChairStatus());
         } finally {
             coordinator.setClock(Clock.system(ZONE));
         }

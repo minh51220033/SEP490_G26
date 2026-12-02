@@ -6,6 +6,7 @@ import com.cvdcms.DTO.availability.ResourceBookingResult;
 import com.cvdcms.DTO.availability.ResourceRescheduleRequest;
 import com.cvdcms.controller.PublicBookingRestController;
 import com.cvdcms.entity.*;
+import com.cvdcms.entity.vo.AppointmentSchedulingSnapshotVO;
 import com.cvdcms.entity.enums.*;
 import com.cvdcms.service.PortalAppointmentService;
 import com.cvdcms.service.QueueWorkflowService;
@@ -62,9 +63,8 @@ class Phase2Milestone5IntegrationTest {
 
     @Autowired private UserRepository userRepository;
     @Autowired private AppointmentRepository appointmentRepository;
-    @Autowired private AppointmentResourceReservationRepository reservationRepository;
     @Autowired private ServiceRepository serviceRepository;
-    @Autowired private DentalChairRepository dentalChairRepository;
+    @Autowired private ClinicResourceRepository dentalChairRepository;
     @Autowired private ClinicalQueueTicketRepository queueTicketRepository;
     @Autowired private VisitRepository visitRepository;
 
@@ -196,6 +196,16 @@ class Phase2Milestone5IntegrationTest {
         return session;
     }
 
+    private List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> findReserved(Long apptId) {
+        return appointmentRepository.findById(apptId).orElseThrow().getReservations().stream()
+                .filter(r -> "RESERVED".equals(r.getStatus()))
+                .toList();
+    }
+
+    private long countAllReservations() {
+        return appointmentRepository.findAll().stream().mapToLong(a -> a.getReservations().size()).sum();
+    }
+
     @Test
     @Order(1)
     @DisplayName("1. Idempotency: cùng key+payload replay; khác patient/branch/payload bị từ chối 409; thiếu tài nguyên rollback")
@@ -233,14 +243,14 @@ class Phase2Milestone5IntegrationTest {
 
         // Thiếu tài nguyên (service 2 CBCT không có máy CONE_BEAM) -> rollback toàn bộ
         long apptBefore = appointmentRepository.count();
-        long resBefore = reservationRepository.count();
+        long resBefore = countAllReservations();
         ResourceBookingRequest missingEquip = ResourceBookingRequest.newBooking(
                 1L, 1002L, 2L, D_IDEMP, LocalTime.of(9, 0), 101L, false, "M5-ROLLBACK-" + UUID.randomUUID());
         ResponseStatusException exMissing = assertThrows(ResponseStatusException.class,
                 () -> bookingTxService.bookWithRetry(missingEquip, AppointmentStatus.CONFIRMED));
         assertEquals(HttpStatus.CONFLICT, exMissing.getStatusCode());
         assertEquals(apptBefore, appointmentRepository.count());
-        assertEquals(resBefore, reservationRepository.count());
+        assertEquals(resBefore, countAllReservations());
     }
 
     @Test
@@ -271,14 +281,12 @@ class Phase2Milestone5IntegrationTest {
         org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
         assertEquals(HttpStatus.OK, pubOk.getStatusCode());
         Long pubApptId = ((Number) pubOk.getBody().get("appointmentId")).longValue();
-        assertFalse(reservationRepository.findByAppointment_AppointmentIdAndStatusOrderByReservationIdAsc(
-                pubApptId, ReservationStatus.RESERVED).isEmpty());
+        assertFalse(findReserved(pubApptId).isEmpty());
 
         // B. PortalAppointmentService book + reschedule (giữ snapshot dù Service bị sửa thời lượng) + failed reschedule rollback
         var portalView = portalAppointmentService.book(patSession, new PortalAppointmentService.BookingRequest(
                 1003L, 1L, D1, PreferredSession.MORNING, 101L, 1L, "Kham rang", UUID.randomUUID().toString(), LocalTime.of(9, 0)));
-        List<AppointmentResourceReservation> portalResBefore = reservationRepository
-                .findByAppointment_AppointmentIdAndStatusOrderByReservationIdAsc(portalView.id(), ReservationStatus.RESERVED);
+        List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> portalResBefore = findReserved(portalView.id());
         assertEquals(3, portalResBefore.size()); // DOCTOR + ROOM + CHAIR
 
         // Sửa duration của Service 1 trong DB thành 60p nhưng reschedule Portal phải giữ nguyên snapshot cũ 30p (5+20+5)
@@ -293,9 +301,8 @@ class Phase2Milestone5IntegrationTest {
                     new PortalAppointmentService.RescheduleRequest(D1, PreferredSession.MORNING, 101L, "Doi gio trung", LocalTime.of(8, 30))));
             Appointment afterFail = appointmentRepository.findById(portalView.id()).orElseThrow();
             assertEquals(LocalTime.of(9, 0), afterFail.getExpectedTime());
-            assertEquals(portalResBefore.stream().map(AppointmentResourceReservation::getReservationId).toList(),
-                    reservationRepository.findByAppointment_AppointmentIdAndStatusOrderByReservationIdAsc(
-                            portalView.id(), ReservationStatus.RESERVED).stream().map(AppointmentResourceReservation::getReservationId).toList());
+            assertEquals(portalResBefore.stream().map(AppointmentSchedulingSnapshotVO.ResourceReservationVO::getReservationId).toList(),
+                    findReserved(portalView.id()).stream().map(AppointmentSchedulingSnapshotVO.ResourceReservationVO::getReservationId).toList());
 
             // Reschedule thành công sang 09:30 -> giữ snapshot 30p (t3 = 10:00)
             var reschedView = portalAppointmentService.reschedule(
@@ -321,8 +328,7 @@ class Phase2Milestone5IntegrationTest {
                         D1, PreferredSession.MORNING, LocalTime.of(10, 0), false,
                         1L, false, 101L, "Tu van chuyen lich", false, null),
                 new MockHttpServletRequest());
-        assertFalse(reservationRepository.findByAppointment_AppointmentIdAndStatusOrderByReservationIdAsc(
-                convResult.appointment().id(), ReservationStatus.RESERVED).isEmpty());
+        assertFalse(findReserved(convResult.appointment().id()).isEmpty());
 
         // D. ReExaminationServiceImpl -> bắt buộc service, tạo reservation, reschedule giữ snapshot
         ReExaminationRequestDTO reDto = new ReExaminationRequestDTO();
@@ -334,16 +340,14 @@ class Phase2Milestone5IntegrationTest {
         reDto.setPreferredSession(PreferredSession.MORNING);
         reDto.setExpectedTime("08:00");
         var reCreated = reExaminationService.createReExamination(reDto);
-        assertFalse(reservationRepository.findByAppointment_AppointmentIdAndStatusOrderByReservationIdAsc(
-                reCreated.getAppointmentId(), ReservationStatus.RESERVED).isEmpty());
+        assertFalse(findReserved(reCreated.getAppointmentId()).isEmpty());
 
         // E. Branch 2 (resource_engine_enabled = false) vẫn chạy legacy flow
         var legacyAppt = receptionAppointmentService.create(
                 adminSession,
                 new ReceptionAppointmentService.CreateRequest(
                         2L, 1001L, D2, PreferredSession.MORNING, 104L, 1L, "Legacy branch", LocalTime.of(8, 0)));
-        assertTrue(reservationRepository.findByAppointment_AppointmentIdAndStatusOrderByReservationIdAsc(
-                legacyAppt.id(), ReservationStatus.RESERVED).isEmpty());
+        assertTrue(findReserved(legacyAppt.id()).isEmpty());
     }
 
     @Test
@@ -417,8 +421,7 @@ class Phase2Milestone5IntegrationTest {
             Visit visit = visitRepository.findById(visitResult.id()).orElseThrow();
             assertEquals(1L, visit.getRoomId());
             assertEquals(11L, visit.getChairId());
-            assertEquals(3, reservationRepository.findByAppointment_AppointmentIdAndStatusOrderByReservationIdAsc(
-                    appt.appointmentId(), ReservationStatus.RESERVED).size());
+            assertEquals(3, findReserved(appt.appointmentId()).size());
 
             // Active Visit tồn tại -> releaseReservationsOnCancelOrNoShow phải từ chối 409
             ResponseStatusException cancelBlocked = assertThrows(ResponseStatusException.class,
@@ -429,23 +432,21 @@ class Phase2Milestone5IntegrationTest {
             // Dispatch: ticket đã được auto-called khi check-in -> START -> DONE
             QueueTicket ticket = queueTicketRepository.findByVisitVisitId(visit.getVisitId()).stream().findFirst().orElseThrow();
             queueWorkflowService.transition(adminSession, ticket.getTicketId(), QueueWorkflowService.Action.START, 11L, "Start");
-            assertEquals(ChairStatus.IN_USE, dentalChairRepository.findById(11L).orElseThrow().getStatus());
+            assertEquals(ChairStatus.IN_USE.name(), dentalChairRepository.findById(11L).orElseThrow().getStatus());
 
             queueWorkflowService.transition(adminSession, ticket.getTicketId(), QueueWorkflowService.Action.DONE, null, "Done");
             // Engine bật: ghế chuyển TURNOVER (KHÔNG AVAILABLE), DOCTOR release, ROOM & CHAIR vẫn RESERVED!
-            assertEquals(ChairStatus.TURNOVER, dentalChairRepository.findById(11L).orElseThrow().getStatus());
-            List<AppointmentResourceReservation> afterDone = reservationRepository
-                    .findByAppointment_AppointmentIdAndStatusOrderByReservationIdAsc(appt.appointmentId(), ReservationStatus.RESERVED);
+            assertEquals(ChairStatus.TURNOVER.name(), dentalChairRepository.findById(11L).orElseThrow().getStatus());
+            List<AppointmentSchedulingSnapshotVO.ResourceReservationVO> afterDone = findReserved(appt.appointmentId());
             assertEquals(2, afterDone.size());
-            assertTrue(afterDone.stream().noneMatch(r -> r.getResourceType() == ReservationResourceType.DOCTOR));
-            assertTrue(afterDone.stream().anyMatch(r -> r.getResourceType() == ReservationResourceType.ROOM));
-            assertTrue(afterDone.stream().anyMatch(r -> r.getResourceType() == ReservationResourceType.CHAIR));
+            assertTrue(afterDone.stream().noneMatch(r -> "DOCTOR".equals(r.getResourceType())));
+            assertTrue(afterDone.stream().anyMatch(r -> "ROOM".equals(r.getResourceType())));
+            assertTrue(afterDone.stream().anyMatch(r -> "CHAIR".equals(r.getResourceType())));
 
             // Hoàn tất vệ sinh ghế -> ghế AVAILABLE + release ROOM & CHAIR
             queueWorkflowService.completeChairTurnover(adminSession, 11L, appt.appointmentId());
-            assertEquals(ChairStatus.AVAILABLE, dentalChairRepository.findById(11L).orElseThrow().getStatus());
-            assertTrue(reservationRepository.findByAppointment_AppointmentIdAndStatusOrderByReservationIdAsc(
-                    appt.appointmentId(), ReservationStatus.RESERVED).isEmpty());
+            assertEquals(ChairStatus.AVAILABLE.name(), dentalChairRepository.findById(11L).orElseThrow().getStatus());
+            assertTrue(findReserved(appt.appointmentId()).isEmpty());
         } finally {
             receptionService.setClock(java.time.Clock.system(zone));
         }

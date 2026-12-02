@@ -64,7 +64,7 @@ class AppointmentFlowRemediationTest {
         PublicBookingRestController controller = new PublicBookingRestController(
                 branchRepo, mock(ServiceRepository.class), mock(StaffProfileRepository.class),
                 userRepo, mock(PatientProfileRepository.class), mock(AppointmentRepository.class),
-                mock(SystemAuditLogRepository.class), mock(RoleRepository.class), mock(PasswordEncoder.class),
+                mock(SystemAuditLogRepository.class), mock(PasswordEncoder.class),
                 mock(AppointmentPolicyService.class), mock(AppointmentSlotService.class));
         ReflectionTestUtils.setField(controller, "portalPatientService", portalPatientService);
 
@@ -107,7 +107,7 @@ class AppointmentFlowRemediationTest {
         PublicBookingRestController controller = new PublicBookingRestController(
                 branchRepo, mock(ServiceRepository.class), mock(StaffProfileRepository.class),
                 userRepo, profileRepo, apptRepo, mock(SystemAuditLogRepository.class),
-                mock(RoleRepository.class), mock(PasswordEncoder.class), policyService, slotService);
+                mock(PasswordEncoder.class), policyService, slotService);
         ReflectionTestUtils.setField(controller, "portalAccess", portalAccess);
         ReflectionTestUtils.setField(controller, "appointmentBookingLockRepository", lockRepo);
 
@@ -228,7 +228,7 @@ class AppointmentFlowRemediationTest {
         PublicBookingRestController controller = new PublicBookingRestController(
                 branchRepo, svcRepo, mock(StaffProfileRepository.class),
                 mock(UserRepository.class), mock(PatientProfileRepository.class), mock(AppointmentRepository.class),
-                mock(SystemAuditLogRepository.class), mock(RoleRepository.class), mock(PasswordEncoder.class),
+                mock(SystemAuditLogRepository.class), mock(PasswordEncoder.class),
                 mock(AppointmentPolicyService.class), slotSvc);
 
         LocalDate date = LocalDate.now(ZONE).plusDays(2);
@@ -279,21 +279,15 @@ class AppointmentFlowRemediationTest {
         PatientProfileRepository profileRepo = mock(PatientProfileRepository.class);
         BranchRepository branchRepo = mock(BranchRepository.class);
         UserRepository userRepo = mock(UserRepository.class);
-        AccountPatientProfileRepository linkRepo = mock(AccountPatientProfileRepository.class);
 
         PatientProfileServiceImpl service = new PatientProfileServiceImpl(
-                profileRepo, branchRepo, userRepo, linkRepo);
+                profileRepo, branchRepo, userRepo);
 
         when(userRepo.findById(100L)).thenReturn(Optional.of(user));
         when(branchRepo.findById(2L)).thenReturn(Optional.of(b2));
         when(branchRepo.findById(3L)).thenReturn(Optional.of(b3Inactive));
         when(branchRepo.findById(99L)).thenReturn(Optional.empty());
-        when(profileRepo.findByUser_UserIdOrderByIsDefaultDescProfileIdDesc(100L)).thenReturn(List.of(p1));
-        AccountPatientProfile depLink = new AccountPatientProfile();
-        depLink.setAccount(user);
-        depLink.setProfile(p2);
-        depLink.setAccessType(AccountPatientProfile.AccessType.DEPENDENT);
-        when(linkRepo.findByAccount_UserIdOrderByProfile_ProfileIdDesc(100L)).thenReturn(List.of(depLink));
+        when(profileRepo.findByUser_UserIdOrderByIsDefaultDescProfileIdDesc(100L)).thenReturn(List.of(p1, p2));
 
         assertThrows(IllegalArgumentException.class, () -> service.switchUserPreferredBranch(100L, 3L));
         assertThrows(IllegalArgumentException.class, () -> service.switchUserPreferredBranch(100L, 99L));
@@ -383,25 +377,16 @@ class AppointmentFlowRemediationTest {
         BranchRepository branchRepo = mock(BranchRepository.class);
         PatientProfileRepository profileRepo = mock(PatientProfileRepository.class);
         PatientProfileService patientProfileService = mock(PatientProfileService.class);
-        AccountPatientProfileRepository linkRepo = mock(AccountPatientProfileRepository.class);
-        TokenRepository tokenRepo = mock(TokenRepository.class);
-        when(tokenRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         ProfileController controller = new ProfileController(
                 userRepo, mock(PasswordEncoder.class), branchRepo, profileRepo,
-                patientProfileService, mock(StaffProfileRepository.class),
-                mock(StaffBranchAssignmentRepository.class), linkRepo, tokenRepo);
+                patientProfileService, mock(StaffProfileRepository.class));
 
         MockHttpSession session = new MockHttpSession();
         session.setAttribute("loggedInUser", user);
         when(userRepo.findById(100L)).thenReturn(Optional.of(user));
         when(branchRepo.findByIsActiveTrueOrderByBranchNameAsc()).thenReturn(List.of(b1, b2));
         when(profileRepo.findByUser_UserIdOrderByIsDefaultDescProfileIdDesc(100L)).thenReturn(List.of(p1, p2));
-        AccountPatientProfile link1 = new AccountPatientProfile(); link1.setAccount(user); link1.setProfile(p1); link1.setAccessType(AccountPatientProfile.AccessType.SELF);
-        AccountPatientProfile link2 = new AccountPatientProfile(); link2.setAccount(user); link2.setProfile(p2); link2.setAccessType(AccountPatientProfile.AccessType.DEPENDENT);
-        when(linkRepo.findByProfile_ProfileId(10L)).thenReturn(Optional.of(link1));
-        when(linkRepo.findByProfile_ProfileId(11L)).thenReturn(Optional.of(link2));
-        when(linkRepo.findByAccount_UserIdOrderByProfile_ProfileIdDesc(100L)).thenReturn(List.of(link2, link1));
 
         // 1. GET /profile/change-branch?branchId=2 -> pre-select b2, KHÔNG tự lưu DB!
         ExtendedModelMap model = new ExtendedModelMap();

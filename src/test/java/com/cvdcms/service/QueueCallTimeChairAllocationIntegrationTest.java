@@ -2,6 +2,7 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.ClinicQueueCoordinatorService;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,19 +41,16 @@ class QueueCallTimeChairAllocationIntegrationTest {
     @Autowired private ClinicQueueCoordinatorService coordinator;
     @Autowired private QueueWorkflowService queueWorkflowService;
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoomRepository roomRepository;
-    @Autowired private DentalChairRepository chairRepository;
-    @Autowired private RoleRepository roleRepository;
+    @Autowired private ClinicResourceRepository clinicResourceRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository branchAssignmentRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
     @Autowired private VisitRepository visitRepository;
     @Autowired private ClinicalQueueTicketRepository ticketRepository;
 
     private Branch branch;
-    private Room room;
-    private DentalChair chair1;
+    private ClinicResource room;
+    private ClinicResource chair1;
     private User adminUser;
     private User doc1User;
     private StaffProfile doc1;
@@ -72,73 +70,64 @@ class QueueCallTimeChairAllocationIntegrationTest {
         branch.setResourceEngineEnabled(false);
         branch = branchRepository.saveAndFlush(branch);
 
-        room = new Room();
+        room = new ClinicResource();
         room.setBranch(branch);
+        room.setResourceType(ClinicResourceType.ROOM);
         room.setRoomCode("P101-" + id);
         room.setRoomName("Phong Dieu Tri 101");
         room.setRoomType(RoomType.TREATMENT);
-        room.setStatus(RoomStatus.ACTIVE);
-        room = roomRepository.saveAndFlush(room);
+        room.setRoomStatus(RoomStatus.ACTIVE);
+        room = clinicResourceRepository.saveAndFlush(room);
 
-        chair1 = new DentalChair();
+        chair1 = new ClinicResource();
         chair1.setBranch(branch);
+        chair1.setResourceType(ClinicResourceType.DENTAL_CHAIR);
         chair1.setRoom(room);
         chair1.setChairCode("G101A-" + id);
         chair1.setChairName("Ghe 101A");
-        chair1.setStatus(ChairStatus.AVAILABLE);
-        chair1 = chairRepository.saveAndFlush(chair1);
+        chair1.setChairStatus(ChairStatus.AVAILABLE);
+        chair1 = clinicResourceRepository.saveAndFlush(chair1);
 
-        Role adminRole = ensureRole("ADMIN");
-        Role docRole = ensureRole("BAC_SI");
-
-        adminUser = createUser("admin_qca_" + id, adminRole, UserType.STAFF);
-        doc1User = createUser("doc1_qca_" + id, docRole, UserType.STAFF);
-        doc1 = createDoctor("BS-QCA-1-" + id, "BS Nguyen A", doc1User, docRole);
-        doc2User = createUser("doc2_qca_" + id, docRole, UserType.STAFF);
-        doc2 = createDoctor("BS-QCA-2-" + id, "BS Tran B", doc2User, docRole);
+        adminUser = createUser("admin_qca_" + id, PrimaryRole.ADMIN);
+        doc1User = createUser("doc1_qca_" + id, PrimaryRole.DOCTOR);
+        doc1 = createDoctor("BS-QCA-1-" + id, "BS Nguyen A", doc1User);
+        doc2User = createUser("doc2_qca_" + id, PrimaryRole.DOCTOR);
+        doc2 = createDoctor("BS-QCA-2-" + id, "BS Tran B", doc2User);
     }
 
-    private Role ensureRole(String name) {
-        return roleRepository.findByRoleName(name).orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName(name);
-            r.setIsActive(true);
-            return roleRepository.saveAndFlush(r);
-        });
-    }
-
-    private User createUser(String username, Role role, UserType type) {
+    private User createUser(String username, PrimaryRole role) {
         int uSeq = SEQ.incrementAndGet();
         User u = new User();
         u.setUsername(username);
         u.setEmail(username + "@test.local");
         u.setPhoneNumber("091" + String.format("%07d", uSeq));
         u.setPassword("$2a$10$dummy");
-        u.setUserType(type);
+        u.setPrimaryRole(role);
         u.setIsActive(true);
         u.setStatus("ACTIVE");
         u.setBranch(branch);
-        u.setRoles(Set.of(role));
         return userRepository.saveAndFlush(u);
     }
 
-    private StaffProfile createDoctor(String code, String name, User user, Role role) {
+    private StaffProfile createDoctor(String code, String name, User user) {
         StaffProfile sp = new StaffProfile();
         sp.setStaffCode(code);
         sp.setFullName(name);
         sp.setStatus(StaffStatus.ACTIVE);
         sp.setUser(user);
-        sp = staffProfileRepository.saveAndFlush(sp);
-
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(sp);
-        sba.setBranch(branch);
-        sba.setRole(role);
-        sba.setIsPrimary(true);
-        sba.setStartDate(LocalDate.now(ZONE).minusDays(1));
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        branchAssignmentRepository.saveAndFlush(sba);
-        return sp;
+        sp.setPrimaryBranch(branch);
+        sp.getOrCreateEmploymentProfile().getOrCreateBranchAssignments().add(
+                StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                        .branchId(branch.getBranchId())
+                        .branchCode(branch.getBranchCode())
+                        .branchName(branch.getBranchName())
+                        .roleCode(PrimaryRole.DOCTOR.name())
+                        .isPrimary(true)
+                        .startDate(LocalDate.now(ZONE).minusDays(1))
+                        .status(AssignmentStatus.ACTIVE)
+                        .build()
+        );
+        return staffProfileRepository.saveAndFlush(sp);
     }
 
     private Visit createWaitingVisit(String patientName, StaffProfile doctor, boolean emergency, boolean onTime) {
@@ -224,8 +213,8 @@ class QueueCallTimeChairAllocationIntegrationTest {
     @Test
     @DisplayName("2 & 3 & 7 & 8: Ghế TURNOVER/bận giữ WAITING; hoàn tất turnover tự gọi; TV hiển thị đúng")
     void noChairOrTurnoverHoldsWaitingAndCompleteTurnoverAutoCallsAndUpdatesTv() {
-        chair1.setStatus(ChairStatus.TURNOVER);
-        chairRepository.saveAndFlush(chair1);
+        chair1.setChairStatus(ChairStatus.TURNOVER);
+        clinicResourceRepository.saveAndFlush(chair1);
 
         Visit v = createWaitingVisit("Nguyen Van Cho Ghe", doc1, false, true);
         QueueTicket issued = coordinator.issueTicketForVisitIfEligible(v.getVisitId(), adminUser.getUserId());
@@ -281,7 +270,7 @@ class QueueCallTimeChairAllocationIntegrationTest {
         // Bác sĩ bấm Vào khám cho t2 -> IN_SERVICE / IN_EXAM (không gọi thêm ai khi đang khám)
         coordinator.enterExaminationForDoctor(doc1User, branch.getBranchId());
         assertEquals(QueueStatus.IN_SERVICE, ticketRepository.findById(t2.getTicketId()).orElseThrow().getStatus());
-        assertEquals(ChairStatus.IN_USE, chairRepository.findById(chair1.getChairId()).orElseThrow().getStatus());
+        assertEquals(ChairStatus.IN_USE, clinicResourceRepository.findById(chair1.getChairId()).orElseThrow().getChairStatus());
 
         // Recall t1 (RESUME) trong khi BS đang IN_EXAM và hết ghế -> t1 vẫn WAITING, không gọi chồng
         queueWorkflowService.transition(sessionFor(adminUser), t1.getTicketId(), QueueWorkflowService.Action.RESUME, null);

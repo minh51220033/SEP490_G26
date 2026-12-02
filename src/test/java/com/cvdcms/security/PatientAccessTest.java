@@ -1,11 +1,13 @@
 package com.cvdcms.security;
 
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.Role;
+import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.AssignmentStatus;
+import com.cvdcms.entity.enums.PrimaryRole;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.StaffBranchAssignmentRepository;
+import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -28,14 +30,14 @@ import static org.mockito.Mockito.*;
 class PatientAccessTest {
 
     @Mock private UserRepository users;
-    @Mock private StaffBranchAssignmentRepository assignments;
+    @Mock private StaffProfileRepository staffProfiles;
     @Mock private BranchRepository branchRepository;
 
     private PatientAccess patientAccess;
 
     @BeforeEach
     void setUp() {
-        patientAccess = new PatientAccess(users, assignments);
+        patientAccess = new PatientAccess(users, staffProfiles);
         patientAccess.setBranchRepository(branchRepository);
     }
 
@@ -44,9 +46,7 @@ class PatientAccessTest {
     void unassignedStaffIsDenied403EvenWhenBranchRepositoryPresent() {
         User staff = activeStaff(10L, "LE_TAN", null);
         when(users.findById(10L)).thenReturn(Optional.of(staff));
-        when(users.hasActiveAdminRole(10L)).thenReturn(false);
-        when(users.hasActivePermission(10L, "APPOINTMENT_MANAGE")).thenReturn(true);
-        when(assignments.findActiveBranchIdsByUserId(10L, AssignmentStatus.ACTIVE)).thenReturn(List.of());
+        when(staffProfiles.findByUser_UserId(10L)).thenReturn(Optional.empty());
 
         MockHttpSession session = new MockHttpSession();
         session.setAttribute("loggedInUser", staff);
@@ -64,11 +64,7 @@ class PatientAccessTest {
         Branch inactive = branch(5L, false);
         User staff = activeStaff(11L, "LE_TAN", inactive);
         when(users.findById(11L)).thenReturn(Optional.of(staff));
-        when(users.hasActiveAdminRole(11L)).thenReturn(false);
-        when(users.hasActivePermission(11L, "APPOINTMENT_MANAGE")).thenReturn(false);
-        when(users.hasActivePermission(11L, "APPOINTMENT_VIEW")).thenReturn(false);
-        when(users.hasActivePermission(11L, "RECEPTION_CHECKIN")).thenReturn(true);
-        when(assignments.findActiveBranchIdsByUserId(11L, AssignmentStatus.ACTIVE)).thenReturn(List.of());
+        when(staffProfiles.findByUser_UserId(11L)).thenReturn(Optional.empty());
 
         MockHttpSession session = new MockHttpSession();
         session.setAttribute("loggedInUser", staff);
@@ -84,9 +80,8 @@ class PatientAccessTest {
         Branch b1 = branch(1L, true);
         User staff = activeStaff(12L, "LE_TAN", b1);
         when(users.findById(12L)).thenReturn(Optional.of(staff));
-        when(users.hasActiveAdminRole(12L)).thenReturn(false);
-        when(users.hasActivePermission(12L, "APPOINTMENT_MANAGE")).thenReturn(true);
-        when(assignments.findActiveBranchIdsByUserId(12L, AssignmentStatus.ACTIVE)).thenReturn(List.of(2L));
+        StaffProfile sp = staffProfileWithBranches(2L);
+        when(staffProfiles.findByUser_UserId(12L)).thenReturn(Optional.of(sp));
 
         // Giả mạo currentBranchId=99 trong session không được chấp nhận
         MockHttpSession spoofSession = new MockHttpSession();
@@ -134,16 +129,14 @@ class PatientAccessTest {
 
         User regularNoPerm = activeStaff(14L, "KE_TOAN", branch(1L, true));
         when(users.findById(14L)).thenReturn(Optional.of(regularNoPerm));
-        when(users.hasActiveAdminRole(14L)).thenReturn(false);
         MockHttpSession noPermSession = new MockHttpSession();
         noPermSession.setAttribute("loggedInUser", regularNoPerm);
         assertEquals(HttpStatus.FORBIDDEN,
                 assertThrows(ResponseStatusException.class, () -> patientAccess.require(noPermSession)).getStatusCode());
 
         PatientAccess.Scope nonDispatchScope = new PatientAccess.Scope(regularNoPerm, 1L, false);
-        when(users.hasActivePermission(14L, "CLINICAL_DISPATCH")).thenReturn(false);
         assertFalse(patientAccess.canAssignDoctor(nonDispatchScope));
-        when(users.hasActivePermission(14L, "CLINICAL_DISPATCH")).thenReturn(true);
+        regularNoPerm.getOrCreateAccessControl().getOrCreateGrantedPermissions().add("CLINICAL_DISPATCH");
         assertTrue(patientAccess.canAssignDoctor(nonDispatchScope));
     }
 
@@ -153,11 +146,23 @@ class PatientAccessTest {
         u.setIsActive(true);
         u.setStatus("ACTIVE");
         u.setBranch(branch);
-        Role r = new Role();
-        r.setRoleName(roleName);
-        r.setIsActive(true);
-        u.setRoles(Set.of(r));
+        u.setPrimaryRole(PrimaryRole.fromCode(roleName));
         return u;
+    }
+
+    private StaffProfile staffProfileWithBranches(Long... branchIds) {
+        StaffProfile sp = new StaffProfile();
+        StaffEmploymentProfileVO vo = new StaffEmploymentProfileVO();
+        List<StaffEmploymentProfileVO.BranchAssignmentVO> list = new java.util.ArrayList<>();
+        for (Long bid : branchIds) {
+            StaffEmploymentProfileVO.BranchAssignmentVO a = new StaffEmploymentProfileVO.BranchAssignmentVO();
+            a.setBranchId(bid);
+            a.setStatus(AssignmentStatus.ACTIVE);
+            list.add(a);
+        }
+        vo.setBranchAssignments(list);
+        sp.setEmploymentProfile(vo);
+        return sp;
     }
 
     private Branch branch(Long id, boolean active) {

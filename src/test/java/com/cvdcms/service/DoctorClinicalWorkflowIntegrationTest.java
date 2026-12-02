@@ -52,16 +52,13 @@ public class DoctorClinicalWorkflowIntegrationTest {
 
     @Autowired private BranchRepository branchRepository;
     @Autowired private UserRepository userRepository;
-    @Autowired private RoleRepository roleRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
     @Autowired private VisitRepository visitRepository;
     @Autowired private ClinicalExaminationRepository clinicalExamRepository;
     @Autowired private Icd10DiseaseRepository icd10DiseaseRepository;
-    @Autowired private ServiceCategoryRepository serviceCategoryRepository;
     @Autowired private ServiceRepository serviceRepository;
-    @Autowired private MedicationRepository medicationRepository;
+    @Autowired private InventoryItemRepository inventoryItemRepository;
     @Autowired private SupplierRepository supplierRepository;
     @Autowired private SystemAuditLogRepository systemAuditLogRepository;
     @Autowired private ExaminationDiagnosisRepository diagnosisRepository;
@@ -86,8 +83,8 @@ public class DoctorClinicalWorkflowIntegrationTest {
     private Icd10Disease diseaseK021;
     private Icd10Disease diseaseK050;
     private com.cvdcms.entity.Service compositeService;
-    private Medication amoxMed;
-    private Medication paraMed;
+    private InventoryItem amoxMed;
+    private InventoryItem paraMed;
     private Supplier laboSupplier;
 
     @BeforeEach
@@ -106,16 +103,7 @@ public class DoctorClinicalWorkflowIntegrationTest {
             return branchRepository.save(b);
         });
 
-        // 2. Táº¡o vai trÃ² BÃ¡c sÄ© (Role BAC_SI)
-        Role doctorRole = roleRepository.findByRoleName("BAC_SI").orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName("BAC_SI");
-            r.setDescription("BÃ¡c sÄ© Ä‘iá»u trá»‹ nha khoa");
-            r.setIsActive(true);
-            return roleRepository.save(r);
-        });
-
-        // 3. Táº¡o tÃ i khoáº£n BÃ¡c sÄ© (Doctor User)
+        // 2-3. Tạo tài khoản Bác sĩ (Doctor User)
         String doctorUsername = "dr.workflow." + System.currentTimeMillis();
         doctorUser = new User();
         doctorUser.setUsername(doctorUsername);
@@ -125,30 +113,21 @@ public class DoctorClinicalWorkflowIntegrationTest {
         doctorUser.setStatus("ACTIVE");
         doctorUser.setIsActive(true);
         doctorUser.setUserType(UserType.STAFF);
+        doctorUser.setPrimaryRole(PrimaryRole.DOCTOR);
         doctorUser.setBranch(branch);
-        doctorUser.setRoles(Set.of(doctorRole));
         doctorUser = userRepository.save(doctorUser);
 
-        // 4. Táº¡o há»“ sÆ¡ nhÃ¢n viÃªn y táº¿ (StaffProfile cho BÃ¡c sÄ©)
+        // 4. Tạo hồ sơ nhân viên y tế (StaffProfile cho Bác sĩ)
         doctorStaff = new StaffProfile();
         doctorStaff.setStaffCode("BS" + (System.currentTimeMillis() % 10000));
-        doctorStaff.setFullName("BÃ¡c sÄ© CKI Nguyá»…n VÄƒn Minh");
+        doctorStaff.setFullName("Bác sĩ CKI Nguyễn Văn Minh");
         doctorStaff.setUser(doctorUser);
+        doctorStaff.setPrimaryBranch(branch);
         doctorStaff.setGender(StaffGender.MALE);
         doctorStaff.setStatus(StaffStatus.ACTIVE);
-        doctorStaff.setDepartment("Khoa Äiá»u trá»‹ tá»•ng quÃ¡t");
-        doctorStaff.setPositionTitle("BÃ¡c sÄ© Ä‘iá»u trá»‹ chÃ­nh");
+        doctorStaff.setDepartment("Khoa Điều trị tổng quát");
+        doctorStaff.setPositionTitle("Bác sĩ điều trị chính");
         doctorStaff = staffProfileRepository.save(doctorStaff);
-
-        // PhÃ¢n bá»• cÆ¡ sá»Ÿ
-        StaffBranchAssignment assignment = new StaffBranchAssignment();
-        assignment.setStaff(doctorStaff);
-        assignment.setBranch(branch);
-        assignment.setRole(doctorRole);
-        assignment.setStatus(AssignmentStatus.ACTIVE);
-        assignment.setStartDate(LocalDate.now());
-        assignment.setIsPrimary(true);
-        staffBranchAssignmentRepository.save(assignment);
 
         // 5. Táº¡o tÃ i khoáº£n & Há»“ sÆ¡ bá»‡nh nhÃ¢n (PatientProfile)
         String patientUsername = "patient." + System.currentTimeMillis();
@@ -196,50 +175,44 @@ public class DoctorClinicalWorkflowIntegrationTest {
             return icd10DiseaseRepository.save(d);
         });
 
-        // 7. NhÃ³m danh má»¥c vÃ  Dá»‹ch vá»¥ nha khoa
-        ServiceCategory category = serviceCategoryRepository.findByCategoryCode("NHAKHOA_DT").orElseGet(() -> {
-            ServiceCategory sc = new ServiceCategory();
-            sc.setCategoryCode("NHAKHOA_DT");
-            sc.setCategoryName("Nha khoa Ä‘iá»u trá»‹ phá»¥c há»“i");
-            sc.setCategoryType(ServiceType.PROCEDURE);
-            sc.setIsActive(true);
-            return serviceCategoryRepository.save(sc);
-        });
-
+        // 7. Nhóm danh mục và Dịch vụ nha khoa
         compositeService = serviceRepository.findByServiceCode("DV-TRAM-01").orElseGet(() -> {
             com.cvdcms.entity.Service s = new com.cvdcms.entity.Service();
-            s.setCategory(category);
+            s.setCategoryCode("NHAKHOA_DT");
+            s.setCategoryName("Nha khoa điều trị phục hồi");
             s.setServiceCode("DV-TRAM-01");
-            s.setServiceName("TrÃ¡m rÄƒng tháº©m má»¹ Composite");
+            s.setServiceName("Trám răng thẩm mỹ Composite");
             s.setServiceType(ServiceType.PROCEDURE);
-            s.setUnit("RÄƒng");
+            s.setUnit("Răng");
             s.setBasePrice(new BigDecimal("350000.00"));
             s.setRequiresTooth(true);
             s.setStatus(ServiceStatus.ACTIVE);
             return serviceRepository.save(s);
         });
 
-        // 8. Thuá»‘c nha khoa
-        amoxMed = medicationRepository.findByDrugCodeIgnoreCase("MED-AMOX-500").orElseGet(() -> {
-            Medication m = new Medication();
+        // 8. Thuốc nha khoa
+        amoxMed = inventoryItemRepository.findByItemCodeIgnoreCase("MED-AMOX-500").orElseGet(() -> {
+            InventoryItem m = new InventoryItem();
+            m.setItemType(InventoryItemType.MEDICATION);
             m.setDrugCode("MED-AMOX-500");
             m.setDrugName("Amoxicillin 500mg");
-            m.setUnit("ViÃªn");
-            m.setUsageInstruction("1 viÃªn x 3 láº§n/ngÃ y");
+            m.setUnit("Viên");
+            m.setUsageInstruction("1 viên x 3 lần/ngày");
             m.setSalePrice(new BigDecimal("5000.00"));
             m.setIsActive(true);
-            return medicationRepository.save(m);
+            return inventoryItemRepository.save(m);
         });
 
-        paraMed = medicationRepository.findByDrugCodeIgnoreCase("MED-PARA-500").orElseGet(() -> {
-            Medication m = new Medication();
+        paraMed = inventoryItemRepository.findByItemCodeIgnoreCase("MED-PARA-500").orElseGet(() -> {
+            InventoryItem m = new InventoryItem();
+            m.setItemType(InventoryItemType.MEDICATION);
             m.setDrugCode("MED-PARA-500");
             m.setDrugName("Paracetamol 500mg");
-            m.setUnit("ViÃªn");
-            m.setUsageInstruction("1 viÃªn khi Ä‘au");
+            m.setUnit("Viên");
+            m.setUsageInstruction("1 viên khi đau");
             m.setSalePrice(new BigDecimal("3000.00"));
             m.setIsActive(true);
-            return medicationRepository.save(m);
+            return inventoryItemRepository.save(m);
         });
 
         // 9. NhÃ  cung cáº¥p Labo ngoÃ i

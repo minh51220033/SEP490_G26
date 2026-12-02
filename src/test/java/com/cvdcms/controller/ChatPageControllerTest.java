@@ -1,9 +1,9 @@
 package com.cvdcms.controller;
 
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.Role;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
+import com.cvdcms.entity.enums.PrimaryRole;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.ChatService;
@@ -73,9 +73,7 @@ class ChatPageControllerTest {
         User admin = new User();
         admin.setUserId(1L);
         admin.setUsername("admin");
-        Role r = new Role();
-        r.setRoleName("ADMIN");
-        admin.setRoles(Set.of(r));
+        admin.setPrimaryRole(PrimaryRole.ADMIN);
 
         Branch b1 = new Branch();
         b1.setBranchId(1L);

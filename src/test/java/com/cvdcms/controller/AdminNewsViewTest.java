@@ -1,7 +1,7 @@
 package com.cvdcms.controller;
 
-import com.cvdcms.entity.Role;
 import com.cvdcms.entity.User;
+import com.cvdcms.entity.enums.PrimaryRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,10 +33,7 @@ class AdminNewsViewTest {
         User admin = new User();
         admin.setUserId(1L);
         admin.setUsername("admin");
-        Role adminRole = new Role();
-        adminRole.setRoleId(1L);
-        adminRole.setRoleName("ADMIN");
-        admin.setRoles(Set.of(adminRole));
+        admin.setPrimaryRole(PrimaryRole.ADMIN);
 
         MockHttpSession session = new MockHttpSession();
         session.setAttribute("loggedInUser", admin);

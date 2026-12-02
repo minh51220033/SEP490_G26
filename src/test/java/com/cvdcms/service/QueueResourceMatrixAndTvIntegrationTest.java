@@ -2,6 +2,7 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.ClinicQueueCoordinatorService;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,14 +54,10 @@ class QueueResourceMatrixAndTvIntegrationTest {
     @Autowired private QueueWorkflowService queueWorkflowService;
     @Autowired private DispatchService dispatchService;
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoomRepository roomRepository;
-    @Autowired private DentalChairRepository chairRepository;
-    @Autowired private RoleRepository roleRepository;
+    @Autowired private ClinicResourceRepository clinicResourceRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository branchAssignmentRepository;
-    @Autowired private WorkShiftRepository workShiftRepository;
-    @Autowired private StaffScheduleRepository staffScheduleRepository;
+    @Autowired private StaffShiftRepository staffShiftRepository;
     @Autowired private LeaveRequestRepository leaveRequestRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
     @Autowired private AppointmentRepository appointmentRepository;
@@ -68,11 +65,9 @@ class QueueResourceMatrixAndTvIntegrationTest {
     @Autowired private ClinicalQueueTicketRepository ticketRepository;
 
     private Branch branch;
-    private Room room;
-    private WorkShift fullDayShift;
+    private ClinicResource room;
     private User adminUser;
     private User receptionistUser;
-    private Role docRole;
     private LocalDate today;
 
     @BeforeEach
@@ -90,105 +85,91 @@ class QueueResourceMatrixAndTvIntegrationTest {
         branch.setClosingTime(LocalTime.of(23, 59));
         branch = branchRepository.saveAndFlush(branch);
 
-        room = new Room();
+        room = new ClinicResource();
         room.setBranch(branch);
+        room.setResourceType(ClinicResourceType.ROOM);
         room.setRoomCode("P101-" + id);
         room.setRoomName("Phòng 101-" + id);
         room.setRoomType(RoomType.TREATMENT);
-        room.setStatus(RoomStatus.ACTIVE);
-        room = roomRepository.saveAndFlush(room);
+        room.setRoomStatus(RoomStatus.ACTIVE);
+        room = clinicResourceRepository.saveAndFlush(room);
 
-        fullDayShift = new WorkShift();
-        fullDayShift.setBranch(branch);
-        fullDayShift.setShiftCode("CA-ALL-" + id);
-        fullDayShift.setShiftName("Ca ca ngay " + id);
-        fullDayShift.setStartTime(LocalTime.of(0, 0));
-        fullDayShift.setEndTime(LocalTime.of(23, 59));
-        fullDayShift.setIsActive(true);
-        fullDayShift = workShiftRepository.saveAndFlush(fullDayShift);
-
-        Role adminRole = ensureRole("ADMIN");
-        Role letanRole = ensureRole("LE_TAN");
-        docRole = ensureRole("BAC_SI");
-
-        adminUser = createUser("admin_mtx_" + id, adminRole, UserType.STAFF);
-        receptionistUser = createUser("letan_mtx_" + id, letanRole, UserType.STAFF);
+        adminUser = createUser("admin_mtx_" + id, PrimaryRole.ADMIN);
+        receptionistUser = createUser("letan_mtx_" + id, PrimaryRole.RECEPTIONIST);
         StaffProfile recProfile = new StaffProfile();
         recProfile.setUser(receptionistUser);
+        recProfile.setPrimaryBranch(branch);
         recProfile.setStaffCode("LT-MTX-" + id);
         recProfile.setFullName("Le Tan Matrix " + id);
         recProfile.setStatus(StaffStatus.ACTIVE);
-        recProfile = staffProfileRepository.saveAndFlush(recProfile);
-        assignBranch(recProfile, letanRole);
+        assignBranch(recProfile, PrimaryRole.RECEPTIONIST);
+        staffProfileRepository.saveAndFlush(recProfile);
     }
 
-    private Role ensureRole(String name) {
-        return roleRepository.findByRoleName(name).orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName(name);
-            r.setIsActive(true);
-            return roleRepository.saveAndFlush(r);
-        });
-    }
-
-    private User createUser(String username, Role role, UserType type) {
+    private User createUser(String username, PrimaryRole role) {
         int uSeq = SEQ.incrementAndGet();
         User u = new User();
         u.setUsername(username);
         u.setEmail(username + "@test.local");
         u.setPhoneNumber("091" + String.format("%07d", uSeq));
         u.setPassword("$2a$10$dummy");
-        u.setUserType(type);
+        u.setPrimaryRole(role);
         u.setIsActive(true);
         u.setStatus("ACTIVE");
         u.setBranch(branch);
-        u.setRoles(new HashSet<>(Set.of(role)));
         return userRepository.saveAndFlush(u);
     }
 
-    private void assignBranch(StaffProfile staff, Role role) {
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(staff);
-        sba.setBranch(branch);
-        sba.setRole(role);
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        sba.setIsPrimary(true);
-        sba.setStartDate(today.minusDays(1));
-        branchAssignmentRepository.saveAndFlush(sba);
+    private void assignBranch(StaffProfile staff, PrimaryRole role) {
+        staff.getOrCreateEmploymentProfile().getOrCreateBranchAssignments().add(
+                StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                        .branchId(branch.getBranchId())
+                        .branchCode(branch.getBranchCode())
+                        .branchName(branch.getBranchName())
+                        .roleCode(role.name())
+                        .status(AssignmentStatus.ACTIVE)
+                        .isPrimary(true)
+                        .startDate(today.minusDays(1))
+                        .build()
+        );
     }
 
     private StaffProfile createScheduledDoctor(String suffix, boolean scheduleToday) {
         int id = SEQ.incrementAndGet();
-        User u = createUser("doc_" + suffix + "_" + id, docRole, UserType.STAFF);
+        User u = createUser("doc_" + suffix + "_" + id, PrimaryRole.DOCTOR);
         StaffProfile doc = new StaffProfile();
         doc.setUser(u);
+        doc.setPrimaryBranch(branch);
         doc.setStaffCode("BS-" + suffix + "-" + id);
         doc.setFullName("BS " + suffix);
         doc.setStatus(StaffStatus.ACTIVE);
+        assignBranch(doc, PrimaryRole.DOCTOR);
         doc = staffProfileRepository.saveAndFlush(doc);
-        assignBranch(doc, docRole);
 
         if (scheduleToday) {
-            StaffSchedule sch = new StaffSchedule();
-            sch.setStaff(doc);
-            sch.setBranch(branch);
-            sch.setShift(fullDayShift);
-            sch.setWorkDate(today);
-            sch.setStatus(ScheduleStatus.SCHEDULED);
-            staffScheduleRepository.saveAndFlush(sch);
+            StaffShift shift = new StaffShift();
+            shift.setStaff(doc);
+            shift.setBranch(branch);
+            shift.setShiftDate(today);
+            shift.setShiftCode(ShiftCode.FULL_DAY);
+            shift.setStartTime(LocalTime.of(0, 0));
+            shift.setEndTime(LocalTime.of(23, 59));
+            shift.setStatus("ACTIVE");
+            staffShiftRepository.saveAndFlush(shift);
         }
         return doc;
     }
 
-    private DentalChair createChair(String codeSuffix, ChairStatus status) {
+    private ClinicResource createChair(String codeSuffix, ChairStatus status) {
         int id = SEQ.incrementAndGet();
-        DentalChair c = new DentalChair();
+        ClinicResource c = new ClinicResource();
         c.setBranch(branch);
+        c.setResourceType(ClinicResourceType.DENTAL_CHAIR);
         c.setRoom(room);
         c.setChairCode("G-" + codeSuffix + "-" + id);
         c.setChairName("Ghế " + codeSuffix + "-" + id);
-        c.setStatus(status);
-        return chairRepository.saveAndFlush(c);
+        c.setChairStatus(status);
+        return clinicResourceRepository.saveAndFlush(c);
     }
 
     private Visit createWaitingVisit(String patientName, StaffProfile doctor, Long appointmentId) {
@@ -222,7 +203,7 @@ class QueueResourceMatrixAndTvIntegrationTest {
     }
 
     private void assertMatrix(int doctorCount, int chairCount, int expectedMaxCalled) {
-        List<DentalChair> createdChairs = new ArrayList<>();
+        List<ClinicResource> createdChairs = new ArrayList<>();
         for (int i = 0; i < chairCount; i++) {
             createdChairs.add(createChair("M" + i, ChairStatus.AVAILABLE));
         }
@@ -284,7 +265,7 @@ class QueueResourceMatrixAndTvIntegrationTest {
     @Test
     @DisplayName("Cases 8-9: Maintenance chair and approved LeaveRequest doctor are excluded from calling")
     void maintenanceChairAndApprovedLeaveAreExcluded() {
-        DentalChair validChair = createChair("OK", ChairStatus.AVAILABLE);
+        ClinicResource validChair = createChair("OK", ChairStatus.AVAILABLE);
         createChair("MAINT", ChairStatus.MAINTENANCE);
 
         StaffProfile docWorking = createScheduledDoctor("Work", true);
@@ -381,7 +362,7 @@ class QueueResourceMatrixAndTvIntegrationTest {
     @Test
     @DisplayName("Case 12: Concurrent calls for single chair allocate to exactly one doctor")
     void concurrentCallAllocatesSingleChairOnce() throws Exception {
-        DentalChair singleChair = createChair("CONC", ChairStatus.AVAILABLE);
+        ClinicResource singleChair = createChair("CONC", ChairStatus.AVAILABLE);
         StaffProfile d1 = createScheduledDoctor("C1", true);
         StaffProfile d2 = createScheduledDoctor("C2", true);
 

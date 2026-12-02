@@ -6,7 +6,6 @@ import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.TreatmentPlan;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.TreatmentPlanStatus;
-import com.cvdcms.entity.ReceptionPatientRecord;
 import com.cvdcms.repository.ReceptionPatientRepository;
 import com.cvdcms.repository.BranchRepository;
 import com.cvdcms.repository.PatientProfileRepository;
@@ -73,17 +72,18 @@ public class AdminPatientDetailTest {
     @DisplayName("Kiểm tra mở chi tiết toàn bộ hồ sơ bệnh nhân trong hệ thống")
     void testOpenAllPatientDetails() {
         User adminUser = getAdminUser();
-        List<ReceptionPatientRecord> patients = receptionPatientRepository.findAll();
+        List<PatientProfile> patients = receptionPatientRepository.findAll();
         System.out.println("=== TỔNG SỐ BỆNH NHÂN TRONG DB: " + patients.size() + " ===");
 
-        for (ReceptionPatientRecord p : patients) {
+        for (PatientProfile p : patients) {
             Long profileId = p.getProfileId();
             try {
                 var result = mockMvc.perform(get("/admin/patients/" + profileId)
                         .sessionAttr("loggedInUser", adminUser))
                         .andReturn();
                 int status = result.getResponse().getStatus();
-                System.out.println("Patient profileId=" + profileId + " (" + p.getFullName() + ", code=" + p.getPatientCode() + ", userId=" + p.getUserId() + ") -> HTTP " + status);
+                Long userId = p.getUser() != null ? p.getUser().getUserId() : null;
+                System.out.println("Patient profileId=" + profileId + " (" + p.getFullName() + ", code=" + p.getPatientCode() + ", userId=" + userId + ") -> HTTP " + status);
                 org.junit.jupiter.api.Assertions.assertEquals(200, status, "Bệnh nhân profileId=" + profileId + " phải trả về 200");
                 String html = result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
                 org.junit.jupiter.api.Assertions.assertTrue(html.contains("</html>"), "HTML phải hoàn chỉnh có thẻ đóng </html> cho profileId=" + profileId);
@@ -139,7 +139,7 @@ public class AdminPatientDetailTest {
 
         // 2. Kiểm tra hồ sơ không có kế hoạch điều trị
         Long noPlanProfileId = receptionPatientRepository.findAll().stream()
-                .map(ReceptionPatientRecord::getProfileId)
+                .map(PatientProfile::getProfileId)
                 .filter(pid -> treatmentPlanRepository.findByProfileIdWithDetails(pid).isEmpty())
                 .findFirst().orElse(3L);
 

@@ -2,6 +2,7 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,26 +42,23 @@ class TvServicePhaseCountdownIntegrationTest {
     @Autowired private QueueWorkflowService queueWorkflowService;
     @Autowired private ClinicQueueCoordinatorService coordinator;
     @Autowired private BranchRepository branchRepository;
-    @Autowired private RoomRepository roomRepository;
-    @Autowired private DentalChairRepository chairRepository;
-    @Autowired private RoleRepository roleRepository;
+    @Autowired private ClinicResourceRepository clinicResourceRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository branchAssignmentRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
-    @Autowired private ServiceCategoryRepository serviceCategoryRepository;
     @Autowired private ServiceRepository serviceRepository;
     @Autowired private AppointmentRepository appointmentRepository;
     @Autowired private VisitRepository visitRepository;
     @Autowired private ClinicalQueueTicketRepository ticketRepository;
 
     private Branch branch;
-    private Room room;
-    private DentalChair chair1;
-    private DentalChair chair2;
+    private ClinicResource room;
+    private ClinicResource chair1;
+    private ClinicResource chair2;
     private User staffUser;
     private StaffProfile doctor;
-    private ServiceCategory cat;
+    private String catCode;
+    private String catName;
     private LocalDate today;
 
     @BeforeEach
@@ -78,71 +76,67 @@ class TvServicePhaseCountdownIntegrationTest {
         branch.setClosingTime(LocalTime.of(23, 59));
         branch = branchRepository.saveAndFlush(branch);
 
-        room = new Room();
+        room = new ClinicResource();
         room.setBranch(branch);
+        room.setResourceType(ClinicResourceType.ROOM);
         room.setRoomCode("RTV-" + id);
         room.setRoomName("Phong TV " + id);
         room.setRoomType(RoomType.TREATMENT);
-        room.setStatus(RoomStatus.ACTIVE);
-        room = roomRepository.saveAndFlush(room);
+        room.setRoomStatus(RoomStatus.ACTIVE);
+        room = clinicResourceRepository.saveAndFlush(room);
 
         chair1 = createChair("TV-C1-" + id);
         chair2 = createChair("TV-C2-" + id);
-
-        Role adminRole = roleRepository.findByRoleName("ADMIN").orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName("ADMIN");
-            return roleRepository.saveAndFlush(r);
-        });
 
         staffUser = new User();
         staffUser.setUsername("tv_admin_" + id);
         staffUser.setEmail("tv_admin_" + id + "@test.local");
         staffUser.setPhoneNumber("093" + String.format("%07d", id));
         staffUser.setPassword("pw");
-        staffUser.setUserType(UserType.STAFF);
+        staffUser.setPrimaryRole(PrimaryRole.ADMIN);
         staffUser.setIsActive(true);
         staffUser.setStatus("ACTIVE");
         staffUser.setBranch(branch);
-        staffUser.getRoles().add(adminRole);
         staffUser = userRepository.saveAndFlush(staffUser);
 
         doctor = new StaffProfile();
         doctor.setUser(staffUser);
+        doctor.setPrimaryBranch(branch);
         doctor.setStaffCode("BS-TV-" + id);
         doctor.setFullName("BS TV " + id);
         doctor.setStatus(StaffStatus.ACTIVE);
+        doctor.getOrCreateEmploymentProfile().getOrCreateBranchAssignments().add(
+                StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                        .branchId(branch.getBranchId())
+                        .branchCode(branch.getBranchCode())
+                        .branchName(branch.getBranchName())
+                        .roleCode(PrimaryRole.ADMIN.name())
+                        .status(AssignmentStatus.ACTIVE)
+                        .isPrimary(true)
+                        .startDate(today.minusDays(1))
+                        .build()
+        );
         doctor = staffProfileRepository.saveAndFlush(doctor);
 
-        StaffBranchAssignment sba = new StaffBranchAssignment();
-        sba.setStaff(doctor);
-        sba.setBranch(branch);
-        sba.setRole(adminRole);
-        sba.setStatus(AssignmentStatus.ACTIVE);
-        sba.setIsPrimary(true);
-        sba.setStartDate(today.minusDays(1));
-        branchAssignmentRepository.saveAndFlush(sba);
-
-        cat = new ServiceCategory();
-        cat.setCategoryCode("CAT-TV-" + id);
-        cat.setCategoryName("Cat TV " + id);
-        cat.setIsActive(true);
-        cat = serviceCategoryRepository.saveAndFlush(cat);
+        catCode = "CAT-TV-" + id;
+        catName = "Cat TV " + id;
     }
 
-    private DentalChair createChair(String code) {
-        DentalChair c = new DentalChair();
+    private ClinicResource createChair(String code) {
+        ClinicResource c = new ClinicResource();
         c.setBranch(branch);
+        c.setResourceType(ClinicResourceType.DENTAL_CHAIR);
         c.setRoom(room);
         c.setChairCode(code);
         c.setChairName("Ghe " + code);
-        c.setStatus(ChairStatus.AVAILABLE);
-        return chairRepository.saveAndFlush(c);
+        c.setChairStatus(ChairStatus.AVAILABLE);
+        return clinicResourceRepository.saveAndFlush(c);
     }
 
     private Service createService(int prep, int exam, int clean) {
         Service s = new Service();
-        s.setCategory(cat);
+        s.setCategoryCode(catCode);
+        s.setCategoryName(catName);
         s.setServiceCode("SVC-" + prep + "-" + exam + "-" + clean + "-" + SEQ.incrementAndGet());
         s.setServiceName("DV " + prep + "/" + exam + "/" + clean);
         s.setServiceType(ServiceType.PROCEDURE);
@@ -156,7 +150,7 @@ class TvServicePhaseCountdownIntegrationTest {
         return serviceRepository.saveAndFlush(s);
     }
 
-    private QueueTicket createInServiceTicket(String ticketNum, Service svc, DentalChair chair, LocalDateTime actualStart) {
+    private QueueTicket createInServiceTicket(String ticketNum, Service svc, ClinicResource chair, LocalDateTime actualStart) {
         int n = SEQ.incrementAndGet();
         PatientProfile p = new PatientProfile();
         p.setUser(staffUser);
@@ -200,8 +194,8 @@ class TvServicePhaseCountdownIntegrationTest {
         v.setStatus(VisitStatus.IN_EXAM);
         v = visitRepository.saveAndFlush(v);
 
-        chair.setStatus(ChairStatus.IN_USE);
-        chairRepository.saveAndFlush(chair);
+        chair.setChairStatus(ChairStatus.IN_USE);
+        clinicResourceRepository.saveAndFlush(chair);
 
         QueueTicket t = new QueueTicket();
         t.setBranch(branch);
@@ -343,10 +337,10 @@ class TvServicePhaseCountdownIntegrationTest {
 
         QueueTicket refreshedTicket = ticketRepository.findById(t.getTicketId()).orElseThrow();
         Visit refreshedVisit = visitRepository.findById(t.getVisit().getVisitId()).orElseThrow();
-        DentalChair refreshedChair = chairRepository.findById(chair1.getChairId()).orElseThrow();
+        ClinicResource refreshedChair = clinicResourceRepository.findById(chair1.getChairId()).orElseThrow();
         assertEquals(QueueStatus.IN_SERVICE, refreshedTicket.getStatus());
         assertEquals(VisitStatus.IN_EXAM, refreshedVisit.getStatus());
-        assertEquals(ChairStatus.IN_USE, refreshedChair.getStatus());
+        assertEquals(ChairStatus.IN_USE, refreshedChair.getChairStatus());
     }
 
     @Test
@@ -364,8 +358,8 @@ class TvServicePhaseCountdownIntegrationTest {
 
         // Ticket is DONE (patient no longer IN_SERVICE), Chair is in TURNOVER (shown in cleaningChairs)
         assertEquals(QueueStatus.DONE, ticketRepository.findById(t.getTicketId()).orElseThrow().getStatus());
-        DentalChair chairTurnover = chairRepository.findById(chair1.getChairId()).orElseThrow();
-        assertEquals(ChairStatus.TURNOVER, chairTurnover.getStatus());
+        ClinicResource chairTurnover = clinicResourceRepository.findById(chair1.getChairId()).orElseThrow();
+        assertEquals(ChairStatus.TURNOVER, chairTurnover.getChairStatus());
         assertNotNull(chairTurnover.getTurnoverStartedAt());
 
         var boardDuringClean = queueWorkflowService.publicBoard(branch.getBranchId());
@@ -374,7 +368,7 @@ class TvServicePhaseCountdownIntegrationTest {
 
         // Complete chair turnover -> Chair returns to AVAILABLE
         queueWorkflowService.completeChairTurnover(session, chair1.getChairId(), null);
-        assertEquals(ChairStatus.AVAILABLE, chairRepository.findById(chair1.getChairId()).orElseThrow().getStatus());
+        assertEquals(ChairStatus.AVAILABLE, clinicResourceRepository.findById(chair1.getChairId()).orElseThrow().getChairStatus());
         assertTrue(queueWorkflowService.publicBoard(branch.getBranchId()).cleaningChairs().isEmpty());
     }
 

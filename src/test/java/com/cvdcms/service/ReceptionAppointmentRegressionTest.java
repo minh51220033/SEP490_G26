@@ -6,7 +6,6 @@ import com.cvdcms.security.PatientAccess;
 import com.cvdcms.DTO.PatientProfileForm;
 import com.cvdcms.service.PatientService;
 import com.cvdcms.DTO.PatientView;
-import com.cvdcms.entity.ReceptionPatientRecord;
 import com.cvdcms.repository.ReceptionPatientRepository;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.AppointmentConflictDetectionService;
@@ -140,7 +139,7 @@ class ReceptionAppointmentRegressionTest {
                 false, null, dob, "Nữ", null, null, null, null, false
         );
 
-        ReceptionPatientRecord record = new ReceptionPatientRecord();
+        PatientProfile record = new PatientProfile();
         record.setProfileId(55L);
         record.setPatientCode("BN1234567890ABCDEF");
         record.setFullName("Lê Thị B");
@@ -360,7 +359,7 @@ class ReceptionAppointmentRegressionTest {
                 false, null, dob, "Nam", null, null, null, null, true
         );
 
-        ReceptionPatientRecord record = new ReceptionPatientRecord();
+        PatientProfile record = new PatientProfile();
         record.setProfileId(88L);
         record.setPatientCode("BNTRUNG01");
         record.setFullName("Trần Văn Trùng");
@@ -472,7 +471,7 @@ class ReceptionAppointmentRegressionTest {
                 false, null, dob, "Nam", null, null, null, null, false
         );
 
-        ReceptionPatientRecord record = new ReceptionPatientRecord();
+        PatientProfile record = new PatientProfile();
         record.setProfileId(77L);
         record.setPatientCode("BNNEW77");
         record.setFullName("Nguyễn Bệnh Nhân Mới");

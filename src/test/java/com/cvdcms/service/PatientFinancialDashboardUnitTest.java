@@ -52,11 +52,11 @@ public class PatientFinancialDashboardUnitTest {
     @Mock
     private PatientProfileRepository patientProfileRepository;
     @Mock
-    private PaymentRepository paymentRepository;
+    private FinancialTransactionRepository financialTransactionRepository;
     @Mock
     private UserRepository userRepository;
     @Mock
-    private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
+    private StaffProfileRepository staffProfileRepository;
 
     private PaymentPageController controller;
     private MockHttpSession session;
@@ -73,9 +73,9 @@ public class PatientFinancialDashboardUnitTest {
                 branchRepository,
                 invoiceRepository,
                 patientProfileRepository,
-                paymentRepository,
+                financialTransactionRepository,
                 userRepository,
-                staffBranchAssignmentRepository
+                staffProfileRepository
         );
 
         adminUser = new User();
@@ -120,8 +120,8 @@ public class PatientFinancialDashboardUnitTest {
         when(invoiceRepository.findInvoicesByPatientAndDates(eq(100L), eq(InvoiceStatus.CANCELLED), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(invoicePage);
 
-        Page<Payment> paymentPage = new PageImpl<>(Collections.emptyList());
-        when(paymentRepository.findPaymentsByPatientAndDates(eq(100L), isNull(), isNull(), any(Pageable.class)))
+        Page<FinancialTransaction> paymentPage = new PageImpl<>(Collections.emptyList());
+        when(financialTransactionRepository.findPatientPaymentsByDates(eq(100L), anyList(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(paymentPage);
 
         String view = controller.patientFinancialDashboard(
@@ -141,7 +141,7 @@ public class PatientFinancialDashboardUnitTest {
         assertNull(model.getAttribute("paymentDateError"));
 
         verify(invoiceRepository).findInvoicesByPatientAndDates(eq(100L), eq(InvoiceStatus.CANCELLED), isNull(), isNull(), any(Pageable.class));
-        verify(paymentRepository).findPaymentsByPatientAndDates(eq(100L), isNull(), isNull(), any(Pageable.class));
+        verify(financialTransactionRepository).findPatientPaymentsByDates(eq(100L), anyList(), isNull(), isNull(), isNull(), any(Pageable.class));
     }
 
     @Test
@@ -154,7 +154,7 @@ public class PatientFinancialDashboardUnitTest {
                 .thenReturn(Collections.emptyList());
         when(invoiceRepository.findInvoicesByPatientAndDates(eq(100L), eq(InvoiceStatus.CANCELLED), eq(fromDate.atStartOfDay()), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
-        when(paymentRepository.findPaymentsByPatientAndDates(eq(100L), isNull(), isNull(), any(Pageable.class)))
+        when(financialTransactionRepository.findPatientPaymentsByDates(eq(100L), anyList(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
         controller.patientFinancialDashboard(
@@ -188,7 +188,7 @@ public class PatientFinancialDashboardUnitTest {
                 .thenReturn(Collections.emptyList());
         when(invoiceRepository.findInvoicesByPatientAndDates(eq(100L), eq(InvoiceStatus.CANCELLED), isNull(), eq(toDate.plusDays(1).atStartOfDay()), any(Pageable.class)))
                 .thenReturn(Page.empty());
-        when(paymentRepository.findPaymentsByPatientAndDates(eq(100L), isNull(), isNull(), any(Pageable.class)))
+        when(financialTransactionRepository.findPatientPaymentsByDates(eq(100L), anyList(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
         controller.patientFinancialDashboard(
@@ -223,7 +223,7 @@ public class PatientFinancialDashboardUnitTest {
                 .thenReturn(Collections.emptyList());
         when(invoiceRepository.findInvoicesByPatientAndDates(eq(100L), eq(InvoiceStatus.CANCELLED), eq(fromDate.atStartOfDay()), eq(toDate.plusDays(1).atStartOfDay()), any(Pageable.class)))
                 .thenReturn(Page.empty());
-        when(paymentRepository.findPaymentsByPatientAndDates(eq(100L), isNull(), isNull(), any(Pageable.class)))
+        when(financialTransactionRepository.findPatientPaymentsByDates(eq(100L), anyList(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
         controller.patientFinancialDashboard(
@@ -253,7 +253,7 @@ public class PatientFinancialDashboardUnitTest {
                 .thenReturn(Collections.emptyList());
         when(invoiceRepository.findInvoicesByPatientAndDates(eq(100L), eq(InvoiceStatus.CANCELLED), eq(sameDate.atStartOfDay()), eq(sameDate.plusDays(1).atStartOfDay()), any(Pageable.class)))
                 .thenReturn(Page.empty());
-        when(paymentRepository.findPaymentsByPatientAndDates(eq(100L), isNull(), isNull(), any(Pageable.class)))
+        when(financialTransactionRepository.findPatientPaymentsByDates(eq(100L), anyList(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
         controller.patientFinancialDashboard(
@@ -283,7 +283,7 @@ public class PatientFinancialDashboardUnitTest {
 
         when(invoiceRepository.findByPatientProfile_ProfileIdAndStatusNotOrderByIssuedAtDesc(100L, InvoiceStatus.CANCELLED))
                 .thenReturn(Collections.emptyList());
-        when(paymentRepository.findPaymentsByPatientAndDates(eq(100L), isNull(), isNull(), any(Pageable.class)))
+        when(financialTransactionRepository.findPatientPaymentsByDates(eq(100L), anyList(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
         controller.patientFinancialDashboard(
@@ -320,7 +320,7 @@ public class PatientFinancialDashboardUnitTest {
                 .thenReturn(Collections.emptyList());
         when(invoiceRepository.findInvoicesByPatientAndDates(eq(100L), eq(InvoiceStatus.CANCELLED), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
-        when(paymentRepository.findPaymentsByPatientAndDates(eq(100L), eq(fromDate.atStartOfDay()), eq(toDate.plusDays(1).atStartOfDay()), any(Pageable.class)))
+        when(financialTransactionRepository.findPatientPaymentsByDates(eq(100L), anyList(), isNull(), eq(fromDate.atStartOfDay()), eq(toDate.plusDays(1).atStartOfDay()), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
         controller.patientFinancialDashboard(
@@ -335,8 +335,10 @@ public class PatientFinancialDashboardUnitTest {
         assertEquals(toDate, model.getAttribute("paymentToDate"));
         assertNull(model.getAttribute("paymentDateError"));
 
-        verify(paymentRepository).findPaymentsByPatientAndDates(
+        verify(financialTransactionRepository).findPatientPaymentsByDates(
                 eq(100L),
+                anyList(),
+                isNull(),
                 eq(LocalDateTime.of(2026, 10, 1, 0, 0, 0)),
                 eq(LocalDateTime.of(2026, 10, 16, 0, 0, 0)),
                 any(Pageable.class)
@@ -368,7 +370,7 @@ public class PatientFinancialDashboardUnitTest {
         assertNotNull(model.getAttribute("paymentDateError"));
         assertTrue(model.getAttribute("paymentDateError").toString().contains("không được lớn hơn"));
 
-        verify(paymentRepository, never()).findPaymentsByPatientAndDates(any(), any(), any(), any());
+        verify(financialTransactionRepository, never()).findPatientPaymentsByDates(any(), any(), any(), any(), any(), any());
         Page<?> paymentPage = (Page<?>) model.getAttribute("paymentPage");
         assertNotNull(paymentPage);
         assertTrue(paymentPage.isEmpty());
@@ -387,7 +389,7 @@ public class PatientFinancialDashboardUnitTest {
                 .thenReturn(Collections.emptyList());
         when(invoiceRepository.findInvoicesByPatientAndDates(eq(100L), eq(InvoiceStatus.CANCELLED), eq(invFrom.atStartOfDay()), eq(invTo.plusDays(1).atStartOfDay()), any(Pageable.class)))
                 .thenReturn(Page.empty());
-        when(paymentRepository.findPaymentsByPatientAndDates(eq(100L), eq(payFrom.atStartOfDay()), eq(payTo.plusDays(1).atStartOfDay()), any(Pageable.class)))
+        when(financialTransactionRepository.findPatientPaymentsByDates(eq(100L), anyList(), isNull(), eq(payFrom.atStartOfDay()), eq(payTo.plusDays(1).atStartOfDay()), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
         controller.patientFinancialDashboard(
@@ -409,7 +411,7 @@ public class PatientFinancialDashboardUnitTest {
         assertEquals(10, invPageCaptor.getValue().getPageSize());
 
         ArgumentCaptor<Pageable> payPageCaptor = ArgumentCaptor.forClass(Pageable.class);
-        verify(paymentRepository).findPaymentsByPatientAndDates(any(), any(), any(), payPageCaptor.capture());
+        verify(financialTransactionRepository).findPatientPaymentsByDates(any(), anyList(), isNull(), any(), any(), payPageCaptor.capture());
         assertEquals(2, payPageCaptor.getValue().getPageNumber());
         assertEquals(10, payPageCaptor.getValue().getPageSize());
     }
@@ -423,15 +425,14 @@ public class PatientFinancialDashboardUnitTest {
         session.setAttribute("loggedInUser", staffUser);
 
         when(userRepository.hasActiveAdminRole(2L)).thenReturn(false);
-        when(staffBranchAssignmentRepository.findActiveBranchIdsByUserId(2L, AssignmentStatus.ACTIVE))
-                .thenReturn(List.of(10L));
+        StaffProfile st2 = new StaffProfile(); st2.setStaffId(2L); st2.setPrimaryBranch(mockBranch); when(staffProfileRepository.findByUser_UserId(2L)).thenReturn(Optional.of(st2));
         when(branchRepository.findAllById(List.of(10L))).thenReturn(List.of(mockBranch));
 
         when(invoiceRepository.findInvoicesByPatientAndBranches(100L, List.of(10L)))
                 .thenReturn(Collections.emptyList());
         when(invoiceRepository.findInvoicesByPatientAndBranchesAndDates(eq(100L), eq(InvoiceStatus.CANCELLED), eq(List.of(10L)), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
-        when(paymentRepository.findPaymentsByPatientAndBranchesAndDates(eq(100L), eq(List.of(10L)), isNull(), isNull(), any(Pageable.class)))
+        when(financialTransactionRepository.findPatientPaymentsByDates(eq(100L), anyList(), eq(List.of(10L)), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
         controller.patientFinancialDashboard(
@@ -450,8 +451,9 @@ public class PatientFinancialDashboardUnitTest {
                 isNull(),
                 any(Pageable.class)
         );
-        verify(paymentRepository).findPaymentsByPatientAndBranchesAndDates(
+        verify(financialTransactionRepository).findPatientPaymentsByDates(
                 eq(100L),
+                anyList(),
                 eq(List.of(10L)),
                 isNull(),
                 isNull(),
@@ -494,7 +496,7 @@ public class PatientFinancialDashboardUnitTest {
                 any(Pageable.class)
         )).thenReturn(Page.empty());
 
-        when(paymentRepository.findPaymentsByPatientAndDates(eq(100L), isNull(), isNull(), any(Pageable.class)))
+        when(financialTransactionRepository.findPatientPaymentsByDates(eq(100L), anyList(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
         String view = controller.patientFinancialDashboard(
@@ -538,7 +540,7 @@ public class PatientFinancialDashboardUnitTest {
                 any(Pageable.class)
         )).thenReturn(Page.empty());
 
-        when(paymentRepository.findPaymentsByPatientAndDates(eq(100L), isNull(), isNull(), any(Pageable.class)))
+        when(financialTransactionRepository.findPatientPaymentsByDates(eq(100L), anyList(), isNull(), isNull(), isNull(), any(Pageable.class)))
                 .thenReturn(Page.empty());
 
         String view = controller.patientFinancialDashboard(

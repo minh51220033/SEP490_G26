@@ -3,7 +3,7 @@ package com.cvdcms.service;
 import com.cvdcms.DTO.PatientDebtSummaryDTO;
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.PatientProfile;
-import com.cvdcms.entity.Role;
+import com.cvdcms.entity.enums.PrimaryRole;
 import com.cvdcms.entity.User;
 import com.cvdcms.security.PatientAccess;
 import com.cvdcms.DTO.PatientOverviewDTO;
@@ -92,11 +92,7 @@ public class PatientOverviewUnitTest {
         staff.setStatus("ACTIVE");
         staff.setBranch(null); // Không có chi nhánh
 
-        Role staffRole = new Role();
-        staffRole.setRoleId(2L);
-        staffRole.setRoleName("LE_TAN");
-        staffRole.setIsActive(true);
-        staff.setRoles(Set.of(staffRole));
+        staff.setPrimaryRole(PrimaryRole.RECEPTIONIST);
 
         when(userRepository.findById(99L)).thenReturn(Optional.of(staff));
         when(userRepository.hasActiveAdminRole(99L)).thenReturn(false);
@@ -117,10 +113,7 @@ public class PatientOverviewUnitTest {
         admin.setUserId(1L);
         admin.setIsActive(true);
         admin.setStatus("ACTIVE");
-        Role adminRole = new Role();
-        adminRole.setRoleName("ADMIN");
-        adminRole.setIsActive(true);
-        admin.setRoles(Set.of(adminRole));
+        admin.setPrimaryRole(PrimaryRole.ADMIN);
 
         when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
 

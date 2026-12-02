@@ -85,13 +85,9 @@ class FullPatientJourneyE2EIntegrationTest {
 
     @org.springframework.beans.factory.annotation.Autowired UserRepository userRepository;
     @org.springframework.beans.factory.annotation.Autowired BranchRepository branchRepository;
-    @org.springframework.beans.factory.annotation.Autowired RoleRepository roleRepository;
     @org.springframework.beans.factory.annotation.Autowired StaffProfileRepository staffProfileRepository;
-    @org.springframework.beans.factory.annotation.Autowired StaffBranchAssignmentRepository assignmentRepository;
-    @org.springframework.beans.factory.annotation.Autowired WorkShiftRepository shiftRepository;
-    @org.springframework.beans.factory.annotation.Autowired StaffScheduleRepository scheduleRepository;
-    @org.springframework.beans.factory.annotation.Autowired RoomRepository roomRepository;
-    @org.springframework.beans.factory.annotation.Autowired DentalChairRepository chairRepository;
+    @org.springframework.beans.factory.annotation.Autowired StaffShiftRepository staffShiftRepository;
+    @org.springframework.beans.factory.annotation.Autowired ClinicResourceRepository clinicResourceRepository;
     @org.springframework.beans.factory.annotation.Autowired PatientProfileRepository patientProfileRepository;
     @org.springframework.beans.factory.annotation.Autowired ReceptionCheckInAppointmentRepository checkInAppointmentRepository;
     @org.springframework.beans.factory.annotation.Autowired ReceptionVisitRepository visitRepository;
@@ -106,15 +102,13 @@ class FullPatientJourneyE2EIntegrationTest {
 
     private User staffUser;
     private Branch branch;
-    private Role doctorRole;
     private StaffProfile doctorNam;
     private StaffProfile doctorHuong;
-    private WorkShift allDayShift;
-    private Room room1;
-    private Room room2;
-    private DentalChair chair1;
-    private DentalChair chair2;
-    private DentalChair chair3;
+    private ClinicResource room1;
+    private ClinicResource room2;
+    private ClinicResource chair1;
+    private ClinicResource chair2;
+    private ClinicResource chair3;
     private MockHttpSession session;
 
     @BeforeEach
@@ -155,27 +149,22 @@ class FullPatientJourneyE2EIntegrationTest {
         when(emrAccess.require(any())).thenReturn(new EmrAccess.Scope(staffUser, true, true,
                 Set.of(branch.getBranchId())));
 
-        // 3. Doctor Role
-        doctorRole = roleRepository.findByRoleName("BAC_SI")
-                .orElseGet(() -> {
-                    Role r = new Role();
-                    r.setRoleName("BAC_SI");
-                    return roleRepository.saveAndFlush(r);
-                });
-
-        // 4. Doctor Users & Profiles
+        // 3-4. Doctor Users & Profiles
         User docUser1 = new User();
         docUser1.setUsername("doc_nam_" + uid);
         docUser1.setPassword("password123");
         docUser1.setEmail("doc_nam_" + uid + "@clinic.test");
         docUser1.setPhoneNumber("098" + uid);
         docUser1.setUserType(UserType.STAFF);
+        docUser1.setPrimaryRole(PrimaryRole.DOCTOR);
         docUser1 = userRepository.saveAndFlush(docUser1);
 
         doctorNam = new StaffProfile();
         doctorNam.setUser(docUser1);
         doctorNam.setStaffCode("BS_NAM_" + uid);
         doctorNam.setFullName("BS. CK1 Lê Hoàng Nam");
+        doctorNam.setPositionTitle("Bác sĩ");
+        doctorNam.setPrimaryBranch(branch);
         doctorNam.setStatus(StaffStatus.ACTIVE);
         doctorNam.setBaseSalary(new BigDecimal("25000000"));
         doctorNam = staffProfileRepository.saveAndFlush(doctorNam);
@@ -186,104 +175,87 @@ class FullPatientJourneyE2EIntegrationTest {
         docUser2.setEmail("doc_huong_" + uid + "@clinic.test");
         docUser2.setPhoneNumber("097" + uid);
         docUser2.setUserType(UserType.STAFF);
+        docUser2.setPrimaryRole(PrimaryRole.DOCTOR);
         docUser2 = userRepository.saveAndFlush(docUser2);
 
         doctorHuong = new StaffProfile();
         doctorHuong.setUser(docUser2);
         doctorHuong.setStaffCode("BS_HUONG_" + uid);
         doctorHuong.setFullName("BS. Trần Thu Hương");
+        doctorHuong.setPositionTitle("Bác sĩ");
+        doctorHuong.setPrimaryBranch(branch);
         doctorHuong.setStatus(StaffStatus.ACTIVE);
         doctorHuong.setBaseSalary(new BigDecimal("22000000"));
         doctorHuong = staffProfileRepository.saveAndFlush(doctorHuong);
 
-        // 5. Staff Branch Assignments
-        StaffBranchAssignment assignNam = new StaffBranchAssignment();
-        assignNam.setStaff(doctorNam);
-        assignNam.setBranch(branch);
-        assignNam.setRole(doctorRole);
-        assignNam.setIsPrimary(true);
-        assignNam.setStartDate(LocalDate.now(CLINIC_ZONE).minusMonths(1));
-        assignNam.setStatus(AssignmentStatus.ACTIVE);
-        assignmentRepository.saveAndFlush(assignNam);
-
-        StaffBranchAssignment assignHuong = new StaffBranchAssignment();
-        assignHuong.setStaff(doctorHuong);
-        assignHuong.setBranch(branch);
-        assignHuong.setRole(doctorRole);
-        assignHuong.setIsPrimary(true);
-        assignHuong.setStartDate(LocalDate.now(CLINIC_ZONE).minusMonths(1));
-        assignHuong.setStatus(AssignmentStatus.ACTIVE);
-        assignmentRepository.saveAndFlush(assignHuong);
-
-        // 6. Work Shift (covers 00:00 to 23:59 to guarantee current time is working)
-        allDayShift = new WorkShift();
-        allDayShift.setBranch(branch);
-        allDayShift.setShiftCode("SHIFT_ALL_" + uid);
-        allDayShift.setShiftName("Ca cả ngày");
-        allDayShift.setStartTime(LocalTime.of(0, 0));
-        allDayShift.setEndTime(LocalTime.of(23, 59));
-        allDayShift.setIsActive(true);
-        allDayShift = shiftRepository.saveAndFlush(allDayShift);
-
-        // 7. Staff Schedules for Today
+        // 5-7. Staff Shifts for Today (00:00 to 23:59)
         LocalDate today = LocalDate.now(CLINIC_ZONE);
 
-        StaffSchedule schedNam = new StaffSchedule();
+        StaffShift schedNam = new StaffShift();
         schedNam.setStaff(doctorNam);
         schedNam.setBranch(branch);
-        schedNam.setShift(allDayShift);
-        schedNam.setWorkDate(today);
-        schedNam.setStatus(ScheduleStatus.SCHEDULED);
-        scheduleRepository.saveAndFlush(schedNam);
+        schedNam.setShiftCode(ShiftCode.FULL_DAY);
+        schedNam.setStartTime(LocalTime.of(0, 0));
+        schedNam.setEndTime(LocalTime.of(23, 59));
+        schedNam.setShiftDate(today);
+        schedNam.setStatus("ACTIVE");
+        staffShiftRepository.saveAndFlush(schedNam);
 
-        StaffSchedule schedHuong = new StaffSchedule();
+        StaffShift schedHuong = new StaffShift();
         schedHuong.setStaff(doctorHuong);
         schedHuong.setBranch(branch);
-        schedHuong.setShift(allDayShift);
-        schedHuong.setWorkDate(today);
-        schedHuong.setStatus(ScheduleStatus.SCHEDULED);
-        scheduleRepository.saveAndFlush(schedHuong);
+        schedHuong.setShiftCode(ShiftCode.FULL_DAY);
+        schedHuong.setStartTime(LocalTime.of(0, 0));
+        schedHuong.setEndTime(LocalTime.of(23, 59));
+        schedHuong.setShiftDate(today);
+        schedHuong.setStatus("ACTIVE");
+        staffShiftRepository.saveAndFlush(schedHuong);
 
         // 8. Rooms and Dental Chairs
-        room1 = new Room();
+        room1 = new ClinicResource();
+        room1.setResourceType(ClinicResourceType.ROOM);
         room1.setBranch(branch);
         room1.setRoomCode("R101_" + uid);
         room1.setRoomName("Phòng Khám 101");
         room1.setRoomType(RoomType.TREATMENT);
-        room1.setStatus(RoomStatus.ACTIVE);
-        room1 = roomRepository.saveAndFlush(room1);
+        room1.setRoomStatus(RoomStatus.ACTIVE);
+        room1 = clinicResourceRepository.saveAndFlush(room1);
 
-        room2 = new Room();
+        room2 = new ClinicResource();
+        room2.setResourceType(ClinicResourceType.ROOM);
         room2.setBranch(branch);
         room2.setRoomCode("R102_" + uid);
         room2.setRoomName("Phòng Khám 102");
         room2.setRoomType(RoomType.TREATMENT);
-        room2.setStatus(RoomStatus.ACTIVE);
-        room2 = roomRepository.saveAndFlush(room2);
+        room2.setRoomStatus(RoomStatus.ACTIVE);
+        room2 = clinicResourceRepository.saveAndFlush(room2);
 
-        chair1 = new DentalChair();
+        chair1 = new ClinicResource();
+        chair1.setResourceType(ClinicResourceType.DENTAL_CHAIR);
         chair1.setBranch(branch);
         chair1.setRoom(room1);
         chair1.setChairCode("C01_" + uid);
         chair1.setChairName("Ghế Khám 1");
-        chair1.setStatus(ChairStatus.AVAILABLE);
-        chair1 = chairRepository.saveAndFlush(chair1);
+        chair1.setChairStatus(ChairStatus.AVAILABLE);
+        chair1 = clinicResourceRepository.saveAndFlush(chair1);
 
-        chair2 = new DentalChair();
+        chair2 = new ClinicResource();
+        chair2.setResourceType(ClinicResourceType.DENTAL_CHAIR);
         chair2.setBranch(branch);
         chair2.setRoom(room1);
         chair2.setChairCode("C02_" + uid);
         chair2.setChairName("Ghế Khám 2");
-        chair2.setStatus(ChairStatus.AVAILABLE);
-        chair2 = chairRepository.saveAndFlush(chair2);
+        chair2.setChairStatus(ChairStatus.AVAILABLE);
+        chair2 = clinicResourceRepository.saveAndFlush(chair2);
 
-        chair3 = new DentalChair();
+        chair3 = new ClinicResource();
+        chair3.setResourceType(ClinicResourceType.DENTAL_CHAIR);
         chair3.setBranch(branch);
         chair3.setRoom(room2);
         chair3.setChairCode("C03_" + uid);
         chair3.setChairName("Ghế Khám 3");
-        chair3.setStatus(ChairStatus.AVAILABLE);
-        chair3 = chairRepository.saveAndFlush(chair3);
+        chair3.setChairStatus(ChairStatus.AVAILABLE);
+        chair3 = clinicResourceRepository.saveAndFlush(chair3);
     }
 
     @org.junit.jupiter.api.AfterEach
@@ -431,8 +403,8 @@ class FullPatientJourneyE2EIntegrationTest {
                 .orElseThrow().getEmrRecord().getStatus());
         assertEquals(visit.getVisitId(), emrId);
 
-        DentalChair usedChair = chairRepository.findById(chair1.getChairId()).orElseThrow();
-        assertEquals(ChairStatus.IN_USE, usedChair.getStatus());
+        ClinicResource usedChair = clinicResourceRepository.findById(chair1.getChairId()).orElseThrow();
+        assertEquals(ChairStatus.IN_USE, usedChair.getChairStatus());
 
         // Doctor finishes clinical exam -> Visit moves to WAITING_PAYMENT
         examVisit.setStatus(VisitStatus.WAITING_PAYMENT);
@@ -445,8 +417,8 @@ class FullPatientJourneyE2EIntegrationTest {
         assertEquals(QueueStatus.DONE, doneTicket.getStatus());
         assertNotNull(doneTicket.getCompletedAt());
 
-        DentalChair releasedChair = chairRepository.findById(chair1.getChairId()).orElseThrow();
-        assertEquals(ChairStatus.AVAILABLE, releasedChair.getStatus());
+        ClinicResource releasedChair = clinicResourceRepository.findById(chair1.getChairId()).orElseThrow();
+        assertEquals(ChairStatus.AVAILABLE, releasedChair.getChairStatus());
 
         // Payment completes the visit before the appointment can be closed.
         examVisit.setStatus(VisitStatus.COMPLETED);
@@ -541,16 +513,16 @@ class FullPatientJourneyE2EIntegrationTest {
 
         // Start first CALLED ticket and Finish -> automatically calls "02"
         queueWorkflowService.transition(session, walkInTicket.getTicketId(), QueueWorkflowService.Action.START, null, null);
-        DentalChair chair = chairRepository.findById(chair3.getChairId()).orElseThrow();
-        assertEquals(ChairStatus.IN_USE, chair.getStatus());
+        ClinicResource chair = clinicResourceRepository.findById(chair3.getChairId()).orElseThrow();
+        assertEquals(ChairStatus.IN_USE, chair.getChairStatus());
 
         walkInVisit = visitRepository.findById(walkInVisit.getVisitId()).orElseThrow();
         walkInVisit.setStatus(VisitStatus.WAITING_PAYMENT);
         visitRepository.saveAndFlush(walkInVisit);
 
         queueWorkflowService.transition(session, walkInTicket.getTicketId(), QueueWorkflowService.Action.DONE, null, null);
-        chair = chairRepository.findById(chair3.getChairId()).orElseThrow();
-        assertEquals(ChairStatus.AVAILABLE, chair.getStatus());
+        chair = clinicResourceRepository.findById(chair3.getChairId()).orElseThrow();
+        assertEquals(ChairStatus.AVAILABLE, chair.getChairStatus());
         assertEquals(QueueStatus.CALLED, ticketRepository.findById(normalTicket.getTicketId()).orElseThrow().getStatus(),
                 "Completing active visit must automatically promote next waiting ticket to CALLED");
     }
@@ -627,8 +599,8 @@ class FullPatientJourneyE2EIntegrationTest {
 
         // [FT10 Dynamic Chair Switching before START]
         // Simulate chair 1 unexpectedly occupied by another procedure
-        chair1.setStatus(ChairStatus.IN_USE);
-        chairRepository.saveAndFlush(chair1);
+        chair1.setChairStatus(ChairStatus.IN_USE);
+        clinicResourceRepository.saveAndFlush(chair1);
 
         // Attempting to START with original occupied chair1 fails
         assertThrows(ResponseStatusException.class, () ->
@@ -640,8 +612,8 @@ class FullPatientJourneyE2EIntegrationTest {
                 QueueWorkflowService.Action.START, chair2.getChairId(), null);
 
         // Verify chair 2 is now in use and visit's chair is updated
-        DentalChair switchedChair = chairRepository.findById(chair2.getChairId()).orElseThrow();
-        assertEquals(ChairStatus.IN_USE, switchedChair.getStatus());
+        ClinicResource switchedChair = clinicResourceRepository.findById(chair2.getChairId()).orElseThrow();
+        assertEquals(ChairStatus.IN_USE, switchedChair.getChairStatus());
 
         Visit startedEmergencyVisit = visitRepository.findById(emergencyVisit.getVisitId()).orElseThrow();
         assertEquals(chair2.getChairId(), startedEmergencyVisit.getChairId(),
@@ -655,8 +627,8 @@ class FullPatientJourneyE2EIntegrationTest {
         queueWorkflowService.transition(session, emergencyTicket.getTicketId(),
                 QueueWorkflowService.Action.DONE, null, null);
 
-        switchedChair = chairRepository.findById(chair2.getChairId()).orElseThrow();
-        assertEquals(ChairStatus.AVAILABLE, switchedChair.getStatus());
+        switchedChair = clinicResourceRepository.findById(chair2.getChairId()).orElseThrow();
+        assertEquals(ChairStatus.AVAILABLE, switchedChair.getChairStatus());
         assertEquals(QueueStatus.CALLED, ticketRepository.findById(normalTicket.getTicketId()).orElseThrow().getStatus());
     }
 
@@ -744,15 +716,9 @@ class FullPatientJourneyE2EIntegrationTest {
         assertEquals(QueueStatus.WAITING, ticketRepository.findById(ticketB.getTicketId()).orElseThrow().getStatus());
 
         // Receptionist (non-admin role) cannot CALL ticketB or PAUSE CALLED ticketA or PAUSE WAITING ticketB
-        Role recRole = roleRepository.findByRoleName("LE_TAN").orElseGet(() -> {
-            Role r = new Role();
-            r.setRoleName("LE_TAN");
-            r.setIsActive(true);
-            return roleRepository.saveAndFlush(r);
-        });
         User regularStaff = new User();
         regularStaff.setUserId(staffUser.getUserId());
-        regularStaff.setRoles(Set.of(recRole));
+        regularStaff.setPrimaryRole(PrimaryRole.RECEPTIONIST);
         when(access.require(session)).thenReturn(new ReceptionAccess.Scope(regularStaff, false, true, List.of(branch.getBranchId())));
 
         assertEquals(org.springframework.http.HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class, () ->

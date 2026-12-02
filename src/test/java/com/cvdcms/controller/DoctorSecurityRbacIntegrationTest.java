@@ -68,17 +68,13 @@ public class DoctorSecurityRbacIntegrationTest {
 
     @Autowired private BranchRepository branchRepository;
     @Autowired private UserRepository userRepository;
-    @Autowired private RoleRepository roleRepository;
-    @Autowired private PermissionRepository permissionRepository;
     @Autowired private StaffProfileRepository staffProfileRepository;
-    @Autowired private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
     @Autowired private PatientProfileRepository patientProfileRepository;
     @Autowired private VisitRepository visitRepository;
     @Autowired private ClinicalExaminationRepository clinicalExamRepository;
     @Autowired private Icd10DiseaseRepository icd10DiseaseRepository;
-    @Autowired private ServiceCategoryRepository serviceCategoryRepository;
     @Autowired private ServiceRepository serviceRepository;
-    @Autowired private MedicationRepository medicationRepository;
+    @Autowired private InventoryItemRepository inventoryItemRepository;
 
     private Branch branch;
     private User doctorUser;
@@ -90,7 +86,7 @@ public class DoctorSecurityRbacIntegrationTest {
     private Visit activeVisit;
     private Icd10Disease icd10Disease;
     private com.cvdcms.entity.Service dentalService;
-    private Medication medication;
+    private InventoryItem medication;
 
     @BeforeEach
     void setupSecurityFixtures() {
@@ -109,86 +105,7 @@ public class DoctorSecurityRbacIntegrationTest {
             return branchRepository.save(b);
         });
 
-        // 2. Táº¡o hoáº·c náº¡p danh má»¥c quyá»n tÄ©nh chuáº©n
-        Set<String> doctorCodes = Set.of(
-                "CLINICAL_DAILY_VISITS", "CLINICAL_WORKFLOWS", "CLINICAL_DISPATCH",
-                "PRESCRIPTION_WRITE", "TREATMENT_PLAN_MANAGE", "CLINICAL_PHOTOS",
-                "CLINICAL_XRAY", "CLINICAL_LABO", "MEDICAL_RECORD_VIEW",
-                "APPOINTMENT_VIEW", "RECEPTION_MEMBERSHIPS", "CUSTOMER_CARE_MANAGE",
-                "SCHEDULE_MY", "HR_MY_ATTENDANCE", "HR_LEAVE_REQUESTS"
-        );
-        Set<Permission> doctorPermissions = new HashSet<>();
-        for (String code : doctorCodes) {
-            Permission p = permissionRepository.findByPermissionCodeIgnoreCase(code).orElseGet(() -> {
-                Permission perm = new Permission();
-                perm.setPermissionCode(code);
-                perm.setModule("CLINICAL");
-                perm.setDescription("Quyá»n " + code);
-                return permissionRepository.save(perm);
-            });
-            doctorPermissions.add(p);
-        }
-
-        Set<String> receptionistCodes = Set.of(
-                "PATIENT_PROFILE_MANAGE", "RECEPTION_MEMBERSHIPS", "APPOINTMENT_MANAGE",
-                "RECEPTION_CHECKIN", "APPOINTMENT_VIEW", "RECEPTION_DISPATCH",
-                "CUSTOMER_CARE_MANAGE", "SCHEDULE_MY", "HR_MY_ATTENDANCE", "HR_LEAVE_REQUESTS"
-        );
-        Set<Permission> receptionistPermissions = new HashSet<>();
-        for (String code : receptionistCodes) {
-            Permission p = permissionRepository.findByPermissionCodeIgnoreCase(code).orElseGet(() -> {
-                Permission perm = new Permission();
-                perm.setPermissionCode(code);
-                perm.setModule("RECEPTION");
-                perm.setDescription("Quyá»n " + code);
-                return permissionRepository.save(perm);
-            });
-            receptionistPermissions.add(p);
-        }
-
-        // Vai trÃ² BÃ¡c sÄ© (BAC_SI)
-        Role doctorRole = roleRepository.findAllWithPermissions().stream()
-                .filter(r -> "BAC_SI".equalsIgnoreCase(r.getRoleName()))
-                .findFirst()
-                .orElseGet(() -> {
-                    Role r = new Role();
-                    r.setRoleName("BAC_SI");
-                    r.setDescription("BÃ¡c sÄ© Ä‘iá»u trá»‹ nha khoa");
-                    r.setIsActive(true);
-                    return roleRepository.saveAndFlush(r);
-                });
-        doctorRole.setPermissions(new HashSet<>(doctorPermissions));
-        doctorRole = roleRepository.saveAndFlush(doctorRole);
-
-        // Vai trÃ² Lá»… tÃ¢n (LE_TAN)
-        Role receptionistRole = roleRepository.findAllWithPermissions().stream()
-                .filter(r -> "LE_TAN".equalsIgnoreCase(r.getRoleName()))
-                .findFirst()
-                .orElseGet(() -> {
-                    Role r = new Role();
-                    r.setRoleName("LE_TAN");
-                    r.setDescription("Lá»… tÃ¢n phÃ²ng khÃ¡m");
-                    r.setIsActive(true);
-                    return roleRepository.saveAndFlush(r);
-                });
-        receptionistRole.setPermissions(new HashSet<>(receptionistPermissions));
-        receptionistRole = roleRepository.saveAndFlush(receptionistRole);
-
-        // Vai trÃ² Bá»‡nh nhÃ¢n (BENH_NHAN)
-        Role patientRole = roleRepository.findAllWithPermissions().stream()
-                .filter(r -> "BENH_NHAN".equalsIgnoreCase(r.getRoleName()))
-                .findFirst()
-                .orElseGet(() -> {
-                    Role r = new Role();
-                    r.setRoleName("BENH_NHAN");
-                    r.setDescription("KhÃ¡ch hÃ ng / Bá»‡nh nhÃ¢n");
-                    r.setIsActive(true);
-                    return roleRepository.saveAndFlush(r);
-                });
-        patientRole.setPermissions(new HashSet<>());
-        patientRole = roleRepository.saveAndFlush(patientRole);
-
-        // 5. Táº¡o tÃ i khoáº£n BÃ¡c sÄ©
+        // 5. Tao tai khoan Bac si
         String docUsername = "dr.security." + System.currentTimeMillis();
         doctorUser = new User();
         doctorUser.setUsername(docUsername);
@@ -199,27 +116,18 @@ public class DoctorSecurityRbacIntegrationTest {
         doctorUser.setIsActive(true);
         doctorUser.setUserType(UserType.STAFF);
         doctorUser.setBranch(branch);
-        doctorUser.setRoles(new HashSet<>(Set.of(doctorRole)));
-        doctorUser.setCustomPermissionsEnabled(false);
+        doctorUser.setPrimaryRole(PrimaryRole.DOCTOR);
         doctorUser = userRepository.saveAndFlush(doctorUser);
 
         doctorStaff = new StaffProfile();
         doctorStaff.setStaffCode("BS" + (System.currentTimeMillis() % 10000));
-        doctorStaff.setFullName("BS. Nguyá»…n VÄƒn An");
+        doctorStaff.setFullName("BS. Nguyen Van An");
         doctorStaff.setUser(doctorUser);
+        doctorStaff.setPrimaryBranch(branch);
         doctorStaff.setStatus(StaffStatus.ACTIVE);
         doctorStaff = staffProfileRepository.save(doctorStaff);
 
-        StaffBranchAssignment docAssign = new StaffBranchAssignment();
-        docAssign.setStaff(doctorStaff);
-        docAssign.setBranch(branch);
-        docAssign.setRole(doctorRole);
-        docAssign.setStatus(AssignmentStatus.ACTIVE);
-        docAssign.setStartDate(LocalDate.now());
-        docAssign.setIsPrimary(true);
-        staffBranchAssignmentRepository.save(docAssign);
-
-        // 6. Táº¡o tÃ i khoáº£n Lá»… tÃ¢n
+        // 6. Tao tai khoan Le tan
         String recUsername = "rec.security." + System.currentTimeMillis();
         receptionistUser = new User();
         receptionistUser.setUsername(recUsername);
@@ -230,27 +138,18 @@ public class DoctorSecurityRbacIntegrationTest {
         receptionistUser.setIsActive(true);
         receptionistUser.setUserType(UserType.STAFF);
         receptionistUser.setBranch(branch);
-        receptionistUser.setRoles(new HashSet<>(Set.of(receptionistRole)));
-        receptionistUser.setCustomPermissionsEnabled(false);
+        receptionistUser.setPrimaryRole(PrimaryRole.RECEPTIONIST);
         receptionistUser = userRepository.saveAndFlush(receptionistUser);
 
         receptionistStaff = new StaffProfile();
         receptionistStaff.setStaffCode("LT" + (System.currentTimeMillis() % 10000));
-        receptionistStaff.setFullName("Lá»… tÃ¢n LÃª Thá»‹ Hoa");
+        receptionistStaff.setFullName("Le tan Le Thi Hoa");
         receptionistStaff.setUser(receptionistUser);
+        receptionistStaff.setPrimaryBranch(branch);
         receptionistStaff.setStatus(StaffStatus.ACTIVE);
         receptionistStaff = staffProfileRepository.save(receptionistStaff);
 
-        StaffBranchAssignment recAssign = new StaffBranchAssignment();
-        recAssign.setStaff(receptionistStaff);
-        recAssign.setBranch(branch);
-        recAssign.setRole(receptionistRole);
-        recAssign.setStatus(AssignmentStatus.ACTIVE);
-        recAssign.setStartDate(LocalDate.now());
-        recAssign.setIsPrimary(true);
-        staffBranchAssignmentRepository.save(recAssign);
-
-        // 7. Táº¡o tÃ i khoáº£n & Há»“ sÆ¡ Bá»‡nh nhÃ¢n
+        // 7. Tao tai khoan & Ho so Benh nhan
         String patUsername = "pat.security." + System.currentTimeMillis();
         patientUser = new User();
         patientUser.setUsername(patUsername);
@@ -260,7 +159,7 @@ public class DoctorSecurityRbacIntegrationTest {
         patientUser.setStatus("ACTIVE");
         patientUser.setIsActive(true);
         patientUser.setUserType(UserType.PATIENT);
-        patientUser.setRoles(new HashSet<>(Set.of(patientRole)));
+        patientUser.setPrimaryRole(PrimaryRole.PATIENT);
         patientUser = userRepository.saveAndFlush(patientUser);
 
         patient = new PatientProfile();
@@ -307,36 +206,28 @@ public class DoctorSecurityRbacIntegrationTest {
             return icd10DiseaseRepository.save(d);
         });
 
-        ServiceCategory cat = serviceCategoryRepository.findByCategoryCode("CAT_GEN").orElseGet(() -> {
-            ServiceCategory sc = new ServiceCategory();
-            sc.setCategoryCode("CAT_GEN");
-            sc.setCategoryName("Äiá»u trá»‹ tá»•ng quÃ¡t");
-            sc.setCategoryType(ServiceType.PROCEDURE);
-            sc.setIsActive(true);
-            return serviceCategoryRepository.save(sc);
-        });
-
         dentalService = serviceRepository.findByServiceCode("SRV_COMP").orElseGet(() -> {
             com.cvdcms.entity.Service s = new com.cvdcms.entity.Service();
-            s.setCategory(cat);
+            s.setCategoryCode("CAT_GEN");
+            s.setCategoryName("Dieu tri tong quat");
             s.setServiceCode("SRV_COMP");
-            s.setServiceName("HÃ n rÄƒng tháº©m má»¹ Composite");
+            s.setServiceName("Han rang tham my Composite");
             s.setServiceType(ServiceType.PROCEDURE);
-            s.setUnit("RÄƒng");
+            s.setUnit("Rang");
             s.setBasePrice(new BigDecimal("300000.00"));
             s.setStatus(ServiceStatus.ACTIVE);
             return serviceRepository.save(s);
         });
 
-        medication = medicationRepository.findByDrugCodeIgnoreCase("MED-PARA-500").orElseGet(() -> {
-            Medication m = new Medication();
-            m.setDrugCode("MED-PARA-500");
-            m.setDrugName("Paracetamol 500mg");
-            m.setUnit("ViÃªn");
-            m.setUsageInstruction("1 viÃªn khi Ä‘au");
-            m.setSalePrice(new BigDecimal("3000.00"));
+        medication = inventoryItemRepository.findByItemCodeIgnoreCase("MED-PARA-500").orElseGet(() -> {
+            InventoryItem m = new InventoryItem();
+            m.setItemType(InventoryItemType.MEDICATION);
+            m.setItemCode("MED-PARA-500");
+            m.setItemName("Paracetamol 500mg");
+            m.setBaseUnit("Vien");
+            m.setSellingPrice(new BigDecimal("3000.00"));
             m.setIsActive(true);
-            return medicationRepository.save(m);
+            return inventoryItemRepository.save(m);
         });
     }
 
@@ -368,12 +259,12 @@ public class DoctorSecurityRbacIntegrationTest {
     @DisplayName("RBAC BÃ¡c sÄ©: ÄÆ°á»£c phÃ©p kÃª Ä‘Æ¡n thuá»‘c (HTTP 201 Created)")
     void doctorAuthorizedToCreatePrescription() throws Exception {
         PrescriptionItemRequestDTO item = PrescriptionItemRequestDTO.builder()
-                .medicationId(medication.getMedicationId())
-                .drugName(medication.getDrugName())
-                .dosage("1 viÃªn khi Ä‘au")
+                .medicationId(medication.getItemId())
+                .drugName(medication.getItemName())
+                .dosage("1 viên khi đau")
                 .quantity(new BigDecimal("10"))
-                .unit("ViÃªn")
-                .unitPrice(medication.getSalePrice())
+                .unit("Viên")
+                .unitPrice(medication.getSellingPrice())
                 .build();
 
         PrescriptionRequestDTO request = PrescriptionRequestDTO.builder()

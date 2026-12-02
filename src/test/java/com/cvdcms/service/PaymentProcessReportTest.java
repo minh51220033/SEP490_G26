@@ -48,7 +48,7 @@ public class PaymentProcessReportTest {
     @Mock
     private SystemAuditLogRepository invoiceAuditLogRepository;
     @Mock
-    private PaymentRepository paymentRepository;
+    private FinancialTransactionRepository financialTransactionRepository;
 
     @Mock
     private PatientProfileRepository patientProfileRepository;
@@ -56,15 +56,11 @@ public class PaymentProcessReportTest {
     private BranchRepository branchRepository;
     @Mock
     private StaffProfileRepository staffProfileRepository;
-    @Mock
-    private StaffBranchAssignmentRepository staffBranchAssignmentRepository;
 
     @Mock
-    private PatientLoyaltyWalletRepository patientLoyaltyWalletRepository;
+    private PatientLoyaltyLedgerRepository patientLoyaltyLedgerRepository;
     @Mock
-    private PointTransactionRepository pointTransactionRepository;
-    @Mock
-    private MembershipTierRepository membershipTierRepository;
+    private PromotionRepository promotionRepository;
     @Mock
     private UserRepository userRepository;
 
@@ -77,24 +73,25 @@ public class PaymentProcessReportTest {
     private Branch mockBranch;
     private PatientProfile mockPatient;
 
-    private MembershipTier mockTier;
+    private Promotion mockTier;
 
     @BeforeEach
     void setUp() {
 
         paymentService = new PaymentServiceImpl(
-                paymentRepository, invoiceRepository, invoiceAuditLogRepository,
+                financialTransactionRepository, invoiceRepository, invoiceAuditLogRepository,
                 patientProfileRepository, branchRepository, staffProfileRepository,
-                staffBranchAssignmentRepository, patientLoyaltyWalletRepository,
-                pointTransactionRepository, membershipTierRepository, userRepository
+                patientLoyaltyLedgerRepository, promotionRepository, userRepository,
+                null, null
         );
 
         mockBranch = new Branch();
         mockBranch.setBranchId(1L);
         mockBranch.setBranchName("Cơ sở Quận 1");
 
-        mockTier = new MembershipTier();
-        mockTier.setTierId(2L);
+        mockTier = new Promotion();
+        mockTier.setPromotionId(2L);
+        mockTier.setRecordKind(PromotionRecordKind.MEMBERSHIP_TIER);
         mockTier.setTierName("Thành viên Bạc");
         mockTier.setDiscountPercent(new BigDecimal("5.00"));
         mockTier.setPointValue(new BigDecimal("10.00"));
@@ -147,17 +144,15 @@ public class PaymentProcessReportTest {
                 invoice.setBranch(mockBranch);
         
                 when(invoiceRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(invoice));
-                when(paymentRepository.save(any(Payment.class))).thenAnswer(inv -> inv.getArgument(0));
-                when(patientLoyaltyWalletRepository.findByPatientProfile_ProfileId(1L)).thenReturn(Optional.empty());
-                when(patientLoyaltyWalletRepository.save(any(PatientLoyaltyWallet.class))).thenAnswer(inv -> inv.getArgument(0));
-        
+                when(financialTransactionRepository.save(any(FinancialTransaction.class))).thenAnswer(inv -> inv.getArgument(0));
+                        
                 // Đợt 1: Thu 300.000đ
                 PaymentRequestDTO payReq1 = new PaymentRequestDTO();
                 payReq1.setInvoiceId(100L);
                 payReq1.setAmount(new BigDecimal("300000.00"));
                 payReq1.setPaymentMethod(PaymentMethod.CASH);
         
-                Payment payment1 = paymentService.processPayment(payReq1, 1L);
+                FinancialTransaction payment1 = paymentService.processPayment(payReq1, 1L);
                 assertNotNull(payment1);
                 assertEquals(new BigDecimal("300000.00"), invoice.getPaidAmount());
                 assertEquals(new BigDecimal("700000.00"), invoice.getRemainingDebt());
@@ -169,7 +164,7 @@ public class PaymentProcessReportTest {
                 payReq2.setAmount(new BigDecimal("700000.00"));
                 payReq2.setPaymentMethod(PaymentMethod.BANK_TRANSFER);
         
-                Payment payment2 = paymentService.processPayment(payReq2, 1L);
+                FinancialTransaction payment2 = paymentService.processPayment(payReq2, 1L);
                 assertNotNull(payment2);
                 assertEquals(new BigDecimal("1000000.00"), invoice.getPaidAmount());
                 assertEquals(BigDecimal.ZERO, invoice.getRemainingDebt());
@@ -225,7 +220,7 @@ public class PaymentProcessReportTest {
                 invoice.setBranch(mockBranch);
                 invoice.setPatientProfile(mockPatient);
         
-                Payment existingPayment = new Payment();
+                FinancialTransaction existingPayment = new FinancialTransaction();
                 existingPayment.setPaymentId(501L);
                 existingPayment.setInvoice(invoice);
                 existingPayment.setPatientProfile(mockPatient);
@@ -236,7 +231,7 @@ public class PaymentProcessReportTest {
                 existingPayment.setPaymentMethod(PaymentMethod.BANK_TRANSFER);
         
                 when(invoiceRepository.findByIdForUpdate(103L)).thenReturn(Optional.of(invoice));
-                when(paymentRepository.findByTransactionRef("VNPAY-DUP-9999")).thenReturn(Optional.of(existingPayment));
+                when(financialTransactionRepository.findByTransactionRefNative("VNPAY-DUP-9999")).thenReturn(Optional.of(existingPayment));
         
                 PaymentRequestDTO repeatReq = new PaymentRequestDTO();
                 repeatReq.setInvoiceId(103L);
@@ -244,11 +239,11 @@ public class PaymentProcessReportTest {
                 repeatReq.setTransactionRef("VNPAY-DUP-9999");
                 repeatReq.setPaymentMethod(PaymentMethod.BANK_TRANSFER);
         
-                Payment result = paymentService.processPayment(repeatReq, 1L);
+                FinancialTransaction result = paymentService.processPayment(repeatReq, 1L);
         
                 // Trả về đúng bản ghi giao dịch đã có, không tạo thêm
                 assertSame(existingPayment, result);
-                verify(paymentRepository, never()).save(any(Payment.class));
+                verify(financialTransactionRepository, never()).save(any(FinancialTransaction.class));
     }
 
     @Test
@@ -266,7 +261,7 @@ public class PaymentProcessReportTest {
                 invoice.setBranch(mockBranch);
                 invoice.setPatientProfile(mockPatient);
         
-                Payment existingCashPayment = new Payment();
+                FinancialTransaction existingCashPayment = new FinancialTransaction();
                 existingCashPayment.setPaymentId(601L);
                 existingCashPayment.setInvoice(invoice);
                 existingCashPayment.setPatientProfile(mockPatient);
@@ -277,7 +272,7 @@ public class PaymentProcessReportTest {
                 existingCashPayment.setIdempotencyKey("KEY-CASH-UUID-123");
         
                 when(invoiceRepository.findByIdForUpdate(105L)).thenReturn(Optional.of(invoice));
-                when(paymentRepository.findByIdempotencyKey("KEY-CASH-UUID-123")).thenReturn(Optional.of(existingCashPayment));
+                when(financialTransactionRepository.findByIdempotencyKeyNative(anyList(), eq("KEY-CASH-UUID-123"))).thenReturn(Optional.of(existingCashPayment));
         
                 // Gửi lại request tiền mặt với cùng idempotencyKey
                 PaymentRequestDTO cashReq = new PaymentRequestDTO();
@@ -286,46 +281,46 @@ public class PaymentProcessReportTest {
                 cashReq.setPaymentMethod(PaymentMethod.CASH);
                 cashReq.setIdempotencyKey("KEY-CASH-UUID-123");
         
-                Payment result = paymentService.processPayment(cashReq, 1L);
+                FinancialTransaction result = paymentService.processPayment(cashReq, 1L);
         
                 // Phải trả về đúng giao dịch cũ mà không báo lỗi "đã trả hết nợ" và không ghi tiền lần hai
                 assertSame(existingCashPayment, result);
-                verify(paymentRepository, never()).save(any(Payment.class));
+                verify(financialTransactionRepository, never()).save(any(FinancialTransaction.class));
     }
 
     @Test
     @DisplayName("UTCID05 - A - Request thu tiền null")
     void UTCID05() throws Exception {
-        assertThrows(IllegalArgumentException.class,()->paymentService.processPayment(null,1L));verifyNoInteractions(paymentRepository);
+        assertThrows(IllegalArgumentException.class,()->paymentService.processPayment(null,1L));verifyNoInteractions(financialTransactionRepository);
     }
 
     @Test
     @DisplayName("UTCID06 - A - Thiếu hóa đơn thanh toán")
     void UTCID06() throws Exception {
-        PaymentRequestDTO d=new PaymentRequestDTO();d.setAmount(BigDecimal.TEN);assertThrows(IllegalArgumentException.class,()->paymentService.processPayment(d,1L));verifyNoInteractions(paymentRepository);
+        PaymentRequestDTO d=new PaymentRequestDTO();d.setAmount(BigDecimal.TEN);assertThrows(IllegalArgumentException.class,()->paymentService.processPayment(d,1L));verifyNoInteractions(financialTransactionRepository);
     }
 
     @Test
     @DisplayName("UTCID07 - A - Tiền thanh toán null")
     void UTCID07() throws Exception {
-        PaymentRequestDTO d=new PaymentRequestDTO();d.setInvoiceId(1L);d.setAmount(null);assertThrows(IllegalArgumentException.class,()->paymentService.processPayment(d,1L));verify(paymentRepository,never()).save(any());
+        PaymentRequestDTO d=new PaymentRequestDTO();d.setInvoiceId(1L);d.setAmount(null);assertThrows(IllegalArgumentException.class,()->paymentService.processPayment(d,1L));verify(financialTransactionRepository,never()).save(any());
     }
 
     @Test
     @DisplayName("UTCID08 - B - Tiền thanh toán 0")
     void UTCID08() throws Exception {
-        PaymentRequestDTO d=new PaymentRequestDTO();d.setInvoiceId(1L);d.setAmount(new BigDecimal("0"));assertThrows(IllegalArgumentException.class,()->paymentService.processPayment(d,1L));verify(paymentRepository,never()).save(any());
+        PaymentRequestDTO d=new PaymentRequestDTO();d.setInvoiceId(1L);d.setAmount(new BigDecimal("0"));assertThrows(IllegalArgumentException.class,()->paymentService.processPayment(d,1L));verify(financialTransactionRepository,never()).save(any());
     }
 
     @Test
     @DisplayName("UTCID09 - B - Tiền thanh toán -0.01")
     void UTCID09() throws Exception {
-        PaymentRequestDTO d=new PaymentRequestDTO();d.setInvoiceId(1L);d.setAmount(new BigDecimal("-0.01"));assertThrows(IllegalArgumentException.class,()->paymentService.processPayment(d,1L));verify(paymentRepository,never()).save(any());
+        PaymentRequestDTO d=new PaymentRequestDTO();d.setInvoiceId(1L);d.setAmount(new BigDecimal("-0.01"));assertThrows(IllegalArgumentException.class,()->paymentService.processPayment(d,1L));verify(financialTransactionRepository,never()).save(any());
     }
 
     @Test
     @DisplayName("UTCID10 - A - Hóa đơn cần thu không tồn tại")
     void UTCID10() throws Exception {
-        PaymentRequestDTO d=new PaymentRequestDTO();d.setInvoiceId(99L);d.setAmount(BigDecimal.TEN);assertThrows(IllegalArgumentException.class,()->paymentService.processPayment(d,1L));verify(paymentRepository,never()).save(any());
+        PaymentRequestDTO d=new PaymentRequestDTO();d.setInvoiceId(99L);d.setAmount(BigDecimal.TEN);assertThrows(IllegalArgumentException.class,()->paymentService.processPayment(d,1L));verify(financialTransactionRepository,never()).save(any());
     }
 }
