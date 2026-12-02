@@ -1,5 +1,7 @@
 package com.cvdcms.entity.vo;
 
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -14,6 +16,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class PatientOdontogramStateVO {
     private List<OdontogramEntry> entries;
     private Long nextSequenceId;
@@ -30,6 +33,7 @@ public class PatientOdontogramStateVO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class OdontogramEntry {
         private Long odontogramId;
         private Long visitId;

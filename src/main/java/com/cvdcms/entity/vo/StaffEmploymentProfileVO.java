@@ -1,5 +1,7 @@
 package com.cvdcms.entity.vo;
 
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.entity.enums.DoctorServicePermissionStatus;
 import lombok.AllArgsConstructor;
@@ -20,6 +22,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class StaffEmploymentProfileVO {
     private String idCardNumber;
     private String department;
@@ -53,6 +56,7 @@ public class StaffEmploymentProfileVO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class BranchAssignmentVO {
         private Long assignmentId;
         private Long branchId;
@@ -72,6 +76,7 @@ public class StaffEmploymentProfileVO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ServicePermissionVO {
         private Long permissionId;
         private Long serviceId;

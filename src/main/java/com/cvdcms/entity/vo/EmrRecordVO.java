@@ -1,5 +1,7 @@
 package com.cvdcms.entity.vo;
 
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.cvdcms.entity.enums.EmrCompactStatus;
 import com.cvdcms.entity.enums.EmrRecordStatus;
 import com.cvdcms.entity.enums.EmrSignatureStatus;
@@ -18,6 +20,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class EmrRecordVO {
     private String recordCode;
     private EmrRecordStatus status;
@@ -48,6 +51,7 @@ public class EmrRecordVO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class EmrVersionVO {
         private Long versionId;
         private Integer versionNumber;
@@ -86,6 +90,7 @@ public class EmrRecordVO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class EmrDocumentVO {
         private String documentCode;
         private String title;
@@ -99,6 +104,7 @@ public class EmrRecordVO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class EmrSignatureVO {
         private Long signatureId;
         private EmrSignerType signerType;

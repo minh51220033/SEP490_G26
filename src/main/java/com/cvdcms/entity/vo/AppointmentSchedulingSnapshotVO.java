@@ -1,5 +1,7 @@
 package com.cvdcms.entity.vo;
 
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.cvdcms.entity.enums.AppointmentResourceStatus;
 import com.cvdcms.entity.enums.PreferredSession;
 import com.cvdcms.entity.enums.ReservationResourceType;
@@ -18,6 +20,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class AppointmentSchedulingSnapshotVO {
 
     @Builder.Default
@@ -74,6 +77,7 @@ public class AppointmentSchedulingSnapshotVO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ResourceReservationVO {
         private Long reservationId;
         private ReservationResourceType resourceType;

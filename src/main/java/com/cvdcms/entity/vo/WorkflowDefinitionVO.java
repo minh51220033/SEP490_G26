@@ -1,5 +1,7 @@
 package com.cvdcms.entity.vo;
 
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.cvdcms.entity.enums.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -18,6 +20,7 @@ import java.util.Objects;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class WorkflowDefinitionVO implements Serializable {
 
     private Long templateId;
@@ -77,6 +80,7 @@ public class WorkflowDefinitionVO implements Serializable {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class WorkflowVersionVO implements Serializable {
         private Long versionId;
         private Integer versionNumber;
@@ -124,6 +128,7 @@ public class WorkflowDefinitionVO implements Serializable {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class WorkflowSectionVO implements Serializable {
         private Long sectionId;
         private SectionCode sectionCode;
@@ -137,6 +142,7 @@ public class WorkflowDefinitionVO implements Serializable {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class WorkflowStepVO implements Serializable {
         private Long stepId;
         private Long parentStepId;
@@ -185,6 +191,7 @@ public class WorkflowDefinitionVO implements Serializable {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class WorkflowStepRoleVO implements Serializable {
         private Long roleId;
         private String roleName;
@@ -196,6 +203,7 @@ public class WorkflowDefinitionVO implements Serializable {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class WorkflowStepParaclinicalVO implements Serializable {
         private Long serviceId;
         @Builder.Default
@@ -208,6 +216,7 @@ public class WorkflowDefinitionVO implements Serializable {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class WorkflowTransitionRuleVO implements Serializable {
         private Long ruleId;
         private Long fromStepId;
