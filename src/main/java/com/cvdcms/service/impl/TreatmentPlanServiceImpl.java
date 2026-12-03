@@ -601,15 +601,34 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         TreatmentPlan plan = treatmentPlanRepository.findByIdWithDetails(planId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy kế hoạch điều trị."));
 
+        TreatmentPlanStatus newStatus;
         try {
-            TreatmentPlanStatus newStatus = TreatmentPlanStatus.valueOf(status.toUpperCase());
-            plan.setStatus(newStatus);
-            TreatmentPlan updated = treatmentPlanStore.savePlan(plan);
-            log.info("Updated TreatmentPlan {} to status: {}", plan.getPlanCode(), newStatus);
-            return mapToResponseDTO(updated);
+            if (status == null || status.isBlank()) {
+                throw new IllegalArgumentException("empty");
+            }
+            newStatus = TreatmentPlanStatus.valueOf(status.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Trạng thái kế hoạch không hợp lệ: " + status);
         }
+
+        TreatmentPlanStatus currentStatus = plan.getStatus();
+        if (currentStatus == newStatus) {
+            return mapToResponseDTO(plan);
+        }
+        if (currentStatus == TreatmentPlanStatus.COMPLETED || currentStatus == TreatmentPlanStatus.CANCELLED) {
+            throw new IllegalStateException("Không thể thay đổi trạng thái của kế hoạch đã "
+                    + (currentStatus == TreatmentPlanStatus.COMPLETED ? "hoàn thành." : "hủy."));
+        }
+        if (newStatus == TreatmentPlanStatus.CANCELLED
+                && plan.getTotalPaidAmount() != null
+                && plan.getTotalPaidAmount().compareTo(BigDecimal.ZERO) > 0) {
+            throw new IllegalStateException("Không thể hủy kế hoạch điều trị đã phát sinh thanh toán!");
+        }
+
+        plan.setStatus(newStatus);
+        TreatmentPlan updated = treatmentPlanStore.savePlan(plan);
+        log.info("Updated TreatmentPlan {} from {} to status: {}", plan.getPlanCode(), currentStatus, newStatus);
+        return mapToResponseDTO(updated);
     }
 
     /**

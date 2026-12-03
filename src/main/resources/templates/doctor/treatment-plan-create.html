@@ -2481,11 +2481,33 @@
         addServiceFromPicker(String(matchedSrvId), teethStr, qty, false, diag.id);
     }
 
+    function isDiagnosisCoveredByPlan(d) {
+        if (!d || !Array.isArray(PLAN_SERVICES) || PLAN_SERVICES.length === 0) return false;
+        if (d.selected && PLAN_SERVICES.some(ps => ps.sourceDiagId && String(ps.sourceDiagId) === String(d.id))) {
+            return true;
+        }
+        const diagSpecificNums = new Set(
+            (Array.isArray(d.teeth) ? d.teeth : [])
+                .filter(t => t && !t.isFullJaw && t.num)
+                .map(t => String(t.num).trim())
+        );
+        if (diagSpecificNums.size > 0) {
+            return PLAN_SERVICES.some(ps =>
+                Array.isArray(ps.teeth) && ps.teeth.some(pt => pt && !pt.isFullJaw && diagSpecificNums.has(String(pt.num).trim()))
+            );
+        }
+        const suggestedSrvId = d.serviceId || findBestServiceForDiagnosis(d.icd, d.name, 'Toàn hàm');
+        return PLAN_SERVICES.some(ps =>
+            (suggestedSrvId && String(ps.serviceId) === String(suggestedSrvId))
+            || (Array.isArray(ps.teeth) && ps.teeth.some(pt => pt && pt.isFullJaw))
+        );
+    }
+
     function renderServiceSuggestionsBar() {
         const bar = document.getElementById('quickServiceSuggestionBar');
         if (!bar) return;
         const unmapped = Array.isArray(DIAGNOSES)
-            ? DIAGNOSES.filter(d => !(d.selected && PLAN_SERVICES.some(ps => ps.sourceDiagId && String(ps.sourceDiagId) === String(d.id))))
+            ? DIAGNOSES.filter(d => !isDiagnosisCoveredByPlan(d))
             : [];
         if (unmapped.length === 0) {
             bar.style.setProperty('display', 'none', 'important');
