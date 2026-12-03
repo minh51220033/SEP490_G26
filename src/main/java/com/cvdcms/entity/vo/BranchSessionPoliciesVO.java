@@ -1,6 +1,7 @@
 package com.cvdcms.entity.vo;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.cvdcms.entity.enums.PreferredSession;
 import lombok.AllArgsConstructor;
@@ -26,6 +27,7 @@ public class BranchSessionPoliciesVO {
     @Builder.Default
     private List<SessionPolicyVO> datePolicies = new ArrayList<>();
 
+    @JsonIgnore
     public List<SessionWindowVO> getWindowsSafe() {
         if (windows == null) {
             windows = new ArrayList<>();
@@ -33,6 +35,7 @@ public class BranchSessionPoliciesVO {
         return windows;
     }
 
+    @JsonIgnore
     public List<SessionPolicyVO> getDatePoliciesSafe() {
         if (datePolicies == null) {
             datePolicies = new ArrayList<>();

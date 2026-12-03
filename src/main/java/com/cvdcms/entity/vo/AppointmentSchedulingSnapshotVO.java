@@ -1,6 +1,7 @@
 package com.cvdcms.entity.vo;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.cvdcms.entity.enums.AppointmentResourceStatus;
 import com.cvdcms.entity.enums.PreferredSession;
@@ -66,6 +67,7 @@ public class AppointmentSchedulingSnapshotVO {
     @Builder.Default
     private List<ResourceReservationVO> reservations = new ArrayList<>();
 
+    @JsonIgnore
     public List<ResourceReservationVO> getReservationsSafe() {
         if (this.reservations == null) {
             this.reservations = new ArrayList<>();

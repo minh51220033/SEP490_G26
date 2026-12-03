@@ -13,11 +13,21 @@ public interface BranchRepository extends JpaRepository<Branch, Long> {
     // Kiểm tra mã chi nhánh đã tồn tại hay chưa.
     boolean existsByBranchCode(String branchCode);
 
-    // Lấy danh sách chi nhánh theo thứ tự tên để hiển thị trên giao diện.
-    List<Branch> findAllByOrderByBranchNameAsc();
+    List<Branch> findByIsActiveTrue();
 
-    // Lấy các chi nhánh đang hoạt động để phục vụ đặt lịch.
-    List<Branch> findByIsActiveTrueOrderByBranchNameAsc();
+    // Lấy danh sách chi nhánh theo thứ tự tên (sort trên Java để tránh MySQL 8 Out of sort memory với 3 cột JSON).
+    default List<Branch> findAllByOrderByBranchNameAsc() {
+        List<Branch> list = new java.util.ArrayList<>(findAll());
+        list.sort(java.util.Comparator.comparing(Branch::getBranchName, java.util.Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
+        return list;
+    }
+
+    // Lấy các chi nhánh đang hoạt động (sort trên Java để tránh MySQL 8 Out of sort memory với 3 cột JSON).
+    default List<Branch> findByIsActiveTrueOrderByBranchNameAsc() {
+        List<Branch> list = new java.util.ArrayList<>(findByIsActiveTrue());
+        list.sort(java.util.Comparator.comparing(Branch::getBranchName, java.util.Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
+        return list;
+    }
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT b FROM Branch b WHERE b.branchId = :branchId")
