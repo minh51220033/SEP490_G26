@@ -14,8 +14,10 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import java.util.List;
 
 /**
- * Controller Advice cung cấp dữ liệu cơ sở dùng chung cho toàn bộ giao diện hệ thống CV-DCMS:
- * - currentBranchId: ID chi nhánh hiện tại đang được chọn (null = Toàn hệ thống với ADMIN).
+ * Controller Advice cung cấp dữ liệu cơ sở dùng chung cho toàn bộ giao diện hệ
+ * thống CV-DCMS:
+ * - currentBranchId: ID chi nhánh hiện tại đang được chọn (null = Toàn hệ thống
+ * với ADMIN).
  * - currentBranch: Entity chi nhánh đang được chọn.
  * - currentBranchName: Tên chi nhánh hiện tại (hoặc "Toàn hệ thống").
  * - accessibleBranches: Danh sách chi nhánh người dùng có quyền thao tác.
@@ -31,8 +33,7 @@ public class GlobalBranchControllerAdvice {
     public GlobalBranchControllerAdvice(
             BranchRepository branchRepository,
             BranchService branchService,
-            BranchAccessService branchAccessService
-    ) {
+            BranchAccessService branchAccessService) {
         this.branchRepository = branchRepository;
         this.branchService = branchService;
         this.branchAccessService = branchAccessService;
@@ -51,7 +52,15 @@ public class GlobalBranchControllerAdvice {
 
         Long userId = sessionUser.getUserId();
         boolean isAdmin = branchAccessService.isAdmin(userId);
+        boolean isSystemAdmin = branchAccessService.isSystemAdmin(userId);
+        Object unresAttr = request != null ? request.getAttribute("isUnrestrictedAdmin") : null;
+        if (unresAttr == null) {
+            unresAttr = session.getAttribute("isUnrestrictedAdmin");
+        }
+        boolean isUnrestrictedAdmin = Boolean.TRUE.equals(unresAttr);
         model.addAttribute("isAdmin", isAdmin);
+        model.addAttribute("isSystemAdmin", isSystemAdmin);
+        model.addAttribute("isUnrestrictedAdmin", isUnrestrictedAdmin);
 
         // 1. Lấy danh sách chi nhánh người dùng được phép truy cập
         List<Branch> accessibleBranches = branchService.getUserAccessibleBranches(userId);
@@ -64,10 +73,11 @@ public class GlobalBranchControllerAdvice {
         Long currentBranchId = null;
         String branchIdParam = request.getParameter("branchId");
 
-        if (branchIdParam != null && !branchIdParam.isBlank() && !"ALL".equalsIgnoreCase(branchIdParam) && !"0".equals(branchIdParam)) {
+        if (branchIdParam != null && !branchIdParam.isBlank() && !"ALL".equalsIgnoreCase(branchIdParam)
+                && !"0".equals(branchIdParam)) {
             try {
                 Long paramId = Long.valueOf(branchIdParam.trim());
-                if (isAdmin) {
+                if (isSystemAdmin) {
                     currentBranchId = paramId;
                     session.setAttribute("currentBranchId", currentBranchId);
                 } else {
@@ -79,15 +89,16 @@ public class GlobalBranchControllerAdvice {
                 }
             } catch (NumberFormatException ignored) {
             }
-        } else if (branchIdParam != null && (branchIdParam.isBlank() || "0".equals(branchIdParam) || "ALL".equalsIgnoreCase(branchIdParam))) {
-            if (isAdmin) {
+        } else if (branchIdParam != null
+                && (branchIdParam.isBlank() || "0".equals(branchIdParam) || "ALL".equalsIgnoreCase(branchIdParam))) {
+            if (isSystemAdmin) {
                 currentBranchId = null;
                 session.removeAttribute("currentBranchId");
             }
         } else {
             Object sessionBranchIdObj = session.getAttribute("currentBranchId");
             if (sessionBranchIdObj instanceof Long sId) {
-                if (isAdmin) {
+                if (isSystemAdmin) {
                     currentBranchId = sId;
                 } else {
                     boolean allowed = accessibleBranches.stream().anyMatch(b -> b.getBranchId().equals(sId));
@@ -98,8 +109,9 @@ public class GlobalBranchControllerAdvice {
             }
         }
 
-        // Với nhân sự thường: nếu chưa có currentBranchId, mặc định lấy cơ sở đầu tiên được phân công
-        if (!isAdmin && currentBranchId == null && !accessibleBranches.isEmpty()) {
+        // Với nhân sự thường & Admin chi nhánh: nếu chưa có currentBranchId hợp lệ, tự
+        // động khóa về cơ sở đầu tiên được phép truy cập
+        if (!isSystemAdmin && currentBranchId == null && !accessibleBranches.isEmpty()) {
             currentBranchId = accessibleBranches.get(0).getBranchId();
             session.setAttribute("currentBranchId", currentBranchId);
         }
@@ -125,10 +137,13 @@ public class GlobalBranchControllerAdvice {
         }
 
         String currentBranchName = currentBranch != null ? currentBranch.getBranchName() : "Toàn hệ thống";
-        String currentBranchCode = currentBranch != null && currentBranch.getBranchCode() != null && !currentBranch.getBranchCode().isBlank()
-                ? currentBranch.getBranchCode()
-                : (currentBranch != null ? currentBranch.getBranchName() : "Toàn hệ thống");
-        String currentBranchAddress = currentBranch != null && currentBranch.getAddress() != null ? currentBranch.getAddress() : "";
+        String currentBranchCode = currentBranch != null && currentBranch.getBranchCode() != null
+                && !currentBranch.getBranchCode().isBlank()
+                        ? currentBranch.getBranchCode()
+                        : (currentBranch != null ? currentBranch.getBranchName() : "Toàn hệ thống");
+        String currentBranchAddress = currentBranch != null && currentBranch.getAddress() != null
+                ? currentBranch.getAddress()
+                : "";
         session.setAttribute("currentBranchName", currentBranchName);
         session.setAttribute("currentBranchAddress", currentBranchAddress);
 

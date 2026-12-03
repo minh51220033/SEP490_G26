@@ -49,10 +49,9 @@ public class AccountManagementInterceptor implements HandlerInterceptor {
         }
 
         String uri = request.getRequestURI();
-        boolean hasPermission = userRepository.hasActiveAdminRole(sessionUser.getUserId())
-                || (uri != null && uri.contains("/accounts/roles")
+        boolean hasPermission = (uri != null && uri.contains("/accounts/roles"))
                 ? userRepository.hasActivePermission(sessionUser.getUserId(), "ROLE_MANAGE")
-                : userRepository.hasActivePermission(sessionUser.getUserId(), "ACCOUNT_MANAGE"));
+                : userRepository.hasActivePermission(sessionUser.getUserId(), "ACCOUNT_MANAGE");
 
         if (!hasPermission) {
             response.sendError(

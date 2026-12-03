@@ -154,10 +154,11 @@
             font-size: 14px;
         }
     </style>
-    <ul class="hr-tabs-list" id="hrTabsList">
+    <ul class="hr-tabs-list" id="hrTabsList"
+        th:with="hasFullAdmin=${(isUnrestrictedAdmin != null ? isUnrestrictedAdmin : (session != null and session.isUnrestrictedAdmin == true))}">
         <!-- 1. Hồ sơ nhân sự -->
         <li class="hr-tab-item"
-            th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'STAFF_MANAGE'))}">
+            th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'STAFF_MANAGE'))}">
             <a th:href="@{/admin/staffs}"
                class="hr-tab-btn"
                th:classappend="${active == 'staffs'} ? 'active' : ''">
@@ -168,7 +169,7 @@
 
         <!-- 2. Phân ca làm việc -->
         <li class="hr-tab-item"
-            th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'SCHEDULE_MANAGE'))}">
+            th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'SCHEDULE_MANAGE'))}">
             <a th:href="@{/admin/schedules}"
                class="hr-tab-btn"
                th:classappend="${active == 'schedules'} ? 'active' : ''">
@@ -179,7 +180,7 @@
 
         <!-- 2b. Cấu hình ca làm việc -->
         <li class="hr-tab-item"
-            th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'SCHEDULE_MANAGE'))}">
+            th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'SCHEDULE_MANAGE'))}">
             <a th:href="@{/admin/work-shifts}"
                class="hr-tab-btn"
                th:classappend="${active == 'work-shifts'} ? 'active' : ''">
@@ -190,7 +191,7 @@
 
         <!-- 3. Chấm công chi nhánh -->
         <li class="hr-tab-item"
-            th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'HR_BRANCH_ATTENDANCE'))}">
+            th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'HR_BRANCH_ATTENDANCE'))}">
             <a th:href="@{/admin/attendance}"
                class="hr-tab-btn"
                th:classappend="${active == 'attendance'} ? 'active' : ''">
@@ -201,7 +202,7 @@
 
         <!-- 4. Duyệt nghỉ phép -->
         <li class="hr-tab-item"
-            th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'HR_LEAVE_APPROVE'))}">
+            th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'HR_LEAVE_APPROVE'))}">
             <a th:href="@{/admin/leave-requests}"
                class="hr-tab-btn"
                th:classappend="${active == 'leaves'} ? 'active' : ''">

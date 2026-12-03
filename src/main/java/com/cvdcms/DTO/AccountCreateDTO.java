@@ -23,8 +23,11 @@ public class AccountCreateDTO {
 
     private Integer roleId;
 
-    // Chi nhánh của tài khoản (không bắt buộc)
+    // Chi nhánh chính của tài khoản (không bắt buộc; để trống với ADMIN = Toàn hệ thống)
     private Long branchId;
+
+    // Danh sách ID chi nhánh được quản lý thêm (dành cho Admin phụ quản lý nhiều cơ sở)
+    private List<Long> managedBranchIds;
 
     // Danh sách ID quyền hạn được tích chọn cho tài khoản này (trong phạm vi tập quyền của Role)
     private List<Long> permissionIds;

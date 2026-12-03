@@ -42,21 +42,26 @@ public class FeaturePermissionInterceptor implements HandlerInterceptor {
             return true;
         }
 
+        User dbUser = userRepository.findById(userId).orElse(null);
+
         // Luôn đồng bộ danh sách mã quyền hiệu lực mới nhất từ DB vào session ở mỗi request
         List<String> activePermissionCodes = userRepository.findActivePermissionCodesByUserId(userId);
         session.setAttribute("permissionCodes", activePermissionCodes);
         request.setAttribute("permissionCodes", activePermissionCodes);
 
-        boolean isAdmin = userRepository.hasActiveAdminRole(userId);
+        boolean isAdmin = com.cvdcms.security.RbacCatalog.isAdmin(dbUser);
+        boolean isUnrestrictedAdmin = com.cvdcms.security.RbacCatalog.isUnrestrictedAdmin(dbUser);
         session.setAttribute("isAdmin", isAdmin);
         request.setAttribute("isAdmin", isAdmin);
+        session.setAttribute("isUnrestrictedAdmin", isUnrestrictedAdmin);
+        request.setAttribute("isUnrestrictedAdmin", isUnrestrictedAdmin);
 
         List<String> roleNames = userRepository.findActiveRoleNamesByUserId(userId);
         session.setAttribute("roleNames", roleNames);
         request.setAttribute("roleNames", roleNames);
 
-        // Quản trị viên hệ thống (ADMIN) có toàn quyền
-        if (isAdmin) {
+        // Chỉ Quản trị viên gốc hoặc Admin không bị giới hạn quyền chi tiết mới đi qua toàn bộ 61 quyền
+        if (isUnrestrictedAdmin) {
             return true;
         }
 
@@ -74,17 +79,7 @@ public class FeaturePermissionInterceptor implements HandlerInterceptor {
             return true;
         }
 
-        boolean isDoctor = roleNames != null && roleNames.stream()
-                .anyMatch(r -> "BAC_SI".equalsIgnoreCase(r) || "ROLE_BAC_SI".equalsIgnoreCase(r));
-        boolean isKeToan = roleNames != null && roleNames.stream()
-                .anyMatch(r -> "KE_TOAN".equalsIgnoreCase(r)
-                        || "ROLE_KE_TOAN".equalsIgnoreCase(r)
-                        || "ACCOUNTANT".equalsIgnoreCase(r)
-                        || "ROLE_ACCOUNTANT".equalsIgnoreCase(r));
-
-        boolean allowed = hasAnyPermission(activePermissionCodes, requiredAnyOf)
-                || (!isWriteMethod && isDoctor && requiredAnyOf.contains("MEDICAL_RECORD_VIEW"))
-                || (isKeToan && isFinanceUri(uri));
+        boolean allowed = hasAnyPermission(activePermissionCodes, requiredAnyOf);
         if (!allowed) {
             denyAccess(request, response, session, uri, String.join(" / ", requiredAnyOf));
             return false;

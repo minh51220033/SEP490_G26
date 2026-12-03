@@ -154,10 +154,11 @@
             font-size: 14px;
         }
     </style>
-    <ul class="account-tabs-list" id="accountTabsList">
+    <ul class="account-tabs-list" id="accountTabsList"
+        th:with="hasFullAdmin=${(isUnrestrictedAdmin != null ? isUnrestrictedAdmin : (session != null and session.isUnrestrictedAdmin == true))}">
         <!-- 1. Danh sách tài khoản -->
         <li class="account-tab-item"
-            th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'ACCOUNT_MANAGE'))}">
+            th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'ACCOUNT_MANAGE'))}">
             <a th:href="@{/accounts}"
                class="account-tab-btn"
                th:classappend="${active == 'accounts'} ? 'active' : ''">
@@ -168,7 +169,7 @@
 
         <!-- 2. Vai trò & Phân quyền -->
         <li class="account-tab-item"
-            th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'ROLE_MANAGE'))}">
+            th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'ROLE_MANAGE'))}">
             <a th:href="@{/accounts/roles}"
                class="account-tab-btn"
                th:classappend="${active == 'roles'} ? 'active' : ''">
@@ -179,7 +180,7 @@
 
         <!-- 3. Tài khoản bị cấm bình luận -->
         <li class="account-tab-item"
-            th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'SYSTEM_BANS'))}">
+            th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'SYSTEM_BANS'))}">
             <a th:href="@{/admin/bans}"
                class="account-tab-btn"
                th:classappend="${active == 'bans'} ? 'active' : ''">

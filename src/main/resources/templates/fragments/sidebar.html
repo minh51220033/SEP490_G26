@@ -11,9 +11,9 @@
 -->
     <aside th:fragment="sidebar(activeMenu)" class="app-sidebar" id="appSidebar" aria-label="Menu hệ thống" data-sidebar
         th:with="roleNames=${(session != null and session.roleNames != null and !#lists.isEmpty(session.roleNames)) ? session.roleNames : (roleNames != null ? roleNames : T(java.util.Collections).emptyList())},
-
+                hasFullAdmin=${(isUnrestrictedAdmin != null ? isUnrestrictedAdmin : (session != null and session.isUnrestrictedAdmin == true))},
                 displayName=${(session != null and session.displayName != null and !#strings.isEmpty(session.displayName)) ? session.displayName : ((displayName != null and !#strings.isEmpty(displayName)) ? displayName : (session != null and session.loggedInUser != null ? session.loggedInUser.username : ''))},
-                membershipAdminEntry=${isAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_MEMBERSHIP_TIERS') or #lists.contains(permissionCodes, 'CATALOG_PROMOTIONS')))}">
+                membershipAdminEntry=${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_MEMBERSHIP_TIERS') or #lists.contains(permissionCodes, 'CATALOG_PROMOTIONS')))}">
         <style>
             .side-icon-labo {
                 color: #0284c7 !important;
@@ -95,7 +95,7 @@
 
             <!-- QUẢN TRỊ HỆ THỐNG -->
             <div class="side-group" data-accordion
-                th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and (#lists.contains(permissionCodes, 'ACCOUNT_MANAGE') or #lists.contains(permissionCodes, 'ROLE_MANAGE') or #lists.contains(permissionCodes, 'BRANCH_MANAGE') or #lists.contains(permissionCodes, 'PATIENT_PROFILE_MANAGE') or #lists.contains(permissionCodes, 'MEDICAL_RECORD_VIEW') or #lists.contains(permissionCodes, 'CLINICAL_DAILY_VISITS') or #lists.contains(permissionCodes, 'CLINICAL_WORKFLOWS') or #lists.contains(permissionCodes, 'CLINICAL_XRAY') or #lists.contains(permissionCodes, 'CLINICAL_DISPATCH') or #lists.contains(permissionCodes, 'CATALOG_SERVICES') or #lists.contains(permissionCodes, 'CATALOG_SERVICE_CATEGORIES') or #lists.contains(permissionCodes, 'CATALOG_MEDICATIONS') or #lists.contains(permissionCodes, 'CATALOG_ICD10') or #lists.contains(permissionCodes, 'CATALOG_NEWS') or #lists.contains(permissionCodes, 'NEWS_COMMENTS_MODERATE') or #lists.contains(permissionCodes, 'SYSTEM_BANS') or #lists.contains(permissionCodes, 'CATALOG_MEMBERSHIP_TIERS') or #lists.contains(permissionCodes, 'CATALOG_PROMOTIONS') or #lists.contains(permissionCodes, 'FINANCE_REPORTS') or #lists.contains(permissionCodes, 'REPORT_FINANCIAL') or #lists.contains(permissionCodes, 'REPORT_DEBTS') or #lists.contains(permissionCodes, 'REPORT_OPERATIONAL') or #lists.contains(permissionCodes, 'SYSTEM_AUDIT') or #lists.contains(permissionCodes, 'CATALOG_MANAGE') or #lists.contains(permissionCodes, 'STAFF_MANAGE') or #lists.contains(permissionCodes, 'SCHEDULE_MANAGE') or #lists.contains(permissionCodes, 'HR_BRANCH_ATTENDANCE') or #lists.contains(permissionCodes, 'HR_LEAVE_APPROVE') or #lists.contains(permissionCodes, 'INVOICE_VIEW')))}"
+                th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'ACCOUNT_MANAGE') or #lists.contains(permissionCodes, 'ROLE_MANAGE') or #lists.contains(permissionCodes, 'BRANCH_MANAGE') or #lists.contains(permissionCodes, 'PATIENT_PROFILE_MANAGE') or #lists.contains(permissionCodes, 'MEDICAL_RECORD_VIEW') or #lists.contains(permissionCodes, 'CLINICAL_DAILY_VISITS') or #lists.contains(permissionCodes, 'CLINICAL_WORKFLOWS') or #lists.contains(permissionCodes, 'CLINICAL_XRAY') or #lists.contains(permissionCodes, 'CLINICAL_DISPATCH') or #lists.contains(permissionCodes, 'CATALOG_SERVICES') or #lists.contains(permissionCodes, 'CATALOG_SERVICE_CATEGORIES') or #lists.contains(permissionCodes, 'CATALOG_MEDICATIONS') or #lists.contains(permissionCodes, 'CATALOG_ICD10') or #lists.contains(permissionCodes, 'CATALOG_NEWS') or #lists.contains(permissionCodes, 'NEWS_COMMENTS_MODERATE') or #lists.contains(permissionCodes, 'SYSTEM_BANS') or #lists.contains(permissionCodes, 'CATALOG_MEMBERSHIP_TIERS') or #lists.contains(permissionCodes, 'CATALOG_PROMOTIONS') or #lists.contains(permissionCodes, 'FINANCE_REPORTS') or #lists.contains(permissionCodes, 'REPORT_FINANCIAL') or #lists.contains(permissionCodes, 'REPORT_DEBTS') or #lists.contains(permissionCodes, 'REPORT_OPERATIONAL') or #lists.contains(permissionCodes, 'SYSTEM_AUDIT') or #lists.contains(permissionCodes, 'CATALOG_MANAGE') or #lists.contains(permissionCodes, 'STAFF_MANAGE') or #lists.contains(permissionCodes, 'SCHEDULE_MANAGE') or #lists.contains(permissionCodes, 'HR_BRANCH_ATTENDANCE') or #lists.contains(permissionCodes, 'HR_LEAVE_APPROVE') or #lists.contains(permissionCodes, 'INVOICE_VIEW')))}"
                 th:classappend="${#strings.contains(',admin-patients,accounts,roles,staffs,catalogs,service-catalog,medications,icd10,admin-news,admin-comments,bans,branches,daily-visits,examination,doctor-dashboard,workflows,schedules,work-shifts,attendance,admin-leaves,membership-tiers,admin-promotions,reports,audit,', ',' + activeMenu + ',') or (membershipAdminEntry and activeMenu == 'reception-memberships')} ? 'is-open' : ''">
                 <button type="button" class="side-group__toggle" data-accordion-toggle aria-expanded="false"
                     aria-controls="sgAdmin">
@@ -108,8 +108,8 @@
                     <div class="side-group__inner">
 
                         <!-- QUẢN LÝ TÀI KHOẢN (gộp: Danh sách tài khoản, Vai trò & Phân quyền, Tài khoản bị cấm) -->
-                        <a th:if="${isAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'ACCOUNT_MANAGE') or #lists.contains(permissionCodes, 'ROLE_MANAGE') or #lists.contains(permissionCodes, 'SYSTEM_BANS')))}"
-                            th:href="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'ACCOUNT_MANAGE'))} ? @{/accounts} : (${permissionCodes != null and #lists.contains(permissionCodes, 'ROLE_MANAGE')} ? @{/accounts/roles} : @{/admin/bans})"
+                        <a th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'ACCOUNT_MANAGE') or #lists.contains(permissionCodes, 'ROLE_MANAGE') or #lists.contains(permissionCodes, 'SYSTEM_BANS')))}"
+                            th:href="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'ACCOUNT_MANAGE'))} ? @{/accounts} : (${permissionCodes != null and #lists.contains(permissionCodes, 'ROLE_MANAGE')} ? @{/accounts/roles} : @{/admin/bans})"
                             class="side-link side-sublink"
                             th:classappend="${activeMenu == 'accounts' or activeMenu == 'roles' or activeMenu == 'bans'} ? 'is-active' : ''"
                             title="Quản lý tài khoản: Danh sách tài khoản, Vai trò &amp; Phân quyền, Tài khoản bị cấm bình luận">
@@ -117,8 +117,8 @@
                                 khoản</span>
                         </a>
                         <!-- QUẢN LÝ NHÂN SỰ (gộp: Hồ sơ NV, Phân ca, Chấm công chi nhánh, Duyệt nghỉ phép - chuyển qua thanh tab ngang trong trang) -->
-                        <a th:if="${isAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'STAFF_MANAGE') or #lists.contains(permissionCodes, 'SCHEDULE_MANAGE') or #lists.contains(permissionCodes, 'HR_BRANCH_ATTENDANCE') or #lists.contains(permissionCodes, 'HR_LEAVE_APPROVE')))}"
-                            th:href="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'STAFF_MANAGE'))} ? @{/admin/staffs} : (${permissionCodes != null and #lists.contains(permissionCodes, 'SCHEDULE_MANAGE')} ? @{/admin/schedules} : (${permissionCodes != null and #lists.contains(permissionCodes, 'HR_BRANCH_ATTENDANCE')} ? @{/admin/attendance} : @{/admin/leave-requests}))"
+                        <a th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'STAFF_MANAGE') or #lists.contains(permissionCodes, 'SCHEDULE_MANAGE') or #lists.contains(permissionCodes, 'HR_BRANCH_ATTENDANCE') or #lists.contains(permissionCodes, 'HR_LEAVE_APPROVE')))}"
+                            th:href="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'STAFF_MANAGE'))} ? @{/admin/staffs} : (${permissionCodes != null and #lists.contains(permissionCodes, 'SCHEDULE_MANAGE')} ? @{/admin/schedules} : (${permissionCodes != null and #lists.contains(permissionCodes, 'HR_BRANCH_ATTENDANCE')} ? @{/admin/attendance} : @{/admin/leave-requests}))"
                             class="side-link side-sublink"
                             th:classappend="${activeMenu == 'staffs' or activeMenu == 'schedules' or activeMenu == 'attendance' or activeMenu == 'admin-leaves' or activeMenu == 'work-shifts'} ? 'is-active' : ''"
                             title="Quản lý nhân sự: Hồ sơ, Phân ca, Chấm công, Duyệt nghỉ phép">
@@ -126,15 +126,15 @@
                                 nhân sự</span>
                         </a>
                         <!-- Hồ sơ bệnh nhân (Dùng chung cho Quản trị, Lễ tân và Bác sĩ) -->
-                        <a th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'LE_TAN') or #lists.contains(roleNames, 'BAC_SI'))) or (permissionCodes != null and (#lists.contains(permissionCodes, 'PATIENT_PROFILE_MANAGE') or #lists.contains(permissionCodes, 'MEDICAL_RECORD_VIEW')))}"
+                        <a th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'PATIENT_PROFILE_MANAGE') or #lists.contains(permissionCodes, 'MEDICAL_RECORD_VIEW')))}"
                             th:href="@{/reception/patients}" class="side-link side-sublink"
                             th:classappend="${activeMenu == 'patients' or activeMenu == 'doctor-records'} ? 'is-active' : ''"
                             title="Quản lý thông tin hồ sơ bệnh nhân &amp; lịch sử điều trị">
                             <i class="bi bi-person-vcard" aria-hidden="true"></i><span class="side-link__label">Quản lý
                                 khách hàng</span>
                         </a>
-                        <a th:if="${isAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_SERVICES') or #lists.contains(permissionCodes, 'CATALOG_SERVICE_CATEGORIES') or #lists.contains(permissionCodes, 'CATALOG_MEDICATIONS') or #lists.contains(permissionCodes, 'CATALOG_ICD10') or #lists.contains(permissionCodes, 'CATALOG_MANAGE')))}"
-                            th:href="${isAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_SERVICE_CATEGORIES') or #lists.contains(permissionCodes, 'CATALOG_MANAGE')))} ? @{/admin/services/categories} : (${permissionCodes != null and #lists.contains(permissionCodes, 'CATALOG_SERVICES')} ? @{/admin/services} : (${permissionCodes != null and #lists.contains(permissionCodes, 'CATALOG_MEDICATIONS')} ? @{/admin/medications} : @{/admin/icd10}))"
+                        <a th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_SERVICES') or #lists.contains(permissionCodes, 'CATALOG_SERVICE_CATEGORIES') or #lists.contains(permissionCodes, 'CATALOG_MEDICATIONS') or #lists.contains(permissionCodes, 'CATALOG_ICD10') or #lists.contains(permissionCodes, 'CATALOG_MANAGE')))}"
+                            th:href="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_SERVICE_CATEGORIES') or #lists.contains(permissionCodes, 'CATALOG_MANAGE')))} ? @{/admin/services/categories} : (${permissionCodes != null and #lists.contains(permissionCodes, 'CATALOG_SERVICES')} ? @{/admin/services} : (${permissionCodes != null and #lists.contains(permissionCodes, 'CATALOG_MEDICATIONS')} ? @{/admin/medications} : @{/admin/icd10}))"
                             class="side-link side-sublink"
                             th:classappend="${activeMenu == 'catalogs' or activeMenu == 'service-catalog' or activeMenu == 'medications' or activeMenu == 'icd10'} ? 'is-active' : ''"
                             title="Quản lý danh mục chung: Nhóm dịch vụ, Dịch vụ, Thuốc, ICD-10">
@@ -142,29 +142,29 @@
                                 danh mục</span>
                         </a>
                         <!-- QUẢN LÝ TIN TỨC (gộp: Bài viết tin tức, Kiểm duyệt bình luận) -->
-                        <a th:if="${isAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_NEWS') or #lists.contains(permissionCodes, 'NEWS_COMMENTS_MODERATE') or #lists.contains(permissionCodes, 'SYSTEM_BANS')))}"
-                            th:href="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'CATALOG_NEWS'))} ? @{/admin/news} : @{/admin/comments}"
+                        <a th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_NEWS') or #lists.contains(permissionCodes, 'NEWS_COMMENTS_MODERATE') or #lists.contains(permissionCodes, 'SYSTEM_BANS')))}"
+                            th:href="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'CATALOG_NEWS'))} ? @{/admin/news} : @{/admin/comments}"
                             class="side-link side-sublink"
                             th:classappend="${activeMenu == 'admin-news' or activeMenu == 'admin-comments'} ? 'is-active' : ''"
                             title="Quản lý tin tức &amp; Kiểm duyệt bình luận">
                             <i class="bi bi-file-earmark-richtext" aria-hidden="true"></i><span
                                 class="side-link__label">Quản lý tin tức</span>
                         </a>
-                        <a th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'BRANCH_MANAGE'))}"
+                        <a th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'BRANCH_MANAGE'))}"
                             th:href="@{/admin/branches}" class="side-link side-sublink"
                             th:classappend="${activeMenu == 'branches'} ? 'is-active' : ''">
                             <i class="bi bi-buildings" aria-hidden="true"></i><span class="side-link__label">Quản lý cơ
                                 sở</span>
                         </a>
-                        <a th:if="${isAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CLINICAL_DAILY_VISITS') or #lists.contains(permissionCodes, 'CLINICAL_XRAY') or #lists.contains(permissionCodes, 'CLINICAL_DISPATCH')))}"
-                            th:href="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'CLINICAL_DAILY_VISITS'))} ? @{/doctor/daily-visits} : (${permissionCodes != null and #lists.contains(permissionCodes, 'CLINICAL_XRAY')} ? @{/xray} : @{/reception/dispatch})"
+                        <a th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CLINICAL_DAILY_VISITS') or #lists.contains(permissionCodes, 'CLINICAL_XRAY') or #lists.contains(permissionCodes, 'CLINICAL_DISPATCH')))}"
+                            th:href="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'CLINICAL_DAILY_VISITS'))} ? @{/doctor/daily-visits} : (${permissionCodes != null and #lists.contains(permissionCodes, 'CLINICAL_XRAY')} ? @{/xray} : @{/reception/dispatch})"
                             class="side-link side-sublink"
                             th:classappend="${activeMenu == 'daily-visits' or activeMenu == 'examination' or activeMenu == 'doctor-dashboard'} ? 'is-active' : ''"
                             title="Danh sách ca khám trong ngày, lọc theo ngày / tuần">
                             <i class="bi bi-calendar2-week" aria-hidden="true"></i><span class="side-link__label">Khám
                                 trong ngày</span>
                         </a>
-                        <a th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'CLINICAL_WORKFLOWS'))}"
+                        <a th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'CLINICAL_WORKFLOWS'))}"
                             th:href="@{/doctor/workflows}" class="side-link side-sublink"
                             th:classappend="${activeMenu == 'workflows'} ? 'is-active' : ''"
                             title="Quy trình điều trị">
@@ -174,7 +174,7 @@
 
 
                         <th:block th:if="${membershipAdminEntry}">
-                            <a class="side-link side-sublink" th:href="@{${(isAdmin or (permissionCodes != null
+                            <a class="side-link side-sublink" th:href="@{${(hasFullAdmin or (permissionCodes != null
                              and #lists.contains(permissionCodes, 'RECEPTION_MEMBERSHIPS')))
                               ? '/reception/memberships': ((permissionCodes != null
                               and #lists.contains(permissionCodes, 'CATALOG_MEMBERSHIP_TIERS'))
@@ -188,14 +188,14 @@
                                 <span class="side-link__label">Quản lý thẻ &amp; ưu đãi</span>
                             </a>
                         </th:block>
-                        <a th:if="${!isAdmin and ((permissionCodes != null and (#lists.contains(permissionCodes, 'FINANCE_REPORTS') or #lists.contains(permissionCodes, 'REPORT_FINANCIAL') or #lists.contains(permissionCodes, 'REPORT_DEBTS') or #lists.contains(permissionCodes, 'REPORT_OPERATIONAL'))) or (roleNames != null and (#lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))))}"
-                            th:href="${(roleNames != null and (#lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_REPORTS'))} ? @{/admin/reports} : (${permissionCodes != null and #lists.contains(permissionCodes, 'REPORT_FINANCIAL')} ? @{/admin/reports(tab='financial')} : (${permissionCodes != null and #lists.contains(permissionCodes, 'REPORT_DEBTS')} ? @{/admin/reports(tab='debts')} : @{/admin/reports(tab='operational')}))"
+                        <a th:if="${!isAdmin and (permissionCodes != null and (#lists.contains(permissionCodes, 'FINANCE_REPORTS') or #lists.contains(permissionCodes, 'REPORT_FINANCIAL') or #lists.contains(permissionCodes, 'REPORT_DEBTS') or #lists.contains(permissionCodes, 'REPORT_OPERATIONAL')))}"
+                            th:href="${permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_REPORTS')} ? @{/admin/reports} : (${permissionCodes != null and #lists.contains(permissionCodes, 'REPORT_FINANCIAL')} ? @{/admin/reports(tab='financial')} : (${permissionCodes != null and #lists.contains(permissionCodes, 'REPORT_DEBTS')} ? @{/admin/reports(tab='debts')} : @{/admin/reports(tab='operational')}))"
                             class="side-link side-sublink"
                             th:classappend="${activeMenu == 'reports'} ? 'is-active' : ''">
                             <i class="bi bi-graph-up" aria-hidden="true"></i><span class="side-link__label">Báo cáo
                                 &amp; Thống kê</span>
                         </a>
-                        <a th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'SYSTEM_AUDIT'))}"
+                        <a th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'SYSTEM_AUDIT'))}"
                             th:href="@{/admin/audit}" class="side-link side-sublink"
                             th:classappend="${activeMenu == 'audit'} ? 'is-active' : ''">
                             <i class="bi bi-journal-text" aria-hidden="true"></i><span class="side-link__label">Nhật ký
@@ -207,7 +207,7 @@
 
             <!-- KHO & VẬT TƯ -->
             <div class="side-group" data-accordion
-                th:if="${isAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'INVENTORY_STOCK') or #lists.contains(permissionCodes, 'INVENTORY_BATCHES') or #lists.contains(permissionCodes, 'INVENTORY_RECEIPT') or #lists.contains(permissionCodes, 'INVENTORY_ISSUE') or #lists.contains(permissionCodes, 'INVENTORY_TRANSFER') or #lists.contains(permissionCodes, 'INVENTORY_MATERIALS') or #lists.contains(permissionCodes, 'INVENTORY_CATEGORIES') or #lists.contains(permissionCodes, 'SUPPLIER_MANAGE') or #lists.contains(permissionCodes, 'INVENTORY_VIEW') or #lists.contains(permissionCodes, 'INVENTORY_MANAGE')))}"
+                th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'INVENTORY_STOCK') or #lists.contains(permissionCodes, 'INVENTORY_BATCHES') or #lists.contains(permissionCodes, 'INVENTORY_RECEIPT') or #lists.contains(permissionCodes, 'INVENTORY_ISSUE') or #lists.contains(permissionCodes, 'INVENTORY_TRANSFER') or #lists.contains(permissionCodes, 'INVENTORY_MATERIALS') or #lists.contains(permissionCodes, 'INVENTORY_CATEGORIES') or #lists.contains(permissionCodes, 'SUPPLIER_MANAGE') or #lists.contains(permissionCodes, 'INVENTORY_VIEW') or #lists.contains(permissionCodes, 'INVENTORY_MANAGE')))}"
                 th:classappend="${activeMenu == 'inventory' or activeMenu == 'suppliers'} ? 'is-open' : ''">
                 <button type="button" class="side-group__toggle" data-accordion-toggle aria-expanded="false"
                     aria-controls="sgInventory">
@@ -217,7 +217,7 @@
             </button>
             <div class="side-group__panel" id="sgInventory">
                 <div class="side-group__inner">
-                    <a th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'INVENTORY_STOCK'))}"
+                    <a th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'INVENTORY_STOCK') or #lists.contains(permissionCodes, 'INVENTORY_BATCHES') or #lists.contains(permissionCodes, 'INVENTORY_RECEIPT') or #lists.contains(permissionCodes, 'INVENTORY_ISSUE') or #lists.contains(permissionCodes, 'INVENTORY_TRANSFER') or #lists.contains(permissionCodes, 'INVENTORY_MATERIALS') or #lists.contains(permissionCodes, 'INVENTORY_CATEGORIES') or #lists.contains(permissionCodes, 'SUPPLIER_MANAGE')))}"
                        th:href="@{/inventory}" class="side-link side-sublink"
                        th:classappend="${activeMenu == 'inventory'} ? 'is-active' : ''">
                         <i class="bi bi-boxes" aria-hidden="true"></i><span
@@ -228,7 +228,7 @@
         </div>
 
             <!-- TÀI CHÍNH (FT21, FT22, FT24, FT25, FT32) -->
-            <a th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'ROLE_ADMIN') or #lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and (#lists.contains(permissionCodes, 'FINANCE_DASHBOARD') or #lists.contains(permissionCodes, 'INVOICE_CREATE') or #lists.contains(permissionCodes, 'PAYMENT_COLLECT') or #lists.contains(permissionCodes, 'FINANCE_DEBT') or #lists.contains(permissionCodes, 'FINANCE_DEPOSIT') or #lists.contains(permissionCodes, 'REFUND_MANAGE') or #lists.contains(permissionCodes, 'FINANCE_EXPENSES') or #lists.contains(permissionCodes, 'FINANCE_PAYROLL') or #lists.contains(permissionCodes, 'FINANCE_PAYROLL_ADVANCES') or #lists.contains(permissionCodes, 'FINANCE_COMMISSION_CONFIG') or #lists.contains(permissionCodes, 'FINANCE_OWNER_DISTRIBUTIONS') or #lists.contains(permissionCodes, 'INVOICE_VIEW') or #lists.contains(permissionCodes, 'SUPPLIER_MANAGE')))}"
+            <a th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'FINANCE_DASHBOARD') or #lists.contains(permissionCodes, 'INVOICE_CREATE') or #lists.contains(permissionCodes, 'PAYMENT_COLLECT') or #lists.contains(permissionCodes, 'FINANCE_DEBT') or #lists.contains(permissionCodes, 'FINANCE_DEPOSIT') or #lists.contains(permissionCodes, 'REFUND_MANAGE') or #lists.contains(permissionCodes, 'FINANCE_EXPENSES') or #lists.contains(permissionCodes, 'FINANCE_PAYROLL') or #lists.contains(permissionCodes, 'FINANCE_PAYROLL_ADVANCES') or #lists.contains(permissionCodes, 'FINANCE_COMMISSION_CONFIG') or #lists.contains(permissionCodes, 'FINANCE_OWNER_DISTRIBUTIONS') or #lists.contains(permissionCodes, 'INVOICE_VIEW') or #lists.contains(permissionCodes, 'SUPPLIER_MANAGE')))}"
                 th:href="@{/finance}" class="side-link"
                 th:classappend="${activeMenu == 'finance' or #strings.contains(',dashboard_finance,invoices,payments,debts,refunds,deposits,cashier,expenses,supplier-payments,payroll,payroll_advances,payroll_config,owner_distributions,expense_income,', ',' + activeMenu + ',')} ? 'is-active' : ''"
                 title="Tài chính: Khách hàng &amp; Phòng khám">
@@ -238,7 +238,7 @@
 
             <!-- LỄ TÂN -->
             <div class="side-group" data-accordion
-                th:if="${isAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'PATIENT_PROFILE_MANAGE') or #lists.contains(permissionCodes, 'RECEPTION_MEMBERSHIPS') or #lists.contains(permissionCodes, 'APPOINTMENT_MANAGE') or #lists.contains(permissionCodes, 'RECEPTION_CHECKIN') or #lists.contains(permissionCodes, 'APPOINTMENT_VIEW') or #lists.contains(permissionCodes, 'RECEPTION_DISPATCH') or #lists.contains(permissionCodes, 'CUSTOMER_CARE_MANAGE')))}"
+                th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'PATIENT_PROFILE_MANAGE') or #lists.contains(permissionCodes, 'RECEPTION_MEMBERSHIPS') or #lists.contains(permissionCodes, 'APPOINTMENT_MANAGE') or #lists.contains(permissionCodes, 'RECEPTION_CHECKIN') or #lists.contains(permissionCodes, 'APPOINTMENT_VIEW') or #lists.contains(permissionCodes, 'RECEPTION_DISPATCH') or #lists.contains(permissionCodes, 'CUSTOMER_CARE_MANAGE')))}"
                 th:classappend="${#strings.contains(',appointments,checkin,queue,accounts,dispatch,workflow-progress,', ',' + activeMenu + ',') or (!membershipAdminEntry and activeMenu == 'reception-memberships')} ? 'is-open' : ''">
                 <button type="button" class="side-group__toggle" data-accordion-toggle aria-expanded="false"
                     aria-controls="sgReception">
@@ -251,7 +251,7 @@
                     <div class="side-group__inner">
                         <th:block
                             th:if="${!membershipAdminEntry and permissionCodes != null and #lists.contains(permissionCodes, 'RECEPTION_MEMBERSHIPS')}">
-                            <a class="side-link side-sublink" th:href="@{${(isAdmin or (permissionCodes != null
+                            <a class="side-link side-sublink" th:href="@{${(hasFullAdmin or (permissionCodes != null
        and #lists.contains(permissionCodes, 'RECEPTION_MEMBERSHIPS')))
        ? '/reception/memberships'
        : ((permissionCodes != null
@@ -266,9 +266,9 @@
                                 <span class="side-link__label">Quản lý thẻ &amp; ưu đãi</span>
                             </a>
                         </th:block>
-                        <!-- TIẾP ĐÓN BỆNH NHÂN: Dành riêng cho Lễ tân và Quản trị viên, ẩn hoàn toàn ở sidebar Bác sĩ -->
-                        <a th:if="${(isAdmin or (roleNames != null and #lists.contains(roleNames, 'LE_TAN'))) and (roleNames == null or !#lists.contains(roleNames, 'BAC_SI') or isAdmin)}"
-                            th:href="@{${(isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'APPOINTMENT_MANAGE'))) ? '/reception/appointments' : ((permissionCodes != null and #lists.contains(permissionCodes, 'RECEPTION_CHECKIN')) ? '/reception/check-in' : ((permissionCodes != null and #lists.contains(permissionCodes, 'RECEPTION_DISPATCH')) ? '/reception/dispatch' : '/reception/queue'))}}"
+                        <!-- TIẾP ĐÓN BỆNH NHÂN: Ẩn ở sidebar Bác sĩ, tuân theo đúng tập quyền thực tế -->
+                        <a th:if="${(hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'APPOINTMENT_MANAGE') or #lists.contains(permissionCodes, 'RECEPTION_CHECKIN') or #lists.contains(permissionCodes, 'RECEPTION_DISPATCH') or #lists.contains(permissionCodes, 'APPOINTMENT_VIEW')))) and (roleNames == null or !#lists.contains(roleNames, 'BAC_SI') or isAdmin)}"
+                            th:href="@{${(hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'APPOINTMENT_MANAGE'))) ? '/reception/appointments' : ((permissionCodes != null and #lists.contains(permissionCodes, 'RECEPTION_CHECKIN')) ? '/reception/check-in' : ((permissionCodes != null and #lists.contains(permissionCodes, 'RECEPTION_DISPATCH')) ? '/reception/dispatch' : '/reception/queue'))}}"
                             class="side-link side-sublink"
                             th:classappend="${#strings.contains(',appointments,checkin,queue,dispatch,', ',' + activeMenu + ',')} ? 'is-active' : ''"
                             title="Quy trình tiếp đón: Lịch hẹn, Tiếp đón &amp; Check-in, Điều phối ghế nha, Hàng chờ gọi số">
@@ -280,8 +280,8 @@
             </div>
 
             <!-- QUẢN LÝ LABO -->
-            <a th:if="${isAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CLINICAL_LABO') or #lists.contains(permissionCodes, 'LABO_SUPPLIERS') or #lists.contains(permissionCodes, 'LABO_PRICING')))}"
-                th:href="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'CLINICAL_LABO'))} ? @{/doctor/labo} : (${permissionCodes != null and #lists.contains(permissionCodes, 'LABO_SUPPLIERS')} ? @{/doctor/labo(tab='suppliers')} : @{/doctor/labo(tab='pricing')})"
+            <a th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CLINICAL_LABO') or #lists.contains(permissionCodes, 'LABO_SUPPLIERS') or #lists.contains(permissionCodes, 'LABO_PRICING')))}"
+                th:href="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'CLINICAL_LABO'))} ? @{/doctor/labo} : (${permissionCodes != null and #lists.contains(permissionCodes, 'LABO_SUPPLIERS')} ? @{/doctor/labo(tab='suppliers')} : @{/doctor/labo(tab='pricing')})"
                 class="side-link" th:classappend="${activeMenu == 'labo'} ? 'is-active' : ''"
                 title="Quản lý labo gia công">
                 <i class="bi bi-box-seam" aria-hidden="true"></i><span class="side-link__label">Quản lý labo</span>
@@ -289,7 +289,7 @@
 
             <!-- HỒ SƠ & TÁI KHÁM -->
             <div class="side-group" data-accordion
-                th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'BAC_SI') or #lists.contains(roleNames, 'LE_TAN'))) or (permissionCodes != null and (#lists.contains(permissionCodes, 'MEDICAL_RECORD_VIEW') or #lists.contains(permissionCodes, 'CUSTOMER_CARE_MANAGE') or #lists.contains(permissionCodes, 'PATIENT_PROFILE_MANAGE')))}"
+                th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'MEDICAL_RECORD_VIEW') or #lists.contains(permissionCodes, 'CUSTOMER_CARE_MANAGE') or #lists.contains(permissionCodes, 'PATIENT_PROFILE_MANAGE')))}"
                 th:classappend="${activeMenu == 'doctor-records' or activeMenu == 'patients' or activeMenu == 'customer-care'} ? 'is-open' : ''">
                 <button type="button" class="side-group__toggle" data-accordion-toggle aria-expanded="false"
                     aria-controls="sgRecords">
@@ -300,7 +300,7 @@
                 <div class="side-group__panel" id="sgRecords">
                     <div class="side-group__inner">
                         <!-- CSKH -->
-                        <a th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'LE_TAN') or #lists.contains(roleNames, 'BAC_SI'))) or (permissionCodes != null and #lists.contains(permissionCodes, 'CUSTOMER_CARE_MANAGE'))}"
+                        <a th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'CUSTOMER_CARE_MANAGE'))}"
                             th:href="@{/customer-care}" class="side-link side-sublink"
                             th:classappend="${activeMenu == 'customer-care'} ? 'is-active' : ''"
                             title="Chăm sóc khách hàng &amp; nhắc hẹn tái khám">

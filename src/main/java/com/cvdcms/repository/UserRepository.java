@@ -154,7 +154,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
                     OR COALESCE(u.phoneNumber, '') LIKE CONCAT('%', :keyword, '%')
                 )
               AND (:branchId IS NULL OR b.branchId = :branchId)
-              AND u.primaryRole <> com.cvdcms.entity.enums.PrimaryRole.ADMIN
+              AND LOWER(u.username) <> 'admin'
             ORDER BY u.userId DESC
             """)
     List<User> searchNonAdminUsersRaw(
@@ -168,11 +168,30 @@ public interface UserRepository extends JpaRepository<User, Long> {
             Long branchId,
             UserType userType,
             Pageable pageable) {
+        return searchUsersInBranches(keyword, roleId, active, branchId, null, userType, pageable);
+    }
+
+    default Page<User> searchUsersInBranches(
+            String keyword,
+            Integer roleId,
+            Boolean active,
+            Long branchId,
+            Collection<Long> allowedBranchIds,
+            UserType userType,
+            Pageable pageable) {
         String kw = keyword == null ? "" : keyword.trim();
         RbacCatalog.RoleDef roleDef = roleId != null ? RbacCatalog.findRoleById(roleId.longValue()) : null;
 
         List<User> filtered = searchNonAdminUsersRaw(kw, branchId).stream()
-                .filter(u -> !RbacCatalog.hasRole(u, "ADMIN"))
+                .filter(u -> !RbacCatalog.isRootAdmin(u))
+                .filter(u -> {
+                    if (allowedBranchIds == null) return true;
+                    if (RbacCatalog.isSystemAdmin(u)) return false;
+                    Long primaryBId = u.getBranch() != null ? u.getBranch().getBranchId() : null;
+                    if (primaryBId != null && allowedBranchIds.contains(primaryBId)) return true;
+                    java.util.Set<Long> managed = RbacCatalog.getManagedBranchIds(u);
+                    return !managed.isEmpty() && allowedBranchIds.containsAll(managed);
+                })
                 .filter(u -> active == null || active.equals(u.getIsActive()))
                 .filter(u -> userType == null || userType == u.getUserType())
                 .filter(u -> roleId == null || (roleDef != null && RbacCatalog.hasRole(u, roleDef.getCode())))
@@ -277,8 +296,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
         return findById(userId)
                 .filter(RbacCatalog::isUserActive)
                 .filter(RbacCatalog::hasInventoryAccess)
-                .filter(u -> RbacCatalog.isAdmin(u)
-                        || (u.getBranch() != null && branchId.equals(u.getBranch().getBranchId())))
+                .filter(u -> RbacCatalog.isSystemAdmin(u)
+                        || (u.getBranch() != null && branchId.equals(u.getBranch().getBranchId()))
+                        || RbacCatalog.getManagedBranchIds(u).contains(branchId))
                 .map(u -> 1L)
                 .orElse(0L);
     }

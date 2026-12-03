@@ -412,9 +412,22 @@ public class BranchService {
         }
 
         List<Branch> branches = branchRepository.findAccessibleBranchesByUserId(userId);
-        if ((branches == null || branches.isEmpty())
-                && (userRepository.hasActiveAdminRole(userId) || userRepository.hasActiveSupplierManagementRole(userId))) {
-            return getUserAccessibleBranches(userId);
+        List<Branch> extraManaged = getUserAccessibleBranches(userId);
+        if (!extraManaged.isEmpty()) {
+            Map<Long, Branch> merged = new LinkedHashMap<>();
+            if (branches != null) {
+                for (Branch b : branches) {
+                    if (b != null && b.getBranchId() != null) {
+                        merged.put(b.getBranchId(), b);
+                    }
+                }
+            }
+            for (Branch b : extraManaged) {
+                if (b != null && b.getBranchId() != null) {
+                    merged.putIfAbsent(b.getBranchId(), b);
+                }
+            }
+            return new ArrayList<>(merged.values());
         }
         return branches != null ? branches : Collections.emptyList();
     }
@@ -422,15 +435,16 @@ public class BranchService {
 
     /**
      * Lấy danh sách chi nhánh người dùng được phép truy cập cho toàn hệ thống (Branch Switcher).
-     * - ADMIN: toàn bộ các cơ sở đang hoạt động.
-     * - Bác sĩ / Nhân viên: các cơ sở được phân công ACTIVE hoặc cơ sở trực thuộc của tài khoản.
+     * - ADMIN toàn hệ thống (primary_branch_id == null hoặc root 'admin'): toàn bộ các cơ sở đang hoạt động.
+     * - ADMIN chi nhánh (primary_branch_id != null) & Nhân viên: chỉ các cơ sở trực thuộc / phân công ACTIVE.
      */
     @Transactional(readOnly = true)
     public List<Branch> getUserAccessibleBranches(Long userId) {
         if (userId == null || userId <= 0) {
             return Collections.emptyList();
         }
-        if (userRepository.hasActiveAdminRole(userId)) {
+        User user = userRepository.findById(userId).orElse(null);
+        if (com.cvdcms.security.RbacCatalog.isSystemAdmin(user)) {
             return branchRepository.findByIsActiveTrueOrderByBranchNameAsc();
         }
 
@@ -450,9 +464,16 @@ public class BranchService {
             }
         }
 
-        User user = userRepository.findById(userId).orElse(null);
-        if (user != null && user.getBranch() != null && Boolean.TRUE.equals(user.getBranch().getIsActive())) {
-            branchMap.putIfAbsent(user.getBranch().getBranchId(), user.getBranch());
+        if (user != null) {
+            if (user.getBranch() != null && Boolean.TRUE.equals(user.getBranch().getIsActive())) {
+                branchMap.putIfAbsent(user.getBranch().getBranchId(), user.getBranch());
+            }
+            for (Long managedId : com.cvdcms.security.RbacCatalog.getManagedBranchIds(user)) {
+                Branch b = activeById.get(managedId);
+                if (b != null) {
+                    branchMap.putIfAbsent(b.getBranchId(), b);
+                }
+            }
         }
 
         return new ArrayList<>(branchMap.values());
@@ -466,7 +487,8 @@ public class BranchService {
         if (userId == null || branchId == null) {
             return false;
         }
-        if (userRepository.hasActiveAdminRole(userId)) {
+        User user = userRepository.findById(userId).orElse(null);
+        if (com.cvdcms.security.RbacCatalog.isSystemAdmin(user)) {
             return true;
         }
         return getUserAccessibleBranches(userId).stream()

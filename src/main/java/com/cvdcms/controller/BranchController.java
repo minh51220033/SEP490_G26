@@ -72,7 +72,14 @@ public class BranchController {
     public String listBranches(Model model, HttpSession session) {
         addLayoutAttributes(session, model);
 
-        List<Branch> branches = branchService.getAllBranches();
+        List<Branch> branches;
+        Object loggedObj = session.getAttribute("loggedInUser");
+        if (loggedObj instanceof User u && u.getUserId() != null
+                && !Boolean.TRUE.equals(model.getAttribute("isSystemAdmin"))) {
+            branches = branchService.getUserAccessibleBranches(u.getUserId());
+        } else {
+            branches = branchService.getAllBranches();
+        }
         Map<Long, Integer> roomCounts = new HashMap<>();
         Map<Long, Integer> chairCounts = new HashMap<>();
         Map<Long, Boolean> canDeleteMap = new HashMap<>();
@@ -122,12 +129,19 @@ public class BranchController {
         return "branch/list";
     }
 
-    // POST /admin/branches - Thêm chi nhánh mới.
+    // POST /admin/branches - Thêm chi nhánh mới (chỉ Admin toàn hệ thống).
     @PostMapping
     public String createBranch(
             @ModelAttribute("branchForm") Branch branch,
             @RequestParam(value = "imageFile", required = false) MultipartFile imageFile,
+            HttpSession session,
+            Model model,
             RedirectAttributes redirectAttributes) {
+
+        if (!Boolean.TRUE.equals(model.getAttribute("isSystemAdmin"))) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Chỉ Quản trị viên toàn hệ thống mới được phép tạo thêm cơ sở mới.");
+            return "redirect:/admin/branches";
+        }
 
         try {
             if (imageFile != null && !imageFile.isEmpty()) {
@@ -149,6 +163,13 @@ public class BranchController {
             Model model,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
+
+        Object loggedObj = session.getAttribute("loggedInUser");
+        if (loggedObj instanceof User u && u.getUserId() != null
+                && !branchService.canUserAccessBranch(u.getUserId(), id)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Bạn chỉ có quyền quản lý cơ sở trực thuộc của mình.");
+            return "redirect:/admin/branches";
+        }
 
         Branch branch;
         try {

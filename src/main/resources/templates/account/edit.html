@@ -87,7 +87,7 @@
                                     <div class="mb-3">
                                         <label for="branchId" class="form-label small fw-semibold">Chi nhánh cơ sở</label>
                                         <select id="branchId" class="form-select bg-light" th:field="*{branchId}" th:disabled="${branchLocked}">
-                                            <option value="">-- Toàn hệ thống --</option>
+                                            <option value="" th:if="${isSystemAdmin == null or isSystemAdmin}">-- Toàn hệ thống --</option>
                                             <option th:each="b : ${branches}" th:value="${b.branchId}" th:text="${b.branchName}">Chi nhánh</option>
                                         </select>
                                         <input type="hidden" name="branchId" th:if="${branchLocked}" th:value="${accountUpdateDTO.branchId}" />
@@ -98,6 +98,33 @@
                                                class="text-primary fw-medium text-decoration-none">Đổi ở Phân công chi nhánh &rarr;</a>
                                         </div>
                                         <div class="form-text small text-warning" th:if="${branchLocked and !linkedStaff}" th:text="${branchLockedReason}">Lý do khóa</div>
+                                    </div>
+
+                                    <!-- QUẢN LÝ THÊM CƠ SỞ KHÁC CHO ADMIN PHỤ -->
+                                    <div id="editAdminExtraBranchesBox"
+                                         th:if="${isTargetAdmin and !isRootAdmin and branches != null and #lists.size(branches) > 1}"
+                                         class="mt-3 p-3 rounded-3 border bg-light"
+                                         style="display: none;">
+                                        <div class="small fw-semibold text-dark mb-1">
+                                            <i class="bi bi-buildings text-primary me-1"></i>Quản lý thêm cơ sở khác (tùy chọn)
+                                        </div>
+                                        <div class="text-muted mb-2" style="font-size: 0.78rem;">
+                                            Tích chọn các cơ sở bổ sung mà tài khoản Admin phụ này được phép quản lý ngoài cơ sở chính.
+                                        </div>
+                                        <div class="d-flex flex-column gap-2">
+                                            <label th:each="b : ${branches}"
+                                                   class="edit-extra-branch-item d-flex align-items-center gap-2 p-2 rounded border bg-white mb-0"
+                                                   style="cursor: pointer;"
+                                                   th:attr="data-branch-id=${b.branchId}">
+                                                <input type="checkbox"
+                                                       class="form-check-input mt-0 edit-extra-branch-checkbox"
+                                                       name="managedBranchIds"
+                                                       th:value="${b.branchId}"
+                                                       th:checked="${selectedManagedBranchIds != null and #sets.contains(selectedManagedBranchIds, b.branchId)}"
+                                                       th:disabled="${branchLocked}">
+                                                <span class="small fw-medium text-dark" th:text="${b.branchName}">Chi nhánh</span>
+                                            </label>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -130,7 +157,7 @@
 
                                     <!-- TÙY CHỈNH QUYỀN HẠN CHI TIẾT TRONG TẬP QUYỀN CỦA VAI TRÒ -->
                                     <input type="hidden" name="customPermissionsSubmitted" value="true">
-                                    <div id="editCustomPermContainer" class="mb-2" th:if="${!roleLocked}">
+                                    <div id="editCustomPermContainer" class="mb-2" th:if="${!isSelf and !isRootAdmin and !isTargetPatient}">
                                         <div class="border rounded-3 p-3 bg-light">
                                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom">
                                                 <div>
@@ -151,7 +178,7 @@
                                             </div>
 
                                             <div th:each="role : ${roles}"
-                                                 th:if="${role.roleName != 'ADMIN' and role.roleName != 'ROLE_ADMIN' and role.roleName != 'BENH_NHAN' and role.roleName != 'ROLE_BENH_NHAN'}"
+                                                 th:if="${role.roleName != 'BENH_NHAN' and role.roleName != 'ROLE_BENH_NHAN' and role.roleName != 'PATIENT' and role.roleName != 'ROLE_PATIENT'}"
                                                  class="edit-role-perm-panel"
                                                  th:attr="data-role-id=${role.roleId},data-is-current-role=${account.roles.contains(role)}"
                                                  style="display: none;">
@@ -206,6 +233,40 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+    (function () {
+        var branchSelect = document.getElementById('branchId');
+        var extraBox = document.getElementById('editAdminExtraBranchesBox');
+        if (branchSelect && extraBox) {
+            var isLocked = branchSelect.disabled;
+            function syncEditExtraBranches() {
+                var selectedBranch = branchSelect.value;
+                var showExtra = !!selectedBranch;
+                var visibleCount = 0;
+                extraBox.querySelectorAll('.edit-extra-branch-item').forEach(function (item) {
+                    var itemBranchId = item.getAttribute('data-branch-id');
+                    var cb = item.querySelector('.edit-extra-branch-checkbox');
+                    var isPrimary = selectedBranch && itemBranchId === selectedBranch;
+                    if (showExtra && !isPrimary) {
+                        item.classList.remove('d-none');
+                        item.classList.add('d-flex');
+                        if (cb) cb.disabled = isLocked;
+                        visibleCount++;
+                    } else {
+                        item.classList.remove('d-flex');
+                        item.classList.add('d-none');
+                        if (cb) {
+                            cb.disabled = true;
+                            if (!showExtra) cb.checked = false;
+                        }
+                    }
+                });
+                extraBox.style.display = (showExtra && visibleCount > 0) ? 'block' : 'none';
+            }
+            branchSelect.addEventListener('change', syncEditExtraBranches);
+            syncEditExtraBranches();
+        }
+    })();
+
     (function () {
         var roleSelect = document.getElementById('roleId');
         var permContainer = document.getElementById('editCustomPermContainer');

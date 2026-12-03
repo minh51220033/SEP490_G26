@@ -58,25 +58,7 @@ public class Branch {
     private String taxCode;
 
     @Transient
-    private String imageUrl;
-
-    @Transient
     private User managerUser;
-
-    @Transient
-    private LocalTime openingTime = LocalTime.of(8, 0);
-
-    @Transient
-    private LocalTime closingTime = LocalTime.of(20, 0);
-
-    @Transient
-    private String workingDays = "2,3,4,5,6,7,CN";
-
-    @Transient
-    private String allowedIpRange;
-
-    @Transient
-    private String tvConfigJson;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "bank_accounts_json", columnDefinition = "json")
@@ -93,15 +75,81 @@ public class Branch {
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
 
-    @Transient
-    private Boolean resourceEngineEnabled = false;
-
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
     @Transient
     private LocalDateTime updatedAt;
+
+    // ==================== DELEGATING ACCESSORS (session_policies_json) ====================
+
+    @Transient
+    public String getImageUrl() {
+        return sessionPolicies != null ? sessionPolicies.getImageUrl() : null;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        getSessionPoliciesSafe().setImageUrl(imageUrl);
+    }
+
+    @Transient
+    public LocalTime getOpeningTime() {
+        return (sessionPolicies != null && sessionPolicies.getOpeningTime() != null)
+                ? sessionPolicies.getOpeningTime() : LocalTime.of(8, 0);
+    }
+
+    public void setOpeningTime(LocalTime openingTime) {
+        getSessionPoliciesSafe().setOpeningTime(openingTime);
+    }
+
+    @Transient
+    public LocalTime getClosingTime() {
+        return (sessionPolicies != null && sessionPolicies.getClosingTime() != null)
+                ? sessionPolicies.getClosingTime() : LocalTime.of(20, 0);
+    }
+
+    public void setClosingTime(LocalTime closingTime) {
+        getSessionPoliciesSafe().setClosingTime(closingTime);
+    }
+
+    @Transient
+    public String getWorkingDays() {
+        return (sessionPolicies != null && sessionPolicies.getWorkingDays() != null && !sessionPolicies.getWorkingDays().isBlank())
+                ? sessionPolicies.getWorkingDays() : "2,3,4,5,6,7,CN";
+    }
+
+    public void setWorkingDays(String workingDays) {
+        getSessionPoliciesSafe().setWorkingDays(workingDays);
+    }
+
+    @Transient
+    public String getAllowedIpRange() {
+        return sessionPolicies != null ? sessionPolicies.getAllowedIpRange() : null;
+    }
+
+    public void setAllowedIpRange(String allowedIpRange) {
+        getSessionPoliciesSafe().setAllowedIpRange(allowedIpRange);
+    }
+
+    @Transient
+    public String getTvConfigJson() {
+        return sessionPolicies != null ? sessionPolicies.getTvConfigJson() : null;
+    }
+
+    public void setTvConfigJson(String tvConfigJson) {
+        getSessionPoliciesSafe().setTvConfigJson(tvConfigJson);
+    }
+
+    @Transient
+    public Boolean getResourceEngineEnabled() {
+        return (sessionPolicies != null && sessionPolicies.getResourceEngineEnabled() != null)
+                ? sessionPolicies.getResourceEngineEnabled() : Boolean.FALSE;
+    }
+
+    public void setResourceEngineEnabled(Boolean resourceEngineEnabled) {
+        getSessionPoliciesSafe().setResourceEngineEnabled(resourceEngineEnabled);
+    }
 
     @OneToMany(mappedBy = "preferredBranch", fetch = FetchType.LAZY)
     private Set<PatientProfile> patientProfiles = new HashSet<>();

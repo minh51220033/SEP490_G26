@@ -60,8 +60,7 @@ public class AdminServiceCatalogInterceptor
                         return false;
                 }
 
-                boolean isAllowed = userRepository.hasActiveAdminRole(user.getUserId())
-                                || userRepository.hasActivePermission(user.getUserId(), "CATALOG_MANAGE")
+                boolean isAllowed = userRepository.hasActivePermission(user.getUserId(), "CATALOG_MANAGE")
                                 || userRepository.hasActivePermission(user.getUserId(), "CATALOG_SERVICES")
                                 || userRepository.hasActivePermission(user.getUserId(), "CATALOG_SERVICE_CATEGORIES");
 

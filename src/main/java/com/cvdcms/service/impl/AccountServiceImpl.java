@@ -141,9 +141,6 @@ public class AccountServiceImpl implements AccountService {
         if (!roleDef.isActive()) {
             throw new IllegalArgumentException("Vai trò này đang bị vô hiệu hóa.");
         }
-        if (isAdminRole(roleDef)) {
-            throw new IllegalArgumentException("Không được phép tạo thêm tài khoản Quản trị viên hệ thống.");
-        }
 
         User user = new User();
         user.setUsername(username);
@@ -152,7 +149,8 @@ public class AccountServiceImpl implements AccountService {
         user.setPhoneNumber(phoneNumber);
         user.setStatus("ACTIVE");
         RbacCatalog.applyRoleDefToUser(user, roleDef);
-        user.setBranch(isAdminRole(roleDef) ? null : resolveBranch(dto.getBranchId()));
+        // ADMIN có thể là Admin toàn hệ thống (branchId == null) hoặc Admin chi nhánh (1 hoặc nhiều cơ sở)
+        applyBranchScopeToUser(user, isAdminRole(roleDef), dto.getBranchId(), dto.getManagedBranchIds());
 
         applyUserPermissionCustomization(
                 user,
@@ -197,19 +195,25 @@ public class AccountServiceImpl implements AccountService {
             user.setPhoneNumber(phone);
         }
 
-        if (RbacCatalog.isAdmin(user)) {
+        if (RbacCatalog.isRootAdmin(user)) {
             user.setBranch(null);
+            if (user.getAccessControl() != null) {
+                user.getAccessControl().setManagedBranchIds(null);
+            }
         } else {
-            Branch newBranch = resolveBranch(dto.getBranchId());
-            user.setBranch(newBranch);
+            boolean isAdminUser = RbacCatalog.isAdmin(user);
+            applyBranchScopeToUser(user, isAdminUser, dto.getBranchId(), dto.getManagedBranchIds());
+            Branch newBranch = user.getBranch();
 
-            staffProfileRepository.findByUser_UserId(userId).ifPresent(staff -> {
-                if (newBranch != null) {
-                    staff.setPrimaryBranch(newBranch);
-                    syncPrimaryBranchAssignmentInVo(staff, user, newBranch);
-                    staffProfileRepository.save(staff);
-                }
-            });
+            if (!isAdminUser) {
+                staffProfileRepository.findByUser_UserId(userId).ifPresent(staff -> {
+                    if (newBranch != null) {
+                        staff.setPrimaryBranch(newBranch);
+                        syncPrimaryBranchAssignmentInVo(staff, user, newBranch);
+                        staffProfileRepository.save(staff);
+                    }
+                });
+            }
         }
 
         final String syncEmail = user.getEmail();
@@ -228,7 +232,12 @@ public class AccountServiceImpl implements AccountService {
             boolean roleChanged = currentRole == null || !dtoRoleIdLong.equals(currentRole.getId());
             boolean permissionsSubmitted = Boolean.TRUE.equals(dto.getCustomPermissionsSubmitted());
 
-            if (roleChanged || permissionsSubmitted) {
+            if (RbacCatalog.isAdmin(savedUser)) {
+                if (!RbacCatalog.isRootAdmin(savedUser) && permissionsSubmitted && currentRole != null) {
+                    applyUserPermissionCustomization(savedUser, currentRole, dto.getPermissionIds(), true);
+                    savedUser = userRepository.save(savedUser);
+                }
+            } else if (roleChanged || permissionsSubmitted) {
                 changeRole(userId, dto.getRoleId(), dto.getPermissionIds(), permissionsSubmitted);
                 savedUser = getAccountById(userId);
             }
@@ -312,8 +321,8 @@ public class AccountServiceImpl implements AccountService {
     public void toggleStatus(Long userId) {
         User user = getAccountById(userId);
 
-        if (RbacCatalog.isAdmin(user)) {
-            throw new IllegalArgumentException("Không thể khóa tài khoản Quản trị viên hệ thống.");
+        if (RbacCatalog.isRootAdmin(user)) {
+            throw new IllegalArgumentException("Không thể khóa tài khoản Quản trị viên gốc của hệ thống.");
         }
 
         boolean nowActive = !Boolean.TRUE.equals(user.getIsActive());
@@ -335,6 +344,39 @@ public class AccountServiceImpl implements AccountService {
     // =========================================================
     // HÀM HỖ TRỢ
     // =========================================================
+
+    private void applyBranchScopeToUser(User user, boolean isAdminUser, Long primaryBranchId, List<Long> extraManagedBranchIds) {
+        Branch primaryBranch = resolveBranch(primaryBranchId);
+        if (!isAdminUser) {
+            user.setBranch(primaryBranch);
+            if (user.getAccessControl() != null) {
+                user.getAccessControl().setManagedBranchIds(null);
+            }
+            return;
+        }
+
+        // Với ADMIN: nếu chi nhánh chính là Toàn hệ thống (null) thì phạm vi là toàn hệ thống, xóa danh sách cơ sở phụ.
+        if (primaryBranch == null) {
+            user.setBranch(null);
+            if (user.getAccessControl() != null) {
+                user.getAccessControl().setManagedBranchIds(null);
+            }
+            return;
+        }
+
+        user.setBranch(primaryBranch);
+        LinkedHashSet<Long> mergedIds = new LinkedHashSet<>();
+        mergedIds.add(primaryBranch.getBranchId());
+        if (extraManagedBranchIds != null) {
+            for (Long bId : extraManagedBranchIds) {
+                if (bId != null && bId > 0 && branchRepository.existsById(bId)) {
+                    mergedIds.add(bId);
+                }
+            }
+        }
+        UserAccessControlVO ac = user.getOrCreateAccessControl();
+        ac.setManagedBranchIds(mergedIds.size() > 1 ? new ArrayList<>(mergedIds) : null);
+    }
 
     private boolean isAdminRole(RbacCatalog.RoleDef role) {
         return role != null && ("ADMIN".equalsIgnoreCase(role.getCode()) || role.getPrimaryRole() == PrimaryRole.ADMIN);
@@ -372,7 +414,6 @@ public class AccountServiceImpl implements AccountService {
                 : new LinkedHashSet<>(roleDef.getPermissionCodes());
 
         if (!customPermissionsSubmitted
-                || isAdminRole(roleDef)
                 || isPatientRole(roleDef)
                 || rolePermCodes.isEmpty()) {
             ac.setCustomPermissionsEnabled(false);

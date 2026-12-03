@@ -49,8 +49,7 @@ public class AdminBranchInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        boolean isAllowed = userRepository.hasActiveAdminRole(sessionUser.getUserId())
-                || userRepository.hasActivePermission(sessionUser.getUserId(), "BRANCH_MANAGE");
+        boolean isAllowed = userRepository.hasActivePermission(sessionUser.getUserId(), "BRANCH_MANAGE");
 
         if (!isAllowed) {
             response.sendError(
