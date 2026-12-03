@@ -155,7 +155,7 @@ INSERT INTO `leave_requests` (
   `leave_id`, `staff_id`, `branch_id`, `leave_type`, `start_date`, `end_date`,
   `shift_scope`, `reason`, `status`, `approved_by_user_id`, `approved_at`
 ) VALUES
-(1, 3, 1, 'ANNUAL_LEAVE', DATE_ADD(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY),
+(1, 3, 1, 'ANNUAL', DATE_ADD(CURDATE(), INTERVAL 5 DAY), DATE_ADD(CURDATE(), INTERVAL 6 DAY),
  'FULL_DAY', 'Tham dự hội thảo Implant chuyên sâu tại Hà Nội', 'APPROVED', 2, NOW());
 
 -- ============================================================================
@@ -521,10 +521,10 @@ INSERT INTO `labo_orders` (
   `tooth_positions`, `quantity`, `unit_price`, `cost_to_clinic`, `expected_date`,
   `labo_specs_json`, `status`, `notes`
 ) VALUES
-(1, 'LAB-20261202-001', 1, 2, 2, 'ZIRCONIA_CROWN', '16', 1, 4500000.00, 1200000.00,
+(1, 'LAB-20261202-001', 1, 2, 2, 'NEW', '16', 1, 4500000.00, 1200000.00,
  DATE_ADD(CURDATE(), INTERVAL 10 DAY),
  JSON_OBJECT('material', 'Zirconia HT', 'shade', 'A2', 'warrantyYears', 5),
- 'ORDERED', 'Đặt trước phôi sứ Zirconia màu A2 cho giai đoạn 2');
+ 'SENT', 'Đặt trước phôi sứ Zirconia màu A2 cho giai đoạn 2');
 
 -- ============================================================================
 -- 25. invoices
