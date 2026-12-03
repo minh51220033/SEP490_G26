@@ -40,6 +40,7 @@ public class MinhAdminScheduleUtReportTest {
         s.setStaffCode("BS00" + id);
         s.setFullName(name);
         s.setStatus(StaffStatus.ACTIVE);
+        s.setPrimaryBranch(b);
         User u = new User();
         u.setUserId(id + 100);
         u.setUsername("user_" + id);
@@ -55,14 +56,33 @@ public class MinhAdminScheduleUtReportTest {
     class CreateWorkShift {
         @Mock StaffShiftRepository workShiftRepo;
         @Mock BranchRepository branchRepo;
+        @Mock WorkShiftRepository workShiftCatalogRepo;
         WorkShiftService service;
         Branch b;
 
         @BeforeEach
         void setUp() {
             service = new WorkShiftService(workShiftRepo, branchRepo);
+            service.setWorkShiftRepository(workShiftCatalogRepo);
             b = branch(1L, "CN01", "Cơ sở 1");
+            WorkShift seedShift = new WorkShift();
+            seedShift.setWorkShiftId(1L);
+            seedShift.setBranch(b);
+            seedShift.setShiftCode("CA_SANG");
+            seedShift.setShiftName("Ca Sáng");
+            seedShift.setStartTime(LocalTime.of(8, 0));
+            seedShift.setEndTime(LocalTime.of(12, 0));
+            seedShift.setIsActive(true);
             lenient().when(branchRepo.findById(1L)).thenReturn(Optional.of(b));
+            lenient().when(workShiftCatalogRepo.findByBranchIdWithBranchOrderByStartTimeAsc(1L))
+                    .thenReturn(List.of(seedShift));
+            lenient().when(workShiftCatalogRepo.save(any(WorkShift.class))).thenAnswer(inv -> {
+                WorkShift ws = inv.getArgument(0);
+                if (ws.getWorkShiftId() == null) {
+                    ws.setWorkShiftId(100L);
+                }
+                return ws;
+            });
         }
 
         @Test @DisplayName("UTCID01 (N) - Tạo ca sáng hợp lệ")
@@ -95,14 +115,16 @@ public class MinhAdminScheduleUtReportTest {
 
         @Test @DisplayName("UTCID05 (A) - Trùng mã ca trong chi nhánh")
         void utc05_duplicateShiftCode() {
-            // ShiftCode.MORNING already exists conceptually
+            when(workShiftCatalogRepo.existsByBranch_BranchIdAndShiftCodeIgnoreCase(1L, "CA_SANG"))
+                    .thenReturn(true);
             assertThrows(IllegalArgumentException.class,
                     () -> service.create(1L, "ca_sang", "Ca Mới", LocalTime.of(8, 0), LocalTime.of(12, 0)));
         }
 
         @Test @DisplayName("UTCID06 (A) - Trùng tên ca trong chi nhánh")
         void utc06_duplicateShiftName() {
-            // ShiftCode.MORNING already exists conceptually
+            when(workShiftCatalogRepo.existsByBranch_BranchIdAndShiftNameIgnoreCase(1L, "ca sáng"))
+                    .thenReturn(true);
             assertThrows(IllegalArgumentException.class,
                     () -> service.create(1L, "CA_MOI", "ca sáng", LocalTime.of(8, 0), LocalTime.of(12, 0)));
         }
@@ -152,21 +174,26 @@ public class MinhAdminScheduleUtReportTest {
     class UpdateWorkShift {
         @Mock StaffShiftRepository workShiftRepo;
         @Mock BranchRepository branchRepo;
+        @Mock WorkShiftRepository workShiftCatalogRepo;
         WorkShiftService service;
         Branch b;
-        WorkShiftService.WorkShiftView existing;
+        WorkShift existing;
 
         @BeforeEach
         void setUp() {
             service = new WorkShiftService(workShiftRepo, branchRepo);
+            service.setWorkShiftRepository(workShiftCatalogRepo);
             b = branch(1L, "CN01", "Cơ sở 1");
-            existing = new WorkShiftService.WorkShiftView();
-            existing.setShiftId(10L);
+            existing = new WorkShift();
+            existing.setWorkShiftId(10L);
             existing.setBranch(b);
             existing.setShiftCode("CA_1");
             existing.setShiftName("Ca 1");
             existing.setStartTime(LocalTime.of(8, 0));
             existing.setEndTime(LocalTime.of(12, 0));
+            existing.setIsActive(true);
+            lenient().when(workShiftCatalogRepo.findByIdWithBranch(10L)).thenReturn(Optional.of(existing));
+            lenient().when(workShiftCatalogRepo.save(any(WorkShift.class))).thenAnswer(inv -> inv.getArgument(0));
         }
 
         @Test @DisplayName("UTCID01 (N) - Cập nhật giờ và tên ca thành công")
@@ -184,19 +211,23 @@ public class MinhAdminScheduleUtReportTest {
 
         @Test @DisplayName("UTCID03 (A) - Không tìm thấy ca cần cập nhật")
         void utc03_shiftNotFound() {
-            when(workShiftRepo.findById(99L)).thenReturn(Optional.empty());
+            when(workShiftCatalogRepo.findByIdWithBranch(99L)).thenReturn(Optional.empty());
             assertThrows(IllegalArgumentException.class,
                     () -> service.update(99L, "CA_1", "Ca 1", LocalTime.of(8, 0), LocalTime.of(12, 0)));
         }
 
         @Test @DisplayName("UTCID04 (A) - Trùng mã với ca khác trong chi nhánh")
         void utc04_duplicateCodeWithOtherShift() {
+            when(workShiftCatalogRepo.existsByBranch_BranchIdAndShiftCodeIgnoreCaseAndWorkShiftIdNot(1L, "CA_2", 10L))
+                    .thenReturn(true);
             assertThrows(IllegalArgumentException.class,
                     () -> service.update(10L, "CA_2", "Ca 1", LocalTime.of(8, 0), LocalTime.of(12, 0)));
         }
 
         @Test @DisplayName("UTCID05 (A) - Trùng tên với ca khác trong chi nhánh")
         void utc05_duplicateNameWithOtherShift() {
+            when(workShiftCatalogRepo.existsByBranch_BranchIdAndShiftNameIgnoreCaseAndWorkShiftIdNot(1L, "Ca Chiều", 10L))
+                    .thenReturn(true);
             assertThrows(IllegalArgumentException.class,
                     () -> service.update(10L, "CA_1", "Ca Chiều", LocalTime.of(8, 0), LocalTime.of(12, 0)));
         }
@@ -254,7 +285,7 @@ public class MinhAdminScheduleUtReportTest {
         void utc01_validAnnualLeave() {
             LocalDate start = LocalDate.now().plusDays(4);
             LocalDate end = LocalDate.now().plusDays(5);
-            when(leaveRepo.existsOverlapping(any(), any(), any(), any(), any())).thenReturn(false);
+            when(leaveRepo.findByStaffStaffIdOrderBySubmittedAtDesc(1L)).thenReturn(List.of());
 
             LeaveRequest res = service.submitDoctorLeave(10L, 1L, start, end, null, LeaveType.ANNUAL, false, "Nghỉ phép năm đi du lịch");
             assertNotNull(res);
@@ -264,7 +295,7 @@ public class MinhAdminScheduleUtReportTest {
         @Test @DisplayName("UTCID02 (N) - Nghỉ khẩn cấp/ốm đau không bắt buộc báo trước 3 ngày")
         void utc02_emergencyLeaveAllowedTomorrow() {
             LocalDate tmr = LocalDate.now().plusDays(1);
-            when(leaveRepo.existsOverlapping(any(), any(), any(), any(), any())).thenReturn(false);
+            when(leaveRepo.findByStaffStaffIdOrderBySubmittedAtDesc(1L)).thenReturn(List.of());
 
             LeaveRequest res = service.submitDoctorLeave(10L, 1L, tmr, tmr, null, LeaveType.SICK, true, "Bị sốt xuất huyết đột xuất");
             assertNotNull(res);
@@ -303,7 +334,13 @@ public class MinhAdminScheduleUtReportTest {
         @Test @DisplayName("UTCID07 (A) - Đã có đơn nghỉ phép PENDING/APPROVED trùng khoảng thời gian")
         void utc07_overlappingLeaveRequest() {
             LocalDate start = LocalDate.now().plusDays(5);
-            when(leaveRepo.existsOverlapping(eq(1L), eq(start), eq(start), isNull(), any())).thenReturn(true);
+            LeaveRequest existingLeave = new LeaveRequest();
+            existingLeave.setLeaveId(99L);
+            existingLeave.setStatus(LeaveStatus.PENDING);
+            existingLeave.setStartDate(start);
+            existingLeave.setEndDate(start);
+            existingLeave.setShiftCode(null);
+            when(leaveRepo.findByStaffStaffIdOrderBySubmittedAtDesc(1L)).thenReturn(List.of(existingLeave));
 
             assertThrows(IllegalArgumentException.class, () ->
                     service.submitDoctorLeave(10L, 1L, start, start, null, LeaveType.ANNUAL, false, "Trùng lịch"));
@@ -319,7 +356,7 @@ public class MinhAdminScheduleUtReportTest {
         @Test @DisplayName("UTCID09 (B) - Báo trước vừa khít 3 ngày được chấp nhận")
         void utc09_exact3DaysBoundary() {
             LocalDate exact3 = LocalDate.now().plusDays(3);
-            when(leaveRepo.existsOverlapping(any(), any(), any(), any(), any())).thenReturn(false);
+            when(leaveRepo.findByStaffStaffIdOrderBySubmittedAtDesc(1L)).thenReturn(List.of());
 
             LeaveRequest res = service.submitDoctorLeave(10L, 1L, exact3, exact3, null, LeaveType.ANNUAL, false, "Vừa khít 3 ngày");
             assertNotNull(res);
@@ -328,7 +365,7 @@ public class MinhAdminScheduleUtReportTest {
         @Test @DisplayName("UTCID10 (B) - Lý do nghỉ có khoảng trắng được cắt gọn")
         void utc10_reasonTrimmed() {
             LocalDate day = LocalDate.now().plusDays(4);
-            when(leaveRepo.existsOverlapping(any(), any(), any(), any(), any())).thenReturn(false);
+            when(leaveRepo.findByStaffStaffIdOrderBySubmittedAtDesc(1L)).thenReturn(List.of());
 
             LeaveRequest res = service.submitDoctorLeave(10L, 1L, day, day, null, LeaveType.ANNUAL, false, "   Việc bận gia đình   ");
             assertEquals("Việc bận gia đình", res.getReason());
@@ -381,9 +418,9 @@ public class MinhAdminScheduleUtReportTest {
         @Test @DisplayName("UTCID02 (N) - Tự động khóa lịch trực StaffShift sang ON_LEAVE khi duyệt đơn")
         void utc02_locksStaffScheduleOnApprove() {
             StaffShift sch = new StaffShift();
-            sch.setStatus(ScheduleStatus.SCHEDULED.name());
+            sch.setStatus("ACTIVE");
             when(userRepo.findById(99L)).thenReturn(Optional.of(new User()));
-            when(scheduleRepo.lockByStaffAndDateRangeAndStatusOrderByIdAsc(eq(1L), any(), any(), eq(ScheduleStatus.SCHEDULED.name())))
+            when(scheduleRepo.lockByStaffAndDateRangeAndStatusOrderByIdAsc(eq(1L), any(), any(), eq("ACTIVE")))
                     .thenReturn(List.of(sch));
 
             service.approveLeaveRequest(20L, 99L, "Duyệt");
@@ -651,7 +688,7 @@ public class MinhAdminScheduleUtReportTest {
 
             lenient().when(branchRepo.findById(1L)).thenReturn(Optional.of(b));
             lenient().when(staffRepo.findById(10L)).thenReturn(Optional.of(staff));
-            lenient().when(leaveRepo.existsOverlapping(eq(10L), any(), any(), any(), any())).thenReturn(false);
+            lenient().when(leaveRepo.findByStaffStaffIdOrderBySubmittedAtDesc(10L)).thenReturn(List.of());
             lenient().when(scheduleRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
         }
 
@@ -699,8 +736,13 @@ public class MinhAdminScheduleUtReportTest {
         @Test @DisplayName("UTCID07 (A) - Nhân viên đang có đơn nghỉ phép APPROVED vào ngày xếp ca")
         void utc07_staffOnApprovedLeaveBlocked() {
             LocalDate workDate = LocalDate.now().plusDays(2);
-            when(leaveRepo.existsOverlapping(eq(10L), eq(workDate), eq(workDate), eq(1L), any()))
-                    .thenReturn(true);
+            LeaveRequest approvedLeave = new LeaveRequest();
+            approvedLeave.setLeaveId(50L);
+            approvedLeave.setStatus(LeaveStatus.APPROVED);
+            approvedLeave.setStartDate(workDate);
+            approvedLeave.setEndDate(workDate);
+            approvedLeave.setShiftCode(ShiftCode.MORNING);
+            when(leaveRepo.findByStaffStaffIdOrderBySubmittedAtDesc(10L)).thenReturn(List.of(approvedLeave));
 
             assertThrows(IllegalArgumentException.class, () ->
                     service.assign(1L, 10L, 1L, workDate, "Nghỉ phép"));

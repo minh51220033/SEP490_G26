@@ -10,6 +10,7 @@ import com.cvdcms.entity.enums.PayrollPeriodStatus;
 import com.cvdcms.entity.enums.PerformedServiceStatus;
 import com.cvdcms.repository.InvoiceItemRepository;
 import com.cvdcms.repository.PayrollRepository;
+import com.cvdcms.repository.ServiceCommissionRepository;
 import com.cvdcms.service.CommissionPolicyService;
 import com.cvdcms.service.PayrollService;
 import com.cvdcms.service.ServiceCommissionService;
@@ -41,11 +42,18 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
     private final AtomicLong commissionIdSeq = new AtomicLong(1L);
 
     @Autowired(required = false)
+    private ServiceCommissionRepository serviceCommissionRepository;
+
+    @Autowired(required = false)
     private PayrollRepository payrollRepository;
 
     @Lazy
     @Autowired(required = false)
     private PayrollService payrollService;
+
+    public void setServiceCommissionRepository(ServiceCommissionRepository serviceCommissionRepository) {
+        this.serviceCommissionRepository = serviceCommissionRepository;
+    }
 
     public void setPayrollRepository(PayrollRepository payrollRepository) {
         this.payrollRepository = payrollRepository;
@@ -113,6 +121,20 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
         if (performedId == null) {
             return Set.of();
         }
+        if (serviceCommissionRepository != null) {
+            List<ServiceCommission> existing = serviceCommissionRepository.findByPerformedService_PerformedIdForUpdate(performedId);
+            if (existing == null || existing.isEmpty()) {
+                return Set.of();
+            }
+            Set<Long> draftPayrollIdsToRecalc = new LinkedHashSet<>();
+            for (ServiceCommission sc : existing) {
+                validateCommissionCancellable(sc.getCommissionId(), sc.getStatus(), sc.getStaff(), sc.getCalculatedAt(), draftPayrollIdsToRecalc);
+                sc.setPayroll(null);
+                serviceCommissionRepository.delete(sc);
+            }
+            return draftPayrollIdsToRecalc;
+        }
+
         List<ServiceCommissionView> existing = commissionStore.values().stream()
                 .filter(sc -> sc.getPerformedService() != null
                         && Objects.equals(performedId, sc.getPerformedService().getPerformedId()))
@@ -122,39 +144,47 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
         }
 
         Set<Long> draftPayrollIdsToRecalc = new LinkedHashSet<>();
-
         for (ServiceCommissionView sc : existing) {
-            if (sc.getStatus() == CommissionStatus.PAID) {
-                throw new IllegalStateException("Hoa hồng ID " + sc.getCommissionId()
-                        + " đã được chi trả (PAID). Không thể hủy hoặc sửa dịch vụ đã tất toán lương.");
-            }
-            if (sc.getStatus() != CommissionStatus.PENDING) {
-                throw new IllegalStateException("Hoa hồng ID " + sc.getCommissionId()
-                        + " đang ở trạng thái " + sc.getStatus() + ", không thể tự động hủy.");
-            }
-            if (payrollRepository != null && sc.getStaff() != null && sc.getCalculatedAt() != null) {
-                String periodCode = Payroll.formatPeriodCode(sc.getCalculatedAt().getYear(), sc.getCalculatedAt().getMonthValue());
-                payrollRepository.findByPeriodCodeAndStaff_StaffId(periodCode, sc.getStaff().getStaffId())
-                        .ifPresent(payroll -> {
-                            if (payroll.getPeriodStatus() == PayrollPeriodStatus.LOCKED || "PAID".equalsIgnoreCase(payroll.getPaymentStatus())) {
-                                throw new IllegalStateException("Hoa hồng ID " + sc.getCommissionId()
-                                        + " thuộc kỳ lương đã chi trả (LOCKED), không thể sửa hoặc hủy dịch vụ.");
-                            }
-                            if (payroll.getPeriodStatus() == PayrollPeriodStatus.CONFIRMED) {
-                                throw new IllegalStateException("Hoa hồng đang thuộc kỳ lương đã trình duyệt/phê duyệt. Vui lòng trả bảng lương về Nháp (DRAFT) trước.");
-                            }
-                            if (payroll.getPayrollId() != null) {
-                                draftPayrollIdsToRecalc.add(payroll.getPayrollId());
-                            }
-                        });
-            }
+            validateCommissionCancellable(sc.getCommissionId(), sc.getStatus(), sc.getStaff(), sc.getCalculatedAt(), draftPayrollIdsToRecalc);
             sc.setPayroll(null);
             if (sc.getCommissionId() != null) {
                 commissionStore.remove(sc.getCommissionId());
             }
         }
-
         return draftPayrollIdsToRecalc;
+    }
+
+    private void validateCommissionCancellable(
+            Long commissionId,
+            CommissionStatus status,
+            StaffProfile staff,
+            LocalDateTime calculatedAt,
+            Set<Long> draftPayrollIdsToRecalc
+    ) {
+        if (status == CommissionStatus.PAID) {
+            throw new IllegalStateException("Hoa hồng ID " + commissionId
+                    + " đã được chi trả (PAID). Không thể hủy hoặc sửa dịch vụ đã tất toán lương.");
+        }
+        if (status != CommissionStatus.PENDING) {
+            throw new IllegalStateException("Hoa hồng ID " + commissionId
+                    + " đang ở trạng thái " + status + ", không thể tự động hủy.");
+        }
+        if (payrollRepository != null && staff != null && calculatedAt != null) {
+            String periodCode = Payroll.formatPeriodCode(calculatedAt.getYear(), calculatedAt.getMonthValue());
+            payrollRepository.findByPeriodCodeAndStaff_StaffId(periodCode, staff.getStaffId())
+                    .ifPresent(payroll -> {
+                        if (payroll.getPeriodStatus() == PayrollPeriodStatus.LOCKED || "PAID".equalsIgnoreCase(payroll.getPaymentStatus())) {
+                            throw new IllegalStateException("Hoa hồng ID " + commissionId
+                                    + " thuộc kỳ lương đã chi trả (LOCKED), không thể sửa hoặc hủy dịch vụ.");
+                        }
+                        if (payroll.getPeriodStatus() == PayrollPeriodStatus.CONFIRMED) {
+                            throw new IllegalStateException("Hoa hồng đang thuộc kỳ lương đã trình duyệt/phê duyệt. Vui lòng trả bảng lương về Nháp (DRAFT) trước.");
+                        }
+                        if (payroll.getPayrollId() != null) {
+                            draftPayrollIdsToRecalc.add(payroll.getPayrollId());
+                        }
+                    });
+        }
     }
 
     @Override
@@ -204,14 +234,21 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
             CommissionRoleType roleType,
             BigDecimal revenueBase
     ) {
-        boolean alreadyExists = commissionStore.values().stream()
-                .anyMatch(sc -> sc.getPerformedService() != null
-                        && Objects.equals(ps.getPerformedId(), sc.getPerformedService().getPerformedId())
-                        && sc.getStaff() != null
-                        && Objects.equals(staff.getStaffId(), sc.getStaff().getStaffId())
-                        && sc.getRoleType() == roleType);
-        if (alreadyExists) {
-            return null;
+        if (serviceCommissionRepository != null) {
+            if (serviceCommissionRepository.existsByPerformedService_PerformedIdAndStaff_StaffIdAndRoleType(
+                    ps.getPerformedId(), staff.getStaffId(), roleType)) {
+                return null;
+            }
+        } else {
+            boolean alreadyExists = commissionStore.values().stream()
+                    .anyMatch(sc -> sc.getPerformedService() != null
+                            && Objects.equals(ps.getPerformedId(), sc.getPerformedService().getPerformedId())
+                            && sc.getStaff() != null
+                            && Objects.equals(staff.getStaffId(), sc.getStaff().getStaffId())
+                            && sc.getRoleType() == roleType);
+            if (alreadyExists) {
+                return null;
+            }
         }
 
         CommissionPolicyView policy = findBestPolicy(staff, ps.getService().getServiceId());
@@ -224,6 +261,19 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
             return null;
         }
 
+        LocalDateTime calculatedAt = ps.getCompletedAt() != null ? ps.getCompletedAt() : LocalDateTime.now();
+        if (serviceCommissionRepository != null) {
+            ServiceCommission entity = new ServiceCommission();
+            entity.setPerformedService(ps);
+            entity.setStaff(staff);
+            entity.setRoleType(roleType);
+            entity.setCommissionAmount(commissionAmount);
+            entity.setStatus(CommissionStatus.PENDING);
+            entity.setCalculatedAt(calculatedAt);
+            ServiceCommission saved = serviceCommissionRepository.save(entity);
+            return toView(saved);
+        }
+
         ServiceCommissionView sc = new ServiceCommissionView();
         sc.setCommissionId(commissionIdSeq.getAndIncrement());
         sc.setPerformedService(ps);
@@ -231,7 +281,7 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
         sc.setRoleType(roleType);
         sc.setCommissionAmount(commissionAmount);
         sc.setStatus(CommissionStatus.PENDING);
-        sc.setCalculatedAt(ps.getCompletedAt() != null ? ps.getCompletedAt() : LocalDateTime.now());
+        sc.setCalculatedAt(calculatedAt);
         commissionStore.put(sc.getCommissionId(), sc);
         return sc;
     }
@@ -285,6 +335,9 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
         if (performedId == null) {
             return false;
         }
+        if (serviceCommissionRepository != null) {
+            return serviceCommissionRepository.existsByPerformedService_PerformedId(performedId);
+        }
         return commissionStore.values().stream()
                 .anyMatch(sc -> sc.getPerformedService() != null
                         && Objects.equals(performedId, sc.getPerformedService().getPerformedId()));
@@ -307,6 +360,13 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
         if (staffIds == null || staffIds.isEmpty()) {
             return List.of();
         }
+        if (serviceCommissionRepository != null) {
+            return serviceCommissionRepository
+                    .findUnboundByStaffIdsAndPeriod(CommissionStatus.PENDING, staffIds, start, end)
+                    .stream()
+                    .map(this::toView)
+                    .toList();
+        }
         return commissionStore.values().stream()
                 .filter(sc -> sc.getStatus() == CommissionStatus.PENDING && sc.getPayroll() == null)
                 .filter(sc -> sc.getStaff() != null && staffIds.contains(sc.getStaff().getStaffId()))
@@ -323,12 +383,40 @@ public class ServiceCommissionServiceImpl implements ServiceCommissionService {
         if (commissionIds == null || commissionIds.isEmpty()) {
             return;
         }
+        if (serviceCommissionRepository != null) {
+            List<ServiceCommission> items = serviceCommissionRepository.findAllById(commissionIds);
+            List<ServiceCommission> toSave = new ArrayList<>();
+            for (ServiceCommission sc : items) {
+                if (sc != null && sc.getStatus() == CommissionStatus.PENDING) {
+                    sc.setStatus(CommissionStatus.PAID);
+                    toSave.add(sc);
+                }
+            }
+            if (!toSave.isEmpty()) {
+                serviceCommissionRepository.saveAll(toSave);
+            }
+            return;
+        }
         for (Long id : commissionIds) {
             ServiceCommissionView sc = commissionStore.get(id);
             if (sc != null && sc.getStatus() == CommissionStatus.PENDING) {
                 sc.setStatus(CommissionStatus.PAID);
             }
         }
+    }
+
+    private ServiceCommissionView toView(ServiceCommission entity) {
+        ServiceCommissionView view = new ServiceCommissionView();
+        view.setCommissionId(entity.getCommissionId());
+        view.setPerformedService(entity.getPerformedService());
+        view.setStaff(entity.getStaff());
+        view.setRoleType(entity.getRoleType());
+        view.setCommissionAmount(entity.getCommissionAmount());
+        view.setStatus(entity.getStatus());
+        view.setCalculatedAt(entity.getCalculatedAt());
+        view.setPayroll(entity.getPayroll());
+        view.setNotes(entity.getNotes());
+        return view;
     }
 
     private BigDecimal resolveRevenueBase(PerformedService ps) {

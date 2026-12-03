@@ -2,11 +2,13 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.StaffShift;
+import com.cvdcms.entity.WorkShift;
 import com.cvdcms.entity.enums.PreferredSession;
 import com.cvdcms.entity.enums.ShiftCode;
 import com.cvdcms.entity.vo.BranchSessionPoliciesVO;
 import com.cvdcms.repository.BranchRepository;
 import com.cvdcms.repository.StaffShiftRepository;
+import com.cvdcms.repository.WorkShiftRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -89,7 +91,14 @@ public class WorkShiftService {
     private final StaffShiftRepository staffShiftRepository;
     private final BranchRepository branchRepository;
 
-    // In-memory per-branch overrides for canonical shift catalog (synced with Branch.sessionPolicies JSON & upcoming StaffShift)
+    @Autowired(required = false)
+    private WorkShiftRepository workShiftRepository;
+
+    public void setWorkShiftRepository(WorkShiftRepository workShiftRepository) {
+        this.workShiftRepository = workShiftRepository;
+    }
+
+    // In-memory fallback per-branch overrides when WorkShiftRepository is not injected (unit tests)
     private final Map<String, ShiftTemplateOverride> templateOverrides = new ConcurrentHashMap<>();
 
     private record ShiftTemplateOverride(String shiftName, LocalTime startTime, LocalTime endTime, boolean active) {}
@@ -101,10 +110,16 @@ public class WorkShiftService {
         this.branchRepository = branchRepository;
     }
 
-    // Lấy toàn bộ ca chuẩn (MORNING / AFTERNOON / EVENING) của 1 chi nhánh.
+    // Lấy toàn bộ ca chuẩn (lưu DB work_shifts nếu có WorkShiftRepository) của 1 chi nhánh.
     @Transactional
     public List<WorkShiftView> getShiftsByBranch(Long branchId) {
         Branch branch = findBranch(branchId);
+        if (workShiftRepository != null) {
+            return ensureDefaultShiftsInDb(branch).stream()
+                    .map(this::toWorkShiftView)
+                    .sorted(Comparator.comparing(WorkShiftView::getStartTime))
+                    .toList();
+        }
         List<WorkShiftView> result = new ArrayList<>();
         for (ShiftCode code : DEFAULT_SHIFT_CODES) {
             result.add(buildCanonicalWorkShift(branch, code));
@@ -113,7 +128,7 @@ public class WorkShiftService {
         return result;
     }
 
-    // Tạo ca mới (ánh xạ vào ShiftCode chuẩn và đồng bộ SessionWindowView + StaffShift tương lai)
+    // Tạo ca mới (lưu work_shifts nếu có repository, đồng bộ SessionWindowView + StaffShift tương lai)
     @Transactional
     public WorkShiftView create(Long branchId, String shiftCode, String shiftName, LocalTime startTime, LocalTime endTime) {
         Branch branch = findBranch(branchId);
@@ -124,6 +139,27 @@ public class WorkShiftService {
         }
         validateTime(startTime, endTime);
         ShiftCode resolved = ShiftCode.fromCodeOrName(finalCode, finalName, startTime, endTime);
+        if (workShiftRepository != null) {
+            ensureDefaultShiftsInDb(branch);
+            if (workShiftRepository.existsByBranch_BranchIdAndShiftCodeIgnoreCase(branchId, finalCode)) {
+                throw new IllegalArgumentException("Mã ca '" + finalCode + "' đã tồn tại tại chi nhánh này.");
+            }
+            if (workShiftRepository.existsByBranch_BranchIdAndShiftNameIgnoreCase(branchId, finalName)) {
+                throw new IllegalArgumentException("Tên ca '" + finalName + "' đã tồn tại tại chi nhánh này.");
+            }
+            WorkShift ws = new WorkShift();
+            ws.setBranch(branch);
+            ws.setShiftCode(finalCode);
+            ws.setShiftName(finalName);
+            ws.setStartTime(startTime);
+            ws.setEndTime(endTime);
+            ws.setIsActive(true);
+            WorkShift saved = workShiftRepository.save(ws);
+            syncUpcomingStaffShifts(branchId, resolved, startTime, endTime);
+            WorkShiftView view = toWorkShiftView(saved);
+            syncSessionWindowForShift(view);
+            return view;
+        }
         templateOverrides.put(overrideKey(branchId, resolved),
                 new ShiftTemplateOverride(finalName, startTime, endTime, true));
         syncUpcomingStaffShifts(branchId, resolved, startTime, endTime);
@@ -141,6 +177,27 @@ public class WorkShiftService {
             throw new IllegalArgumentException("Mã ca và tên ca không được để trống.");
         }
         validateTime(startTime, endTime);
+        if (workShiftRepository != null) {
+            WorkShift ws = workShiftRepository.findByIdWithBranch(shiftId)
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ca làm việc #" + shiftId));
+            Long branchId = ws.getBranch().getBranchId();
+            if (workShiftRepository.existsByBranch_BranchIdAndShiftCodeIgnoreCaseAndWorkShiftIdNot(branchId, finalCode, shiftId)) {
+                throw new IllegalArgumentException("Mã ca '" + finalCode + "' đã tồn tại tại chi nhánh này.");
+            }
+            if (workShiftRepository.existsByBranch_BranchIdAndShiftNameIgnoreCaseAndWorkShiftIdNot(branchId, finalName, shiftId)) {
+                throw new IllegalArgumentException("Tên ca '" + finalName + "' đã tồn tại tại chi nhánh này.");
+            }
+            ws.setShiftCode(finalCode);
+            ws.setShiftName(finalName);
+            ws.setStartTime(startTime);
+            ws.setEndTime(endTime);
+            WorkShift saved = workShiftRepository.save(ws);
+            ShiftCode resolved = ShiftCode.fromCodeOrName(finalCode, finalName, startTime, endTime);
+            syncUpcomingStaffShifts(branchId, resolved, startTime, endTime);
+            WorkShiftView view = toWorkShiftView(saved);
+            syncSessionWindowForShift(view);
+            return view;
+        }
         ShiftCode resolved = ShiftCode.fromLegacyShiftId(shiftId);
         List<Branch> branches = branchRepository.findAll();
         Branch targetBranch = branches.isEmpty() ? null : branches.get(0);
@@ -165,6 +222,21 @@ public class WorkShiftService {
     // Bật / Tắt trạng thái ca chuẩn
     @Transactional
     public WorkShiftView toggleActive(Long shiftId) {
+        if (workShiftRepository != null) {
+            WorkShift ws = workShiftRepository.findByIdWithBranch(shiftId)
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ca làm việc #" + shiftId));
+            WorkShiftView current = toWorkShiftView(ws);
+            boolean nextActive = !Boolean.TRUE.equals(ws.getIsActive());
+            if (nextActive && isOverLaborLimitShift(current)) {
+                throw new IllegalArgumentException("Không thể bật ca '" + current.getShiftName()
+                        + "' vì thời lượng vượt quá 12 giờ/ngày theo Điều 105 & 107 Bộ luật Lao động.");
+            }
+            ws.setIsActive(nextActive);
+            WorkShift saved = workShiftRepository.save(ws);
+            WorkShiftView updated = toWorkShiftView(saved);
+            syncSessionWindowForShift(updated);
+            return updated;
+        }
         ShiftCode resolved = ShiftCode.fromLegacyShiftId(shiftId);
         List<Branch> branches = branchRepository.findAll();
         Branch targetBranch = branches.isEmpty() ? null : branches.get(0);
@@ -182,9 +254,22 @@ public class WorkShiftService {
         return current;
     }
 
-    // Xóa ca (vô hiệu hóa cấu hình tùy chỉnh, trả về mặc định)
+    // Xóa ca (xóa trong DB nếu có repository, hoặc trả về mặc định)
     @Transactional
     public void delete(Long shiftId) {
+        if (workShiftRepository != null) {
+            WorkShift ws = workShiftRepository.findByIdWithBranch(shiftId)
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ca làm việc #" + shiftId));
+            WorkShiftView view = toWorkShiftView(ws);
+            Branch branch = ws.getBranch();
+            PreferredSession session = resolveSession(view);
+            workShiftRepository.delete(ws);
+            if (branch != null && session != null) {
+                syncSingleSessionFromBranchShifts(branch, session, true);
+                branchRepository.save(branch);
+            }
+            return;
+        }
         ShiftCode resolved = ShiftCode.fromLegacyShiftId(shiftId);
         templateOverrides.keySet().removeIf(k -> k.endsWith(":" + resolved.name()));
     }
@@ -450,9 +535,58 @@ public class WorkShiftService {
         branchRepository.save(shift.getBranch());
     }
 
+    private List<WorkShift> ensureDefaultShiftsInDb(Branch branch) {
+        if (workShiftRepository == null || branch == null || branch.getBranchId() == null) {
+            return List.of();
+        }
+        List<WorkShift> existing = workShiftRepository.findByBranchIdWithBranchOrderByStartTimeAsc(branch.getBranchId());
+        if (existing != null && !existing.isEmpty()) {
+            return existing;
+        }
+        List<WorkShift> defaults = new ArrayList<>();
+        for (ShiftCode code : DEFAULT_SHIFT_CODES) {
+            WorkShiftView canonical = buildCanonicalWorkShift(branch, code);
+            WorkShift ws = new WorkShift();
+            ws.setBranch(branch);
+            ws.setShiftCode(code.name());
+            ws.setShiftName(canonical.getShiftName());
+            ws.setStartTime(canonical.getStartTime());
+            ws.setEndTime(canonical.getEndTime());
+            ws.setIsActive(Boolean.TRUE.equals(canonical.getIsActive()));
+            defaults.add(ws);
+        }
+        return workShiftRepository.saveAll(defaults);
+    }
+
+    private WorkShiftView toWorkShiftView(WorkShift entity) {
+        WorkShiftView ws = new WorkShiftView();
+        ws.setShiftId(entity.getWorkShiftId());
+        ws.setBranch(entity.getBranch());
+        ws.setShiftCode(entity.getShiftCode());
+        ws.setShiftName(entity.getShiftName());
+        ws.setStartTime(entity.getStartTime());
+        ws.setEndTime(entity.getEndTime());
+        ws.setIsActive(entity.getIsActive());
+        return ws;
+    }
+
     private void syncSingleSessionFromBranchShifts(Branch branch, PreferredSession session, boolean deactivateIfMissing) {
         ShiftCode code = toShiftCode(session);
-        WorkShiftView chosen = code != null ? buildCanonicalWorkShift(branch, code) : null;
+        WorkShiftView chosen = null;
+        if (workShiftRepository != null && branch != null && branch.getBranchId() != null) {
+            List<WorkShift> dbShifts = workShiftRepository.findByBranchIdWithBranchOrderByStartTimeAsc(branch.getBranchId());
+            if (dbShifts != null && !dbShifts.isEmpty()) {
+                chosen = dbShifts.stream()
+                        .filter(ws -> Boolean.TRUE.equals(ws.getIsActive()))
+                        .map(this::toWorkShiftView)
+                        .filter(v -> resolveSession(v) == session)
+                        .findFirst()
+                        .orElse(null);
+            }
+        }
+        if (chosen == null && workShiftRepository == null && code != null) {
+            chosen = buildCanonicalWorkShift(branch, code);
+        }
 
         List<BranchSessionPoliciesVO.SessionWindowVO> windows = branch.getSessionPoliciesSafe().getWindowsSafe();
         BranchSessionPoliciesVO.SessionWindowVO window = windows.stream()

@@ -39,6 +39,10 @@ public class StaffShift {
     @JoinColumn(name = "staff_id", nullable = false)
     private StaffProfile staff;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "work_shift_id")
+    private WorkShift workShift;
+
     @Column(name = "room_resource_id")
     private Long roomResourceId;
 

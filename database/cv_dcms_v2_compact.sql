@@ -1,6 +1,6 @@
 -- ============================================================================
 -- CV-DCMS (Cuong Viet Dental Clinic Management System)
--- Compact Relational Schema v2.1 (33 Tables, Max <= 18 Columns/Table)
+-- Compact Relational Schema v2.2 (37 Tables, Max <= 18 Columns/Table)
 -- Target DBMS: MySQL 8.0+ / MariaDB 10.6+ (InnoDB, utf8mb4_unicode_ci)
 -- Consolidated from 127 legacy tables -> 33 clean 3NF + Value Object tables
 -- ============================================================================
@@ -137,13 +137,32 @@ CREATE TABLE `staff_profiles` (
     FOREIGN KEY (`primary_branch_id`) REFERENCES `branches` (`branch_id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 5. staff_shifts (16 cot)
--- Gop tu: work_shifts, staff_schedules, doctor_shift_assignments,
+-- 5a. work_shifts (9 cot - cau hinh ca lam viec theo chi nhanh)
+CREATE TABLE `work_shifts` (
+  `work_shift_id` BIGINT       NOT NULL AUTO_INCREMENT,
+  `branch_id`     BIGINT       NOT NULL,
+  `shift_code`    VARCHAR(30)  NOT NULL,
+  `shift_name`    VARCHAR(100) NOT NULL,
+  `start_time`    TIME         NOT NULL,
+  `end_time`      TIME         NOT NULL,
+  `is_active`     TINYINT(1)   NOT NULL DEFAULT 1,
+  `created_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`work_shift_id`),
+  UNIQUE KEY `uk_work_shifts_branch_code` (`branch_id`, `shift_code`),
+  INDEX `idx_work_shifts_branch_active` (`branch_id`, `is_active`),
+  CONSTRAINT `fk_work_shifts_branch`
+    FOREIGN KEY (`branch_id`) REFERENCES `branches` (`branch_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 5. staff_shifts (17 cot)
+-- Gop tu: staff_schedules, doctor_shift_assignments,
 --         doctor_room_assignments, attendance_records
 CREATE TABLE `staff_shifts` (
   `shift_id`               BIGINT       NOT NULL AUTO_INCREMENT,
   `branch_id`              BIGINT       NOT NULL,
   `staff_id`               BIGINT       NOT NULL,
+  `work_shift_id`          BIGINT       DEFAULT NULL,
   `room_resource_id`       BIGINT       DEFAULT NULL,
   `chair_resource_id`      BIGINT       DEFAULT NULL,
   `shift_date`             DATE         NOT NULL,
@@ -160,12 +179,15 @@ CREATE TABLE `staff_shifts` (
   PRIMARY KEY (`shift_id`),
   INDEX `idx_shifts_branch_date` (`branch_id`, `shift_date`, `shift_code`),
   INDEX `idx_shifts_staff_date` (`staff_id`, `shift_date`),
+  INDEX `idx_shifts_work_shift` (`work_shift_id`),
   INDEX `idx_shifts_room` (`room_resource_id`),
   INDEX `idx_shifts_chair` (`chair_resource_id`),
   CONSTRAINT `fk_shifts_branch`
     FOREIGN KEY (`branch_id`) REFERENCES `branches` (`branch_id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_shifts_staff`
     FOREIGN KEY (`staff_id`) REFERENCES `staff_profiles` (`staff_id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_shifts_work_shift`
+    FOREIGN KEY (`work_shift_id`) REFERENCES `work_shifts` (`work_shift_id`) ON DELETE SET NULL,
   CONSTRAINT `fk_shifts_room`
     FOREIGN KEY (`room_resource_id`) REFERENCES `clinic_resources` (`resource_id`) ON DELETE SET NULL,
   CONSTRAINT `fk_shifts_chair`
@@ -626,6 +648,21 @@ CREATE TABLE `queue_tickets` (
     FOREIGN KEY (`assigned_doctor_id`) REFERENCES `staff_profiles` (`staff_id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 20a. icd10_diseases (8 cot - danh muc ma benh ICD-10 Rang Ham Mat)
+CREATE TABLE `icd10_diseases` (
+  `icd10_id`         BIGINT       NOT NULL AUTO_INCREMENT,
+  `icd10_code`       VARCHAR(20)  NOT NULL,
+  `disease_name_vi`  VARCHAR(255) NOT NULL,
+  `disease_name_en`  VARCHAR(255) DEFAULT NULL,
+  `is_dental_common` TINYINT(1)   NOT NULL DEFAULT 0,
+  `is_active`        TINYINT(1)   NOT NULL DEFAULT 1,
+  `created_at`       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`icd10_id`),
+  UNIQUE KEY `uk_icd10_code` (`icd10_code`),
+  INDEX `idx_icd10_common_active` (`is_active`, `is_dental_common`, `icd10_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 20. visit_diagnoses (10 cot - dung icd10_code truc tiep, bo FK bac cau patient_id)
 CREATE TABLE `visit_diagnoses` (
   `diagnosis_id`   BIGINT       NOT NULL AUTO_INCREMENT,
@@ -749,6 +786,30 @@ CREATE TABLE `performed_services` (
     FOREIGN KEY (`doctor_id`) REFERENCES `staff_profiles` (`staff_id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_perf_assistant`
     FOREIGN KEY (`assistant_id`) REFERENCES `staff_profiles` (`staff_id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 23a. service_commissions (10 cot - hoa hong dich vu ben vung trong DB)
+CREATE TABLE `service_commissions` (
+  `commission_id`     BIGINT        NOT NULL AUTO_INCREMENT,
+  `performed_id`      BIGINT        NOT NULL,
+  `staff_id`          BIGINT        NOT NULL,
+  `payroll_id`        BIGINT        DEFAULT NULL,
+  `role_type`         VARCHAR(30)   NOT NULL DEFAULT 'MAIN_DOCTOR',
+  `commission_amount` DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+  `status`            VARCHAR(30)   NOT NULL DEFAULT 'PENDING',
+  `calculated_at`     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `notes`             VARCHAR(255)  DEFAULT NULL,
+  `created_at`        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`commission_id`),
+  UNIQUE KEY `uk_sc_performed_staff_role` (`performed_id`, `staff_id`, `role_type`),
+  INDEX `idx_sc_staff_status_calc` (`staff_id`, `status`, `calculated_at`),
+  INDEX `idx_sc_payroll` (`payroll_id`),
+  CONSTRAINT `fk_sc_performed`
+    FOREIGN KEY (`performed_id`) REFERENCES `performed_services` (`performed_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_sc_staff`
+    FOREIGN KEY (`staff_id`) REFERENCES `staff_profiles` (`staff_id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_sc_payroll`
+    FOREIGN KEY (`payroll_id`) REFERENCES `payrolls` (`payroll_id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 24. labo_orders (16 cot)

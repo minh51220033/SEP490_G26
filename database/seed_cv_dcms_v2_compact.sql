@@ -122,18 +122,31 @@ INSERT INTO `staff_profiles` (
  JSON_OBJECT('branches', JSON_ARRAY(1)), 'ACTIVE');
 
 -- ============================================================================
+-- 5a. work_shifts
+-- ============================================================================
+INSERT INTO `work_shifts` (
+  `work_shift_id`, `branch_id`, `shift_code`, `shift_name`, `start_time`, `end_time`, `is_active`
+) VALUES
+(1, 1, 'MORNING', 'Ca Sáng (08:00 - 12:00)', '08:00:00', '12:00:00', 1),
+(2, 1, 'AFTERNOON', 'Ca Chiều (13:30 - 17:30)', '13:30:00', '17:30:00', 1),
+(3, 1, 'EVENING', 'Ca Tối (18:00 - 20:30)', '18:00:00', '20:30:00', 1),
+(4, 2, 'MORNING', 'Ca Sáng (08:00 - 12:00)', '08:00:00', '12:00:00', 1),
+(5, 2, 'AFTERNOON', 'Ca Chiều (13:30 - 17:30)', '13:30:00', '17:30:00', 1),
+(6, 2, 'EVENING', 'Ca Tối (18:00 - 20:30)', '18:00:00', '20:30:00', 1);
+
+-- ============================================================================
 -- 5. staff_shifts
 -- ============================================================================
 INSERT INTO `staff_shifts` (
-  `shift_id`, `branch_id`, `staff_id`, `room_resource_id`, `chair_resource_id`,
+  `shift_id`, `branch_id`, `staff_id`, `work_shift_id`, `room_resource_id`, `chair_resource_id`,
   `shift_date`, `shift_code`, `start_time`, `end_time`, `actual_check_in`,
   `attendance_status`, `status`, `notes`
 ) VALUES
-(1, 1, 2, 1, 5, CURDATE(), 'MORNING', '08:00:00', '12:00:00', CONCAT(CURDATE(), ' 07:52:00'), 'CHECKED_IN', 'ACTIVE', 'Ca sáng BS Khôi – P101 Ghế 01'),
-(2, 1, 2, 1, 5, CURDATE(), 'AFTERNOON', '13:30:00', '17:30:00', NULL, 'SCHEDULED', 'ACTIVE', 'Ca chiều BS Khôi – P101 Ghế 01'),
-(3, 1, 3, 2, 7, CURDATE(), 'MORNING', '08:00:00', '12:00:00', CONCAT(CURDATE(), ' 07:55:00'), 'CHECKED_IN', 'ACTIVE', 'Ca sáng BS Nam – P102 Ghế Phẫu Thuật'),
-(4, 1, 4, 1, 5, CURDATE(), 'FULL_DAY', '08:00:00', '17:30:00', CONCAT(CURDATE(), ' 07:45:00'), 'CHECKED_IN', 'ACTIVE', 'Điều dưỡng hỗ trợ P101'),
-(5, 1, 5, NULL, NULL, CURDATE(), 'FULL_DAY', '08:00:00', '17:30:00', CONCAT(CURDATE(), ' 07:40:00'), 'CHECKED_IN', 'ACTIVE', 'Lễ tân quầy Q1');
+(1, 1, 2, 1, 1, 5, CURDATE(), 'MORNING', '08:00:00', '12:00:00', CONCAT(CURDATE(), ' 07:52:00'), 'CHECKED_IN', 'ACTIVE', 'Ca sáng BS Khôi – P101 Ghế 01'),
+(2, 1, 2, 2, 1, 5, CURDATE(), 'AFTERNOON', '13:30:00', '17:30:00', NULL, 'SCHEDULED', 'ACTIVE', 'Ca chiều BS Khôi – P101 Ghế 01'),
+(3, 1, 3, 1, 2, 7, CURDATE(), 'MORNING', '08:00:00', '12:00:00', CONCAT(CURDATE(), ' 07:55:00'), 'CHECKED_IN', 'ACTIVE', 'Ca sáng BS Nam – P102 Ghế Phẫu Thuật'),
+(4, 1, 4, NULL, 1, 5, CURDATE(), 'FULL_DAY', '08:00:00', '17:30:00', CONCAT(CURDATE(), ' 07:45:00'), 'CHECKED_IN', 'ACTIVE', 'Điều dưỡng hỗ trợ P101'),
+(5, 1, 5, NULL, NULL, NULL, CURDATE(), 'FULL_DAY', '08:00:00', '17:30:00', CONCAT(CURDATE(), ' 07:40:00'), 'CHECKED_IN', 'ACTIVE', 'Lễ tân quầy Q1');
 
 -- ============================================================================
 -- 6. leave_requests
@@ -407,6 +420,28 @@ INSERT INTO `queue_tickets` (
  CONCAT(CURDATE(), ' 08:55:00'), CONCAT(CURDATE(), ' 09:00:00'), CONCAT(CURDATE(), ' 09:50:00'));
 
 -- ============================================================================
+-- 20a. icd10_diseases
+-- ============================================================================
+INSERT INTO `icd10_diseases` (
+  `icd10_code`, `disease_name_vi`, `disease_name_en`, `is_dental_common`, `is_active`
+) VALUES
+('K01.0', 'Răng ngầm', 'Embedded teeth', 1, 1),
+('K01.1', 'Răng mọc kẹt / Răng khôn mọc lệch ngầm', 'Impacted teeth', 1, 1),
+('K02.0', 'Sâu men răng', 'Caries limited to enamel', 1, 1),
+('K02.1', 'Sâu ngà răng', 'Caries of dentine', 1, 1),
+('K02.9', 'Sâu răng không đặc hiệu', 'Dental caries, unspecified', 1, 1),
+('K03.6', 'Cao răng và mảng bám trên răng', 'Deposits [accretions] on teeth', 1, 1),
+('K04.0', 'Viêm tủy răng', 'Pulpitis', 1, 1),
+('K04.1', 'Hoại tử tủy răng', 'Necrosis of pulp', 1, 1),
+('K04.5', 'Viêm quanh chóp mạn tính', 'Chronic apical periodontitis', 1, 1),
+('K05.0', 'Viêm nướu cấp tính', 'Acute gingivitis', 1, 1),
+('K05.1', 'Viêm nướu mạn tính', 'Chronic gingivitis', 1, 1),
+('K05.2', 'Viêm nha chu cấp tính', 'Acute periodontitis', 1, 1),
+('K05.3', 'Viêm nha chu mạn tính', 'Chronic periodontitis', 1, 1),
+('K07.2', 'Bất thường tương quan cung răng (sai khớp cắn)', 'Anomalies of dental arch relationship', 1, 1),
+('K07.3', 'Bất thường vị trí răng (răng chen chúc, lệch lạc)', 'Anomalies of tooth position', 1, 1);
+
+-- ============================================================================
 -- 20. visit_diagnoses
 -- ============================================================================
 INSERT INTO `visit_diagnoses` (
@@ -467,6 +502,16 @@ INSERT INTO `performed_services` (
  NULL,
  JSON_OBJECT('workflowCode', 'WF-NHORANG-01', 'completedSteps', JSON_ARRAY(1, 2, 3), 'bleedingControl', 'GOOD'),
  'COMPLETED', 'Khâu 2 mũi chỉ tự tiêu, cầm máu tốt', CONCAT(CURDATE(), ' 09:45:00'));
+
+-- ============================================================================
+-- 23a. service_commissions
+-- ============================================================================
+INSERT INTO `service_commissions` (
+  `commission_id`, `performed_id`, `staff_id`, `payroll_id`, `role_type`,
+  `commission_amount`, `status`, `calculated_at`, `notes`
+) VALUES
+(1, 1, 3, NULL, 'MAIN_DOCTOR', 7500.00, 'PENDING', CONCAT(CURDATE(), ' 09:10:00'), 'Hoa hồng chụp phim X-Quang răng 48'),
+(2, 2, 3, NULL, 'MAIN_DOCTOR', 250000.00, 'PENDING', CONCAT(CURDATE(), ' 09:45:00'), 'Hoa hồng tiểu phẫu nhổ răng khôn 48');
 
 -- ============================================================================
 -- 24. labo_orders

@@ -135,9 +135,28 @@ public class StaffScheduleService {
                 continue;
             }
             Map<Long, List<StaffScheduleView>> row = matrix.get(s.getShiftDate());
-            Long canonicalShiftId = s.getShiftCode() != null ? s.getShiftCode().getCanonicalId() : ShiftCode.MORNING.getCanonicalId();
-            if (row != null && row.containsKey(canonicalShiftId)) {
-                row.get(canonicalShiftId).add(toScheduleView(s));
+            if (row == null) {
+                continue;
+            }
+            Long targetShiftKey = null;
+            if (s.getWorkShift() != null && row.containsKey(s.getWorkShift().getWorkShiftId())) {
+                targetShiftKey = s.getWorkShift().getWorkShiftId();
+            } else {
+                Long canonicalShiftId = s.getShiftCode() != null ? s.getShiftCode().getCanonicalId() : ShiftCode.MORNING.getCanonicalId();
+                if (row.containsKey(canonicalShiftId)) {
+                    targetShiftKey = canonicalShiftId;
+                } else if (s.getShiftCode() != null) {
+                    for (WorkShiftView sh : shifts) {
+                        ShiftCode shCode = ShiftCode.fromCodeOrName(sh.getShiftCode(), sh.getShiftName(), sh.getStartTime(), sh.getEndTime());
+                        if (shCode == s.getShiftCode() && row.containsKey(sh.getShiftId())) {
+                            targetShiftKey = sh.getShiftId();
+                            break;
+                        }
+                    }
+                }
+            }
+            if (targetShiftKey != null) {
+                row.get(targetShiftKey).add(toScheduleView(s));
             }
         }
         return matrix;
@@ -184,7 +203,7 @@ public class StaffScheduleService {
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân viên."));
 
         WorkShiftView shift = resolveShiftTemplate(branch, shiftId);
-        ShiftCode shiftCode = ShiftCode.fromLegacyShiftId(shiftId);
+        ShiftCode shiftCode = ShiftCode.fromCodeOrName(shift.getShiftCode(), shift.getShiftName(), shift.getStartTime(), shift.getEndTime());
 
         if (staff.getStatus() != StaffStatus.ACTIVE) {
             throw new IllegalArgumentException("Nhân viên không ở trạng thái đang làm việc.");
@@ -425,15 +444,23 @@ public class StaffScheduleService {
     // ===================== HELPERS =====================
 
     private WorkShiftView resolveShiftTemplate(Branch branch, Long shiftId) {
-        ShiftCode code = ShiftCode.fromLegacyShiftId(shiftId);
+        if (shiftId == null) {
+            throw new IllegalArgumentException("Không tìm thấy ca làm việc.");
+        }
         if (workShiftService != null) {
             for (WorkShiftView ws : workShiftService.getShiftsByBranch(branch.getBranchId())) {
-                if (Objects.equals(ws.getShiftId(), code.getCanonicalId())) {
+                if (Objects.equals(ws.getShiftId(), shiftId)) {
                     return ws;
                 }
             }
+            throw new IllegalArgumentException("Không tìm thấy ca làm việc tại chi nhánh này.");
         }
-        return buildShiftView(branch, code, code.getDefaultStartTime(), code.getDefaultEndTime());
+        for (ShiftCode code : ShiftCode.values()) {
+            if (code.getCanonicalId() == shiftId) {
+                return buildShiftView(branch, code, code.getDefaultStartTime(), code.getDefaultEndTime());
+            }
+        }
+        throw new IllegalArgumentException("Không tìm thấy ca làm việc.");
     }
 
     private StaffScheduleView toScheduleView(StaffShift ss) {
