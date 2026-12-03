@@ -1,6 +1,7 @@
 package com.cvdcms.entity.vo;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.entity.enums.DoctorServicePermissionStatus;
@@ -38,6 +39,7 @@ public class StaffEmploymentProfileVO {
     @Builder.Default
     private List<ServicePermissionVO> servicePermissions = new ArrayList<>();
 
+    @JsonIgnore
     public List<BranchAssignmentVO> getOrCreateBranchAssignments() {
         if (this.branchAssignments == null) {
             this.branchAssignments = new ArrayList<>();
@@ -45,6 +47,7 @@ public class StaffEmploymentProfileVO {
         return this.branchAssignments;
     }
 
+    @JsonIgnore
     public List<ServicePermissionVO> getOrCreateServicePermissions() {
         if (this.servicePermissions == null) {
             this.servicePermissions = new ArrayList<>();

@@ -253,8 +253,8 @@
                                                     th:data-description="${exp.description != null ? exp.description : ''}"
                                                     th:data-is-cancelled="${exp.isCancelled}"
                                                     th:data-cancel-reason="${exp.cancelledReason != null ? exp.cancelledReason : ''}"
-                                                    th:data-payroll-period-id="${exp.payrollPeriod != null ? exp.payrollPeriod.periodId : ''}"
-                                                    th:data-payroll-period-name="${exp.payrollPeriod != null ? exp.payrollPeriod.periodName : ''}"
+                                                    th:data-payroll-period-id="${exp.payrollPeriodId != null ? exp.payrollPeriodId : ''}"
+                                                    th:data-payroll-period-name="${exp.payroll != null ? exp.payroll.periodCode : (exp.payrollMonth != null ? exp.payrollMonth : '')}"
                                                     onclick="handleViewExpenseDetail(this)"
                                                     title="Xem chi tiết phiếu chi">
                                                     <i class="bi bi-eye"></i>

@@ -52,9 +52,18 @@ public interface ServiceRepository extends JpaRepository<Service, Long> {
             EXISTS (SELECT 1 FROM appointments WHERE service_id = :serviceId)
             OR EXISTS (SELECT 1 FROM treatment_plan_items WHERE service_id = :serviceId)
             OR EXISTS (SELECT 1 FROM performed_services WHERE service_id = :serviceId)
-            OR EXISTS (SELECT 1 FROM paraclinical_order_items WHERE service_id = :serviceId)
             OR EXISTS (SELECT 1 FROM invoice_items WHERE service_id = :serviceId)
-            OR EXISTS (SELECT 1 FROM promotions WHERE applicable_service_id = :serviceId)
+            OR EXISTS (
+                SELECT 1 FROM promotions
+                WHERE conditions_json IS NOT NULL
+                  AND (
+                      JSON_EXTRACT(conditions_json, '$.applicableServiceId') = :serviceId
+                      OR (
+                          JSON_EXTRACT(conditions_json, '$.applicableServiceIds') IS NOT NULL
+                          AND JSON_CONTAINS(JSON_EXTRACT(conditions_json, '$.applicableServiceIds'), CAST(:serviceId AS JSON))
+                      )
+                  )
+            )
         THEN 1 ELSE 0 END
         """, nativeQuery = true)
     int hasUsageReferences(@Param("serviceId") Long serviceId);

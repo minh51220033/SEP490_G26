@@ -1,6 +1,7 @@
 package com.cvdcms.entity.vo;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -24,6 +25,7 @@ public class UserAccessControlVO {
     private List<ActiveTokenInfo> activeTokens;
     private CommentBanInfo commentBan;
 
+    @JsonIgnore
     public List<String> getOrCreateExtraRoles() {
         if (this.extraRoles == null) {
             this.extraRoles = new ArrayList<>();
@@ -31,6 +33,7 @@ public class UserAccessControlVO {
         return this.extraRoles;
     }
 
+    @JsonIgnore
     public List<String> getOrCreateGrantedPermissions() {
         if (this.grantedPermissions == null) {
             this.grantedPermissions = new ArrayList<>();
@@ -38,6 +41,7 @@ public class UserAccessControlVO {
         return this.grantedPermissions;
     }
 
+    @JsonIgnore
     public List<String> getOrCreateRevokedPermissions() {
         if (this.revokedPermissions == null) {
             this.revokedPermissions = new ArrayList<>();
@@ -45,6 +49,7 @@ public class UserAccessControlVO {
         return this.revokedPermissions;
     }
 
+    @JsonIgnore
     public List<ActiveTokenInfo> getOrCreateActiveTokens() {
         if (this.activeTokens == null) {
             this.activeTokens = new ArrayList<>();

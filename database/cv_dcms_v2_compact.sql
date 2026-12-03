@@ -253,8 +253,9 @@ CREATE TABLE `payrolls` (
 
 
 -- ============================================================================
--- PHAN HE 3: DANH MUC DICH VU & QUY TRINH CHUAN (1 BANG)
--- (workflow_templates gop 1:1 vao services; icd10_diseases dung danh muc chuan BYT tinh)
+-- PHAN HE 3: DANH MUC DICH VU & QUY TRINH CHUAN (2 BANG)
+-- (workflow_templates gop 1:1 vao services; them clinical_workflow_frame_fields
+--  cho cau hinh 5 khung thao tac quy trinh lam sang)
 -- ============================================================================
 
 -- 8. services (17 cot)
@@ -267,7 +268,7 @@ CREATE TABLE `services` (
   `category_name`            VARCHAR(120)  NOT NULL,
   `service_code`             VARCHAR(30)   NOT NULL,
   `service_name`             VARCHAR(200)  NOT NULL,
-  `service_type`             ENUM('PROCEDURE','PARACLINICAL','COMBO','PRODUCT') NOT NULL DEFAULT 'PROCEDURE',
+  `service_type`             ENUM('PROCEDURE','LAB','XRAY','CONSULTATION','PRODUCT','PARACLINICAL','COMBO') NOT NULL DEFAULT 'PROCEDURE',
   `unit`                     VARCHAR(30)   NOT NULL DEFAULT 'Lần',
   `base_price`               DECIMAL(15,2) NOT NULL DEFAULT 0.00,
   `requires_tooth`           TINYINT(1)    NOT NULL DEFAULT 0,
@@ -283,6 +284,14 @@ CREATE TABLE `services` (
   UNIQUE KEY `uk_services_code` (`service_code`),
   INDEX `idx_services_category_active` (`category_code`, `is_active`),
   INDEX `idx_services_type_bookable` (`service_type`, `is_bookable_online`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 8a. clinical_workflow_frame_fields (3 cot - cau hinh truong tuy bien cho 5 khung thao tac quy trinh)
+CREATE TABLE `clinical_workflow_frame_fields` (
+  `frame_key`          VARCHAR(40) NOT NULL,
+  `custom_fields_json` TEXT        DEFAULT NULL,
+  `updated_at`         TIMESTAMP   NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`frame_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -621,7 +630,7 @@ CREATE TABLE `queue_tickets` (
   `visit_id`           BIGINT       NOT NULL,
   `branch_id`          BIGINT       NOT NULL,
   `assigned_doctor_id` BIGINT       DEFAULT NULL,
-  `queue_type`         ENUM('EXAM','PARACLINICAL','PHARMACY','CASHIER') NOT NULL DEFAULT 'EXAM',
+  `queue_type`         ENUM('RECEPTION','EXAM','PARACLINICAL','RESULT_READING','TREATMENT','PAYMENT','PHARMACY','CASHIER') NOT NULL DEFAULT 'EXAM',
   `queue_date`         DATE         NOT NULL,
   `ticket_number`      INT          NOT NULL,
   `display_number`     VARCHAR(20)  NOT NULL,
@@ -629,7 +638,7 @@ CREATE TABLE `queue_tickets` (
   `is_emergency`       TINYINT(1)   NOT NULL DEFAULT 0,
   `priority_score`     INT          NOT NULL DEFAULT 0,
   `priority_reason`    VARCHAR(150) DEFAULT NULL,
-  `status`             ENUM('WAITING','CALLED','IN_SERVICE','PAUSED','COMPLETED','SKIPPED','ABSENT') NOT NULL DEFAULT 'WAITING',
+  `status`             ENUM('WAITING','CALLED','IN_SERVICE','PAUSED','DONE','CANCELLED','COMPLETED','SKIPPED','ABSENT') NOT NULL DEFAULT 'WAITING',
   `pause_reason`       VARCHAR(255) DEFAULT NULL,
   `issued_at`          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `called_at`          DATETIME     DEFAULT NULL,
@@ -670,7 +679,7 @@ CREATE TABLE `visit_diagnoses` (
   `doctor_id`      BIGINT       NOT NULL,
   `icd10_code`     VARCHAR(20)  DEFAULT NULL,
   `diagnosis_text` VARCHAR(255) NOT NULL,
-  `diagnosis_type` ENUM('MAIN','SECONDARY') NOT NULL DEFAULT 'MAIN',
+  `diagnosis_type` ENUM('MAIN','SECONDARY','DIFFERENTIAL') NOT NULL DEFAULT 'MAIN',
   `tooth_numbers`  VARCHAR(150) DEFAULT NULL,
   `surface_codes`  VARCHAR(50)  DEFAULT NULL,
   `notes`          TEXT         DEFAULT NULL,
@@ -1077,9 +1086,9 @@ CREATE TABLE `chat_messages` (
   `conversation_id`  BIGINT   NOT NULL,
   `sender_user_id`   BIGINT   DEFAULT NULL,
   `sender_id`        BIGINT   DEFAULT NULL,
-  `sender_type`      ENUM('PATIENT','STAFF','SYSTEM') NOT NULL,
+  `sender_type`      ENUM('PATIENT','STAFF','BOT','SYSTEM') NOT NULL,
   `message_type`     ENUM('TEXT','IMAGE','FILE','SYSTEM_EVENT') NOT NULL DEFAULT 'TEXT',
-  `content`          TEXT     NOT NULL,
+  `content`          TEXT     DEFAULT NULL,
   `message_text`     TEXT     DEFAULT NULL,
   `is_read`          TINYINT(1) NOT NULL DEFAULT 0,
   `is_edited`        TINYINT(1) DEFAULT 0,
@@ -1120,6 +1129,7 @@ CREATE TABLE `notifications` (
     FOREIGN KEY (`branch_id`) REFERENCES `branches` (`branch_id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 32a. system_notifications (12 cot - thong bao he thong cho Admin, Bac si, Le tan, CSKH)
 CREATE TABLE IF NOT EXISTS `system_notifications` (
   `notification_id`   BIGINT       NOT NULL AUTO_INCREMENT,
   `user_id`           BIGINT       NOT NULL,
