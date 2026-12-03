@@ -345,7 +345,7 @@
                                         </td>
                                         <td class="small" th:text="${p.branch != null ? p.branch.branchName : 'Cơ sở'}">Cơ sở Quận 1</td>
                                         <td class="text-end text-nowrap fw-bold text-success" th:text="${#numbers.formatDecimal(p.amount, 0, 'COMMA', 0, 'POINT')} + ' đ'">500.000 đ</td>
-                                        <td th:text="${p.cashier.fullName}">Thu ngân A</td>
+                                        <td th:text="${p.cashier != null ? p.cashier.fullName : (p.createdBy != null ? p.createdBy.username : 'N/A')}">Thu ngân A</td>
                                         <td class="text-center">
                                             <div class="d-inline-flex gap-1">
                                                 <button type="button" class="inv-btn inv-btn-sm inv-btn-tonal"

@@ -1,6 +1,7 @@
 package com.cvdcms.entity.vo;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.cvdcms.entity.enums.EquipmentType;
 import com.cvdcms.entity.enums.ResourceRequirementKind;
@@ -57,6 +58,7 @@ public class ServiceSchedulingConfigVO implements Serializable {
     @Builder.Default
     private List<ResourceRequirementVO> resourceRequirements = new ArrayList<>();
 
+    @JsonIgnore
     public List<ResourceRequirementVO> getOrCreateResourceRequirements() {
         if (resourceRequirements == null) {
             resourceRequirements = new ArrayList<>();

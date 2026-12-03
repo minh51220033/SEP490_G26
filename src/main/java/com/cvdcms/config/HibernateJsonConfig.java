@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.JsonSerializer;
+import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializerProvider;
 import com.fasterxml.jackson.databind.module.SimpleModule;
@@ -72,6 +73,7 @@ public class HibernateJsonConfig {
 
         mapper.registerModule(timeModule);
         mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        mapper.configure(MapperFeature.USE_GETTERS_AS_SETTERS, false);
         JacksonJsonFormatMapper formatMapper = new JacksonJsonFormatMapper(mapper);
         return hibernateProperties -> hibernateProperties.put(AvailableSettings.JSON_FORMAT_MAPPER, formatMapper);
     }

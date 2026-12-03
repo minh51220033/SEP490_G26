@@ -1,6 +1,7 @@
 package com.cvdcms.entity.vo;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -30,6 +31,7 @@ public class CmsPostMetaVO {
     private String tags;
     private String clinicResponse;
 
+    @JsonIgnore
     public List<Long> getOrCreateLikedUserIds() {
         if (this.likedUserIds == null) {
             this.likedUserIds = new ArrayList<>();

@@ -1,6 +1,7 @@
 package com.cvdcms.entity.vo;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -22,6 +23,7 @@ public class PatientOdontogramStateVO {
     private Long nextSequenceId;
     private LocalDateTime lastUpdatedAt;
 
+    @JsonIgnore
     public List<OdontogramEntry> getOrCreateEntries() {
         if (this.entries == null) {
             this.entries = new ArrayList<>();

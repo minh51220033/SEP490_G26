@@ -1,6 +1,7 @@
 package com.cvdcms.entity.vo;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.cvdcms.entity.enums.CommissionType;
 import lombok.AllArgsConstructor;
@@ -31,6 +32,7 @@ public class ServiceCommercialPolicyVO implements Serializable {
     @Builder.Default
     private List<CommissionPolicyVO> commissionPolicies = new ArrayList<>();
 
+    @JsonIgnore
     public List<ComboItemVO> getOrCreateComboItems() {
         if (comboItems == null) {
             comboItems = new ArrayList<>();
@@ -38,6 +40,7 @@ public class ServiceCommercialPolicyVO implements Serializable {
         return comboItems;
     }
 
+    @JsonIgnore
     public List<CommissionPolicyVO> getOrCreateCommissionPolicies() {
         if (commissionPolicies == null) {
             commissionPolicies = new ArrayList<>();

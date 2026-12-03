@@ -20,16 +20,15 @@ INSERT INTO `branches` (
   1, 'CN-Q1', 'Cơ sở Quận 1 – Nguyễn Trãi', '128 Nguyễn Trãi, Phường Bến Thành, Quận 1, TP.HCM',
   '02839251234', 'q1@cuongvietdental.vn', '0316889901',
   JSON_ARRAY(
-    JSON_OBJECT('bankCode', 'VCB', 'bankName', 'Vietcombank', 'accountNo', '0071001234567', 'accountHolder', 'PHONG KHAM RHM CUONG VIET', 'isDefault', true, 'vietQrEnabled', true)
+    JSON_OBJECT('accountId', 1, 'bankBin', '970436', 'bankName', 'Vietcombank', 'bankShortName', 'VCB', 'accountNumber', '0071001234567', 'accountHolderName', 'PHONG KHAM RHM CUONG VIET', 'isDefault', true, 'isActive', true)
   ),
   JSON_OBJECT(
-    'gracePeriodMinutes', 15,
-    'noShowCutoffMinutes', 45,
-    'sessions', JSON_ARRAY(
-      JSON_OBJECT('code', 'MORNING', 'start', '08:00', 'end', '12:00', 'branchCapacity', 20, 'doctorCapacity', 10),
-      JSON_OBJECT('code', 'AFTERNOON', 'start', '13:30', 'end', '17:30', 'branchCapacity', 20, 'doctorCapacity', 10),
-      JSON_OBJECT('code', 'EVENING', 'start', '18:00', 'end', '21:30', 'branchCapacity', 12, 'doctorCapacity', 6)
-    )
+    'windows', JSON_ARRAY(
+      JSON_OBJECT('windowId', 1, 'preferredSession', 'MORNING', 'startTime', '08:00:00', 'endTime', '12:00:00', 'isActive', true),
+      JSON_OBJECT('windowId', 2, 'preferredSession', 'AFTERNOON', 'startTime', '13:30:00', 'endTime', '17:30:00', 'isActive', true),
+      JSON_OBJECT('windowId', 3, 'preferredSession', 'EVENING', 'startTime', '18:00:00', 'endTime', '21:30:00', 'isActive', true)
+    ),
+    'datePolicies', JSON_ARRAY()
   ),
   JSON_ARRAY(),
   1
@@ -38,15 +37,14 @@ INSERT INTO `branches` (
   2, 'CN-TD', 'Cơ sở Thủ Đức – Võ Văn Ngân', '245 Võ Văn Ngân, Phường Linh Chiểu, TP. Thủ Đức, TP.HCM',
   '02838965566', 'thuduc@cuongvietdental.vn', '0316889902',
   JSON_ARRAY(
-    JSON_OBJECT('bankCode', 'MB', 'bankName', 'MB Bank', 'accountNo', '0909888777666', 'accountHolder', 'PHONG KHAM RHM CUONG VIET TD', 'isDefault', true, 'vietQrEnabled', true)
+    JSON_OBJECT('accountId', 2, 'bankBin', '970422', 'bankName', 'MB Bank', 'bankShortName', 'MB', 'accountNumber', '0909888777666', 'accountHolderName', 'PHONG KHAM RHM CUONG VIET TD', 'isDefault', true, 'isActive', true)
   ),
   JSON_OBJECT(
-    'gracePeriodMinutes', 15,
-    'noShowCutoffMinutes', 45,
-    'sessions', JSON_ARRAY(
-      JSON_OBJECT('code', 'MORNING', 'start', '08:00', 'end', '12:00', 'branchCapacity', 16, 'doctorCapacity', 8),
-      JSON_OBJECT('code', 'AFTERNOON', 'start', '13:30', 'end', '17:30', 'branchCapacity', 16, 'doctorCapacity', 8)
-    )
+    'windows', JSON_ARRAY(
+      JSON_OBJECT('windowId', 4, 'preferredSession', 'MORNING', 'startTime', '08:00:00', 'endTime', '12:00:00', 'isActive', true),
+      JSON_OBJECT('windowId', 5, 'preferredSession', 'AFTERNOON', 'startTime', '13:30:00', 'endTime', '17:30:00', 'isActive', true)
+    ),
+    'datePolicies', JSON_ARRAY()
   ),
   JSON_ARRAY(),
   1
@@ -183,54 +181,74 @@ INSERT INTO `services` (
   `service_type`, `unit`, `base_price`, `requires_tooth`, `is_paraclinical`, `is_bookable_online`,
   `scheduling_config_json`, `commercial_policy_json`, `clinical_specs_json`, `workflow_definition_json`, `is_active`
 ) VALUES
-(1, 'GENERAL', 'Khám & Tư vấn', 'DV-KHAM', 'Khám & tư vấn răng hàm mặt tổng quát', 'PROCEDURE', 'Lần', 100000.00, 0, 0, 1,
- JSON_OBJECT('prepMinutes', 5, 'procedureMinutes', 20, 'turnoverMinutes', 5, 'allowSameVisit', true),
- JSON_OBJECT('vatRate', 0, 'doctorCommissionRate', 0.10),
- JSON_OBJECT('requiresFdiChart', true),
- JSON_OBJECT('workflowCode', 'WF-KHAM-01', 'version', 1, 'flowMode', 'SINGLE_VISIT',
-   'steps', JSON_ARRAY(
-     JSON_OBJECT('order', 1, 'name', 'Khai thác bệnh sử & sinh hiệu'),
-     JSON_OBJECT('order', 2, 'name', 'Khám lâm sàng & lập sơ đồ răng FDI'),
-     JSON_OBJECT('order', 3, 'name', 'Tư vấn kế hoạch điều trị')
+(1, 'GENERAL', 'Khám & Tư vấn', 'DV-KHAM', 'Khám & tư vấn răng hàm mặt tổng quát', 'CONSULTATION', 'Lần', 100000.00, 0, 0, 1,
+ JSON_OBJECT('estimatedDurationMinutes', 30, 'preparationDurationMinutes', 5, 'procedureDurationMinutes', 20, 'turnoverDurationMinutes', 5, 'allowSameVisit', true, 'isDefaultConsultation', true),
+ JSON_OBJECT('vatRate', 0),
+ JSON_OBJECT('description', 'Khám tổng quát và lập sơ đồ răng FDI'),
+ JSON_OBJECT(
+   'templateId', 1, 'templateCode', 'WF-KHAM-01', 'templateName', 'Quy trình Khám & Tư vấn tổng quát', 'status', 'ACTIVE',
+   'versions', JSON_ARRAY(
+     JSON_OBJECT('versionId', 1, 'versionNumber', 1, 'status', 'PUBLISHED', 'flowMode', 'CONTINUOUS',
+       'steps', JSON_ARRAY(
+         JSON_OBJECT('stepId', 101, 'stepCode', 'KHAM-B1', 'stepName', 'Khai thác bệnh sử & sinh hiệu', 'stepType', 'CLINICAL', 'sequenceOrder', 1, 'status', 'ACTIVE'),
+         JSON_OBJECT('stepId', 102, 'stepCode', 'KHAM-B2', 'stepName', 'Khám lâm sàng & lập sơ đồ răng FDI', 'stepType', 'CLINICAL', 'sequenceOrder', 2, 'status', 'ACTIVE'),
+         JSON_OBJECT('stepId', 103, 'stepCode', 'KHAM-B3', 'stepName', 'Tư vấn kế hoạch điều trị', 'stepType', 'CLINICAL', 'sequenceOrder', 3, 'status', 'ACTIVE')
+       )
+     )
    )
  ), 1),
 (2, 'GENERAL', 'Nha khoa Tổng quát', 'DV-CAOVOI', 'Cạo vôi răng & đánh bóng siêu âm', 'PROCEDURE', 'Lần', 300000.00, 0, 0, 1,
- JSON_OBJECT('prepMinutes', 5, 'procedureMinutes', 25, 'turnoverMinutes', 5, 'allowSameVisit', true),
- JSON_OBJECT('vatRate', 0, 'doctorCommissionRate', 0.15),
+ JSON_OBJECT('estimatedDurationMinutes', 35, 'preparationDurationMinutes', 5, 'procedureDurationMinutes', 25, 'turnoverDurationMinutes', 5, 'allowSameVisit', true),
+ JSON_OBJECT('vatRate', 0),
  NULL,
- JSON_OBJECT('workflowCode', 'WF-CAOVOI-01', 'version', 1, 'flowMode', 'SINGLE_VISIT',
-   'steps', JSON_ARRAY(
-     JSON_OBJECT('order', 1, 'name', 'Sát khuẩn khoang miệng'),
-     JSON_OBJECT('order', 2, 'name', 'Lấy cao răng siêu âm 2 hàm'),
-     JSON_OBJECT('order', 3, 'name', 'Đánh bóng men răng')
+ JSON_OBJECT(
+   'templateId', 2, 'templateCode', 'WF-CAOVOI-01', 'templateName', 'Quy trình Cạo vôi & Đánh bóng', 'status', 'ACTIVE',
+   'versions', JSON_ARRAY(
+     JSON_OBJECT('versionId', 2, 'versionNumber', 1, 'status', 'PUBLISHED', 'flowMode', 'CONTINUOUS',
+       'steps', JSON_ARRAY(
+         JSON_OBJECT('stepId', 201, 'stepCode', 'CV-B1', 'stepName', 'Sát khuẩn khoang miệng', 'stepType', 'CLINICAL', 'sequenceOrder', 1, 'status', 'ACTIVE'),
+         JSON_OBJECT('stepId', 202, 'stepCode', 'CV-B2', 'stepName', 'Lấy cao răng siêu âm 2 hàm', 'stepType', 'CLINICAL', 'sequenceOrder', 2, 'status', 'ACTIVE'),
+         JSON_OBJECT('stepId', 203, 'stepCode', 'CV-B3', 'stepName', 'Đánh bóng men răng', 'stepType', 'CLINICAL', 'sequenceOrder', 3, 'status', 'ACTIVE')
+       )
+     )
    )
  ), 1),
 (3, 'PROSTHO', 'Phục hình Sứ', 'DV-BOCSU', 'Bọc răng sứ toàn sứ Zirconia', 'PROCEDURE', 'Răng', 4500000.00, 1, 0, 1,
- JSON_OBJECT('prepMinutes', 10, 'procedureMinutes', 60, 'turnoverMinutes', 10, 'warrantyMonths', 60),
- JSON_OBJECT('vatRate', 0, 'doctorCommissionRate', 0.20, 'allowInstallment', true),
- JSON_OBJECT('requiresLabo', true),
- JSON_OBJECT('workflowCode', 'WF-BOCSU-01', 'version', 1, 'flowMode', 'MULTI_STAGE',
-   'steps', JSON_ARRAY(
-     JSON_OBJECT('order', 1, 'name', 'Mài cùi răng & lấy dấu gửi Labo'),
-     JSON_OBJECT('order', 2, 'name', 'Gắn răng tạm'),
-     JSON_OBJECT('order', 3, 'name', 'Thử sứ & gắn cố định hoàn tất')
+ JSON_OBJECT('estimatedDurationMinutes', 80, 'preparationDurationMinutes', 10, 'procedureDurationMinutes', 60, 'turnoverDurationMinutes', 10, 'warrantyMonths', 60),
+ JSON_OBJECT('vatRate', 0),
+ JSON_OBJECT('technicalRequirements', 'Yêu cầu lấy dấu gửi Labo chế tác sứ Zirconia'),
+ JSON_OBJECT(
+   'templateId', 3, 'templateCode', 'WF-BOCSU-01', 'templateName', 'Quy trình Bọc răng sứ Zirconia', 'status', 'ACTIVE',
+   'versions', JSON_ARRAY(
+     JSON_OBJECT('versionId', 3, 'versionNumber', 1, 'status', 'PUBLISHED', 'flowMode', 'INTERRUPTIBLE',
+       'steps', JSON_ARRAY(
+         JSON_OBJECT('stepId', 301, 'stepCode', 'BS-B1', 'stepName', 'Mài cùi răng & lấy dấu gửi Labo', 'stepType', 'CLINICAL', 'sequenceOrder', 1, 'status', 'ACTIVE'),
+         JSON_OBJECT('stepId', 302, 'stepCode', 'BS-B2', 'stepName', 'Gắn răng tạm', 'stepType', 'CLINICAL', 'sequenceOrder', 2, 'status', 'ACTIVE'),
+         JSON_OBJECT('stepId', 303, 'stepCode', 'BS-B3', 'stepName', 'Thử sứ & gắn cố định hoàn tất', 'stepType', 'CLINICAL', 'sequenceOrder', 3, 'status', 'ACTIVE')
+       )
+     )
    )
  ), 1),
 (4, 'SURGERY', 'Tiểu phẫu Nha khoa', 'DV-NHORANG', 'Nhổ răng khôn hàm dưới lệch ngầm (Piezotome)', 'PROCEDURE', 'Răng', 2500000.00, 1, 0, 1,
- JSON_OBJECT('prepMinutes', 10, 'procedureMinutes', 45, 'turnoverMinutes', 15, 'requiredEquipmentType', 'SURGERY'),
- JSON_OBJECT('vatRate', 0, 'doctorCommissionRate', 0.25),
- JSON_OBJECT('requiresXray', true),
- JSON_OBJECT('workflowCode', 'WF-NHORANG-01', 'version', 1, 'flowMode', 'SINGLE_VISIT',
-   'steps', JSON_ARRAY(
-     JSON_OBJECT('order', 1, 'name', 'Đọc phim X-Quang & gây tê'),
-     JSON_OBJECT('order', 2, 'name', 'Tách nướu & nhổ răng bằng Piezotome'),
-     JSON_OBJECT('order', 3, 'name', 'Khâu đóng vết thương & kê đơn')
+ JSON_OBJECT('estimatedDurationMinutes', 70, 'preparationDurationMinutes', 10, 'procedureDurationMinutes', 45, 'turnoverDurationMinutes', 15),
+ JSON_OBJECT('vatRate', 0),
+ JSON_OBJECT('technicalRequirements', 'Cần phim X-Quang cận chóp trước tiểu phẫu'),
+ JSON_OBJECT(
+   'templateId', 4, 'templateCode', 'WF-NHORANG-01', 'templateName', 'Quy trình Nhổ răng khôn Piezotome', 'status', 'ACTIVE',
+   'versions', JSON_ARRAY(
+     JSON_OBJECT('versionId', 4, 'versionNumber', 1, 'status', 'PUBLISHED', 'flowMode', 'CONTINUOUS',
+       'steps', JSON_ARRAY(
+         JSON_OBJECT('stepId', 401, 'stepCode', 'NR-B1', 'stepName', 'Đọc phim X-Quang & gây tê', 'stepType', 'CLINICAL', 'sequenceOrder', 1, 'status', 'ACTIVE'),
+         JSON_OBJECT('stepId', 402, 'stepCode', 'NR-B2', 'stepName', 'Tách nướu & nhổ răng bằng Piezotome', 'stepType', 'CLINICAL', 'sequenceOrder', 2, 'status', 'ACTIVE'),
+         JSON_OBJECT('stepId', 403, 'stepCode', 'NR-B3', 'stepName', 'Khâu đóng vết thương & kê đơn', 'stepType', 'CLINICAL', 'sequenceOrder', 3, 'status', 'ACTIVE')
+       )
+     )
    )
  ), 1),
-(5, 'IMAGING', 'Cận lâm sàng – X-Quang', 'DV-XQUANG', 'Chụp phim X-Quang cận chóp (NanoPix)', 'PARACLINICAL', 'Phim', 150000.00, 1, 1, 0,
- JSON_OBJECT('prepMinutes', 2, 'procedureMinutes', 8, 'turnoverMinutes', 5, 'requiredEquipmentType', 'IMAGING'),
- JSON_OBJECT('vatRate', 0, 'doctorCommissionRate', 0.05),
- JSON_OBJECT('modality', 'INTRAORAL_XRAY', 'sensor', 'NanoPix 1'),
+(5, 'IMAGING', 'Cận lâm sàng – X-Quang', 'DV-XQUANG', 'Chụp phim X-Quang cận chóp (NanoPix)', 'XRAY', 'Phim', 150000.00, 1, 1, 0,
+ JSON_OBJECT('estimatedDurationMinutes', 15, 'preparationDurationMinutes', 2, 'procedureDurationMinutes', 8, 'turnoverDurationMinutes', 5),
+ JSON_OBJECT('vatRate', 0),
+ JSON_OBJECT('technicalRequirements', 'Cảm biến NanoPix 1 - Chụp X-Quang cận chóp'),
  NULL, 1);
 
 -- ============================================================================
@@ -240,10 +258,10 @@ INSERT INTO `promotions` (
   `promotion_id`, `promo_code`, `promo_name`, `record_kind`, `discount_type`, `discount_value`,
   `min_accumulated_spend`, `point_earn_multiplier`, `start_date`, `end_date`, `used_count`, `conditions_json`, `is_active`
 ) VALUES
-(1, 'TIER-SILVER', 'Thành viên Bạc', 'MEMBERSHIP_TIER', 'PERCENT', 5.00, 5000000.00, 1.20, NULL, NULL, 0, JSON_OBJECT('badgeColor', '#64748b'), 1),
-(2, 'TIER-GOLD', 'Thành viên Vàng', 'MEMBERSHIP_TIER', 'PERCENT', 10.00, 20000000.00, 1.50, NULL, NULL, 0, JSON_OBJECT('badgeColor', '#f59e0b'), 1),
+(1, 'TIER-SILVER', 'Thành viên Bạc', 'MEMBERSHIP_TIER', 'PERCENT', 5.00, 5000000.00, 1.20, NULL, NULL, 0, JSON_OBJECT('displayOrder', 1, 'description', 'Hạng thành viên Bạc'), 1),
+(2, 'TIER-GOLD', 'Thành viên Vàng', 'MEMBERSHIP_TIER', 'PERCENT', 10.00, 20000000.00, 1.50, NULL, NULL, 0, JSON_OBJECT('displayOrder', 2, 'description', 'Hạng thành viên Vàng'), 1),
 (3, 'PROMO-TET2026', 'Ưu đãi Chăm sóc Nụ cười 10%', 'PROMOTION', 'PERCENT', 10.00, 0.00, 1.00, DATE_SUB(CURDATE(), INTERVAL 15 DAY), DATE_ADD(CURDATE(), INTERVAL 60 DAY), 1,
- JSON_OBJECT('maxDiscount', 1000000, 'minOrder', 500000, 'usageLimit', 200), 1);
+ JSON_OBJECT('maxDiscountAmount', 1000000, 'minBillAmount', 500000, 'usageLimit', 200), 1);
 
 -- ============================================================================
 -- 10. patients
@@ -255,19 +273,21 @@ INSERT INTO `patients` (
   `loyalty_points_balance`, `total_accumulated_spend`, `deposit_balance`, `status`
 ) VALUES
 (1, 9, 1, 1, 'BN-2026-0001', 'Đỗ Khánh Vy', '1996-05-14', 'FEMALE', '0909002001', '079196001234',
- JSON_OBJECT('allergies', false, 'allergyDetails', '', 'underlyingDisease', false, 'declarationCompleted', true),
- JSON_OBJECT('address', '42 Lê Lai, Quận 1, TP.HCM', 'source', 'WEB_PORTAL'),
- JSON_OBJECT('teeth', JSON_OBJECT('48', JSON_OBJECT('status', 'IMPACTED', 'note', 'Răng khôn mọc lệch 45 độ'), '16', JSON_OBJECT('status', 'CARIES', 'note', 'Sâu mặt nhai'))),
+ JSON_OBJECT('hasAllergies', false, 'allergyDetails', '', 'hasCardiovascularDisease', false, 'hasUnderlyingDisease', false, 'medicalHistoryCompleted', true),
+ JSON_OBJECT('address', '42 Lê Lai, Quận 1, TP.HCM', 'customerSource', 'WEB_PORTAL', 'isDefault', true),
+ JSON_OBJECT('nextSequenceId', 2, 'entries', JSON_ARRAY(
+   JSON_OBJECT('odontogramId', 1, 'visitId', 1, 'visitCode', 'V-20261202-001', 'chartDate', CURDATE(), 'chartType', 'ADULT', 'note', 'Răng 48 mọc lệch 45 độ; Răng 16 sâu mặt nhai', 'payloadJson', '{"48":{"status":"IMPACTED","note":"Răng khôn mọc lệch 45 độ"},"16":{"status":"CARIES","note":"Sâu mặt nhai"}}', 'statusCount', 2, 'planCount', 2, 'affectedTeethCount', 2, 'isDeleted', false)
+ )),
  450, 6200000.00, 500000.00, 'ACTIVE'),
 (2, 10, 1, NULL, 'BN-2026-0002', 'Trương Tuấn Kiệt', '1992-10-08', 'MALE', '0981110006', '079092004567',
- JSON_OBJECT('allergies', true, 'allergyDetails', 'Dị ứng Penicillin', 'underlyingDisease', false, 'declarationCompleted', true),
- JSON_OBJECT('address', '89 Nguyễn Đình Chiểu, Quận 3, TP.HCM', 'source', 'RECEPTION'),
- JSON_OBJECT('teeth', JSON_OBJECT('11', JSON_OBJECT('status', 'FRACTURED', 'note', 'Mẻ cạnh cắn 1/3'))),
+ JSON_OBJECT('hasAllergies', true, 'allergyDetails', 'Dị ứng Penicillin', 'hasCardiovascularDisease', false, 'hasUnderlyingDisease', false, 'medicalHistoryCompleted', true),
+ JSON_OBJECT('address', '89 Nguyễn Đình Chiểu, Quận 3, TP.HCM', 'customerSource', 'RECEPTION', 'isDefault', true),
+ JSON_OBJECT('nextSequenceId', 1, 'entries', JSON_ARRAY()),
  120, 1800000.00, 0.00, 'ACTIVE'),
 (3, 9, 1, NULL, 'BN-2026-0003', 'Đỗ Minh Khang', '2018-03-20', 'MALE', NULL, NULL,
- JSON_OBJECT('allergies', false, 'underlyingDisease', false, 'declarationCompleted', true),
- JSON_OBJECT('guardianName', 'Đỗ Khánh Vy', 'guardianPhone', '0909002001', 'relationship', 'CON'),
- JSON_OBJECT('teeth', JSON_OBJECT()),
+ JSON_OBJECT('hasAllergies', false, 'hasCardiovascularDisease', false, 'hasUnderlyingDisease', false, 'medicalHistoryCompleted', true),
+ JSON_OBJECT('guardianName', 'Đỗ Khánh Vy', 'guardianPhone', '0909002001', 'guardianRelationship', 'CON', 'isDefault', false),
+ JSON_OBJECT('nextSequenceId', 1, 'entries', JSON_ARRAY()),
  0, 300000.00, 0.00, 'ACTIVE');
 
 -- ============================================================================
@@ -280,13 +300,13 @@ INSERT INTO `appointments` (
   `scheduling_snapshot_json`, `initial_symptoms`
 ) VALUES
 (1, 'BK-20261202-001', NULL, 1, 1, 3, 4, 2, 7, CURDATE(), '09:00:00', '09:45:00', 'ONLINE', 'CHECKED_IN',
- JSON_OBJECT('session', 'MORNING', 'prepMinutes', 10, 'procedureMinutes', 45, 'turnoverMinutes', 15),
+ JSON_OBJECT('session', 'MORNING', 'durationMinutes', 70, 'prepMinutes', 10, 'procMinutes', 45, 'turnoverMinutes', 15),
  'Đau âm ỉ góc hàm dưới phải, sưng lợi trùm răng 48'),
 (2, 'BK-20261202-002', NULL, 2, 1, 2, 3, 1, 5, CURDATE(), '14:00:00', '15:00:00', 'RECEPTIONIST', 'CONFIRMED',
- JSON_OBJECT('session', 'AFTERNOON', 'prepMinutes', 10, 'procedureMinutes', 60, 'turnoverMinutes', 10),
+ JSON_OBJECT('session', 'AFTERNOON', 'durationMinutes', 80, 'prepMinutes', 10, 'procMinutes', 60, 'turnoverMinutes', 10),
  'Tư vấn bọc sứ răng cửa 11 bị mẻ'),
 (3, 'BK-20261209-003', NULL, 1, 1, 3, 1, 2, 7, DATE_ADD(CURDATE(), INTERVAL 7 DAY), '09:30:00', '09:50:00', 'RECEPTIONIST', 'CONFIRMED',
- JSON_OBJECT('session', 'MORNING', 'reExamination', true),
+ JSON_OBJECT('session', 'MORNING', 'durationMinutes', 30, 'prepMinutes', 5, 'procMinutes', 20, 'turnoverMinutes', 5),
  'Tái khám cắt chỉ sau nhổ răng khôn 48');
 
 -- ============================================================================
@@ -323,13 +343,13 @@ INSERT INTO `patient_loyalty_ledger` (
 -- ============================================================================
 INSERT INTO `suppliers` (
   `supplier_id`, `supplier_code`, `supplier_name`, `supplier_type`, `contact_person`,
-  `phone`, `email`, `address`, `tax_code`, `bank_info_json`, `debt_balance`, `is_active`
+  `phone`, `phone_number`, `email`, `address`, `tax_code`, `bank_info_json`, `debt_balance`, `is_active`
 ) VALUES
 (1, 'NCC-DUOC-01', 'Công ty CP Dược phẩm Minh Khang', 'PHARMACY', 'Nguyễn Văn Hải',
- '0903456789', 'sales@minhkhangpharma.vn', '15 Cộng Hòa, Tân Bình, TP.HCM', '0311223344',
+ '0903456789', '0903456789', 'sales@minhkhangpharma.vn', '15 Cộng Hòa, Tân Bình, TP.HCM', '0311223344',
  JSON_OBJECT('bankName', 'ACB', 'accountNo', '889900112233'), 0.00, 1),
 (2, 'NCC-LABO-01', 'Labo Phục Hình Răng Sứ Việt Đức', 'LABO', 'Trần Minh Tâm',
- '0908777666', 'order@labovietduc.vn', '210 Sư Vạn Hạnh, Quận 10, TP.HCM', '0315566778',
+ '0908777666', '0908777666', 'order@labovietduc.vn', '210 Sư Vạn Hạnh, Quận 10, TP.HCM', '0315566778',
  JSON_OBJECT('bankName', 'Techcombank', 'accountNo', '19035566778899'), 1200000.00, 1);
 
 -- ============================================================================
@@ -341,13 +361,13 @@ INSERT INTO `inventory_items` (
 ) VALUES
 (1, 'TH-AMOX-500', 'Augmentin 625mg (Amoxicillin + Clavulanic)', 'MEDICATION', 'Kháng sinh', 'Viên',
  12000.00, 18000.00, 50.00, 1,
- JSON_OBJECT('activeIngredient', 'Amoxicillin 500mg + Clavulanic 125mg', 'route', 'Uống sau ăn', 'defaultUsage', 'Ngày 2 lần, mỗi lần 1 viên'), 1),
+ JSON_OBJECT('activeIngredient', 'Amoxicillin 500mg + Clavulanic 125mg', 'route', 'Uống sau ăn', 'usageInstruction', 'Ngày 2 lần, mỗi lần 1 viên'), 1),
 (2, 'TH-EFF-500', 'Efferalgan 500mg (Paracetamol)', 'MEDICATION', 'Giảm đau hạ sốt', 'Viên',
  3500.00, 6000.00, 100.00, 0,
- JSON_OBJECT('activeIngredient', 'Paracetamol 500mg', 'route', 'Uống hòa tan', 'defaultUsage', 'Uống 1 viên khi đau, cách nhau 6 giờ'), 1),
+ JSON_OBJECT('activeIngredient', 'Paracetamol 500mg', 'route', 'Uống hòa tan', 'usageInstruction', 'Uống 1 viên khi đau, cách nhau 6 giờ'), 1),
 (3, 'VT-TE-LIDO', 'Thuốc tê nha khoa Lidocain 2% (Ống)', 'DENTAL_MATERIAL', 'Vật tư tiểu phẫu', 'Ống',
  15000.00, 0.00, 30.00, 0,
- JSON_OBJECT('volumeMl', 1.8, 'sterile', true), 1);
+ JSON_OBJECT('concentration', '2%', 'dosageForm', 'Ống 1.8ml vô khuẩn'), 1);
 
 -- ============================================================================
 -- 16. inventory_batches (FEFO)
@@ -386,25 +406,46 @@ INSERT INTO `visits` (
  JSON_OBJECT(
    'initialSymptoms', 'Đau âm ỉ góc hàm dưới phải, sưng lợi trùm răng 48',
    'isBookedAndOnTime', true,
-   'vitals', JSON_OBJECT('bloodPressure', '115/75', 'heartRate', 76, 'temperature', 36.7),
-   'clinicalNotes', 'Răng 48 mọc lệch gần 45 độ, lợi trùm viêm nhẹ, đã chụp phim cận chóp xác định chân răng tách rời ống thần kinh.'
+   'examInitialized', true,
+   'examDoctorId', 3,
+   'chiefComplaint', 'Đau âm ỉ góc hàm dưới phải, sưng lợi trùm răng 48',
+   'vitalSignsJson', '{"bloodPressure":"115/75","heartRate":76,"temperature":36.7}',
+   'summaryAssessment', 'Răng 48 mọc lệch gần 45 độ, lợi trùm viêm nhẹ, đã chụp phim cận chóp xác định chân răng tách rời ống thần kinh.',
+   'notes', 'Tiểu phẫu nhổ răng 48 an toàn bằng Piezotome'
  ),
  JSON_OBJECT(
-   'prescriptionCode', 'RX-20261202-001',
-   'purchaseChoice', 'CLINIC_PHARMACY',
-   'inventoryDeducted', true,
-   'advice', 'Cắn gạc 30 phút, chườm lạnh ngày đầu, ăn thức ăn mềm nguội, tái khám cắt chỉ sau 7 ngày.',
-   'items', JSON_ARRAY(
-     JSON_OBJECT('itemId', 1, 'name', 'Augmentin 625mg', 'qty', 14, 'unit', 'Viên', 'dosage', 'Sáng 1 viên, Tối 1 viên sau ăn (7 ngày)'),
-     JSON_OBJECT('itemId', 2, 'name', 'Efferalgan 500mg', 'qty', 10, 'unit', 'Viên', 'dosage', 'Uống 1 viên khi đau, cách nhau 6 giờ')
+   'prescriptions', JSON_ARRAY(
+     JSON_OBJECT(
+       'prescriptionId', 1,
+       'prescriptionCode', 'RX-20261202-001',
+       'doctorId', 3,
+       'doctorName', 'BS. CKI Lê Hoàng Nam',
+       'diagnosisText', 'Răng khôn hàm dưới mọc lệch ngầm (Răng 48)',
+       'adviceNotes', 'Cắn gạc 30 phút, chườm lạnh ngày đầu, ăn thức ăn mềm nguội, tái khám cắt chỉ sau 7 ngày.',
+       'followupDate', DATE_ADD(CURDATE(), INTERVAL 7 DAY),
+       'status', 'CLINIC_PURCHASE_COMPLETED',
+       'purchaseChoice', 'CLINIC',
+       'inventoryDeducted', true,
+       'items', JSON_ARRAY(
+         JSON_OBJECT('itemId', 1, 'medicationId', 1, 'drugName', 'Augmentin 625mg (Amoxicillin + Clavulanic)', 'dosage', 'Sáng 1 viên, Tối 1 viên sau ăn', 'durationDays', 7, 'quantity', 14, 'boughtQuantity', 14, 'unit', 'Viên', 'usageInstruction', 'Uống sau ăn', 'unitPrice', 18000),
+         JSON_OBJECT('itemId', 2, 'medicationId', 2, 'drugName', 'Efferalgan 500mg (Paracetamol)', 'dosage', 'Uống 1 viên khi đau, cách nhau 6 giờ', 'durationDays', 5, 'quantity', 10, 'boughtQuantity', 10, 'unit', 'Viên', 'usageInstruction', 'Hòa tan trong nước', 'unitPrice', 6000)
+       )
+     )
    )
  ),
  JSON_OBJECT(
    'recordCode', 'EMR-20261202-001',
-   'currentVersionNo', 1,
-   'signedByDoctorId', 3,
-   'signedAt', CONCAT(CURDATE(), 'T09:50:00'),
-   'latestSha256Hash', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+   'status', 'SIGNED',
+   'currentVersionNumber', 1,
+   'versions', JSON_ARRAY(
+     JSON_OBJECT(
+       'versionId', 1,
+       'versionNumber', 1,
+       'status', 'SIGNED',
+       'contentHash', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+       'signedAt', CONCAT(CURDATE(), 'T09:50:00')
+     )
+   )
  ));
 
 -- ============================================================================
@@ -416,7 +457,7 @@ INSERT INTO `queue_tickets` (
   `priority_reason`, `status`, `issued_at`, `called_at`, `completed_at`
 ) VALUES
 (1, 1, 1, 3, 'EXAM', CURDATE(), 1, 'P-01', 1, 0, 75,
- 'ON_TIME: Bệnh nhân đặt lịch hẹn check-in đúng giờ', 'COMPLETED',
+ 'ON_TIME: Bệnh nhân đặt lịch hẹn check-in đúng giờ', 'DONE',
  CONCAT(CURDATE(), ' 08:55:00'), CONCAT(CURDATE(), ' 09:00:00'), CONCAT(CURDATE(), ' 09:50:00'));
 
 -- ============================================================================
@@ -496,11 +537,29 @@ INSERT INTO `performed_services` (
 ) VALUES
 (1, 1, 1, 5, 3, 4, 'Chụp phim X-Quang cận chóp răng 48', '48', 1.00, 150000.00, 0.00, 150000.00,
  'NP_20261202_0001',
- JSON_OBJECT('modality', 'XRAY', 'finding', 'Răng 48 lệch 45 độ, 2 chân hội tụ, cách ống răng dưới 2mm', 'synced', true),
+ JSON_OBJECT(
+   'recordType', 'PARACLINICAL',
+   'paraclinical', JSON_OBJECT(
+     'orderId', 1, 'orderCode', 'CLS-20261202-001', 'orderStatus', 'COMPLETED', 'itemStatus', 'COMPLETED',
+     'technicianId', 4, 'technicianName', 'Nguyễn Thị Ngọc Lan',
+     'resultSummary', 'Răng 48 lệch 45 độ, 2 chân hội tụ, cách ống răng dưới 2mm',
+     'syncedToBilling', true
+   )
+ ),
  'COMPLETED', 'Phim rõ nét, đủ điều kiện tiểu phẫu', CONCAT(CURDATE(), ' 09:10:00')),
 (2, 1, 2, 4, 3, 4, 'Nhổ răng khôn hàm dưới lệch ngầm (Piezotome)', '48', 1.00, 2500000.00, 0.00, 2500000.00,
  NULL,
- JSON_OBJECT('workflowCode', 'WF-NHORANG-01', 'completedSteps', JSON_ARRAY(1, 2, 3), 'bleedingControl', 'GOOD'),
+ JSON_OBJECT(
+   'recordType', 'WORKFLOW',
+   'workflow', JSON_OBJECT(
+     'versionId', 4, 'versionNumber', 1, 'status', 'COMPLETED',
+     'steps', JSON_ARRAY(
+       JSON_OBJECT('stepExecutionId', 1, 'stepId', 401, 'stepCode', 'NR-B1', 'stepName', 'Đọc phim X-Quang & gây tê', 'stepType', 'CLINICAL', 'sequenceOrder', 1, 'stepOrder', 1, 'status', 'COMPLETED'),
+       JSON_OBJECT('stepExecutionId', 2, 'stepId', 402, 'stepCode', 'NR-B2', 'stepName', 'Tách nướu & nhổ răng bằng Piezotome', 'stepType', 'CLINICAL', 'sequenceOrder', 2, 'stepOrder', 2, 'status', 'COMPLETED'),
+       JSON_OBJECT('stepExecutionId', 3, 'stepId', 403, 'stepCode', 'NR-B3', 'stepName', 'Khâu đóng vết thương & kê đơn', 'stepType', 'CLINICAL', 'sequenceOrder', 3, 'stepOrder', 3, 'status', 'COMPLETED')
+     )
+   )
+ ),
  'COMPLETED', 'Khâu 2 mũi chỉ tự tiêu, cầm máu tốt', CONCAT(CURDATE(), ' 09:45:00'));
 
 -- ============================================================================
@@ -523,7 +582,7 @@ INSERT INTO `labo_orders` (
 ) VALUES
 (1, 'LAB-20261202-001', 1, 2, 2, 'NEW', '16', 1, 4500000.00, 1200000.00,
  DATE_ADD(CURDATE(), INTERVAL 10 DAY),
- JSON_OBJECT('material', 'Zirconia HT', 'shade', 'A2', 'warrantyYears', 5),
+ JSON_OBJECT('materialType', 'Zirconia HT', 'shadeColor', 'A2', 'labStatus', 'SENT'),
  'SENT', 'Đặt trước phôi sứ Zirconia màu A2 cho giai đoạn 2');
 
 -- ============================================================================
@@ -536,7 +595,7 @@ INSERT INTO `invoices` (
 ) VALUES
 (1, 'INV-20261202-001', 'MIXED', 1, 1, 1, 1, 6, 3, 1,
  2712000.00, 2712000.00, 'PAID',
- JSON_OBJECT('servicesSubtotal', 2650000, 'medicinesSubtotal', 312000, 'voucherDiscount', 250000, 'vat', 0, 'finalPayable', 2712000),
+ JSON_OBJECT('totalServiceAmount', 2650000, 'totalMedicineAmount', 312000, 'discountAmount', 250000, 'promotionDiscount', 250000, 'totalVatAmount', 0, 'invoiceStatus', 'ISSUED'),
  'Thanh toán đợt 1: X-Quang + Nhổ răng khôn 48 + Đơn thuốc sau nhổ');
 
 -- ============================================================================
@@ -561,14 +620,14 @@ INSERT INTO `financial_transactions` (
   `bank_snapshot_json`, `allocations_json`, `status`, `created_by_user_id`, `approved_by_user_id`
 ) VALUES
 (1, 'TX-IN-20261202-001', 1, 'IN', 'PATIENT_PAYMENT', 'BANK_TRANSFER', 2712000.00,
- 1, 1, NULL, NULL, NULL,
- JSON_OBJECT('bankCode', 'VCB', 'accountNo', '0071001234567', 'vietQrRef', 'VQR20261202001'),
- JSON_ARRAY(JSON_OBJECT('invoiceId', 1, 'allocatedAmount', 2712000)),
+ 1, 1, NULL, 6, NULL,
+ JSON_OBJECT('bankAccountId', 1, 'bankBin', '970436', 'bankName', 'Vietcombank', 'bankAccountNumber', '0071001234567', 'transactionRef', 'VQR20261202001'),
+ JSON_ARRAY(JSON_OBJECT('invoiceId', 1, 'amount', 2712000, 'status', 'COMPLETED')),
  'COMPLETED', 7, 7),
 (2, 'TX-OUT-20261201-001', 1, 'OUT', 'PAYROLL_PAYOUT', 'BANK_TRANSFER', 34250000.00,
  NULL, NULL, NULL, 2, 1,
- JSON_OBJECT('bankName', 'Vietcombank', 'ref', 'PAY-BS-001'),
- JSON_ARRAY(JSON_OBJECT('payrollId', 1, 'staffId', 2, 'netSalary', 34250000)),
+ JSON_OBJECT('bankName', 'Vietcombank', 'transactionRef', 'PAY-BS-001'),
+ JSON_ARRAY(JSON_OBJECT('payrollId', 1, 'recipientStaffId', 2, 'amount', 34250000, 'status', 'COMPLETED')),
  'COMPLETED', 7, 1);
 
 -- ============================================================================
@@ -580,7 +639,7 @@ INSERT INTO `medical_attachments` (
 ) VALUES
 (1, 1, 1, 'PARACLINICAL', 1, 'XRAY_PERIAPICAL', '48', 'XRAY_NP_20261202_0001.jpg',
  '/uploads/nanopix/XRAY_NP_20261202_0001.jpg',
- JSON_OBJECT('mimeType', 'image/jpeg', 'sizeBytes', 245760, 'source', 'NanoPix 1'), 4);
+ JSON_OBJECT('mimeType', 'image/jpeg', 'byteSize', 245760, 'notes', 'Đồng bộ từ cảm biến NanoPix 1'), 4);
 
 -- ============================================================================
 -- 29. cms_posts
@@ -603,36 +662,36 @@ INSERT INTO `cms_posts` (
 -- 30. chat_conversations
 -- ============================================================================
 INSERT INTO `chat_conversations` (
-  `conversation_id`, `conversation_code`, `branch_id`, `patient_id`, `customer_user_id`,
+  `conversation_id`, `conversation_code`, `branch_id`, `patient_id`, `profile_id`, `customer_user_id`, `user_id`,
   `assigned_staff_id`, `channel`, `status`, `user_states_json`, `handover_logs_json`, `last_message_at`
 ) VALUES
-(1, 'CHAT-20261202-001', 1, 1, 9, 7, 'WEB_WIDGET', 'STAFF_HANDLING',
- JSON_OBJECT('9', JSON_OBJECT('unreadCount', 0), '8', JSON_OBJECT('unreadCount', 0)),
+(1, 'CHAT-20261202-001', 1, 1, 1, 9, 9, 7, 'WEB_WIDGET', 'STAFF_HANDLING',
+ JSON_OBJECT('9', JSON_OBJECT('pinned', false, 'muted', false), '8', JSON_OBJECT('pinned', false, 'muted', false)),
  JSON_ARRAY(), NOW());
 
 -- ============================================================================
 -- 31. chat_messages
 -- ============================================================================
 INSERT INTO `chat_messages` (
-  `message_id`, `conversation_id`, `sender_user_id`, `sender_type`, `message_type`,
-  `content`, `attachments_json`, `read_by_json`, `sent_at`
+  `message_id`, `conversation_id`, `sender_user_id`, `sender_id`, `sender_type`, `message_type`,
+  `content`, `message_text`, `is_read`, `attachments_json`, `read_by_json`, `sent_at`
 ) VALUES
-(1, 1, 9, 'PATIENT', 'TEXT', 'Chào phòng khám, sau khi nhổ răng 48 bao lâu thì em ăn uống bình thường được ạ?', NULL, JSON_OBJECT(), DATE_SUB(NOW(), INTERVAL 10 MINUTE)),
-(2, 1, 8, 'STAFF', 'TEXT', 'Chào chị Khánh Vy, sau 2–3 giờ hết thuốc tê chị có thể ăn cháo/đồ mềm nguội; tránh nhai bên hàm vừa nhổ trong 3 ngày đầu nhé!', NULL, JSON_OBJECT(), DATE_SUB(NOW(), INTERVAL 8 MINUTE));
+(1, 1, 9, 9, 'PATIENT', 'TEXT', 'Chào phòng khám, sau khi nhổ răng 48 bao lâu thì em ăn uống bình thường được ạ?', 'Chào phòng khám, sau khi nhổ răng 48 bao lâu thì em ăn uống bình thường được ạ?', 1, JSON_ARRAY(), JSON_OBJECT(), DATE_SUB(NOW(), INTERVAL 10 MINUTE)),
+(2, 1, 8, 8, 'STAFF', 'TEXT', 'Chào chị Khánh Vy, sau 2–3 giờ hết thuốc tê chị có thể ăn cháo/đồ mềm nguội; tránh nhai bên hàm vừa nhổ trong 3 ngày đầu nhé!', 'Chào chị Khánh Vy, sau 2–3 giờ hết thuốc tê chị có thể ăn cháo/đồ mềm nguội; tránh nhai bên hàm vừa nhổ trong 3 ngày đầu nhé!', 1, JSON_ARRAY(), JSON_OBJECT(), DATE_SUB(NOW(), INTERVAL 8 MINUTE));
 
 -- ============================================================================
--- 32. notifications
+-- 32. system_notifications
 -- ============================================================================
-INSERT INTO `notifications` (
-  `notification_id`, `recipient_user_id`, `branch_id`, `notification_type`, `title`,
-  `message`, `target_url`, `reference_type`, `reference_id`, `is_read`
+INSERT INTO `system_notifications` (
+  `notification_id`, `user_id`, `title`, `message`, `notification_type`,
+  `is_read`, `task_id`, `branch_id`, `priority_level`, `action_url`
 ) VALUES
-(1, 4, 1, 'LAB_RESULT', 'Đã có phim X-Quang: Đỗ Khánh Vy',
+(1, 4, 'Đã có phim X-Quang: Đỗ Khánh Vy',
  'Phim X-Quang cận chóp răng 48 (NP_20261202_0001) đã đồng bộ từ NanoPix và sẵn sàng đọc phim.',
- '/doctor/daily-visits', 'PERFORMED_SERVICE', 1, 1),
-(2, 9, 1, 'REEXAM_REMINDER', 'Lịch tái khám cắt chỉ răng 48',
+ 'LAB_RESULT', 1, NULL, 1, 'NORMAL', '/doctor/daily-visits'),
+(2, 9, 'Lịch tái khám cắt chỉ răng 48',
  'Chị Đỗ Khánh Vy có lịch tái khám cắt chỉ sau 7 ngày lúc 09:30 tại Cơ sở Quận 1.',
- '/portal/appointments', 'APPOINTMENT', 3, 0);
+ 'REEXAM_REMINDER', 0, 1, 1, 'HIGH', '/portal/appointments');
 
 -- ============================================================================
 -- 33. audit_logs
