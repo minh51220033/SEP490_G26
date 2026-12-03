@@ -21,6 +21,14 @@ public final class RbacCatalog {
             "HR_MY_ATTENDANCE", "SCHEDULE_MY", "HR_LEAVE_REQUESTS"
     );
 
+    /**
+     * Các quyền quản trị hệ thống lõi chỉ dành riêng cho vai trò Quản trị viên (ADMIN),
+     * không được phép gán cho các vai trò nghiệp vụ khác nhằm chống leo thang đặc quyền.
+     */
+    public static final Set<String> ADMIN_ONLY_PERMISSIONS = Set.of(
+            "ACCOUNT_MANAGE", "ROLE_MANAGE", "BRANCH_MANAGE", "SYSTEM_AUDIT"
+    );
+
     public static final Set<String> FINANCE_PERMISSION_CODES = Set.of(
             "INVOICE_VIEW", "INVOICE_CREATE", "PAYMENT_COLLECT", "REFUND_MANAGE",
             "FINANCE_DASHBOARD", "FINANCE_DEBT", "FINANCE_DEPOSIT", "FINANCE_EXPENSES",
@@ -297,11 +305,16 @@ public final class RbacCatalog {
     public static void updateRolePermissions(Long roleId, Collection<String> permissionCodes) {
         RoleDef def = findRoleById(roleId);
         if (def == null) return;
+        boolean allowAdminOnly = def.getPrimaryRole() == PrimaryRole.ADMIN;
         def.getPermissionCodes().clear();
         if (permissionCodes != null) {
             for (String c : permissionCodes) {
                 if (c != null && !c.isBlank()) {
-                    def.getPermissionCodes().add(c.trim().toUpperCase(Locale.ROOT));
+                    String norm = c.trim().toUpperCase(Locale.ROOT);
+                    if (!allowAdminOnly && ADMIN_ONLY_PERMISSIONS.contains(norm)) {
+                        continue;
+                    }
+                    def.getPermissionCodes().add(norm);
                 }
             }
         }
@@ -381,12 +394,78 @@ public final class RbacCatalog {
         return false;
     }
 
+    public static boolean isRootAdmin(User user) {
+        return user != null
+                && isUserActive(user)
+                && user.getUsername() != null
+                && "admin".equalsIgnoreCase(user.getUsername().trim());
+    }
+
     public static boolean isAdmin(User user) {
         if (user == null || !isUserActive(user)) return false;
-        if (user.getUsername() != null && "admin".equalsIgnoreCase(user.getUsername().trim())) {
+        if (isRootAdmin(user)) {
             return true;
         }
         return hasRole(user, "ADMIN");
+    }
+
+    /**
+     * Admin toàn hệ thống: tài khoản root 'admin' hoặc tài khoản ADMIN không gán chi nhánh cụ thể
+     * (primary_branch_id == null và không có managedBranchIds).
+     * Ngược lại, tài khoản ADMIN có gán 1 hoặc nhiều chi nhánh là Admin phạm vi chi nhánh.
+     */
+    public static boolean isSystemAdmin(User user) {
+        if (!isAdmin(user)) return false;
+        if (isRootAdmin(user)) return true;
+        if (user.getBranch() != null) return false;
+        UserAccessControlVO ac = user.getAccessControl();
+        if (ac != null && ac.getManagedBranchIds() != null) {
+            for (Long bId : ac.getManagedBranchIds()) {
+                if (bId != null && bId > 0) return false;
+            }
+        }
+        return true;
+    }
+
+    public static boolean isBranchScopedAdmin(User user) {
+        return isAdmin(user) && !isSystemAdmin(user);
+    }
+
+    /**
+     * Trả về tập hợp ID chi nhánh mà tài khoản trực thuộc / được giao quản lý (gồm primary_branch_id + managedBranchIds).
+     * Trả rỗng nếu là Admin toàn hệ thống.
+     */
+    public static Set<Long> getManagedBranchIds(User user) {
+        if (user == null || isSystemAdmin(user)) {
+            return Collections.emptySet();
+        }
+        LinkedHashSet<Long> ids = new LinkedHashSet<>();
+        if (user.getBranch() != null && user.getBranch().getBranchId() != null) {
+            ids.add(user.getBranch().getBranchId());
+        }
+        UserAccessControlVO ac = user.getAccessControl();
+        if (ac != null && ac.getManagedBranchIds() != null) {
+            for (Long bId : ac.getManagedBranchIds()) {
+                if (bId != null && bId > 0) {
+                    ids.add(bId);
+                }
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * Admin không bị cắt giảm quyền chi tiết (tài khoản gốc 'admin' hoặc Admin có đủ toàn quyền vai trò ADMIN).
+     * Nếu Admin phụ đã bị bỏ tích bớt quyền (customPermissionsEnabled = true hoặc có revokedPermissions),
+     * phương thức trả về false để toàn bộ Interceptor & Sidebar bắt buộc kiểm tra đúng từng mã quyền hiệu lực.
+     */
+    public static boolean isUnrestrictedAdmin(User user) {
+        if (!isAdmin(user)) return false;
+        if (isRootAdmin(user)) return true;
+        UserAccessControlVO ac = user.getAccessControl();
+        if (ac == null) return true;
+        if (Boolean.TRUE.equals(ac.getCustomPermissionsEnabled())) return false;
+        return ac.getRevokedPermissions() == null || ac.getRevokedPermissions().isEmpty();
     }
 
     public static boolean isPatient(User user) {
@@ -410,9 +489,35 @@ public final class RbacCatalog {
         }
         if (isAdmin(user)) {
             LinkedHashSet<String> all = new LinkedHashSet<>();
-            for (PermissionDef p : PERMISSIONS) {
-                if (!ADMIN_EXCLUDED_PERMISSIONS.contains(p.code())) {
-                    all.add(p.code());
+            RoleDef adminDef = findRoleByCode("ADMIN");
+            if (adminDef != null && adminDef.getPermissionCodes() != null && !adminDef.getPermissionCodes().isEmpty() && !isRootAdmin(user)) {
+                all.addAll(adminDef.getPermissionCodes());
+            } else {
+                for (PermissionDef p : PERMISSIONS) {
+                    if (!ADMIN_EXCLUDED_PERMISSIONS.contains(p.code())) {
+                        all.add(p.code());
+                    }
+                }
+            }
+            UserAccessControlVO adminAc = user.getAccessControl();
+            if (!isRootAdmin(user) && adminAc != null) {
+                if (Boolean.TRUE.equals(adminAc.getCustomPermissionsEnabled())) {
+                    Set<String> granted = new LinkedHashSet<>();
+                    if (adminAc.getGrantedPermissions() != null) {
+                        for (String g : adminAc.getGrantedPermissions()) {
+                            if (g != null && !g.isBlank()) {
+                                granted.add(g.trim().toUpperCase(Locale.ROOT));
+                            }
+                        }
+                    }
+                    all.retainAll(granted);
+                }
+                if (adminAc.getRevokedPermissions() != null) {
+                    for (String rev : adminAc.getRevokedPermissions()) {
+                        if (rev != null && !rev.isBlank()) {
+                            all.remove(rev.trim().toUpperCase(Locale.ROOT));
+                        }
+                    }
                 }
             }
             return all;
@@ -455,19 +560,20 @@ public final class RbacCatalog {
             }
         }
 
+        base.removeAll(ADMIN_ONLY_PERMISSIONS);
         return base;
     }
 
     public static boolean hasPermission(User user, String permissionCode) {
         if (user == null || permissionCode == null || permissionCode.isBlank()) return false;
         if (!isUserActive(user)) return false;
-        if (isAdmin(user)) return true;
+        if (isUnrestrictedAdmin(user)) return true;
         return getEffectivePermissions(user).contains(permissionCode.trim().toUpperCase(Locale.ROOT));
     }
 
     public static boolean hasFinanceAccess(User user) {
         if (user == null || !isUserActive(user)) return false;
-        if (isAdmin(user) || hasRole(user, "ACCOUNTANT", "KE_TOAN")) return true;
+        if (isUnrestrictedAdmin(user)) return true;
         Set<String> perms = getEffectivePermissions(user);
         for (String code : perms) {
             if (FINANCE_PERMISSION_CODES.contains(code)) return true;
@@ -479,7 +585,7 @@ public final class RbacCatalog {
 
     public static boolean hasInventoryAccess(User user) {
         if (user == null || !isUserActive(user)) return false;
-        if (isAdmin(user) || hasRole(user, "QUAN_LY_KHO")) return true;
+        if (isUnrestrictedAdmin(user)) return true;
         Set<String> perms = getEffectivePermissions(user);
         for (String code : perms) {
             if (INVENTORY_PERMISSION_CODES.contains(code)) return true;
@@ -491,7 +597,7 @@ public final class RbacCatalog {
 
     public static boolean hasAccountManagementAccess(User user) {
         if (user == null || !isUserActive(user)) return false;
-        return isAdmin(user) || hasRole(user, "LE_TAN", "RECEPTIONIST") || hasPermission(user, "ACCOUNT_MANAGE");
+        return hasPermission(user, "ACCOUNT_MANAGE");
     }
 
     public static void applyRoleDefToUser(User user, RoleDef roleDef) {

@@ -35,6 +35,9 @@ public class RoleManagementController {
 
     private final UserRepository userRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.service.RoleConfigSyncService roleConfigSyncService;
+
     public RoleManagementController(UserRepository userRepository) {
         this.userRepository = userRepository;
     }
@@ -109,13 +112,32 @@ public class RoleManagementController {
             String dependsOnCode
     ) {}
 
-    private void requireAdmin(HttpSession session) {
+    private User resolveCurrentDbUser(HttpSession session) {
         if (session == null || !(session.getAttribute("loggedInUser") instanceof User user) || user.getUserId() == null) {
+            return null;
+        }
+        return userRepository.findById(user.getUserId()).orElse(null);
+    }
+
+    /**
+     * Chỉ Quản trị viên toàn hệ thống (admin gốc hoặc Admin tổng có quyền ROLE_MANAGE) mới được chỉnh sửa bộ quyền chung toàn hệ thống.
+     * Admin chi nhánh hoặc Admin phụ không có ROLE_MANAGE chỉ được xem (read-only).
+     */
+    private boolean canEditGlobalRoles(HttpSession session) {
+        User dbUser = resolveCurrentDbUser(session);
+        if (dbUser == null || !RbacCatalog.isSystemAdmin(dbUser)) {
+            return false;
+        }
+        return RbacCatalog.isRootAdmin(dbUser) || RbacCatalog.hasPermission(dbUser, "ROLE_MANAGE");
+    }
+
+    private void requireAdmin(HttpSession session) {
+        User dbUser = resolveCurrentDbUser(session);
+        if (dbUser == null) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Vui lòng đăng nhập quyền Quản trị viên.");
         }
-        if (!userRepository.hasActiveAdminRole(user.getUserId())
-                && !userRepository.hasActivePermission(user.getUserId(), "ROLE_MANAGE")) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền cấu hình vai trò & phân quyền.");
+        if (!RbacCatalog.isAdmin(dbUser) || !RbacCatalog.hasPermission(dbUser, "ROLE_MANAGE")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản của bạn không có quyền truy cập cấu hình Vai trò & Phân quyền (ROLE_MANAGE).");
         }
     }
 
@@ -206,7 +228,23 @@ public class RoleManagementController {
                 : Set.of();
 
         boolean isAdminRole = isAdminRole(selectedRole);
-        boolean selectedRoleEditable = selectedRole != null && !isAdminRole && !isPatientRole(selectedRole);
+        boolean isPatientRoleSelected = isPatientRole(selectedRole);
+        User dbUser = resolveCurrentDbUser(session);
+        boolean canEditGlobalRoles = canEditGlobalRoles(session);
+        boolean isBranchScopedAdmin = dbUser != null && RbacCatalog.isBranchScopedAdmin(dbUser);
+        boolean selectedRoleEditable = canEditGlobalRoles && selectedRole != null && !isAdminRole && !isPatientRoleSelected;
+
+        if (!isAdminRole && selectedRole != null) {
+            Set<Long> adminOnlyIds = allPermissions.stream()
+                    .filter(p -> p.getPermissionCode() != null
+                            && RbacCatalog.ADMIN_ONLY_PERMISSIONS.contains(p.getPermissionCode().trim().toUpperCase()))
+                    .map(PermissionView::getPermissionId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+            selectedPermissionIds = selectedPermissionIds.stream()
+                    .filter(pid -> !adminOnlyIds.contains(pid))
+                    .collect(Collectors.toSet());
+        }
 
         if (isAdminRole && selectedRole != null) {
             Set<String> adminExcluded = Set.of("HR_MY_ATTENDANCE", "SCHEDULE_MY", "HR_LEAVE_REQUESTS");
@@ -227,7 +265,11 @@ public class RoleManagementController {
         model.addAttribute("selectedRole", selectedRole);
         model.addAttribute("selectedPermissionIds", selectedPermissionIds);
         model.addAttribute("selectedRoleEditable", selectedRoleEditable);
+        model.addAttribute("canEditGlobalRoles", canEditGlobalRoles);
+        model.addAttribute("isBranchScopedAdmin", isBranchScopedAdmin);
         model.addAttribute("isAdminRole", isAdminRole);
+        model.addAttribute("isPatientRoleSelected", isPatientRoleSelected);
+        model.addAttribute("adminOnlyPermissionCodes", RbacCatalog.ADMIN_ONLY_PERMISSIONS);
         model.addAttribute("totalPermissionsCount", allPermissions.size());
 
         return "account/roles";
@@ -237,61 +279,18 @@ public class RoleManagementController {
     @Transactional
     public String createRole(
             @RequestParam(required = false) String roleName,
-            @RequestParam String displayName,
+            @RequestParam(required = false) String displayName,
             @RequestParam(required = false) String description,
             @RequestParam(required = false) List<Long> permissionIds,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
         requireAdmin(session);
-
-        try {
-            String cleanDisplayName = displayName == null ? "" : displayName.trim();
-            if (cleanDisplayName.isEmpty()) {
-                throw new IllegalArgumentException("Tên hiển thị vai trò không được để trống.");
-            }
-
-            // Tự động sinh mã kỹ thuật từ tên hiển thị nếu người dùng để trống
-            String candidateCode = (roleName != null && !roleName.trim().isEmpty()) ? roleName : cleanDisplayName;
-            String normalizedCode = normalizeRoleCode(candidateCode);
-            if (!ROLE_CODE_PATTERN.matcher(normalizedCode).matches()) {
-                throw new IllegalArgumentException(
-                        "Mã vai trò không hợp lệ. Vui lòng nhập chữ cái in hoa, chữ số hoặc dấu gạch dưới (ví dụ: DIEU_DUONG, THU_NGAN, CSKH)."
-                );
-            }
-
-            if (isReservedRoleCode(normalizedCode)) {
-                throw new IllegalArgumentException("Mã vai trò này thuộc nhóm đặc quyền hệ thống, không thể tạo trùng.");
-            }
-
-            if (RbacCatalog.findRoleByCode(normalizedCode) != null) {
-                throw new IllegalArgumentException("Mã vai trò '" + normalizedCode + "' đã tồn tại trong hệ thống.");
-            }
-
-            List<String> permCodes = permissionIds == null ? List.of()
-                    : findPermissionsWithImpliedView(permissionIds).stream()
-                            .map(PermissionView::getPermissionCode)
-                            .filter(Objects::nonNull)
-                            .toList();
-
-            RbacCatalog.RoleDef savedDef = RbacCatalog.createCustomRole(
-                    normalizedCode,
-                    cleanDisplayName,
-                    description != null && !description.trim().isEmpty() ? description.trim() : null,
-                    permCodes
-            );
-            RoleView saved = RbacCatalog.toSyntheticRole(savedDef);
-            redirectAttributes.addFlashAttribute(
-                    "successMessage",
-                    "Đã mở rộng thêm vai trò mới: " + saved.getDisplayName() + " (" + saved.getRoleName() + ") với "
-                            + saved.getPermissions().size() + " quyền nghiệp vụ."
-            );
-            return "redirect:/accounts/roles?editRoleId=" + saved.getRoleId();
-
-        } catch (IllegalArgumentException ex) {
-            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
-            return "redirect:/accounts/roles";
-        }
+        redirectAttributes.addFlashAttribute(
+                "errorMessage",
+                "Hệ thống chuẩn hóa cố định 6 vai trò nghiệp vụ. Vui lòng tùy chỉnh bộ quyền trên 6 vai trò hiện có hoặc cấp/thu hồi quyền trực tiếp trên từng tài khoản."
+        );
+        return "redirect:/accounts/roles";
     }
 
     @PostMapping("/{roleId}/update")
@@ -305,6 +304,13 @@ public class RoleManagementController {
             RedirectAttributes redirectAttributes
     ) {
         requireAdmin(session);
+        if (!canEditGlobalRoles(session)) {
+            redirectAttributes.addFlashAttribute(
+                    "errorMessage",
+                    "Chỉ Quản trị viên toàn hệ thống có quyền Vai trò & Phân quyền (ROLE_MANAGE) mới được chỉnh sửa bộ quyền mặc định. Admin chi nhánh vui lòng tùy chỉnh quyền trực tiếp trên từng tài khoản thuộc cơ sở của mình."
+            );
+            return "redirect:/accounts/roles?editRoleId=" + roleId;
+        }
 
         try {
             RbacCatalog.RoleDef roleDef = RbacCatalog.findRoleById(roleId);
@@ -334,7 +340,11 @@ public class RoleManagementController {
             if (permissionIds != null && !permissionIds.isEmpty()) {
                 for (PermissionView p : findPermissionsWithImpliedView(permissionIds)) {
                     if (p.getPermissionCode() != null) {
-                        newCodes.add(p.getPermissionCode().trim().toUpperCase());
+                        String code = p.getPermissionCode().trim().toUpperCase();
+                        // Chặn leo thang đặc quyền: không cho phép gán các quyền quản trị hệ thống lõi cho vai trò không phải ADMIN
+                        if (!RbacCatalog.ADMIN_ONLY_PERMISSIONS.contains(code)) {
+                            newCodes.add(code);
+                        }
                     }
                 }
             }
@@ -343,6 +353,9 @@ public class RoleManagementController {
             addedCodes.removeAll(oldCodes);
 
             RbacCatalog.updateRolePermissions(roleId, newCodes);
+            if (roleConfigSyncService != null) {
+                roleConfigSyncService.persistRole(roleId);
+            }
 
             // Đồng bộ sang các tài khoản thuộc vai trò này đang bật tùy chỉnh quyền riêng
             List<User> roleUsers = userRepository.findByRole_RoleId(roleId.intValue());
@@ -386,6 +399,13 @@ public class RoleManagementController {
             RedirectAttributes redirectAttributes
     ) {
         requireAdmin(session);
+        if (!canEditGlobalRoles(session)) {
+            redirectAttributes.addFlashAttribute(
+                    "errorMessage",
+                    "Chỉ Quản trị viên toàn hệ thống có quyền Vai trò & Phân quyền (ROLE_MANAGE) mới được chỉnh sửa bộ quyền mặc định. Admin chi nhánh vui lòng tùy chỉnh quyền trực tiếp trên từng tài khoản thuộc cơ sở của mình."
+            );
+            return "redirect:/accounts/roles?editRoleId=" + roleId;
+        }
 
         try {
             RbacCatalog.RoleDef roleDef = RbacCatalog.findRoleById(roleId);
@@ -444,6 +464,13 @@ public class RoleManagementController {
             RedirectAttributes redirectAttributes
     ) {
         requireAdmin(session);
+        if (!canEditGlobalRoles(session)) {
+            redirectAttributes.addFlashAttribute(
+                    "errorMessage",
+                    "Chỉ Quản trị viên toàn hệ thống có quyền Vai trò & Phân quyền (ROLE_MANAGE) mới được chỉnh sửa bộ quyền mặc định. Admin chi nhánh vui lòng tùy chỉnh quyền trực tiếp trên từng tài khoản thuộc cơ sở của mình."
+            );
+            return "redirect:/accounts/roles?editRoleId=" + roleId;
+        }
 
         try {
             RbacCatalog.RoleDef roleDef = RbacCatalog.findRoleById(roleId);

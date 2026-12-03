@@ -16,7 +16,12 @@ public interface BranchAccessService {
     boolean canAccessBranch(Long userId, Long branchId);
 
     /**
-     * Kiểm tra tài khoản có quyền ADMIN đang hoạt động hay không.
+     * Kiểm tra tài khoản có quyền ADMIN đang hoạt động hay không (bao gồm Admin tổng & Admin chi nhánh).
      */
     boolean isAdmin(Long userId);
+
+    /**
+     * Kiểm tra tài khoản có phải Admin toàn hệ thống (không bị giới hạn theo chi nhánh) hay không.
+     */
+    boolean isSystemAdmin(Long userId);
 }

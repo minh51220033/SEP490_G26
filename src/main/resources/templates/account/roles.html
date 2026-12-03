@@ -256,11 +256,6 @@
                 </div>
                 <div class="admin-page-header-actions">
                     <div th:replace="~{fragments/header :: branchSelectInline}"></div>
-                    <button type="button" class="btn btn-primary fw-bold shadow-sm"
-                            style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;"
-                            data-bs-toggle="modal" data-bs-target="#createRoleModal">
-                        <i class="bi bi-plus-lg"></i> Thêm vai trò mới
-                    </button>
                 </div>
             </div>
 
@@ -374,7 +369,7 @@
                                         <i class="bi bi-shield-lock-fill text-primary me-2"></i>Phân quyền:
                                         <span class="text-primary fw-bold" th:text="${selectedRole.displayName != null ? selectedRole.displayName : selectedRole.roleName}">Vai trò</span>
                                     </h4>
-                                    <span id="mainSelectedCountBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1 text-nowrap"
+                                    <span id="mainSelectedCountBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 text-nowrap"
                                           th:attr="data-total-perms=${totalPermissionsCount}"
                                           th:text="|${selectedPermissionIds.size()} / ${totalPermissionsCount} quyền|">0 / 61 quyền</span>
                                     <button type="button" class="btn btn-sm btn-link text-decoration-none py-0 px-1 text-muted"
@@ -430,13 +425,19 @@
                         </div>
 
                         <div th:unless="${selectedRoleEditable}" class="alert alert-info d-flex align-items-center mb-3">
-                            <i class="bi bi-info-circle-fill me-2 fs-5"></i>
+                            <i class="bi bi-info-circle-fill me-2 fs-5 flex-shrink-0"></i>
                             <div>
-                                <span th:if="${selectedRole.roleName == 'ADMIN' or selectedRole.roleName == 'ROLE_ADMIN'}">
+                                <span th:if="${isAdminRole}">
                                     Vai trò <strong>Quản trị viên hệ thống (ADMIN)</strong> mặc định nắm giữ <strong>Toàn quyền</strong> trên tất cả phân hệ và được bảo vệ cố định.
                                 </span>
-                                <span th:unless="${selectedRole.roleName == 'ADMIN' or selectedRole.roleName == 'ROLE_ADMIN'}">
+                                <span th:if="${!isAdminRole and isPatientRoleSelected}">
                                     Vai trò <strong>Bệnh nhân (BENH_NHAN)</strong> sử dụng Cổng thông tin bệnh nhân riêng biệt, không sử dụng tập quyền nghiệp vụ nội bộ.
+                                </span>
+                                <span th:if="${!isAdminRole and !isPatientRoleSelected and isBranchScopedAdmin}">
+                                    Bạn đang đăng nhập với phạm vi <strong>Admin chi nhánh</strong> — bộ quyền mẫu toàn hệ thống ở chế độ <strong>chỉ xem</strong> để không ảnh hưởng các chi nhánh khác. Để điều chỉnh quyền cho nhân sự cơ sở mình, vui lòng vào <a th:href="@{/accounts}" class="fw-semibold text-decoration-underline">Danh sách tài khoản</a>.
+                                </span>
+                                <span th:if="${!isAdminRole and !isPatientRoleSelected and !isBranchScopedAdmin and !canEditGlobalRoles}">
+                                    Tài khoản của bạn chưa được cấp quyền chỉnh sửa <strong>Vai trò &amp; Phân quyền (ROLE_MANAGE)</strong> nên bảng này đang ở chế độ chỉ xem.
                                 </span>
                             </div>
                         </div>
@@ -519,12 +520,19 @@
                                             <div class="d-flex flex-column gap-2 ps-3 border-start border-2 border-primary-subtle">
                                                 <div th:each="tab : ${grp.subTabs}"
                                                      class="cv-subtab-row cv-feature-row p-2 px-3 rounded-2 border d-flex align-items-center justify-content-between bg-white"
-                                                     th:with="isTabChecked=${(!#lists.isEmpty(tab.actions) and selectedPermissionIds.contains(tab.actions[0].permissionId)) or (#lists.size(tab.actions) > 1 and selectedPermissionIds.contains(tab.actions[1].permissionId))}"
-                                                     th:classappend="${isTabChecked ? 'is-granted' : ''}"
+                                                     th:with="isAdminOnlyLocked=${!isAdminRole and adminOnlyPermissionCodes != null and !#lists.isEmpty(tab.actions) and adminOnlyPermissionCodes.contains(tab.actions[0].permissionCode)},
+                                                              isTabChecked=${!isAdminOnlyLocked and ((!#lists.isEmpty(tab.actions) and selectedPermissionIds.contains(tab.actions[0].permissionId)) or (#lists.size(tab.actions) > 1 and selectedPermissionIds.contains(tab.actions[1].permissionId)))}"
+                                                     th:classappend="${isTabChecked ? 'is-granted' : (isAdminOnlyLocked ? 'opacity-75 bg-light' : '')}"
                                                      th:attr="data-search-text=${#strings.toLowerCase(tab.tabTitle)}">
                                                     <div class="d-flex align-items-center gap-2 flex-shrink-0 min-w-0" th:title="${tab.tabDescription}">
                                                         <i class="bi text-primary fs-6 flex-shrink-0" th:classappend="${tab.iconClass}"></i>
                                                         <span class="fw-semibold text-dark text-nowrap" style="font-size: 0.88rem;" th:text="${tab.tabTitle}">Tên Tab</span>
+                                                        <span th:if="${isAdminOnlyLocked}"
+                                                              class="badge bg-light text-secondary border rounded-pill px-2 py-1"
+                                                              style="font-size: 0.7rem;"
+                                                              title="Quyền quản trị lõi chỉ dành riêng cho Quản trị viên (ADMIN) để chống leo thang đặc quyền">
+                                                            <i class="bi bi-lock-fill me-1"></i>Chỉ Admin
+                                                        </span>
                                                         <i class="bi bi-info-circle text-muted opacity-50" style="font-size: 0.8rem;" th:title="${tab.tabDescription}"></i>
                                                     </div>
                                                     <span class="cv-row-guide d-none d-sm-block"></span>
@@ -535,8 +543,8 @@
                                                                name="permissionIds"
                                                                th:value="${act.permissionId}"
                                                                th:attr="data-code=${act.permissionCode}"
-                                                               th:checked="${selectedPermissionIds.contains(act.permissionId)}"
-                                                               th:disabled="${!selectedRoleEditable}">
+                                                               th:checked="${!isAdminOnlyLocked and selectedPermissionIds.contains(act.permissionId)}"
+                                                               th:disabled="${!selectedRoleEditable or isAdminOnlyLocked}">
                                                         <span class="cv-switch-badge"
                                                               th:classappend="${isTabChecked ? 'state-granted' : 'state-denied'}"
                                                               th:text="${isTabChecked ? 'Được phép' : 'Chưa cấp'}">Chưa cấp</span>
@@ -545,7 +553,7 @@
                                                                    class="form-check-input cv-menu-switch m-0"
                                                                    role="switch"
                                                                    th:checked="${isTabChecked}"
-                                                                   th:disabled="${!selectedRoleEditable}">
+                                                                   th:disabled="${!selectedRoleEditable or isAdminOnlyLocked}">
                                                         </div>
                                                     </div>
                                                 </div>
@@ -556,8 +564,9 @@
                                     <!-- 2. MENU ĐƠN LẺ (KHÔNG CÓ TAB CON) -->
                                     <div th:unless="${grp.hasSubTabs}"
                                          class="cv-feature-row cv-single-menu-row cv-matrix-row-item py-2 px-3 d-flex align-items-center justify-content-between"
-                                         th:with="isRowChecked=${!grp.actions.isEmpty() and selectedPermissionIds.contains(grp.actions[0].permissionId)}"
-                                         th:classappend="${isRowChecked ? 'is-granted' : ''}"
+                                         th:with="isAdminOnlyLocked=${!isAdminRole and adminOnlyPermissionCodes != null and !grp.actions.isEmpty() and adminOnlyPermissionCodes.contains(grp.actions[0].permissionCode)},
+                                                  isRowChecked=${!isAdminOnlyLocked and !grp.actions.isEmpty() and selectedPermissionIds.contains(grp.actions[0].permissionId)}"
+                                         th:classappend="${isRowChecked ? 'is-granted' : (isAdminOnlyLocked ? 'opacity-75 bg-light' : '')}"
                                          th:attr="data-search-text=${#strings.toLowerCase(grp.groupTitle)}"
                                          th:title="${grp.groupDescription}">
                                         <div class="d-flex align-items-center gap-2 flex-shrink-0 min-w-0">
@@ -571,6 +580,12 @@
                                             <div class="d-flex align-items-center gap-2 flex-wrap">
                                                 <span class="fw-bold text-dark text-nowrap" style="font-size: 0.94rem;" th:text="${grp.groupTitle}">Tên Menu</span>
                                                 <span class="badge bg-light text-muted border rounded-pill px-2 py-1 fw-normal" style="font-size: 0.72rem;">Menu đơn</span>
+                                                <span th:if="${isAdminOnlyLocked}"
+                                                      class="badge bg-light text-secondary border rounded-pill px-2 py-1"
+                                                      style="font-size: 0.7rem;"
+                                                      title="Quyền quản trị lõi chỉ dành riêng cho Quản trị viên (ADMIN) để chống leo thang đặc quyền">
+                                                    <i class="bi bi-lock-fill me-1"></i>Chỉ Admin
+                                                </span>
                                                 <i class="bi bi-info-circle text-muted opacity-50" style="font-size: 0.8rem;" th:title="${grp.groupDescription}"></i>
                                             </div>
                                         </div>
@@ -582,8 +597,8 @@
                                                    name="permissionIds"
                                                    th:value="${act.permissionId}"
                                                    th:attr="data-code=${act.permissionCode}"
-                                                   th:checked="${selectedPermissionIds.contains(act.permissionId)}"
-                                                   th:disabled="${!selectedRoleEditable}">
+                                                   th:checked="${!isAdminOnlyLocked and selectedPermissionIds.contains(act.permissionId)}"
+                                                   th:disabled="${!selectedRoleEditable or isAdminOnlyLocked}">
                                             <span class="cv-switch-badge"
                                                   th:classappend="${isRowChecked ? 'state-granted' : 'state-denied'}"
                                                   th:text="${isRowChecked ? 'Được phép' : 'Chưa cấp'}">Chưa cấp</span>
@@ -592,7 +607,7 @@
                                                        class="form-check-input cv-menu-switch m-0"
                                                        role="switch"
                                                        th:checked="${isRowChecked}"
-                                                       th:disabled="${!selectedRoleEditable}">
+                                                       th:disabled="${!selectedRoleEditable or isAdminOnlyLocked}">
                                             </div>
                                         </div>
                                     </div>
@@ -875,6 +890,13 @@
         var pct = Math.round((activeRows.length * 100) / rows.length);
 
         if (masterSwitch) {
+            var editableRows = Array.from(rows).filter(function (r) {
+                var sw = r.querySelector('.cv-menu-switch');
+                return sw && !sw.disabled;
+            });
+            if (editableRows.length === 0) {
+                masterSwitch.disabled = true;
+            }
             if (activeRows.length === rows.length) {
                 masterSwitch.checked = true;
                 masterSwitch.indeterminate = false;

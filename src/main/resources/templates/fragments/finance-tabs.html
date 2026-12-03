@@ -62,9 +62,10 @@
         </div>
 
         <!-- HÀNG 1: HAI NÚT CHUYỂN NHÓM [ Khách hàng ] [ Phòng khám ] -->
-        <div class="finance-group-switch-container" role="tablist" aria-label="Chuyển nhóm tài chính">
+        <div class="finance-group-switch-container" role="tablist" aria-label="Chuyển nhóm tài chính"
+             th:with="hasFullAdmin=${(isUnrestrictedAdmin != null ? isUnrestrictedAdmin : (session != null and session.isUnrestrictedAdmin == true))}">
             <!-- Nút 1: Khách hàng -->
-            <a th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'ROLE_ADMIN') or #lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and (#lists.contains(permissionCodes, 'FINANCE_DASHBOARD') or #lists.contains(permissionCodes, 'INVOICE_CREATE') or #lists.contains(permissionCodes, 'INVOICE_VIEW') or #lists.contains(permissionCodes, 'PAYMENT_COLLECT') or #lists.contains(permissionCodes, 'FINANCE_DEBT') or #lists.contains(permissionCodes, 'FINANCE_DEPOSIT') or #lists.contains(permissionCodes, 'REFUND_MANAGE')))}"
+            <a th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'FINANCE_DASHBOARD') or #lists.contains(permissionCodes, 'INVOICE_CREATE') or #lists.contains(permissionCodes, 'INVOICE_VIEW') or #lists.contains(permissionCodes, 'PAYMENT_COLLECT') or #lists.contains(permissionCodes, 'FINANCE_DEBT') or #lists.contains(permissionCodes, 'FINANCE_DEPOSIT') or #lists.contains(permissionCodes, 'REFUND_MANAGE')))}"
                 th:href="@{/finance/customer}" class="finance-group-btn"
                 th:classappend="${activeGroup == 'customer'} ? 'active' : ''" role="tab"
                 th:aria-selected="${activeGroup == 'customer'}">
@@ -73,7 +74,7 @@
             </a>
 
             <!-- Nút 2: Phòng khám -->
-            <a th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'ROLE_ADMIN') or #lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and (#lists.contains(permissionCodes, 'FINANCE_EXPENSES') or #lists.contains(permissionCodes, 'FINANCE_PAYROLL') or #lists.contains(permissionCodes, 'FINANCE_PAYROLL_ADVANCES') or #lists.contains(permissionCodes, 'FINANCE_COMMISSION_CONFIG') or #lists.contains(permissionCodes, 'FINANCE_OWNER_DISTRIBUTIONS')))}"
+            <a th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'FINANCE_EXPENSES') or #lists.contains(permissionCodes, 'FINANCE_PAYROLL') or #lists.contains(permissionCodes, 'FINANCE_PAYROLL_ADVANCES') or #lists.contains(permissionCodes, 'FINANCE_COMMISSION_CONFIG') or #lists.contains(permissionCodes, 'FINANCE_OWNER_DISTRIBUTIONS')))}"
                 th:href="@{/finance/clinic}" class="finance-group-btn"
                 th:classappend="${activeGroup == 'clinic'} ? 'active' : ''" role="tab"
                 th:aria-selected="${activeGroup == 'clinic'}">
@@ -85,11 +86,12 @@
         <!-- HÀNG 2: CÁC NÚT CHỨC NĂNG CỦA NHÓM ĐANG CHỌN -->
         <!-- Nhóm KHÁCH HÀNG -->
         <nav th:if="${activeGroup == 'customer'}" class="finance-subtabs-nav"
+            th:with="hasFullAdmin=${(isUnrestrictedAdmin != null ? isUnrestrictedAdmin : (session != null and session.isUnrestrictedAdmin == true))}"
             aria-label="Chức năng tài chính khách hàng">
             <ul class="finance-subtabs-list">
                 <!--Tổng quan -->
                 <li class="finance-subtab-item"
-                    th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'ROLE_ADMIN') or #lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_DASHBOARD'))}">
+                    th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_DASHBOARD'))}">
                     <a th:href="@{/payments/dashboard}" class="finance-subtab-btn"
                         th:classappend="${activeTab == 'dashboard'} ? 'active' : ''">
                         <i class="bi bi-speedometer2" aria-hidden="true"></i>
@@ -99,7 +101,7 @@
 
                 <!--Hóa đơn -->
                 <li class="finance-subtab-item"
-                    th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'ROLE_ADMIN') or #lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and (#lists.contains(permissionCodes, 'INVOICE_CREATE') or #lists.contains(permissionCodes, 'INVOICE_VIEW')))}">
+                    th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'INVOICE_CREATE') or #lists.contains(permissionCodes, 'INVOICE_VIEW')))}">
                     <a th:href="@{/invoices}" class="finance-subtab-btn"
                         th:classappend="${activeTab == 'invoices'} ? 'active' : ''">
                         <i class="bi bi-receipt" aria-hidden="true"></i>
@@ -109,7 +111,7 @@
 
                 <!--Công nợ -->
                 <li class="finance-subtab-item"
-                    th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'ROLE_ADMIN') or #lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_DEBT'))}">
+                    th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_DEBT'))}">
                     <a th:href="@{/payments/debts}" class="finance-subtab-btn"
                         th:classappend="${activeTab == 'debts'} ? 'active' : ''">
                         <i class="bi bi-cash-stack" aria-hidden="true"></i>
@@ -119,7 +121,7 @@
 
                 <!--Đặt cọc -->
                 <li class="finance-subtab-item"
-                    th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'ROLE_ADMIN') or #lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and (#lists.contains(permissionCodes, 'FINANCE_DEPOSIT') or #lists.contains(permissionCodes, 'PAYMENT_COLLECT')))}">
+                    th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'FINANCE_DEPOSIT') or #lists.contains(permissionCodes, 'PAYMENT_COLLECT')))}">
                     <a th:href="@{/payments/deposits}" class="finance-subtab-btn"
                         th:classappend="${activeTab == 'deposits'} ? 'active' : ''">
                         <i class="bi bi-wallet2" aria-hidden="true"></i>
@@ -129,7 +131,7 @@
 
                 <!--  Hoàn tiền -->
                 <li class="finance-subtab-item"
-                    th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'ROLE_ADMIN') or #lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and #lists.contains(permissionCodes, 'REFUND_MANAGE'))}">
+                    th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'REFUND_MANAGE'))}">
                     <a th:href="@{/payments/refunds}" class="finance-subtab-btn"
                         th:classappend="${activeTab == 'refunds'} ? 'active' : ''">
                         <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
@@ -138,7 +140,7 @@
                 </li>
                 <!--Lịch sử thanh toán -->
                 <li class="finance-subtab-item"
-                    th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'ROLE_ADMIN') or #lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and #lists.contains(permissionCodes, 'PAYMENT_COLLECT'))}">
+                    th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'PAYMENT_COLLECT'))}">
                     <a th:href="@{/payments}" class="finance-subtab-btn"
                         th:classappend="${activeTab == 'payments'} ? 'active' : ''">
                         <i class="bi bi-credit-card-2-front" aria-hidden="true"></i>
@@ -149,11 +151,12 @@
         </nav>
 
         <!-- Nhóm PHÒNG KHÁM -->
-        <nav th:if="${activeGroup == 'clinic'}" class="finance-subtabs-nav" aria-label="Chức năng tài chính phòng khám">
+        <nav th:if="${activeGroup == 'clinic'}" class="finance-subtabs-nav" aria-label="Chức năng tài chính phòng khám"
+             th:with="hasFullAdmin=${(isUnrestrictedAdmin != null ? isUnrestrictedAdmin : (session != null and session.isUnrestrictedAdmin == true))}">
             <ul class="finance-subtabs-list">
                 <!-- 1. Chi phí vận hành -->
                 <li class="finance-subtab-item"
-                    th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'ROLE_ADMIN') or #lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_EXPENSES'))}">
+                    th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_EXPENSES'))}">
                     <a th:href="@{/expenses}" class="finance-subtab-btn"
                         th:classappend="${activeTab == 'expenses'} ? 'active' : ''">
                         <i class="bi bi-journal-arrow-down" aria-hidden="true"></i>
@@ -163,7 +166,7 @@
 
                 <!-- 2. Thanh toán nhà cung cấp -->
                 <li class="finance-subtab-item"
-                    th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'ROLE_ADMIN') or #lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and (#lists.contains(permissionCodes, 'FINANCE_EXPENSES') or #lists.contains(permissionCodes, 'SUPPLIER_MANAGE') or #lists.contains(permissionCodes, 'FINANCE_DASHBOARD')))}">
+                    th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'FINANCE_EXPENSES') or #lists.contains(permissionCodes, 'SUPPLIER_MANAGE') or #lists.contains(permissionCodes, 'FINANCE_DASHBOARD')))}">
                     <a th:href="@{/supplier-payments}" class="finance-subtab-btn"
                         th:classappend="${activeTab == 'supplier-payments'} ? 'active' : ''">
                         <i class="bi bi-truck" aria-hidden="true"></i>
@@ -173,7 +176,7 @@
 
                 <!-- 2. Bảng lương -->
                 <li class="finance-subtab-item"
-                    th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'ROLE_ADMIN') or #lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_PAYROLL'))}">
+                    th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_PAYROLL'))}">
                     <a th:href="@{/payroll}" class="finance-subtab-btn"
                         th:classappend="${activeTab == 'payroll'} ? 'active' : ''">
                         <i class="bi bi-calendar3" aria-hidden="true"></i>
@@ -183,7 +186,7 @@
 
                 <!-- 3. Tạm ứng lương -->
                 <li class="finance-subtab-item"
-                    th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'ROLE_ADMIN') or #lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_PAYROLL_ADVANCES'))}">
+                    th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_PAYROLL_ADVANCES'))}">
                     <a th:href="@{/payroll/advances}" class="finance-subtab-btn"
                         th:classappend="${activeTab == 'advances'} ? 'active' : ''">
                         <i class="bi bi-cash-coin" aria-hidden="true"></i>
@@ -193,7 +196,7 @@
 
                 <!-- 4. Cấu hình hoa hồng (SCR-32.3 - Hiển thị cho Quản trị viên, Kế toán hoặc nhân sự được cấp quyền) -->
                 <li class="finance-subtab-item"
-                    th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'ROLE_ADMIN') or #lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_COMMISSION_CONFIG'))}">
+                    th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_COMMISSION_CONFIG'))}">
                     <a th:href="@{/payroll/commission-config}" class="finance-subtab-btn"
                         th:classappend="${activeTab == 'commission-config' or activeTab == 'config'} ? 'active' : ''">
                         <i class="bi bi-sliders" aria-hidden="true"></i>
@@ -203,7 +206,7 @@
 
                 <!-- 5. Phân chia lợi nhuận -->
                 <li class="finance-subtab-item"
-                    th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'ADMIN') or #lists.contains(roleNames, 'ROLE_ADMIN') or #lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_OWNER_DISTRIBUTIONS'))}">
+                    th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_OWNER_DISTRIBUTIONS'))}">
                     <a th:href="@{/payroll/owner-distributions}" class="finance-subtab-btn"
                         th:classappend="${activeTab == 'owner-distributions'} ? 'active' : ''">
                         <i class="bi bi-diagram-2" aria-hidden="true"></i>

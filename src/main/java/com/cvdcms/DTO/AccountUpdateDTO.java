@@ -15,8 +15,11 @@ public class AccountUpdateDTO {
 
     private String fullName;
 
-    // Chi nhánh của tài khoản (để trống = không gán chi nhánh)
+    // Chi nhánh chính của tài khoản (để trống với ADMIN = Toàn hệ thống)
     private Long branchId;
+
+    // Danh sách ID chi nhánh được quản lý thêm (dành cho Admin phụ quản lý nhiều cơ sở)
+    private List<Long> managedBranchIds;
 
     // Vai trò và quyền hạn được phân quyền
     private Integer roleId;

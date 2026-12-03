@@ -41,13 +41,14 @@
 
     <!-- THANH TAB SEGMENTED TRẮNG LIỀN MẠCH -->
     <nav class="catalog-tabs-container" aria-label="Quản lý danh mục">
-        <div class="catalog-tabs-nav">
+        <div class="catalog-tabs-nav"
+             th:with="hasFullAdmin=${(isUnrestrictedAdmin != null ? isUnrestrictedAdmin : (session != null and session.isUnrestrictedAdmin == true))}">
 
             <!-- 1. Nhóm dịch vụ -->
             <a th:href="@{/admin/services/categories}"
                class="catalog-tab-item"
                th:classappend="${activeTab == 'categories'} ? 'is-active' : ''"
-               th:if="${isAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_SERVICE_CATEGORIES') or #lists.contains(permissionCodes, 'CATALOG_MANAGE')))}"
+               th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_SERVICE_CATEGORIES') or #lists.contains(permissionCodes, 'CATALOG_MANAGE')))}"
                id="tab-catalog-categories">
                 <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>
                 <span>Nhóm dịch vụ</span>
@@ -57,7 +58,7 @@
             <a th:href="@{/admin/services}"
                class="catalog-tab-item"
                th:classappend="${activeTab == 'services'} ? 'is-active' : ''"
-               th:if="${isAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_SERVICES') or #lists.contains(permissionCodes, 'CATALOG_MANAGE')))}"
+               th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_SERVICES') or #lists.contains(permissionCodes, 'CATALOG_MANAGE')))}"
                id="tab-catalog-services">
                 <i class="bi bi-tags" aria-hidden="true"></i>
                 <span>Danh mục dịch vụ</span>
@@ -67,7 +68,7 @@
             <a th:href="@{/admin/medications}"
                class="catalog-tab-item"
                th:classappend="${activeTab == 'medications'} ? 'is-active' : ''"
-               th:if="${isAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_MEDICATIONS') or #lists.contains(permissionCodes, 'CATALOG_MANAGE')))}"
+               th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_MEDICATIONS') or #lists.contains(permissionCodes, 'CATALOG_MANAGE')))}"
                id="tab-catalog-medications">
                 <i class="bi bi-capsule" aria-hidden="true"></i>
                 <span>Danh mục thuốc</span>
@@ -77,7 +78,7 @@
             <a th:href="@{/admin/icd10}"
                class="catalog-tab-item"
                th:classappend="${activeTab == 'icd10'} ? 'is-active' : ''"
-               th:if="${isAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_ICD10') or #lists.contains(permissionCodes, 'CATALOG_MANAGE')))}"
+               th:if="${hasFullAdmin or (permissionCodes != null and (#lists.contains(permissionCodes, 'CATALOG_ICD10') or #lists.contains(permissionCodes, 'CATALOG_MANAGE')))}"
                id="tab-catalog-icd10">
                 <i class="bi bi-clipboard2-pulse" aria-hidden="true"></i>
                 <span>Danh mục ICD-10</span>

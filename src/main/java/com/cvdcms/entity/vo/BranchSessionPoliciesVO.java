@@ -27,6 +27,15 @@ public class BranchSessionPoliciesVO {
     @Builder.Default
     private List<SessionPolicyVO> datePolicies = new ArrayList<>();
 
+    // Thông tin vận hành bổ sung của chi nhánh (lưu bền vững trong branches.session_policies_json)
+    private LocalTime openingTime;
+    private LocalTime closingTime;
+    private String workingDays;
+    private String imageUrl;
+    private String allowedIpRange;
+    private String tvConfigJson;
+    private Boolean resourceEngineEnabled;
+
     @JsonIgnore
     public List<SessionWindowVO> getWindowsSafe() {
         if (windows == null) {

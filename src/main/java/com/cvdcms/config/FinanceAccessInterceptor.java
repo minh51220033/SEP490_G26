@@ -139,44 +139,47 @@ public class FinanceAccessInterceptor implements HandlerInterceptor {
                 });
             }
         }
-        boolean isFinanceRole = isAdmin || isKeToan || hasFinancePermission || userRepository.hasActiveFinanceRole(userId);
+        boolean isUnrestrictedAdmin = com.cvdcms.security.RbacCatalog.isUnrestrictedAdmin(dbUser);
+        boolean isFinanceRole = isUnrestrictedAdmin || hasFinancePermission || userRepository.hasActiveFinanceRole(userId);
 
         if (!isFinanceRole) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Bạn không có quyền truy cập phân hệ Tài chính & Kế toán.");
             return false;
         }
 
-        // 4. Chỉ Admin mới có toàn quyền xem và quản lý tài chính mọi chi nhánh;
-        // Kế toán & Thu ngân phải tuân theo chi nhánh được phân công hoạt động
-        if (isAdmin) {
+        // 4. Chỉ Admin toàn hệ thống (primary_branch_id == null hoặc root 'admin') mới xem mọi chi nhánh;
+        // Admin chi nhánh, Kế toán & Thu ngân phải tuân theo chi nhánh được phân công / trực thuộc.
+        boolean isSystemAdmin = isAdmin && com.cvdcms.security.RbacCatalog.isSystemAdmin(dbUser);
+        if (isSystemAdmin) {
             request.setAttribute("isFinanceAdmin", Boolean.TRUE);
             return true;
         } else {
-            List<Long> activeBranchIds = staffProfileRepository.findByUserUserId(userId)
-                    .map(sp -> (List<Long>) new ArrayList<>(sp.getActiveBranchIds()))
-                    .orElseGet(List::of);
-            if ((activeBranchIds == null || activeBranchIds.isEmpty())
-                    && dbUser.getBranch() != null && dbUser.getBranch().getBranchId() != null) {
-                activeBranchIds = List.of(dbUser.getBranch().getBranchId());
+            java.util.LinkedHashSet<Long> mergedBranchIds = new java.util.LinkedHashSet<>();
+            staffProfileRepository.findByUserUserId(userId)
+                    .ifPresent(sp -> mergedBranchIds.addAll(sp.getActiveBranchIds()));
+            if (dbUser.getBranch() != null && dbUser.getBranch().getBranchId() != null) {
+                mergedBranchIds.add(dbUser.getBranch().getBranchId());
             }
-            if (activeBranchIds == null || activeBranchIds.isEmpty()) {
+            mergedBranchIds.addAll(com.cvdcms.security.RbacCatalog.getManagedBranchIds(dbUser));
+            List<Long> activeBranchIds = new ArrayList<>(mergedBranchIds);
+            if (activeBranchIds.isEmpty()) {
                 response.sendError(HttpServletResponse.SC_FORBIDDEN, "Tài khoản nhân viên chưa được phân công chi nhánh làm việc hợp lệ.");
                 return false;
             }
             request.setAttribute("isFinanceAdmin", Boolean.FALSE);
             request.setAttribute("currentUserActiveBranchIds", activeBranchIds);
 
-            // Chặn nhân sự không phải Kế toán / Admin can thiệp cấu hình hoa hồng hoặc duyệt/từ chối tạm ứng nếu chưa được cấp quyền
+            // Chặn nhân sự chưa được cấp quyền can thiệp cấu hình hoa hồng hoặc duyệt/từ chối tạm ứng
             if ((uri.contains("/payroll/commission-config") || uri.contains("/payroll/config"))
-                    && !isKeToan
+                    && !isUnrestrictedAdmin
                     && !userRepository.hasActivePermission(userId, "FINANCE_COMMISSION_CONFIG")) {
-                response.sendError(HttpServletResponse.SC_FORBIDDEN, "Chỉ Quản trị viên, Kế toán hoặc nhân sự được cấp quyền mới có thể chỉnh sửa cấu hình hoa hồng.");
+                response.sendError(HttpServletResponse.SC_FORBIDDEN, "Tài khoản của bạn không có quyền chỉnh sửa cấu hình hoa hồng.");
                 return false;
             }
             if (uri.matches(".*/payroll/advances/\\d+/(approve|reject).*")
-                    && !isKeToan
+                    && !isUnrestrictedAdmin
                     && !userRepository.hasActivePermission(userId, "FINANCE_PAYROLL_ADVANCES")) {
-                response.sendError(HttpServletResponse.SC_FORBIDDEN, "Chỉ Quản trị viên, Kế toán hoặc nhân sự được cấp quyền mới có thể duyệt tạm ứng lương.");
+                response.sendError(HttpServletResponse.SC_FORBIDDEN, "Tài khoản của bạn không có quyền duyệt tạm ứng lương.");
                 return false;
             }
 

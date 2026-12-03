@@ -121,6 +121,19 @@ public class AccountController {
 
                 addLayoutAttributes(session, model);
 
+                boolean sysAdmin = isSystemAdmin(loggedInUser);
+                Set<Long> scopedBranchIds = getScopedBranchIds(loggedInUser);
+                if (!sysAdmin) {
+                        if (branchId != null && !scopedBranchIds.contains(branchId)) {
+                                branchId = null;
+                        }
+                        if (branchId == null && scopedBranchIds.size() == 1) {
+                                branchId = scopedBranchIds.iterator().next();
+                        }
+                }
+                model.addAttribute("isSystemAdmin", sysAdmin);
+                model.addAttribute("scopedBranchIds", scopedBranchIds);
+
                 // Không cho page âm
                 if (page < 0) {
                         page = 0;
@@ -169,13 +182,22 @@ public class AccountController {
                 // SEARCH
                 // =====================================================
 
-                Page<User> accountPage = accountService.searchAccounts(
-                                keyword,
-                                roleId,
-                                active,
-                                branchId,
-                                userType,
-                                pageable);
+                Page<User> accountPage = sysAdmin
+                                ? accountService.searchAccounts(
+                                                keyword,
+                                                roleId,
+                                                active,
+                                                branchId,
+                                                userType,
+                                                pageable)
+                                : userRepository.searchUsersInBranches(
+                                                keyword,
+                                                roleId,
+                                                active,
+                                                branchId,
+                                                scopedBranchIds,
+                                                userType,
+                                                pageable);
 
                 // =====================================================
                 // DATA CHO THYMELEAF
@@ -233,9 +255,31 @@ public class AccountController {
                                 RbacCatalog.getAllSyntheticRoles());
 
                 // Bộ lọc chi nhánh / loại tài khoản
-                model.addAttribute("branches", branchRepository.findAllByOrderByBranchNameAsc());
+                List<com.cvdcms.entity.Branch> allBranches = branchRepository.findAllByOrderByBranchNameAsc();
+                Map<Long, String> branchNameById = allBranches.stream()
+                                .collect(Collectors.toMap(com.cvdcms.entity.Branch::getBranchId,
+                                                b -> b.getBranchName() != null ? b.getBranchName() : "",
+                                                (a, b) -> a));
+                model.addAttribute("branches", !sysAdmin
+                                ? allBranches.stream().filter(b -> scopedBranchIds.contains(b.getBranchId())).toList()
+                                : allBranches);
                 model.addAttribute("selectedBranch", branchId);
                 model.addAttribute("selectedUserType", userType == null ? null : userType.name());
+
+                Map<Long, Integer> extraBranchesCountMap = new HashMap<>();
+                Map<Long, String> extraBranchesTooltipMap = new HashMap<>();
+                for (User acc : accountPage.getContent()) {
+                        Set<Long> mIds = RbacCatalog.getManagedBranchIds(acc);
+                        if (mIds.size() > 1) {
+                                extraBranchesCountMap.put(acc.getUserId(), mIds.size() - 1);
+                                String names = mIds.stream()
+                                                .map(id -> branchNameById.getOrDefault(id, "Cơ sở #" + id))
+                                                .collect(Collectors.joining(", "));
+                                extraBranchesTooltipMap.put(acc.getUserId(), "Quản lý " + mIds.size() + " cơ sở: " + names);
+                        }
+                }
+                model.addAttribute("extraBranchesCountMap", extraBranchesCountMap);
+                model.addAttribute("extraBranchesTooltipMap", extraBranchesTooltipMap);
 
                 // Họ tên hiển thị theo từng tài khoản (nhân sự / bệnh nhân / admin)
                 model.addAttribute("displayNames", buildDisplayNames(accountPage.getContent()));
@@ -269,9 +313,16 @@ public class AccountController {
                 // Lấy user đang đăng nhập để kiểm tra quyền admin
                 User currentUser = (User) session.getAttribute("loggedInUser");
                 addLayoutAttributes(session, model);
+                boolean sysAdmin = isSystemAdmin(currentUser);
+                Set<Long> scopedBranchIds = getScopedBranchIds(currentUser);
                 model.addAttribute("isAdmin", isAdmin(currentUser));
+                model.addAttribute("isSystemAdmin", sysAdmin);
+                model.addAttribute("scopedBranchIds", scopedBranchIds);
 
                 AccountCreateDTO dto = new AccountCreateDTO();
+                if (!sysAdmin && !scopedBranchIds.isEmpty()) {
+                        dto.setBranchId(scopedBranchIds.iterator().next());
+                }
                 StaffProfile linkedStaff = null;
                 if (staffId != null) {
                         linkedStaff = staffProfileRepository.findById(staffId).orElse(null);
@@ -308,7 +359,11 @@ public class AccountController {
 
                 model.addAttribute(
                                 "branches",
-                                branchRepository.findByIsActiveTrueOrderByBranchNameAsc());
+                                !sysAdmin
+                                                ? branchRepository.findByIsActiveTrueOrderByBranchNameAsc().stream()
+                                                                .filter(b -> scopedBranchIds.contains(b.getBranchId()))
+                                                                .toList()
+                                                : branchRepository.findByIsActiveTrueOrderByBranchNameAsc());
 
                 return "account/create";
         }
@@ -351,6 +406,27 @@ public class AccountController {
                         // Chỉ Quản trị viên được tạo tài khoản.
                         requireAdmin(session);
 
+                        boolean sysAdmin = isSystemAdmin(currentUser);
+                        Set<Long> scopedBranchIds = getScopedBranchIds(currentUser);
+                        if (!sysAdmin) {
+                                if (scopedBranchIds.isEmpty()) {
+                                        throw new IllegalArgumentException("Tài khoản quản trị của bạn chưa được gán cơ sở trực thuộc.");
+                                }
+                                if (dto.getBranchId() == null) {
+                                        throw new IllegalArgumentException("Admin chi nhánh không thể tạo tài khoản cấp Toàn hệ thống; tài khoản mới phải thuộc cơ sở trực thuộc của bạn.");
+                                }
+                                if (!scopedBranchIds.contains(dto.getBranchId())) {
+                                        throw new IllegalArgumentException("Bạn chỉ được phép tạo tài khoản thuộc các cơ sở bạn quản lý.");
+                                }
+                                if (dto.getManagedBranchIds() != null) {
+                                        for (Long extraId : dto.getManagedBranchIds()) {
+                                                if (extraId != null && !scopedBranchIds.contains(extraId)) {
+                                                        throw new IllegalArgumentException("Bạn không thể gán cơ sở nằm ngoài phạm vi quản lý của mình.");
+                                                }
+                                        }
+                                }
+                        }
+
                         User createdUser = accountService.createAccount(dto);
 
                         // Nếu tạo tài khoản từ hồ sơ nhân sự -> tự động liên kết ngay và quay lại trang chi tiết nhân sự
@@ -374,8 +450,16 @@ public class AccountController {
                         model.addAttribute("accountCreateDTO", dto);
                         model.addAttribute("linkedStaff", staffId != null ? staffProfileRepository.findById(staffId).orElse(null) : null);
                         model.addAttribute("roles", RbacCatalog.getAllSyntheticRoles());
+                        boolean sysAdminErr = isSystemAdmin(currentUser);
+                        Set<Long> scopedBranchIdsErr = getScopedBranchIds(currentUser);
                         model.addAttribute("isAdmin", isAdmin(currentUser));
-                        model.addAttribute("branches", branchRepository.findByIsActiveTrueOrderByBranchNameAsc());
+                        model.addAttribute("isSystemAdmin", sysAdminErr);
+                        model.addAttribute("scopedBranchIds", scopedBranchIdsErr);
+                        model.addAttribute("branches", !sysAdminErr
+                                        ? branchRepository.findByIsActiveTrueOrderByBranchNameAsc().stream()
+                                                        .filter(b -> scopedBranchIdsErr.contains(b.getBranchId()))
+                                                        .toList()
+                                        : branchRepository.findByIsActiveTrueOrderByBranchNameAsc());
 
                         return "account/create";
                 }
@@ -397,6 +481,7 @@ public class AccountController {
                 requireAdmin(session);
 
                 User user = accountService.getAccountById(id);
+                requireAccountWithinScope(session, user, false);
 
                 addLayoutAttributes(session, model);
 
@@ -483,7 +568,8 @@ public class AccountController {
                 model.addAttribute("isTargetPatient", isTargetPatient);
                 model.addAttribute("roleLocked", roleLocked);
                 model.addAttribute("roleLockedReason", roleLockedReason);
-                model.addAttribute("statusLocked", isSelf || isTargetAdmin);
+                boolean isRootAdmin = RbacCatalog.isRootAdmin(user);
+                model.addAttribute("statusLocked", isSelf || isRootAdmin);
                 model.addAttribute("rolePermissions", rolePermissions);
                 model.addAttribute("effectivePermissions", effectivePermissions);
                 model.addAttribute("effectivePermissionIds", effectivePermissionIds);
@@ -520,11 +606,13 @@ public class AccountController {
                 addLayoutAttributes(session, model);
 
                 User user = accountService.getAccountById(id);
+                requireAccountWithinScope(session, user, true);
 
                 AccountUpdateDTO dto = new AccountUpdateDTO();
                 dto.setEmail(user.getEmail());
                 dto.setPhoneNumber(user.getPhoneNumber());
                 dto.setBranchId(user.getBranch() != null ? user.getBranch().getBranchId() : null);
+                dto.setManagedBranchIds(new java.util.ArrayList<>(RbacCatalog.getManagedBranchIds(user)));
 
                 RoleView currentRole = (user.getRoles() != null && !user.getRoles().isEmpty())
                                 ? user.getRoles().iterator().next()
@@ -550,6 +638,23 @@ public class AccountController {
 
                 requireAdmin(session);
                 User currentUser = (User) session.getAttribute("loggedInUser");
+                User existingTarget = accountService.getAccountById(id);
+                requireAccountWithinScope(session, existingTarget, true);
+
+                boolean sysAdmin = isSystemAdmin(currentUser);
+                Set<Long> scopedBranchIds = getScopedBranchIds(currentUser);
+                if (!sysAdmin) {
+                        if (dto.getBranchId() == null || !scopedBranchIds.contains(dto.getBranchId())) {
+                                dto.setBranchId(existingTarget.getBranch() != null
+                                                ? existingTarget.getBranch().getBranchId()
+                                                : (scopedBranchIds.isEmpty() ? null : scopedBranchIds.iterator().next()));
+                        }
+                        if (dto.getManagedBranchIds() != null) {
+                                dto.setManagedBranchIds(dto.getManagedBranchIds().stream()
+                                                .filter(bId -> bId != null && scopedBranchIds.contains(bId))
+                                                .toList());
+                        }
+                }
 
                 // Quản trị viên không được tự hạ vai trò của chính mình.
                 if (currentUser != null && id.equals(currentUser.getUserId()) && dto.getRoleId() != null) {
@@ -583,6 +688,12 @@ public class AccountController {
                 User currentUser = (User) session.getAttribute("loggedInUser");
                 boolean isSelf = currentUser != null && user.getUserId().equals(currentUser.getUserId());
                 boolean isTargetAdmin = isAdmin(user);
+                boolean isRootAdmin = RbacCatalog.isRootAdmin(user);
+                boolean sysAdmin = isSystemAdmin(currentUser);
+                Set<Long> scopedBranchIds = getScopedBranchIds(currentUser);
+                Set<Long> selectedManagedBranchIds = dto.getManagedBranchIds() != null
+                                ? new java.util.LinkedHashSet<>(dto.getManagedBranchIds())
+                                : RbacCatalog.getManagedBranchIds(user);
 
                 StaffProfile linkedStaff = staffProfileRepository.findByUser_UserId(user.getUserId()).orElse(null);
                 boolean hasStaffProfile = linkedStaff != null;
@@ -634,10 +745,15 @@ public class AccountController {
                                 .filter(Objects::nonNull)
                                 .collect(Collectors.toSet());
 
-                addBranchLockFlags(user, model);
+                addBranchLockFlags(user, currentUser, model);
                 model.addAttribute("account", user);
                 model.addAttribute("accountUpdateDTO", dto);
-                model.addAttribute("branches", branchRepository.findByIsActiveTrueOrderByBranchNameAsc());
+                model.addAttribute("branches", !sysAdmin
+                                ? branchRepository.findByIsActiveTrueOrderByBranchNameAsc().stream()
+                                                .filter(b -> scopedBranchIds.contains(b.getBranchId()))
+                                                .toList()
+                                : branchRepository.findByIsActiveTrueOrderByBranchNameAsc());
+                model.addAttribute("selectedManagedBranchIds", selectedManagedBranchIds);
                 model.addAttribute("roles", RbacCatalog.getAllSyntheticRoles());
                 model.addAttribute("rolePermissions", rolePermissions);
                 model.addAttribute("effectivePermissions", effectivePermissions);
@@ -647,7 +763,10 @@ public class AccountController {
                 model.addAttribute("roleLockedReason", roleLockedReason);
                 model.addAttribute("isSelf", isSelf);
                 model.addAttribute("isTargetAdmin", isTargetAdmin);
+                model.addAttribute("isRootAdmin", isRootAdmin);
                 model.addAttribute("isTargetPatient", isTargetPatient);
+                model.addAttribute("isSystemAdmin", sysAdmin);
+                model.addAttribute("scopedBranchIds", scopedBranchIds);
         }
 
         // =========================================================
@@ -669,6 +788,7 @@ public class AccountController {
                 }
 
                 requireAdmin(session);
+                requireAccountWithinScope(session, accountService.getAccountById(id), true);
 
                 RoleView selectedRole = RbacCatalog.getAllSyntheticRoles().stream()
                                 .filter(role -> dto.getRoleId() != null
@@ -723,6 +843,7 @@ public class AccountController {
                         RedirectAttributes redirectAttributes) {
 
                 requireAdmin(session);
+                requireAccountWithinScope(session, accountService.getAccountById(id), true);
 
                 // Quản trị viên không được tự khóa tài khoản của chính mình.
                 User currentUser = (User) session.getAttribute("loggedInUser");
@@ -761,6 +882,57 @@ public class AccountController {
                 return userRepository.hasActiveAdminRole(user.getUserId());
         }
 
+        private boolean isSystemAdmin(User user) {
+                if (user == null || user.getUserId() == null) {
+                        return false;
+                }
+                return userRepository.findById(user.getUserId())
+                                .map(RbacCatalog::isSystemAdmin)
+                                .orElse(false);
+        }
+
+        private Set<Long> getScopedBranchIds(User user) {
+                if (user == null || user.getUserId() == null) {
+                        return Set.of();
+                }
+                User dbUser = userRepository.findById(user.getUserId()).orElse(null);
+                if (dbUser == null || RbacCatalog.isSystemAdmin(dbUser)) {
+                        return Set.of();
+                }
+                return RbacCatalog.getManagedBranchIds(dbUser);
+        }
+
+        private void requireAccountWithinScope(HttpSession session, User targetUser, boolean isMutation) {
+                User currentUser = session != null ? (User) session.getAttribute("loggedInUser") : null;
+                boolean actorIsRoot = currentUser != null && currentUser.getUserId() != null
+                                && userRepository.findById(currentUser.getUserId())
+                                                .map(RbacCatalog::isRootAdmin)
+                                                .orElse(false);
+
+                // Tài khoản Quản trị viên gốc ('admin') được bảo vệ tuyệt đối: không ai (kể cả Admin toàn hệ thống khác) được sửa/khóa/can thiệp quyền.
+                if (isMutation && targetUser != null && RbacCatalog.isRootAdmin(targetUser) && !actorIsRoot) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.FORBIDDEN,
+                                        "Không thể can thiệp hoặc chỉnh sửa tài khoản Quản trị viên gốc của hệ thống.");
+                }
+
+                if (isSystemAdmin(currentUser)) {
+                        return;
+                }
+                Set<Long> actorBranchIds = getScopedBranchIds(currentUser);
+                if (targetUser != null && RbacCatalog.isSystemAdmin(targetUser)) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.FORBIDDEN,
+                                        "Admin chi nhánh không có quyền thao tác trên tài khoản Quản trị viên toàn hệ thống.");
+                }
+                Set<Long> targetBranchIds = RbacCatalog.getManagedBranchIds(targetUser);
+                if (actorBranchIds.isEmpty() || targetBranchIds.isEmpty() || !actorBranchIds.containsAll(targetBranchIds)) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.FORBIDDEN,
+                                        "Bạn chỉ có quyền quản lý các tài khoản thuộc các cơ sở trong phạm vi quản lý của mình.");
+                }
+        }
+
         /**
          * Cho phép ADMIN hoặc tài khoản được cấp quyền ACCOUNT_MANAGE truy cập quản lý tài khoản.
          */
@@ -773,8 +945,7 @@ public class AccountController {
                                         "Vui lòng đăng nhập.");
                 }
 
-                if (!isAdmin(currentUser)
-                                && !userRepository.hasActivePermission(currentUser.getUserId(), "ACCOUNT_MANAGE")) {
+                if (!userRepository.hasActivePermission(currentUser.getUserId(), "ACCOUNT_MANAGE")) {
                         throw new ResponseStatusException(
                                         HttpStatus.FORBIDDEN,
                                         "Bạn không có quyền quản lý tài khoản hệ thống.");
@@ -818,29 +989,29 @@ public class AccountController {
 
         /**
          * Cờ khóa ô chọn chi nhánh ở form sửa:
-         * - Tài khoản Quản trị viên: luôn toàn hệ thống, không gán chi nhánh.
-         * - Tài khoản đã có hồ sơ nhân sự: chi nhánh do phân công chi nhánh (FT41) quản
-         * lý.
+         * - Tài khoản Quản trị viên gốc ('admin'): luôn toàn hệ thống.
+         * - Admin chi nhánh đang thao tác: chỉ được giữ chi nhánh trực thuộc của mình.
+         * - Tài khoản đã có hồ sơ nhân sự: chi nhánh do phân công chi nhánh (FT41) quản lý.
+         * - Tài khoản Quản trị viên phụ (non-root): Admin toàn hệ thống có thể chọn 'Toàn hệ thống' hoặc gán 1 chi nhánh cụ thể.
          */
-        private void addBranchLockFlags(User account, Model model) {
-                boolean adminAccount = account.getRoles() != null
-                                && account.getRoles().stream()
-                                                .filter(Objects::nonNull)
-                                                .map(RoleView::getRoleName)
-                                                .filter(Objects::nonNull)
-                                                .anyMatch(n -> n.equalsIgnoreCase("ADMIN")
-                                                                || n.equalsIgnoreCase("ROLE_ADMIN"));
+        private void addBranchLockFlags(User account, User currentUser, Model model) {
+                boolean rootAdmin = RbacCatalog.isRootAdmin(account);
+                boolean editorIsSystemAdmin = isSystemAdmin(currentUser);
+                Set<Long> editorScopedIds = getScopedBranchIds(currentUser);
 
                 java.util.Optional<StaffProfile> linkedStaffOpt = staffProfileRepository.findByUserUserId(account.getUserId());
                 boolean linkedStaff = linkedStaffOpt.isPresent();
                 Long linkedStaffId = linkedStaff ? linkedStaffOpt.get().getStaffId() : null;
 
-                boolean branchLocked = adminAccount || linkedStaff;
-                String branchLockedReason = adminAccount
-                                ? "Quản trị viên là cấp toàn hệ thống nên không gán chi nhánh."
-                                : (linkedStaff
-                                                ? "Chi nhánh được quản lý theo phân công công tác trong Hồ sơ nhân sự."
-                                                : null);
+                boolean singleBranchEditor = !editorIsSystemAdmin && editorScopedIds.size() <= 1;
+                boolean branchLocked = rootAdmin || linkedStaff || singleBranchEditor;
+                String branchLockedReason = rootAdmin
+                                ? "Tài khoản Quản trị viên gốc luôn ở cấp Toàn hệ thống."
+                                : (singleBranchEditor
+                                                ? "Admin chi nhánh chỉ quản lý tài khoản trong phạm vi cơ sở trực thuộc của mình."
+                                                : (linkedStaff
+                                                                ? "Chi nhánh được quản lý theo phân công công tác trong Hồ sơ nhân sự."
+                                                                : null));
 
                 model.addAttribute("branchLocked", branchLocked);
                 model.addAttribute("branchLockedReason", branchLockedReason);

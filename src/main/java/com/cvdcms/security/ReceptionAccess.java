@@ -35,32 +35,36 @@ public class ReceptionAccess {
         if (!RbacCatalog.isUserActive(user)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản không hoạt động.");
         }
-        boolean admin = RbacCatalog.isAdmin(user);
+        boolean systemAdmin = RbacCatalog.isSystemAdmin(user);
+        boolean unrestrictedAdmin = RbacCatalog.isUnrestrictedAdmin(user);
         boolean hasPermission = RbacCatalog.hasPermission(user, "APPOINTMENT_MANAGE")
                 || RbacCatalog.hasPermission(user, "APPOINTMENT_VIEW")
                 || RbacCatalog.hasPermission(user, "RECEPTION_CHECKIN")
                 || RbacCatalog.hasPermission(user, "RECEPTION_DISPATCH")
                 || RbacCatalog.hasPermission(user, "RECEPTION_MEMBERSHIPS");
-        if (!admin && !hasPermission) {
+        if (!unrestrictedAdmin && !hasPermission) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản không có quyền tiếp đón & check-in.");
         }
         Set<Long> merged = new LinkedHashSet<>();
-        if (!admin && staffProfiles != null) {
+        if (!systemAdmin && staffProfiles != null) {
             LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
             staffProfiles.findByUser_UserId(user.getUserId())
                     .map(sp -> sp.getActiveBranchIds(today))
                     .ifPresent(merged::addAll);
         }
-        if (!admin && user.getBranch() != null && user.getBranch().getBranchId() != null
-                && !Boolean.FALSE.equals(user.getBranch().getIsActive())) {
-            merged.add(user.getBranch().getBranchId());
+        if (!systemAdmin) {
+            if (user.getBranch() != null && user.getBranch().getBranchId() != null
+                    && !Boolean.FALSE.equals(user.getBranch().getIsActive())) {
+                merged.add(user.getBranch().getBranchId());
+            }
+            merged.addAll(RbacCatalog.getManagedBranchIds(user));
         }
         List<Long> branchIds = List.copyOf(merged);
-        if (!admin && branchIds.isEmpty()) {
+        if (!systemAdmin && branchIds.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản chưa được phân công chi nhánh tiếp đón.");
         }
-        boolean canManage = admin || RbacCatalog.hasPermission(user, "APPOINTMENT_MANAGE");
-        return new Scope(user, admin, canManage, branchIds);
+        boolean canManage = unrestrictedAdmin || RbacCatalog.hasPermission(user, "APPOINTMENT_MANAGE");
+        return new Scope(user, systemAdmin, canManage, branchIds);
     }
 
     public boolean canAssignDoctor(Scope scope) {

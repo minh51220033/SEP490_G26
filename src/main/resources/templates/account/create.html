@@ -114,11 +114,38 @@
                                         <div class="mb-1">
                                             <label for="branchId" class="form-label small fw-semibold">Chi nhánh cơ sở</label>
                                             <select id="branchId" class="form-select" th:field="*{branchId}">
-                                                <option value="">-- Toàn hệ thống --</option>
+                                                <option value="" th:if="${isSystemAdmin == null or isSystemAdmin}">-- Toàn hệ thống --</option>
                                                 <option th:each="b : ${branches}" th:value="${b.branchId}"
                                                     th:text="${b.branchName}">Chi nhánh</option>
                                             </select>
-                                            <div class="form-text small text-muted" id="branchHint">Chi nhánh làm việc chính của nhân sự.</div>
+                                            <div class="form-text small text-muted" id="branchHint"
+                                                 th:text="${(isSystemAdmin == null or isSystemAdmin) ? 'Chọn cơ sở trực thuộc hoặc để Toàn hệ thống (dành cho Admin tổng).' : 'Tài khoản mới sẽ tự động thuộc cơ sở trong phạm vi quản lý của bạn.'}">
+                                                Chi nhánh làm việc chính của nhân sự.
+                                            </div>
+                                        </div>
+
+                                        <!-- CẤP THÊM CƠ SỞ PHỤ CHO ADMIN CHI NHÁNH (CHỈ HIỆN KHI VAI TRÒ LÀ ADMIN VÀ ĐÃ CHỌN 1 CƠ SỞ CHÍNH) -->
+                                        <div id="adminExtraBranchesBox" class="mt-3 p-3 rounded-3 border bg-light" style="display: none;">
+                                            <div class="small fw-semibold text-dark mb-1">
+                                                <i class="bi bi-buildings text-primary me-1"></i>Quản lý thêm cơ sở khác (tùy chọn)
+                                            </div>
+                                            <div class="text-muted mb-2" style="font-size: 0.78rem;">
+                                                Tích chọn nếu muốn Admin phụ này quản lý đồng thời thêm cơ sở khác ngoài cơ sở chính ở trên.
+                                            </div>
+                                            <div class="d-flex flex-column gap-2">
+                                                <label th:each="b : ${branches}"
+                                                       class="admin-extra-branch-item d-flex align-items-center gap-2 p-2 rounded border bg-white mb-0"
+                                                       style="cursor: pointer;"
+                                                       th:attr="data-branch-id=${b.branchId}">
+                                                    <input type="checkbox"
+                                                           class="form-check-input mt-0 admin-extra-branch-checkbox"
+                                                           name="managedBranchIds"
+                                                           th:value="${b.branchId}"
+                                                           th:checked="${accountCreateDTO.managedBranchIds != null and #lists.contains(accountCreateDTO.managedBranchIds, b.branchId)}"
+                                                           disabled>
+                                                    <span class="small fw-medium text-dark" th:text="${b.branchName}">Chi nhánh</span>
+                                                </label>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -137,7 +164,7 @@
                                             <select id="roleId" class="form-select" th:field="*{roleId}" required>
                                                 <option value="">-- Chọn vai trò --</option>
                                                 <option th:each="r : ${roles}"
-                                                    th:if="${r.roleName != 'ADMIN' and r.roleName != 'ROLE_ADMIN' and (r.isActive == null or r.isActive)}"
+                                                    th:if="${r.isActive == null or r.isActive}"
                                                     th:data-role-name="${r.roleName}" th:value="${r.roleId}"
                                                     th:text="${r.displayName != null ? r.displayName : r.roleName}">Vai trò</option>
                                             </select>
@@ -172,7 +199,7 @@
                                                 </div>
 
                                                 <div th:each="r : ${roles}"
-                                                    th:if="${r.roleName != 'ADMIN' and r.roleName != 'ROLE_ADMIN' and r.roleName != 'BENH_NHAN' and r.roleName != 'ROLE_BENH_NHAN'}"
+                                                    th:if="${r.roleName != 'BENH_NHAN' and r.roleName != 'ROLE_BENH_NHAN' and r.roleName != 'PATIENT' and r.roleName != 'ROLE_PATIENT'}"
                                                     class="role-permission-panel" th:attr="data-role-id=${r.roleId}"
                                                     style="display: none;">
                                                     <div th:if="${r.permissions == null or #lists.isEmpty(r.permissions)}"
@@ -258,18 +285,46 @@
                 var isAdminRole = name === 'ADMIN' || name === 'ROLE_ADMIN';
                 var isPatientRole = name === 'BENH_NHAN' || name === 'ROLE_BENH_NHAN' || name === 'PATIENT' || name === 'ROLE_PATIENT';
 
-                branch.disabled = isAdminRole;
+                branch.disabled = false;
                 if (isAdminRole) {
-                    branch.value = '';
-                    if (hint) hint.textContent = 'Quản trị viên là cấp toàn hệ thống nên không gán chi nhánh.';
+                    if (hint) {
+                        hint.textContent = branch.value
+                            ? 'Admin chi nhánh: chỉ quản lý cơ sở đã chọn (có thể tích thêm cơ sở phụ bên dưới).'
+                            : 'Để trống "Toàn hệ thống" để tạo Admin tổng (quản lý tất cả cơ sở), hoặc chọn 1 cơ sở để tạo Admin chỉ quản lý cơ sở đó.';
+                    }
                 } else if (hint) {
-                    hint.textContent = 'Có thể gán chi nhánh làm việc chính hoặc bỏ trống.';
+                    hint.textContent = 'Chọn chi nhánh làm việc chính của tài khoản.';
+                }
+
+                var extraBox = document.getElementById('adminExtraBranchesBox');
+                if (extraBox) {
+                    var showExtra = isAdminRole && !!branch.value;
+                    var visibleExtraCount = 0;
+                    extraBox.querySelectorAll('.admin-extra-branch-item').forEach(function (item) {
+                        var itemBranchId = item.getAttribute('data-branch-id');
+                        var cb = item.querySelector('.admin-extra-branch-checkbox');
+                        var isPrimary = branch.value && itemBranchId === branch.value;
+                        if (showExtra && !isPrimary) {
+                            item.classList.remove('d-none');
+                            item.classList.add('d-flex');
+                            if (cb) cb.disabled = false;
+                            visibleExtraCount++;
+                        } else {
+                            item.classList.remove('d-flex');
+                            item.classList.add('d-none');
+                            if (cb) {
+                                cb.disabled = true;
+                                cb.checked = false;
+                            }
+                        }
+                    });
+                    extraBox.style.display = (showExtra && visibleExtraCount > 0) ? 'block' : 'none';
                 }
 
                 var activePanel = null;
                 panels.forEach(function (panel) {
                     var panelRoleId = panel.getAttribute('data-role-id');
-                    var isMatch = selectedRoleId && panelRoleId === selectedRoleId && !isAdminRole && !isPatientRole;
+                    var isMatch = selectedRoleId && panelRoleId === selectedRoleId && !isPatientRole;
                     panel.style.display = isMatch ? 'block' : 'none';
                     var boxes = panel.querySelectorAll('.role-perm-checkbox');
                     boxes.forEach(function (cb) {
@@ -288,6 +343,10 @@
                 }
                 updateCounter(activePanel);
             }
+
+            branch.addEventListener('change', function () {
+                sync(false);
+            });
 
             role.addEventListener('change', function () {
                 sync(true);

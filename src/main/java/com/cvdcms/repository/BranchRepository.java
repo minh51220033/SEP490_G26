@@ -54,6 +54,7 @@ public interface BranchRepository extends JpaRepository<Branch, Long> {
               WHERE u.user_id = :userId
                 AND UPPER(u.status) = 'ACTIVE'
                 AND UPPER(u.primary_role) IN ('ADMIN', 'ROLE_ADMIN')
+                AND (u.primary_branch_id IS NULL OR LOWER(u.username) = 'admin')
           )
           OR EXISTS (
               SELECT 1

@@ -1165,4 +1165,19 @@ CREATE TABLE `audit_logs` (
     FOREIGN KEY (`actor_user_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 38. roles (9 cot - luu tru ben vung 6 vai tro chuan + tap quyen permissions_json)
+CREATE TABLE `roles` (
+  `role_id`          BIGINT       NOT NULL,
+  `role_code`        VARCHAR(50)  NOT NULL,
+  `primary_role`     ENUM('ADMIN','DOCTOR','RECEPTIONIST','ACCOUNTANT','INVENTORY_MANAGER','PATIENT') NOT NULL,
+  `display_name`     VARCHAR(100) NOT NULL,
+  `description`      VARCHAR(255) DEFAULT NULL,
+  `permissions_json` JSON         NOT NULL,
+  `is_system`        TINYINT(1)   NOT NULL DEFAULT 1,
+  `is_active`        TINYINT(1)   NOT NULL DEFAULT 1,
+  `updated_at`       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`role_id`),
+  UNIQUE KEY `uk_roles_code` (`role_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;

@@ -1,6 +1,7 @@
 package com.cvdcms.entity.vo;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -21,8 +22,17 @@ public class UserAccessControlVO {
     private Boolean customPermissionsEnabled;
     private List<String> grantedPermissions;
     private List<String> revokedPermissions;
+    private List<Long> managedBranchIds;
     private List<ActiveTokenInfo> activeTokens;
     private CommentBanInfo commentBan;
+
+    @JsonIgnore
+    public List<Long> getOrCreateManagedBranchIds() {
+        if (this.managedBranchIds == null) {
+            this.managedBranchIds = new ArrayList<>();
+        }
+        return this.managedBranchIds;
+    }
 
     public List<String> getOrCreateExtraRoles() {
         if (this.extraRoles == null) {
