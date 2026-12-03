@@ -84,7 +84,7 @@ CREATE TABLE `users` (
   `email`               VARCHAR(150) DEFAULT NULL,
   `phone_number`        VARCHAR(25)  DEFAULT NULL,
   `password_hash`       VARCHAR(255) NOT NULL,
-  `primary_role`        ENUM('ADMIN','BRANCH_MANAGER','DOCTOR','NURSE','RECEPTIONIST','ACCOUNTANT','CSKH','PATIENT') NOT NULL DEFAULT 'PATIENT',
+  `primary_role`        ENUM('ADMIN','DOCTOR','RECEPTIONIST','ACCOUNTANT','PATIENT','INVENTORY_MANAGER') NOT NULL DEFAULT 'PATIENT',
   `primary_branch_id`   BIGINT       DEFAULT NULL,
   `access_control_json` JSON         DEFAULT NULL COMMENT 'Extra roles, custom granted/revoked permissions, comment ban',
   `refresh_token_hash`  VARCHAR(255) DEFAULT NULL,

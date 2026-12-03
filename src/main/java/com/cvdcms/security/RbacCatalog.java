@@ -190,18 +190,6 @@ public final class RbacCatalog {
         ));
 
         registerBuiltInRole(new RoleDef(
-                PrimaryRole.BRANCH_MANAGER.getStableId(), "BRANCH_MANAGER", PrimaryRole.BRANCH_MANAGER,
-                PrimaryRole.BRANCH_MANAGER.getDisplayName(), PrimaryRole.BRANCH_MANAGER.getDescription(),
-                true, true, List.of(
-                        "STAFF_MANAGE", "SCHEDULE_MANAGE", "HR_BRANCH_ATTENDANCE", "HR_LEAVE_APPROVE",
-                        "INVENTORY_STOCK", "INVENTORY_BATCHES", "INVENTORY_RECEIPT", "INVENTORY_ISSUE",
-                        "INVENTORY_TRANSFER", "INVENTORY_MATERIALS", "INVENTORY_CATEGORIES", "SUPPLIER_MANAGE",
-                        "FINANCE_REPORTS", "REPORT_FINANCIAL", "REPORT_DEBTS", "REPORT_OPERATIONAL",
-                        "SCHEDULE_MY", "HR_MY_ATTENDANCE", "HR_LEAVE_REQUESTS"
-                )
-        ));
-
-        registerBuiltInRole(new RoleDef(
                 PrimaryRole.DOCTOR.getStableId(), "BAC_SI", PrimaryRole.DOCTOR,
                 PrimaryRole.DOCTOR.getDisplayName(), PrimaryRole.DOCTOR.getDescription(),
                 true, true, List.of(
@@ -209,16 +197,6 @@ public final class RbacCatalog {
                         "PRESCRIPTION_WRITE", "TREATMENT_PLAN_MANAGE", "CLINICAL_PHOTOS",
                         "CLINICAL_XRAY", "CLINICAL_LABO", "LABO_SUPPLIERS", "LABO_PRICING", "MEDICAL_RECORD_VIEW",
                         "APPOINTMENT_VIEW", "RECEPTION_MEMBERSHIPS", "CUSTOMER_CARE_MANAGE",
-                        "SCHEDULE_MY", "HR_MY_ATTENDANCE", "HR_LEAVE_REQUESTS"
-                )
-        ));
-
-        registerBuiltInRole(new RoleDef(
-                PrimaryRole.NURSE.getStableId(), "NURSE", PrimaryRole.NURSE,
-                PrimaryRole.NURSE.getDisplayName(), PrimaryRole.NURSE.getDescription(),
-                true, true, List.of(
-                        "CLINICAL_DAILY_VISITS", "CLINICAL_PHOTOS", "CLINICAL_XRAY",
-                        "MEDICAL_RECORD_VIEW", "APPOINTMENT_VIEW",
                         "SCHEDULE_MY", "HR_MY_ATTENDANCE", "HR_LEAVE_REQUESTS"
                 )
         ));
@@ -246,25 +224,14 @@ public final class RbacCatalog {
         ));
 
         registerBuiltInRole(new RoleDef(
-                PrimaryRole.CSKH.getStableId(), "CSKH", PrimaryRole.CSKH,
-                PrimaryRole.CSKH.getDisplayName(), PrimaryRole.CSKH.getDescription(),
-                true, true, List.of(
-                        "CUSTOMER_CARE_MANAGE", "RECEPTION_MEMBERSHIPS", "APPOINTMENT_VIEW",
-                        "SCHEDULE_MY", "HR_MY_ATTENDANCE", "HR_LEAVE_REQUESTS"
-                )
-        ));
-
-        registerBuiltInRole(new RoleDef(
                 PrimaryRole.PATIENT.getStableId(), "BENH_NHAN", PrimaryRole.PATIENT,
                 PrimaryRole.PATIENT.getDisplayName(), PrimaryRole.PATIENT.getDescription(),
                 true, true, List.of()
         ));
 
-        // Legacy warehouse manager role (maps to BRANCH_MANAGER + extraRole QUAN_LY_KHO)
         registerBuiltInRole(new RoleDef(
-                9L, "QUAN_LY_KHO", PrimaryRole.BRANCH_MANAGER,
-                "Quản lý kho vật tư",
-                "Quản lý tồn kho vật tư nha khoa, phiếu nhập/xuất kho và danh mục nhà cung cấp.",
+                PrimaryRole.INVENTORY_MANAGER.getStableId(), "QUAN_LY_KHO", PrimaryRole.INVENTORY_MANAGER,
+                PrimaryRole.INVENTORY_MANAGER.getDisplayName(), PrimaryRole.INVENTORY_MANAGER.getDescription(),
                 true, true, List.of(
                         "INVENTORY_STOCK", "INVENTORY_BATCHES", "INVENTORY_RECEIPT", "INVENTORY_ISSUE",
                         "INVENTORY_TRANSFER", "INVENTORY_MATERIALS", "INVENTORY_CATEGORIES", "SUPPLIER_MANAGE",
@@ -371,11 +338,7 @@ public final class RbacCatalog {
             }
         }
         if (pr != null) {
-            // Add legacy code first (e.g., BAC_SI, LE_TAN, KE_TOAN, BENH_NHAN, ADMIN)
-            // unless user already has QUAN_LY_KHO as their primary display extra role
-            if (!(pr == PrimaryRole.BRANCH_MANAGER && codes.contains("QUAN_LY_KHO"))) {
-                codes.add(pr.getLegacyCode());
-            }
+            codes.add(pr.getLegacyCode());
         }
         return new ArrayList<>(codes);
     }

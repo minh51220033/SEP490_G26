@@ -266,7 +266,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
         if (userId == null || branchId == null) return 0L;
         return findById(userId)
                 .filter(RbacCatalog::isUserActive)
-                .filter(u -> RbacCatalog.hasRole(u, "QUAN_LY_KHO", "BRANCH_MANAGER"))
+                .filter(u -> RbacCatalog.hasRole(u, "QUAN_LY_KHO"))
                 .filter(u -> u.getBranch() != null && branchId.equals(u.getBranch().getBranchId()))
                 .map(u -> 1L)
                 .orElse(0L);

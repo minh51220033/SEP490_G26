@@ -64,7 +64,7 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
             case "BAC_SI" -> PrimaryRole.DOCTOR;
             case "LE_TAN", "RECEPTION" -> PrimaryRole.RECEPTIONIST;
             case "KE_TOAN" -> PrimaryRole.ACCOUNTANT;
-            case "QUAN_LY_KHO" -> PrimaryRole.BRANCH_MANAGER;
+            case "QUAN_LY_KHO" -> PrimaryRole.INVENTORY_MANAGER;
             default -> PrimaryRole.RECEPTIONIST;
         };
     }

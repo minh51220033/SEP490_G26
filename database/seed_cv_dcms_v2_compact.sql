@@ -74,20 +74,20 @@ INSERT INTO `clinic_resources` (
 (10, 1, 2, 'EQUIPMENT', 'EQ-PIEZO-01', 'Máy nhổ răng siêu âm Piezotome', 'SURGERY', 1, 10, 'ACTIVE', JSON_OBJECT('brand', 'Acteon', 'model', 'Piezotome Cube', 'serial', 'PZT-2026-009'));
 
 -- ============================================================================
--- 3. users (All 8 primary roles)
+-- 3. users (All 6 standard roles: ADMIN, DOCTOR, RECEPTIONIST, ACCOUNTANT, PATIENT, INVENTORY_MANAGER)
 -- ============================================================================
 INSERT INTO `users` (
   `user_id`, `username`, `email`, `phone_number`, `password_hash`, `primary_role`,
   `primary_branch_id`, `access_control_json`, `status`
 ) VALUES
 (1, 'admin', 'admin@cuongvietdental.vn', '0901000001', '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'ADMIN', 1, JSON_OBJECT('extraRoles', JSON_ARRAY(), 'permissions', JSON_ARRAY('ALL')), 'ACTIVE'),
-(2, 'manager_q1', 'manager.q1@cuongvietdental.vn', '0901000002', '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'BRANCH_MANAGER', 1, JSON_OBJECT('branchIds', JSON_ARRAY(1, 2)), 'ACTIVE'),
+(2, 'kho_q1', 'kho.q1@cuongvietdental.vn', '0901000002', '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'INVENTORY_MANAGER', 1, JSON_OBJECT('branchIds', JSON_ARRAY(1, 2)), 'ACTIVE'),
 (3, 'bs_khoi', 'bs.khoi@cuongvietdental.vn', '0901000003', '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'DOCTOR', 1, JSON_OBJECT('specialty', 'Răng Hàm Mặt – Phục hình'), 'ACTIVE'),
 (4, 'bs_nam', 'bs.nam@cuongvietdental.vn', '0901000004', '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'DOCTOR', 1, JSON_OBJECT('specialty', 'Tiểu phẫu & Implant'), 'ACTIVE'),
-(5, 'dd_lan', 'dd.lan@cuongvietdental.vn', '0901000005', '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'NURSE', 1, JSON_OBJECT('chairSupport', true), 'ACTIVE'),
+(5, 'bs_lan', 'bs.lan@cuongvietdental.vn', '0901000005', '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'DOCTOR', 1, JSON_OBJECT('chairSupport', true), 'ACTIVE'),
 (6, 'letan_phuong', 'letan.phuong@cuongvietdental.vn', '0901000006', '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'RECEPTIONIST', 1, JSON_OBJECT('desk', 'Q1-DESK-01'), 'ACTIVE'),
 (7, 'ketoan_linh', 'ketoan.linh@cuongvietdental.vn', '0901000007', '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'ACCOUNTANT', 1, JSON_OBJECT('canApprovePayroll', true), 'ACTIVE'),
-(8, 'cskh_trang', 'cskh.trang@cuongvietdental.vn', '0901000008', '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'CSKH', 1, JSON_OBJECT('channels', JSON_ARRAY('WEB_PORTAL', 'HOTLINE')), 'ACTIVE'),
+(8, 'letan_trang', 'letan.trang@cuongvietdental.vn', '0901000008', '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'RECEPTIONIST', 1, JSON_OBJECT('channels', JSON_ARRAY('WEB_PORTAL', 'HOTLINE')), 'ACTIVE'),
 (9, 'bn_khanhvy', 'khanhvy@gmail.com', '0909002001', '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'PATIENT', 1, JSON_OBJECT('verified', true), 'ACTIVE'),
 (10, 'bn_tuankiet', 'tuankiet@gmail.com', '0981110006', '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'PATIENT', 1, JSON_OBJECT('verified', true), 'ACTIVE');
 
