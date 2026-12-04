@@ -1315,11 +1315,12 @@
                                             <table class="df-clean-table mb-0">
                                                 <thead id="mappingTableHead">
                                                     <tr>
-                                                        <th style="width: 28%;">Dịch vụ điều trị</th>
-                                                        <th style="width: 22%;">Vị trí răng &amp; phạm vi</th>
-                                                        <th style="width: 26%;">Quy trình chuẩn áp dụng</th>
-                                                        <th style="width: 18%;">Dự toán chi phí</th>
-                                                        <th style="width: 6%;" class="text-center">Xóa</th>
+                                                        <th style="width: 26%;">Dịch vụ điều trị</th>
+                                                        <th style="width: 16%;">Vị trí răng &amp; phạm vi</th>
+                                                        <th style="width: 14%;">Ngày dự kiến</th>
+                                                        <th style="width: 22%;">Quy trình chuẩn áp dụng</th>
+                                                        <th style="width: 17%;">Dự toán chi phí</th>
+                                                        <th style="width: 5%;" class="text-center">Xóa</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody id="mappingTableBody">
@@ -2422,60 +2423,6 @@
             qty = specificTeethArr.length;
         }
 
-        // Gộp răng vào cùng 1 dòng dịch vụ khi chọn nhiều răng cho cùng dịch vụ (tránh tách thành 2 dịch vụ)
-        if (!isPkg && !sourceDiagId && specificTeethArr.length > 0) {
-            const existingRow = PLAN_SERVICES.find(x =>
-                String(x.serviceId) === String(srvId)
-                && !x.comboGroupId
-                && !x.isBookedLocked
-                && !(x.stages || []).some(st => (st.steps || []).some(sp => sp.isLocked))
-            );
-            if (existingRow) {
-                const existingNums = new Set((existingRow.teeth || []).filter(t => !t.isFullJaw).map(t => String(t.num)));
-                let addedNewTooth = false;
-                specificTeethArr.forEach(t => {
-                    if (!existingNums.has(String(t.num))) {
-                        existingRow.teeth = (existingRow.teeth || []).filter(et => !et.isFullJaw);
-                        existingRow.teeth.push({ num: t.num, surf: t.surf || '', disp: `R-${t.num}`, isFullJaw: false });
-                        existingNums.add(String(t.num));
-                        addedNewTooth = true;
-                    }
-                });
-                existingRow.qty = Math.max(1, existingRow.teeth.filter(t => !t.isFullJaw).length);
-                const mergedNums = getServiceActiveTeethNums(existingRow);
-                (existingRow.stages || []).forEach(st => {
-                    (st.steps || []).forEach(sp => {
-                        if (!sp.isLocked) {
-                            sp.activeTeeth = [...mergedNums];
-                            sp.qty = getDefaultStepQtyForTeeth(existingRow, mergedNums);
-                        }
-                    });
-                });
-                if (Number(DESK_WAITING_COUNT || 0) > 0
-                        && Array.isArray(existingRow.stages) && existingRow.stages.length > 0
-                        && Number(existingRow.stages[0].days || 0) === 0
-                        && Number(srv.estimatedDurationMinutes || 30) * existingRow.qty > 45) {
-                    existingRow.stages[0].days = 7;
-                }
-                if (overrideSrvId === undefined) {
-                    if (hiddenEl) hiddenEl.value = '';
-                    if (comboInput) comboInput.value = '';
-                    if (teethInp) teethInp.value = '';
-                    if (qtyInp) qtyInp.value = '1';
-                    updateQuickAddScopeControls('');
-                }
-                if (!skipRender) {
-                    renderAll();
-                    showToast(
-                        addedNewTooth
-                            ? `Đã gộp vào cùng dịch vụ "${srv.name}" (${existingRow.qty} ${srv.unit}: ${mergedNums.map(n => 'R-' + n).join(', ')})!`
-                            : `Vị trí răng này đã có trong dịch vụ "${srv.name}".`,
-                        'info'
-                    );
-                }
-                return;
-            }
-        }
 
         const serviceEntry = {
             id: 'srv-' + (planServiceSeq++),
@@ -2503,13 +2450,15 @@
                 (SERVER_BOOKED_SERVICE && SERVER_BOOKED_SERVICE.serviceId)
                 || PLAN_SERVICES.length > 0
             );
-            const srvMins = Number(srv.estimatedDurationMinutes || 30);
+            const unitMins = Number(srv.estimatedDurationMinutes || 30);
+            const srvMins = unitMins * (isPkg ? 1 : Math.max(1, qty));
             const existingTodayMins = PLAN_SERVICES.reduce((acc, row) => {
                 if (row.isBookedLocked) return acc;
                 const firstDays = (row.stages && row.stages[0]) ? Number(row.stages[0].days || 0) : 0;
                 if (firstDays > 0) return acc;
                 const rowSrv = SERVICES_DICT[row.serviceId];
-                return acc + Number(rowSrv?.estimatedDurationMinutes || 30);
+                const rowQty = isPackageService(row.serviceId) ? 1 : Math.max(1, Number(row.qty || 1));
+                return acc + Number(rowSrv?.estimatedDurationMinutes || 30) * rowQty;
             }, 0);
             const exceedsWaitLimit = srv.allowSameVisit === false
                 || srvMins > 45
@@ -3011,6 +2960,35 @@
         return `${dd}/${mm}/${yy}`;
     }
 
+    function getLocalTodayIso() {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function parseLocalIsoDate(isoStr) {
+        const parts = String(isoStr || '').split('-').map(Number);
+        if (parts.length === 3 && parts[0] > 1900 && parts[1] >= 1 && parts[2] >= 1) {
+            return new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
+        }
+        const now = new Date();
+        return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    }
+
+    function calculateIsoDateStr(baseStr, days) {
+        const d = parseLocalIsoDate(baseStr || getLocalTodayIso());
+        d.setDate(d.getDate() + (parseInt(days, 10) || 0));
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function diffDaysIso(fromIso, toIso) {
+        return Math.round((parseLocalIsoDate(toIso) - parseLocalIsoDate(fromIso)) / 86400000);
+    }
+
+    function formatIsoToVn(isoStr) {
+        const parts = String(isoStr || '').split('-');
+        return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : String(isoStr || '');
+    }
+
     // =========================================================================
     // CHUYỂN ĐỔI SUB-TAB & CHẾ ĐỘ CHỌN DỊCH VỤ / COMBO
     // =========================================================================
@@ -3128,6 +3106,29 @@
                 ? 'padding-left: 26px; border-left: 3px solid #3b82f6; background: #fafcff;'
                 : '';
 
+            const todayIso = getLocalTodayIso();
+            const baseDate = document.getElementById('planStartDate')?.value || todayIso;
+            const firstStageDays = (Array.isArray(d.stages) && d.stages.length > 0)
+                ? Math.max(0, parseInt(d.stages[0].days, 10) || 0)
+                : 0;
+            const firstStageIsoDate = calculateIsoDateStr(baseDate, firstStageDays);
+            const minServiceDate = (baseDate && baseDate > todayIso) ? baseDate : todayIso;
+            const firstStageLocked = Boolean(
+                (Array.isArray(d.stages) && d.stages[0] && (d.stages[0].steps || []).some(sp => sp.isLocked))
+                || d.isBookedLocked
+            );
+            const scheduleBadgeHtml = firstStageDays > 0
+                ? `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-semibold"><i class="bi bi-calendar2-week me-1"></i>Ca sau</span>`
+                : `<span class="badge bg-light text-secondary border fw-medium"><i class="bi bi-calendar-check me-1"></i>Hôm nay</span>`;
+            const serviceDateInputHtml = `
+                <input type="date" class="form-control form-control-sm fw-semibold text-dark"
+                       style="width: 136px; height: 32px; font-size: 12.5px;"
+                       min="${minServiceDate}"
+                       value="${firstStageIsoDate}"
+                       ${firstStageLocked ? 'disabled title="Dịch vụ đã khóa hoặc đã có bước thực hiện"' : `onchange="changeServiceDate('${escapeJsAttr(d.id)}', this.value, this)"`}
+                       title="Ngày dự kiến thực hiện dịch vụ">
+            `;
+
             return `
                 <tr style="${isComboChild ? 'background: #fafcff;' : ''}">
                     <td style="${childCellStyle}">
@@ -3152,6 +3153,10 @@
                                 ${hasLocked ? 'disabled' : `onclick="promptEditServiceTeeth('${escapeJsAttr(d.id)}', this)" `}>
                             ${hasTeeth ? '<i class="bi bi-pencil me-1"></i>Đổi vị trí răng' : '<i class="bi bi-plus-circle me-1"></i>Chọn vị trí răng'}
                         </button>
+                    </td>
+                    <td>
+                        <div class="mb-1">${scheduleBadgeHtml}</div>
+                        ${serviceDateInputHtml}
                     </td>
                     <td>
                         <div class="d-flex align-items-center justify-content-between mb-1">
@@ -3206,7 +3211,7 @@
 
             html += `
                 <tr style="background: #eff6ff; border-top: 1.5px solid #bfdbfe;">
-                    <td colspan="3" style="padding: 10px 12px; border-left: 3px solid #2563eb;">
+                    <td colspan="4" style="padding: 10px 12px; border-left: 3px solid #2563eb;">
                         <div class="d-flex align-items-center flex-wrap gap-2">
                             <button type="button" class="btn btn-sm btn-light border px-2 py-0 text-primary fw-bold"
                                     onclick="toggleComboGroupCollapse('${escapeJsAttr(d.comboGroupId)}')"
@@ -3633,7 +3638,6 @@
             let stagesHtml = '';
             d.stages.forEach((st, sIdx) => {
                 totalStages++;
-                const dateVn = calculateDateStr(baseDate, st.days);
                 const stageHasLocked = (st.steps || []).some(sp => sp.isLocked);
 
                 let stepsHtml = '';
@@ -3752,11 +3756,6 @@
                                        oninput="editStageName('${escapeJsAttr(d.id)}', ${sIdx}, this.value)">
                             </div>
                             <div class="d-flex align-items-center gap-2 small">
-                                <span class="text-muted">Sau</span>
-                                <input type="number" class="form-control form-control-sm text-center fw-semibold text-dark" style="width: 54px; height: 30px;"
-                                       min="0" step="1" value="${st.days}"
-                                       oninput="changeStageDays('${escapeJsAttr(d.id)}', ${sIdx}, this.value)">
-                                <span class="text-muted">ngày (${dateVn})</span>
                                 <button type="button" class="df-btn-icon-muted ms-1"
                                         ${stageHasLocked ? 'disabled title="Không thể xóa giai đoạn có bước đã thực hiện"' : `onclick="deleteStage('${escapeJsAttr(d.id)}', ${sIdx})" title="Xóa giai đoạn này"`}>
                                     <i class="bi bi-trash"></i>
@@ -3807,7 +3806,7 @@
             const stepCnt = (d.stages || []).reduce((sum, st) => sum + ((st.steps && st.steps.length) || 0), 0);
 
             return `
-                <div class="roadmap-diag-box">
+                <div class="roadmap-diag-box" id="roadmap-srv-${d.id}">
                     <div class="roadmap-diag-header"
                          style="cursor: pointer;"
                          onclick="toggleRoadmapServiceExpand('${escapeJsAttr(d.id)}')">
@@ -4120,7 +4119,129 @@
         if (d && d.stages[sIdx]) {
             d.stages[sIdx].days = Math.max(0, parseInt(val, 10) || 0);
             recalculatePlanEndDate();
+            renderMappingTable();
             renderRoadmaps();
+        }
+    }
+
+    function changeServiceDate(id, dateVal, inputEl) {
+        const d = PLAN_SERVICES.find(x => x.id === id);
+        if (!d || !Array.isArray(d.stages) || d.stages.length === 0) return;
+        const todayIso = getLocalTodayIso();
+        const baseDate = document.getElementById('planStartDate')?.value || todayIso;
+        const oldFirstDays = Math.max(0, parseInt(d.stages[0].days, 10) || 0);
+        const currentIso = calculateIsoDateStr(baseDate, oldFirstDays);
+
+        if (!dateVal || !/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
+            showToast('Vui lòng chọn ngày dự kiến hợp lệ.', 'warning');
+            if (inputEl) inputEl.value = currentIso;
+            return;
+        }
+        if (dateVal < todayIso) {
+            const msg = `Ngày dự kiến không được nằm trong quá khứ (tối thiểu từ hôm nay ${formatIsoToVn(todayIso)}).`;
+            showInlineBanner(msg, 'error');
+            showToast(msg, 'warning');
+            if (inputEl) inputEl.value = currentIso < todayIso ? todayIso : currentIso;
+            return;
+        }
+        if (dateVal < baseDate) {
+            const msg = `Ngày dự kiến không được trước ngày bắt đầu phác đồ (${formatIsoToVn(baseDate)}).`;
+            showInlineBanner(msg, 'error');
+            showToast(msg, 'warning');
+            if (inputEl) inputEl.value = currentIso < baseDate ? baseDate : currentIso;
+            return;
+        }
+        const newDays = diffDaysIso(baseDate, dateVal);
+        if (newDays > 1825) {
+            const msg = 'Ngày dự kiến vượt quá giới hạn hợp lý (tối đa 5 năm).';
+            showInlineBanner(msg, 'error');
+            showToast(msg, 'warning');
+            if (inputEl) inputEl.value = currentIso;
+            return;
+        }
+
+        hideInlineBanner();
+        const delta = newDays - oldFirstDays;
+        d.stages[0].days = Math.max(0, newDays);
+        for (let k = 1; k < d.stages.length; k++) {
+            const shifted = (parseInt(d.stages[k].days, 10) || 0) + delta;
+            d.stages[k].days = Math.max(d.stages[0].days, shifted);
+        }
+        recalculatePlanEndDate();
+        renderMappingTable();
+        renderRoadmaps();
+    }
+
+    function changeStageDate(id, sIdx, dateVal, inputEl) {
+        const d = PLAN_SERVICES.find(x => x.id === id);
+        if (!d || !d.stages[sIdx]) return;
+        const todayIso = getLocalTodayIso();
+        const baseDate = document.getElementById('planStartDate')?.value || todayIso;
+        const currentIso = calculateIsoDateStr(baseDate, d.stages[sIdx].days);
+
+        if (!dateVal || !/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
+            showToast('Vui lòng chọn ngày dự kiến hợp lệ.', 'warning');
+            if (inputEl) inputEl.value = currentIso;
+            return;
+        }
+        if (dateVal < todayIso) {
+            const msg = `Ngày dự kiến không được nằm trong quá khứ (tối thiểu từ hôm nay ${formatIsoToVn(todayIso)}).`;
+            showInlineBanner(msg, 'error');
+            showToast(msg, 'warning');
+            if (inputEl) inputEl.value = currentIso < todayIso ? todayIso : currentIso;
+            return;
+        }
+        if (dateVal < baseDate) {
+            const msg = `Ngày dự kiến không được trước ngày bắt đầu phác đồ (${formatIsoToVn(baseDate)}).`;
+            showInlineBanner(msg, 'error');
+            showToast(msg, 'warning');
+            if (inputEl) inputEl.value = currentIso < baseDate ? baseDate : currentIso;
+            return;
+        }
+        if (sIdx > 0 && d.stages[sIdx - 1]) {
+            const prevIso = calculateIsoDateStr(baseDate, d.stages[sIdx - 1].days);
+            if (dateVal < prevIso) {
+                const msg = `Giai đoạn ${sIdx + 1} không được sớm hơn Giai đoạn ${sIdx} (${formatIsoToVn(prevIso)}).`;
+                showInlineBanner(msg, 'error');
+                showToast(msg, 'warning');
+                if (inputEl) inputEl.value = currentIso < prevIso ? prevIso : currentIso;
+                return;
+            }
+        }
+        const newDays = diffDaysIso(baseDate, dateVal);
+        if (newDays > 1825) {
+            const msg = 'Ngày dự kiến vượt quá giới hạn hợp lý (tối đa 5 năm).';
+            showInlineBanner(msg, 'error');
+            showToast(msg, 'warning');
+            if (inputEl) inputEl.value = currentIso;
+            return;
+        }
+
+        hideInlineBanner();
+        d.stages[sIdx].days = Math.max(0, newDays);
+        for (let k = sIdx + 1; k < d.stages.length; k++) {
+            if ((parseInt(d.stages[k].days, 10) || 0) < d.stages[sIdx].days) {
+                d.stages[k].days = d.stages[sIdx].days;
+            }
+        }
+        recalculatePlanEndDate();
+        renderMappingTable();
+        renderRoadmaps();
+    }
+
+    function openServiceScheduleEditor(id) {
+        EXPANDED_ROADMAP_SERVICES.add(id);
+        switchPlanSubTab('roadmap', true);
+        renderRoadmaps();
+        const box = document.getElementById('roadmap-srv-' + id);
+        if (box) {
+            box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const daysInp = box.querySelector('input[data-stage-days-input]');
+            if (daysInp) {
+                setTimeout(() => {
+                    daysInp.focus();
+                }, 150);
+            }
         }
     }
 
