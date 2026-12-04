@@ -1279,13 +1279,14 @@
                                                 <div class="input-group input-group-sm" style="height: 36px;">
                                                     <input type="text" class="form-control" id="quickAddTeethInput"
                                                            placeholder="VD: 16, 26..."
+                                                           oninput="syncQuickAddQtyFromTeeth()"
                                                            onkeydown="if(event.key==='Enter'){event.preventDefault(); addServiceFromPicker();}">
                                                     <button type="button" class="btn btn-outline-secondary px-2"
                                                             onclick="openFdiToothPopover(this, 'quickAddTeethInput')" title="Chọn trên sơ đồ răng">
                                                         <i class="bi bi-grid-3x3-gap"></i> Răng
                                                     </button>
-                                                    <button type="button" class="btn btn-outline-secondary px-2"
-                                                            onclick="document.getElementById('quickAddTeethInput').value='Toàn hàm'"
+                                                    <button type="button" class="btn btn-outline-secondary px-2" id="quickAddFullJawBtn"
+                                                            onclick="selectQuickAddFullJaw()"
                                                             title="Đặt phạm vi Toàn hàm">
                                                         Toàn hàm
                                                     </button>
@@ -1529,7 +1530,7 @@
     <div class="card-body p-3">
         <div class="d-flex justify-content-between align-items-center mb-2">
             <span class="small text-muted">Hàm trên (Phải &larr; | &rarr; Trái)</span>
-            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 11.5px;"
+            <button type="button" id="fdiSelectFullJawBtn" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 11.5px;"
                     onclick="selectFdiFullJaw()">Chọn Toàn hàm</button>
         </div>
         <div id="fdiUpperRow" class="d-grid gap-1 mb-2" style="grid-template-columns: repeat(16, 1fr);"></div>
@@ -1585,7 +1586,9 @@
                 name: s.serviceName || 'Dịch vụ',
                 price: realPrice,
                 unit: (s.unit && s.unit.trim()) ? s.unit.trim() : 'Răng',
-                requiresTooth: s.requiresTooth === true
+                requiresTooth: s.requiresTooth === true,
+                estimatedDurationMinutes: Number(s.estimatedDurationMinutes || 30),
+                allowSameVisit: s.allowSameVisit !== false
             };
         });
     }
@@ -1629,6 +1632,51 @@
         const u = normalizeText(srv.unit || '');
         if (u.includes('ham') || u.includes('goi') || u.includes('lieu trinh')) return true;
         return isDefaultFullJawService(serviceId);
+    }
+
+    function requiresSpecificTeeth(serviceId) {
+        const srv = SERVICES_DICT[serviceId];
+        if (!srv) return false;
+        if (srv.requiresTooth === true) return true;
+        return !isPackageService(serviceId);
+    }
+
+    function updateQuickAddScopeControls(srvId) {
+        const fullJawBtn = document.getElementById('quickAddFullJawBtn');
+        const teethInp = document.getElementById('quickAddTeethInput');
+        const needTeeth = Boolean(srvId && !String(srvId).startsWith('COMBO:') && requiresSpecificTeeth(srvId));
+        if (fullJawBtn) {
+            fullJawBtn.disabled = needTeeth;
+            fullJawBtn.classList.toggle('d-none', needTeeth);
+        }
+        if (needTeeth && teethInp && normalizeText(teethInp.value || '') === 'toan ham') {
+            teethInp.value = '';
+        }
+    }
+
+    function selectQuickAddFullJaw() {
+        const srvId = document.getElementById('selectedServiceIdHidden')?.value || '';
+        if (srvId && !String(srvId).startsWith('COMBO:') && requiresSpecificTeeth(srvId)) {
+            const srv = SERVICES_DICT[srvId];
+            showToast(`Dịch vụ "${srv ? srv.name : ''}" tính giá theo từng ${srv ? srv.unit : 'Răng'}, không áp dụng "Toàn hàm". Vui lòng chọn số răng FDI!`, 'warning');
+            return;
+        }
+        const teethInp = document.getElementById('quickAddTeethInput');
+        if (teethInp) teethInp.value = 'Toàn hàm';
+        const qtyInp = document.getElementById('quickAddQtyInput');
+        if (qtyInp) qtyInp.value = '1';
+    }
+
+    function syncQuickAddQtyFromTeeth() {
+        const srvId = document.getElementById('selectedServiceIdHidden')?.value || '';
+        const teethInp = document.getElementById('quickAddTeethInput');
+        const qtyInp = document.getElementById('quickAddQtyInput');
+        if (!teethInp || !qtyInp) return;
+        if (srvId && !String(srvId).startsWith('COMBO:') && isPackageService(srvId)) return;
+        const fdiMatches = (teethInp.value || '').match(/\b([1-4][1-8]|[5-8][1-5])\b/g);
+        if (fdiMatches && fdiMatches.length > 0) {
+            qtyInp.value = String(new Set(fdiMatches).size);
+        }
     }
 
     function allowsFlexibleStepQty(serviceId) {
@@ -2255,6 +2303,7 @@
         document.getElementById('selectedServiceIdHidden').value = 'COMBO:' + combo.comboId;
         document.getElementById('serviceComboInput').value = `[COMBO] ${combo.comboCode ? combo.comboCode + ' · ' : ''}${combo.comboName} (${count} DV — ${formatMoney(combo.totalBasePrice || 0)})`;
         document.getElementById('serviceComboMenu')?.classList.remove('show');
+        updateQuickAddScopeControls('');
         document.getElementById('quickAddTeethInput')?.focus();
     }
 
@@ -2291,6 +2340,8 @@
         document.getElementById('selectedServiceIdHidden').value = srv.id;
         document.getElementById('serviceComboInput').value = `${srv.code ? '[' + srv.code + '] ' : ''}${srv.name} — ${formatMoney(srv.price)}`;
         document.getElementById('serviceComboMenu')?.classList.remove('show');
+        updateQuickAddScopeControls(srv.id);
+        syncQuickAddQtyFromTeeth();
         document.getElementById('quickAddTeethInput')?.focus();
     }
 
@@ -2351,13 +2402,79 @@
         const rawTeeth = overrideTeethStr !== undefined ? overrideTeethStr : (teethInp ? teethInp.value : '');
         const teethArr = parseTeethInput(rawTeeth, srvId);
         const isPkg = isPackageService(srvId);
+        const mustPickTeeth = requiresSpecificTeeth(srvId);
 
+        if (mustPickTeeth && (teethArr.length === 0 || teethArr.some(t => t.isFullJaw))) {
+            const msg = `Dịch vụ "${srv.name}" tính giá theo từng ${srv.unit} (${formatMoney(srv.price)}/${srv.unit}), không áp dụng "Toàn hàm". Vui lòng chọn cụ thể các số răng FDI (VD: 16, 26)!`;
+            showInlineBanner(msg, 'error');
+            showToast(msg, 'warning');
+            if (teethInp && normalizeText(teethInp.value || '') === 'toan ham') teethInp.value = '';
+            teethInp?.focus();
+            return;
+        }
+
+        const specificTeethArr = teethArr.filter(t => !t.isFullJaw);
         let qty = parseInt(overrideQty !== undefined ? overrideQty : (qtyInp ? qtyInp.value : 1), 10);
         if (isNaN(qty) || qty < 1) qty = 1;
         if (isPkg) {
             qty = overrideQty !== undefined ? qty : Math.max(1, qty);
-        } else if (!teethArr.some(t => t.isFullJaw) && teethArr.length > 1 && qty === 1 && overrideQty === undefined) {
-            qty = teethArr.length;
+        } else if (specificTeethArr.length > 0) {
+            qty = specificTeethArr.length;
+        }
+
+        // Gộp răng vào cùng 1 dòng dịch vụ khi chọn nhiều răng cho cùng dịch vụ (tránh tách thành 2 dịch vụ)
+        if (!isPkg && !sourceDiagId && specificTeethArr.length > 0) {
+            const existingRow = PLAN_SERVICES.find(x =>
+                String(x.serviceId) === String(srvId)
+                && !x.comboGroupId
+                && !x.isBookedLocked
+                && !(x.stages || []).some(st => (st.steps || []).some(sp => sp.isLocked))
+            );
+            if (existingRow) {
+                const existingNums = new Set((existingRow.teeth || []).filter(t => !t.isFullJaw).map(t => String(t.num)));
+                let addedNewTooth = false;
+                specificTeethArr.forEach(t => {
+                    if (!existingNums.has(String(t.num))) {
+                        existingRow.teeth = (existingRow.teeth || []).filter(et => !et.isFullJaw);
+                        existingRow.teeth.push({ num: t.num, surf: t.surf || '', disp: `R-${t.num}`, isFullJaw: false });
+                        existingNums.add(String(t.num));
+                        addedNewTooth = true;
+                    }
+                });
+                existingRow.qty = Math.max(1, existingRow.teeth.filter(t => !t.isFullJaw).length);
+                const mergedNums = getServiceActiveTeethNums(existingRow);
+                (existingRow.stages || []).forEach(st => {
+                    (st.steps || []).forEach(sp => {
+                        if (!sp.isLocked) {
+                            sp.activeTeeth = [...mergedNums];
+                            sp.qty = getDefaultStepQtyForTeeth(existingRow, mergedNums);
+                        }
+                    });
+                });
+                if (Number(DESK_WAITING_COUNT || 0) > 0
+                        && Array.isArray(existingRow.stages) && existingRow.stages.length > 0
+                        && Number(existingRow.stages[0].days || 0) === 0
+                        && Number(srv.estimatedDurationMinutes || 30) * existingRow.qty > 45) {
+                    existingRow.stages[0].days = 7;
+                }
+                if (overrideSrvId === undefined) {
+                    if (hiddenEl) hiddenEl.value = '';
+                    if (comboInput) comboInput.value = '';
+                    if (teethInp) teethInp.value = '';
+                    if (qtyInp) qtyInp.value = '1';
+                    updateQuickAddScopeControls('');
+                }
+                if (!skipRender) {
+                    renderAll();
+                    showToast(
+                        addedNewTooth
+                            ? `Đã gộp vào cùng dịch vụ "${srv.name}" (${existingRow.qty} ${srv.unit}: ${mergedNums.map(n => 'R-' + n).join(', ')})!`
+                            : `Vị trí răng này đã có trong dịch vụ "${srv.name}".`,
+                        'info'
+                    );
+                }
+                return;
+            }
         }
 
         const serviceEntry = {
@@ -2381,12 +2498,37 @@
         const isBookedMatch = Boolean(!alreadyHasBookedRow && SERVER_BOOKED_SERVICE && String(SERVER_BOOKED_SERVICE.serviceId) === String(srvId));
         if (isBookedMatch) {
             serviceEntry.isBookedLocked = true;
-        } else if (SERVER_BOOKED_SERVICE && SERVER_BOOKED_SERVICE.serviceId && Number(DESK_WAITING_COUNT || 0) > 0) {
-            if (Array.isArray(serviceEntry.stages) && serviceEntry.stages.length > 0 && Number(serviceEntry.stages[0].days || 0) === 0) {
-                serviceEntry.stages[0].days = 7;
-            }
-            if (!skipRender) {
-                showToast(`Đang có ${DESK_WAITING_COUNT} bệnh nhân chờ: Dịch vụ tư vấn phát sinh được xếp lịch dự kiến cho ca khám sau (+7 ngày).`, 'warning');
+        } else if (Number(DESK_WAITING_COUNT || 0) > 0) {
+            const hasBookedOrPriorService = Boolean(
+                (SERVER_BOOKED_SERVICE && SERVER_BOOKED_SERVICE.serviceId)
+                || PLAN_SERVICES.length > 0
+            );
+            const srvMins = Number(srv.estimatedDurationMinutes || 30);
+            const existingTodayMins = PLAN_SERVICES.reduce((acc, row) => {
+                if (row.isBookedLocked) return acc;
+                const firstDays = (row.stages && row.stages[0]) ? Number(row.stages[0].days || 0) : 0;
+                if (firstDays > 0) return acc;
+                const rowSrv = SERVICES_DICT[row.serviceId];
+                return acc + Number(rowSrv?.estimatedDurationMinutes || 30);
+            }, 0);
+            const exceedsWaitLimit = srv.allowSameVisit === false
+                || srvMins > 45
+                || (existingTodayMins + srvMins) > 60;
+
+            if (hasBookedOrPriorService && exceedsWaitLimit) {
+                if (Array.isArray(serviceEntry.stages) && serviceEntry.stages.length > 0 && Number(serviceEntry.stages[0].days || 0) === 0) {
+                    serviceEntry.stages[0].days = 7;
+                }
+                if (!skipRender) {
+                    const reasonMsg = srv.allowSameVisit === false
+                        ? `Dịch vụ "${srv.name}" không làm gộp trong cùng ca`
+                        : (srvMins > 45
+                            ? `Dịch vụ "${srv.name}" cần ~${srvMins} phút (vượt ngưỡng 45p/dịch vụ khi có khách chờ)`
+                            : `Tổng thời gian làm thêm trong ca ~${existingTodayMins + srvMins} phút (vượt ngưỡng 60 phút)`);
+                    const warnText = `Đang có ${DESK_WAITING_COUNT} bệnh nhân chờ — ${reasonMsg}: hệ thống tự chuyển lịch dự kiến sang buổi sau (+7 ngày).`;
+                    showInlineBanner(warnText, 'info');
+                    showToast(warnText, 'warning');
+                }
             }
         }
         PLAN_SERVICES.push(serviceEntry);
@@ -2396,6 +2538,7 @@
             if (comboInput) comboInput.value = '';
             if (teethInp) teethInp.value = '';
             if (qtyInp) qtyInp.value = '1';
+            updateQuickAddScopeControls('');
         }
         if (!skipRender) {
             renderAll();
@@ -2555,10 +2698,15 @@
             return;
         }
         const isPkg = isPackageService(d.serviceId);
+        const mustPickTeeth = requiresSpecificTeeth(d.serviceId);
         const initialTeeth = d.teeth.map(t => t.num);
         openFdiToothPopover(anchorEl || document.getElementById('tpPlanFormWorkspace'), (selectedArr) => {
             if (!Array.isArray(selectedArr) || selectedArr.length === 0) {
-                showToast('Vui lòng chọn ít nhất 1 vị trí răng trên sơ đồ hoặc bấm "Chọn Toàn hàm".', 'warning');
+                showToast(mustPickTeeth ? 'Vui lòng chọn ít nhất 1 vị trí răng FDI cụ thể.' : 'Vui lòng chọn ít nhất 1 vị trí răng trên sơ đồ hoặc bấm "Chọn Toàn hàm".', 'warning');
+                return;
+            }
+            if (mustPickTeeth && selectedArr[0] === 'Toàn hàm') {
+                showToast('Dịch vụ tính giá theo từng răng không áp dụng "Toàn hàm". Vui lòng chọn số răng FDI cụ thể!', 'warning');
                 return;
             }
             d.userSelectedFullJaw = (selectedArr[0] === 'Toàn hàm');
@@ -2578,7 +2726,7 @@
             });
             hideInlineBanner();
             renderAll();
-        }, initialTeeth);
+        }, initialTeeth, !mustPickTeeth);
     }
 
     // Phân bổ tổng đơn giá thành các bước sao cho tổng bằng đúng đơn giá dịch vụ (dồn phần lẻ vào bước cuối)
@@ -3757,9 +3905,19 @@
     let fdiSelectedSet = new Set();
     let fdiAnchorEl = null;
 
-    function openFdiToothPopover(anchorEl, targetInputIdOrCallback, initialTeeth = []) {
+    function openFdiToothPopover(anchorEl, targetInputIdOrCallback, initialTeeth = [], allowFullJaw = null) {
         const pop = document.getElementById('fdiToothPopover');
         if (!pop) return;
+
+        let canUseFullJaw = allowFullJaw;
+        if (canUseFullJaw === null) {
+            const curSrvId = document.getElementById('selectedServiceIdHidden')?.value || '';
+            canUseFullJaw = !(curSrvId && !String(curSrvId).startsWith('COMBO:') && requiresSpecificTeeth(curSrvId));
+        }
+        const fullJawBtn = document.getElementById('fdiSelectFullJawBtn');
+        if (fullJawBtn) {
+            fullJawBtn.classList.toggle('d-none', !canUseFullJaw);
+        }
 
         fdiAnchorEl = anchorEl || null;
         fdiSelectedSet = new Set((initialTeeth || []).filter(t => t && t !== 'Toàn hàm'));
@@ -3769,6 +3927,9 @@
             existing.forEach(n => fdiSelectedSet.add(n));
             fdiActiveCallback = (arr) => {
                 if (inp) inp.value = arr.length === 0 ? '' : (arr[0] === 'Toàn hàm' ? 'Toàn hàm' : arr.join(', '));
+                if (targetInputIdOrCallback === 'quickAddTeethInput') {
+                    syncQuickAddQtyFromTeeth();
+                }
             };
         } else {
             fdiActiveCallback = targetInputIdOrCallback;
@@ -3851,6 +4012,10 @@
                 return;
             }
             const isPkg = isPackageService(d.serviceId);
+            if (requiresSpecificTeeth(d.serviceId) && selectedArr[0] === 'Toàn hàm') {
+                showToast('Dịch vụ tính giá theo từng răng không áp dụng "Toàn hàm". Vui lòng chọn số răng FDI cụ thể!', 'warning');
+                return;
+            }
             if (selectedArr[0] === 'Toàn hàm') {
                 d.userSelectedFullJaw = true;
                 d.teeth = [{ num: 'Toàn hàm', surf: '', disp: 'Toàn hàm', isFullJaw: true }];
@@ -3876,7 +4041,7 @@
             sp.qty = getDefaultStepQtyForTeeth(d, sp.activeTeeth);
             hideInlineBanner();
             renderAll();
-        }, sp.activeTeeth || []);
+        }, sp.activeTeeth || [], !requiresSpecificTeeth(d.serviceId));
     }
 
     function toggleStepTooth(id, sIdx, spIdx, num) {
@@ -5104,8 +5269,14 @@
         for (const d of PLAN_SERVICES) {
             const srv = SERVICES_DICT[d.serviceId];
             const srvLabel = srv ? srv.name : (d.serviceName || 'Dịch vụ điều trị');
+            const mustPickTeeth = requiresSpecificTeeth(d.serviceId);
             if (!Array.isArray(d.teeth) || d.teeth.length === 0) {
-                showInlineBanner(`Vui lòng chọn vị trí răng (hoặc Toàn hàm) cho dịch vụ "${srvLabel}" (DV #${d.order}) trước khi lưu kế hoạch.`, 'error');
+                showInlineBanner(`Vui lòng chọn vị trí răng${mustPickTeeth ? ' cụ thể (FDI)' : ' (hoặc Toàn hàm)'} cho dịch vụ "${srvLabel}" (DV #${d.order}) trước khi lưu kế hoạch.`, 'error');
+                document.getElementById('tpSelectedServicesBox')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+            if (mustPickTeeth && d.teeth.some(t => t.isFullJaw)) {
+                showInlineBanner(`Dịch vụ "${srvLabel}" (DV #${d.order}) tính giá theo từng ${srv ? srv.unit : 'Răng'}, không áp dụng "Toàn hàm". Vui lòng bấm "Đổi vị trí răng" để chọn số răng cụ thể!`, 'error');
                 document.getElementById('tpSelectedServicesBox')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 return;
             }

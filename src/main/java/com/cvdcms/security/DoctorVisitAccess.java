@@ -816,7 +816,8 @@ public class DoctorVisitAccess {
             return 0;
         }
         return (int) tickets.stream()
-                .filter(t -> t.getStatus() == com.cvdcms.entity.enums.QueueStatus.WAITING
+                .filter(t -> (t.getStatus() == com.cvdcms.entity.enums.QueueStatus.WAITING
+                        || t.getStatus() == com.cvdcms.entity.enums.QueueStatus.CALLED)
                         && t.getVisit() != null
                         && !visit.getVisitId().equals(t.getVisit().getVisitId()))
                 .count();

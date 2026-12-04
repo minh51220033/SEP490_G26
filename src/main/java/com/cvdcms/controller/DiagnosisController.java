@@ -704,8 +704,10 @@ public class DiagnosisController {
         try {
             visit = diagnosisService.getVisitOrThrow(visitId);
         } catch (IllegalArgumentException ex) {
-            log.warn("Không tìm thấy ca khám ID={}: {}. Hiển thị màn hình rỗng.", visitId, ex.getMessage());
-            return renderEmptyDiagnosisPage(branchIdParam, session, model);
+            log.warn("Không tìm thấy ca khám ID={}: {}. Chuyển hướng về /doctor/daily-visits.", visitId, ex.getMessage());
+            redirectAttributes.addFlashAttribute("errorMessage",
+                    "Không tìm thấy ca khám này (dữ liệu có thể đã được làm mới). Vui lòng chọn lại ca khám trong danh sách.");
+            return "redirect:/doctor/daily-visits";
         }
 
         if (!readOnly) {

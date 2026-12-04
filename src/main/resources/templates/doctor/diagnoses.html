@@ -770,7 +770,7 @@
                                         <i class="bi bi-calendar2-event"></i>
                                         <span>Ngày khám: </span>
                                         <span
-                                            th:text="${visit.checkInAt != null ? #temporals.format(visit.checkInAt, 'dd-MM-yyyy') : 'Chưa có thông tin'}">21-10-2026</span>
+                                            th:text="${visit != null and visit.checkInAt != null ? #temporals.format(visit.checkInAt, 'dd-MM-yyyy') : 'Chưa có thông tin'}">21-10-2026</span>
                                     </div>
                                     <div class="df-tab-actions"
                                          th:if="${isClinicalLocked != true and isReadOnlyView != true}">
@@ -778,7 +778,7 @@
                                         <button type="button" id="btnOpenGeneralExamEdit" class="df-tab-btn df-tab-btn-primary"
                                                 onclick="toggleGeneralExamEdit(true)">
                                             <i class="bi bi-pencil-square"></i>
-                                            <span th:text="${generalExam != null or (visit.initialSymptoms != null and !#strings.isEmpty(#strings.trim(visit.initialSymptoms)))} ? 'Chỉnh sửa' : 'Tạo mới'">Chỉnh sửa</span>
+                                            <span th:text="${generalExam != null or (visit != null and visit.initialSymptoms != null and !#strings.isEmpty(#strings.trim(visit.initialSymptoms)))} ? 'Chỉnh sửa' : 'Tạo mới'">Chỉnh sửa</span>
                                         </button>
                                         <div id="generalExamEditActions" class="d-none d-inline-flex align-items-center gap-2">
                                             <button type="button" class="df-tab-btn df-tab-btn-secondary"
