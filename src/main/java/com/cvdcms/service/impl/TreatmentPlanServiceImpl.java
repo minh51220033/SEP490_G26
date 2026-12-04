@@ -691,6 +691,9 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
             if (hasActiveInvoice) {
                 throw new IllegalStateException("Không thể hủy kế hoạch điều trị vì đã có thủ thuật được lập hóa đơn viện phí hiệu lực! Vui lòng hủy hóa đơn liên quan trước.");
             }
+            if (hasStartedWork) {
+                throw new IllegalStateException("Không thể hủy kế hoạch điều trị khi đã có giai đoạn/thủ thuật đang thực hiện hoặc đã hoàn thành! Vui lòng hoàn tác bước chưa lập hóa đơn về Chưa thực hiện trước hoặc chỉnh sửa gỡ riêng giai đoạn chưa làm.");
+            }
         }
 
         plan.setStatus(newStatus);

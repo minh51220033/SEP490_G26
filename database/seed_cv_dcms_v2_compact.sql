@@ -446,7 +446,17 @@ INSERT INTO `visits` (
        'signedAt', CONCAT(CURDATE(), 'T09:50:00')
      )
    )
- ));
+ )),
+(2, 'V-TEST-NAM-01', 'chk-test-nam-01', 2, 1, NULL, 3, 2, 7, 'WALK_IN', 0,
+ CONCAT(CURDATE(), ' 09:30:00'), NULL, 'WAITING', 'DRAFT',
+ JSON_OBJECT('chiefComplaint', 'Kiểm tra cao vôi & sâu răng 16', 'examDoctorId', 3, 'examInitialized', true),
+ JSON_OBJECT('prescriptions', JSON_ARRAY()),
+ JSON_OBJECT()),
+(3, 'V-TEST-NAM-02', 'chk-test-nam-02', 3, 1, NULL, 3, 2, 7, 'WALK_IN', 0,
+ CONCAT(CURDATE(), ' 10:00:00'), NULL, 'IN_EXAM', 'DRAFT',
+ JSON_OBJECT('chiefComplaint', 'Đau răng hàm dưới trái 36', 'examDoctorId', 3, 'examInitialized', true),
+ JSON_OBJECT('prescriptions', JSON_ARRAY()),
+ JSON_OBJECT());
 
 -- ============================================================================
 -- 19. queue_tickets
@@ -458,7 +468,13 @@ INSERT INTO `queue_tickets` (
 ) VALUES
 (1, 1, 1, 3, 'EXAM', CURDATE(), 1, 'P-01', 1, 0, 75,
  'ON_TIME: Bệnh nhân đặt lịch hẹn check-in đúng giờ', 'DONE',
- CONCAT(CURDATE(), ' 08:55:00'), CONCAT(CURDATE(), ' 09:00:00'), CONCAT(CURDATE(), ' 09:50:00'));
+ CONCAT(CURDATE(), ' 08:55:00'), CONCAT(CURDATE(), ' 09:00:00'), CONCAT(CURDATE(), ' 09:50:00')),
+(2, 2, 1, 3, 'EXAM', CURDATE(), 2, '02', 0, 0, 10,
+ 'WALK_IN: Bệnh nhân chờ khám tổng quát', 'WAITING',
+ CONCAT(CURDATE(), ' 09:30:00'), NULL, NULL),
+(3, 3, 1, 3, 'EXAM', CURDATE(), 3, '03', 0, 0, 15,
+ 'WALK_IN: Bệnh nhân đang trong phòng khám', 'IN_SERVICE',
+ CONCAT(CURDATE(), ' 10:00:00'), CONCAT(CURDATE(), ' 10:02:00'), NULL);
 
 -- ============================================================================
 -- 20a. icd10_diseases
@@ -513,7 +529,31 @@ INSERT INTO `treatment_plans` (
    JSON_OBJECT('installmentId', 1, 'stageId', 1, 'installmentOrder', 1, 'phaseName', 'Đợt 1', 'expectedDate', CURDATE(), 'expectedAmount', 2650000, 'paidAmount', 2650000, 'status', 'PAID'),
    JSON_OBJECT('installmentId', 2, 'stageId', 2, 'installmentOrder', 2, 'phaseName', 'Đợt 2', 'expectedDate', DATE_ADD(CURDATE(), INTERVAL 14 DAY), 'expectedAmount', 4500000, 'paidAmount', 0, 'status', 'PENDING')
  ),
- 7150000.00, 2650000.00, 1, 'IN_PROGRESS', CURDATE(), DATE_ADD(CURDATE(), INTERVAL 21 DAY));
+ 7150000.00, 2650000.00, 1, 'IN_PROGRESS', CURDATE(), DATE_ADD(CURDATE(), INTERVAL 21 DAY)),
+(2, 'TP-TEST-NAM-01', 2, 1, 2, 3,
+ 'Kế hoạch Cạo vôi & Bọc sứ răng 16',
+ '[K02.1] Sâu ngà răng 16',
+ JSON_ARRAY(
+   JSON_OBJECT('stageId', 201, 'stageOrder', 1, 'stageName', '[SV #1] Giai đoạn 1: Cạo vôi răng', 'status', 'PENDING', 'description', 'Dịch vụ: Cạo vôi răng & đánh bóng siêu âm', 'expectedEndDate', CURDATE()),
+   JSON_OBJECT('stageId', 202, 'stageOrder', 2, 'stageName', '[SV #2] Giai đoạn 2: Bọc răng sứ Zirconia', 'status', 'PENDING', 'description', 'Dịch vụ: Bọc răng sứ toàn sứ Zirconia', 'expectedEndDate', DATE_ADD(CURDATE(), INTERVAL 14 DAY))
+ ),
+ 0, JSON_ARRAY(), 4800000.00, 0.00, 0, 'ACCEPTED', CURDATE(), DATE_ADD(CURDATE(), INTERVAL 14 DAY)),
+(3, 'TP-TEST-NAM-02', 3, 1, 3, 3,
+ 'Kế hoạch điều trị tủy & Bọc sứ răng 36',
+ '[K04.0] Viêm tủy răng 36',
+ JSON_ARRAY(
+   JSON_OBJECT('stageId', 301, 'stageOrder', 1, 'stageName', '[SV #1] Giai đoạn 1: Cạo vôi & mở tủy', 'status', 'COMPLETED', 'completedAt', CONCAT(CURDATE(), 'T10:15:00'), 'description', 'Dịch vụ: Cạo vôi răng & đánh bóng siêu âm', 'expectedEndDate', CURDATE()),
+   JSON_OBJECT('stageId', 302, 'stageOrder', 2, 'stageName', '[SV #2] Giai đoạn 2: Bọc răng sứ Zirconia', 'status', 'PENDING', 'description', 'Dịch vụ: Bọc răng sứ toàn sứ Zirconia', 'expectedEndDate', DATE_ADD(CURDATE(), INTERVAL 14 DAY))
+ ),
+ 0, JSON_ARRAY(), 4800000.00, 0.00, 0, 'IN_PROGRESS', CURDATE(), DATE_ADD(CURDATE(), INTERVAL 14 DAY)),
+(4, 'TP-TEST-NAM-03', 3, 1, 3, 3,
+ 'Kế hoạch test chặn hủy (Đã lập hóa đơn chưa thu tiền)',
+ '[K04.0] Viêm tủy răng 36',
+ JSON_ARRAY(
+   JSON_OBJECT('stageId', 401, 'stageOrder', 1, 'stageName', '[SV #1] Giai đoạn 1: Vệ sinh & chụp phim kiểm tra', 'status', 'COMPLETED', 'completedAt', CONCAT(CURDATE(), 'T10:20:00'), 'description', 'Đã thực hiện và xuất hóa đơn chờ thu', 'expectedEndDate', CURDATE()),
+   JSON_OBJECT('stageId', 402, 'stageOrder', 2, 'stageName', '[SV #2] Giai đoạn 2: Điều trị phục hồi răng 36', 'status', 'PENDING', 'description', 'Chờ thực hiện ở lần hẹn kế tiếp', 'expectedEndDate', DATE_ADD(CURDATE(), INTERVAL 14 DAY))
+ ),
+ 0, JSON_ARRAY(), 1800000.00, 0.00, 0, 'IN_PROGRESS', CURDATE(), DATE_ADD(CURDATE(), INTERVAL 14 DAY));
 
 -- ============================================================================
 -- 22. treatment_plan_items
@@ -525,7 +565,13 @@ INSERT INTO `treatment_plan_items` (
 ) VALUES
 (1, 1, 1, 'Giai đoạn 1: Chụp phim & Nhổ răng khôn 48', CURDATE(), 5, 'Chụp phim X-Quang cận chóp răng 48', '48', 1.00, 150000.00, 0.00, 150000.00, 1, 'COMPLETED', 'Đã đồng bộ phim NanoPix'),
 (2, 1, 1, 'Giai đoạn 1: Chụp phim & Nhổ răng khôn 48', CURDATE(), 4, 'Nhổ răng khôn hàm dưới lệch ngầm (Piezotome)', '48', 1.00, 2500000.00, 0.00, 2500000.00, 1, 'COMPLETED', 'Nhổ trọn vẹn, không biến chứng'),
-(3, 1, 2, 'Giai đoạn 2: Tái khám cắt chỉ & Bọc sứ răng 16', DATE_ADD(CURDATE(), INTERVAL 14 DAY), 3, 'Bọc răng sứ toàn sứ Zirconia răng 16', '16', 1.00, 4500000.00, 0.00, 4500000.00, NULL, 'PLANNED', 'Thực hiện sau khi lành thương hoàn toàn');
+(3, 1, 2, 'Giai đoạn 2: Tái khám cắt chỉ & Bọc sứ răng 16', DATE_ADD(CURDATE(), INTERVAL 14 DAY), 3, 'Bọc răng sứ toàn sứ Zirconia răng 16', '16', 1.00, 4500000.00, 0.00, 4500000.00, NULL, 'PLANNED', 'Thực hiện sau khi lành thương hoàn toàn'),
+(4, 2, 1, '[SV #1] Giai đoạn 1: Cạo vôi răng', CURDATE(), 2, 'Cạo vôi răng & đánh bóng siêu âm', '16', 1.00, 300000.00, 0.00, 300000.00, NULL, 'PLANNED', NULL),
+(5, 2, 2, '[SV #2] Giai đoạn 2: Bọc răng sứ Zirconia', DATE_ADD(CURDATE(), INTERVAL 14 DAY), 3, 'Bọc răng sứ toàn sứ Zirconia', '16', 1.00, 4500000.00, 0.00, 4500000.00, NULL, 'PLANNED', NULL),
+(6, 3, 1, '[SV #1] Giai đoạn 1: Cạo vôi & mở tủy', CURDATE(), 2, 'Cạo vôi răng & đánh bóng siêu âm', '36', 1.00, 300000.00, 0.00, 300000.00, 3, 'COMPLETED', NULL),
+(7, 3, 2, '[SV #2] Giai đoạn 2: Bọc răng sứ Zirconia', DATE_ADD(CURDATE(), INTERVAL 14 DAY), 3, 'Bọc răng sứ toàn sứ Zirconia', '36', 1.00, 4500000.00, 0.00, 4500000.00, NULL, 'PLANNED', NULL),
+(8, 4, 1, '[SV #1] Giai đoạn 1: Vệ sinh & chụp phim kiểm tra', CURDATE(), 2, 'Cạo vôi răng & đánh bóng siêu âm', '36', 1.00, 300000.00, 0.00, 300000.00, 3, 'COMPLETED', NULL),
+(9, 4, 2, '[SV #2] Giai đoạn 2: Điều trị phục hồi răng 36', DATE_ADD(CURDATE(), INTERVAL 14 DAY), 3, 'Bọc răng sứ toàn sứ Zirconia', '36', 1.00, 1500000.00, 0.00, 1500000.00, NULL, 'PLANNED', NULL);
 
 -- ============================================================================
 -- 23. performed_services
@@ -560,7 +606,37 @@ INSERT INTO `performed_services` (
      )
    )
  ),
- 'COMPLETED', 'Khâu 2 mũi chỉ tự tiêu, cầm máu tốt', CONCAT(CURDATE(), ' 09:45:00'));
+ 'COMPLETED', 'Khâu 2 mũi chỉ tự tiêu, cầm máu tốt', CONCAT(CURDATE(), ' 09:45:00')),
+(3, 3, 6, 2, 3, NULL, 'Cạo vôi răng & đánh bóng siêu âm', '36', 1.00, 300000.00, 0.00, 300000.00,
+ NULL,
+ JSON_OBJECT(
+   'recordType', 'WORKFLOW',
+   'workflow', JSON_OBJECT(
+     'versionId', 2, 'versionNumber', 1, 'planStageId', 301, 'currentStepId', 203, 'currentStepName', 'Đánh bóng men răng', 'status', 'COMPLETED',
+     'startedAt', CONCAT(CURDATE(), 'T10:05:00'), 'completedAt', CONCAT(CURDATE(), 'T10:15:00'),
+     'steps', JSON_ARRAY(
+       JSON_OBJECT('stepExecutionId', 301, 'stepId', 201, 'stepCode', 'CV-B1', 'stepName', 'Sát khuẩn khoang miệng', 'stepType', 'CLINICAL', 'sequenceOrder', 1, 'stepOrder', 1, 'status', 'COMPLETED', 'assignedStaffId', 3, 'assignedStaffName', 'BS. CKI Lê Hoàng Nam'),
+       JSON_OBJECT('stepExecutionId', 302, 'stepId', 202, 'stepCode', 'CV-B2', 'stepName', 'Lấy cao răng siêu âm 2 hàm', 'stepType', 'CLINICAL', 'sequenceOrder', 2, 'stepOrder', 2, 'status', 'COMPLETED', 'assignedStaffId', 3, 'assignedStaffName', 'BS. CKI Lê Hoàng Nam'),
+       JSON_OBJECT('stepExecutionId', 303, 'stepId', 203, 'stepCode', 'CV-B3', 'stepName', 'Đánh bóng men răng', 'stepType', 'CLINICAL', 'sequenceOrder', 3, 'stepOrder', 3, 'status', 'COMPLETED', 'assignedStaffId', 3, 'assignedStaffName', 'BS. CKI Lê Hoàng Nam')
+     )
+   )
+ ),
+ 'COMPLETED', 'Đã vệ sinh cao răng sạch sẽ', CONCAT(CURDATE(), ' 10:15:00')),
+(4, 3, 8, 2, 3, NULL, 'Cạo vôi răng & đánh bóng siêu âm', '36', 1.00, 300000.00, 0.00, 300000.00,
+ NULL,
+ JSON_OBJECT(
+   'recordType', 'WORKFLOW',
+   'workflow', JSON_OBJECT(
+     'versionId', 2, 'versionNumber', 1, 'planStageId', 401, 'currentStepId', 203, 'currentStepName', 'Đánh bóng men răng', 'status', 'COMPLETED',
+     'startedAt', CONCAT(CURDATE(), 'T10:16:00'), 'completedAt', CONCAT(CURDATE(), 'T10:20:00'),
+     'steps', JSON_ARRAY(
+       JSON_OBJECT('stepExecutionId', 401, 'stepId', 201, 'stepCode', 'CV-B1', 'stepName', 'Sát khuẩn khoang miệng', 'stepType', 'CLINICAL', 'sequenceOrder', 1, 'stepOrder', 1, 'status', 'COMPLETED', 'assignedStaffId', 3, 'assignedStaffName', 'BS. CKI Lê Hoàng Nam'),
+       JSON_OBJECT('stepExecutionId', 402, 'stepId', 202, 'stepCode', 'CV-B2', 'stepName', 'Lấy cao răng siêu âm 2 hàm', 'stepType', 'CLINICAL', 'sequenceOrder', 2, 'stepOrder', 2, 'status', 'COMPLETED', 'assignedStaffId', 3, 'assignedStaffName', 'BS. CKI Lê Hoàng Nam'),
+       JSON_OBJECT('stepExecutionId', 403, 'stepId', 203, 'stepCode', 'CV-B3', 'stepName', 'Đánh bóng men răng', 'stepType', 'CLINICAL', 'sequenceOrder', 3, 'stepOrder', 3, 'status', 'COMPLETED', 'assignedStaffId', 3, 'assignedStaffName', 'BS. CKI Lê Hoàng Nam')
+     )
+   )
+ ),
+ 'COMPLETED', 'Đã lập hóa đơn chờ thu', CONCAT(CURDATE(), ' 10:20:00'));
 
 -- ============================================================================
 -- 23a. service_commissions
@@ -596,7 +672,11 @@ INSERT INTO `invoices` (
 (1, 'INV-20261202-001', 'MIXED', 1, 1, 1, 1, 6, 3, 1,
  2712000.00, 2712000.00, 'PAID',
  JSON_OBJECT('totalServiceAmount', 2650000, 'totalMedicineAmount', 312000, 'discountAmount', 250000, 'promotionDiscount', 250000, 'totalVatAmount', 0, 'invoiceStatus', 'ISSUED'),
- 'Thanh toán đợt 1: X-Quang + Nhổ răng khôn 48 + Đơn thuốc sau nhổ');
+ 'Thanh toán đợt 1: X-Quang + Nhổ răng khôn 48 + Đơn thuốc sau nhổ'),
+(2, 'INV-TEST-NAM-03', 'SERVICE', 3, 4, 3, 1, 6, NULL, NULL,
+ 300000.00, 0.00, 'UNPAID',
+ JSON_OBJECT('totalServiceAmount', 300000, 'totalMedicineAmount', 0, 'discountAmount', 0, 'totalVatAmount', 0, 'invoiceStatus', 'ISSUED'),
+ 'Hóa đơn chờ thanh toán cho bước 1 phác đồ TP-TEST-NAM-03');
 
 -- ============================================================================
 -- 26. invoice_items
@@ -609,7 +689,8 @@ INSERT INTO `invoice_items` (
 (1, 1, 'SERVICE', 1, 5, NULL, NULL, 'Chụp phim X-Quang cận chóp (NanoPix)', 1, 1.00, 'Phim', 150000.00, 0.00, 150000.00, 150000.00, 'PAID'),
 (2, 1, 'SERVICE', 2, 4, NULL, NULL, 'Nhổ răng khôn hàm dưới lệch ngầm (Piezotome)', 2, 1.00, 'Răng', 2500000.00, 250000.00, 2250000.00, 2250000.00, 'PAID'),
 (3, 1, 'MEDICINE', NULL, NULL, 1, 1, 'Augmentin 625mg (Amoxicillin + Clavulanic)', 3, 14.00, 'Viên', 18000.00, 0.00, 252000.00, 252000.00, 'PAID'),
-(4, 1, 'MEDICINE', NULL, NULL, 2, 2, 'Efferalgan 500mg (Paracetamol)', 4, 10.00, 'Viên', 6000.00, 0.00, 60000.00, 60000.00, 'PAID');
+(4, 1, 'MEDICINE', NULL, NULL, 2, 2, 'Efferalgan 500mg (Paracetamol)', 4, 10.00, 'Viên', 6000.00, 0.00, 60000.00, 60000.00, 'PAID'),
+(5, 2, 'SERVICE', 4, 2, NULL, NULL, 'Cạo vôi răng & đánh bóng siêu âm', 1, 1.00, 'Lần', 300000.00, 0.00, 300000.00, 0.00, 'UNPAID');
 
 -- ============================================================================
 -- 27. financial_transactions
