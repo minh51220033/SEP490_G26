@@ -619,10 +619,78 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
             throw new IllegalStateException("Không thể thay đổi trạng thái của kế hoạch đã "
                     + (currentStatus == TreatmentPlanStatus.COMPLETED ? "hoàn thành." : "hủy."));
         }
-        if (newStatus == TreatmentPlanStatus.CANCELLED
-                && plan.getTotalPaidAmount() != null
-                && plan.getTotalPaidAmount().compareTo(BigDecimal.ZERO) > 0) {
-            throw new IllegalStateException("Không thể hủy kế hoạch điều trị đã phát sinh thanh toán!");
+
+        int totalStages = 0;
+        int completedStages = 0;
+        int totalItems = 0;
+        int completedItems = 0;
+        boolean hasStartedWork = false;
+        boolean hasActiveInvoice = false;
+
+        if (plan.getStages() != null) {
+            for (TreatmentPlanStageVO st : plan.getStages()) {
+                totalStages++;
+                if (st.getStatus() == TreatmentPlanStageStatus.COMPLETED) {
+                    completedStages++;
+                    hasStartedWork = true;
+                } else if (st.getStatus() == TreatmentPlanStageStatus.IN_PROGRESS) {
+                    hasStartedWork = true;
+                }
+                if (st.getItems() != null) {
+                    for (TreatmentPlanItem it : st.getItems()) {
+                        if (it.getStatus() == TreatmentPlanItemStatus.CANCELLED) {
+                            continue;
+                        }
+                        totalItems++;
+                        if (it.getStatus() == TreatmentPlanItemStatus.COMPLETED) {
+                            completedItems++;
+                            hasStartedWork = true;
+                        } else if (it.getStatus() == TreatmentPlanItemStatus.IN_PROGRESS) {
+                            hasStartedWork = true;
+                        }
+                        if (it.getPlanItemId() != null && performedServiceRepository != null) {
+                            for (PerformedService ps : performedServiceRepository.findByPlanItem_PlanItemId(it.getPlanItemId())) {
+                                if (ps.getStatus() != PerformedServiceStatus.CANCELLED) {
+                                    hasStartedWork = true;
+                                }
+                                if (!hasActiveInvoice && invoiceItemRepository != null && ps.getPerformedId() != null
+                                        && invoiceItemRepository.existsByPerformedIdAndInvoiceNotCancelled(ps.getPerformedId())) {
+                                    hasActiveInvoice = true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (newStatus == TreatmentPlanStatus.COMPLETED) {
+            if (totalStages == 0 && totalItems == 0) {
+                throw new IllegalStateException("Kế hoạch điều trị chưa có giai đoạn/hạng mục nào để đánh dấu hoàn thành!");
+            }
+            if ((totalItems > 0 && completedItems < totalItems) || (totalStages > 0 && completedStages < totalStages)) {
+                String remainMsg = totalItems > 0
+                        ? (totalItems - completedItems) + " hạng mục"
+                        : (totalStages - completedStages) + " giai đoạn";
+                throw new IllegalStateException("Không thể đánh dấu Hoàn thành phác đồ khi vẫn còn " + remainMsg + " chưa hoàn tất!");
+            }
+        }
+
+        if ((newStatus == TreatmentPlanStatus.ACCEPTED
+                || newStatus == TreatmentPlanStatus.DRAFT
+                || newStatus == TreatmentPlanStatus.PROPOSED) && hasStartedWork) {
+            throw new IllegalStateException("Không thể chuyển lùi về trạng thái "
+                    + getPlanStatusDisplayName(newStatus)
+                    + " khi phác đồ đã có giai đoạn/thủ thuật đang thực hiện hoặc đã hoàn thành!");
+        }
+
+        if (newStatus == TreatmentPlanStatus.CANCELLED) {
+            if (plan.getTotalPaidAmount() != null && plan.getTotalPaidAmount().compareTo(BigDecimal.ZERO) > 0) {
+                throw new IllegalStateException("Không thể hủy kế hoạch điều trị đã phát sinh thanh toán! Vui lòng hoàn tiền/tất toán trước khi đóng phác đồ.");
+            }
+            if (hasActiveInvoice) {
+                throw new IllegalStateException("Không thể hủy kế hoạch điều trị vì đã có thủ thuật được lập hóa đơn viện phí hiệu lực! Vui lòng hủy hóa đơn liên quan trước.");
+            }
         }
 
         plan.setStatus(newStatus);
@@ -1422,9 +1490,6 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
             progressPercent = (completedStages * 100) / totalStages;
         }
         TreatmentPlanStatus planStatus = p.getStatus() != null ? p.getStatus() : TreatmentPlanStatus.DRAFT;
-        if (totalStages > 0 && completedStages < totalStages && planStatus == TreatmentPlanStatus.COMPLETED) {
-            planStatus = (completedStages > 0 || completedItems > 0) ? TreatmentPlanStatus.IN_PROGRESS : TreatmentPlanStatus.ACCEPTED;
-        }
 
         List<TreatmentPlanInstallmentDTO> installmentDTOs = new ArrayList<>();
         TreatmentPlanInstallmentDTO nextInstDTO = null;
