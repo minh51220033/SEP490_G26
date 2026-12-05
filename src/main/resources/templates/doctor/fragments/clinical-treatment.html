@@ -367,13 +367,17 @@
                                         th:text="${d.diseaseNameEn}">Caries of dentine</div>
                                 </td>
                                 <td>
-                                    <span th:if="${d.diagnosisType != null and d.diagnosisType.name() == 'MAIN'}" class="badge-main">
+                                    <span th:if="${d.diagnosisType != null and d.diagnosisType.name() == 'MAIN'}"
+                                        class="badge-main">
                                         <i class="bi bi-star-fill me-1"></i>Chính
                                     </span>
-                                    <span th:if="${d.diagnosisType != null and d.diagnosisType.name() == 'SECONDARY'}" class="badge-secondary">
+                                    <span th:if="${d.diagnosisType != null and d.diagnosisType.name() == 'SECONDARY'}"
+                                        class="badge-secondary">
                                         <i class="bi bi-plus-circle me-1"></i>Kèm theo
                                     </span>
-                                    <span th:if="${d.diagnosisType != null and d.diagnosisType.name() == 'DIFFERENTIAL'}" class="badge-diff">
+                                    <span
+                                        th:if="${d.diagnosisType != null and d.diagnosisType.name() == 'DIFFERENTIAL'}"
+                                        class="badge-diff">
                                         <i class="bi bi-question-circle me-1"></i>Phân biệt
                                     </span>
                                 </td>
@@ -1110,7 +1114,8 @@
                                 <i class="bi bi-capsule text-primary"></i>
                                 <span id="prescModalTitleText">Kê đơn thuốc (SCR-18.3 &amp; SCR-18.4)</span>
                             </h5>
-                            <small class="df-meta-tertiary">Tra cứu tồn kho chi nhánh (chỉ xem) — lưu đơn không trừ kho, Kế toán sẽ quyết định mua tại phòng khám &amp; xuất kho FEFO khi lập hóa đơn</small>
+                            <small class="df-meta-tertiary">Tra cứu tồn kho chi nhánh (chỉ xem) — lưu đơn không trừ kho,
+                                Kế toán sẽ quyết định mua tại phòng khám &amp; xuất kho FEFO khi lập hóa đơn</small>
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
@@ -1118,31 +1123,10 @@
                         <div class="modal-body p-4">
                             <input type="hidden" id="prescVisitId" th:value="${visit.visitId}">
                             <input type="hidden" id="prescEditId" value="">
-                            <div id="prescStockErrorBanner" class="alert alert-danger d-none py-2 px-3 mb-3 small" role="alert"></div>
+                            <div id="prescStockErrorBanner" class="alert alert-danger d-none py-2 px-3 mb-3 small"
+                                role="alert"></div>
 
-                            <!-- 1. DÙNG MẪU CÓ SẴN (image10.png) -->
-                            <div class="df-preset-container mb-3">
-                                <div class="df-preset-label">
-                                    <i class="bi bi-lightning-charge-fill text-warning"></i>
-                                    <span>Dùng mẫu có sẵn (1 chạm điền tự động danh sách thuốc &amp; lời dặn):</span>
-                                </div>
-                                <div class="d-flex flex-wrap gap-2">
-                                    <button type="button" class="df-preset-btn"
-                                        onclick="applyPrescriptionPreset('GIAM_DAU')">Giảm đau thông thường</button>
-                                    <button type="button" class="df-preset-btn"
-                                        onclick="applyPrescriptionPreset('IMPLANT')">Sau cấy ghép Implant</button>
-                                    <button type="button" class="df-preset-btn"
-                                        onclick="applyPrescriptionPreset('NHO_RANG')">Sau nhổ răng / tiểu phẫu</button>
-                                    <button type="button" class="df-preset-btn"
-                                        onclick="applyPrescriptionPreset('TRE_EM')">Trẻ em sau nhổ răng sữa</button>
-                                    <button type="button" class="df-preset-btn"
-                                        onclick="applyPrescriptionPreset('NHA_CHU')">Viêm nha chu</button>
-                                    <button type="button" class="df-preset-btn"
-                                        onclick="applyPrescriptionPreset('AP_XE')">Viêm quanh chóp / áp xe</button>
-                                </div>
-                            </div>
-
-                            <!-- 2. TÊN ĐƠN THUỐC -->
+                            <!-- 1. TÊN ĐƠN THUỐC -->
                             <div class="mb-3">
                                 <label class="form-label fw-bold small text-secondary">Tên đơn thuốc</label>
                                 <input type="text" class="form-control" id="prescTitle"
@@ -1170,34 +1154,25 @@
                                             th:value="${activeDoc != null ? activeDoc.staffId : ''}">
                                     </th:block>
                                 </div>
-                                <div class="col-md-3">
-                                    <label class="form-label fw-bold small text-secondary">Ngày kê</label>
-                                    <input type="date" class="form-control" id="prescDate">
-                                </div>
-                                <div class="col-md-3">
-                                    <label class="form-label fw-bold small text-secondary">Giờ kê</label>
-                                    <input type="time" class="form-control" id="prescTime">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold small text-secondary" for="prescDateTime">Thời gian kê đơn</label>
+                                    <input type="datetime-local" class="form-control bg-light" id="prescDateTime" readonly>
                                 </div>
                             </div>
 
                             <!-- 4. CHẨN ĐOÁN BỆNH LÝ TỰ ĐỘNG TỪ FT14 -->
                             <div class="row g-3 mb-3">
-                                <div class="col-md-3">
+                                <div class="col-md-4">
                                     <label class="form-label fw-bold small text-secondary">Mã ICD10</label>
                                     <input type="text" class="form-control bg-light" id="prescIcdCode"
                                         th:value="${diagnoses != null and !diagnoses.isEmpty() ? diagnoses[0].icd10Code : 'K02.1'}"
                                         readonly>
                                 </div>
-                                <div class="col-md-4">
+                                <div class="col-md-8">
                                     <label class="form-label fw-bold small text-secondary">Tên chẩn đoán</label>
                                     <input type="text" class="form-control bg-light" id="prescDiagName"
                                         th:value="${diagnoses != null and !diagnoses.isEmpty() ? diagnoses[0].diagnosisText : 'Sâu ngà răng'}"
                                         readonly>
-                                </div>
-                                <div class="col-md-5">
-                                    <label class="form-label fw-bold small text-secondary">Kết luận của bác sĩ</label>
-                                    <input type="text" class="form-control" id="prescDoctorConclusion"
-                                        placeholder="Ghi nhận kết luận chẩn đoán hoặc diễn biến ca khám">
                                 </div>
                             </div>
 
@@ -1210,7 +1185,8 @@
                                     </label>
                                     <div class="d-flex align-items-center gap-2">
                                         <div class="input-group input-group-sm" style="width: 260px;">
-                                            <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                                            <span class="input-group-text bg-white"><i
+                                                    class="bi bi-search text-muted"></i></span>
                                             <input type="text" class="form-control" id="prescMedSearchInput"
                                                 placeholder="Tìm nhanh thuốc trong kho..."
                                                 oninput="filterPrescriptionCatalogOptions(this.value)">
@@ -1256,64 +1232,37 @@
                                     class="df-soft-panel py-2 px-3 mt-2 mb-0 d-flex align-items-center justify-content-between df-meta-tertiary">
                                     <div>
                                         <i class="bi bi-box-seam-fill text-primary me-1"></i>
-                                        <strong class="text-dark">Tra cứu tồn kho chi nhánh (chỉ xem):</strong> Tồn kho hiển thị các lô còn hạn &amp; khả dụng tại chi nhánh để bác sĩ tham khảo.
-                                        Lưu đơn thuốc không trừ kho; bộ phận Kế toán sẽ quyết định bệnh nhân mua thuốc tại phòng khám hay mua ngoài và xuất kho FEFO khi lập hóa đơn.
+                                        <strong class="text-dark">Tra cứu tồn kho chi nhánh (chỉ xem):</strong> Tồn kho
+                                        hiển thị các lô còn hạn &amp; khả dụng tại chi nhánh để bác sĩ tham khảo.
+                                        Lưu đơn thuốc không trừ kho; bộ phận Kế toán sẽ quyết định bệnh nhân mua thuốc
+                                        tại phòng khám hay mua ngoài và xuất kho FEFO khi lập hóa đơn.
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- 6. LỜI DẶN VÀ LƯU Ý -->
-                            <div class="row g-3 mb-3">
-                                <div class="col-md-6">
-                                    <label class="form-label fw-bold small text-secondary">Lời dặn của bác sĩ</label>
-                                    <textarea class="form-control" id="prescAdviceNotes" rows="3"
-                                        placeholder="Ví dụ: Vệ sinh răng miệng sạch sẽ bằng chỉ nha khoa, súc miệng nước muối, không ăn đồ cứng nóng trong 3 ngày đầu..."></textarea>
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label fw-bold small text-secondary">Lưu ý</label>
-                                    <textarea class="form-control" id="prescSpecialNotes" rows="3"
-                                        placeholder="Ví dụ: Dị ứng thuốc, tiền sử bệnh nền, mang thai hoặc đang cho con bú..."></textarea>
-                                </div>
+                            <!-- 6. LỜI DẶN & LƯU Ý CỦA BÁC SĨ -->
+                            <div class="mb-3">
+                                <label class="form-label fw-bold small text-secondary" for="prescAdviceNotes">Lời dặn &amp; Lưu ý của bác sĩ</label>
+                                <textarea class="form-control" id="prescAdviceNotes" rows="3"
+                                    placeholder="Ví dụ: Vệ sinh răng miệng sạch sẽ, kiêng đồ cứng nóng 3 ngày đầu; ghi chú dị ứng thuốc hoặc tiền sử bệnh nền nếu có..."></textarea>
                             </div>
 
-                            <!-- 7. TÁI KHÁM, CÂN NẶNG, NGƯỜI GIÁM HỘ -->
-                            <div class="row g-3">
-                                <div class="col-md-4">
-                                    <label class="form-label fw-bold small text-secondary">Tái khám sau (ngày)</label>
-                                    <div class="input-group">
-                                        <input type="number" class="form-control df-num" id="prescFollowupDays"
-                                            value="7" min="0" max="90">
-                                        <span class="input-group-text">ngày</span>
-                                    </div>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label fw-bold small text-secondary">Cân nặng (kg)</label>
-                                    <div class="input-group">
-                                        <input type="number" class="form-control df-num" id="prescPatientWeight"
-                                            placeholder="VD: 55" min="0" step="0.5">
-                                        <span class="input-group-text">kg</span>
-                                    </div>
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label fw-bold small text-secondary">Người giám hộ (nếu bé &lt; 6
-                                        tuổi)</label>
-                                    <input type="text" class="form-control" id="prescGuardianInfo"
-                                        placeholder="Họ tên — SĐT — quan hệ">
-                                </div>
-                            </div>
-
-                            <!-- 8. CHỦ ĐỘNG CHỌN CHĂM SÓC SAU KÊ ĐƠN (MẶC ĐỊNH TẮT) -->
-                            <div class="mt-3 p-3 rounded-3 border bg-light d-flex align-items-center justify-content-between gap-2">
+                            <!-- 7. CHỦ ĐỘNG CHỌN CHĂM SÓC SAU KÊ ĐƠN (MẶC ĐỊNH TẮT) -->
+                            <div
+                                class="mt-3 p-3 rounded-3 border bg-light d-flex align-items-center justify-content-between gap-2">
                                 <div>
-                                    <label class="form-check-label fw-bold text-dark small d-block mb-0" for="prescRequireCareToggle">
+                                    <label class="form-check-label fw-bold text-dark small d-block mb-0"
+                                        for="prescRequireCareToggle">
                                         <i class="bi bi-headset text-primary me-1"></i>Cần chăm sóc sau kê đơn
                                     </label>
                                     <div class="text-muted" style="font-size: 12px;">
-                                        Mặc định tắt — chỉ bật khi bác sĩ cần CSKH nhắc dùng thuốc &amp; theo dõi sau kê đơn.
+                                        Mặc định tắt — chỉ bật khi bác sĩ cần CSKH nhắc dùng thuốc &amp; theo dõi sau kê
+                                        đơn.
                                     </div>
                                 </div>
                                 <div class="form-check form-switch m-0">
-                                    <input class="form-check-input" type="checkbox" role="switch" id="prescRequireCareToggle"
+                                    <input class="form-check-input" type="checkbox" role="switch"
+                                        id="prescRequireCareToggle"
                                         style="width: 2.5em; height: 1.3em; cursor: pointer;">
                                 </div>
                             </div>
@@ -3508,66 +3457,6 @@
             return uniqueErrors;
         }
 
-        const PRESCRIPTION_PRESETS = {
-            'GIAM_DAU': {
-                title: 'Đơn thuốc giảm đau - chống viêm thông thường',
-                advice: 'Uống thuốc sau khi ăn no. Nghỉ ngơi hợp lý, tránh thức khuya. Nếu đau tăng hoặc có sốt cao cần liên hệ phòng khám ngay.',
-                followupDays: 5,
-                drugs: [
-                    { drugName: 'Paracetamol 500mg', dosage: '500mg', quantity: 10, unit: 'Viên', price: 2500, usage: 'Ngày uống 2-3 lần, mỗi lần 1 viên sau ăn khi đau' },
-                    { drugName: 'Alphachymotrypsin 4.2mg', dosage: '4.2mg', quantity: 10, unit: 'Viên', price: 3500, usage: 'Ngậm dưới lưỡi ngày 2 lần, mỗi lần 1 viên' }
-                ]
-            },
-            'IMPLANT': {
-                title: 'Đơn thuốc sau cấy ghép trụ Implant',
-                advice: 'Không chải răng trực tiếp vào vị trí cấy Implant trong 3 ngày đầu. Chườm lạnh ngoài má ngày đầu (15 phút/lần), chườm ấm từ ngày thứ 2. Ăn thức ăn mềm, nguội, không hút thuốc lá trong 2 tuần.',
-                followupDays: 7,
-                drugs: [
-                    { drugName: 'Augmentin 1g', dosage: '1g', quantity: 10, unit: 'Viên', price: 22000, usage: 'Ngày uống 2 lần, mỗi lần 1 viên (sáng 1, tối 1 sau ăn no)' },
-                    { drugName: 'Ibuprofen 400mg', dosage: '400mg', quantity: 8, unit: 'Viên', price: 3500, usage: 'Ngày uống 2 lần, mỗi lần 1 viên sau ăn no khi đau' },
-                    { drugName: 'Nước súc miệng Kin Gingival 0.12%', dosage: '0.12%', quantity: 1, unit: 'Chai', price: 130000, usage: 'Súc miệng nhẹ nhàng ngày 2 lần sau đánh răng, ngậm 30 giây' }
-                ]
-            },
-            'NHO_RANG': {
-                title: 'Đơn thuốc sau nhổ răng / tiểu phẫu răng khôn',
-                advice: 'Cắn chặt bông gòn trong 45-60 phút. Tuyệt đối không khạc nhổ, không mút chíp vết thương, không súc miệng nước muối trong 24 giờ đầu. Chườm đá lạnh ngoài má ngày đầu giảm sưng. Tái khám cắt chỉ sau 7 ngày.',
-                followupDays: 7,
-                drugs: [
-                    { drugName: 'Augmentin 1g', dosage: '1g', quantity: 10, unit: 'Viên', price: 22000, usage: 'Ngày uống 2 lần, mỗi lần 1 viên sáng/chiều sau ăn no' },
-                    { drugName: 'Ibuprofen 400mg', dosage: '400mg', quantity: 8, unit: 'Viên', price: 3500, usage: 'Ngày uống 2 lần, mỗi lần 1 viên sau ăn khi đau' },
-                    { drugName: 'Alphachymotrypsin 4.2mg', dosage: '4.2mg', quantity: 15, unit: 'Viên', price: 3500, usage: 'Ngậm dưới lưỡi ngày 3 lần, mỗi lần 1 viên sau ăn' },
-                    { drugName: 'Nước súc miệng Kin Gingival 0.12%', dosage: '0.12%', quantity: 1, unit: 'Chai', price: 130000, usage: 'Súc miệng nhẹ nhàng từ ngày thứ 2, ngày 2 lần' }
-                ]
-            },
-            'TRE_EM': {
-                title: 'Đơn thuốc giảm đau cho trẻ em sau nhổ răng sữa',
-                advice: 'Cắn gòn 30 phút. Cho trẻ ăn đồ mềm, nguội (cháo, sữa, súp). Nhắc nhở trẻ không dùng tay hoặc vật nhọn chọc vào vị trí nhổ răng.',
-                followupDays: 3,
-                drugs: [
-                    { drugName: 'Hapacol 250mg', dosage: '250mg', quantity: 6, unit: 'Gói', price: 3000, usage: 'Pha 1 gói với nước ấm cho trẻ uống khi đau hoặc sốt, cách nhau ít nhất 4-6 giờ' }
-                ]
-            },
-            'NHA_CHU': {
-                title: 'Đơn thuốc điều trị viêm nha chu - viêm nướu',
-                advice: 'Dùng chỉ tơ nha khoa sau mỗi bữa ăn. Chải răng đúng góc 45 độ dọc thân răng. Uống thuốc đều đặn đủ liệu trình.',
-                followupDays: 14,
-                drugs: [
-                    { drugName: 'Rodogyl', dosage: 'Spiramycin + Metronidazol', quantity: 20, unit: 'Viên', price: 7000, usage: 'Ngày uống 2 lần, mỗi lần 2 viên trong bữa ăn' },
-                    { drugName: 'Nước súc miệng Kin Gingival 0.12%', dosage: '0.12%', quantity: 1, unit: 'Chai', price: 130000, usage: 'Súc miệng ngày 2 lần sau đánh răng sáng và tối' }
-                ]
-            },
-            'AP_XE': {
-                title: 'Đơn thuốc viêm quanh chóp cấp / Áp xe quanh chân răng',
-                advice: 'Tuyệt đối không chườm nóng lên má vì sẽ làm lan rộng ổ áp xe. Tránh nhai mạnh vào răng tổn thương. Uống đủ kháng sinh 7 ngày không tự ý bỏ dở.',
-                followupDays: 5,
-                drugs: [
-                    { drugName: 'Augmentin 1g', dosage: '1g', quantity: 14, unit: 'Viên', price: 22000, usage: 'Ngày uống 2 lần, mỗi lần 1 viên sau ăn' },
-                    { drugName: 'Rodogyl', dosage: 'Spiramycin + Metronidazol', quantity: 20, unit: 'Viên', price: 7000, usage: 'Ngày uống 2 lần, mỗi lần 2 viên trong bữa ăn' },
-                    { drugName: 'Ibuprofen 400mg', dosage: '400mg', quantity: 10, unit: 'Viên', price: 3500, usage: 'Ngày uống 2 lần, mỗi lần 1 viên sau ăn khi đau nhức' }
-                ]
-            }
-        };
-
         function estimateDrugPrice(name) {
             if (!name) return 5000;
             const lower = name.toLowerCase();
@@ -3600,7 +3489,7 @@
                 const editIdEl = document.getElementById('prescEditId');
                 if (editIdEl) editIdEl.value = '';
                 const titleEl = document.getElementById('prescModalTitleText');
-                if (titleEl) titleEl.innerText = 'Kê đơn thuốc (SCR-18.3 & SCR-18.4)';
+                if (titleEl) titleEl.innerText = 'Kê đơn thuốc';
                 const submitBtn = document.getElementById('submitPrescBtn');
                 if (submitBtn) submitBtn.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Lưu đơn thuốc';
                 const searchEl = document.getElementById('prescMedSearchInput');
@@ -3620,10 +3509,8 @@
                 const hh = String(now.getHours()).padStart(2, '0');
                 const min = String(now.getMinutes()).padStart(2, '0');
 
-                const dateInp = document.getElementById('prescDate');
-                if (dateInp) dateInp.value = `${yyyy}-${mm}-${dd}`;
-                const timeInp = document.getElementById('prescTime');
-                if (timeInp) timeInp.value = `${hh}:${min}`;
+                const dateTimeInp = document.getElementById('prescDateTime');
+                if (dateTimeInp) dateTimeInp.value = `${yyyy}-${mm}-${dd}T${hh}:${min}`;
 
                 const tbody = document.getElementById('prescDrugsTableBody');
                 if (tbody) {
@@ -3671,6 +3558,16 @@
                 if (banner) { banner.innerHTML = ''; banner.classList.add('d-none'); }
 
                 document.getElementById('prescAdviceNotes').value = pr.adviceNotes || '';
+                const dateTimeInp = document.getElementById('prescDateTime');
+                if (dateTimeInp) {
+                    const mDt = String(pr.createdAt || '').match(/(\d{2}):(\d{2})\s+(\d{2})\/(\d{2})\/(\d{4})/);
+                    if (mDt) {
+                        dateTimeInp.value = `${mDt[5]}-${mDt[4]}-${mDt[3]}T${mDt[1]}:${mDt[2]}`;
+                    } else {
+                        const now = new Date();
+                        dateTimeInp.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                    }
+                }
                 editingPrescriptionOriginalQtyByMed = {};
                 if (pr.inventoryDeducted === true && Array.isArray(pr.items)) {
                     pr.items.forEach(it => {
@@ -3698,27 +3595,6 @@
             } catch (err) {
                 showToast(err.message || 'Không thể mở form sửa đơn thuốc', true);
             }
-        }
-
-        function applyPrescriptionPreset(presetKey) {
-            const preset = PRESCRIPTION_PRESETS[presetKey];
-            if (!preset) return;
-
-            document.getElementById('prescTitle').value = preset.title;
-            document.getElementById('prescAdviceNotes').value = preset.advice;
-            document.getElementById('prescFollowupDays').value = preset.followupDays;
-
-            const tbody = document.getElementById('prescDrugsTableBody');
-            tbody.innerHTML = '';
-            drugRowIndex = 0;
-
-            preset.drugs.forEach(d => {
-                addDrugRow(d.drugName, d.dosage, d.quantity, d.unit, d.usage, d.price || 0);
-            });
-
-            updatePrescModalTotal();
-            validatePrescriptionStockUI();
-            showToast(`Đã áp dụng mẫu đơn: ${preset.title}`);
         }
 
         function addDrugRow(drugName = '', dosage = '', quantity = 1, unit = 'Viên', usage = '', price = 0, medicationId = null) {
@@ -3901,18 +3777,10 @@
             const prescTitle = document.getElementById('prescTitle').value.trim();
             const icdCode = document.getElementById('prescIcdCode').value.trim();
             const diagName = document.getElementById('prescDiagName').value.trim();
-            const conclusion = document.getElementById('prescDoctorConclusion').value.trim();
             const adviceNotes = document.getElementById('prescAdviceNotes').value.trim();
-            const specialNotes = document.getElementById('prescSpecialNotes').value.trim();
-            const followupDays = parseInt(document.getElementById('prescFollowupDays').value) || 0;
-            const patientWeight = parseFloat(document.getElementById('prescPatientWeight').value) || null;
-            const guardianInfo = document.getElementById('prescGuardianInfo').value.trim();
 
-            let fullDiagnosis = `${icdCode} - ${diagName}`;
-            if (conclusion) fullDiagnosis += ` (${conclusion})`;
-
-            let fullAdvice = adviceNotes;
-            if (specialNotes) fullAdvice += ` [Lưu ý: ${specialNotes}]`;
+            const fullDiagnosis = `${icdCode} - ${diagName}`;
+            const fullAdvice = adviceNotes;
 
             const drugRows = document.querySelectorAll('#prescDrugsTableBody tr');
             const items = [];
@@ -3952,9 +3820,6 @@
                 prescriptionTitle: prescTitle,
                 diagnosisText: fullDiagnosis,
                 adviceNotes: fullAdvice,
-                followupDays: followupDays,
-                patientWeight: patientWeight,
-                guardianInfo: guardianInfo,
                 clientRequestId: isEditMode ? null : currentPrescriptionClientRequestId,
                 requirePostPrescriptionCare: Boolean(document.getElementById('prescRequireCareToggle')?.checked),
                 items: items
