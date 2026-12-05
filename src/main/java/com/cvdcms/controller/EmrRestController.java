@@ -108,5 +108,9 @@ public class EmrRestController {
     public record CreateRequest(Long visitId) {}
     public record TestSignRequest(boolean confirmed) {}
     public record AmendmentRequest(String reason) {}
-    public record IdResponse(Long id) {}
+    public record IdResponse(Long id, String token) {
+        public IdResponse(Long id) {
+            this(id, com.cvdcms.security.UrlIdCodec.shared().encodeEmr(id));
+        }
+    }
 }

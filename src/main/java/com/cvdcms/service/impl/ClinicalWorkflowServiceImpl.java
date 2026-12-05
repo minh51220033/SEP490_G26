@@ -880,8 +880,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 List<TreatmentPlan> plans = treatmentPlanRepo.findByProfileIdWithDetails(profileId);
                 if (plans != null) {
                     for (TreatmentPlan plan : plans) {
-                        if (plan.getStatus() == TreatmentPlanStatus.CANCELLED
-                                || plan.getStatus() == TreatmentPlanStatus.COMPLETED) {
+                        if (plan.getStatus() == TreatmentPlanStatus.CANCELLED) {
                             continue;
                         }
                         if (plan.getStages() == null)
@@ -893,13 +892,13 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                             for (TreatmentPlanItem item : stage.getItems()) {
                                 if (item.getPlanItemId() == null || item.getService() == null)
                                     continue;
-                                if (item.getStatus() == TreatmentPlanItemStatus.COMPLETED
-                                        || item.getStatus() == TreatmentPlanItemStatus.CANCELLED) {
+                                if (item.getStatus() == TreatmentPlanItemStatus.CANCELLED) {
                                     continue;
                                 }
+                                boolean itemCompleted = item.getStatus() == TreatmentPlanItemStatus.COMPLETED;
                                 if (startedPlanItemIds.contains(item.getPlanItemId())
-                                        || performedServiceRepo.existsByPlanItem_PlanItemIdAndStatusNot(
-                                                item.getPlanItemId(), PerformedServiceStatus.CANCELLED)) {
+                                        || (!itemCompleted && performedServiceRepo.existsByPlanItem_PlanItemIdAndStatusNot(
+                                                item.getPlanItemId(), PerformedServiceStatus.CANCELLED))) {
                                     continue;
                                 }
                                 openByService.computeIfAbsent(item.getService().getServiceId(), k -> new ArrayList<>())
@@ -926,6 +925,8 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                                                 ? stage.getStageName() + " (" + openItems.size() + " bước)"
                                                 : rep.getStepName();
                                 var capOpt = checkServiceCapability(visit, sId, null);
+                                boolean stageItemsCompleted = openItems.stream()
+                                        .allMatch(it -> it.getStatus() == TreatmentPlanItemStatus.COMPLETED);
                                 available.add(WorkflowVisitOverviewDTO.ServiceOption.builder()
                                         .serviceId(sId)
                                         .serviceCode(rep.getService().getServiceCode())
@@ -948,6 +949,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                                         .canPerform(capOpt.allowed())
                                         .capabilityReason(capOpt.message())
                                         .requiresHandover(!capOpt.allowed())
+                                        .completed(stageItemsCompleted)
                                         .build());
                             }
                         }

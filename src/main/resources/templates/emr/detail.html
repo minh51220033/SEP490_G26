@@ -10,31 +10,75 @@
         <div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
 
         <div class="app-main">
-            <!-- HEADER TOPBAR CHUNG -->
-            <header th:replace="~{fragments/header :: appTopbar('Chi tiết bệnh án')}"></header>
-
-            <main class="app-content emr-page"
+            <main class="app-content p-0 emr-page"
+                style="padding: 0 !important; gap: 0 !important; background: #f8fafc !important;"
                 th:with="patient=${detail.snapshot['patient']},visit=${detail.snapshot['visit']},clinical=${detail.snapshot['clinical']},cover=${detail.documentFields['COVER']},dental=${detail.documentFields['OUTPATIENT_DENTAL']},summary=${detail.documentFields['TREATMENT_SUMMARY']}">
                 <link rel="stylesheet" th:href="@{/css/emr.css}">
+                <style>
+                    .df-unified-top-bar {
+                        position: sticky;
+                        top: 0;
+                        z-index: 30;
+                        background: #ffffff;
+                        border-bottom: 1px solid #e2e8f0;
+                    }
+                    .df-exam-breadcrumb-nav .breadcrumb {
+                        font-size: 13.5px;
+                        font-weight: 500;
+                        margin-bottom: 0;
+                        padding: 0;
+                        background: transparent;
+                    }
+                    .df-exam-breadcrumb-nav .breadcrumb-item a {
+                        color: #1a2f6e !important;
+                        text-decoration: none !important;
+                        font-weight: 600 !important;
+                        transition: color 0.15s ease;
+                    }
+                    .df-exam-breadcrumb-nav .breadcrumb-item a:hover {
+                        color: #0284c7 !important;
+                        text-decoration: underline !important;
+                    }
+                    .df-exam-breadcrumb-nav .breadcrumb-item.active {
+                        color: #334155 !important;
+                        font-weight: 700 !important;
+                    }
+                    .df-exam-breadcrumb-nav .breadcrumb-item + .breadcrumb-item::before {
+                        color: #94a3b8;
+                        padding: 0 6px;
+                    }
+                </style>
 
-                <div class="emr-detail-container py-3">
+                <div class="df-unified-top-bar px-3 py-2 d-print-none">
+                    <div class="emr-detail-container d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <button type="button"
+                                class="btn btn-sm btn-light border d-lg-none py-1 px-2 text-primary fw-bold"
+                                data-sidebar-toggle aria-controls="appSidebar" aria-label="Mở menu hệ thống"
+                                title="Mở menu hệ thống">
+                                <i class="bi bi-list fs-6"></i>
+                            </button>
+                            <nav aria-label="breadcrumb" class="df-exam-breadcrumb-nav mb-0">
+                                <ol class="breadcrumb mb-0">
+                                    <li class="breadcrumb-item"><a th:href="@{/doctor/patient-records}">Hồ sơ bệnh án</a></li>
+                                    <li class="breadcrumb-item">
+                                        <a th:href="${detail.record.patientId != null ? '/doctor/patient-records/' + idCodec.encodePatient(detail.record.patientId) : '/doctor/patient-records'}"
+                                            th:text="${@emrViewText.effective(cover, 'fullName', @emrViewText.effective(dental, 'fullName', patient['fullName']))}">Bệnh nhân</a>
+                                    </li>
+                                    <li class="breadcrumb-item active" aria-current="page" th:text="${detail.record.code}">EMR-001</li>
+                                </ol>
+                            </nav>
+                        </div>
+                        <div class="d-flex align-items-center gap-2" th:if="${detail.record.branchName != null and !#strings.isEmpty(detail.record.branchName)}">
+                            <span class="badge bg-white text-dark border rounded-3 px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2" style="font-size: 13px;">
+                                <i class="bi bi-building text-primary"></i>
+                                <span th:text="${detail.record.branchName}">Cơ sở</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
 
-                    <!-- BREADCRUMB CHUẨN CV-DCMS (Item 8) -->
-                    <nav aria-label="breadcrumb" class="mb-2.5">
-                        <ol class="breadcrumb emr-breadcrumb mb-0 align-items-center" style="font-size: 13px;">
-                            <li class="breadcrumb-item"><a href="/" class="text-decoration-none text-muted"><i
-                                        class="bi bi-house-door"></i></a></li>
-                            <li class="breadcrumb-item"><a th:href="@{/doctor/patient-records}"
-                                    class="text-decoration-none text-muted">Hồ sơ bệnh án</a></li>
-                            <li class="breadcrumb-item"><a
-                                    th:href="${detail.record.patientId != null ? '/doctor/patient-records/' + idCodec.encodePatient(detail.record.patientId) : '/doctor/patient-records'}"
-                                    class="text-decoration-none text-muted"
-                                    th:text="${@emrViewText.effective(cover, 'fullName', @emrViewText.effective(dental, 'fullName', patient['fullName']))}">Vũ
-                                    Phương Anh</a></li>
-                            <li class="breadcrumb-item active text-dark fw-bold font-monospace"
-                                th:text="${detail.record.code}">EMR-001</li>
-                        </ol>
-                    </nav>
+                <div class="emr-detail-container py-3 px-3">
 
                     <!-- 1. THANH SUB-HEADER TÁC VỤ NHANH CHUẨN CV-DCMS (Item 8) -->
                     <section class="emr-sub-header">
@@ -82,7 +126,7 @@
                         <div class="emr-sub-header__actions">
                             <!-- Nút Chốt & Khóa HSBA trực tiếp -->
                             <form th:if="${detail.canLock}" method="post"
-                                th:action="@{/emr/records/{id}/lock(id=${detail.record.id})}" class="m-0">
+                                th:action="@{/emr/records/{id}/lock(id=${idCodec.encodeEmr(detail.record.id)})}" class="m-0">
                                 <button
                                     class="btn btn-outline-danger d-inline-flex align-items-center gap-1.5 shadow-sm rounded-3 fw-bold"
                                     type="submit">
@@ -108,18 +152,12 @@
                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                                     <li>
                                         <form th:if="${detail.canRefresh}" method="post"
-                                            th:action="@{/emr/records/{id}/refresh(id=${detail.record.id})}"
+                                            th:action="@{/emr/records/{id}/refresh(id=${idCodec.encodeEmr(detail.record.id)})}"
                                             class="m-0">
                                             <button class="dropdown-item d-flex align-items-center gap-2" type="submit">
                                                 <i class="bi bi-arrow-repeat text-primary"></i> Đồng bộ lại từ ca khám
                                             </button>
                                         </form>
-                                    </li>
-                                    <li>
-                                        <a class="dropdown-item d-flex align-items-center gap-2"
-                                            th:href="@{/emr/records/{id}/export.json(id=${detail.record.id})}">
-                                            <i class="bi bi-filetype-json text-primary"></i> Xuất dữ liệu JSON
-                                        </a>
                                     </li>
                                     <li>
                                         <button class="dropdown-item d-flex align-items-center gap-2" type="button"
@@ -336,7 +374,7 @@
                             <!-- TỜ 1: BÌA HỒ SƠ BỆNH ÁN (COVER) CHUẨN CV-DCMS (Item 9) -->
                             <article class="emr-paper is-active" data-emr-document="COVER">
                                 <form method="post"
-                                    th:action="@{/emr/records/{id}/documents/COVER(id=${detail.record.id})}"
+                                    th:action="@{/emr/records/{id}/documents/COVER(id=${idCodec.encodeEmr(detail.record.id)})}"
                                     id="formDocCOVER" class="emr-doc-form m-0">
                                     <!-- Thanh công cụ nhỏ đỉnh tờ A4 -->
                                     <div class="emr-paper-topbar">
@@ -620,7 +658,7 @@
                             <!-- TỜ 2: BỆNH ÁN NGOẠI TRÚ RĂNG HÀM MẶT (MS: BA-18) CHUẨN BỘ Y TẾ -->
                             <article class="emr-paper" data-emr-document="OUTPATIENT_DENTAL">
                                 <form method="post"
-                                    th:action="@{/emr/records/{id}/documents/OUTPATIENT_DENTAL(id=${detail.record.id})}"
+                                    th:action="@{/emr/records/{id}/documents/OUTPATIENT_DENTAL(id=${idCodec.encodeEmr(detail.record.id)})}"
                                     id="formDocOUTPATIENT_DENTAL" class="emr-doc-form m-0">
                                     <!-- Thanh công cụ nhỏ đỉnh tờ A4 -->
                                     <div class="emr-paper-topbar">
@@ -1271,7 +1309,7 @@
                             <!-- TỜ 3: TỔNG KẾT BỆNH ÁN NGOẠI TRÚ (TREATMENT_SUMMARY) (Item 9) -->
                             <article class="emr-paper" data-emr-document="TREATMENT_SUMMARY">
                                 <form method="post"
-                                    th:action="@{/emr/records/{id}/documents/TREATMENT_SUMMARY(id=${detail.record.id})}"
+                                    th:action="@{/emr/records/{id}/documents/TREATMENT_SUMMARY(id=${idCodec.encodeEmr(detail.record.id)})}"
                                     id="formDocTREATMENT_SUMMARY" class="emr-doc-form m-0">
                                     <div class="emr-paper-topbar">
                                         <span class="doc-title-badge"><i class="bi bi-journal-text"></i> Tờ 3: Tổng kết
@@ -1391,9 +1429,9 @@
                                 <div class="row g-3 my-3" th:unless="${#lists.isEmpty(detail.attachments)}">
                                     <div class="col-6 col-md-4" th:each="file : ${detail.attachments}">
                                         <div class="card h-100 shadow-sm border-0 rounded-3 overflow-hidden">
-                                            <a th:href="@{/emr/records/{id}/attachments/{aid}(id=${detail.record.id},aid=${file.id})}"
+                                            <a th:href="@{/emr/records/{id}/attachments/{aid}(id=${idCodec.encodeEmr(detail.record.id)},aid=${file.id})}"
                                                 target="_blank">
-                                                <img th:src="@{/emr/records/{id}/attachments/{aid}(id=${detail.record.id},aid=${file.id})}"
+                                                <img th:src="@{/emr/records/{id}/attachments/{aid}(id=${idCodec.encodeEmr(detail.record.id)},aid=${file.id})}"
                                                     class="card-img-top" style="height: 140px; object-fit: cover;"
                                                     th:alt="${file.caption ?: file.name}">
                                             </a>
@@ -1406,13 +1444,13 @@
                                                 <div class="d-flex gap-1 mt-2">
                                                     <a class="btn btn-sm btn-outline-primary py-0 px-2"
                                                         style="font-size: 11px;"
-                                                        th:href="@{/emr/records/{id}/attachments/{aid}(id=${detail.record.id},aid=${file.id})}"
+                                                        th:href="@{/emr/records/{id}/attachments/{aid}(id=${idCodec.encodeEmr(detail.record.id)},aid=${file.id})}"
                                                         target="_blank">
                                                         <i class="bi bi-eye"></i> Xem
                                                     </a>
                                                     <a class="btn btn-sm btn-outline-secondary py-0 px-2"
                                                         style="font-size: 11px;"
-                                                        th:href="@{/emr/records/{id}/attachments/{aid}(id=${detail.record.id},aid=${file.id})}"
+                                                        th:href="@{/emr/records/{id}/attachments/{aid}(id=${idCodec.encodeEmr(detail.record.id)},aid=${file.id})}"
                                                         download>
                                                         <i class="bi bi-download"></i> Tải
                                                     </a>
@@ -1584,7 +1622,7 @@
                         <div th:if="${detail.canAmend}" class="mt-4 pt-3 border-top">
                             <div class="drawer-section-title text-danger"><span>Tạo phiên bản sửa đổi (Amendment)</span>
                             </div>
-                            <form method="post" th:action="@{/emr/records/{id}/amendments(id=${detail.record.id})}">
+                            <form method="post" th:action="@{/emr/records/{id}/amendments(id=${idCodec.encodeEmr(detail.record.id)})}">
                                 <label class="form-label small fw-bold text-dark">Lý do sửa đổi hồ sơ:</label>
                                 <textarea class="form-control form-control-sm mb-2" name="reason" required
                                     maxlength="500" placeholder="Nhập lý do tạo phiên bản sửa đổi..."></textarea>
@@ -1605,7 +1643,7 @@
                     aria-labelledby="modalEditPatientLabel" aria-hidden="true">
                     <div class="modal-dialog modal-lg modal-dialog-centered">
                         <form method="post"
-                            th:action="@{/emr/records/{id}/patient-demographics(id=${detail.record.id})}"
+                            th:action="@{/emr/records/{id}/patient-demographics(id=${idCodec.encodeEmr(detail.record.id)})}"
                             class="modal-content">
                             <div class="modal-header">
                                 <h5 class="modal-title d-flex align-items-center gap-2" id="modalEditPatientLabel">
@@ -1743,7 +1781,7 @@
                 <div class="modal fade emr-modal" id="modalEditCover" tabindex="-1"
                     aria-labelledby="modalEditCoverLabel" aria-hidden="true">
                     <div class="modal-dialog modal-lg modal-dialog-centered">
-                        <form method="post" th:action="@{/emr/records/{id}/documents/COVER(id=${detail.record.id})}"
+                        <form method="post" th:action="@{/emr/records/{id}/documents/COVER(id=${idCodec.encodeEmr(detail.record.id)})}"
                             class="modal-content">
                             <div class="modal-header">
                                 <h5 class="modal-title d-flex align-items-center gap-2" id="modalEditCoverLabel">
@@ -1950,7 +1988,7 @@
                     aria-labelledby="modalEditDentalLabel" aria-hidden="true">
                     <div class="modal-dialog modal-lg modal-dialog-centered">
                         <form method="post"
-                            th:action="@{/emr/records/{id}/documents/OUTPATIENT_DENTAL(id=${detail.record.id})}"
+                            th:action="@{/emr/records/{id}/documents/OUTPATIENT_DENTAL(id=${idCodec.encodeEmr(detail.record.id)})}"
                             class="modal-content">
                             <div class="modal-header">
                                 <h5 class="modal-title d-flex align-items-center gap-2" id="modalEditDentalLabel">
@@ -2091,7 +2129,7 @@
                     aria-labelledby="modalEditSummaryLabel" aria-hidden="true">
                     <div class="modal-dialog modal-lg modal-dialog-centered">
                         <form method="post"
-                            th:action="@{/emr/records/{id}/documents/TREATMENT_SUMMARY(id=${detail.record.id})}"
+                            th:action="@{/emr/records/{id}/documents/TREATMENT_SUMMARY(id=${idCodec.encodeEmr(detail.record.id)})}"
                             class="modal-content">
                             <div class="modal-header">
                                 <h5 class="modal-title d-flex align-items-center gap-2" id="modalEditSummaryLabel">

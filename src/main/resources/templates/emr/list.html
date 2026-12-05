@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 
@@ -488,7 +488,7 @@
 
                                         <a class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
 
-                                           th:href="@{/emr/records/{id}(id=${record.id})}"
+                                           th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(record.id)})}"
 
                                            title="Xem chi tiết &amp; Quản lý hồ sơ">
 
@@ -498,7 +498,7 @@
 
                                         <a class="btn btn-sm btn-outline-secondary"
 
-                                           th:href="@{/emr/records/{id}?mode=print(id=${record.id})}"
+                                           th:href="@{/emr/records/{id}?mode=print(id=${idCodec.encodeEmr(record.id)})}"
 
                                            title="In bệnh án MS: BA-18">
 

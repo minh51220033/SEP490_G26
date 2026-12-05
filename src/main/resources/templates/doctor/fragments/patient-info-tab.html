@@ -96,14 +96,14 @@
                                 <div>
                                     <span class="text-muted">Cơ sở đăng ký:</span>
                                     <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1"
-                                        th:text="${visit.branch != null ? visit.branch.branchName : 'Cơ sở chính'}">
+                                        th:text="${visit != null and visit.branch != null ? visit.branch.branchName : 'Cơ sở chính'}">
                                         Nha Khoa Sài Gòn
                                     </span>
                                 </div>
                                 <div>
                                     <span class="text-muted">Bác sĩ phụ trách chính:</span>
                                     <strong class="text-dark"
-                                        th:text="${visit.primaryDoctor != null ? visit.primaryDoctor.fullName : 'BS. Điều trị'}">BS.
+                                        th:text="${visit != null and visit.primaryDoctor != null ? visit.primaryDoctor.fullName : 'BS. Điều trị'}">BS.
                                         Lê Hoàng Nam</strong>
                                 </div>
                             </div>

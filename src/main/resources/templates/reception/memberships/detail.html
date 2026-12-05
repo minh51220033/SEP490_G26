@@ -186,12 +186,14 @@
                             <td class="text-end fw-bold" th:text="${tx.balanceAfter} + ' điểm'">150 điểm</td>
                             <td th:text="${tx.reason}">Tích điểm từ thanh toán</td>
                             <td class="text-center">
-                                <a th:if="${tx.invoice != null}" th:href="@{/invoices/{id}(id=${tx.invoice.invoiceId})}"
+                                <a th:if="${tx.referenceType == 'INVOICE' and tx.referenceId != null}"
+                                   th:href="@{/invoices/{id}(id=${tx.referenceId})}"
                                    class="badge bg-light text-primary border text-decoration-none"
-                                   th:text="${tx.invoice.invoiceCode}">HD100001</a>
-                                <span th:if="${tx.invoice == null and tx.payment != null}" class="badge bg-light text-dark border"
-                                      th:text="${tx.payment.paymentCode}">TT100001</span>
-                                <span th:if="${tx.invoice == null and tx.payment == null}" class="text-muted small">-</span>
+                                   th:text="'HD #' + ${tx.referenceId}">HD #1</a>
+                                <span th:if="${tx.referenceType != null and tx.referenceType != 'INVOICE'}"
+                                      class="badge bg-light text-dark border"
+                                      th:text="${tx.referenceId != null ? (tx.referenceType + ' #' + tx.referenceId) : tx.referenceType}">PAYMENT #1</span>
+                                <span th:if="${tx.referenceType == null}" class="text-muted small">-</span>
                             </td>
                         </tr>
                         <tr th:if="${#lists.isEmpty(pointHistory)}">

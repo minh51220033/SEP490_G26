@@ -542,11 +542,6 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                                 <strong class="text-dark" style="font-size: 14px;">${escapePlanHtml(st.cleanStageName)}</strong>
                             </div>
                             <div class="d-flex flex-wrap align-items-center gap-2">
-                                <span class="badge bg-white text-dark border px-2 py-1 rounded-pill df-num">
-                                    <i class="bi bi-calendar-check text-primary me-1"></i>
-                                    <span>Dự kiến xong: </span>
-                                    <strong>${expectedEnd}</strong>
-                                </span>
                                 <span class="badge px-3 py-1 rounded-pill d-inline-flex align-items-center gap-1 df-num ${stageStatusClass}" id="stage-status-badge-${st.stageId}">
                                     <i class="bi ${stageStatusIcon}"></i>
                                     <span>${stageStatusText}</span>
@@ -684,11 +679,6 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                         <i class="bi bi-layers text-primary me-1"></i>
                         <span>Tổng cộng: </span>
                         <strong>${courses.length} quá trình</strong>
-                    </span>
-                    <span class="badge bg-white text-dark border px-2 py-1 rounded-pill df-num">
-                        <i class="bi bi-calendar-check text-primary me-1"></i>
-                        <span>Dự kiến xong: </span>
-                        <strong>${plan.expectedEndDate || '---'}</strong>
                     </span>
                     <span class="badge bg-light text-primary border px-2 py-1 rounded-pill fw-bold df-num" id="plan-progress-badge-${plan.planId}">
                         ${plan.totalItems ? `${plan.completedItems}/${plan.totalItems} hạng mục (${plan.progressPercent}%)` : `${plan.completedStages}/${plan.totalStages} giai đoạn (${plan.progressPercent}%)`}
@@ -989,7 +979,7 @@ function renderTreatmentPlanDetailHtml(plan) {
             <div>
                 <div class="df-meta-tertiary mb-1"><i class="bi bi-calendar-event text-primary me-1"></i>Thời gian thực hiện</div>
                 <div class="fw-semibold text-dark df-num" style="font-size: 13.5px;">
-                    ${escapePlanHtml(plan.startDate || '---')} &rarr; ${escapePlanHtml(plan.expectedEndDate || '---')}
+                    ${escapePlanHtml(plan.executionPeriodDisplay || 'Chưa thực hiện')}
                 </div>
                 <div class="df-meta-tertiary mt-1 df-num">${courses.length} quá trình điều trị</div>
             </div>

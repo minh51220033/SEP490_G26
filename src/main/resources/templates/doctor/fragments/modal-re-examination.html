@@ -329,7 +329,7 @@
             }
         }
 
-        function openReExamModal() {
+        function openReExamModal(prefill) {
             editingReExamId = null;
             setReExamModalMode(false, null);
 
@@ -337,25 +337,46 @@
             const presetSelect = document.getElementById('reExamPresetSelect');
             const sessionSelect = document.getElementById('reExamSessionSelect');
             const timeInput = document.getElementById('reExamTimeInput');
+            const serviceSelect = document.getElementById('reExamServiceSelect');
+            const reasonSelect = document.getElementById('reExamReasonSelect');
+            const reasonInput = document.getElementById('reExamReasonInput');
+            const doctorSelect = document.getElementById('reExamDoctorSelect');
+            const careCheck = document.getElementById('reExamCareTaskCheck');
 
             const nextWeek = new Date();
             nextWeek.setDate(nextWeek.getDate() + 7);
             const yyyy = nextWeek.getFullYear();
             const mm = String(nextWeek.getMonth() + 1).padStart(2, '0');
             const dd = String(nextWeek.getDate()).padStart(2, '0');
+            const hasPrefillDate = prefill && typeof prefill.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(prefill.date);
+            const todayIso = getTodayStrLocal();
+            const targetDate = hasPrefillDate ? (prefill.date < todayIso ? todayIso : prefill.date) : `${yyyy}-${mm}-${dd}`;
 
             if (input) {
-                input.min = getTodayStrLocal();
-                input.value = `${yyyy}-${mm}-${dd}`;
+                input.min = todayIso;
+                input.value = targetDate;
             }
             if (presetSelect) {
-                presetSelect.value = '7';
+                presetSelect.value = hasPrefillDate ? '' : '7';
             }
             if (sessionSelect) {
                 sessionSelect.value = 'MORNING';
             }
             if (timeInput) {
                 timeInput.value = getDefaultTimeForSession(sessionSelect ? sessionSelect.value : 'MORNING');
+            }
+            if (serviceSelect) {
+                serviceSelect.value = (prefill && prefill.serviceId) ? String(prefill.serviceId) : '';
+            }
+            if (prefill && prefill.reason) {
+                if (reasonSelect) reasonSelect.value = 'OTHER';
+                if (reasonInput) reasonInput.value = prefill.reason;
+            }
+            if (prefill && prefill.doctorId && doctorSelect && doctorSelect.tagName === 'SELECT' && !doctorSelect.disabled) {
+                doctorSelect.value = String(prefill.doctorId);
+            }
+            if (careCheck) {
+                careCheck.checked = true;
             }
             updateReExamDateDisplay(input && input.value ? parseDateString(input.value) : nextWeek);
 
@@ -516,6 +537,9 @@
                 if (badge2) badge2.textContent = `${cachedPatientReExams.length} lịch hẹn`;
                 const badge3 = document.getElementById('appointmentsTabCountBadge');
                 if (badge3) badge3.textContent = `${cachedPatientReExams.length} lịch hẹn`;
+                if (typeof window.onPatientReExamsLoaded === 'function') {
+                    window.onPatientReExamsLoaded(cachedPatientReExams);
+                }
             } catch (e) {
                 console.error('Error loading patient re-examinations:', e);
             }

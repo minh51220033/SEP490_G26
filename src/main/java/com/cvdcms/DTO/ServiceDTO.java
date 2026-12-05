@@ -22,5 +22,7 @@ public class ServiceDTO {
     private BigDecimal basePrice;
     private Boolean requiresTooth;
     private Boolean isParaclinical;
+    private Integer estimatedDurationMinutes;
+    private Boolean allowSameVisit;
     private String description;
 }

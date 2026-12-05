@@ -781,6 +781,11 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
      * [Hàm hỗ trợ]: Chuyển đổi entity Service sang ServiceDTO gồm thông tin nhóm dịch vụ, đơn giá niêm yết và cờ yêu cầu chọn răng/cận lâm sàng.
      */
     private ServiceDTO mapToServiceDTO(com.cvdcms.entity.Service s) {
+        int estMins = (s.getEstimatedDurationMinutes() != null && s.getEstimatedDurationMinutes() > 0)
+                ? s.getEstimatedDurationMinutes()
+                : ((s.getProcedureDurationMinutes() != null && s.getProcedureDurationMinutes() > 0)
+                        ? s.getProcedureDurationMinutes()
+                        : 30);
         return ServiceDTO.builder()
                 .serviceId(s.getServiceId())
                 .categoryId(s.getCategory() != null ? s.getCategory().getCategoryId() : null)
@@ -792,6 +797,8 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
                 .basePrice(s.getBasePrice())
                 .requiresTooth(s.getRequiresTooth())
                 .isParaclinical(s.getIsParaclinical())
+                .estimatedDurationMinutes(estMins)
+                .allowSameVisit(s.getAllowSameVisit() == null || !Boolean.FALSE.equals(s.getAllowSameVisit()))
                 .description(s.getDescription())
                 .build();
     }

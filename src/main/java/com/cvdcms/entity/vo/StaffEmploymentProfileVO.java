@@ -41,7 +41,6 @@ public class StaffEmploymentProfileVO {
 
     @Builder.Default
     private List<RoomAssignmentVO> roomAssignments = new ArrayList<>();
-
     @JsonIgnore
     public List<BranchAssignmentVO> getOrCreateBranchAssignments() {
         if (this.branchAssignments == null) {

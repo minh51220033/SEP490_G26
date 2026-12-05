@@ -215,7 +215,7 @@ public class EmrModuleService {
                 })
                 .toList();
         return new RecordDetail(row(visit), current.getVersionNumber(), current.getStatus(), current.getContentHash(),
-                current.getSourceJson() == null ? Map.of() : parseJson(current.getSourceJson()),
+                (current.getSourceJson() == null || current.getSourceJson().isBlank()) ? buildSource(visit) : parseJson(current.getSourceJson()),
                 stale, missing, warnings,
                 documentRows, documentFields, attachmentRows, signatureRows, versionRows, auditRows,
                 EmrStatePolicy.canRefresh(record.getStatus()), EmrStatePolicy.canValidate(record.getStatus()),
@@ -657,39 +657,6 @@ public class EmrModuleService {
         visits.save(visit);
         audit(visit, version, scope.user(), "UPDATE_DOCUMENT",
                 "Cập nhật biểu mẫu " + normalizedCode + ".");
-    }
-
-    public String exportJson(HttpSession session, Long recordId) {
-        EmrAccess.Scope scope = access.require(session);
-        Visit visit = requireRecordVisit(recordId, scope);
-        EmrRecordVO record = visit.getEmrRecord();
-        EmrVersionVO version = currentVersion(record);
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("recordCode", record.getRecordCode());
-        result.put("status", record.getStatus());
-        result.put("version", version.getVersionNumber());
-        result.put("versionStatus", version.getStatus());
-        result.put("contentHash", version.getContentHash());
-        result.put("source", version.getSourceJson() == null ? Map.of() : parseJson(version.getSourceJson()));
-        result.put("documents", version.getDocuments().stream().map(document -> mapOf(
-                "code", document.getDocumentCode(), "title", document.getTitle(),
-                "type", document.getDocumentType(), "hash", document.getDocumentHash(),
-                "manualFields", documentManualFields(document))).toList());
-        result.put("attachments", version.getVersionId() == null ? List.of() : attachments
-                .findByOwnerTypeAndOwnerIdOrderByAttachmentIdAsc(AttachmentOwnerType.EMR, version.getVersionId())
-                .stream().map(a -> {
-                    MedicalAttachmentMetaVO m = a.getFileMeta();
-                    return mapOf("id", a.getAttachmentId(), "name", a.getFileName(),
-                            "mimeType", m != null ? m.getMimeType() : null,
-                            "byteSize", m != null && m.getByteSize() != null ? m.getByteSize() : 0L,
-                            "sha256", m != null ? m.getSha256() : null);
-                })
-                .toList());
-        result.put("signatures", version.getSignatures().stream().map(signature -> mapOf(
-                "signerType", signature.getSignerType(), "signerName", signature.getSignerName(),
-                "provider", signature.getProvider(), "status", signature.getStatus(),
-                "signedAt", text(signature.getSignedAt()), "signatureHash", signature.getSignatureHash())).toList());
-        return prettyJson(result);
     }
 
     public AttachmentDownload downloadAttachment(HttpSession session, Long recordId, Long attachmentId) {
