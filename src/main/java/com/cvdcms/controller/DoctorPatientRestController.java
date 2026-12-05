@@ -381,14 +381,17 @@ public class DoctorPatientRestController {
         boolean isAdmin = doctorVisitAccess != null
                 ? doctorVisitAccess.isAdmin(currentUser)
                 : userRepository.hasActiveAdminRole(currentUser.getUserId());
+        boolean isSysAdmin = doctorVisitAccess != null
+                ? doctorVisitAccess.isSystemAdmin(currentUser)
+                : userRepository.isSystemAdmin(currentUser.getUserId());
         StaffProfile currentDoctor = !isAdmin
                 ? staffProfileRepository.findByUser_UserId(currentUser.getUserId()).orElse(null)
                 : null;
         Set<Long> allowedBranches = null;
-        if (!isAdmin) {
+        if (!isSysAdmin) {
             Set<Long> resolved = doctorVisitAccess != null
                     ? doctorVisitAccess.resolveAccessibleBranchIds(currentUser)
-                    : Collections.emptySet();
+                    : userRepository.findManagedBranchIds(currentUser.getUserId());
             allowedBranches = new LinkedHashSet<>(resolved != null ? resolved : Collections.emptySet());
             if (allowedBranches.isEmpty()) {
                 Branch assignedBranch = getDoctorAssignedBranch(currentUser);

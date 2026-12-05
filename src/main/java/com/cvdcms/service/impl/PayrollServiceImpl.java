@@ -921,12 +921,12 @@ public class PayrollServiceImpl implements PayrollService {
 
     private void validateBranchAccess(Long branchId, Long currentUserId) {
         if (currentUserId == null) throw new AccessDeniedException("Người dùng chưa đăng nhập");
-        if (userRepository.hasActiveAdminRole(currentUserId)) return;
-        Set<Long> activeBranches = staffProfileRepository != null
-                ? staffProfileRepository.findByUser_UserId(currentUserId)
-                        .map(StaffProfile::getActiveBranchIds)
-                        .orElse(Collections.emptySet())
-                : Collections.emptySet();
+        if (userRepository.isSystemAdmin(currentUserId)) return;
+        Set<Long> activeBranches = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(currentUserId));
+        if (staffProfileRepository != null) {
+            staffProfileRepository.findByUser_UserId(currentUserId)
+                    .ifPresent(sp -> activeBranches.addAll(sp.getActiveBranchIds()));
+        }
         boolean hasAssignment = activeBranches.contains(branchId);
         if (!hasAssignment) {
             boolean matchesUserBranch = activeBranches.isEmpty()

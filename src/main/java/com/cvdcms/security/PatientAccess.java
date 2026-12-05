@@ -55,7 +55,8 @@ public class PatientAccess {
         if (!RbacCatalog.isUserActive(user)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản không hoạt động.");
         }
-        boolean admin = RbacCatalog.isAdmin(user);
+        boolean systemAdmin = RbacCatalog.isSystemAdmin(user);
+        boolean unrestrictedAdmin = RbacCatalog.isUnrestrictedAdmin(user);
         boolean doctor = RbacCatalog.hasRole(user, "BAC_SI", "DOCTOR");
         boolean hasReceptionPermission = doctor
                 || RbacCatalog.hasPermission(user, "APPOINTMENT_MANAGE")
@@ -66,37 +67,40 @@ public class PatientAccess {
                 || RbacCatalog.hasPermission(user, "PATIENT_PROFILE_MANAGE")
                 || RbacCatalog.hasPermission(user, "CUSTOMER_CARE_MANAGE")
                 || RbacCatalog.hasPermission(user, "MEDICAL_RECORD_VIEW");
-        if (!admin && !hasReceptionPermission) {
+        if (!unrestrictedAdmin && !hasReceptionPermission) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản của bạn không được cấp quyền truy cập chức năng này.");
         }
         Set<Long> accessibleBranchIds = new HashSet<>();
-        if (!admin && user.getBranch() != null && user.getBranch().getBranchId() != null
-                && !Boolean.FALSE.equals(user.getBranch().getIsActive())) {
-            accessibleBranchIds.add(user.getBranch().getBranchId());
-        }
-        if (!admin && staffProfiles != null) {
-            staffProfiles.findByUser_UserId(user.getUserId())
-                    .map(StaffProfile::getActiveBranchIds)
-                    .ifPresent(accessibleBranchIds::addAll);
+        if (!systemAdmin) {
+            if (user.getBranch() != null && user.getBranch().getBranchId() != null
+                    && !Boolean.FALSE.equals(user.getBranch().getIsActive())) {
+                accessibleBranchIds.add(user.getBranch().getBranchId());
+            }
+            accessibleBranchIds.addAll(RbacCatalog.getManagedBranchIds(user));
+            if (staffProfiles != null) {
+                staffProfiles.findByUser_UserId(user.getUserId())
+                        .map(StaffProfile::getActiveBranchIds)
+                        .ifPresent(accessibleBranchIds::addAll);
+            }
         }
 
-        if (!admin && accessibleBranchIds.isEmpty()) {
+        if (!systemAdmin && accessibleBranchIds.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản của bạn chưa được phân công chi nhánh hoạt động.");
         }
 
-        Long branchId = (!admin && user.getBranch() != null && !Boolean.FALSE.equals(user.getBranch().getIsActive()))
+        Long branchId = (!systemAdmin && user.getBranch() != null && !Boolean.FALSE.equals(user.getBranch().getIsActive()))
                 ? user.getBranch().getBranchId()
                 : null;
         if (session != null) {
             Object sBranchId = session.getAttribute("currentBranchId");
-            if (sBranchId instanceof Long sId && (admin || accessibleBranchIds.contains(sId))) {
+            if (sBranchId instanceof Long sId && (systemAdmin || accessibleBranchIds.contains(sId))) {
                 branchId = sId;
             }
         }
-        if (!admin && branchId == null && !accessibleBranchIds.isEmpty()) {
+        if (!systemAdmin && branchId == null && !accessibleBranchIds.isEmpty()) {
             branchId = accessibleBranchIds.iterator().next();
         }
-        return new Scope(user, branchId, admin, Collections.unmodifiableSet(accessibleBranchIds));
+        return new Scope(user, branchId, systemAdmin, Collections.unmodifiableSet(accessibleBranchIds));
     }
 
     public record Scope(User user, Long branchId, boolean admin, Set<Long> branchIds) {

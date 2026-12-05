@@ -114,20 +114,14 @@ public class SupplierPaymentPageController {
      * @return danh sách {@link Branch} được phép truy cập
      */
     private List<Branch> resolveAllowedBranches(Long userId) {
-        if (userId != null && userRepository.hasActiveAdminRole(userId)) {
+        if (userId != null && userRepository.isSystemAdmin(userId)) {
             return branchRepository.findAll().stream()
                     .filter(b -> Boolean.TRUE.equals(b.getIsActive()))
                     .toList();
         }
-        List<Long> branchIds = staffProfileRepository.findByUserUserId(userId)
-                .map(sp -> (List<Long>) new java.util.ArrayList<>(sp.getActiveBranchIds()))
-                .orElseGet(List::of);
-        if (branchIds.isEmpty()) {
-            User u = userRepository.findById(userId).orElse(null);
-            if (u != null && u.getBranch() != null && u.getBranch().getBranchId() != null) {
-                branchIds = List.of(u.getBranch().getBranchId());
-            }
-        }
+        java.util.LinkedHashSet<Long> branchIds = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
+        staffProfileRepository.findByUserUserId(userId)
+                .ifPresent(sp -> branchIds.addAll(sp.getActiveBranchIds()));
         if (branchIds.isEmpty()) {
             return List.of();
         }

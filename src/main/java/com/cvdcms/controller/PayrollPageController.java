@@ -118,28 +118,22 @@ public class PayrollPageController {
     }
 
     /**
-     * [Hàm hỗ trợ]: Xác định người dùng có quyền đặc quyền xem toàn bộ chi nhánh trong phân hệ bảng lương hay không.
+     * [Hàm hỗ trợ]: Xác định người dùng có phải Admin toàn hệ thống (xem toàn bộ chi nhánh trong phân hệ bảng lương) hay không.
      */
     private boolean isFinanceAdminOrAccountant(Long userId, HttpSession session) {
-        return isCurrentUserAdmin(userId, session);
+        return userId != null && userRepository.isSystemAdmin(userId);
     }
 
     /**
-     * [Hàm hỗ trợ]: Lấy danh sách chi nhánh người dùng được phép truy cập (tất cả nếu là Admin, hoặc theo phân công ACTIVE / chi nhánh mặc định).
+     * [Hàm hỗ trợ]: Lấy danh sách chi nhánh người dùng được phép truy cập (tất cả nếu là Admin toàn hệ thống, hoặc gộp theo phân công ACTIVE và cơ sở quản lý trên tài khoản).
      */
     private List<Branch> resolveAllowedBranches(Long userId, HttpSession session) {
         if (isFinanceAdminOrAccountant(userId, session)) {
             return branchRepository.findAll();
         }
-        List<Long> branchIds = staffProfileRepository.findByUserUserId(userId)
-                .map(sp -> (List<Long>) new ArrayList<>(sp.getActiveBranchIds()))
-                .orElseGet(List::of);
-        if (branchIds.isEmpty()) {
-            User u = userRepository.findById(userId).orElse(null);
-            if (u != null && u.getBranch() != null && u.getBranch().getBranchId() != null) {
-                branchIds = List.of(u.getBranch().getBranchId());
-            }
-        }
+        java.util.LinkedHashSet<Long> branchIds = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
+        staffProfileRepository.findByUserUserId(userId)
+                .ifPresent(sp -> branchIds.addAll(sp.getActiveBranchIds()));
         if (branchIds.isEmpty()) {
             return java.util.Collections.emptyList();
         }

@@ -60,7 +60,7 @@
                     <a th:href="@{/branches}" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2">
                         <i class="bi bi-arrow-clockwise"></i> Làm mới
                     </a>
-                    <button type="button" class="btn btn-primary fw-bold px-4 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#createBranchModal" style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
+                    <button th:if="${isSystemAdmin}" type="button" class="btn btn-primary fw-bold px-4 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#createBranchModal" style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
                         <i class="bi bi-plus-lg"></i> Thêm mới cơ sở
                     </button>
                 </div>
@@ -405,7 +405,7 @@
                                     </a>
 
                                     <!-- Nút Xóa: Chỉ hiện khi tạo nhầm (chưa có dữ liệu) -->
-                                    <form th:if="${canDeleteMap != null and canDeleteMap[branch.branchId]}"
+                                    <form th:if="${isSystemAdmin and canDeleteMap != null and canDeleteMap[branch.branchId]}"
                                           th:action="@{/admin/branches/{id}/delete(id=${branch.branchId})}"
                                           method="post" class="d-inline m-0">
                                         <button type="submit" class="dv-equal-btn-secondary text-danger border-danger-subtle"
@@ -417,7 +417,7 @@
                                     </form>
 
                                     <!-- Nút Ngừng hoạt động (Chỉ hiện khi cơ sở ĐÃ CÓ DỮ LIỆU và đang hoạt động) -->
-                                    <form th:if="${(canDeleteMap == null or !canDeleteMap[branch.branchId]) and branch.isActive}"
+                                    <form th:if="${isSystemAdmin and (canDeleteMap == null or !canDeleteMap[branch.branchId]) and branch.isActive}"
                                           th:action="@{/admin/branches/{id}/deactivate(id=${branch.branchId})}"
                                           method="post" class="d-inline m-0">
                                         <button type="submit" class="dv-equal-btn-secondary text-warning border-warning-subtle"
@@ -429,7 +429,7 @@
                                     </form>
 
                                     <!-- Nút Kích hoạt lại (Chỉ hiện khi cơ sở ĐÃ CÓ DỮ LIỆU và đang ngừng hoạt động) -->
-                                    <form th:if="${(canDeleteMap == null or !canDeleteMap[branch.branchId]) and !branch.isActive}"
+                                    <form th:if="${isSystemAdmin and (canDeleteMap == null or !canDeleteMap[branch.branchId]) and !branch.isActive}"
                                           th:action="@{/admin/branches/{id}/activate(id=${branch.branchId})}"
                                           method="post" class="d-inline m-0">
                                         <button type="submit" class="dv-equal-btn-secondary text-success border-success-subtle"
@@ -452,7 +452,7 @@
                                     </a>
 
                                     <!-- Nút Xóa: Chỉ hiện khi tạo nhầm (chưa có dữ liệu) -->
-                                    <form th:if="${canDeleteMap != null and canDeleteMap[branch.branchId]}"
+                                    <form th:if="${isSystemAdmin and canDeleteMap != null and canDeleteMap[branch.branchId]}"
                                           th:action="@{/admin/branches/{id}/delete(id=${branch.branchId})}"
                                           method="post" class="d-inline m-0">
                                         <button type="submit" class="dv-equal-btn-secondary text-danger border-danger-subtle"
@@ -464,7 +464,7 @@
                                     </form>
 
                                     <!-- Nút Ngừng hoạt động (Chỉ hiện khi cơ sở ĐÃ CÓ DỮ LIỆU và đang hoạt động) -->
-                                    <form th:if="${(canDeleteMap == null or !canDeleteMap[branch.branchId]) and branch.isActive}"
+                                    <form th:if="${isSystemAdmin and (canDeleteMap == null or !canDeleteMap[branch.branchId]) and branch.isActive}"
                                           th:action="@{/admin/branches/{id}/deactivate(id=${branch.branchId})}"
                                           method="post" class="d-inline m-0">
                                         <button type="submit" class="dv-equal-btn-secondary text-warning border-warning-subtle"
@@ -476,7 +476,7 @@
                                     </form>
 
                                     <!-- Nút Kích hoạt lại (Chỉ hiện khi cơ sở ĐÃ CÓ DỮ LIỆU và đang ngừng hoạt động) -->
-                                    <form th:if="${(canDeleteMap == null or !canDeleteMap[branch.branchId]) and !branch.isActive}"
+                                    <form th:if="${isSystemAdmin and (canDeleteMap == null or !canDeleteMap[branch.branchId]) and !branch.isActive}"
                                           th:action="@{/admin/branches/{id}/activate(id=${branch.branchId})}"
                                           method="post" class="d-inline m-0">
                                         <button type="submit" class="dv-equal-btn-secondary text-success border-success-subtle"
@@ -501,7 +501,7 @@
                                     <p class="staff-empty-desc">
                                         Hệ thống chưa có cơ sở phòng khám nào. Bấm nút bên dưới để thêm chi nhánh đầu tiên.
                                     </p>
-                                    <button type="button" class="btn btn-primary btn-vua" data-bs-toggle="modal" data-bs-target="#createBranchModal">
+                                    <button th:if="${isSystemAdmin}" type="button" class="btn btn-primary btn-vua" data-bs-toggle="modal" data-bs-target="#createBranchModal">
                                         <i class="bi bi-plus-lg me-1"></i> Thêm chi nhánh
                                     </button>
                                 </div>

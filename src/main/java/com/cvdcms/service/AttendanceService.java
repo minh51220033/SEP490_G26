@@ -44,6 +44,8 @@ public class AttendanceService {
         private LocalDate workDate;
         private LocalDateTime checkInAt;
         private LocalDateTime checkOutAt;
+        private String checkInIp;
+        private String checkOutIp;
         private Integer workedMinutes;
         private AttendanceStatus status = AttendanceStatus.ON_TIME;
         private Boolean isValidNetwork = true;
@@ -61,6 +63,10 @@ public class AttendanceService {
         public void setCheckInAt(LocalDateTime checkInAt) { this.checkInAt = checkInAt; }
         public LocalDateTime getCheckOutAt() { return checkOutAt; }
         public void setCheckOutAt(LocalDateTime checkOutAt) { this.checkOutAt = checkOutAt; }
+        public String getCheckInIp() { return checkInIp; }
+        public void setCheckInIp(String checkInIp) { this.checkInIp = checkInIp; }
+        public String getCheckOutIp() { return checkOutIp; }
+        public void setCheckOutIp(String checkOutIp) { this.checkOutIp = checkOutIp; }
         public Integer getWorkedMinutes() { return workedMinutes; }
         public void setWorkedMinutes(Integer workedMinutes) { this.workedMinutes = workedMinutes; }
         public AttendanceStatus getStatus() { return status; }

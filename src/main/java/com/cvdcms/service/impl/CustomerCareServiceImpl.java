@@ -219,16 +219,19 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             allActive = branchRepository.findAll();
         }
 
-        if ("ADMIN".equals(careRole)) {
+        if ("ADMIN".equals(careRole) && userRepository.isSystemAdmin(userId)) {
             return allActive;
         }
 
+        Set<Long> allowedSet = new LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
         List<Long> explicitIds = taskRepository.findExplicitBranchIdsByUserId(userId);
-        if (explicitIds == null || explicitIds.isEmpty()) {
+        if (explicitIds != null) {
+            allowedSet.addAll(explicitIds);
+        }
+        if (allowedSet.isEmpty()) {
             return List.of();
         }
 
-        Set<Long> allowedSet = new LinkedHashSet<>(explicitIds);
         return allActive.stream()
                 .filter(b -> b.getBranchId() != null
                         && !Boolean.FALSE.equals(b.getIsActive())

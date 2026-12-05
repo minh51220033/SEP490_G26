@@ -2,6 +2,8 @@ package com.cvdcms.entity.enums;
 
 public enum ServiceType {
     PROCEDURE("Thủ thuật nha khoa"),
+    PARACLINICAL("Cận lâm sàng"),
+    COMBO("Gói / Combo dịch vụ"),
     LAB("Xét nghiệm"),
     XRAY("X-Ray"),
     CONSULTATION("Khám / Tư vấn"),

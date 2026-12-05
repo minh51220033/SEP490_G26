@@ -108,7 +108,7 @@ public class SalaryAdvanceServiceImpl implements SalaryAdvanceService {
         FinancialTransaction advance = financialTransactionRepository.findWithDetailsById(advanceId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn tạm ứng: " + advanceId));
 
-        if (currentUserId != null && !userRepository.hasActiveAdminRole(currentUserId)) {
+        if (currentUserId != null && !userRepository.isSystemAdmin(currentUserId)) {
             validateBranchAccess(advance.getBranch().getBranchId(), currentUserId);
         }
 
@@ -310,14 +310,14 @@ public class SalaryAdvanceServiceImpl implements SalaryAdvanceService {
         if (currentUserId == null) {
             throw new AccessDeniedException("Người dùng chưa đăng nhập");
         }
-        if (userRepository.hasActiveAdminRole(currentUserId)) {
+        if (userRepository.isSystemAdmin(currentUserId)) {
             return;
         }
-        java.util.Set<Long> activeBranches = staffProfileRepository != null
-                ? staffProfileRepository.findByUser_UserId(currentUserId)
-                        .map(StaffProfile::getActiveBranchIds)
-                        .orElse(Collections.emptySet())
-                : Collections.emptySet();
+        java.util.Set<Long> activeBranches = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(currentUserId));
+        if (staffProfileRepository != null) {
+            staffProfileRepository.findByUser_UserId(currentUserId)
+                    .ifPresent(sp -> activeBranches.addAll(sp.getActiveBranchIds()));
+        }
         boolean hasAssignment = activeBranches.contains(branchId);
         if (!hasAssignment) {
             boolean matchesUserBranch = activeBranches.isEmpty()

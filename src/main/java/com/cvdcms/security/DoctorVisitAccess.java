@@ -214,8 +214,14 @@ public class DoctorVisitAccess {
         }
         var visit = visits.findById(visitId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy ca khám."));
-        if (users.hasActiveAdminRole(user.getUserId())) return;
         Long visitBranchId = visit.getBranch() != null ? visit.getBranch().getBranchId() : null;
+        if (isSystemAdmin(user)) return;
+        if (users.hasActiveAdminRole(user.getUserId())) {
+            if (visitBranchId != null && !isBranchAllowed(user, visitBranchId)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền truy cập ca khám của chi nhánh khác.");
+            }
+            return;
+        }
         if (visitBranchId != null && !isBranchAllowed(user, visitBranchId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền truy cập ca khám của chi nhánh khác.");
         }
@@ -321,18 +327,22 @@ public class DoctorVisitAccess {
         return user != null && user.getUserId() != null && users.hasActiveAdminRole(user.getUserId());
     }
 
+    public boolean isSystemAdmin(User user) {
+        return user != null && user.getUserId() != null && users.isSystemAdmin(user.getUserId());
+    }
+
     /**
      * [Chức năng]: Tập hợp danh sách `branchId` mà người dùng được phép truy cập.
-     * [Mục đích]: Trả về `null` nếu là Admin (toàn hệ thống); với tài khoản khác gộp các chi nhánh phân công `ACTIVE` trong `staff_branch_assignments` và chi nhánh gốc của `User`.
+     * [Mục đích]: Trả về `null` nếu là Admin toàn hệ thống; với tài khoản khác (kể cả Admin chi nhánh / Admin đa cơ sở) gộp các chi nhánh quản lý trên tài khoản, phân công `ACTIVE` và chi nhánh gốc của `User`.
      */
     public Set<Long> resolveAccessibleBranchIds(User user) {
         if (user == null || user.getUserId() == null) {
             return Set.of();
         }
-        if (isAdmin(user)) {
+        if (isSystemAdmin(user)) {
             return null;
         }
-        Set<Long> branchIds = new LinkedHashSet<>();
+        Set<Long> branchIds = new LinkedHashSet<>(users.findManagedBranchIds(user.getUserId()));
         staff.findByUserUserId(user.getUserId()).ifPresent(sp -> branchIds.addAll(sp.getActiveBranchIds()));
         users.findById(user.getUserId()).ifPresentOrElse(fresh -> {
             if (fresh.getBranch() != null && fresh.getBranch().getBranchId() != null) {
@@ -381,7 +391,14 @@ public class DoctorVisitAccess {
         User user = requireAuthenticatedUser(session);
         Visit visit = visits.findById(visitId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy ca khám."));
+        if (isSystemAdmin(user)) {
+            return;
+        }
         if (isAdmin(user)) {
+            Long visitBranchId = visit.getBranch() != null ? visit.getBranch().getBranchId() : null;
+            if (!isBranchAllowed(user, visitBranchId)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Không có quyền xem thông tin ca khám của chi nhánh khác.");
+            }
             return;
         }
         StaffProfile doctor = staff.findByUserUserId(user.getUserId()).orElse(null);
@@ -407,7 +424,7 @@ public class DoctorVisitAccess {
         }
         PatientProfile patient = patients.findById(profileId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ bệnh nhân."));
-        if (isAdmin(user)) {
+        if (isSystemAdmin(user)) {
             return;
         }
         Set<Long> allowed = resolveAccessibleBranchIds(user);
@@ -443,7 +460,7 @@ public class DoctorVisitAccess {
         }
         TreatmentPlan plan = treatmentPlans.findByIdWithDetails(planId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy kế hoạch điều trị."));
-        if (isAdmin(user)) {
+        if (isSystemAdmin(user)) {
             return;
         }
         Long branchId = resolveTreatmentPlanBranchId(plan);
@@ -468,7 +485,7 @@ public class DoctorVisitAccess {
         }
         TreatmentPlan plan = treatmentPlans.findByIdWithDetails(planId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy kế hoạch điều trị."));
-        if (isAdmin(user)) {
+        if (isSystemAdmin(user)) {
             return;
         }
         Long branchId = resolveTreatmentPlanBranchId(plan);
@@ -578,7 +595,7 @@ public class DoctorVisitAccess {
         }
         LaboOrder order = laboOrders.findById(laboId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiếu đặt xưởng."));
-        if (isAdmin(user)) {
+        if (isSystemAdmin(user)) {
             return;
         }
         Long branchId = order.getBranch() != null
@@ -608,7 +625,7 @@ public class DoctorVisitAccess {
         }
         Appointment appointment = appointments.findById(appointmentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lịch tái khám."));
-        if (isAdmin(user)) {
+        if (isSystemAdmin(user)) {
             return;
         }
         Long branchId = appointment.getBranch() != null ? appointment.getBranch().getBranchId() : null;
@@ -628,7 +645,7 @@ public class DoctorVisitAccess {
         }
         CrmTask task = careTasks.findById(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tác vụ chăm sóc."));
-        if (isAdmin(user)) {
+        if (isSystemAdmin(user)) {
             return;
         }
         Long branchId = task.getBranch() != null

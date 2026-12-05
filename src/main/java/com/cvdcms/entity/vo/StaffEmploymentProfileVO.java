@@ -1,6 +1,7 @@
 package com.cvdcms.entity.vo;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.entity.enums.DoctorServicePermissionStatus;
@@ -38,6 +39,10 @@ public class StaffEmploymentProfileVO {
     @Builder.Default
     private List<ServicePermissionVO> servicePermissions = new ArrayList<>();
 
+    @Builder.Default
+    private List<RoomAssignmentVO> roomAssignments = new ArrayList<>();
+
+    @JsonIgnore
     public List<BranchAssignmentVO> getOrCreateBranchAssignments() {
         if (this.branchAssignments == null) {
             this.branchAssignments = new ArrayList<>();
@@ -45,11 +50,35 @@ public class StaffEmploymentProfileVO {
         return this.branchAssignments;
     }
 
+    @JsonIgnore
     public List<ServicePermissionVO> getOrCreateServicePermissions() {
         if (this.servicePermissions == null) {
             this.servicePermissions = new ArrayList<>();
         }
         return this.servicePermissions;
+    }
+
+    @JsonIgnore
+    public List<RoomAssignmentVO> getOrCreateRoomAssignments() {
+        if (this.roomAssignments == null) {
+            this.roomAssignments = new ArrayList<>();
+        }
+        return this.roomAssignments;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class RoomAssignmentVO {
+        private Long assignmentId;
+        private Long branchId;
+        private Long roomId;
+        private Boolean isPrimary;
+        private LocalDate effectiveFrom;
+        private LocalDate effectiveTo;
+        private com.cvdcms.entity.enums.DoctorAssignmentStatus status;
     }
 
     @Data

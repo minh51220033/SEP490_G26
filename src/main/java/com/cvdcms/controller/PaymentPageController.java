@@ -143,28 +143,22 @@ public class PaymentPageController {
     }
 
     /**
-     * [Hàm hỗ trợ]: Kiểm tra tài khoản hiện tại có vai trò Admin đang hoạt động (được phép xem/thao tác toàn hệ thống) hay không.
+     * [Hàm hỗ trợ]: Kiểm tra tài khoản hiện tại có phải Admin toàn hệ thống (được phép xem/thao tác toàn chuỗi) hay không.
      */
     private boolean isFinanceAdminOrAccountant(Long userId) {
-        return userId != null && userRepository.hasActiveAdminRole(userId);
+        return userId != null && userRepository.isSystemAdmin(userId);
     }
 
     /**
-     * [Hàm hỗ trợ]: Xác định danh sách chi nhánh mà người dùng được phép xem dữ liệu tài chính (Admin lấy toàn bộ; nhân sự khác lấy theo phân công `ACTIVE` hoặc chi nhánh gốc).
+     * [Hàm hỗ trợ]: Xác định danh sách chi nhánh mà người dùng được phép xem dữ liệu tài chính (Admin toàn hệ thống lấy toàn bộ; người dùng khác gộp theo phân công ACTIVE và cơ sở quản lý trên tài khoản).
      */
     private List<Branch> resolveAllowedBranches(Long userId) {
         if (isFinanceAdminOrAccountant(userId)) {
             return branchRepository.findAll();
         }
-        List<Long> branchIds = staffProfileRepository.findByUserUserId(userId)
-                .map(sp -> (List<Long>) new java.util.ArrayList<>(sp.getActiveBranchIds()))
-                .orElseGet(List::of);
-        if (branchIds.isEmpty()) {
-            User u = userRepository.findById(userId).orElse(null);
-            if (u != null && u.getBranch() != null && u.getBranch().getBranchId() != null) {
-                branchIds = List.of(u.getBranch().getBranchId());
-            }
-        }
+        java.util.LinkedHashSet<Long> branchIds = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
+        staffProfileRepository.findByUserUserId(userId)
+                .ifPresent(sp -> branchIds.addAll(sp.getActiveBranchIds()));
         if (branchIds.isEmpty()) {
             return java.util.Collections.emptyList();
         }
@@ -172,21 +166,16 @@ public class PaymentPageController {
     }
 
     /**
-     * [Hàm hỗ trợ]: Chuẩn hóa và kiểm tra quyền truy cập đối với `requestedBranchId`; Admin giữ nguyên giá trị lọc, nhân sự chi nhánh tự động chọn chi nhánh phân công đầu tiên nếu bỏ trống và ném `AccessDeniedException` nếu truy cập ngoài phạm vi.
+     * [Hàm hỗ trợ]: Chuẩn hóa và kiểm tra quyền truy cập đối với `requestedBranchId`; Admin toàn hệ thống giữ nguyên giá trị lọc, người dùng theo chi nhánh tự động chọn chi nhánh đầu tiên nếu bỏ trống và ném `AccessDeniedException` nếu truy cập ngoài phạm vi.
      */
     private Long resolveBranchId(Long requestedBranchId, Long userId) {
         if (isFinanceAdminOrAccountant(userId)) {
             return requestedBranchId;
         }
-        List<Long> activeBranchIds = staffProfileRepository.findByUserUserId(userId)
-                .map(sp -> (List<Long>) new java.util.ArrayList<>(sp.getActiveBranchIds()))
-                .orElseGet(List::of);
-        if (activeBranchIds.isEmpty()) {
-            User u = userRepository.findById(userId).orElse(null);
-            if (u != null && u.getBranch() != null && u.getBranch().getBranchId() != null) {
-                activeBranchIds = List.of(u.getBranch().getBranchId());
-            }
-        }
+        java.util.LinkedHashSet<Long> branchIdSet = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
+        staffProfileRepository.findByUserUserId(userId)
+                .ifPresent(sp -> branchIdSet.addAll(sp.getActiveBranchIds()));
+        List<Long> activeBranchIds = new java.util.ArrayList<>(branchIdSet);
         if (activeBranchIds.isEmpty()) {
             throw new AccessDeniedException("Tài khoản nhân viên chưa được phân công chi nhánh làm việc hợp lệ.");
         }
@@ -1226,7 +1215,7 @@ public class PaymentPageController {
         List<Long> scope = null;
         if (branchId != null) {
             scope = List.of(resolveBranchId(branchId, userId));
-        } else if (!userRepository.hasActiveAdminRole(userId)) {
+        } else if (!userRepository.isSystemAdmin(userId)) {
             scope = resolveAllowedBranches(userId).stream().map(Branch::getBranchId).toList();
         }
         var detail = cashierOverviewService.findDebtDetail(profileId, scope)

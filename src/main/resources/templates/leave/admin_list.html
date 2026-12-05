@@ -328,17 +328,17 @@
                         <tr th:each="r, iter : ${requests}"
                             class="leave-data-row dv-data-row"
                             th:data-leave-id="${r.leaveId}"
-                            th:data-doctor-name="${r.staff.fullName}"
-                            th:data-doctor-code="${r.staff.staffCode}"
-                            th:data-branch-name="${r.branch.branchName}"
-                            th:data-start-date="${#temporals.format(r.startDate, 'dd/MM/yyyy')}"
-                            th:data-end-date="${#temporals.format(r.endDate, 'dd/MM/yyyy')}"
-                            th:data-shift-info="${r.shift != null ? (r.shift.shiftName + ' (' + #temporals.format(r.shift.startTime, 'HH:mm') + ' - ' + #temporals.format(r.shift.endTime, 'HH:mm') + ')') : 'Nghỉ cả ngày'}"
-                            th:data-leave-type="${r.leaveType.name()}"
+                            th:data-doctor-name="${r.staff != null ? r.staff.fullName : ''}"
+                            th:data-doctor-code="${r.staff != null ? r.staff.staffCode : ''}"
+                            th:data-branch-name="${r.branch != null ? r.branch.branchName : ''}"
+                            th:data-start-date="${r.startDate != null ? #temporals.format(r.startDate, 'dd/MM/yyyy') : ''}"
+                            th:data-end-date="${r.endDate != null ? #temporals.format(r.endDate, 'dd/MM/yyyy') : ''}"
+                            th:data-shift-info="${r.shiftCode != null ? (r.shiftCode.defaultName + ' (' + #temporals.format(r.shiftCode.defaultStartTime, 'HH:mm') + ' - ' + #temporals.format(r.shiftCode.defaultEndTime, 'HH:mm') + ')') : 'Nghỉ cả ngày'}"
+                            th:data-leave-type="${r.leaveType != null ? r.leaveType.name() : 'ANNUAL'}"
                             th:data-is-emergency="${r.isEmergency}"
-                            th:data-reason="${r.reason}"
-                            th:data-status="${r.status.name()}"
-                            th:data-submitted-at="${#temporals.format(r.submittedAt, 'dd/MM/yyyy HH:mm')}"
+                            th:data-reason="${r.reason != null ? r.reason : ''}"
+                            th:data-status="${r.status != null ? r.status.name() : 'PENDING'}"
+                            th:data-submitted-at="${r.submittedAt != null ? #temporals.format(r.submittedAt, 'dd/MM/yyyy HH:mm') : ''}"
                             th:data-review-note="${r.reviewNote != null ? r.reviewNote : ''}"
                             th:data-reviewed-by="${r.reviewedBy != null ? r.reviewedBy.username : ''}"
                             th:data-reviewed-at="${r.reviewedAt != null ? #temporals.format(r.reviewedAt, 'dd/MM/yyyy HH:mm') : ''}">
@@ -387,14 +387,14 @@
 
                             <!-- 5. Ca trực -->
                             <td data-col="shift" style="min-width: 205px;">
-                                <span th:if="${r.shift != null}"
+                                <span th:if="${r.shiftCode != null}"
                                       class="badge bg-light text-dark border fw-semibold d-inline-flex align-items-center gap-1 text-nowrap px-2 py-1"
                                       style="font-size: 12px;"
-                                      th:title="${r.shift.shiftName + ' (' + #temporals.format(r.shift.startTime, 'HH:mm') + ' - ' + #temporals.format(r.shift.endTime, 'HH:mm') + ')'}">
+                                      th:title="${r.shiftCode.defaultName + ' (' + #temporals.format(r.shiftCode.defaultStartTime, 'HH:mm') + ' - ' + #temporals.format(r.shiftCode.defaultEndTime, 'HH:mm') + ')'}">
                                     <i class="bi bi-clock text-secondary"></i>
-                                    <span th:text="${#strings.contains(r.shift.shiftName, ':') ? r.shift.shiftName : (r.shift.shiftName + ' (' + #temporals.format(r.shift.startTime, 'HH:mm') + ' - ' + #temporals.format(r.shift.endTime, 'HH:mm') + ')')}">Ca sáng (08:00 - 12:00)</span>
+                                    <span th:text="${r.shiftCode.defaultName + ' (' + #temporals.format(r.shiftCode.defaultStartTime, 'HH:mm') + ' - ' + #temporals.format(r.shiftCode.defaultEndTime, 'HH:mm') + ')'}">Ca sáng (08:00 - 12:00)</span>
                                 </span>
-                                <span th:if="${r.shift == null}"
+                                <span th:if="${r.shiftCode == null}"
                                       class="badge bg-primary-subtle text-primary border border-primary-subtle fw-semibold d-inline-flex align-items-center gap-1 text-nowrap px-2 py-1"
                                       style="font-size: 12px;">
                                     <i class="bi bi-brightness-high"></i> Cả ngày
@@ -766,7 +766,7 @@
 
 <!-- Form ẩn gửi yêu cầu Phê duyệt / Từ chối mang theo CSRF Token chuẩn Thymeleaf -->
 <form id="leaveActionForm" method="post" style="display: none;">
-    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
     <input type="hidden" name="reviewNote" id="leaveActionReviewNote" value="" />
 </form>
 

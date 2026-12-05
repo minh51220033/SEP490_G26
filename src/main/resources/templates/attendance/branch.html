@@ -439,13 +439,42 @@
                         </table>
                     </div>
 
-                    <!-- FOOTER chuẩn CV-DCMS -->
+                    <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS (Đồng bộ Quản lý tài khoản) -->
                     <div class="cv-pagination-footer">
                         <div class="cv-pagination-left">
-                            Tổng số: <strong th:text="${#lists.size(staffSummary)}">0</strong> nhân sự
+                            Tổng số: <strong id="attTotalStaffCount" th:text="${#lists.size(staffSummary)}">0</strong> nhân sự
+                            <span class="text-muted mx-1">&middot;</span>
+                            <span class="text-muted small"><strong class="text-dark" th:text="${#lists.size(records)}">0</strong> lượt chấm công trong tháng</span>
                         </div>
-                        <div class="cv-pagination-right text-muted small">
-                            Tổng cộng <strong class="text-dark mx-1" th:text="${#lists.size(records)}">0</strong> lượt chấm công ghi nhận trong tháng
+                        <div class="cv-pagination-right">
+                            <div class="cv-page-size-wrapper">
+                                <span>Số dòng/trang</span>
+                                <select id="attPageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang">
+                                    <option value="10" selected>10</option>
+                                    <option value="25">25</option>
+                                    <option value="50">50</option>
+                                    <option value="100">100</option>
+                                </select>
+                            </div>
+
+                            <div class="cv-page-range">
+                                <span id="attFromItemText">0</span> - <span id="attToItemText">0</span>
+                            </div>
+
+                            <div class="d-flex align-items-center gap-1">
+                                <button type="button" id="attBtnFirstPage" class="cv-nav-btn disabled" title="Trang đầu">
+                                    <i class="bi bi-chevron-bar-left"></i>
+                                </button>
+                                <button type="button" id="attBtnPrevPage" class="cv-nav-btn disabled" title="Trang trước">
+                                    <i class="bi bi-chevron-left"></i>
+                                </button>
+                                <button type="button" id="attBtnNextPage" class="cv-nav-btn disabled" title="Trang sau">
+                                    <i class="bi bi-chevron-right"></i>
+                                </button>
+                                <button type="button" id="attBtnLastPage" class="cv-nav-btn disabled" title="Trang cuối">
+                                    <i class="bi bi-chevron-bar-right"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -654,7 +683,21 @@
             const monthInput = document.getElementById('monthInput');
             const filterForm = document.getElementById('attFilterForm');
 
-            function applyClientFiltersAndSort() {
+            const attPageSizeSelect = document.getElementById('attPageSizeSelect');
+            const attFromItemText = document.getElementById('attFromItemText');
+            const attToItemText = document.getElementById('attToItemText');
+            const attTotalStaffCount = document.getElementById('attTotalStaffCount');
+            const attBtnFirst = document.getElementById('attBtnFirstPage');
+            const attBtnPrev = document.getElementById('attBtnPrevPage');
+            const attBtnNext = document.getElementById('attBtnNextPage');
+            const attBtnLast = document.getElementById('attBtnLastPage');
+            let attPageSize = attPageSizeSelect ? (parseInt(attPageSizeSelect.value, 10) || 10) : 10;
+            let attCurrentPage = 0;
+
+            function applyClientFiltersAndSort(resetPage) {
+                if (resetPage !== false) {
+                    attCurrentPage = 0;
+                }
                 const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
                 const statusFilter = advAttStatus ? advAttStatus.value : '';
                 const sortField = advSort ? advSort.value : 'fullName';
@@ -665,7 +708,7 @@
 
                 const noMatchRow = document.getElementById('attNoMatchRow');
                 const rows = Array.from(tbody.querySelectorAll('.att-filter-row'));
-                let visible = 0;
+                const matchedRows = [];
 
                 rows.forEach(function (row) {
                     const fullName = (row.getAttribute('data-full-name') || '').toLowerCase();
@@ -684,8 +727,8 @@
                         match = workDays === 0;
                     }
 
-                    row.style.display = match ? '' : 'none';
-                    if (match) visible++;
+                    row.dataset.attMatched = match ? '1' : '0';
+                    if (match) matchedRows.push(row);
                 });
 
                 rows.sort(function (a, b) {
@@ -702,12 +745,24 @@
                     return sortDir === 'desc' ? -cmp : cmp;
                 });
 
-                let idx = 1;
+                const sortedMatched = rows.filter(r => r.dataset.attMatched === '1');
+                const visible = sortedMatched.length;
+                const totalPages = Math.max(1, Math.ceil(visible / attPageSize));
+                if (attCurrentPage >= totalPages) attCurrentPage = totalPages - 1;
+                if (attCurrentPage < 0) attCurrentPage = 0;
+                const startIdx = attCurrentPage * attPageSize;
+                const endIdx = Math.min(startIdx + attPageSize, visible);
+
                 rows.forEach(function (row) {
                     tbody.appendChild(row);
-                    if (row.style.display !== 'none') {
+                    row.style.display = 'none';
+                });
+
+                sortedMatched.forEach(function (row, idx) {
+                    if (idx >= startIdx && idx < endIdx) {
+                        row.style.display = '';
                         const sttSpan = row.querySelector('.col-stt-index span');
-                        if (sttSpan) sttSpan.textContent = String(idx++);
+                        if (sttSpan) sttSpan.textContent = String(idx + 1);
                     }
                 });
 
@@ -717,6 +772,19 @@
                 }
 
                 if (visibleStaffCount) visibleStaffCount.textContent = String(visible);
+                if (attTotalStaffCount) attTotalStaffCount.textContent = String(visible);
+                if (attFromItemText) attFromItemText.textContent = visible === 0 ? '0' : String(startIdx + 1);
+                if (attToItemText) attToItemText.textContent = String(endIdx);
+
+                const setDisabled = function (btn, cond) {
+                    if (!btn) return;
+                    if (cond) btn.classList.add('disabled');
+                    else btn.classList.remove('disabled');
+                };
+                setDisabled(attBtnFirst, attCurrentPage === 0);
+                setDisabled(attBtnPrev, attCurrentPage === 0);
+                setDisabled(attBtnNext, attCurrentPage >= totalPages - 1);
+                setDisabled(attBtnLast, attCurrentPage >= totalPages - 1);
 
                 const activeAdvCount = (statusFilter ? 1 : 0) + (sortField !== 'fullName' || sortDir !== 'asc' ? 1 : 0);
                 if (advFilterBadge) {
@@ -727,6 +795,22 @@
                     btnClearAttFilter.style.display = (q || activeAdvCount > 0) ? '' : 'none';
                 }
             }
+
+            if (attPageSizeSelect) {
+                attPageSizeSelect.addEventListener('change', function () {
+                    attPageSize = parseInt(this.value, 10) || 10;
+                    attCurrentPage = 0;
+                    applyClientFiltersAndSort(false);
+                });
+            }
+            if (attBtnFirst) attBtnFirst.addEventListener('click', function () { attCurrentPage = 0; applyClientFiltersAndSort(false); });
+            if (attBtnPrev) attBtnPrev.addEventListener('click', function () { if (attCurrentPage > 0) { attCurrentPage--; applyClientFiltersAndSort(false); } });
+            if (attBtnNext) attBtnNext.addEventListener('click', function () { attCurrentPage++; applyClientFiltersAndSort(false); });
+            if (attBtnLast) attBtnLast.addEventListener('click', function () {
+                const totalVisible = parseInt((attTotalStaffCount && attTotalStaffCount.textContent) || '0', 10);
+                attCurrentPage = Math.max(0, Math.ceil(totalVisible / attPageSize) - 1);
+                applyClientFiltersAndSort(false);
+            });
 
             if (searchInput) {
                 searchInput.addEventListener('input', applyClientFiltersAndSort);
@@ -782,9 +866,7 @@
                 });
             }
 
-            if (searchInput && searchInput.value.trim()) {
-                applyClientFiltersAndSort();
-            }
+            applyClientFiltersAndSort(false);
 
             // Kéo dãn kích thước cột (Column Resizer) & Tùy biến cột chuẩn Quản lý tài khoản
             const table = document.getElementById('attSummaryTable');

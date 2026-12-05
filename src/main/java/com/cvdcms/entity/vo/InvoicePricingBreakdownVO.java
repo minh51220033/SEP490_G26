@@ -1,6 +1,7 @@
 package com.cvdcms.entity.vo;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -45,6 +46,7 @@ public class InvoicePricingBreakdownVO {
 
     private List<ItemExtraMeta> itemExtras;
 
+    @JsonIgnore
     public List<ItemExtraMeta> getOrCreateItemExtras() {
         if (this.itemExtras == null) {
             this.itemExtras = new ArrayList<>();

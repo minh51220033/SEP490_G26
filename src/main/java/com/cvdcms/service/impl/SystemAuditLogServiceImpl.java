@@ -92,6 +92,31 @@ public class SystemAuditLogServiceImpl implements SystemAuditLogService {
         String action = filter.getAction() != null && !filter.getAction().isBlank() ? filter.getAction().trim() : null;
         String entityTable = filter.getEntityTable() != null && !filter.getEntityTable().isBlank() ? filter.getEntityTable().trim() : null;
 
+        java.util.Set<Long> allowedBranchIds = filter.getAllowedBranchIds();
+        if (allowedBranchIds != null && filter.getBranchId() == null) {
+            if (allowedBranchIds.isEmpty()) {
+                return new org.springframework.data.domain.PageImpl<>(List.of(), pageable, 0);
+            }
+            Page<SystemAuditLog> allMatching = auditRepo.findFilteredLogs(
+                    null,
+                    filter.getUserId(),
+                    action,
+                    entityTable,
+                    startDate,
+                    endDate,
+                    keyword,
+                    Pageable.unpaged()
+            );
+            List<AuditLogResponseDTO> scoped = allMatching.getContent().stream()
+                    .filter(l -> l.getBranch() != null && allowedBranchIds.contains(l.getBranch().getBranchId()))
+                    .map(this::mapToResponseDTO)
+                    .toList();
+            int start = (int) pageable.getOffset();
+            int end = Math.min(start + pageable.getPageSize(), scoped.size());
+            List<AuditLogResponseDTO> pageContent = start >= scoped.size() ? List.of() : scoped.subList(start, end);
+            return new org.springframework.data.domain.PageImpl<>(pageContent, pageable, scoped.size());
+        }
+
         Page<SystemAuditLog> logsPage = auditRepo.findFilteredLogs(
                 filter.getBranchId(),
                 filter.getUserId(),

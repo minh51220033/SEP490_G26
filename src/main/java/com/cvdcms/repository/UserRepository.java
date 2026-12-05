@@ -179,18 +179,58 @@ public interface UserRepository extends JpaRepository<User, Long> {
             Collection<Long> allowedBranchIds,
             UserType userType,
             Pageable pageable) {
+        return searchUsersInBranches(keyword, roleId, active, branchId, allowedBranchIds, userType, false, pageable);
+    }
+
+    default Page<User> searchUsersInBranches(
+            String keyword,
+            Integer roleId,
+            Boolean active,
+            Long branchId,
+            Collection<Long> allowedBranchIds,
+            UserType userType,
+            boolean excludeAdminAccounts,
+            Pageable pageable) {
+        return searchUsersInBranches(keyword, roleId, active, branchId, allowedBranchIds, userType, excludeAdminAccounts, null, pageable);
+    }
+
+    default Page<User> searchUsersInBranches(
+            String keyword,
+            Integer roleId,
+            Boolean active,
+            Long branchId,
+            Collection<Long> allowedBranchIds,
+            UserType userType,
+            boolean excludeAdminAccounts,
+            java.util.Map<Long, java.util.Set<Long>> staffBranchesByUserId,
+            Pageable pageable) {
         String kw = keyword == null ? "" : keyword.trim();
         RbacCatalog.RoleDef roleDef = roleId != null ? RbacCatalog.findRoleById(roleId.longValue()) : null;
 
-        List<User> filtered = searchNonAdminUsersRaw(kw, branchId).stream()
+        List<User> filtered = searchNonAdminUsersRaw(kw, null).stream()
                 .filter(u -> !RbacCatalog.isRootAdmin(u))
+                .filter(u -> !excludeAdminAccounts || !RbacCatalog.isAdmin(u))
                 .filter(u -> {
-                    if (allowedBranchIds == null) return true;
-                    if (RbacCatalog.isSystemAdmin(u)) return false;
-                    Long primaryBId = u.getBranch() != null ? u.getBranch().getBranchId() : null;
-                    if (primaryBId != null && allowedBranchIds.contains(primaryBId)) return true;
-                    java.util.Set<Long> managed = RbacCatalog.getManagedBranchIds(u);
-                    return !managed.isEmpty() && allowedBranchIds.containsAll(managed);
+                    java.util.Set<Long> userBranches = new java.util.LinkedHashSet<>(RbacCatalog.getManagedBranchIds(u));
+                    if (u.getBranch() != null && u.getBranch().getBranchId() != null) {
+                        userBranches.add(u.getBranch().getBranchId());
+                    }
+                    if (staffBranchesByUserId != null && u.getUserId() != null) {
+                        java.util.Set<Long> sb = staffBranchesByUserId.get(u.getUserId());
+                        if (sb != null) {
+                            userBranches.addAll(sb);
+                        }
+                    }
+                    if (branchId != null && !userBranches.contains(branchId)) {
+                        return false;
+                    }
+                    if (allowedBranchIds == null) {
+                        return true;
+                    }
+                    if (RbacCatalog.isSystemAdmin(u)) {
+                        return false;
+                    }
+                    return userBranches.stream().anyMatch(allowedBranchIds::contains);
                 })
                 .filter(u -> active == null || active.equals(u.getIsActive()))
                 .filter(u -> userType == null || userType == u.getUserType())
@@ -234,6 +274,16 @@ public interface UserRepository extends JpaRepository<User, Long> {
     default boolean hasActiveAdminRole(Long userId) {
         if (userId == null) return false;
         return findById(userId).map(RbacCatalog::isAdmin).orElse(false);
+    }
+
+    default boolean isSystemAdmin(Long userId) {
+        if (userId == null) return false;
+        return findById(userId).map(RbacCatalog::isSystemAdmin).orElse(false);
+    }
+
+    default java.util.Set<Long> findManagedBranchIds(Long userId) {
+        if (userId == null) return java.util.Set.of();
+        return findById(userId).map(RbacCatalog::getManagedBranchIds).orElse(java.util.Set.of());
     }
 
     default List<String> findActiveRoleNamesByUserId(Long userId) {

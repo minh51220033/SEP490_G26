@@ -271,12 +271,12 @@
                                     </span>
                                 </td>
                                 <td class="text-center">
-                                    <span th:if="${r.shift != null}" class="badge bg-light text-dark border">
-                                        <span th:text="${r.shift.shiftName}">Ca sáng</span>
-                                        (<span th:text="${#temporals.format(r.shift.startTime, 'HH:mm')}">08:00</span> -
-                                         <span th:text="${#temporals.format(r.shift.endTime, 'HH:mm')}">12:00</span>)
+                                    <span th:if="${r.shiftCode != null}" class="badge bg-light text-dark border">
+                                        <span th:text="${r.shiftCode.defaultName}">Ca sáng</span>
+                                        (<span th:text="${#temporals.format(r.shiftCode.defaultStartTime, 'HH:mm')}">08:00</span> -
+                                         <span th:text="${#temporals.format(r.shiftCode.defaultEndTime, 'HH:mm')}">12:00</span>)
                                     </span>
-                                    <span th:if="${r.shift == null}" class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                    <span th:if="${r.shiftCode == null}" class="badge bg-primary-subtle text-primary border border-primary-subtle">
                                         <i class="bi bi-brightness-high me-1"></i> Cả ngày
                                     </span>
                                 </td>

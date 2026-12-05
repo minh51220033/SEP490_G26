@@ -456,16 +456,16 @@
                 <div class="rc-chair-grid" th:if="${!#lists.isEmpty(roomChairs)}">
                   <div th:each="chair : ${roomChairs}"
                        class="rc-chair-card"
-                       th:classappend="${chair.status.name() == 'AVAILABLE' ? 'is-available' : (chair.status.name() == 'IN_USE' ? 'is-in-use' : (chair.status.name() == 'TURNOVER' ? 'is-turnover' : 'is-maintenance'))}"
-                       th:with="activeVisits=${board.visits.?[chairId != null and chairId == #root.chair.chairId and (status.name() == 'IN_EXAM' or status.name() == 'IN_TREATMENT' or status.name() == 'WAITING')]}">
+                       th:with="cst=${chair.chairStatus.name()}, activeVisits=${board.visits.?[chairId != null and chairId == #root.chair.chairId and (status.name() == 'IN_EXAM' or status.name() == 'IN_TREATMENT' or status.name() == 'WAITING')]}"
+                       th:classappend="${cst == 'AVAILABLE' ? 'is-available' : (cst == 'IN_USE' ? 'is-in-use' : (cst == 'TURNOVER' ? 'is-turnover' : 'is-maintenance'))}">
                     <div class="d-flex align-items-start justify-content-between gap-2">
                       <div>
                         <div class="fw-bold text-dark" th:text="${chair.chairName}">Ghế điều trị 01</div>
                         <span class="dv-code-pill" th:text="${chair.chairCode}">G01</span>
                       </div>
                       <span class="rc-status-pill"
-                            th:classappend="${chair.status.name() == 'AVAILABLE' ? 'st-active' : (chair.status.name() == 'IN_USE' ? 'st-confirmed' : (chair.status.name() == 'TURNOVER' ? 'st-pending' : 'st-muted'))}"
-                            th:text="${chair.status.name() == 'AVAILABLE' ? 'Khả dụng' : (chair.status.name() == 'IN_USE' ? 'Đang dùng' : (chair.status.name() == 'TURNOVER' ? 'Vệ sinh' : 'Bảo trì'))}">Khả dụng</span>
+                            th:classappend="${cst == 'AVAILABLE' ? 'st-active' : (cst == 'IN_USE' ? 'st-confirmed' : (cst == 'TURNOVER' ? 'st-pending' : 'st-muted'))}"
+                            th:text="${cst == 'AVAILABLE' ? 'Khả dụng' : (cst == 'IN_USE' ? 'Đang dùng' : (cst == 'TURNOVER' ? 'Vệ sinh' : 'Bảo trì'))}">Khả dụng</span>
                     </div>
 
                     <div th:if="${!#lists.isEmpty(activeVisits)}" class="rc-chair-patient" th:with="av=${activeVisits[0]}">
@@ -479,11 +479,11 @@
                       </div>
                     </div>
                     <div th:if="${#lists.isEmpty(activeVisits)}" class="text-muted small py-2">
-                      <i class="bi bi-check-circle me-1 text-success" th:if="${chair.status.name() == 'AVAILABLE'}"></i>
-                      <span th:text="${chair.status.name() == 'AVAILABLE' ? 'Sẵn sàng đón bệnh nhân' : (chair.status.name() == 'TURNOVER' ? 'Đang khử khuẩn / chuẩn bị dụng cụ' : 'Chưa có bệnh nhân trên ghế')}">Sẵn sàng</span>
+                      <i class="bi bi-check-circle me-1 text-success" th:if="${cst == 'AVAILABLE'}"></i>
+                      <span th:text="${cst == 'AVAILABLE' ? 'Sẵn sàng đón bệnh nhân' : (cst == 'TURNOVER' ? 'Đang khử khuẩn / chuẩn bị dụng cụ' : 'Chưa có bệnh nhân trên ghế')}">Sẵn sàng</span>
                     </div>
 
-                    <div class="d-flex align-items-center justify-content-between gap-2 mt-auto" th:if="${chair.status.name() == 'TURNOVER'}">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mt-auto" th:if="${cst == 'TURNOVER'}">
                       <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace js-turnover-timer"
                             th:attr="data-turnover-start=${chair.turnoverStartedAt != null ? #temporals.format(chair.turnoverStartedAt, 'yyyy-MM-dd''T''HH:mm:ss') : ''}, data-turnover-minutes=${chair.turnoverDurationMinutes != null ? chair.turnoverDurationMinutes : 5}, data-chair-id=${chair.chairId}">
                         <i class="bi bi-hourglass-split me-1"></i><span class="js-turnover-countdown">05:00</span>

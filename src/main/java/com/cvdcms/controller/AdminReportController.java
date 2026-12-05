@@ -69,30 +69,24 @@ public class AdminReportController {
     }
 
     /**
-     * [Hàm hỗ trợ]: Kiểm tra người dùng hiện tại có vai trò quản trị hệ thống đang hoạt động (xem toàn chuỗi) hay không.
+     * [Hàm hỗ trợ]: Kiểm tra người dùng hiện tại có phải Admin toàn hệ thống (xem toàn chuỗi) hay không.
      */
     private boolean isFinanceAdminOrAccountant(Long userId) {
-        return userId != null && userRepository.hasActiveAdminRole(userId);
+        return userId != null && userRepository.isSystemAdmin(userId);
     }
 
     /**
      * [Chức năng]: Xác định danh sách chi nhánh người dùng được phép xem báo cáo.
-     * [Mục đích]: Trả về toàn bộ chi nhánh nếu là quản trị viên; ngược lại lấy các chi nhánh nhân sự được phân công ACTIVE trong staff_branch_assignments hoặc chi nhánh gốc gắn trên tài khoản.
+     * [Mục đích]: Trả về toàn bộ chi nhánh nếu là Admin toàn hệ thống; ngược lại gộp các chi nhánh nhân sự được phân công ACTIVE và các cơ sở quản lý trên tài khoản.
      */
     private List<Branch> resolveAllowedBranches(Long userId) {
         if (isFinanceAdminOrAccountant(userId)) {
             return branchRepository.findAll();
         }
-        List<Long> branchIds = staffProfileRepository.findByUserUserId(userId)
-                .map(sp -> (List<Long>) new java.util.ArrayList<>(sp.getActiveBranchIds()))
-                .orElse(Collections.emptyList());
-        if (branchIds == null || branchIds.isEmpty()) {
-            User user = userRepository.findById(userId).orElse(null);
-            if (user != null && user.getBranch() != null && user.getBranch().getBranchId() != null) {
-                branchIds = List.of(user.getBranch().getBranchId());
-            }
-        }
-        if (branchIds == null || branchIds.isEmpty()) {
+        java.util.LinkedHashSet<Long> branchIds = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
+        staffProfileRepository.findByUserUserId(userId)
+                .ifPresent(sp -> branchIds.addAll(sp.getActiveBranchIds()));
+        if (branchIds.isEmpty()) {
             return Collections.emptyList();
         }
         return branchRepository.findAllById(branchIds);

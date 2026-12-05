@@ -93,28 +93,22 @@ public class ExpensePageController {
     }
 
     /**
-     * [Hàm hỗ trợ]: Kiểm tra người dùng hiện tại có vai trò Admin đang hoạt động hay không để xem toàn bộ chi nhánh.
+     * [Hàm hỗ trợ]: Kiểm tra người dùng hiện tại có phải Admin toàn hệ thống để xem toàn bộ chi nhánh hay không.
      */
     private boolean isFinanceAdminOrAccountant(Long userId) {
-        return userId != null && userRepository.hasActiveAdminRole(userId);
+        return userId != null && userRepository.isSystemAdmin(userId);
     }
 
     /**
-     * [Hàm hỗ trợ]: Xác định danh sách chi nhánh người dùng được phép thao tác (toàn bộ nếu là Admin, hoặc theo phân công ACTIVE / chi nhánh mặc định).
+     * [Hàm hỗ trợ]: Xác định danh sách chi nhánh người dùng được phép thao tác (toàn bộ nếu là Admin toàn hệ thống, hoặc gộp theo phân công ACTIVE và cơ sở quản lý trên tài khoản).
      */
     private List<Branch> resolveAllowedBranches(Long userId) {
         if (isFinanceAdminOrAccountant(userId)) {
             return branchRepository.findAll();
         }
-        List<Long> branchIds = staffProfileRepository.findByUserUserId(userId)
-                .map(sp -> (List<Long>) new ArrayList<>(sp.getActiveBranchIds()))
-                .orElseGet(List::of);
-        if (branchIds.isEmpty()) {
-            User u = userRepository.findById(userId).orElse(null);
-            if (u != null && u.getBranch() != null && u.getBranch().getBranchId() != null) {
-                branchIds = List.of(u.getBranch().getBranchId());
-            }
-        }
+        java.util.LinkedHashSet<Long> branchIds = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
+        staffProfileRepository.findByUserUserId(userId)
+                .ifPresent(sp -> branchIds.addAll(sp.getActiveBranchIds()));
         if (branchIds.isEmpty()) {
             return java.util.Collections.emptyList();
         }

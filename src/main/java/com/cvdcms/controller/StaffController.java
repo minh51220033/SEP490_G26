@@ -38,13 +38,15 @@ public class StaffController {
     private final BranchService branchService;
     private final UserRepository userRepository;
 
-    public StaffController(StaffProfileService staffService, BranchService branchService, UserRepository userRepository) {
+    public StaffController(StaffProfileService staffService, BranchService branchService,
+            UserRepository userRepository) {
         this.staffService = staffService;
         this.branchService = branchService;
         this.userRepository = userRepository;
     }
 
-    // Đưa thông tin người dùng từ session vào model để layout chung (sidebar, topbar) hiển thị đúng.
+    // Đưa thông tin người dùng từ session vào model để layout chung (sidebar,
+    // topbar) hiển thị đúng.
     private void addLayoutAttributes(HttpSession session, Model model) {
         model.addAttribute("roleNames", session.getAttribute("roleNames"));
 
@@ -54,16 +56,101 @@ public class StaffController {
         }
     }
 
-    // Chưa đăng nhập -> về trang đăng nhập; không phải ADMIN hoặc không có quyền STAFF_MANAGE -> 403. Trả null nếu hợp lệ.
+    // Chưa đăng nhập -> về trang đăng nhập; không có quyền STAFF_MANAGE -> 403. Trả
+    // null nếu hợp lệ.
     private String checkAdmin(HttpSession session) {
         if (session == null || !(session.getAttribute("loggedInUser") instanceof User sessionUser)) {
             return "redirect:/login";
         }
-        boolean isAdmin = userRepository.hasActiveAdminRole(sessionUser.getUserId());
-        if (!isAdmin && !userRepository.hasActivePermission(sessionUser.getUserId(), "STAFF_MANAGE")) {
+        if (!userRepository.hasActivePermission(sessionUser.getUserId(), "STAFF_MANAGE")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền quản lý nhân sự.");
         }
         return null;
+    }
+
+    private User getSessionUser(HttpSession session) {
+        return session != null && session.getAttribute("loggedInUser") instanceof User u ? u : null;
+    }
+
+    private boolean isSystemAdmin(HttpSession session) {
+        User u = getSessionUser(session);
+        if (u == null || u.getUserId() == null)
+            return false;
+        return userRepository.findById(u.getUserId()).map(com.cvdcms.security.RbacCatalog::isSystemAdmin).orElse(false);
+    }
+
+    private List<Branch> accessibleBranches(HttpSession session) {
+        User u = getSessionUser(session);
+        if (u == null || u.getUserId() == null) {
+            return List.of();
+        }
+        return branchService.getUserAccessibleBranches(u.getUserId());
+    }
+
+    private java.util.Set<Long> managedBranchIds(HttpSession session) {
+        return accessibleBranches(session).stream()
+                .map(Branch::getBranchId)
+                .filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
+    /**
+     * Quy tắc "Cơ sở chính chủ quản" (Home Branch):
+     * Admin toàn hệ thống nắm toàn quyền; Admin chi nhánh chỉ được sửa hồ sơ gốc / đổi trạng thái làm việc
+     * đối với nhân sự có CƠ SỞ CHÍNH thuộc phạm vi quản lý của mình.
+     */
+    private boolean managesStaffPrimaryBranch(HttpSession session, StaffProfile staff) {
+        if (isSystemAdmin(session) || staff == null) {
+            return true;
+        }
+        java.util.Set<Long> allowedIds = managedBranchIds(session);
+        Long primaryBranchId = staff.getPrimaryBranch() != null ? staff.getPrimaryBranch().getBranchId() : null;
+        return primaryBranchId != null && allowedIds.contains(primaryBranchId);
+    }
+
+    private void requireAssignmentWithinBranchScope(HttpSession session, Long staffId, Long assignmentId, boolean checkCurrentPrimary) {
+        if (isSystemAdmin(session)) {
+            return;
+        }
+        java.util.Set<Long> allowedIds = managedBranchIds(session);
+        List<StaffBranchAssignmentView> all = staffService.getAssignments(staffId);
+        StaffBranchAssignmentView target = all.stream()
+                .filter(a -> java.util.Objects.equals(a.getAssignmentId(), assignmentId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phân công chi nhánh."));
+        Long targetBranchId = target.getBranch() != null ? target.getBranch().getBranchId() : null;
+        if (targetBranchId == null || !allowedIds.contains(targetBranchId)) {
+            throw new IllegalArgumentException(
+                    "Bạn không có quyền thao tác trên phân công thuộc cơ sở ngoài phạm vi quản lý của mình.");
+        }
+        if (checkCurrentPrimary) {
+            boolean externalPrimary = all.stream()
+                    .filter(a -> a.getStatus() == AssignmentStatus.ACTIVE && Boolean.TRUE.equals(a.getIsPrimary()))
+                    .anyMatch(a -> a.getBranch() != null && a.getBranch().getBranchId() != null
+                            && !allowedIds.contains(a.getBranch().getBranchId()));
+            if (externalPrimary) {
+                throw new IllegalArgumentException(
+                        "Không thể đổi chi nhánh chính vì nhân sự đang có chi nhánh chính ở cơ sở ngoài phạm vi quản lý của bạn.");
+            }
+        }
+    }
+
+    private void requireStaffWithinBranchScope(HttpSession session, StaffProfile staff) {
+        if (isSystemAdmin(session) || staff == null)
+            return;
+        User u = getSessionUser(session);
+        if (u == null || u.getUserId() == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập hồ sơ nhân sự này.");
+        }
+        java.util.Set<Long> allowedIds = accessibleBranches(session).stream()
+                .map(Branch::getBranchId).collect(java.util.stream.Collectors.toSet());
+        boolean inScope = (staff.getPrimaryBranch() != null
+                && allowedIds.contains(staff.getPrimaryBranch().getBranchId()))
+                || staff.getActiveBranchIds().stream().anyMatch(allowedIds::contains);
+        if (!inScope) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Bạn chỉ có quyền quản lý nhân sự thuộc các cơ sở trong phạm vi quản lý của mình.");
+        }
     }
 
     private List<Branch> activeBranches() {
@@ -94,14 +181,17 @@ public class StaffController {
         }
         addLayoutAttributes(session, model);
 
-        List<Branch> activeBranches = branchService.getActiveBranches();
+        boolean sysAdmin = isSystemAdmin(session);
+        List<Branch> allowedBranches = accessibleBranches(session);
+        boolean branchFilterExplicit = (branchId != null);
 
-        // Mặc định ban đầu của màn Quản lý nhân sự là Toàn hệ thống (trừ khi người dùng chủ động chọn chi nhánh trên URL)
         if (branchId != null) {
             Long checkId = branchId;
-            Branch chosen = activeBranches.stream().filter(b -> b.getBranchId().equals(checkId)).findFirst().orElse(null);
+            Branch chosen = allowedBranches.stream().filter(b -> b.getBranchId().equals(checkId)).findFirst()
+                    .orElse(null);
             if (chosen != null) {
                 model.addAttribute("selectedBranchId", branchId);
+        model.addAttribute("branchFilterActive", branchFilterExplicit && branchId != null && (sysAdmin || allowedBranches.size() > 1));
                 model.addAttribute("currentBranchId", branchId);
                 model.addAttribute("currentBranch", chosen);
                 model.addAttribute("selectedBranch", chosen);
@@ -112,7 +202,25 @@ public class StaffController {
                 branchId = null;
             }
         }
-        if (branchId == null) {
+        if (!sysAdmin && branchId == null && !allowedBranches.isEmpty()) {
+            Object sb = session.getAttribute("currentBranchId");
+            if (sb instanceof Long sId && allowedBranches.stream().anyMatch(b -> b.getBranchId().equals(sId))) {
+                branchId = sId;
+            } else {
+                branchId = allowedBranches.get(0).getBranchId();
+            }
+            Long finalBId = branchId;
+            Branch chosen = allowedBranches.stream().filter(b -> b.getBranchId().equals(finalBId)).findFirst()
+                    .orElse(null);
+            model.addAttribute("selectedBranchId", branchId);
+        model.addAttribute("branchFilterActive", branchFilterExplicit && branchId != null && (sysAdmin || allowedBranches.size() > 1));
+            model.addAttribute("currentBranchId", branchId);
+            model.addAttribute("currentBranch", chosen);
+            model.addAttribute("selectedBranch", chosen);
+            model.addAttribute("currentBranchCode", chosen != null ? chosen.getBranchCode() : null);
+            model.addAttribute("currentBranchName", chosen != null ? chosen.getBranchName() : null);
+            session.setAttribute("currentBranchId", branchId);
+        } else if (sysAdmin && branchId == null) {
             model.addAttribute("selectedBranchId", null);
             model.addAttribute("currentBranchId", null);
             model.addAttribute("currentBranch", null);
@@ -123,6 +231,15 @@ public class StaffController {
 
         List<StaffProfile> all = staffService.searchStaff(
                 keyword, specialty, status, branchId, positionTitle, hasLicense, roleId, sort, direction);
+        if (!sysAdmin) {
+            java.util.Set<Long> allowedIds = allowedBranches.stream()
+                    .map(Branch::getBranchId).collect(java.util.stream.Collectors.toSet());
+            all = all.stream()
+                    .filter(s -> (s.getPrimaryBranch() != null
+                            && allowedIds.contains(s.getPrimaryBranch().getBranchId()))
+                            || s.getActiveBranchIds().stream().anyMatch(allowedIds::contains))
+                    .toList();
+        }
 
         int pageSize = (size == 25 || size == 50 || size == 100) ? size : 10;
         int totalPages = Math.max(1, (int) Math.ceil(all.size() / (double) pageSize));
@@ -131,6 +248,13 @@ public class StaffController {
         int to = Math.min(from + pageSize, all.size());
         List<StaffProfile> pageItems = all.subList(from, to);
 
+        java.util.Map<Long, Boolean> readOnlyStaffMap = new java.util.HashMap<>();
+        for (StaffProfile sp : pageItems) {
+            if (!managesStaffPrimaryBranch(session, sp)) {
+                readOnlyStaffMap.put(sp.getStaffId(), true);
+            }
+        }
+        model.addAttribute("readOnlyStaffMap", readOnlyStaffMap);
         model.addAttribute("staffs", pageItems);
         model.addAttribute("totalItems", all.size());
         model.addAttribute("currentPage", currentPage);
@@ -144,6 +268,7 @@ public class StaffController {
         model.addAttribute("selectedSpecialty", specialty);
         model.addAttribute("selectedStatus", status);
         model.addAttribute("selectedBranchId", branchId);
+        model.addAttribute("branchFilterActive", branchFilterExplicit && branchId != null && (sysAdmin || allowedBranches.size() > 1));
         model.addAttribute("selectedPositionTitle", positionTitle);
         model.addAttribute("selectedHasLicense", hasLicense);
         model.addAttribute("selectedRoleId", roleId);
@@ -154,17 +279,27 @@ public class StaffController {
         model.addAttribute("positionTitles", staffService.getPositionTitles());
         model.addAttribute("roles", staffService.getAssignableRoles());
         model.addAttribute("statuses", StaffStatus.values());
-        model.addAttribute("branches", branchService.getAllBranches());
+        model.addAttribute("branches", sysAdmin ? branchService.getAllBranches() : allowedBranches);
 
-        // Thống kê KPI tổng quan (Đồng bộ chuẩn /doctor/daily-visits)
-        List<StaffProfile> allStaffTotal = staffService.searchStaff(null, null, null, null, null, null, null, "staffCode", "asc");
+        // Thống kê KPI tổng quan (Đồng bộ chuẩn /doctor/daily-visits & phạm vi chi nhánh được quản lý)
+        List<StaffProfile> allStaffTotal = staffService.searchStaff(null, null, null, sysAdmin ? null : branchId, null,
+                null, null, "staffCode", "asc");
+        if (!sysAdmin) {
+            java.util.Set<Long> allowedIds = allowedBranches.stream()
+                    .map(Branch::getBranchId).collect(java.util.stream.Collectors.toSet());
+            allStaffTotal = allStaffTotal.stream()
+                    .filter(s -> (s.getPrimaryBranch() != null
+                            && allowedIds.contains(s.getPrimaryBranch().getBranchId()))
+                            || s.getActiveBranchIds().stream().anyMatch(allowedIds::contains))
+                    .toList();
+        }
         long totalStaffCount = allStaffTotal.size();
         long activeStaffCount = allStaffTotal.stream().filter(s -> s.getStatus() == StaffStatus.ACTIVE).count();
         long inactiveStaffCount = totalStaffCount - activeStaffCount;
-        long doctorStaffCount = allStaffTotal.stream().filter(s -> 
-            (s.getPositionTitle() != null && s.getPositionTitle().toLowerCase().contains("bác sĩ")) ||
-            (s.getSpecialty() != null && !s.getSpecialty().isBlank())
-        ).count();
+        long doctorStaffCount = allStaffTotal.stream()
+                .filter(s -> (s.getPositionTitle() != null && s.getPositionTitle().toLowerCase().contains("bác sĩ")) ||
+                        (s.getSpecialty() != null && !s.getSpecialty().isBlank()))
+                .count();
 
         model.addAttribute("totalStaffCount", totalStaffCount);
         model.addAttribute("activeStaffCount", activeStaffCount);
@@ -200,7 +335,7 @@ public class StaffController {
                 }
             });
         }
-        fillFormModel(model, form, null);
+        fillFormModel(model, form, null, session);
         return "staff/form";
     }
 
@@ -217,13 +352,19 @@ public class StaffController {
         }
 
         try {
+            User actor = getSessionUser(session);
+            if (!isSystemAdmin(session) && actor != null && form.getBranchId() != null
+                    && !branchService.canUserAccessBranch(actor.getUserId(), form.getBranchId())) {
+                throw new IllegalArgumentException(
+                        "Bạn chỉ được phép tạo nhân sự thuộc các cơ sở trong phạm vi quản lý của mình.");
+            }
             StaffProfile saved = staffService.createStaff(form);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Đã tạo hồ sơ nhân viên " + saved.getStaffCode() + ".");
             return "redirect:/admin/staffs/" + saved.getStaffId();
         } catch (IllegalArgumentException ex) {
             addLayoutAttributes(session, model);
-            fillFormModel(model, form, null);
+            fillFormModel(model, form, null, session);
             model.addAttribute("errorMessage", ex.getMessage());
             return "staff/form";
         }
@@ -251,8 +392,14 @@ public class StaffController {
             return "redirect:/admin/staffs";
         }
 
+        requireStaffWithinBranchScope(session, staff);
+        if (!managesStaffPrimaryBranch(session, staff)) {
+            redirectAttributes.addFlashAttribute("errorMessage",
+                    "Nhân sự này có cơ sở chính thuộc chi nhánh khác. Chỉ Admin cơ sở chính mới có quyền chỉnh sửa hồ sơ gốc.");
+            return "redirect:/admin/staffs/" + id;
+        }
         addLayoutAttributes(session, model);
-        fillFormModel(model, toForm(staff), staff);
+        fillFormModel(model, toForm(staff), staff, session);
         return "staff/form";
     }
 
@@ -270,6 +417,12 @@ public class StaffController {
         }
 
         try {
+            StaffProfile existing = staffService.getStaffById(id);
+            requireStaffWithinBranchScope(session, existing);
+            if (!managesStaffPrimaryBranch(session, existing)) {
+                throw new IllegalArgumentException(
+                        "Nhân sự này có cơ sở chính thuộc chi nhánh khác. Chỉ Admin quản lý cơ sở chính (hoặc Admin toàn hệ thống) mới được chỉnh sửa hồ sơ gốc hoặc đổi trạng thái làm việc.");
+            }
             staffService.updateStaff(id, form);
             redirectAttributes.addFlashAttribute("successMessage", "Đã cập nhật hồ sơ nhân viên.");
             return "redirect:/admin/staffs/" + id;
@@ -283,7 +436,7 @@ public class StaffController {
             }
             form.setStaffCode(staff.getStaffCode());
             addLayoutAttributes(session, model);
-            fillFormModel(model, form, staff);
+            fillFormModel(model, form, staff, session);
             model.addAttribute("errorMessage", ex.getMessage());
             return "staff/form";
         }
@@ -311,6 +464,12 @@ public class StaffController {
             return "redirect:/admin/staffs";
         }
 
+        requireStaffWithinBranchScope(session, staff);
+        if (!managesStaffPrimaryBranch(session, staff)) {
+            redirectAttributes.addFlashAttribute("errorMessage",
+                    "Nhân sự này có cơ sở chính thuộc chi nhánh khác. Chỉ Admin cơ sở chính mới có quyền chỉnh sửa hồ sơ gốc.");
+            return "redirect:/admin/staffs/" + id;
+        }
         addLayoutAttributes(session, model);
 
         List<StaffBranchAssignmentView> assignments = staffService.getAssignments(id);
@@ -327,7 +486,7 @@ public class StaffController {
         if (primaryRole != null) {
             formDto.setRoleId(primaryRole.getRoleId());
         }
-        boolean isDoctorStaff = isDoctorStaff(staff, activeAssignments);
+        boolean isDoctorStaff = primaryRole != null && "BAC_SI".equalsIgnoreCase(primaryRole.getRoleName());
 
         model.addAttribute("staff", staff);
         model.addAttribute("assignments", assignments);
@@ -336,28 +495,14 @@ public class StaffController {
         model.addAttribute("primaryRole", primaryRole);
         model.addAttribute("isDoctorStaff", isDoctorStaff);
         model.addAttribute("assignmentForm", formDto);
-        model.addAttribute("branches", activeBranches());
+        model.addAttribute("branches", accessibleBranches(session));
+        model.addAttribute("managedBranchIds", managedBranchIds(session));
+        model.addAttribute("isSystemAdmin", isSystemAdmin(session));
+        model.addAttribute("canEditPrimaryProfile", managesStaffPrimaryBranch(session, staff));
         model.addAttribute("roles", staffService.getAssignableRoles());
         model.addAttribute("statuses", StaffStatus.values());
 
         return "staff/detail";
-    }
-
-    private static boolean isDoctorRoleName(String roleName) {
-        return "BAC_SI".equalsIgnoreCase(roleName) || "DOCTOR".equalsIgnoreCase(roleName);
-    }
-
-    private static boolean isDoctorStaff(StaffProfile staff, List<StaffBranchAssignmentView> activeAssignments) {
-        if (staff == null) {
-            return false;
-        }
-        if (activeAssignments != null && !activeAssignments.isEmpty()) {
-            return activeAssignments.stream()
-                    .anyMatch(a -> a.getRole() != null && isDoctorRoleName(a.getRole().getRoleName()));
-        }
-        return staff.getUser() != null && staff.getUser().getRoles() != null
-                && staff.getUser().getRoles().stream()
-                        .anyMatch(r -> r != null && isDoctorRoleName(r.getRoleName()));
     }
 
     // ===================== TRẠNG THÁI LÀM VIỆC =====================
@@ -373,8 +518,16 @@ public class StaffController {
         if (redirect != null) {
             return redirect;
         }
+        StaffProfile existing = staffService.getStaffById(id);
+        requireStaffWithinBranchScope(session, existing);
         return handle(id, redirectAttributes, "Đã đổi trạng thái làm việc.",
-                () -> staffService.changeStatus(id, status));
+                () -> {
+                    if (!managesStaffPrimaryBranch(session, existing)) {
+                        throw new IllegalArgumentException(
+                                "Nhân sự này có cơ sở chính thuộc chi nhánh khác. Chỉ Admin cơ sở chính mới có quyền đổi trạng thái làm việc.");
+                    }
+                    staffService.changeStatus(id, status);
+                });
     }
 
     // ===================== SCR-41.3: PHÂN CÔNG CHI NHÁNH =====================
@@ -390,8 +543,17 @@ public class StaffController {
         if (redirect != null) {
             return redirect;
         }
+        requireStaffWithinBranchScope(session, staffService.getStaffById(id));
         return handle(id, redirectAttributes, "Đã thêm phân công chi nhánh.",
-                () -> staffService.addAssignment(id, assignment), "tab-assign");
+                () -> {
+                    User actor = getSessionUser(session);
+                    if (!isSystemAdmin(session) && actor != null && assignment.getBranchId() != null
+                            && !branchService.canUserAccessBranch(actor.getUserId(), assignment.getBranchId())) {
+                        throw new IllegalArgumentException(
+                                "Bạn chỉ được phân công nhân sự vào các cơ sở trong phạm vi quản lý của mình.");
+                    }
+                    staffService.addAssignment(id, assignment);
+                }, "tab-assign");
     }
 
     @PostMapping("/{id}/assignments/{assignmentId}/edit")
@@ -406,8 +568,12 @@ public class StaffController {
         if (redirect != null) {
             return redirect;
         }
+        requireStaffWithinBranchScope(session, staffService.getStaffById(id));
         return handle(id, redirectAttributes, "Đã cập nhật phân công chi nhánh.",
-                () -> staffService.updateAssignment(id, assignmentId, assignment), "tab-assign");
+                () -> {
+                    requireAssignmentWithinBranchScope(session, id, assignmentId, false);
+                    staffService.updateAssignment(id, assignmentId, assignment);
+                }, "tab-assign");
     }
 
     @PostMapping("/{id}/assignments/{assignmentId}/end")
@@ -421,8 +587,12 @@ public class StaffController {
         if (redirect != null) {
             return redirect;
         }
+        requireStaffWithinBranchScope(session, staffService.getStaffById(id));
         return handle(id, redirectAttributes, "Đã kết thúc phân công.",
-                () -> staffService.endAssignment(id, assignmentId), "tab-assign");
+                () -> {
+                    requireAssignmentWithinBranchScope(session, id, assignmentId, false);
+                    staffService.endAssignment(id, assignmentId);
+                }, "tab-assign");
     }
 
     @PostMapping("/{id}/assignments/{assignmentId}/primary")
@@ -436,14 +606,18 @@ public class StaffController {
         if (redirect != null) {
             return redirect;
         }
+        requireStaffWithinBranchScope(session, staffService.getStaffById(id));
         return handle(id, redirectAttributes, "Đã đặt làm chi nhánh chính.",
-                () -> staffService.setPrimaryAssignment(id, assignmentId), "tab-assign");
+                () -> {
+                    requireAssignmentWithinBranchScope(session, id, assignmentId, true);
+                    staffService.setPrimaryAssignment(id, assignmentId);
+                }, "tab-assign");
     }
 
     // ===================== HÀM HỖ TRỢ =====================
 
     // Dữ liệu dùng chung cho form thêm/sửa. staff = null khi thêm mới.
-    private void fillFormModel(Model model, StaffFormDTO form, StaffProfile staff) {
+    private void fillFormModel(Model model, StaffFormDTO form, StaffProfile staff, HttpSession session) {
         Long currentUserId = staff != null && staff.getUser() != null ? staff.getUser().getUserId() : null;
         RoleView staffRole = null;
         StaffBranchAssignmentView primaryAssignment = null;
@@ -467,7 +641,7 @@ public class StaffController {
         model.addAttribute("primaryAssignment", primaryAssignment);
         model.addAttribute("staffRoleId", staffRoleId);
         model.addAttribute("isDoctorStaff", isDoctorStaff);
-        model.addAttribute("branches", activeBranches());
+        model.addAttribute("branches", accessibleBranches(session));
         model.addAttribute("roles", staffService.getAssignableRoles());
         model.addAttribute("users", staffService.getLinkableUsers(currentUserId));
         model.addAttribute("genders", StaffGender.values());
@@ -492,7 +666,9 @@ public class StaffController {
         f.setPracticeLicenseNo(s.getPracticeLicenseNo());
         f.setMohDoctorCode(s.getMohDoctorCode());
         f.setBaseSalary(s.getBaseSalary() != null ? java.math.BigDecimal.valueOf(s.getBaseSalary().longValue()) : null);
-        f.setAllowanceAmount(s.getAllowanceAmount() != null ? java.math.BigDecimal.valueOf(s.getAllowanceAmount().longValue()) : null);
+        f.setAllowanceAmount(
+                s.getAllowanceAmount() != null ? java.math.BigDecimal.valueOf(s.getAllowanceAmount().longValue())
+                        : null);
         f.setBankAccountNumber(s.getBankAccountNumber());
         f.setBankName(s.getBankName());
         f.setHireDate(s.getHireDate());
@@ -510,14 +686,15 @@ public class StaffController {
         return f;
     }
 
-    // Chạy thao tác, gắn thông báo thành công/lỗi rồi quay lại trang chi tiết nhân viên.
+    // Chạy thao tác, gắn thông báo thành công/lỗi rồi quay lại trang chi tiết nhân
+    // viên.
     private String handle(Long staffId, RedirectAttributes redirectAttributes,
-                          String successMessage, Runnable action) {
+            String successMessage, Runnable action) {
         return handle(staffId, redirectAttributes, successMessage, action, null);
     }
 
     private String handle(Long staffId, RedirectAttributes redirectAttributes,
-                          String successMessage, Runnable action, String tab) {
+            String successMessage, Runnable action, String tab) {
         try {
             action.run();
             redirectAttributes.addFlashAttribute("successMessage", successMessage);

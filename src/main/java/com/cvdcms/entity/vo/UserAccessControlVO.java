@@ -34,6 +34,7 @@ public class UserAccessControlVO {
         return this.managedBranchIds;
     }
 
+    @JsonIgnore
     public List<String> getOrCreateExtraRoles() {
         if (this.extraRoles == null) {
             this.extraRoles = new ArrayList<>();
@@ -41,6 +42,7 @@ public class UserAccessControlVO {
         return this.extraRoles;
     }
 
+    @JsonIgnore
     public List<String> getOrCreateGrantedPermissions() {
         if (this.grantedPermissions == null) {
             this.grantedPermissions = new ArrayList<>();
@@ -48,6 +50,7 @@ public class UserAccessControlVO {
         return this.grantedPermissions;
     }
 
+    @JsonIgnore
     public List<String> getOrCreateRevokedPermissions() {
         if (this.revokedPermissions == null) {
             this.revokedPermissions = new ArrayList<>();
@@ -55,6 +58,7 @@ public class UserAccessControlVO {
         return this.revokedPermissions;
     }
 
+    @JsonIgnore
     public List<ActiveTokenInfo> getOrCreateActiveTokens() {
         if (this.activeTokens == null) {
             this.activeTokens = new ArrayList<>();

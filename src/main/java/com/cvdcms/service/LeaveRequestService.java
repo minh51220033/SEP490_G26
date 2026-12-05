@@ -590,6 +590,12 @@ public class LeaveRequestService {
         return staffRepository.findByUser_UserId(userId).orElse(null);
     }
 
+    @Transactional(readOnly = true)
+    public LeaveRequest getLeaveRequestById(Long leaveId) {
+        if (leaveId == null) return null;
+        return leaveRequestRepository.findById(leaveId).orElse(null);
+    }
+
     private static WorkShiftService.WorkShiftView buildShiftView(Branch branch, ShiftCode code) {
         WorkShiftService.WorkShiftView ws = new WorkShiftService.WorkShiftView();
         ws.setShiftId(code.getCanonicalId());

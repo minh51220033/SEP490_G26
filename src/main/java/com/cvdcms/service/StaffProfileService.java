@@ -457,7 +457,8 @@ public class StaffProfileService {
         syncContactBetweenStaffAndUser(staff, user);
         staff.setUser(user);
 
-        // Phân công chi nhánh chính ban đầu lưu vào employment_profile_json.
+        // Phân công chi nhánh chính và các chi nhánh phụ (nếu tài khoản đã có) lưu vào employment_profile_json.
+        LocalDate initialStartDate = dto.getHireDate() != null ? dto.getHireDate() : LocalDate.now();
         List<StaffEmploymentProfileVO.BranchAssignmentVO> assignments =
                 staff.getOrCreateEmploymentProfile().getOrCreateBranchAssignments();
         assignments.add(StaffEmploymentProfileVO.BranchAssignmentVO.builder()
@@ -469,16 +470,41 @@ public class StaffProfileService {
                 .roleCode(roleDef.getCode())
                 .roleDisplayName(roleDef.getDisplayName())
                 .isPrimary(true)
-                .startDate(dto.getHireDate() != null ? dto.getHireDate() : LocalDate.now())
+                .startDate(initialStartDate)
                 .status(AssignmentStatus.ACTIVE)
                 .createdAt(LocalDateTime.now())
                 .build());
+
+        if (user != null) {
+            for (Long extraBranchId : RbacCatalog.getManagedBranchIds(user)) {
+                if (extraBranchId == null || Objects.equals(extraBranchId, branch.getBranchId())) {
+                    continue;
+                }
+                branchRepository.findById(extraBranchId)
+                        .filter(b -> Boolean.TRUE.equals(b.getIsActive()))
+                        .ifPresent(extraBranch -> assignments.add(
+                                StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                                        .assignmentId(nextAssignmentId(assignments))
+                                        .branchId(extraBranch.getBranchId())
+                                        .branchCode(extraBranch.getBranchCode())
+                                        .branchName(extraBranch.getBranchName())
+                                        .roleId(roleDef.getId())
+                                        .roleCode(roleDef.getCode())
+                                        .roleDisplayName(roleDef.getDisplayName())
+                                        .isPrimary(false)
+                                        .startDate(initialStartDate)
+                                        .status(AssignmentStatus.ACTIVE)
+                                        .createdAt(LocalDateTime.now())
+                                        .build()));
+            }
+        }
 
         StaffProfile saved = staffRepository.save(staff);
 
         if (user != null) {
             syncUserStatusWithStaff(user, saved.getStatus());
             syncUserWithStaff(user, branch, roleDef);
+            syncUserManagedBranchesFromStaff(saved);
         }
         return saved;
     }
@@ -653,6 +679,7 @@ public class StaffProfileService {
 
         if (staff.getUser() != null) {
             syncUserWithStaff(staff.getUser(), makePrimary ? branch : null, roleDef);
+            syncUserManagedBranchesFromStaff(staff);
         }
         return toTransientAssignment(staff, target, null);
     }
@@ -677,6 +704,7 @@ public class StaffProfileService {
             reassignNextPrimaryOrClearBranch(staff);
         }
         staffRepository.save(staff);
+        syncUserManagedBranchesFromStaff(staff);
     }
 
     @Transactional
@@ -723,6 +751,7 @@ public class StaffProfileService {
         }
 
         staffRepository.save(staff);
+        syncUserManagedBranchesFromStaff(staff);
         return toTransientAssignment(staff, vo, null);
     }
 
@@ -748,6 +777,7 @@ public class StaffProfileService {
             });
         }
         staffRepository.save(staff);
+        syncUserManagedBranchesFromStaff(staff);
     }
 
     // ===================== HÀM HỖ TRỢ =====================
@@ -886,6 +916,28 @@ public class StaffProfileService {
         } else if (user.getUserType() == UserType.PATIENT) {
             user.setUserType(UserType.STAFF);
         }
+        userRepository.save(user);
+    }
+
+    private void syncUserManagedBranchesFromStaff(StaffProfile staff) {
+        if (staff == null || staff.getUser() == null) {
+            return;
+        }
+        User user = staff.getUser();
+        if (RbacCatalog.isRootAdmin(user)) {
+            return;
+        }
+        LinkedHashSet<Long> activeBranchIds = new LinkedHashSet<>();
+        if (staff.getPrimaryBranch() != null && staff.getPrimaryBranch().getBranchId() != null) {
+            activeBranchIds.add(staff.getPrimaryBranch().getBranchId());
+        }
+        for (StaffEmploymentProfileVO.BranchAssignmentVO a : staff.getBranchAssignmentsList()) {
+            if (a != null && a.getStatus() == AssignmentStatus.ACTIVE && a.getBranchId() != null) {
+                activeBranchIds.add(a.getBranchId());
+            }
+        }
+        user.getOrCreateAccessControl().setManagedBranchIds(
+                activeBranchIds.size() > 1 ? new ArrayList<>(activeBranchIds) : null);
         userRepository.save(user);
     }
 

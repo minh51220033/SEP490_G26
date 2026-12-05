@@ -47,22 +47,44 @@ public class WorkShiftController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập.");
         }
         User user = (User) session.getAttribute("loggedInUser");
-        boolean hasAdmin = userRepository.hasActiveAdminRole(user.getUserId());
         boolean hasPermission = userRepository.hasActivePermission(user.getUserId(), "SCHEDULE_MANAGE")
                 || userRepository.hasActivePermission(user.getUserId(), "STAFF_MANAGE");
-        if (!hasAdmin && !hasPermission) {
+        if (!hasPermission) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền cấu hình ca làm việc.");
         }
     }
 
-    private Long resolveSelectedBranch(Long branchId, HttpSession session) {
-        if (branchId != null) return branchId;
-        Object sb = session.getAttribute("currentBranchId");
-        if (sb instanceof Long l) return l;
-        if (sb instanceof String s) {
-            try { return Long.parseLong(s); } catch (NumberFormatException ignored) {}
+    private List<Branch> getAccessibleBranches(HttpSession session) {
+        if (session != null && session.getAttribute("loggedInUser") instanceof User u && u.getUserId() != null) {
+            return branchService.getUserAccessibleBranches(u.getUserId());
         }
-        List<Branch> branches = branchService.getActiveBranches();
+        return List.of();
+    }
+
+    private void requireBranchAccess(HttpSession session, Long branchId) {
+        if (!(session.getAttribute("loggedInUser") instanceof User u) || u.getUserId() == null
+                || branchId == null || !branchService.canUserAccessBranch(u.getUserId(), branchId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn chỉ có quyền cấu hình ca làm việc cho các cơ sở trong phạm vi quản lý của mình.");
+        }
+    }
+
+    private Long resolveSelectedBranch(Long branchId, HttpSession session) {
+        List<Branch> branches = getAccessibleBranches(session);
+        if (branchId != null && branches.stream().anyMatch(b -> b.getBranchId().equals(branchId))) {
+            return branchId;
+        }
+        Object sb = session.getAttribute("currentBranchId");
+        Long sessionBranchId = null;
+        if (sb instanceof Long l) sessionBranchId = l;
+        else if (sb instanceof String s) {
+            try { sessionBranchId = Long.parseLong(s); } catch (NumberFormatException ignored) {}
+        }
+        if (sessionBranchId != null) {
+            Long finalSessionId = sessionBranchId;
+            if (branches.stream().anyMatch(b -> b.getBranchId().equals(finalSessionId))) {
+                return finalSessionId;
+            }
+        }
         return branches.isEmpty() ? null : branches.get(0).getBranchId();
     }
 
@@ -75,7 +97,7 @@ public class WorkShiftController {
         requireAdmin(session);
 
         Long selectedBranchId = resolveSelectedBranch(branchId, session);
-        List<Branch> branches = branchService.getActiveBranches();
+        List<Branch> branches = getAccessibleBranches(session);
 
         model.addAttribute("branches", branches);
         model.addAttribute("selectedBranchId", selectedBranchId);
@@ -127,6 +149,7 @@ public class WorkShiftController {
                               RedirectAttributes ra, HttpSession session) {
         if (!isLoggedIn(session)) return "redirect:/login";
         requireAdmin(session);
+        requireBranchAccess(session, branchId);
         try {
             workShiftService.create(branchId, shiftCode, shiftName, startTime, endTime);
             ra.addFlashAttribute("successMessage", "Tạo ca '" + shiftName.trim() + "' thành công.");
@@ -148,6 +171,7 @@ public class WorkShiftController {
                               RedirectAttributes ra, HttpSession session) {
         if (!isLoggedIn(session)) return "redirect:/login";
         requireAdmin(session);
+        requireBranchAccess(session, branchId);
         try {
             workShiftService.update(id, shiftCode, shiftName, startTime, endTime);
             ra.addFlashAttribute("successMessage", "Cập nhật ca thành công.");
@@ -165,6 +189,7 @@ public class WorkShiftController {
                               RedirectAttributes ra, HttpSession session) {
         if (!isLoggedIn(session)) return "redirect:/login";
         requireAdmin(session);
+        requireBranchAccess(session, branchId);
         try {
             var s = workShiftService.toggleActive(id);
             ra.addFlashAttribute("successMessage",
@@ -184,6 +209,7 @@ public class WorkShiftController {
                               RedirectAttributes ra, HttpSession session) {
         if (!isLoggedIn(session)) return "redirect:/login";
         requireAdmin(session);
+        requireBranchAccess(session, branchId);
         try {
             workShiftService.delete(id);
             ra.addFlashAttribute("successMessage", "Đã xóa ca làm việc thành công.");
@@ -203,6 +229,7 @@ public class WorkShiftController {
                                       RedirectAttributes ra, HttpSession session) {
         if (!isLoggedIn(session)) return "redirect:/login";
         requireAdmin(session);
+        requireBranchAccess(session, branchId);
         try {
             workShiftService.updateSessionWindow(id, startTime, endTime);
             ra.addFlashAttribute("successMessage", "Cập nhật khung giờ ca khám và đồng bộ ca làm thành công.");
@@ -218,6 +245,7 @@ public class WorkShiftController {
                                       RedirectAttributes ra, HttpSession session) {
         if (!isLoggedIn(session)) return "redirect:/login";
         requireAdmin(session);
+        requireBranchAccess(session, branchId);
         try {
             var w = workShiftService.toggleSessionWindow(id);
             String label = switch (w.getPreferredSession()) {
@@ -239,6 +267,7 @@ public class WorkShiftController {
                                      RedirectAttributes ra, HttpSession session) {
         if (!isLoggedIn(session)) return "redirect:/login";
         requireAdmin(session);
+        requireBranchAccess(session, branchId);
         try {
             workShiftService.syncSessionWindowsFromShifts(branchId);
             ra.addFlashAttribute("successMessage", "Đã đồng bộ khung giờ và trạng thái các ca khám theo ca làm việc hiện tại.");

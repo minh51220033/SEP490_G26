@@ -1,6 +1,7 @@
 package com.cvdcms.entity.vo;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.cvdcms.entity.enums.*;
 import lombok.AllArgsConstructor;
@@ -53,6 +54,7 @@ public class WorkflowDefinitionVO implements Serializable {
                 .orElse(null);
     }
 
+    @JsonIgnore
     public WorkflowVersionVO getActiveOrLatestVersion() {
         return getVersions().stream()
                 .filter(v -> v.getStatus() == WorkflowVersionStatus.PUBLISHED)
