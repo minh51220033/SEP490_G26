@@ -35,6 +35,7 @@ public class TreatmentPlanResponseDTO {
     private String statusDisplayName;
     private String startDate;
     private String expectedEndDate;
+    private String executionPeriodDisplay;
     private String diagnosisText;
     private String notes;
     private Boolean sentToAccounting;

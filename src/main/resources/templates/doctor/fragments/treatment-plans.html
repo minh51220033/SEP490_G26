@@ -819,7 +819,7 @@
     <div class="tp-section-shell df-unified-tab-card" id="treatmentPlanSection"
          th:attr="data-visit-token=${visit != null ? (visitToken != null ? visitToken : idCodec.encodeVisit(visit.visitId)) : ''}, data-clinical-locked=${isClinicalLocked == true}">
         <!-- HEADER SECTION -->
-        <div class="df-tab-actionbar">
+        <div class="df-tab-actionbar" style="min-height: 58px;">
             <span class="df-tab-count-pill" id="planCountBadge"
                   th:text="${treatmentPlans != null ? treatmentPlans.size() : 0} + ' kế hoạch'">
                 0 kế hoạch
@@ -835,13 +835,6 @@
             </div>
 
             <div class="df-tab-actions">
-                <button type="button" class="df-tab-btn df-tab-btn-secondary"
-                        onclick="openReExamModal()" title="Hẹn ngày tái khám sau điều trị (SCR-18.1)">
-                    <i class="bi bi-calendar2-plus-fill"></i>
-                    <span>Hẹn tái khám</span>
-                    <span class="df-btn-badge df-num" id="sessionReExamCountBadge"
-                          th:text="${reExaminations != null ? reExaminations.size() : 0}">0</span>
-                </button>
                 <span th:if="${isClinicalLocked}" class="badge bg-secondary-subtle text-secondary border border-secondary px-3 py-2 rounded-pill fw-semibold">
                     <i class="bi bi-lock-fill me-1"></i>Đã khóa bệnh án (BR-EMR-02)
                 </span>
@@ -868,9 +861,9 @@
                                     <span class="tp-th-title">Tên kế hoạch điều trị</span>
                                 </div>
                             </th>
-                            <th data-col-id="period" data-default-width="195" data-min-width="160" style="width: 195px;">
+                            <th data-col-id="period" data-default-width="210" data-min-width="160" style="width: 210px;">
                                 <div class="tp-th-inner">
-                                    <span class="tp-th-title">Thời gian dự kiến</span>
+                                    <span class="tp-th-title">Thời gian thực hiện</span>
                                 </div>
                             </th>
                             <th data-col-id="cost" data-default-width="155" data-min-width="120" class="text-end" style="width: 155px;">
@@ -940,10 +933,8 @@
                                 </td>
                                 <td data-col-id="period">
                                     <div class="text-dark fw-semibold text-nowrap df-num" style="font-size: 12.5px;">
-                                        <i class="bi bi-calendar-event me-1 text-primary"></i>
-                                        <span th:text="${plan.startDate != null ? plan.startDate : '---'}">01/10/2026</span>
-                                        <span class="text-muted"> &rarr; </span>
-                                        <span th:text="${plan.expectedEndDate != null ? plan.expectedEndDate : '---'}">30/12/2026</span>
+                                        <i class="bi bi-calendar-check me-1 text-primary"></i>
+                                        <span th:text="${plan.executionPeriodDisplay != null ? plan.executionPeriodDisplay : 'Chưa thực hiện'}">Chưa thực hiện</span>
                                     </div>
                                 </td>
                                 <td data-col-id="cost" class="text-end df-num">

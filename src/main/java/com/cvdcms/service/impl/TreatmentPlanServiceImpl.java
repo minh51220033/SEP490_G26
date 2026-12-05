@@ -1411,12 +1411,19 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         int completedStages = 0;
         int totalItems = 0;
         int completedItems = 0;
+        LocalDate minExecutedDate = null;
+        LocalDate maxExecutedDate = null;
 
         List<TreatmentPlanStageResponseDTO> stageDTOs = new ArrayList<>();
         if (p.getStages() != null) {
             for (TreatmentPlanStageVO s : p.getStages()) {
                 if (s.getStatus() == TreatmentPlanStageStatus.COMPLETED) {
                     completedStages++;
+                }
+                if (s.getCompletedAt() != null) {
+                    LocalDate stDate = s.getCompletedAt().toLocalDate();
+                    if (minExecutedDate == null || stDate.isBefore(minExecutedDate)) minExecutedDate = stDate;
+                    if (maxExecutedDate == null || stDate.isAfter(maxExecutedDate)) maxExecutedDate = stDate;
                 }
 
                 BigDecimal stageTotalCost = BigDecimal.ZERO;
@@ -1441,6 +1448,29 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                                         ? svc.getProcedureDurationMinutes()
                                         : 30);
 
+                        LocalDateTime itemCompletedAt = it.getCompletedAt();
+                        if (itemCompletedAt == null && it.getStatus() == TreatmentPlanItemStatus.COMPLETED) {
+                            if (it.getPlanItemId() != null && performedServiceRepository != null) {
+                                List<PerformedService> doneServices = performedServiceRepository
+                                        .findByPlanItem_PlanItemIdAndStatusNot(it.getPlanItemId(), PerformedServiceStatus.CANCELLED);
+                                if (doneServices != null) {
+                                    itemCompletedAt = doneServices.stream()
+                                            .map(PerformedService::getCompletedAt)
+                                            .filter(Objects::nonNull)
+                                            .max(LocalDateTime::compareTo)
+                                            .orElse(null);
+                                }
+                            }
+                            if (itemCompletedAt == null) {
+                                itemCompletedAt = s.getCompletedAt();
+                            }
+                        }
+                        if (itemCompletedAt != null) {
+                            LocalDate itemDate = itemCompletedAt.toLocalDate();
+                            if (minExecutedDate == null || itemDate.isBefore(minExecutedDate)) minExecutedDate = itemDate;
+                            if (maxExecutedDate == null || itemDate.isAfter(maxExecutedDate)) maxExecutedDate = itemDate;
+                        }
+
                         itemDTOs.add(TreatmentPlanItemResponseDTO.builder()
                                 .planItemId(it.getPlanItemId())
                                 .serviceId(svc != null ? svc.getServiceId() : null)
@@ -1456,7 +1486,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                                 .status(it.getStatus() != null ? it.getStatus().name() : "PLANNED")
                                 .statusBadgeClass(getItemStatusBadgeClass(it.getStatus()))
                                 .statusDisplayName(getItemStatusDisplayName(it.getStatus()))
-                                .completedAt(it.getCompletedAt() != null ? it.getCompletedAt().format(DATE_TIME_FORMATTER) : null)
+                                .completedAt(itemCompletedAt != null ? itemCompletedAt.format(DATE_TIME_FORMATTER) : null)
                                 .estimatedDurationMinutes(estMins)
                                 .allowSameVisit(svc == null || !Boolean.FALSE.equals(svc.getAllowSameVisit()))
                                 .isParaclinical(svc != null && Boolean.TRUE.equals(svc.getIsParaclinical()))
@@ -1493,6 +1523,24 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
             progressPercent = (completedStages * 100) / totalStages;
         }
         TreatmentPlanStatus planStatus = p.getStatus() != null ? p.getStatus() : TreatmentPlanStatus.DRAFT;
+
+        LocalDate actualStart = minExecutedDate != null ? minExecutedDate : p.getStartDate();
+        String executionPeriodDisplay;
+        if (planStatus == TreatmentPlanStatus.COMPLETED) {
+            LocalDate actualEnd = maxExecutedDate != null ? maxExecutedDate : actualStart;
+            executionPeriodDisplay = (actualStart != null && actualEnd != null)
+                    ? (actualStart.format(DATE_FORMATTER) + " \u2192 " + actualEnd.format(DATE_FORMATTER))
+                    : "\u0110\u00e3 ho\u00e0n th\u00e0nh";
+        } else if (planStatus == TreatmentPlanStatus.CANCELLED) {
+            executionPeriodDisplay = minExecutedDate != null
+                    ? (minExecutedDate.format(DATE_FORMATTER) + " \u2192 \u0110\u00e3 h\u1ee7y")
+                    : "\u0110\u00e3 h\u1ee7y";
+        } else if (planStatus == TreatmentPlanStatus.IN_PROGRESS || minExecutedDate != null || completedItems > 0) {
+            executionPeriodDisplay = (actualStart != null ? actualStart.format(DATE_FORMATTER) : "---")
+                    + " \u2192 \u0110ang th\u1ef1c hi\u1ec7n";
+        } else {
+            executionPeriodDisplay = "Ch\u01b0a th\u1ef1c hi\u1ec7n";
+        }
 
         List<TreatmentPlanInstallmentDTO> installmentDTOs = new ArrayList<>();
         TreatmentPlanInstallmentDTO nextInstDTO = null;
@@ -1536,6 +1584,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                 .statusDisplayName(getPlanStatusDisplayName(planStatus))
                 .startDate(p.getStartDate() != null ? p.getStartDate().format(DATE_FORMATTER) : null)
                 .expectedEndDate(p.getExpectedEndDate() != null ? p.getExpectedEndDate().format(DATE_FORMATTER) : null)
+                .executionPeriodDisplay(executionPeriodDisplay)
                 .notes(p.getNotes())
                 .sentToAccounting(Boolean.TRUE.equals(p.getSentToAccounting()))
                 .sentToAccountingAt(p.getSentToAccountingAt() != null ? p.getSentToAccountingAt().format(DATE_TIME_FORMATTER) : null)

@@ -307,12 +307,6 @@
                         onclick="window.FT43 && window.FT43.openActiveHistory()">
                         <i class="bi bi-clock-history"></i><span>Nhật ký</span>
                     </button>
-                    <a th:if="${!(isClinicalLocked == true or isReadOnlyView == true)}"
-                       th:href="@{'/doctor/examination/' + ${visitToken} + '/treatment-plans/create?focus=today'}"
-                       id="ft43AddServicePlanLink"
-                       class="df-tab-btn df-tab-btn-primary text-decoration-none">
-                        <i class="bi bi-plus-lg"></i><span>Thêm / Phát sinh dịch vụ (KHDT)</span>
-                    </a>
                     <a th:href="@{/doctor/workflows}" id="ft43TemplatesLink" target="_blank"
                         class="df-tab-btn df-tab-btn-secondary">
                         <i class="bi bi-sliders"></i><span>Mẫu quy trình</span>
@@ -1033,11 +1027,12 @@
                     }
 
                     var pTotal = d.stepCount || 0;
+                    var isCompleted = Boolean(d.completed);
                     var isBooked = Boolean(bookedId && d.serviceId && Number(d.serviceId) === bookedId);
                     var itemMinutes = Number(d.estimatedDurationMinutes || 30);
                     var effectiveMinutes = Math.max(itemMinutes, Number(comboTotalMinutes || 0));
-                    var isDeferred = Boolean(!isBooked && !d.isParaclinical && (d.allowSameVisit === false || (waitingCount > 0 && effectiveMinutes > 45)));
-                    var needsHandover = (d.canPerform === false);
+                    var isDeferred = Boolean(!isCompleted && !isBooked && !d.isParaclinical && (d.allowSameVisit === false || (waitingCount > 0 && effectiveMinutes > 45)));
+                    var needsHandover = Boolean(!isCompleted && d.canPerform === false);
                     var pBadges = '';
                     if (needsHandover) {
                         pBadges += '<span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1" style="font-size:11px;" title="' + esc(d.capabilityReason || '') + '"><i class="bi bi-shield-lock me-1"></i>Cần BS chuyên môn</span>';
@@ -1052,9 +1047,15 @@
 
                     var startCall = 'window.FT43.startService(' + Number(d.serviceId) + ',' + (d.planItemId ? Number(d.planItemId) : 'null') + ',' + (d.planStageId ? Number(d.planStageId) : 'null') + ')';
                     var handoverCall = 'window.DFHandover && window.DFHandover.open(Number(this.getAttribute(\'data-service-id\')), this.getAttribute(\'data-service-name\'))';
-                    var clickableAttr = (state.locked || needsHandover) ? '' : (' onclick="' + startCall + '"');
+                    var clickableAttr = (state.locked || needsHandover || isCompleted) ? '' : (' onclick="' + startCall + '"');
+                    var doneCount = isCompleted ? pTotal : 0;
+                    var pctVal = isCompleted ? 100 : 0;
+                    var statusBadgeClass = isCompleted
+                        ? 'bg-success-subtle text-success border-success-subtle'
+                        : (needsHandover ? 'bg-danger-subtle text-danger border-danger-subtle' : 'bg-light text-secondary');
+                    var statusBadgeText = isCompleted ? 'Hoàn thành' : (needsHandover ? 'Chờ BS chuyên môn' : 'Chưa bắt đầu');
 
-                    return '<div class="wf-stage-item-row' + ((state.locked || needsHandover) ? '' : ' is-clickable') + '"' + clickableAttr + '>'
+                    return '<div class="wf-stage-item-row' + ((state.locked || needsHandover || isCompleted) ? '' : ' is-clickable') + '"' + clickableAttr + '>'
                         + '  <div class="flex-grow-1" style="min-width: 240px;">'
                         + '    <div class="d-flex align-items-center flex-wrap gap-1">'
                         + '      <span class="badge bg-light text-secondary border font-monospace fw-bold px-2 py-1">' + esc(stagePillLabel) + '</span>'
@@ -1063,27 +1064,29 @@
                         + bookedBadge
                         + pBadges
                         + '    </div>'
-                        + '    <div class="df-meta-tertiary mt-1">Chưa bắt đầu · ' + pTotal + ' bước trong quy trình</div>'
+                        + '    <div class="df-meta-tertiary mt-1">' + (isCompleted ? ('Đã hoàn thành · ' + pTotal + ' bước trong quy trình') : ('Chưa bắt đầu · ' + pTotal + ' bước trong quy trình')) + '</div>'
                         + '  </div>'
                         + '  <div class="d-flex align-items-center gap-3 flex-wrap">'
                         + '    <div class="df-num" style="width: 145px;">'
                         + '      <div class="d-flex align-items-center justify-content-between small mb-1">'
-                        + '        <span class="text-secondary fw-semibold">0/' + pTotal + ' bước</span>'
-                        + '        <strong class="text-secondary">0%</strong>'
+                        + '        <span class="text-secondary fw-semibold">' + doneCount + '/' + pTotal + ' bước</span>'
+                        + '        <strong class="' + (isCompleted ? 'text-primary' : 'text-secondary') + '">' + pctVal + '%</strong>'
                         + '      </div>'
-                        + '      <div class="progress" style="height: 6px;"><div class="progress-bar bg-success" role="progressbar" style="width: 0%;"></div></div>'
+                        + '      <div class="progress" style="height: 6px;"><div class="progress-bar bg-success" role="progressbar" style="width: ' + pctVal + '%;"></div></div>'
                         + '    </div>'
                         + '    <div style="min-width: 120px; text-align: center;">'
-                        + '      <span class="badge rounded-pill px-2 py-1 border fw-semibold ' + (needsHandover ? 'bg-danger-subtle text-danger border-danger-subtle' : 'bg-light text-secondary') + '">' + (needsHandover ? 'Chờ BS chuyên môn' : 'Chưa bắt đầu') + '</span>'
+                        + '      <span class="badge rounded-pill px-2 py-1 border fw-semibold ' + statusBadgeClass + '">' + statusBadgeText + '</span>'
                         + '    </div>'
                         + '    <div class="d-inline-flex align-items-center justify-content-end gap-2" style="min-width: 140px;" onclick="event.stopPropagation()">'
-                        + (state.locked
-                            ? '<span class="small text-muted">Đã khóa</span>'
-                            : (needsHandover
-                                ? '<button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1" style="font-size:12.5px;" data-service-id="' + Number(d.serviceId) + '" data-service-name="' + esc(d.stepName || d.serviceName || '') + '" onclick="' + handoverCall + '">'
-                                + '<i class="bi bi-arrow-left-right"></i><span>Chuyển BS</span></button>'
-                                : '<button type="button" class="btn df-btn-tonal-primary btn-sm rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1" style="font-size:12.5px;" onclick="' + startCall + '">'
-                                + '<i class="bi bi-play-fill"></i><span>Bắt đầu</span></button>'))
+                        + (isCompleted
+                            ? '<span class="badge bg-success-subtle text-success border fw-medium px-2 py-1"><i class="bi bi-check-circle-fill me-1"></i>Đã hoàn thành</span>'
+                            : (state.locked
+                                ? '<span class="small text-muted">Đã khóa</span>'
+                                : (needsHandover
+                                    ? '<button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1" style="font-size:12.5px;" data-service-id="' + Number(d.serviceId) + '" data-service-name="' + esc(d.stepName || d.serviceName || '') + '" onclick="' + handoverCall + '">'
+                                    + '<i class="bi bi-arrow-left-right"></i><span>Chuyển BS</span></button>'
+                                    : '<button type="button" class="btn df-btn-tonal-primary btn-sm rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1" style="font-size:12.5px;" onclick="' + startCall + '">'
+                                    + '<i class="bi bi-play-fill"></i><span>Bắt đầu</span></button>')))
                         + '    </div>'
                         + '  </div>'
                         + '</div>';
@@ -1151,6 +1154,11 @@
                                     if (d.status === 'PAUSED') pausedCount++;
                                     if (d.canCurrentDoctorPerform === false) hasHandoverNeeded = true;
                                 }
+                            } else if (d.completed) {
+                                allPendingHandover = false;
+                                totalSteps += (d.stepCount || 0);
+                                doneSteps += (d.stepCount || 0);
+                                completedStages++;
                             } else {
                                 totalSteps += (d.stepCount || 0);
                                 if (d.canPerform === false) hasHandoverNeeded = true;
@@ -1165,7 +1173,7 @@
                         var aggStatusLabel = 'Chưa bắt đầu';
                         var aggStatusClass = 'bg-light text-secondary';
                         if (completedStages === totalStages && totalStages > 0) {
-                            aggStatusLabel = 'Hoàn tất';
+                            aggStatusLabel = 'Hoàn thành';
                             aggStatusClass = 'bg-success-subtle text-success border-success-subtle';
                         } else if (inProgressCount > 0 || (completedStages > 0 && completedStages < totalStages)) {
                             aggStatusLabel = 'Đang thực hiện';
@@ -1312,7 +1320,7 @@
                                     var hasComboActiveWork = false;
                                     cItems.forEach(function (ci) {
                                         var cd = ci.data || {};
-                                        if (ci.kind === 'EXEC') {
+                                        if (ci.kind === 'EXEC' || cd.completed) {
                                             hasComboActiveWork = true;
                                             return;
                                         }

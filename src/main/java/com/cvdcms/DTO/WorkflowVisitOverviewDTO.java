@@ -57,5 +57,6 @@ public class WorkflowVisitOverviewDTO {
         private Boolean canPerform;
         private String capabilityReason;
         private Boolean requiresHandover;
+        private Boolean completed;
     }
 }
