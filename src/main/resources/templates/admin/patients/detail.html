@@ -554,7 +554,7 @@
                                 <tbody>
                                 <tr th:each="emr : ${emrRecords}">
                                     <td data-column-key="code">
-                                        <a th:href="@{/emr/records/{id}(id=${emr.recordId != null ? emr.recordId : emr.id})}" class="fw-bold text-primary text-decoration-none font-monospace" th:text="${emr.recordCode != null ? emr.recordCode : emr.code}">EMR-0001</a>
+                                        <a th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(emr.recordId != null ? emr.recordId : emr.id)})}" class="fw-bold text-primary text-decoration-none font-monospace" th:text="${emr.recordCode != null ? emr.recordCode : emr.code}">EMR-0001</a>
                                     </td>
                                     <td data-column-key="visit">
                                         <span class="badge bg-light text-dark border font-monospace" th:text="${emr.visit != null ? emr.visit.visitCode : (emr.visitCode ?: '—')}">VIS001</span>
@@ -572,10 +572,10 @@
                                     <td data-column-key="updated" class="small text-secondary" th:text="${emr.updatedAt != null ? #temporals.format(emr.updatedAt, 'dd/MM/yyyy HH:mm') : '—'}">01/01/2026</td>
                                     <td data-column-key="actions" class="text-end">
                                         <div class="d-inline-flex gap-1">
-                                            <a th:href="@{/emr/records/{id}(id=${emr.recordId != null ? emr.recordId : emr.id})}" class="btn btn-sm btn-outline-primary py-0 px-2" title="Xem chi tiết bệnh án điện tử MS: BA-18">
+                                            <a th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(emr.recordId != null ? emr.recordId : emr.id)})}" class="btn btn-sm btn-outline-primary py-0 px-2" title="Xem chi tiết bệnh án điện tử MS: BA-18">
                                                 <i class="bi bi-eye me-1"></i>Xem BAĐT
                                             </a>
-                                            <a th:href="@{/emr/records/{id}(id=${emr.recordId != null ? emr.recordId : emr.id}, print='true')}" target="_blank" class="btn btn-sm btn-outline-secondary py-0 px-2" title="In bệnh án BA-18">
+                                            <a th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(emr.recordId != null ? emr.recordId : emr.id)}, print='true')}" target="_blank" class="btn btn-sm btn-outline-secondary py-0 px-2" title="In bệnh án BA-18">
                                                 <i class="bi bi-printer"></i>
                                             </a>
                                         </div>

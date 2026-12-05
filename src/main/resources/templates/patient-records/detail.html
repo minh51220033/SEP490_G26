@@ -998,7 +998,7 @@
                     <li class="nav-item" role="presentation">
                         <button class="nav-link" id="tab-emr-btn" data-bs-toggle="tab" data-bs-target="#tab-emr"
                             type="button" role="tab" aria-controls="tab-emr" aria-selected="false">Bệnh án
-                            (BAĐT)</button>
+                        </button>
                     </li>
                     <li class="nav-item" role="presentation">
                         <button class="nav-link" id="tab-appointments-btn" data-bs-toggle="tab"
@@ -1060,10 +1060,7 @@
                         </ul>
                     </li>
 
-                    <!-- Nút Thêm mới động theo từng tab nằm gọn cuối hàng phải -->
-                    <li class="nav-item ms-auto" id="subheadActionContainer">
-                        <span id="tabActionSlot"></span>
-                    </li>
+
                 </ul>
 
                 <!-- =========================================================================
@@ -1487,7 +1484,7 @@
                                                 <th style="min-width: 175px;">Mã ca &amp; Ngày khám</th>
                                                 <th style="min-width: 210px;">Bác sĩ &amp; Chi nhánh</th>
                                                 <th style="min-width: 195px;">Chẩn đoán lâm sàng</th>
-                                                <th style="min-width: 240px;">Dịch vụ / Thủ thuật thực hiện</th>
+                                                <th style="min-width: 240px;">Dịch vụ đã hoàn thành</th>
                                                 <th class="text-center" style="min-width: 145px;">Trạng thái</th>
                                                 <th class="text-center" style="min-width: 180px;">Hồ sơ Bệnh án</th>
                                                 <th class="text-center" style="min-width: 185px;">Thao tác</th>
@@ -1553,20 +1550,9 @@
                                                         <div th:each="s : ${item.services}"
                                                             class="d-flex justify-content-between align-items-center gap-2 py-1 border-bottom"
                                                             style="border-color: #f1f5f9 !important; font-size: 13px;">
-                                                            <div>
-                                                                <span class="fw-semibold text-dark"
-                                                                    th:text="${s.serviceName}">Trám răng
-                                                                    composite</span>
-                                                                <!-- Hiển thị số răng nếu có -->
-                                                                <span
-                                                                    th:if="${s.toothNumber != null and !s.toothNumber.isBlank()}"
-                                                                    class="badge bg-secondary ms-1"
-                                                                    style="font-size: 10.5px;"
-                                                                    th:text="|Răng ${s.toothNumber}|">R16</span>
-                                                                <!-- Hiển thị số lượng -->
-                                                                <span class="text-muted ms-1"
-                                                                    th:text="|x${s.quantity}|">x1</span>
-                                                            </div>
+                                                            <span class="fw-semibold text-dark"
+                                                                th:text="${s.serviceName}">Trám răng
+                                                                composite</span>
                                                             <!-- Đã sửa lại chuẩn format tiền tệ VN và logic SpEL an toàn -->
                                                             <span class="fw-bold text-primary text-nowrap"
                                                                 th:text="|${#numbers.formatDecimal((s.totalAmount ?: 0), 1, 'POINT', 0, 'COMMA')} đ|">
@@ -1576,8 +1562,8 @@
                                                     </div>
                                                     <span
                                                         th:if="${item.services == null or #lists.isEmpty(item.services)}"
-                                                        class="text-muted small fst-italic">Chưa ghi nhận dịch vụ / thủ
-                                                        thuật</span>
+                                                        class="text-muted small fst-italic">Chưa có dịch vụ hoàn
+                                                        thành</span>
                                                 </td>
                                                 <td class="text-center text-nowrap">
                                                     <span class="dv-status-pill"
@@ -1590,7 +1576,7 @@
                                                 </td>
                                                 <td class="text-center text-nowrap">
                                                     <a th:if="${item.emrRecordId != null}"
-                                                        th:href="@{/emr/records/{id}(id=${item.emrRecordId})}"
+                                                        th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(item.emrRecordId)})}"
                                                         class="badge rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center gap-2 text-decoration-none text-nowrap"
                                                         style="background: #ecfdf5; color: #047857; border: 1.5px solid #6ee7b7; font-size: 12.5px;">
                                                         <i class="bi bi-file-earmark-medical-fill"></i>
@@ -1624,7 +1610,7 @@
                                                             <span>Chi tiết lượt khám</span>
                                                         </a>
                                                         <a th:if="${item.emrRecordId != null}"
-                                                            th:href="@{/emr/records/{id}(id=${item.emrRecordId})}"
+                                                            th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(item.emrRecordId)})}"
                                                             class="dv-equal-btn-secondary" title="Mở Hồ sơ bệnh án">
                                                             <i class="bi bi-file-earmark-medical-fill text-success"></i>
                                                             <span>Xem Bệnh án</span>
@@ -2235,7 +2221,7 @@
                                             <td class="text-center text-muted fw-bold" th:text="${stat.count}">1
                                             </td>
                                             <td class="text-nowrap">
-                                                <a th:href="@{/emr/records/{id}(id=${emr.id})}"
+                                                <a th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(emr.id)})}"
                                                     class="dv-code-pill mb-1" th:text="${emr.code}">EMR-001</a>
                                                 <div
                                                     class="text-muted small fw-semibold d-flex align-items-center gap-1 mt-1">
@@ -2287,12 +2273,12 @@
                                             </td>
                                             <td class="text-center text-nowrap">
                                                 <div class="d-inline-flex align-items-center gap-2">
-                                                    <a th:href="@{/emr/records/{id}(id=${emr.id})}"
+                                                    <a th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(emr.id)})}"
                                                         class="dv-equal-btn-primary" title="Mở hồ sơ BAĐT">
                                                         <i class="bi bi-folder2-open"></i>
                                                         <span>Mở hồ sơ</span>
                                                     </a>
-                                                    <a th:href="@{/emr/records/{id}/print(id=${emr.id})}"
+                                                    <a th:href="@{/emr/records/{id}/print(id=${idCodec.encodeEmr(emr.id)})}"
                                                         target="_blank" class="dv-equal-btn-secondary" title="In BA-18">
                                                         <i class="bi bi-printer"></i>
                                                     </a>
@@ -2300,12 +2286,12 @@
                                             </td>
                                             <td class="dv-floating-actions-track">
                                                 <div class="dv-floating-actions-bar" onclick="event.stopPropagation()">
-                                                    <a th:href="@{/emr/records/{id}(id=${emr.id})}"
+                                                    <a th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(emr.id)})}"
                                                         class="dv-equal-btn-primary" title="Mở hồ sơ BAĐT">
                                                         <i class="bi bi-folder2-open"></i>
                                                         <span>Mở hồ sơ</span>
                                                     </a>
-                                                    <a th:href="@{/emr/records/{id}/print(id=${emr.id})}"
+                                                    <a th:href="@{/emr/records/{id}/print(id=${idCodec.encodeEmr(emr.id)})}"
                                                         target="_blank" class="dv-equal-btn-secondary" title="In BA-18">
                                                         <i class="bi bi-printer"></i>
                                                         <span>In BA-18</span>
@@ -4647,39 +4633,39 @@
     <div id="printInstructionSection" class="d-none">
         <div style="font-family: Arial, sans-serif; padding: 24px; color: #1e293b; max-width: 800px; margin: 0 auto;">
             <div
-                style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0284c7; padding-bottom: 12px; margin-bottom: 18px;">
+                style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #000000; padding-bottom: 10px; margin-bottom: 14px; color: #000000;">
                 <div>
-                    <h2 style="margin: 0; color: #0284c7; font-size: 20px; font-weight: bold;">HỆ THỐNG NHA KHOA
+                    <h2 style="margin: 0; color: #000000; font-size: 18px; font-weight: bold;">HỆ THỐNG NHA KHOA
                         CƯỜNG VIỆT</h2>
-                    <div style="font-size: 12px; color: #64748b; margin-top: 4px;">Cơ sở: <span
+                    <div style="font-size: 12px; color: #000000; margin-top: 3px;">Cơ sở: <span
                             th:text="${patient.branchName ?: 'Phòng khám Chuyên khoa Răng Hàm Mặt'}">Chi nhánh</span>
                         &bull; Hotline: 1900 6868</div>
                 </div>
                 <div style="text-align: right;">
-                    <div style="font-size: 16px; font-weight: bold; color: #0f172a;">PHIẾU DẶN DÒ SAU ĐIỀU TRỊ</div>
+                    <div style="font-size: 16px; font-weight: bold; color: #000000;">PHIẾU DẶN DÒ SAU ĐIỀU TRỊ</div>
                 </div>
             </div>
             <div
-                style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin-bottom: 18px; font-size: 13px;">
-                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                style="padding: 4px 0 12px 0; margin-bottom: 12px; border-bottom: 1px solid #000000; font-size: 13px; color: #000000;">
+                <div style="display: flex; justify-content: space-between;">
                     <div>Họ và tên: <strong th:text="${patient.fullName}">Nguyễn Văn A</strong></div>
                     <div>Mã KH: <strong th:text="${patient.code}">KH1001</strong></div>
                     <div>SĐT: <strong th:text="${patient.phoneNumber}">0912345678</strong></div>
                 </div>
             </div>
             <div
-                style="border: 1.5px solid #0284c7; border-radius: 8px; padding: 14px 18px; margin-bottom: 18px; background: #f0f9ff;">
-                <h4 style="margin: 0 0 8px 0; color: #0284c7; font-size: 14px; text-transform: uppercase;">Lời dặn riêng
+                style="padding: 4px 0 12px 0; margin-bottom: 12px; border-bottom: 1px solid #000000; color: #000000;">
+                <h4 style="margin: 0 0 6px 0; color: #000000; font-size: 13.5px; font-weight: bold; text-transform: uppercase;">Lời dặn riêng
                     của Bác sĩ điều trị:</h4>
                 <div id="printDoctorAdviceText"
-                    style="font-size: 13.5px; line-height: 1.6; color: #0f172a; white-space: pre-wrap;"
+                    style="font-size: 13.5px; line-height: 1.6; color: #000000; white-space: pre-wrap;"
                     th:text="${(visits != null and !#lists.isEmpty(visits) and visits[0].notes != null and !visits[0].notes.isBlank()) ? visits[0].notes : ((prescriptions != null and !#lists.isEmpty(prescriptions) and prescriptions[0].adviceNotes != null) ? prescriptions[0].adviceNotes : 'Bệnh nhân tuân thủ chế độ dùng thuốc và chăm sóc răng miệng tiêu chuẩn.')}">
                     Uống thuốc đúng giờ theo đơn...
                 </div>
             </div>
             <div
-                style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px; font-size: 12.5px; line-height: 1.55;">
-                <h4 style="margin: 0 0 8px 0; color: #334155; font-size: 13px; text-transform: uppercase;">Chế độ chăm
+                style="padding: 4px 0 10px 0; margin-bottom: 16px; font-size: 12.5px; line-height: 1.55; color: #000000;">
+                <h4 style="margin: 0 0 6px 0; color: #000000; font-size: 13px; font-weight: bold; text-transform: uppercase;">Chế độ chăm
                     sóc &amp; Vệ sinh tại nhà tiêu chuẩn:</h4>
                 <p style="margin: 4px 0;">&bull; <strong>Cắn gòn:</strong> Cắn chặt gạc 45 - 60 phút sau can thiệp.
                     Không khạc nhổ, không đưa lưỡi/vật lạ vào vết thương.</p>

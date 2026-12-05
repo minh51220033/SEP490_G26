@@ -324,6 +324,7 @@ public class DoctorRecordService {
                     .map(ExaminationDiagnosis::getDiagnosisText).toList();
 
             List<TreatmentServiceItem> svcList = performed.findByVisitIdWithDetails(vid).stream()
+                    .filter(p -> p.getStatus() == null || p.getStatus() == com.cvdcms.entity.enums.PerformedServiceStatus.COMPLETED)
                     .map(p -> new TreatmentServiceItem(
                             p.getPerformedId(),
                             p.getService() != null ? p.getService().getServiceName() : "Dịch vụ nha khoa",

@@ -234,22 +234,22 @@
     <!-- TEMPLATE IN PHIẾU DẶN DÒ CHO BỆNH NHÂN (ẨN, DÙNG ĐỂ PRINT)            -->
     <!-- ===================================================================== -->
     <div id="printInstructionSection" class="d-none">
-        <div style="font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; padding: 24px; color: #1e293b; max-width: 800px; margin: 0 auto;">
+        <div style="font-family: 'Times New Roman', Arial, sans-serif; padding: 16px 20px; color: #000000; max-width: 780px; margin: 0 auto;">
             <!-- Header phòng khám -->
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0284c7; padding-bottom: 12px; margin-bottom: 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.5px solid #000000; padding-bottom: 10px; margin-bottom: 14px;">
                 <div>
-                    <h2 style="margin: 0; color: #0284c7; font-size: 20px; font-weight: bold;">HỆ THỐNG NHA KHOA CƯỜNG VIỆT</h2>
-                    <div style="font-size: 12px; color: #64748b; margin-top: 4px;">Cơ sở: <span th:text="${visit != null and visit.branch != null ? visit.branch.branchName : 'Phòng khám Chuyên khoa Răng Hàm Mặt'}">Chi nhánh</span> &bull; Hotline: 1900 6868</div>
+                    <h2 style="margin: 0; color: #000000; font-size: 18px; font-weight: bold;">HỆ THỐNG NHA KHOA CƯỜNG VIỆT</h2>
+                    <div style="font-size: 12px; color: #000000; margin-top: 3px;">Cơ sở: <span th:text="${visit != null and visit.branch != null ? visit.branch.branchName : 'Phòng khám Chuyên khoa Răng Hàm Mặt'}">Chi nhánh</span> &bull; Hotline: 1900 6868</div>
                 </div>
                 <div style="text-align: right;">
-                    <div style="font-size: 16px; font-weight: bold; color: #0f172a;">PHIẾU DẶN DÒ SAU ĐIỀU TRỊ</div>
-                    <div style="font-size: 12px; color: #64748b;" th:text="${visit != null and visit.visitCode != null ? 'Mã ca khám: ' + visit.visitCode : ''}">Mã ca khám</div>
+                    <div style="font-size: 16px; font-weight: bold; color: #000000;">PHIẾU DẶN DÒ SAU ĐIỀU TRỊ</div>
+                    <div style="font-size: 12px; color: #000000; margin-top: 3px;" th:text="${visit != null and visit.visitCode != null ? 'Mã ca khám: ' + visit.visitCode : ''}">Mã ca khám</div>
                 </div>
             </div>
 
             <!-- Thông tin bệnh nhân -->
-            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin-bottom: 18px; font-size: 13px;">
-                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+            <div style="padding: 4px 0 12px 0; margin-bottom: 12px; border-bottom: 1px solid #000000; font-size: 13px; color: #000000;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
                     <div>Họ và tên: <strong th:text="${patient != null ? patient.fullName : 'Bệnh nhân'}">Nguyễn Văn A</strong></div>
                     <div>Mã KH: <strong th:text="${patient != null ? patient.patientCode : '---'}">KH1001</strong></div>
                     <div>SĐT: <strong th:text="${patient != null ? patient.phoneNumber : '---'}">0912345678</strong></div>
@@ -261,17 +261,17 @@
             </div>
 
             <!-- Lời dặn riêng của bác sĩ -->
-            <div style="border: 1.5px solid #0284c7; border-radius: 8px; padding: 14px 18px; margin-bottom: 18px; background: #f0f9ff;">
-                <h4 style="margin: 0 0 8px 0; color: #0284c7; font-size: 14px; text-transform: uppercase;">Lời dặn riêng của Bác sĩ điều trị:</h4>
-                <div id="printDoctorAdviceText" style="font-size: 13.5px; line-height: 1.6; color: #0f172a; white-space: pre-wrap;"
+            <div style="padding: 4px 0 12px 0; margin-bottom: 12px; border-bottom: 1px solid #000000;">
+                <h4 style="margin: 0 0 6px 0; color: #000000; font-size: 13.5px; font-weight: bold; text-transform: uppercase;">Lời dặn riêng của Bác sĩ điều trị:</h4>
+                <div id="printDoctorAdviceText" style="font-size: 13.5px; line-height: 1.6; color: #000000; white-space: pre-wrap;"
                      th:text="${(visit != null and visit.notes != null and !visit.notes.isEmpty() and !visit.notes.contains('BR-EMR-02') and !visit.notes.contains('hoàn tất khám lâm sàng')) ? visit.notes : ((prescriptions != null and !prescriptions.isEmpty() and prescriptions[0].adviceNotes != null) ? prescriptions[0].adviceNotes : 'Bệnh nhân tuân thủ chế độ dùng thuốc và chăm sóc răng miệng tiêu chuẩn.')}">
                     Uống thuốc đúng giờ theo đơn...
                 </div>
             </div>
 
             <!-- Chế độ chăm sóc tiêu chuẩn -->
-            <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px; font-size: 12.5px; line-height: 1.55;">
-                <h4 style="margin: 0 0 8px 0; color: #334155; font-size: 13px; text-transform: uppercase;">Chế độ chăm sóc &amp; Vệ sinh tại nhà tiêu chuẩn:</h4>
+            <div style="padding: 4px 0 10px 0; margin-bottom: 18px; font-size: 12.5px; line-height: 1.55; color: #000000;">
+                <h4 style="margin: 0 0 6px 0; color: #000000; font-size: 13px; font-weight: bold; text-transform: uppercase;">Chế độ chăm sóc &amp; Vệ sinh tại nhà tiêu chuẩn:</h4>
                 <p style="margin: 4px 0;">&bull; <strong>Cắn gòn:</strong> Cắn chặt gạc 45 - 60 phút sau can thiệp. Không khạc nhổ, không đưa lưỡi/vật lạ vào vết thương.</p>
                 <p style="margin: 4px 0;">&bull; <strong>Chườm má:</strong> Chườm lạnh trong 24 giờ đầu (15 phút chườm, 15 phút nghỉ). Ngày thứ 2 trở đi chườm ấm.</p>
                 <p style="margin: 4px 0;">&bull; <strong>Ăn uống:</strong> Ăn thức ăn mềm, lỏng, nguội (cháo, súp). Tránh đồ ăn cay nóng, đồ cứng/dai. Không uống rượu bia, không hút thuốc lá.</p>
@@ -279,13 +279,13 @@
             </div>
 
             <!-- Chữ ký & Hotline -->
-            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 24px;">
-                <div style="font-size: 12px; color: #e11d48; line-height: 1.4;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 20px; color: #000000;">
+                <div style="font-size: 12px; color: #000000; line-height: 1.4;">
                     <strong>HOTLINE KHẨN CẤP 24/7: 1900 6868</strong><br>
                     Liên hệ ngay nếu sốt cao &gt; 38.5&deg;C hoặc chảy máu kéo dài &gt; 2 giờ.
                 </div>
-                <div style="text-align: center; width: 200px;">
-                    <div style="font-size: 12px; color: #64748b;">Hà Nội, ngày ... tháng ... năm 20...</div>
+                <div style="text-align: center; width: 200px; color: #000000;">
+                    <div style="font-size: 12px; color: #000000;">Hà Nội, ngày ... tháng ... năm 20...</div>
                     <div style="font-size: 13px; font-weight: bold; margin-top: 4px;">BÁC SĨ ĐIỀU TRỊ</div>
                     <div style="height: 50px;"></div>
                     <div style="font-size: 13px; font-weight: bold;" th:text="${visit != null and visit.primaryDoctor != null ? visit.primaryDoctor.fullName : 'Bác sĩ'}">BS. Lê Hoàng Nam</div>

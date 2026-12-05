@@ -2338,8 +2338,8 @@
                                 });
                                 if (emrRes.ok) {
                                     const emrData = await emrRes.json();
-                                    if (emrData && emrData.id) {
-                                        window.location.href = '/emr/records/' + emrData.id;
+                                    if (emrData && (emrData.token || emrData.id)) {
+                                        window.location.href = '/emr/records/' + (emrData.token || emrData.id);
                                         return;
                                     }
                                 }

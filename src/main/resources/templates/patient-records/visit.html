@@ -778,7 +778,7 @@
                             </a>
 
                             <a th:if="${emrRecord != null and canViewClinical}"
-                               th:href="@{/emr/records/{id}(id=${emrRecord.recordId})}"
+                               th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(emrRecord.recordId)})}"
                                class="vc-btn-sm vc-btn-tonal">
                                 <i class="bi bi-journal-medical"></i>
                                 <span>BAĐT</span>
@@ -1403,18 +1403,18 @@
                                                 <div class="text-muted mb-3"
                                                      th:text="'Phiên bản v' + ${emrRecord.currentVersionNumber} + (${emrRecord.updatedAt != null ? ' · ' + #temporals.format(emrRecord.updatedAt, 'dd/MM/yyyy HH:mm') : ''})">v1</div>
                                                 <div class="d-flex gap-2 flex-wrap">
-                                                    <a th:if="${canViewClinical}" th:href="@{/emr/records/{id}(id=${emrRecord.recordId})}" class="vc-btn-sm vc-btn-tonal">
+                                                    <a th:if="${canViewClinical}" th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(emrRecord.recordId)})}" class="vc-btn-sm vc-btn-tonal">
                                                         <i class="bi bi-eye"></i> Mở BAĐT
                                                     </a>
                                                     <form th:if="${(canManageEmr != null ? canManageEmr : canPerformClinical) and emrRecord.status != null and (emrRecord.status.name() == 'DRAFT' or emrRecord.status.name() == 'AMENDMENT_DRAFT' or emrRecord.status.name() == 'READY_TO_LOCK')}"
-                                                          th:action="@{/emr/records/{id}/sync(id=${emrRecord.recordId})}" method="post" class="d-inline">
+                                                          th:action="@{/emr/records/{id}/sync(id=${idCodec.encodeEmr(emrRecord.recordId)})}" method="post" class="d-inline">
                                                         <button type="submit" class="vc-btn-sm"><i class="bi bi-arrow-repeat"></i> Đồng bộ</button>
                                                     </form>
                                                 </div>
                                             </div>
                                             <div th:unless="${emrRecord != null}">
                                                 <p class="text-muted mb-2">Lượt khám chưa khởi tạo Bệnh án điện tử.</p>
-                                                <a th:if="${canManageEmr != null ? canManageEmr : canPerformClinical}" th:href="@{/emr/records/from-visit/{id}(id=${visit.id})}" class="vc-btn-sm vc-btn-tonal">
+                                                <a th:if="${canManageEmr != null ? canManageEmr : canPerformClinical}" th:href="@{/emr/records/from-visit/{id}(id=${idCodec.encodeVisit(visit.id)})}" class="vc-btn-sm vc-btn-tonal">
                                                     <i class="bi bi-plus-circle"></i> Tạo BAĐT
                                                 </a>
                                             </div>

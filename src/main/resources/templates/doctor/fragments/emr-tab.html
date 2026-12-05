@@ -11,13 +11,13 @@
             <!-- HEADER BAR -->
             <div class="df-tab-actionbar is-right-only" th:if="${visit != null}">
                 <div class="df-tab-actions">
-                    <a th:if="${visitEmrRecord != null}" th:href="@{/emr/records/{id}(id=${visitEmrRecord.recordId})}"
+                    <a th:if="${visitEmrRecord != null}" th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(visitEmrRecord.recordId)})}"
                         class="df-tab-btn df-tab-btn-primary">
                         <i class="bi bi-file-earmark-medical"></i>
                         <span>Mở bệnh án ca này</span>
                     </a>
                     <a th:if="${visitEmrRecord == null}"
-                        th:href="@{/emr/records/from-visit/{visitId}(visitId=${visit.visitId})}"
+                        th:href="@{/emr/records/from-visit/{visitId}(visitId=${idCodec.encodeVisit(visit.visitId)})}"
                         class="df-tab-btn df-tab-btn-primary">
                         <i class="bi bi-plus-circle"></i>
                         <span>Tạo / Mở bệnh án ca này</span>
@@ -25,56 +25,7 @@
                 </div>
             </div>
 
-            <!-- CURRENT VISIT EMR SUMMARY -->
-            <div class="px-4 py-3 border-bottom" style="background: #ffffff;">
-                <div th:if="${visitEmrRecord != null}"
-                    class="d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 rounded-3 border"
-                    style="background: #f0f9ff; border-color: #bae6fd !important;">
-                    <div class="d-flex flex-wrap align-items-center gap-3">
-                        <div>
-                            <div class="small text-secondary">Bệnh án ca khám hiện tại</div>
-                            <div class="fw-bold text-dark df-num" th:text="${visitEmrRecord.recordCode}">EMR-0001</div>
-                        </div>
-                        <span class="badge rounded-pill px-3 py-2 fw-semibold"
-                            th:classappend="${visitEmrRecord.status != null and visitEmrRecord.status.name() == 'SIGNED'} ? 'bg-success-subtle text-success border border-success-subtle' : (${visitEmrRecord.status != null and visitEmrRecord.status.name() == 'READY_TO_LOCK'} ? 'bg-info-subtle text-info-emphasis border border-info-subtle' : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle')"
-                            th:text="${visitEmrRecord.status != null ? visitEmrRecord.status.displayName : 'Bản nháp'}">
-                            Bản nháp
-                        </span>
-                        <span class="badge bg-white text-dark border rounded-pill px-3 py-2 df-num"
-                            th:text="${'Phiên bản v' + (visitEmrRecord.currentVersionNumber != null ? visitEmrRecord.currentVersionNumber : 1)}">
-                            Phiên bản v1
-                        </span>
-                        <span class="small text-secondary df-num" th:if="${visitEmrRecord.updatedAt != null}">
-                            Cập nhật:
-                            <strong class="text-dark"
-                                th:text="${#temporals.format(visitEmrRecord.updatedAt, 'dd/MM/yyyy HH:mm')}">23/11/2026
-                                10:00</strong>
-                        </span>
-                    </div>
-                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <a th:href="@{/emr/records/{id}/export.json(id=${visitEmrRecord.recordId})}" target="_blank"
-                            class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-2 fw-semibold">
-                            <i class="bi bi-filetype-json me-1"></i>Xuất JSON
-                        </a>
-                        <a th:href="@{/emr/records/{id}(id=${visitEmrRecord.recordId})}"
-                            class="btn btn-sm btn-outline-primary rounded-pill px-3 py-2 fw-semibold">
-                            <i class="bi bi-box-arrow-up-right me-1"></i>Xem chi tiết &amp; In BAĐT
-                        </a>
-                    </div>
-                </div>
 
-                <div th:if="${visitEmrRecord == null}"
-                    class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 rounded-3 border"
-                    style="background: #f8fafc;">
-                    <div class="small text-secondary d-flex align-items-center gap-2">
-                        <i class="bi bi-info-circle text-primary"></i>
-                        <span>Ca khám hiện tại (<strong class="text-dark df-num"
-                                th:text="${visit != null ? visit.visitCode : '---'}">---</strong>) chưa khởi tạo hồ sơ
-                            bệnh án điện tử. Bấm <strong>Tạo / Mở bệnh án ca này</strong> ở góc phải để khởi tạo từ dữ
-                            liệu khám.</span>
-                    </div>
-                </div>
-            </div>
 
             <!-- PATIENT EMR HISTORY TABLE -->
             <div class="p-4">
@@ -106,7 +57,7 @@
                             </tr>
                             <tr th:each="emr : ${patientEmrRecords}">
                                 <td class="df-num">
-                                    <a th:href="@{/emr/records/{id}(id=${emr.recordId})}"
+                                    <a th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(emr.recordId)})}"
                                         class="fw-bold text-primary text-decoration-none"
                                         th:text="${emr.recordCode}">EMR-001</a>
                                 </td>
@@ -137,7 +88,7 @@
                                     </span>
                                 </td>
                                 <td class="text-center">
-                                    <a th:href="@{/emr/records/{id}(id=${emr.recordId})}"
+                                    <a th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(emr.recordId)})}"
                                         class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold">
                                         Xem / Mở
                                     </a>

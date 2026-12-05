@@ -94,8 +94,31 @@ public class EmrPageController {
         return "emr/list";
     }
 
-    @GetMapping("/{recordId}")
-    public String detail(HttpSession session, Model model, @PathVariable Long recordId) {
+    private Long decodeEmrRef(String recordRef) {
+        com.cvdcms.security.UrlIdCodec codec = urlIdCodec != null ? urlIdCodec : com.cvdcms.security.UrlIdCodec.shared();
+        return codec.decodeEmrOrThrow(recordRef);
+    }
+
+    private String encodeEmrRef(Long recordId) {
+        com.cvdcms.security.UrlIdCodec codec = urlIdCodec != null ? urlIdCodec : com.cvdcms.security.UrlIdCodec.shared();
+        return codec.encodeEmr(recordId);
+    }
+
+    private Long decodeVisitRefOrId(String visitRef) {
+        if (visitRef != null && visitRef.startsWith("vid_")) {
+            com.cvdcms.security.UrlIdCodec codec = urlIdCodec != null ? urlIdCodec : com.cvdcms.security.UrlIdCodec.shared();
+            return codec.decodeVisitOrThrow(visitRef);
+        }
+        try {
+            return Long.parseLong(visitRef);
+        } catch (NumberFormatException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Đường dẫn không hợp lệ hoặc đã hết hạn.");
+        }
+    }
+
+    @GetMapping("/{recordRef}")
+    public String detail(HttpSession session, Model model, @PathVariable String recordRef) {
+        Long recordId = decodeEmrRef(recordRef);
         model.addAttribute("detail", service.detail(session, recordId));
         return "emr/detail";
     }
@@ -105,7 +128,7 @@ public class EmrPageController {
         try {
             Long id = service.getOrCreate(session, visitId);
             redirect.addFlashAttribute("success", "Đã mở / tạo bản nháp bệnh án điện tử.");
-            return "redirect:/emr/records/" + id;
+            return "redirect:/emr/records/" + encodeEmrRef(id);
         } catch (RuntimeException ex) {
             redirect.addFlashAttribute("error", message(ex));
             redirect.addFlashAttribute("documentError", message(ex));
@@ -113,11 +136,11 @@ public class EmrPageController {
         }
     }
 
-    @GetMapping("/from-visit/{visitId}")
-    public String fromVisitGet(HttpSession session, @PathVariable Long visitId, RedirectAttributes redirect) {
+    @GetMapping("/from-visit/{visitRef}")
+    public String fromVisitGet(HttpSession session, @PathVariable String visitRef, RedirectAttributes redirect) {
         try {
-            Long id = service.getOrCreate(session, visitId);
-            return "redirect:/emr/records/" + id;
+            Long id = service.getOrCreate(session, decodeVisitRefOrId(visitRef));
+            return "redirect:/emr/records/" + encodeEmrRef(id);
         } catch (RuntimeException ex) {
             redirect.addFlashAttribute("error", message(ex));
             redirect.addFlashAttribute("documentError", message(ex));
@@ -125,12 +148,12 @@ public class EmrPageController {
         }
     }
 
-    @PostMapping("/from-visit/{visitId}")
-    public String fromVisitPost(HttpSession session, @PathVariable Long visitId, RedirectAttributes redirect) {
+    @PostMapping("/from-visit/{visitRef}")
+    public String fromVisitPost(HttpSession session, @PathVariable String visitRef, RedirectAttributes redirect) {
         try {
-            Long id = service.getOrCreate(session, visitId);
+            Long id = service.getOrCreate(session, decodeVisitRefOrId(visitRef));
             redirect.addFlashAttribute("success", "Đã mở / tạo bản nháp bệnh án điện tử từ ca khám.");
-            return "redirect:/emr/records/" + id;
+            return "redirect:/emr/records/" + encodeEmrRef(id);
         } catch (RuntimeException ex) {
             redirect.addFlashAttribute("error", message(ex));
             redirect.addFlashAttribute("documentError", message(ex));
@@ -138,21 +161,24 @@ public class EmrPageController {
         }
     }
 
-    @PostMapping(path = {"/{recordId}/refresh", "/{recordId}/sync-examination", "/{recordId}/sync"})
-    public String refresh(HttpSession session, @PathVariable Long recordId, RedirectAttributes redirect) {
+    @PostMapping(path = {"/{recordRef}/refresh", "/{recordRef}/sync-examination", "/{recordRef}/sync"})
+    public String refresh(HttpSession session, @PathVariable String recordRef, RedirectAttributes redirect) {
+        Long recordId = decodeEmrRef(recordRef);
         return run(recordId, redirect, "Đã đồng bộ lại dữ liệu khám nguồn mới nhất.",
                 () -> service.refresh(session, recordId));
     }
 
-    @PostMapping("/{recordId}/patient-demographics")
-    public String updatePatientDemographics(HttpSession session, @PathVariable Long recordId,
+    @PostMapping("/{recordRef}/patient-demographics")
+    public String updatePatientDemographics(HttpSession session, @PathVariable String recordRef,
             @RequestParam Map<String, String> fields, RedirectAttributes redirect) {
+        Long recordId = decodeEmrRef(recordRef);
         return run(recordId, redirect, "Đã cập nhật thông tin hành chính bệnh nhân.",
                 () -> service.updatePatientDemographics(session, recordId, fields));
     }
 
-    @PostMapping(path = {"/{recordId}/delete", "/{recordId}/soft-delete"})
-    public String deleteRecord(HttpSession session, @PathVariable Long recordId, RedirectAttributes redirect) {
+    @PostMapping(path = {"/{recordRef}/delete", "/{recordRef}/soft-delete"})
+    public String deleteRecord(HttpSession session, @PathVariable String recordRef, RedirectAttributes redirect) {
+        Long recordId = decodeEmrRef(recordRef);
         Long patientId = null;
         try {
             var d = service.detail(session, recordId);
@@ -173,8 +199,9 @@ public class EmrPageController {
         return "redirect:/doctor/patient-records";
     }
 
-    @PostMapping("/{recordId}/validate")
-    public String validate(HttpSession session, @PathVariable Long recordId, RedirectAttributes redirect) {
+    @PostMapping("/{recordRef}/validate")
+    public String validate(HttpSession session, @PathVariable String recordRef, RedirectAttributes redirect) {
+        Long recordId = decodeEmrRef(recordRef);
         try {
             var result = service.validate(session, recordId);
             if (result.ready()) redirect.addFlashAttribute("success", "Hồ sơ đầy đủ và sẵn sàng khóa.");
@@ -182,59 +209,51 @@ public class EmrPageController {
         } catch (RuntimeException ex) {
             redirect.addFlashAttribute("error", message(ex));
         }
-        return "redirect:/emr/records/" + recordId;
+        return "redirect:/emr/records/" + encodeEmrRef(recordId);
     }
 
-    @PostMapping("/{recordId}/lock")
-    public String lock(HttpSession session, @PathVariable Long recordId, RedirectAttributes redirect) {
+    @PostMapping("/{recordRef}/lock")
+    public String lock(HttpSession session, @PathVariable String recordRef, RedirectAttributes redirect) {
+        Long recordId = decodeEmrRef(recordRef);
         return run(recordId, redirect, "Đã khóa phiên bản. Nội dung không còn được chỉnh sửa.",
                 () -> service.lock(session, recordId));
     }
 
-    @PostMapping(path = {"/{recordId}/doctor-sign", "/{recordId}/doctor-sign-test"})
-    public String doctorSign(HttpSession session, @PathVariable Long recordId,
+    @PostMapping(path = {"/{recordRef}/doctor-sign", "/{recordRef}/doctor-sign-test"})
+    public String doctorSign(HttpSession session, @PathVariable String recordRef,
             @RequestParam(defaultValue = "false") boolean confirmed, RedirectAttributes redirect) {
+        Long recordId = decodeEmrRef(recordRef);
         return run(recordId, redirect, "Đã hoàn tất chứng thực chữ ký số của bác sĩ điều trị.",
                 () -> service.doctorSign(session, recordId, confirmed));
     }
 
-    @PostMapping("/{recordId}/amendments")
-    public String amendment(HttpSession session, @PathVariable Long recordId,
+    @PostMapping("/{recordRef}/amendments")
+    public String amendment(HttpSession session, @PathVariable String recordRef,
             @RequestParam String reason, RedirectAttributes redirect) {
+        Long recordId = decodeEmrRef(recordRef);
         return run(recordId, redirect, "Đã tạo phiên bản sửa đổi mới.",
                 () -> service.createAmendment(session, recordId, reason));
     }
 
-    @PostMapping("/{recordId}/documents/{documentCode}")
-    public String updateDocument(HttpSession session, @PathVariable Long recordId,
+    @PostMapping("/{recordRef}/documents/{documentCode}")
+    public String updateDocument(HttpSession session, @PathVariable String recordRef,
             @PathVariable String documentCode, @RequestParam Map<String, String> fields,
             RedirectAttributes redirect) {
+        Long recordId = decodeEmrRef(recordRef);
         try {
             service.updateDocument(session, recordId, documentCode, fields);
             redirect.addFlashAttribute("success", "Đã lưu nội dung bổ sung của biểu mẫu.");
         } catch (RuntimeException ex) {
             redirect.addFlashAttribute("error", message(ex));
         }
-        return "redirect:/emr/records/" + recordId + "?document=" + documentCode + "&mode=edit";
+        return "redirect:/emr/records/" + encodeEmrRef(recordId) + "?document=" + documentCode + "&mode=edit";
     }
 
-    @GetMapping("/{recordId}/export.json")
+    @GetMapping("/{recordRef}/attachments/{attachmentId}")
     @ResponseBody
-    public ResponseEntity<byte[]> exportJson(HttpSession session, @PathVariable Long recordId) {
-        String json = service.exportJson(session, recordId);
-        byte[] body = json.getBytes(StandardCharsets.UTF_8);
-        return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=emr-" + recordId + "-vietnamese.json")
-                .contentLength(body.length)
-                .body(body);
-    }
-
-    @GetMapping("/{recordId}/attachments/{attachmentId}")
-    @ResponseBody
-    public ResponseEntity<byte[]> attachment(HttpSession session, @PathVariable Long recordId,
+    public ResponseEntity<byte[]> attachment(HttpSession session, @PathVariable String recordRef,
             @PathVariable Long attachmentId) {
+        Long recordId = decodeEmrRef(recordRef);
         var file = service.downloadAttachment(session, recordId, attachmentId);
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(file.mimeType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=emr-attachment-" + attachmentId)
@@ -249,7 +268,7 @@ public class EmrPageController {
         } catch (RuntimeException ex) {
             redirect.addFlashAttribute("error", message(ex));
         }
-        return "redirect:/emr/records/" + recordId;
+        return "redirect:/emr/records/" + encodeEmrRef(recordId);
     }
 
     private String message(RuntimeException ex) {
