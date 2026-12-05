@@ -100,11 +100,42 @@ public class ResourceAssignmentAdminService {
 
     @Transactional(readOnly = true)
     public List<DoctorRoomAssignmentView> getActiveRoomAssignments(Long branchId, Long staffId) {
-        return roomAssignmentStore.values().stream()
-                .filter(a -> a.getStatus() == DoctorAssignmentStatus.ACTIVE)
-                .filter(a -> branchId == null || (a.getBranch() != null && Objects.equals(branchId, a.getBranch().getBranchId())))
-                .filter(a -> staffId == null || (a.getStaff() != null && Objects.equals(staffId, a.getStaff().getStaffId())))
-                .toList();
+        List<StaffProfile> profiles = staffId != null
+                ? staffProfileRepository.findById(staffId).map(List::of).orElse(List.of())
+                : staffProfileRepository.findAll();
+        List<DoctorRoomAssignmentView> result = new ArrayList<>();
+        for (StaffProfile sp : profiles) {
+            if (sp.getEmploymentProfile() == null || sp.getEmploymentProfile().getRoomAssignments() == null) continue;
+            for (StaffEmploymentProfileVO.RoomAssignmentVO vo : sp.getEmploymentProfile().getRoomAssignments()) {
+                if (vo == null || vo.getStatus() != DoctorAssignmentStatus.ACTIVE) continue;
+                if (branchId != null && !Objects.equals(branchId, vo.getBranchId())) continue;
+                DoctorRoomAssignmentView view = toRoomAssignmentView(sp, vo);
+                if (view != null) {
+                    result.add(view);
+                }
+            }
+        }
+        return result;
+    }
+
+    private DoctorRoomAssignmentView toRoomAssignmentView(StaffProfile staff, StaffEmploymentProfileVO.RoomAssignmentVO vo) {
+        if (vo == null || vo.getRoomId() == null) return null;
+        ClinicResource room = clinicResourceRepository.findByResourceIdAndResourceType(vo.getRoomId(), ClinicResourceType.ROOM)
+                .orElse(null);
+        if (room == null) return null;
+        Branch branch = vo.getBranchId() != null
+                ? branchRepository.findById(vo.getBranchId()).orElse(room.getBranch())
+                : room.getBranch();
+        DoctorRoomAssignmentView view = new DoctorRoomAssignmentView();
+        view.setAssignmentId(vo.getAssignmentId());
+        view.setBranch(branch);
+        view.setStaff(staff);
+        view.setRoom(toRoomView(room));
+        view.setIsPrimary(vo.getIsPrimary());
+        view.setEffectiveFrom(vo.getEffectiveFrom());
+        view.setEffectiveTo(vo.getEffectiveTo());
+        view.setStatus(vo.getStatus() != null ? vo.getStatus() : DoctorAssignmentStatus.ACTIVE);
+        return view;
     }
 
     @Transactional(readOnly = true)
@@ -142,10 +173,19 @@ public class ResourceAssignmentAdminService {
         StaffProfile staff = staffProfileRepository.findById(staffId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân sự."));
         requireDoctorStaff(staff);
-        return roomAssignmentStore.values().stream()
-                .filter(a -> branchId == null || (a.getBranch() != null && Objects.equals(branchId, a.getBranch().getBranchId())))
-                .filter(a -> a.getStaff() != null && Objects.equals(staffId, a.getStaff().getStaffId()))
-                .toList();
+        if (staff.getEmploymentProfile() == null || staff.getEmploymentProfile().getRoomAssignments() == null) {
+            return List.of();
+        }
+        List<DoctorRoomAssignmentView> result = new ArrayList<>();
+        for (StaffEmploymentProfileVO.RoomAssignmentVO vo : staff.getEmploymentProfile().getRoomAssignments()) {
+            if (vo == null) continue;
+            if (branchId != null && !Objects.equals(branchId, vo.getBranchId())) continue;
+            DoctorRoomAssignmentView view = toRoomAssignmentView(staff, vo);
+            if (view != null) {
+                result.add(view);
+            }
+        }
+        return result;
     }
 
     @Transactional(readOnly = true)
@@ -212,33 +252,48 @@ public class ResourceAssignmentAdminService {
                     "Nhân sự đã được phân công phòng " + room.getRoomCode() + ".");
         }
 
-        DoctorRoomAssignmentView assignment = new DoctorRoomAssignmentView();
-        assignment.setAssignmentId(roomAssignmentIdSeq.getAndIncrement());
-        assignment.setBranch(branch);
-        assignment.setStaff(staff);
-        assignment.setRoom(toRoomView(room));
-        assignment.setIsPrimary(isPrimary);
-        assignment.setEffectiveFrom(effectiveFrom != null ? effectiveFrom : LocalDate.now());
-        assignment.setEffectiveTo(effectiveTo);
-        assignment.setStatus(status != null ? status : DoctorAssignmentStatus.ACTIVE);
-        roomAssignmentStore.put(assignment.getAssignmentId(), assignment);
-        return assignment;
+        List<StaffEmploymentProfileVO.RoomAssignmentVO> list = staff.getOrCreateEmploymentProfile().getOrCreateRoomAssignments();
+        long nextId = list.stream()
+                .map(StaffEmploymentProfileVO.RoomAssignmentVO::getAssignmentId)
+                .filter(Objects::nonNull)
+                .mapToLong(Long::longValue)
+                .max().orElse(0L) + 1L;
+        StaffEmploymentProfileVO.RoomAssignmentVO vo = StaffEmploymentProfileVO.RoomAssignmentVO.builder()
+                .assignmentId(nextId)
+                .branchId(branchId)
+                .roomId(roomId)
+                .isPrimary(isPrimary)
+                .effectiveFrom(effectiveFrom != null ? effectiveFrom : LocalDate.now())
+                .effectiveTo(effectiveTo)
+                .status(status != null ? status : DoctorAssignmentStatus.ACTIVE)
+                .build();
+        list.add(vo);
+        staffProfileRepository.save(staff);
+        return toRoomAssignmentView(staff, vo);
     }
 
     @Transactional
     public DoctorRoomAssignmentView revokeRoomAssignment(Long assignmentId) {
-        DoctorRoomAssignmentView assignment = roomAssignmentStore.get(assignmentId);
-        if (assignment == null) {
-            throw new IllegalArgumentException("Không tìm thấy phân công phòng.");
+        for (StaffProfile staff : staffProfileRepository.findAll()) {
+            if (staff.getEmploymentProfile() == null || staff.getEmploymentProfile().getRoomAssignments() == null) continue;
+            for (StaffEmploymentProfileVO.RoomAssignmentVO vo : staff.getEmploymentProfile().getRoomAssignments()) {
+                if (vo != null && Objects.equals(assignmentId, vo.getAssignmentId())) {
+                    requireDoctorStaff(staff);
+                    ClinicResource room = vo.getRoomId() != null
+                            ? clinicResourceRepository.findByResourceIdAndResourceType(vo.getRoomId(), ClinicResourceType.ROOM).orElse(null)
+                            : null;
+                    assertNoUpcomingActiveShiftInRoom(
+                            vo.getBranchId(),
+                            staff.getStaffId(),
+                            vo.getRoomId(),
+                            room != null ? room.getRoomCode() : null);
+                    vo.setStatus(DoctorAssignmentStatus.INACTIVE);
+                    staffProfileRepository.save(staff);
+                    return toRoomAssignmentView(staff, vo);
+                }
+            }
         }
-        requireDoctorStaff(assignment.getStaff());
-        assertNoUpcomingActiveShiftInRoom(
-                assignment.getBranch() != null ? assignment.getBranch().getBranchId() : null,
-                assignment.getStaff() != null ? assignment.getStaff().getStaffId() : null,
-                assignment.getRoom() != null ? assignment.getRoom().getRoomId() : null,
-                assignment.getRoom() != null ? assignment.getRoom().getRoomCode() : null);
-        assignment.setStatus(DoctorAssignmentStatus.INACTIVE);
-        return assignment;
+        throw new IllegalArgumentException("Không tìm thấy phân công phòng.");
     }
 
     private void assertNoUpcomingActiveShiftInRoom(Long branchId, Long staffId, Long roomId, String roomCode) {
@@ -344,15 +399,17 @@ public class ResourceAssignmentAdminService {
             }
         }
 
-        List<DoctorRoomAssignmentView> existing = getAllRoomAssignments(branchId, staffId);
-        Map<Long, DoctorRoomAssignmentView> activeByRoom = new HashMap<>();
-        Map<Long, DoctorRoomAssignmentView> inactiveByRoom = new HashMap<>();
+        List<StaffEmploymentProfileVO.RoomAssignmentVO> allRooms = staff.getOrCreateEmploymentProfile().getOrCreateRoomAssignments();
+        Map<Long, StaffEmploymentProfileVO.RoomAssignmentVO> activeByRoom = new HashMap<>();
+        Map<Long, StaffEmploymentProfileVO.RoomAssignmentVO> inactiveByRoom = new HashMap<>();
 
-        for (DoctorRoomAssignmentView a : existing) {
-            Long rId = a.getRoom().getRoomId();
+        for (StaffEmploymentProfileVO.RoomAssignmentVO a : allRooms) {
+            if (a == null || !Objects.equals(branchId, a.getBranchId()) || a.getRoomId() == null) continue;
+            Long rId = a.getRoomId();
             if (a.getStatus() == DoctorAssignmentStatus.ACTIVE) {
                 if (!targetIds.contains(rId)) {
-                    assertNoUpcomingActiveShiftInRoom(branchId, staffId, rId, a.getRoom().getRoomCode());
+                    ClinicResource rm = clinicResourceRepository.findByResourceIdAndResourceType(rId, ClinicResourceType.ROOM).orElse(null);
+                    assertNoUpcomingActiveShiftInRoom(branchId, staffId, rId, rm != null ? rm.getRoomCode() : null);
                     a.setStatus(DoctorAssignmentStatus.INACTIVE);
                 } else {
                     activeByRoom.putIfAbsent(rId, a);
@@ -362,6 +419,11 @@ public class ResourceAssignmentAdminService {
             }
         }
 
+        long nextId = allRooms.stream()
+                .map(StaffEmploymentProfileVO.RoomAssignmentVO::getAssignmentId)
+                .filter(Objects::nonNull)
+                .mapToLong(Long::longValue)
+                .max().orElse(0L) + 1L;
         LocalDate today = LocalDate.now();
         for (Long rId : targetIds) {
             if (activeByRoom.containsKey(rId)) {
@@ -375,24 +437,24 @@ public class ResourceAssignmentAdminService {
             if (room.getRoomStatus() != RoomStatus.ACTIVE) {
                 throw new IllegalArgumentException("Phòng " + room.getRoomCode() + " hiện không ở trạng thái hoạt động (ACTIVE).");
             }
-            DoctorRoomAssignmentView reusable = inactiveByRoom.get(rId);
+            StaffEmploymentProfileVO.RoomAssignmentVO reusable = inactiveByRoom.get(rId);
             if (reusable != null) {
                 reusable.setStatus(DoctorAssignmentStatus.ACTIVE);
                 reusable.setEffectiveFrom(today);
                 reusable.setEffectiveTo(null);
             } else {
-                DoctorRoomAssignmentView created = new DoctorRoomAssignmentView();
-                created.setAssignmentId(roomAssignmentIdSeq.getAndIncrement());
-                created.setBranch(branch);
-                created.setStaff(staff);
-                created.setRoom(toRoomView(room));
-                created.setIsPrimary(false);
-                created.setEffectiveFrom(today);
-                created.setStatus(DoctorAssignmentStatus.ACTIVE);
-                roomAssignmentStore.put(created.getAssignmentId(), created);
+                allRooms.add(StaffEmploymentProfileVO.RoomAssignmentVO.builder()
+                        .assignmentId(nextId++)
+                        .branchId(branchId)
+                        .roomId(rId)
+                        .isPrimary(false)
+                        .effectiveFrom(today)
+                        .status(DoctorAssignmentStatus.ACTIVE)
+                        .build());
             }
         }
 
+        staffProfileRepository.save(staff);
         return getActiveRoomAssignments(branchId, staffId);
     }
 

@@ -14,6 +14,7 @@ public class AuditLogFilterDTO {
 
     private String keyword;
     private Long branchId;
+    private java.util.Set<Long> allowedBranchIds;
     private Long userId;
     private String action;
     private String entityTable;

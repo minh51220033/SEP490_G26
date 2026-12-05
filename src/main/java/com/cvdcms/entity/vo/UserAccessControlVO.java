@@ -27,14 +27,13 @@ public class UserAccessControlVO {
     private CommentBanInfo commentBan;
 
     @JsonIgnore
-
     public List<Long> getOrCreateManagedBranchIds() {
         if (this.managedBranchIds == null) {
             this.managedBranchIds = new ArrayList<>();
         }
         return this.managedBranchIds;
     }
-  
+
     @JsonIgnore
     public List<String> getOrCreateExtraRoles() {
         if (this.extraRoles == null) {

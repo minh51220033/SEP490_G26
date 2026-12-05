@@ -149,8 +149,8 @@ public class AccountServiceImpl implements AccountService {
         user.setPhoneNumber(phoneNumber);
         user.setStatus("ACTIVE");
         RbacCatalog.applyRoleDefToUser(user, roleDef);
-        // ADMIN có thể là Admin toàn hệ thống (branchId == null) hoặc Admin chi nhánh (1 hoặc nhiều cơ sở)
-        applyBranchScopeToUser(user, isAdminRole(roleDef), dto.getBranchId(), dto.getManagedBranchIds());
+        // Áp dụng cơ sở chính và danh sách cơ sở phụ (cho phép chọn nhiều chi nhánh cho cả Admin phụ lẫn nhân sự nội bộ, trừ Bệnh nhân)
+        applyBranchScopeToUser(user, !isPatientRole(roleDef), dto.getBranchId(), dto.getManagedBranchIds());
 
         applyUserPermissionCustomization(
                 user,
@@ -202,7 +202,8 @@ public class AccountServiceImpl implements AccountService {
             }
         } else {
             boolean isAdminUser = RbacCatalog.isAdmin(user);
-            applyBranchScopeToUser(user, isAdminUser, dto.getBranchId(), dto.getManagedBranchIds());
+            boolean allowMultiBranch = !isPatientAccount(user);
+            applyBranchScopeToUser(user, allowMultiBranch, dto.getBranchId(), dto.getManagedBranchIds());
             Branch newBranch = user.getBranch();
 
             if (!isAdminUser) {
@@ -345,9 +346,9 @@ public class AccountServiceImpl implements AccountService {
     // HÀM HỖ TRỢ
     // =========================================================
 
-    private void applyBranchScopeToUser(User user, boolean isAdminUser, Long primaryBranchId, List<Long> extraManagedBranchIds) {
+    private void applyBranchScopeToUser(User user, boolean allowMultiBranch, Long primaryBranchId, List<Long> extraManagedBranchIds) {
         Branch primaryBranch = resolveBranch(primaryBranchId);
-        if (!isAdminUser) {
+        if (!allowMultiBranch) {
             user.setBranch(primaryBranch);
             if (user.getAccessControl() != null) {
                 user.getAccessControl().setManagedBranchIds(null);
@@ -355,7 +356,7 @@ public class AccountServiceImpl implements AccountService {
             return;
         }
 
-        // Với ADMIN: nếu chi nhánh chính là Toàn hệ thống (null) thì phạm vi là toàn hệ thống, xóa danh sách cơ sở phụ.
+        // Nếu chi nhánh chính là Toàn hệ thống (null) thì xóa danh sách cơ sở phụ.
         if (primaryBranch == null) {
             user.setBranch(null);
             if (user.getAccessControl() != null) {
@@ -509,6 +510,64 @@ public class AccountServiceImpl implements AccountService {
                     .status(AssignmentStatus.ACTIVE)
                     .createdAt(LocalDateTime.now())
                     .build());
+        }
+
+        // Đồng bộ danh sách chi nhánh phụ từ user.accessControl.managedBranchIds sang phân công nhân sự
+        Set<Long> targetBranchIds = new LinkedHashSet<>(RbacCatalog.getManagedBranchIds(user));
+        targetBranchIds.add(newBranch.getBranchId());
+        LocalDate today = LocalDate.now();
+        RbacCatalog.RoleDef roleDef = resolveCurrentRoleDef(user);
+
+        for (StaffEmploymentProfileVO.BranchAssignmentVO a : assignments) {
+            if (a != null
+                    && a.getStatus() == AssignmentStatus.ACTIVE
+                    && !Boolean.TRUE.equals(a.getIsPrimary())
+                    && !targetBranchIds.contains(a.getBranchId())) {
+                a.setStatus(AssignmentStatus.ENDED);
+                a.setIsPrimary(false);
+                if (a.getStartDate() != null && a.getStartDate().isAfter(today)) {
+                    a.setEndDate(a.getStartDate());
+                } else if (a.getEndDate() == null || a.getEndDate().isAfter(today)) {
+                    a.setEndDate(today);
+                }
+            }
+        }
+
+        for (Long extraBranchId : targetBranchIds) {
+            if (extraBranchId == null || Objects.equals(extraBranchId, newBranch.getBranchId())) {
+                continue;
+            }
+            boolean alreadyActive = assignments.stream().anyMatch(a -> a != null
+                    && a.getStatus() == AssignmentStatus.ACTIVE
+                    && Objects.equals(a.getBranchId(), extraBranchId));
+            if (alreadyActive) {
+                continue;
+            }
+            branchRepository.findById(extraBranchId)
+                    .filter(b -> Boolean.TRUE.equals(b.getIsActive()))
+                    .ifPresent(extraBranch -> {
+                        if (roleDef != null) {
+                            upsertActiveAssignmentInVo(
+                                    assignments,
+                                    extraBranch.getBranchId(),
+                                    extraBranch.getBranchCode(),
+                                    extraBranch.getBranchName(),
+                                    roleDef,
+                                    false,
+                                    today);
+                        } else {
+                            assignments.add(StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                                    .assignmentId(nextAssignmentId(assignments))
+                                    .branchId(extraBranch.getBranchId())
+                                    .branchCode(extraBranch.getBranchCode())
+                                    .branchName(extraBranch.getBranchName())
+                                    .isPrimary(false)
+                                    .startDate(today)
+                                    .status(AssignmentStatus.ACTIVE)
+                                    .createdAt(LocalDateTime.now())
+                                    .build());
+                        }
+                    });
         }
     }
 

@@ -109,15 +109,14 @@ public class ReceptionMembershipController {
      * [Hàm hỗ trợ]: Lấy danh sách chi nhánh mà nhân viên được phép truy cập dữ liệu (Admin xem tất cả; nhân viên xem theo phân công chi nhánh đang hoạt động).
      */
     private List<Branch> resolveAllowedBranches(Long userId) {
-        boolean isAdmin = userRepository.hasActiveAdminRole(userId);
-        if (isAdmin) {
+        if (userRepository.isSystemAdmin(userId)) {
             return branchRepository.findAll();
         }
-        List<Long> branchIds = staffProfileRepository.findByUserUserId(userId)
-                .map(sp -> (List<Long>) new java.util.ArrayList<>(sp.getActiveBranchIds()))
-                .orElseGet(List::of);
-        if (branchIds == null || branchIds.isEmpty()) {
-            return branchRepository.findAll();
+        java.util.LinkedHashSet<Long> branchIds = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
+        staffProfileRepository.findByUserUserId(userId)
+                .ifPresent(sp -> branchIds.addAll(sp.getActiveBranchIds()));
+        if (branchIds.isEmpty()) {
+            return List.of();
         }
         return branchRepository.findAllById(branchIds);
     }
@@ -150,11 +149,12 @@ public class ReceptionMembershipController {
         addLayoutAttributes(session, model);
 
         boolean isAdmin = userRepository.hasActiveAdminRole(user.getUserId());
+        boolean isSysAdmin = userRepository.isSystemAdmin(user.getUserId());
         List<Branch> allowedBranches = resolveAllowedBranches(user.getUserId());
         List<Long> allowedBranchIds = allowedBranches.stream().map(Branch::getBranchId).toList();
 
         Long effectiveBranchId = branchId;
-        if (!isAdmin) {
+        if (!isSysAdmin) {
             if (allowedBranchIds.isEmpty()) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản nhân viên chưa được phân công chi nhánh hợp lệ.");
             }
@@ -266,7 +266,7 @@ public class ReceptionMembershipController {
         addLayoutAttributes(session, model);
 
         boolean isAdmin = userRepository.hasActiveAdminRole(user.getUserId());
-        if (!isAdmin) {
+        if (!userRepository.isSystemAdmin(user.getUserId())) {
             List<Long> allowedBranchIds = resolveAllowedBranches(user.getUserId()).stream().map(Branch::getBranchId).toList();
             com.cvdcms.entity.PatientProfile patient = patientProfileRepository.findById(profileId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ bệnh nhân ID: " + profileId));

@@ -113,28 +113,22 @@ public class InvoicePageController {
     }
 
     /**
-     * [Hàm hỗ trợ]: Kiểm tra người dùng có vai trò Admin đang hoạt động (được phép xem/thao tác dữ liệu toàn hệ thống đa chi nhánh) hay không qua `UserRepository.hasActiveAdminRole`.
+     * [Hàm hỗ trợ]: Kiểm tra người dùng có phải Admin toàn hệ thống (được phép xem/thao tác dữ liệu toàn chuỗi) hay không.
      */
     private boolean isFinanceAdminOrAccountant(Long userId) {
-        return userId != null && userRepository.hasActiveAdminRole(userId);
+        return userId != null && userRepository.isSystemAdmin(userId);
     }
 
     /**
-     * [Hàm hỗ trợ]: Trả về danh sách chi nhánh mà người dùng được phép xem; Admin thấy toàn bộ chi nhánh, nhân viên thường lấy theo `StaffBranchAssignment` đang `ACTIVE` (hoặc fallback về chi nhánh mặc định trên `User`).
+     * [Hàm hỗ trợ]: Trả về danh sách chi nhánh mà người dùng được phép xem; Admin toàn hệ thống thấy toàn bộ, người dùng khác gộp theo phân công ACTIVE và cơ sở quản lý trên tài khoản.
      */
     private List<Branch> resolveAllowedBranches(Long userId) {
         if (isFinanceAdminOrAccountant(userId)) {
             return branchRepository.findAll();
         }
-        List<Long> branchIds = staffProfileRepository.findByUserUserId(userId)
-                .map(sp -> (List<Long>) new java.util.ArrayList<>(sp.getActiveBranchIds()))
-                .orElseGet(List::of);
-        if (branchIds.isEmpty()) {
-            User u = userRepository.findById(userId).orElse(null);
-            if (u != null && u.getBranch() != null && u.getBranch().getBranchId() != null) {
-                branchIds = List.of(u.getBranch().getBranchId());
-            }
-        }
+        java.util.LinkedHashSet<Long> branchIds = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
+        staffProfileRepository.findByUserUserId(userId)
+                .ifPresent(sp -> branchIds.addAll(sp.getActiveBranchIds()));
         if (branchIds.isEmpty()) {
             return java.util.Collections.emptyList();
         }
@@ -142,21 +136,16 @@ public class InvoicePageController {
     }
 
     /**
-     * [Hàm hỗ trợ]: Xác thực và chuẩn hóa `branchId` theo phạm vi phân công chi nhánh của nhân viên; chặn truy cập chi nhánh ngoài quyền bằng `AccessDeniedException` và tự động ép về chi nhánh phân công đầu tiên nếu nhân viên thường không truyền `branchId`.
+     * [Hàm hỗ trợ]: Xác thực và chuẩn hóa `branchId` theo phạm vi cơ sở của người dùng; chặn truy cập chi nhánh ngoài quyền bằng `AccessDeniedException`.
      */
     private Long resolveBranchId(Long requestedBranchId, Long userId) {
         if (isFinanceAdminOrAccountant(userId)) {
             return requestedBranchId;
         }
-        List<Long> activeBranchIds = staffProfileRepository.findByUserUserId(userId)
-                .map(sp -> (List<Long>) new java.util.ArrayList<>(sp.getActiveBranchIds()))
-                .orElseGet(List::of);
-        if (activeBranchIds.isEmpty()) {
-            User u = userRepository.findById(userId).orElse(null);
-            if (u != null && u.getBranch() != null && u.getBranch().getBranchId() != null) {
-                activeBranchIds = List.of(u.getBranch().getBranchId());
-            }
-        }
+        java.util.LinkedHashSet<Long> branchIdSet = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
+        staffProfileRepository.findByUserUserId(userId)
+                .ifPresent(sp -> branchIdSet.addAll(sp.getActiveBranchIds()));
+        List<Long> activeBranchIds = new java.util.ArrayList<>(branchIdSet);
         if (activeBranchIds.isEmpty()) {
             throw new AccessDeniedException("Tài khoản nhân viên chưa được phân công chi nhánh làm việc hợp lệ.");
         }

@@ -21,10 +21,20 @@ import java.util.List;
 @Slf4j
 @Controller
 @RequestMapping("/admin/audit")
-@RequiredArgsConstructor
 public class AdminAuditController {
 
     private final SystemAuditLogService auditService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.service.BranchService branchService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.repository.UserRepository userRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AdminAuditController(SystemAuditLogService auditService) {
+        this.auditService = auditService;
+    }
 
     @GetMapping
     public String getAuditLogPage(@ModelAttribute("filter") AuditLogFilterDTO filter, HttpSession session, Model model) {
@@ -33,9 +43,28 @@ public class AdminAuditController {
             return "redirect:/login";
         }
 
+        boolean isSysAdmin = userRepository == null || branchService == null || userRepository.isSystemAdmin(user.getUserId());
+        List<Branch> branches;
+        if (isSysAdmin) {
+            branches = auditService.getAllBranches();
+            filter.setAllowedBranchIds(null);
+        } else {
+            branches = branchService.getUserAccessibleBranches(user.getUserId());
+            java.util.Set<Long> allowedIds = branches.stream()
+                    .map(Branch::getBranchId)
+                    .filter(java.util.Objects::nonNull)
+                    .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+            filter.setAllowedBranchIds(allowedIds);
+            if (filter.getBranchId() != null && !allowedIds.contains(filter.getBranchId())) {
+                filter.setBranchId(null);
+            }
+            if (filter.getBranchId() == null && allowedIds.size() == 1) {
+                filter.setBranchId(allowedIds.iterator().next());
+            }
+        }
+
         Page<AuditLogResponseDTO> logsPage = auditService.getAuditLogsPage(filter);
         AuditSummaryStatsDTO stats = auditService.getSummaryStats();
-        List<Branch> branches = auditService.getAllBranches();
         List<String> actions = auditService.getDistinctActions();
         List<String> entityTables = auditService.getDistinctEntityTables();
 

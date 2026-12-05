@@ -113,7 +113,7 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
         FinancialTransaction expense = financialTransactionRepository.findWithDetailsById(expenseId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu chi với ID: " + expenseId));
 
-        if (currentUserId != null && !userRepository.hasActiveAdminRole(currentUserId)) {
+        if (currentUserId != null && !userRepository.isSystemAdmin(currentUserId)) {
             validateBranchAccess(expense.getBranch().getBranchId(), currentUserId);
         }
 
@@ -427,14 +427,14 @@ public class OperatingExpenseServiceImpl implements OperatingExpenseService {
         if (currentUserId == null) {
             throw new AccessDeniedException("Người dùng chưa đăng nhập");
         }
-        if (userRepository.hasActiveAdminRole(currentUserId)) {
+        if (userRepository.isSystemAdmin(currentUserId)) {
             return;
         }
-        java.util.Set<Long> activeBranches = staffProfileRepository != null
-                ? staffProfileRepository.findByUser_UserId(currentUserId)
-                        .map(com.cvdcms.entity.StaffProfile::getActiveBranchIds)
-                        .orElse(Collections.emptySet())
-                : Collections.emptySet();
+        java.util.Set<Long> activeBranches = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(currentUserId));
+        if (staffProfileRepository != null) {
+            staffProfileRepository.findByUser_UserId(currentUserId)
+                    .ifPresent(sp -> activeBranches.addAll(sp.getActiveBranchIds()));
+        }
         boolean hasAssignment = activeBranches.contains(branchId);
         if (!hasAssignment) {
             boolean matchesUserBranch = activeBranches.isEmpty()

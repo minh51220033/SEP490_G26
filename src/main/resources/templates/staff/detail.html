@@ -67,9 +67,16 @@
                               th:text="${staff.status.name() == 'ACTIVE' ? 'Đang làm việc' : 'Đã nghỉ việc'}">
                             Trạng thái
                         </span>
-                        <a th:href="@{/admin/staffs/{id}/edit(id=${staff.staffId})}" class="btn btn-sm btn-primary text-nowrap d-inline-flex align-items-center gap-1">
+                        <a th:if="${canEditPrimaryProfile == null or canEditPrimaryProfile}"
+                           th:href="@{/admin/staffs/{id}/edit(id=${staff.staffId})}"
+                           class="btn btn-sm btn-primary text-nowrap d-inline-flex align-items-center gap-1">
                             <i class="bi bi-pencil-square" aria-hidden="true"></i> Sửa hồ sơ
                         </a>
+                        <span th:if="${canEditPrimaryProfile == false}"
+                              class="badge bg-light text-secondary border px-2 py-2 d-inline-flex align-items-center gap-1"
+                              title="Nhân sự kiêm nhiệm (cơ sở chính thuộc chi nhánh khác) — chỉ Admin cơ sở chính được sửa hồ sơ gốc; bạn vẫn quản lý được phân công tại cơ sở của mình ở tab Phân công chi nhánh">
+                            <i class="bi bi-eye text-muted"></i> Kiêm nhiệm (Chỉ xem hồ sơ gốc)
+                        </span>
                     </div>
                 </div>
             </section>
@@ -294,28 +301,37 @@
                                               th:classappend="${a.status.name() == 'ACTIVE'} ? 'cv-status-badge--active' : 'cv-status-badge--ended'"
                                               th:text="${a.status.name() == 'ACTIVE' ? 'Đang hiệu lực' : 'Đã kết thúc'}">Trạng thái</span>
                                     </td>
-                                    <td class="text-center text-nowrap">
-                                        <button type="button" class="btn btn-sm btn-outline-primary btn-edit-assignment me-1"
-                                                th:data-id="${a.assignmentId}"
-                                                th:data-branch-name="${a.branch.branchName}"
-                                                th:data-start-date="${a.startDate}"
-                                                th:data-end-date="${a.endDate}"
-                                                th:data-is-primary="${a.isPrimary}">
-                                            <i class="bi bi-pencil" aria-hidden="true"></i> Sửa
-                                        </button>
-                                        <form th:if="${a.status.name() == 'ACTIVE' and !a.isPrimary}"
-                                              th:action="@{/admin/staffs/{id}/assignments/{aid}/primary(id=${staff.staffId}, aid=${a.assignmentId})}"
-                                              method="post" class="d-inline">
-                                            <button type="submit" class="btn btn-sm btn-outline-success">Đặt làm chính</button>
-                                        </form>
-                                        <form th:if="${a.status.name() == 'ACTIVE'}"
-                                              th:action="@{/admin/staffs/{id}/assignments/{aid}/end(id=${staff.staffId}, aid=${a.assignmentId})}"
-                                              method="post" class="d-inline">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger"
-                                                    onclick="return confirm('Kết thúc phân công này? Lịch sử điều động vẫn được lưu lại.')">
-                                                Kết thúc
+                                    <td class="text-center text-nowrap"
+                                        th:with="canManageAssign=${isSystemAdmin or (a.branch != null and managedBranchIds != null and managedBranchIds.contains(a.branch.branchId))},
+                                                 canChangePrimary=${isSystemAdmin or (primaryAssignment == null or primaryAssignment.branch == null or (managedBranchIds != null and managedBranchIds.contains(primaryAssignment.branch.branchId)))}">
+                                        <th:block th:if="${canManageAssign}">
+                                            <button type="button" class="btn btn-sm btn-outline-primary btn-edit-assignment me-1"
+                                                    th:data-id="${a.assignmentId}"
+                                                    th:data-branch-name="${a.branch.branchName}"
+                                                    th:data-start-date="${a.startDate}"
+                                                    th:data-end-date="${a.endDate}"
+                                                    th:data-is-primary="${a.isPrimary}">
+                                                <i class="bi bi-pencil" aria-hidden="true"></i> Sửa
                                             </button>
-                                        </form>
+                                            <form th:if="${a.status.name() == 'ACTIVE' and !a.isPrimary and canChangePrimary}"
+                                                  th:action="@{/admin/staffs/{id}/assignments/{aid}/primary(id=${staff.staffId}, aid=${a.assignmentId})}"
+                                                  method="post" class="d-inline">
+                                                <button type="submit" class="btn btn-sm btn-outline-success">Đặt làm chính</button>
+                                            </form>
+                                            <form th:if="${a.status.name() == 'ACTIVE'}"
+                                                  th:action="@{/admin/staffs/{id}/assignments/{aid}/end(id=${staff.staffId}, aid=${a.assignmentId})}"
+                                                  method="post" class="d-inline">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                        onclick="return confirm('Kết thúc phân công này? Lịch sử điều động vẫn được lưu lại.')">
+                                                    Kết thúc
+                                                </button>
+                                            </form>
+                                        </th:block>
+                                        <span th:unless="${canManageAssign}"
+                                              class="badge bg-light text-secondary border fw-normal px-2 py-1"
+                                              title="Phân công thuộc cơ sở ngoài phạm vi quản lý của bạn (chỉ xem)">
+                                            <i class="bi bi-eye me-1"></i>Chỉ xem (cơ sở khác)
+                                        </span>
                                     </td>
                                 </tr>
                                 <tr th:if="${#lists.isEmpty(assignments)}">
@@ -457,7 +473,7 @@
                                             <label for="docResBranchSelect" class="visually-hidden">Chi nhánh</label>
                                             <select id="docResBranchSelect" class="form-select form-select-sm">
                                                 <option th:each="a : ${assignments}"
-                                                        th:if="${a.branch != null and a.status.name() == 'ACTIVE'}"
+                                                        th:if="${a.branch != null and a.status.name() == 'ACTIVE' and (isSystemAdmin or (managedBranchIds != null and managedBranchIds.contains(a.branch.branchId)))}"
                                                         th:value="${a.branch.branchId}"
                                                         th:text="${a.branch.branchName}"></option>
                                             </select>

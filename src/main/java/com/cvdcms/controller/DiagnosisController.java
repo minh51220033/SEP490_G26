@@ -216,12 +216,36 @@ public class DiagnosisController {
             Model model) {
         User currentUser = getLoggedInUser(session);
         boolean isAdmin = currentUser != null && userRepository.hasActiveAdminRole(currentUser.getUserId());
+        boolean isSysAdmin = currentUser != null && userRepository.isSystemAdmin(currentUser.getUserId());
         StaffProfile currentDoctor = currentUser != null
                 ? staffProfileRepository.findByUser_UserId(currentUser.getUserId()).orElse(null)
                 : null;
         boolean isDoctorAccount = currentDoctor != null && !isAdmin;
-        Branch assignedBranch = !isAdmin ? getDoctorAssignedBranch(currentUser) : null;
-        boolean isDoctorRestricted = !isAdmin && assignedBranch != null;
+
+        List<Branch> allBranches = branchRepository.findByIsActiveTrueOrderByBranchNameAsc();
+        if (allBranches.isEmpty()) {
+            allBranches = branchRepository.findAll();
+        }
+
+        java.util.Set<Long> allowedBranchIds = new java.util.LinkedHashSet<>();
+        if (!isSysAdmin && currentUser != null && currentUser.getUserId() != null) {
+            allowedBranchIds.addAll(userRepository.findManagedBranchIds(currentUser.getUserId()));
+            if (currentDoctor != null) {
+                allowedBranchIds.addAll(currentDoctor.getActiveBranchIds());
+            }
+            if (allowedBranchIds.isEmpty()) {
+                Branch fallback = getDoctorAssignedBranch(currentUser);
+                if (fallback != null && fallback.getBranchId() != null) {
+                    allowedBranchIds.add(fallback.getBranchId());
+                }
+            }
+        }
+        List<Branch> accessibleBranches = isSysAdmin
+                ? allBranches
+                : allBranches.stream().filter(b -> b.getBranchId() != null && allowedBranchIds.contains(b.getBranchId())).toList();
+
+        Branch assignedBranch = !isSysAdmin && accessibleBranches.size() == 1 ? accessibleBranches.get(0) : null;
+        boolean isDoctorRestricted = !isSysAdmin && assignedBranch != null;
         String assignedBranchFullName = assignedBranch != null
                 ? ((assignedBranch.getBranchCode() != null && !assignedBranch.getBranchCode().isEmpty()
                         ? assignedBranch.getBranchCode() + " - "
@@ -235,15 +259,19 @@ public class DiagnosisController {
             }
         } else {
             Object modelBranchId = model.getAttribute("currentBranchId");
+            if (branchId != null && !isSysAdmin && !allowedBranchIds.contains(branchId)) {
+                branchId = null;
+            }
             if (branchId != null && session != null) {
                 session.setAttribute("currentBranchId", branchId);
                 session.setAttribute("doctorSelectedBranchId", branchId);
-            } else if (modelBranchId instanceof Long mBranchId) {
+            } else if (modelBranchId instanceof Long mBranchId && (isSysAdmin || allowedBranchIds.contains(mBranchId))) {
                 branchId = mBranchId;
                 if (session != null) {
                     session.setAttribute("doctorSelectedBranchId", branchId);
                 }
-            } else if (session != null && session.getAttribute("currentBranchId") instanceof Long sBranchId) {
+            } else if (session != null && session.getAttribute("currentBranchId") instanceof Long sBranchId
+                    && (isSysAdmin || allowedBranchIds.contains(sBranchId))) {
                 branchId = sBranchId;
                 session.setAttribute("doctorSelectedBranchId", branchId);
             } else if (session != null) {
@@ -252,11 +280,7 @@ public class DiagnosisController {
         }
 
         model.addAttribute("activeMenu", "daily-visits");
-        List<Branch> allBranches = branchRepository.findByIsActiveTrueOrderByBranchNameAsc();
-        if (allBranches.isEmpty()) {
-            allBranches = branchRepository.findAll();
-        }
-        model.addAttribute("branches", filterAccessibleBranches(allBranches, isDoctorRestricted, assignedBranch));
+        model.addAttribute("branches", accessibleBranches);
         model.addAttribute("selectedBranchId", branchId);
         model.addAttribute("isDoctorRestricted", isDoctorRestricted);
         model.addAttribute("doctorAssignedBranchId", assignedBranch != null ? assignedBranch.getBranchId() : null);

@@ -123,10 +123,10 @@ public class    BranchApiController {
         }
 
         Long userId = user.getUserId();
-        boolean isAdmin = branchAccessService.isAdmin(userId);
+        boolean isSystemAdmin = branchAccessService.isSystemAdmin(userId);
 
         if (branchId == null || branchId <= 0) {
-            if (isAdmin) {
+            if (isSystemAdmin) {
                 session.removeAttribute("currentBranchId");
                 session.setAttribute("currentBranchName", "Toàn hệ thống");
                 return ResponseEntity.ok(Map.of(
@@ -137,11 +137,11 @@ public class    BranchApiController {
             } else {
                 return ResponseEntity
                         .badRequest()
-                        .body(Map.of("success", false, "message", "Nhân sự bắt buộc phải chọn một cơ sở cụ thể."));
+                        .body(Map.of("success", false, "message", "Tài khoản của bạn chỉ được thao tác trong cơ sở được giao, không thể chọn Toàn hệ thống."));
             }
         }
 
-        boolean canAccess = isAdmin || branchService.canUserAccessBranch(userId, branchId);
+        boolean canAccess = isSystemAdmin || branchService.canUserAccessBranch(userId, branchId);
         if (!canAccess) {
             return ResponseEntity
                     .status(HttpStatus.FORBIDDEN)

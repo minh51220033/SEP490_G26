@@ -121,8 +121,11 @@ public class AccountController {
 
                 addLayoutAttributes(session, model);
 
+                boolean rootAdmin = isRootAdmin(loggedInUser);
                 boolean sysAdmin = isSystemAdmin(loggedInUser);
+                boolean excludeAdminAccounts = !rootAdmin;
                 Set<Long> scopedBranchIds = getScopedBranchIds(loggedInUser);
+                boolean branchFilterExplicit = (branchId != null);
                 if (!sysAdmin) {
                         if (branchId != null && !scopedBranchIds.contains(branchId)) {
                                 branchId = null;
@@ -131,6 +134,7 @@ public class AccountController {
                                 branchId = scopedBranchIds.iterator().next();
                         }
                 }
+                model.addAttribute("isRootAdmin", rootAdmin);
                 model.addAttribute("isSystemAdmin", sysAdmin);
                 model.addAttribute("scopedBranchIds", scopedBranchIds);
 
@@ -140,7 +144,9 @@ public class AccountController {
                 }
 
                 // Giới hạn size
-                if (size != 10 && size != 25 && size != 50 && size != 100) { size = 10; }
+                if (size != 10 && size != 25 && size != 50 && size != 100) {
+                        size = 10;
+                }
 
                 // =====================================================
                 // WHITELIST SORT
@@ -182,29 +188,34 @@ public class AccountController {
                 // SEARCH
                 // =====================================================
 
-                Page<User> accountPage = sysAdmin
-                                ? accountService.searchAccounts(
-                                                keyword,
-                                                roleId,
-                                                active,
-                                                branchId,
-                                                userType,
-                                                pageable)
-                                : userRepository.searchUsersInBranches(
-                                                keyword,
-                                                roleId,
-                                                active,
-                                                branchId,
-                                                scopedBranchIds,
-                                                userType,
-                                                pageable);
+                // Gom toàn bộ chi nhánh đang hoạt động từ Hồ sơ nhân sự (để Admin chi nhánh phụ
+                // như Thủ Đức vẫn thấy tài khoản kiêm nhiệm)
+                Map<Long, Set<Long>> staffBranchesByUserId = new HashMap<>();
+                for (StaffProfile sp : staffProfileRepository.findAll()) {
+                        if (sp.getUser() != null && sp.getUser().getUserId() != null) {
+                                staffBranchesByUserId.put(sp.getUser().getUserId(), sp.getActiveBranchIds());
+                        }
+                }
+
+                Page<User> accountPage = userRepository.searchUsersInBranches(
+                                keyword,
+                                roleId,
+                                active,
+                                branchId,
+                                sysAdmin ? null : scopedBranchIds,
+                                userType,
+                                excludeAdminAccounts,
+                                staffBranchesByUserId,
+                                pageable);
 
                 // =====================================================
                 // DATA CHO THYMELEAF
                 // =====================================================
 
                 int from = accountPage.isEmpty() ? 0 : (accountPage.getNumber() * size + 1);
-                int to = accountPage.isEmpty() ? 0 : (int) Math.min((long) (accountPage.getNumber() + 1) * size, accountPage.getTotalElements());
+                int to = accountPage.isEmpty() ? 0
+                                : (int) Math.min((long) (accountPage.getNumber() + 1) * size,
+                                                accountPage.getTotalElements());
                 model.addAttribute("fromItem", from);
                 model.addAttribute("toItem", to);
                 model.addAttribute("pageSize", size);
@@ -249,10 +260,12 @@ public class AccountController {
                                 "size",
                                 size);
 
-                // Danh sách role
+                // Danh sách role (Admin phụ không thấy vai trò Quản trị hệ thống)
                 model.addAttribute(
                                 "roles",
-                                RbacCatalog.getAllSyntheticRoles());
+                                RbacCatalog.getAllSyntheticRoles().stream()
+                                                .filter(r -> rootAdmin || !isAdminRoleView(r))
+                                                .toList());
 
                 // Bộ lọc chi nhánh / loại tài khoản
                 List<com.cvdcms.entity.Branch> allBranches = branchRepository.findAllByOrderByBranchNameAsc();
@@ -264,31 +277,53 @@ public class AccountController {
                                 ? allBranches.stream().filter(b -> scopedBranchIds.contains(b.getBranchId())).toList()
                                 : allBranches);
                 model.addAttribute("selectedBranch", branchId);
+                model.addAttribute("branchFilterActive",
+                                branchFilterExplicit && branchId != null && (sysAdmin || scopedBranchIds.size() > 1));
                 model.addAttribute("selectedUserType", userType == null ? null : userType.name());
 
                 Map<Long, Integer> extraBranchesCountMap = new HashMap<>();
                 Map<Long, String> extraBranchesTooltipMap = new HashMap<>();
+                Map<Long, Boolean> readOnlyAccountMap = new HashMap<>();
                 for (User acc : accountPage.getContent()) {
-                        Set<Long> mIds = RbacCatalog.getManagedBranchIds(acc);
+                        java.util.LinkedHashSet<Long> mIds = new java.util.LinkedHashSet<>(
+                                        RbacCatalog.getManagedBranchIds(acc));
+                        staffProfileRepository.findByUser_UserId(acc.getUserId())
+                                        .ifPresent(sp -> mIds.addAll(sp.getActiveBranchIds()));
                         if (mIds.size() > 1) {
                                 extraBranchesCountMap.put(acc.getUserId(), mIds.size() - 1);
                                 String names = mIds.stream()
                                                 .map(id -> branchNameById.getOrDefault(id, "Cơ sở #" + id))
                                                 .collect(Collectors.joining(", "));
-                                extraBranchesTooltipMap.put(acc.getUserId(), "Quản lý " + mIds.size() + " cơ sở: " + names);
+                                extraBranchesTooltipMap.put(acc.getUserId(),
+                                                "Hoạt động tại " + mIds.size() + " cơ sở: " + names);
+                        }
+                        if (!managesPrimaryBranch(loggedInUser, acc)) {
+                                readOnlyAccountMap.put(acc.getUserId(), true);
                         }
                 }
                 model.addAttribute("extraBranchesCountMap", extraBranchesCountMap);
                 model.addAttribute("extraBranchesTooltipMap", extraBranchesTooltipMap);
+                model.addAttribute("readOnlyAccountMap", readOnlyAccountMap);
 
                 // Họ tên hiển thị theo từng tài khoản (nhân sự / bệnh nhân / admin)
                 model.addAttribute("displayNames", buildDisplayNames(accountPage.getContent()));
 
-                // Số liệu KPI tổng quan (Đồng bộ chuẩn /doctor/daily-visits)
-                long totalUsers = userRepository.count();
-                long activeUsers = userRepository.countByIsActive(true);
-                long inactiveUsers = userRepository.countByIsActive(false);
-                long staffUsers = userRepository.countByUserType(UserType.STAFF);
+                // Số liệu KPI tổng quan đúng theo phạm vi tài khoản người dùng hiện tại được
+                // phép quản lý
+                List<User> scopedAllUsers = userRepository.searchUsersInBranches(
+                                "",
+                                null,
+                                null,
+                                null,
+                                sysAdmin ? null : scopedBranchIds,
+                                null,
+                                excludeAdminAccounts,
+                                staffBranchesByUserId,
+                                Pageable.unpaged()).getContent();
+                long totalUsers = scopedAllUsers.size();
+                long activeUsers = scopedAllUsers.stream().filter(u -> Boolean.TRUE.equals(u.getIsActive())).count();
+                long inactiveUsers = totalUsers - activeUsers;
+                long staffUsers = scopedAllUsers.stream().filter(u -> u.getUserType() == UserType.STAFF).count();
 
                 model.addAttribute("totalUsersCount", totalUsers);
                 model.addAttribute("activeUsersCount", activeUsers);
@@ -313,9 +348,11 @@ public class AccountController {
                 // Lấy user đang đăng nhập để kiểm tra quyền admin
                 User currentUser = (User) session.getAttribute("loggedInUser");
                 addLayoutAttributes(session, model);
+                boolean rootAdmin = isRootAdmin(currentUser);
                 boolean sysAdmin = isSystemAdmin(currentUser);
                 Set<Long> scopedBranchIds = getScopedBranchIds(currentUser);
                 model.addAttribute("isAdmin", isAdmin(currentUser));
+                model.addAttribute("isRootAdmin", rootAdmin);
                 model.addAttribute("isSystemAdmin", sysAdmin);
                 model.addAttribute("scopedBranchIds", scopedBranchIds);
 
@@ -332,9 +369,11 @@ public class AccountController {
                                 if (linkedStaff.getStaffCode() != null) {
                                         dto.setUsername(linkedStaff.getStaffCode().toLowerCase());
                                 }
-                                List<StaffBranchAssignmentView> assignments = staffProfileService.getAssignments(staffId);
+                                List<StaffBranchAssignmentView> assignments = staffProfileService
+                                                .getAssignments(staffId);
                                 StaffBranchAssignmentView primary = assignments.stream()
-                                                .filter(a -> Boolean.TRUE.equals(a.getIsPrimary()) && a.getStatus() == AssignmentStatus.ACTIVE)
+                                                .filter(a -> Boolean.TRUE.equals(a.getIsPrimary())
+                                                                && a.getStatus() == AssignmentStatus.ACTIVE)
                                                 .findFirst()
                                                 .orElse(null);
                                 if (primary != null) {
@@ -351,11 +390,13 @@ public class AccountController {
                 model.addAttribute("accountCreateDTO", dto);
                 model.addAttribute("linkedStaff", linkedStaff);
 
+                boolean actorIsRoot = isRootAdmin(currentUser);
                 model.addAttribute(
                                 "roles",
                                 RbacCatalog.getAllSyntheticRoles().stream()
-                                        .filter(r -> Boolean.TRUE.equals(r.getIsActive()))
-                                        .toList());
+                                                .filter(r -> Boolean.TRUE.equals(r.getIsActive()))
+                                                .filter(r -> actorIsRoot || !isAdminRoleView(r))
+                                                .toList());
 
                 model.addAttribute(
                                 "branches",
@@ -400,7 +441,16 @@ public class AccountController {
                                                         "Role không tồn tại."));
 
                         if (Boolean.FALSE.equals(selectedRole.getIsActive())) {
-                                throw new IllegalArgumentException("Vai trò '" + (selectedRole.getDisplayName() != null ? selectedRole.getDisplayName() : selectedRole.getRoleName()) + "' đang tạm ngưng hoạt động, không thể gán cho tài khoản mới.");
+                                throw new IllegalArgumentException("Vai trò '"
+                                                + (selectedRole.getDisplayName() != null ? selectedRole.getDisplayName()
+                                                                : selectedRole.getRoleName())
+                                                + "' đang tạm ngưng hoạt động, không thể gán cho tài khoản mới.");
+                        }
+
+                        // Chỉ Quản trị viên gốc ('admin') mới được tạo tài khoản Quản trị hệ thống.
+                        if (isAdminRoleView(selectedRole) && !isRootAdmin(currentUser)) {
+                                throw new IllegalArgumentException(
+                                                "Chỉ Quản trị viên gốc của hệ thống mới có quyền tạo tài khoản Quản trị hệ thống.");
                         }
 
                         // Chỉ Quản trị viên được tạo tài khoản.
@@ -410,18 +460,22 @@ public class AccountController {
                         Set<Long> scopedBranchIds = getScopedBranchIds(currentUser);
                         if (!sysAdmin) {
                                 if (scopedBranchIds.isEmpty()) {
-                                        throw new IllegalArgumentException("Tài khoản quản trị của bạn chưa được gán cơ sở trực thuộc.");
+                                        throw new IllegalArgumentException(
+                                                        "Tài khoản quản trị của bạn chưa được gán cơ sở trực thuộc.");
                                 }
                                 if (dto.getBranchId() == null) {
-                                        throw new IllegalArgumentException("Admin chi nhánh không thể tạo tài khoản cấp Toàn hệ thống; tài khoản mới phải thuộc cơ sở trực thuộc của bạn.");
+                                        throw new IllegalArgumentException(
+                                                        "Admin chi nhánh không thể tạo tài khoản cấp Toàn hệ thống; tài khoản mới phải thuộc cơ sở trực thuộc của bạn.");
                                 }
                                 if (!scopedBranchIds.contains(dto.getBranchId())) {
-                                        throw new IllegalArgumentException("Bạn chỉ được phép tạo tài khoản thuộc các cơ sở bạn quản lý.");
+                                        throw new IllegalArgumentException(
+                                                        "Bạn chỉ được phép tạo tài khoản thuộc các cơ sở bạn quản lý.");
                                 }
                                 if (dto.getManagedBranchIds() != null) {
                                         for (Long extraId : dto.getManagedBranchIds()) {
                                                 if (extraId != null && !scopedBranchIds.contains(extraId)) {
-                                                        throw new IllegalArgumentException("Bạn không thể gán cơ sở nằm ngoài phạm vi quản lý của mình.");
+                                                        throw new IllegalArgumentException(
+                                                                        "Bạn không thể gán cơ sở nằm ngoài phạm vi quản lý của mình.");
                                                 }
                                         }
                                 }
@@ -429,7 +483,8 @@ public class AccountController {
 
                         User createdUser = accountService.createAccount(dto);
 
-                        // Nếu tạo tài khoản từ hồ sơ nhân sự -> tự động liên kết ngay và quay lại trang chi tiết nhân sự
+                        // Nếu tạo tài khoản từ hồ sơ nhân sự -> tự động liên kết ngay và quay lại trang
+                        // chi tiết nhân sự
                         if (staffId != null) {
                                 staffProfileRepository.findById(staffId).ifPresent(staff -> {
                                         staff.setUser(createdUser);
@@ -448,11 +503,17 @@ public class AccountController {
                         addLayoutAttributes(session, model);
                         model.addAttribute("error", e.getMessage());
                         model.addAttribute("accountCreateDTO", dto);
-                        model.addAttribute("linkedStaff", staffId != null ? staffProfileRepository.findById(staffId).orElse(null) : null);
-                        model.addAttribute("roles", RbacCatalog.getAllSyntheticRoles());
+                        model.addAttribute("linkedStaff",
+                                        staffId != null ? staffProfileRepository.findById(staffId).orElse(null) : null);
+                        boolean rootAdminErr = isRootAdmin(currentUser);
                         boolean sysAdminErr = isSystemAdmin(currentUser);
                         Set<Long> scopedBranchIdsErr = getScopedBranchIds(currentUser);
+                        model.addAttribute("roles", RbacCatalog.getAllSyntheticRoles().stream()
+                                        .filter(r -> Boolean.TRUE.equals(r.getIsActive()))
+                                        .filter(r -> rootAdminErr || !isAdminRoleView(r))
+                                        .toList());
                         model.addAttribute("isAdmin", isAdmin(currentUser));
+                        model.addAttribute("isRootAdmin", rootAdminErr);
                         model.addAttribute("isSystemAdmin", sysAdminErr);
                         model.addAttribute("scopedBranchIds", scopedBranchIdsErr);
                         model.addAttribute("branches", !sysAdminErr
@@ -535,7 +596,8 @@ public class AccountController {
                                                 .filter(Objects::nonNull)
                                                 .distinct()
                                                 .sorted(Comparator
-                                                                .comparing((PermissionView p) -> p.getModule() == null ? ""
+                                                                .comparing((PermissionView p) -> p.getModule() == null
+                                                                                ? ""
                                                                                 : p.getModule())
                                                                 .thenComparing(p -> p.getPermissionCode() == null ? ""
                                                                                 : p.getPermissionCode()))
@@ -563,23 +625,40 @@ public class AccountController {
 
                 model.addAttribute("linkedStaff", linkedStaff);
                 model.addAttribute("staffAssignments", staffAssignments);
+
+                java.util.LinkedHashSet<Long> allBranchIds = new java.util.LinkedHashSet<>(
+                                RbacCatalog.getManagedBranchIds(user));
+                if (linkedStaff != null) {
+                        allBranchIds.addAll(linkedStaff.getActiveBranchIds());
+                }
+                Long primaryBId = user.getBranch() != null ? user.getBranch().getBranchId() : null;
+                List<com.cvdcms.entity.Branch> extraBranches = allBranchIds.stream()
+                                .filter(bId -> primaryBId == null || !primaryBId.equals(bId))
+                                .map(bId -> branchRepository.findById(bId).orElse(null))
+                                .filter(Objects::nonNull)
+                                .toList();
+                model.addAttribute("extraBranches", extraBranches);
                 model.addAttribute("hasStaffProfile", hasStaffProfile);
                 model.addAttribute("hasPatientProfile", hasPatientProfile);
                 model.addAttribute("isTargetPatient", isTargetPatient);
                 model.addAttribute("roleLocked", roleLocked);
                 model.addAttribute("roleLockedReason", roleLockedReason);
                 boolean isRootAdmin = RbacCatalog.isRootAdmin(user);
-                model.addAttribute("statusLocked", isSelf || isRootAdmin);
+                boolean canManagePrimary = managesPrimaryBranch(currentUser, user);
+                model.addAttribute("canManagePrimary", canManagePrimary);
+                model.addAttribute("statusLocked", isSelf || isRootAdmin || !canManagePrimary);
                 model.addAttribute("rolePermissions", rolePermissions);
                 model.addAttribute("effectivePermissions", effectivePermissions);
                 model.addAttribute("effectivePermissionIds", effectivePermissionIds);
                 model.addAttribute("customPermissionsEnabled", Boolean.TRUE.equals(user.getCustomPermissionsEnabled()));
 
+                boolean actorIsRoot = isRootAdmin(currentUser);
                 model.addAttribute(
                                 "roles",
                                 RbacCatalog.getAllSyntheticRoles().stream()
-                                        .filter(r -> Boolean.TRUE.equals(r.getIsActive()))
-                                        .toList());
+                                                .filter(r -> Boolean.TRUE.equals(r.getIsActive()))
+                                                .filter(r -> actorIsRoot || !isAdminRoleView(r))
+                                                .toList());
 
                 // Chỉ ADMIN mới được thấy lựa chọn vai trò ADMIN
                 model.addAttribute(
@@ -647,7 +726,8 @@ public class AccountController {
                         if (dto.getBranchId() == null || !scopedBranchIds.contains(dto.getBranchId())) {
                                 dto.setBranchId(existingTarget.getBranch() != null
                                                 ? existingTarget.getBranch().getBranchId()
-                                                : (scopedBranchIds.isEmpty() ? null : scopedBranchIds.iterator().next()));
+                                                : (scopedBranchIds.isEmpty() ? null
+                                                                : scopedBranchIds.iterator().next()));
                         }
                         if (dto.getManagedBranchIds() != null) {
                                 dto.setManagedBranchIds(dto.getManagedBranchIds().stream()
@@ -656,16 +736,24 @@ public class AccountController {
                         }
                 }
 
+                // Không cho phép tự thay đổi tập quyền chi tiết khi tự chỉnh sửa tài khoản của
+                // chính mình.
+                if (currentUser != null && id.equals(currentUser.getUserId())) {
+                        dto.setCustomPermissionsSubmitted(false);
+                }
+
                 // Quản trị viên không được tự hạ vai trò của chính mình.
                 if (currentUser != null && id.equals(currentUser.getUserId()) && dto.getRoleId() != null) {
                         RbacCatalog.RoleDef selectedRoleDef = RbacCatalog.findRoleById(dto.getRoleId().longValue());
                         if (selectedRoleDef != null) {
                                 String rName = selectedRoleDef.getCode();
-                                boolean isTargetAdmin = rName != null && (rName.equalsIgnoreCase("ADMIN") || rName.equalsIgnoreCase("ROLE_ADMIN"));
+                                boolean isTargetAdmin = rName != null && (rName.equalsIgnoreCase("ADMIN")
+                                                || rName.equalsIgnoreCase("ROLE_ADMIN"));
                                 if (!isTargetAdmin) {
                                         User user = accountService.getAccountById(id);
                                         addLayoutAttributes(session, model);
-                                        model.addAttribute("error", "Bạn không thể tự hạ vai trò Quản trị viên của chính mình.");
+                                        model.addAttribute("error",
+                                                        "Bạn không thể tự hạ vai trò Quản trị viên của chính mình.");
                                         populateEditViewModel(user, dto, session, model);
                                         return "account/edit";
                                 }
@@ -700,8 +788,9 @@ public class AccountController {
                 boolean hasPatientProfile = user.getPatientProfiles() != null && !user.getPatientProfiles().isEmpty();
                 boolean isTargetPatient = !hasStaffProfile && (hasPatientProfile
                                 || user.getUserType() == UserType.PATIENT
-                                || (user.getRoles() != null && user.getRoles().stream().anyMatch(r ->
-                                                r.getRoleName() != null && (r.getRoleName().equalsIgnoreCase("BENH_NHAN")
+                                || (user.getRoles() != null && user.getRoles().stream()
+                                                .anyMatch(r -> r.getRoleName() != null && (r.getRoleName()
+                                                                .equalsIgnoreCase("BENH_NHAN")
                                                                 || r.getRoleName().equalsIgnoreCase("ROLE_BENH_NHAN")
                                                                 || r.getRoleName().equalsIgnoreCase("PATIENT")
                                                                 || r.getRoleName().equalsIgnoreCase("ROLE_PATIENT")))));
@@ -718,12 +807,17 @@ public class AccountController {
                                 ? List.of()
                                 : user.getRoles().stream()
                                                 .filter(Objects::nonNull)
-                                                .flatMap(r -> r.getPermissions() == null ? java.util.stream.Stream.empty() : r.getPermissions().stream())
+                                                .flatMap(r -> r.getPermissions() == null
+                                                                ? java.util.stream.Stream.empty()
+                                                                : r.getPermissions().stream())
                                                 .filter(Objects::nonNull)
                                                 .distinct()
                                                 .sorted(Comparator
-                                                                .comparing((PermissionView p) -> p.getModule() == null ? "" : p.getModule())
-                                                                .thenComparing(p -> p.getPermissionCode() == null ? "" : p.getPermissionCode()))
+                                                                .comparing((PermissionView p) -> p.getModule() == null
+                                                                                ? ""
+                                                                                : p.getModule())
+                                                                .thenComparing(p -> p.getPermissionCode() == null ? ""
+                                                                                : p.getPermissionCode()))
                                                 .collect(Collectors.toList());
 
                 Set<Long> customPermIds = user.getCustomPermissions() == null
@@ -736,7 +830,8 @@ public class AccountController {
 
                 List<PermissionView> effectivePermissions = Boolean.TRUE.equals(user.getCustomPermissionsEnabled())
                                 ? rolePermissions.stream()
-                                                .filter(p -> p.getPermissionId() != null && customPermIds.contains(p.getPermissionId()))
+                                                .filter(p -> p.getPermissionId() != null
+                                                                && customPermIds.contains(p.getPermissionId()))
                                                 .collect(Collectors.toList())
                                 : rolePermissions;
 
@@ -746,6 +841,18 @@ public class AccountController {
                                 .collect(Collectors.toSet());
 
                 addBranchLockFlags(user, currentUser, model);
+                java.util.LinkedHashSet<Long> editAllBranchIds = new java.util.LinkedHashSet<>(
+                                RbacCatalog.getManagedBranchIds(user));
+                if (linkedStaff != null) {
+                        editAllBranchIds.addAll(linkedStaff.getActiveBranchIds());
+                }
+                Long editPrimaryBId = user.getBranch() != null ? user.getBranch().getBranchId() : null;
+                List<com.cvdcms.entity.Branch> editExtraBranches = editAllBranchIds.stream()
+                                .filter(bId -> editPrimaryBId == null || !editPrimaryBId.equals(bId))
+                                .map(bId -> branchRepository.findById(bId).orElse(null))
+                                .filter(Objects::nonNull)
+                                .toList();
+                model.addAttribute("extraBranches", editExtraBranches);
                 model.addAttribute("account", user);
                 model.addAttribute("accountUpdateDTO", dto);
                 model.addAttribute("branches", !sysAdmin
@@ -805,6 +912,12 @@ public class AccountController {
                                 && (roleName.equalsIgnoreCase("ADMIN")
                                                 || roleName.equalsIgnoreCase("ROLE_ADMIN"));
 
+                // Không cho phép tự thay đổi tập quyền chi tiết khi tự chỉnh sửa tài khoản của
+                // chính mình.
+                if (currentUser != null && id.equals(currentUser.getUserId())) {
+                        dto.setCustomPermissionsSubmitted(false);
+                }
+
                 // Quản trị viên không được tự hạ vai trò của chính mình.
                 if (id.equals(currentUser.getUserId()) && !isAdminRole) {
                         redirectAttributes.addFlashAttribute(
@@ -831,7 +944,7 @@ public class AccountController {
         // 8. LOCK / UNLOCK
         // =========================================================
 
-        @PostMapping({"/{id}/toggle-status", "/{id}/status"})
+        @PostMapping({ "/{id}/toggle-status", "/{id}/status" })
         public String toggleStatus(
 
                         @PathVariable("id") Long id,
@@ -843,7 +956,8 @@ public class AccountController {
                         RedirectAttributes redirectAttributes) {
 
                 requireAdmin(session);
-                requireAccountWithinScope(session, accountService.getAccountById(id), true);
+                User targetAccount = accountService.getAccountById(id);
+                requireAccountWithinScope(session, targetAccount, true);
 
                 // Quản trị viên không được tự khóa tài khoản của chính mình.
                 User currentUser = (User) session.getAttribute("loggedInUser");
@@ -851,6 +965,19 @@ public class AccountController {
                         redirectAttributes.addFlashAttribute(
                                         "errorMessage",
                                         "Bạn không thể tự khóa tài khoản của chính mình.");
+                        return "redirect:/accounts/" + id;
+                }
+
+                // Theo quy tắc Cơ sở chính chủ quản: chỉ Admin quản lý cơ sở chính (hoặc Admin toàn hệ thống) mới được khóa/mở khóa tài khoản.
+                if (!managesPrimaryBranch(currentUser, targetAccount)) {
+                        redirectAttributes.addFlashAttribute(
+                                        "errorMessage",
+                                        "Tài khoản này có cơ sở chính thuộc chi nhánh khác. Chỉ Admin cơ sở chính mới có quyền khóa hoặc mở khóa tài khoản.");
+                        String refererBlocked = request.getHeader("Referer");
+                        if (refererBlocked != null && refererBlocked.contains("/accounts")
+                                        && !refererBlocked.matches(".*/accounts/\\d+.*")) {
+                                return "redirect:/accounts";
+                        }
                         return "redirect:/accounts/" + id;
                 }
 
@@ -882,6 +1009,23 @@ public class AccountController {
                 return userRepository.hasActiveAdminRole(user.getUserId());
         }
 
+        private boolean isRootAdmin(User user) {
+                if (user == null || user.getUserId() == null) {
+                        return false;
+                }
+                return userRepository.findById(user.getUserId())
+                                .map(RbacCatalog::isRootAdmin)
+                                .orElse(false);
+        }
+
+        private boolean isAdminRoleView(RoleView role) {
+                if (role == null || role.getRoleName() == null) {
+                        return false;
+                }
+                return "ADMIN".equalsIgnoreCase(role.getRoleName())
+                                || "ROLE_ADMIN".equalsIgnoreCase(role.getRoleName());
+        }
+
         private boolean isSystemAdmin(User user) {
                 if (user == null || user.getUserId() == null) {
                         return false;
@@ -889,6 +1033,31 @@ public class AccountController {
                 return userRepository.findById(user.getUserId())
                                 .map(RbacCatalog::isSystemAdmin)
                                 .orElse(false);
+        }
+
+        /**
+         * Quy tắc "Cơ sở chính chủ quản" (Home Branch):
+         * Admin toàn hệ thống quản lý mọi tài khoản; Admin chi nhánh chỉ nắm quyền chỉnh sửa / đổi vai trò / khóa
+         * đối với tài khoản có CƠ SỞ CHÍNH thuộc phạm vi quản lý của mình (nhân sự kiêm nhiệm từ cơ sở khác chỉ xem).
+         */
+        private boolean managesPrimaryBranch(User actor, User targetUser) {
+                if (actor == null || targetUser == null || isSystemAdmin(actor)) {
+                        return true;
+                }
+                Set<Long> actorBranchIds = getScopedBranchIds(actor);
+                if (actorBranchIds.isEmpty()) {
+                        return false;
+                }
+                Long primaryBranchId = null;
+                if (targetUser.getUserId() != null) {
+                        primaryBranchId = staffProfileRepository.findByUser_UserId(targetUser.getUserId())
+                                        .map(sp -> sp.getPrimaryBranch() != null ? sp.getPrimaryBranch().getBranchId() : null)
+                                        .orElse(null);
+                }
+                if (primaryBranchId == null && targetUser.getBranch() != null) {
+                        primaryBranchId = targetUser.getBranch().getBranchId();
+                }
+                return primaryBranchId != null && actorBranchIds.contains(primaryBranchId);
         }
 
         private Set<Long> getScopedBranchIds(User user) {
@@ -904,16 +1073,14 @@ public class AccountController {
 
         private void requireAccountWithinScope(HttpSession session, User targetUser, boolean isMutation) {
                 User currentUser = session != null ? (User) session.getAttribute("loggedInUser") : null;
-                boolean actorIsRoot = currentUser != null && currentUser.getUserId() != null
-                                && userRepository.findById(currentUser.getUserId())
-                                                .map(RbacCatalog::isRootAdmin)
-                                                .orElse(false);
+                boolean actorIsRoot = isRootAdmin(currentUser);
 
-                // Tài khoản Quản trị viên gốc ('admin') được bảo vệ tuyệt đối: không ai (kể cả Admin toàn hệ thống khác) được sửa/khóa/can thiệp quyền.
-                if (isMutation && targetUser != null && RbacCatalog.isRootAdmin(targetUser) && !actorIsRoot) {
+                // Chỉ Quản trị viên gốc ('admin') mới được xem, chỉnh sửa, phân quyền hoặc khóa
+                // tài khoản Quản trị hệ thống (kể cả Admin phụ hay chính mình).
+                if (targetUser != null && RbacCatalog.isAdmin(targetUser) && !actorIsRoot) {
                         throw new ResponseStatusException(
                                         HttpStatus.FORBIDDEN,
-                                        "Không thể can thiệp hoặc chỉnh sửa tài khoản Quản trị viên gốc của hệ thống.");
+                                        "Chỉ Quản trị viên gốc mới có quyền xem hoặc quản lý tài khoản Quản trị hệ thống. Để sửa thông tin cá nhân của chính mình, vui lòng vào mục Cài đặt tài khoản.");
                 }
 
                 if (isSystemAdmin(currentUser)) {
@@ -925,16 +1092,29 @@ public class AccountController {
                                         HttpStatus.FORBIDDEN,
                                         "Admin chi nhánh không có quyền thao tác trên tài khoản Quản trị viên toàn hệ thống.");
                 }
-                Set<Long> targetBranchIds = RbacCatalog.getManagedBranchIds(targetUser);
-                if (actorBranchIds.isEmpty() || targetBranchIds.isEmpty() || !actorBranchIds.containsAll(targetBranchIds)) {
+                Set<Long> targetBranchIds = new java.util.LinkedHashSet<>(RbacCatalog.getManagedBranchIds(targetUser));
+                if (targetUser != null && targetUser.getUserId() != null) {
+                        staffProfileRepository.findByUser_UserId(targetUser.getUserId())
+                                        .ifPresent(sp -> targetBranchIds.addAll(sp.getActiveBranchIds()));
+                }
+                boolean hasAnyOverlap = !actorBranchIds.isEmpty()
+                                && targetBranchIds.stream().anyMatch(actorBranchIds::contains);
+                if (!hasAnyOverlap) {
                         throw new ResponseStatusException(
                                         HttpStatus.FORBIDDEN,
                                         "Bạn chỉ có quyền quản lý các tài khoản thuộc các cơ sở trong phạm vi quản lý của mình.");
                 }
+                // Với thao tác chỉnh sửa / đổi vai trò / phân quyền / khóa: bắt buộc Admin phải quản lý CƠ SỞ CHÍNH của tài khoản.
+                if (isMutation && !managesPrimaryBranch(currentUser, targetUser)) {
+                        throw new ResponseStatusException(
+                                        HttpStatus.FORBIDDEN,
+                                        "Tài khoản này có cơ sở chính thuộc chi nhánh khác. Chỉ Admin quản lý cơ sở chính (hoặc Admin toàn hệ thống) mới được chỉnh sửa thông tin, đổi vai trò hoặc khóa tài khoản.");
+                }
         }
 
         /**
-         * Cho phép ADMIN hoặc tài khoản được cấp quyền ACCOUNT_MANAGE truy cập quản lý tài khoản.
+         * Cho phép ADMIN hoặc tài khoản được cấp quyền ACCOUNT_MANAGE truy cập quản lý
+         * tài khoản.
          */
         private void requireAdmin(HttpSession session) {
                 User currentUser = session != null ? (User) session.getAttribute("loggedInUser") : null;
@@ -991,15 +1171,18 @@ public class AccountController {
          * Cờ khóa ô chọn chi nhánh ở form sửa:
          * - Tài khoản Quản trị viên gốc ('admin'): luôn toàn hệ thống.
          * - Admin chi nhánh đang thao tác: chỉ được giữ chi nhánh trực thuộc của mình.
-         * - Tài khoản đã có hồ sơ nhân sự: chi nhánh do phân công chi nhánh (FT41) quản lý.
-         * - Tài khoản Quản trị viên phụ (non-root): Admin toàn hệ thống có thể chọn 'Toàn hệ thống' hoặc gán 1 chi nhánh cụ thể.
+         * - Tài khoản đã có hồ sơ nhân sự: chi nhánh do phân công chi nhánh (FT41) quản
+         * lý.
+         * - Tài khoản Quản trị viên phụ (non-root): Admin toàn hệ thống có thể chọn
+         * 'Toàn hệ thống' hoặc gán 1 chi nhánh cụ thể.
          */
         private void addBranchLockFlags(User account, User currentUser, Model model) {
                 boolean rootAdmin = RbacCatalog.isRootAdmin(account);
                 boolean editorIsSystemAdmin = isSystemAdmin(currentUser);
                 Set<Long> editorScopedIds = getScopedBranchIds(currentUser);
 
-                java.util.Optional<StaffProfile> linkedStaffOpt = staffProfileRepository.findByUserUserId(account.getUserId());
+                java.util.Optional<StaffProfile> linkedStaffOpt = staffProfileRepository
+                                .findByUserUserId(account.getUserId());
                 boolean linkedStaff = linkedStaffOpt.isPresent();
                 Long linkedStaffId = linkedStaff ? linkedStaffOpt.get().getStaffId() : null;
 

@@ -46,6 +46,9 @@ public class StaffScheduleController {
     @Autowired(required = false)
     private ClinicResourceRepository clinicResourceRepository;
 
+    @Autowired(required = false)
+    private com.cvdcms.service.ResourceAssignmentAdminService resourceAssignmentAdminService;
+
     public StaffScheduleController(StaffScheduleService scheduleService, BranchService branchService, com.cvdcms.repository.UserRepository userRepository, StaffShiftRepository staffShiftRepository) {
         this.scheduleService = scheduleService;
         this.branchService = branchService;
@@ -69,8 +72,7 @@ public class StaffScheduleController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập.");
         }
         User user = (User) session.getAttribute("loggedInUser");
-        boolean isAdmin = userRepository.hasActiveAdminRole(user.getUserId());
-        if (!isAdmin && !userRepository.hasActivePermission(user.getUserId(), "SCHEDULE_MANAGE")) {
+        if (!userRepository.hasActivePermission(user.getUserId(), "SCHEDULE_MANAGE")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xếp lịch làm việc.");
         }
     }
@@ -97,7 +99,9 @@ public class StaffScheduleController {
         boolean isAdminUser = currentUser != null && userRepository.hasActiveAdminRole(currentUser.getUserId());
         model.addAttribute("isAdminUser", isAdminUser);
 
-        List<Branch> branches = branchService.getActiveBranches();
+        List<Branch> branches = currentUser != null && currentUser.getUserId() != null
+                ? branchService.getUserAccessibleBranches(currentUser.getUserId())
+                : branchService.getActiveBranches();
         model.addAttribute("branches", branches);
 
         LocalDate monday = StaffScheduleService.mondayOf(week != null ? week : LocalDate.now());
@@ -223,6 +227,24 @@ public class StaffScheduleController {
                 roomDoctorsMap.put(rm.getRoomId(), new ArrayList<>());
                 roomDoctorIdsSeen.put(rm.getRoomId(), new LinkedHashSet<>());
             }
+            // 1. Nạp danh sách bác sĩ đã được phân công phòng trong Hồ sơ nhân sự -> tab Phòng & Dịch vụ chuyên môn
+            if (resourceAssignmentAdminService != null) {
+                for (var ra : resourceAssignmentAdminService.getActiveRoomAssignments(branchId, null)) {
+                    if (ra.getStaff() == null || ra.getStaff().getStaffId() == null
+                            || ra.getRoom() == null || ra.getRoom().getRoomId() == null) continue;
+                    Long rid = ra.getRoom().getRoomId();
+                    Long sid = ra.getStaff().getStaffId();
+                    if (!doctorStaffIds.contains(sid) || !roomDoctorIdsSeen.containsKey(rid)) continue;
+                    if (roomDoctorIdsSeen.get(rid).add(sid)) {
+                        Map<String, Object> entry = new LinkedHashMap<>();
+                        entry.put("staffId", sid);
+                        entry.put("effectiveFrom", ra.getEffectiveFrom() != null ? ra.getEffectiveFrom().toString() : null);
+                        entry.put("effectiveTo", ra.getEffectiveTo() != null ? ra.getEffectiveTo().toString() : null);
+                        roomDoctorsMap.get(rid).add(entry);
+                    }
+                }
+            }
+            // 2. Bổ sung các bác sĩ đã từng có ca trực tại phòng (dữ liệu seed/cũ)
             if (staffShiftRepository != null) {
                 List<StaffShift> roomShifts = staffShiftRepository
                         .findByBranch_BranchIdAndShiftDateBetweenAndRoomResourceIdIsNotNullAndStatusIn(
@@ -380,7 +402,7 @@ public class StaffScheduleController {
 
     private static boolean matchesStatusFilter(DoctorShiftAssignmentStatus status, String filterStatus) {
         if (filterStatus == null || "ALL".equalsIgnoreCase(filterStatus) || "EMPTY_ROOM".equalsIgnoreCase(filterStatus)) {
-            return true;
+            return status != DoctorShiftAssignmentStatus.REPLACED;
         }
         return status != null && status.name().equalsIgnoreCase(filterStatus.trim());
     }

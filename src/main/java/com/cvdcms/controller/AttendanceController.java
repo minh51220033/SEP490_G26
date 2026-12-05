@@ -55,8 +55,7 @@ public class AttendanceController {
         if (session == null || !(session.getAttribute("loggedInUser") instanceof User user)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập.");
         }
-        boolean isAdmin = userRepository.hasActiveAdminRole(user.getUserId());
-        if (!isAdmin && !userRepository.hasActivePermission(user.getUserId(), "HR_BRANCH_ATTENDANCE")) {
+        if (!userRepository.hasActivePermission(user.getUserId(), "HR_BRANCH_ATTENDANCE")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xem chấm công toàn chi nhánh.");
         }
     }
@@ -210,7 +209,7 @@ public class AttendanceController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth month,
             @RequestParam(required = false) String keyword,
             Model model, HttpSession session) {
-        if (!(session.getAttribute("loggedInUser") instanceof User)) {
+        if (!(session.getAttribute("loggedInUser") instanceof User sessionUser)) {
             return "redirect:/login";
         }
         requireAdmin(session);
@@ -219,12 +218,11 @@ public class AttendanceController {
         YearMonth selected = month != null ? month : YearMonth.now();
         addMonthAttributes(model, selected);
 
-        List<Branch> branches = branchService.getActiveBranches();
+        boolean sysAdmin = Boolean.TRUE.equals(model.getAttribute("isSystemAdmin"));
+        List<Branch> branches = branchService.getUserAccessibleBranches(sessionUser.getUserId());
         model.addAttribute("branches", branches);
         model.addAttribute("keyword", keyword != null ? keyword.trim() : "");
 
-        // Mặc định ban đầu của màn Chấm công là Toàn hệ thống (trừ khi người dùng chủ
-        // động chọn chi nhánh trên URL)
         if (branchId != null) {
             Long checkId = branchId;
             Branch chosen = branches.stream().filter(b -> b.getBranchId().equals(checkId)).findFirst().orElse(null);
@@ -240,7 +238,23 @@ public class AttendanceController {
                 branchId = null;
             }
         }
-        if (branchId == null) {
+        if (!sysAdmin && branchId == null && !branches.isEmpty()) {
+            Object sb = session.getAttribute("currentBranchId");
+            if (sb instanceof Long sId && branches.stream().anyMatch(b -> b.getBranchId().equals(sId))) {
+                branchId = sId;
+            } else {
+                branchId = branches.get(0).getBranchId();
+            }
+            Long finalBId = branchId;
+            Branch chosen = branches.stream().filter(b -> b.getBranchId().equals(finalBId)).findFirst().orElse(null);
+            model.addAttribute("selectedBranchId", branchId);
+            model.addAttribute("currentBranchId", branchId);
+            model.addAttribute("currentBranch", chosen);
+            model.addAttribute("selectedBranch", chosen);
+            model.addAttribute("currentBranchCode", chosen != null ? chosen.getBranchCode() : null);
+            model.addAttribute("currentBranchName", chosen != null ? chosen.getBranchName() : null);
+            session.setAttribute("currentBranchId", branchId);
+        } else if (sysAdmin && branchId == null) {
             model.addAttribute("selectedBranchId", null);
             model.addAttribute("currentBranchId", null);
             model.addAttribute("currentBranch", null);

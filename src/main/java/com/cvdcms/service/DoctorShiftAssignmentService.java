@@ -36,6 +36,7 @@ public class DoctorShiftAssignmentService {
         private DoctorShiftAssignmentRole assignmentRole;
         private DoctorShiftAssignmentStatus status = DoctorShiftAssignmentStatus.ACTIVE;
         private StaffProfile replacedForStaff;
+        private Boolean roomPermissionOverridden = false;
         private String note;
         private LocalDateTime createdAt;
 
@@ -61,6 +62,8 @@ public class DoctorShiftAssignmentService {
         public void setStatus(DoctorShiftAssignmentStatus status) { this.status = status; }
         public StaffProfile getReplacedForStaff() { return replacedForStaff; }
         public void setReplacedForStaff(StaffProfile replacedForStaff) { this.replacedForStaff = replacedForStaff; }
+        public Boolean getRoomPermissionOverridden() { return roomPermissionOverridden; }
+        public void setRoomPermissionOverridden(Boolean roomPermissionOverridden) { this.roomPermissionOverridden = roomPermissionOverridden; }
         public String getNote() { return note; }
         public void setNote(String note) { this.note = note; }
         public LocalDateTime getCreatedAt() { return createdAt; }

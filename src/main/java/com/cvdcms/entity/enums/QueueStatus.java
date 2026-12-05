@@ -6,5 +6,8 @@ public enum QueueStatus {
     IN_SERVICE,
     PAUSED,
     DONE,
+    COMPLETED,
+    SKIPPED,
+    ABSENT,
     CANCELLED
 }

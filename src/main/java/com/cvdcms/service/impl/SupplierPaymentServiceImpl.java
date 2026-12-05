@@ -470,16 +470,12 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
                 || userRepository.hasActivePermission(userId, "FINANCE_DASHBOARD")
                 || userRepository.hasActivePermission(userId, "SUPPLIER_MANAGE");
         if (!hasFinancePerm) return false;
-        Set<Long> activeBranches = staffProfileRepository != null
-                ? staffProfileRepository.findByUser_UserId(userId)
-                        .map(StaffProfile::getActiveBranchIds)
-                        .orElse(Collections.emptySet())
-                : Collections.emptySet();
-        if (activeBranches.contains(branchId)) return true;
-        if (!activeBranches.isEmpty()) return false;
-        return userRepository.findById(userId)
-                .map(u -> u.getBranch() != null && branchId.equals(u.getBranch().getBranchId()))
-                .orElse(false);
+        Set<Long> activeBranches = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
+        if (staffProfileRepository != null) {
+            staffProfileRepository.findByUser_UserId(userId)
+                    .ifPresent(sp -> activeBranches.addAll(sp.getActiveBranchIds()));
+        }
+        return activeBranches.contains(branchId);
     }
 
     private SupplierPaymentResponseDTO createPaymentInternal(SupplierPaymentCreateDTO dto, Long userId) {

@@ -297,14 +297,14 @@ public class OwnerDistributionServiceImpl implements OwnerDistributionService {
         if (currentUserId == null) {
             throw new AccessDeniedException("Người dùng chưa đăng nhập");
         }
-        if (userRepository.hasActiveAdminRole(currentUserId)) {
+        if (userRepository.isSystemAdmin(currentUserId)) {
             return;
         }
-        java.util.Set<Long> activeBranches = staffProfileRepository != null
-                ? staffProfileRepository.findByUser_UserId(currentUserId)
-                        .map(StaffProfile::getActiveBranchIds)
-                        .orElse(Collections.emptySet())
-                : Collections.emptySet();
+        java.util.Set<Long> activeBranches = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(currentUserId));
+        if (staffProfileRepository != null) {
+            staffProfileRepository.findByUser_UserId(currentUserId)
+                    .ifPresent(sp -> activeBranches.addAll(sp.getActiveBranchIds()));
+        }
         boolean hasAssignment = activeBranches.contains(branchId);
         if (!hasAssignment) {
             boolean isMultiBranch = activeBranches.isEmpty()

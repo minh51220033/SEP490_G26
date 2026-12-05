@@ -39,6 +39,8 @@ public class StaffEmploymentProfileVO {
     @Builder.Default
     private List<ServicePermissionVO> servicePermissions = new ArrayList<>();
 
+    @Builder.Default
+    private List<RoomAssignmentVO> roomAssignments = new ArrayList<>();
     @JsonIgnore
     public List<BranchAssignmentVO> getOrCreateBranchAssignments() {
         if (this.branchAssignments == null) {
@@ -53,6 +55,29 @@ public class StaffEmploymentProfileVO {
             this.servicePermissions = new ArrayList<>();
         }
         return this.servicePermissions;
+    }
+
+    @JsonIgnore
+    public List<RoomAssignmentVO> getOrCreateRoomAssignments() {
+        if (this.roomAssignments == null) {
+            this.roomAssignments = new ArrayList<>();
+        }
+        return this.roomAssignments;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class RoomAssignmentVO {
+        private Long assignmentId;
+        private Long branchId;
+        private Long roomId;
+        private Boolean isPrimary;
+        private LocalDate effectiveFrom;
+        private LocalDate effectiveTo;
+        private com.cvdcms.entity.enums.DoctorAssignmentStatus status;
     }
 
     @Data
