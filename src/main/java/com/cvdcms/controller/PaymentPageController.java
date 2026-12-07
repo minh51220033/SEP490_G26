@@ -490,7 +490,7 @@ public class PaymentPageController {
             boolean hasValidBranchScope = false;
 
             if (effectivePendingBranchId != null) {
-                if (isAdmin || (allowedBranchIds != null && allowedBranchIds.contains(effectivePendingBranchId))) {
+                if (isSysAdmin || (allowedBranchIds != null && allowedBranchIds.contains(effectivePendingBranchId))) {
                     cashflowBranchIds = List.of(effectivePendingBranchId);
                     hasValidBranchScope = true;
                     if (invoiceService != null) {
@@ -500,7 +500,7 @@ public class PaymentPageController {
                         }
                     }
                 }
-            } else if (isAdmin) {
+            } else if (isSysAdmin) {
                 hasValidBranchScope = true;
                 if (invoiceService != null) {
                     FinancialMetricsDTO fetched = invoiceService.getFinancialMetrics(null, filterStartDt, filterEndDt);
