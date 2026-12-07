@@ -133,8 +133,41 @@ public class DiagnosisController {
     }
 
     /**
-     * [Hàm hỗ trợ]: Lọc danh sách chi nhánh hiển thị theo phạm vi công tác khi tài khoản bác sĩ bị giới hạn chi nhánh.
+     * [Hàm hỗ trợ]: Tập hợp danh sách `branchId` mà tài khoản không phải Admin toàn hệ thống được phép truy cập.
      */
+    private java.util.Set<Long> resolveAllowedBranchIds(User currentUser, StaffProfile currentDoctor) {
+        java.util.Set<Long> allowedBranchIds = new java.util.LinkedHashSet<>();
+        if (currentUser != null && currentUser.getUserId() != null) {
+            allowedBranchIds.addAll(userRepository.findManagedBranchIds(currentUser.getUserId()));
+            if (currentDoctor != null) {
+                allowedBranchIds.addAll(currentDoctor.getActiveBranchIds());
+            }
+            if (allowedBranchIds.isEmpty()) {
+                Branch fallback = getDoctorAssignedBranch(currentUser);
+                if (fallback != null && fallback.getBranchId() != null) {
+                    allowedBranchIds.add(fallback.getBranchId());
+                }
+            }
+        }
+        return allowedBranchIds;
+    }
+
+    /**
+     * [Hàm hỗ trợ]: Lọc danh sách chi nhánh hiển thị theo phạm vi công tác khi tài khoản bị giới hạn chi nhánh (bác sĩ hoặc Admin chi nhánh).
+     */
+    private List<Branch> filterAccessibleBranches(List<Branch> branches, boolean isSysAdmin,
+            java.util.Set<Long> allowedBranchIds, boolean isDoctorRestricted, Branch assignedBranch) {
+        if (isDoctorRestricted && assignedBranch != null) {
+            return List.of(assignedBranch);
+        }
+        if (!isSysAdmin && allowedBranchIds != null && !allowedBranchIds.isEmpty()) {
+            return branches.stream()
+                    .filter(b -> b.getBranchId() != null && allowedBranchIds.contains(b.getBranchId()))
+                    .toList();
+        }
+        return branches;
+    }
+
     private List<Branch> filterAccessibleBranches(List<Branch> branches, boolean isDoctorRestricted,
             Branch assignedBranch) {
         if (isDoctorRestricted && assignedBranch != null) {
@@ -340,12 +373,21 @@ public class DiagnosisController {
             Model model) {
         User currentUser = getLoggedInUser(session);
         boolean isAdmin = currentUser != null && userRepository.hasActiveAdminRole(currentUser.getUserId());
+        boolean isSysAdmin = currentUser != null && userRepository.isSystemAdmin(currentUser.getUserId());
         StaffProfile currentDoctor = currentUser != null
                 ? staffProfileRepository.findByUser_UserId(currentUser.getUserId()).orElse(null)
                 : null;
         boolean isDoctorAccount = currentDoctor != null && !isAdmin;
-        Branch assignedBranch = !isAdmin ? getDoctorAssignedBranch(currentUser) : null;
-        boolean isDoctorRestricted = !isAdmin && assignedBranch != null;
+        java.util.Set<Long> allowedBranchIds = isSysAdmin ? java.util.Set.of() : resolveAllowedBranchIds(currentUser, currentDoctor);
+        Branch assignedBranch = null;
+        if (!isSysAdmin) {
+            if (allowedBranchIds.size() == 1) {
+                assignedBranch = branchRepository.findById(allowedBranchIds.iterator().next()).orElse(null);
+            } else if (allowedBranchIds.isEmpty()) {
+                assignedBranch = getDoctorAssignedBranch(currentUser);
+            }
+        }
+        boolean isDoctorRestricted = !isSysAdmin && assignedBranch != null;
         String assignedBranchFullName = assignedBranch != null
                 ? ((assignedBranch.getBranchCode() != null && !assignedBranch.getBranchCode().isEmpty()
                         ? assignedBranch.getBranchCode() + " - "
@@ -355,7 +397,7 @@ public class DiagnosisController {
         if (isDoctorRestricted) {
             if (branchId != null && !branchId.equals(assignedBranch.getBranchId())) {
                 redirectAttributes.addFlashAttribute("errorMessage",
-                        "Cảnh báo: Bác sĩ chỉ được phép tác nghiệp tại cơ sở đang làm việc (" + assignedBranchFullName
+                        "Cảnh báo: Tài khoản chỉ được phép tác nghiệp tại cơ sở được phân công (" + assignedBranchFullName
                                 + ")!");
             }
             branchId = assignedBranch.getBranchId();
@@ -364,15 +406,19 @@ public class DiagnosisController {
             }
         } else {
             Object modelBranchId = model.getAttribute("currentBranchId");
+            if (branchId != null && !isSysAdmin && !allowedBranchIds.contains(branchId)) {
+                branchId = null;
+            }
             if (branchId != null && session != null) {
                 session.setAttribute("currentBranchId", branchId);
                 session.setAttribute("doctorSelectedBranchId", branchId);
-            } else if (modelBranchId instanceof Long mBranchId) {
+            } else if (modelBranchId instanceof Long mBranchId && (isSysAdmin || allowedBranchIds.contains(mBranchId))) {
                 branchId = mBranchId;
                 if (session != null) {
                     session.setAttribute("doctorSelectedBranchId", branchId);
                 }
-            } else if (session != null && session.getAttribute("currentBranchId") instanceof Long sBranchId) {
+            } else if (session != null && session.getAttribute("currentBranchId") instanceof Long sBranchId
+                    && (isSysAdmin || allowedBranchIds.contains(sBranchId))) {
                 branchId = sBranchId;
                 session.setAttribute("doctorSelectedBranchId", branchId);
             } else if (session != null) {
@@ -466,6 +512,7 @@ public class DiagnosisController {
 
         User currentUser = getLoggedInUser(session);
         boolean isAdmin = currentUser != null && userRepository.hasActiveAdminRole(currentUser.getUserId());
+        boolean isSysAdmin = currentUser != null && userRepository.isSystemAdmin(currentUser.getUserId());
         StaffProfile currentDoctor = currentUser != null
                 ? staffProfileRepository.findByUser_UserId(currentUser.getUserId()).orElse(null)
                 : null;
@@ -494,7 +541,7 @@ public class DiagnosisController {
         if (activeVisitOpt.isPresent()) {
             Visit av = activeVisitOpt.get();
             Long avBranchId = av.getBranch() != null ? av.getBranch().getBranchId() : null;
-            if (isAdmin || avBranchId == null || doctorVisitAccess.isBranchAllowed(currentUser, avBranchId)) {
+            if (isSysAdmin || avBranchId == null || doctorVisitAccess.isBranchAllowed(currentUser, avBranchId)) {
                 if (canDoctorAccessVisitForExam(isAdmin, currentDoctor, av)) {
                     return "redirect:/doctor/examination/" + encodeVisit(av.getVisitId()) + "/diagnoses";
                 }
@@ -512,7 +559,7 @@ public class DiagnosisController {
         if (latestVisitOpt.isPresent()) {
             Visit lv = latestVisitOpt.get();
             Long lvBranchId = lv.getBranch() != null ? lv.getBranch().getBranchId() : null;
-            if (isAdmin || lvBranchId == null || doctorVisitAccess.isBranchAllowed(currentUser, lvBranchId)) {
+            if (isSysAdmin || lvBranchId == null || doctorVisitAccess.isBranchAllowed(currentUser, lvBranchId)) {
                 return "redirect:/doctor/examination/" + encodeVisit(lv.getVisitId())
                         + "/diagnoses?readOnly=true&fromPatientRef=" + patientRef;
             }
@@ -538,9 +585,15 @@ public class DiagnosisController {
 
         User currentUser = getLoggedInUser(session);
         boolean isAdmin = currentUser != null && userRepository.hasActiveAdminRole(currentUser.getUserId());
-        Branch assignedBranch = !isAdmin ? getDoctorAssignedBranch(currentUser) : null;
+        boolean isSysAdmin = currentUser != null && userRepository.isSystemAdmin(currentUser.getUserId());
         StaffProfile currentDoctor = currentUser != null
                 ? staffProfileRepository.findByUser_UserId(currentUser.getUserId()).orElse(null)
+                : null;
+        java.util.Set<Long> allowedBranchIds = isSysAdmin ? java.util.Set.of() : resolveAllowedBranchIds(currentUser, currentDoctor);
+        Branch assignedBranch = !isSysAdmin
+                ? (allowedBranchIds.size() == 1
+                        ? branchRepository.findById(allowedBranchIds.iterator().next()).orElse(null)
+                        : getDoctorAssignedBranch(currentUser))
                 : null;
 
         LocalDateTime nowClinic = LocalDateTime.now(com.cvdcms.service.ClinicQueueCoordinatorService.CLINIC_ZONE);
@@ -571,7 +624,7 @@ public class DiagnosisController {
             if (activeVisitOpt.isPresent()) {
                 Visit av = activeVisitOpt.get();
                 Long avBranchId = av.getBranch() != null ? av.getBranch().getBranchId() : null;
-                if (isAdmin || avBranchId == null || doctorVisitAccess.isBranchAllowed(currentUser, avBranchId)) {
+                if (isSysAdmin || avBranchId == null || doctorVisitAccess.isBranchAllowed(currentUser, avBranchId)) {
                     if (canDoctorAccessVisitForExam(isAdmin, currentDoctor, av)) {
                         return "redirect:/doctor/examination/" + encodeVisit(av.getVisitId()) + "/diagnoses";
                     }
@@ -602,10 +655,14 @@ public class DiagnosisController {
         newVisit.setStatus(VisitStatus.IN_EXAM);
         newVisit.setVisitType(com.cvdcms.entity.enums.VisitType.WALK_IN);
         newVisit.setInitialSymptoms("Khám và điều trị tại ghế theo yêu cầu");
-        Branch resolvedBranch = (!isAdmin && assignedBranch != null)
+        Branch resolvedBranch = (!isSysAdmin && assignedBranch != null)
                 ? assignedBranch
-                : (patient.getPreferredBranch() != null ? patient.getPreferredBranch()
-                        : branchRepository.findAll().stream().findFirst().orElse(null));
+                : (patient.getPreferredBranch() != null
+                        && (isSysAdmin || allowedBranchIds.isEmpty() || allowedBranchIds.contains(patient.getPreferredBranch().getBranchId()))
+                                ? patient.getPreferredBranch()
+                                : (!isSysAdmin && !allowedBranchIds.isEmpty()
+                                        ? branchRepository.findById(allowedBranchIds.iterator().next()).orElse(null)
+                                        : branchRepository.findAll().stream().findFirst().orElse(null)));
         newVisit.setBranch(resolvedBranch);
         newVisit.setPrimaryDoctor(currentDoctor != null
                 ? currentDoctor
@@ -648,11 +705,15 @@ public class DiagnosisController {
                 Visit queueVisit = diagnosisService.getVisitOrThrow(visitId);
                 User currentUser = getLoggedInUser(session);
                 boolean isAdmin = currentUser != null && userRepository.hasActiveAdminRole(currentUser.getUserId());
+                boolean isSysAdmin = currentUser != null && userRepository.isSystemAdmin(currentUser.getUserId());
                 StaffProfile currentDoctor = currentUser != null
                         ? staffProfileRepository.findByUser_UserId(currentUser.getUserId()).orElse(null)
                         : null;
-                Branch assignedBranch = !isAdmin ? getDoctorAssignedBranch(currentUser) : null;
-                boolean isDoctorRestricted = !isAdmin && assignedBranch != null;
+                java.util.Set<Long> allowedBranchIds = isSysAdmin ? java.util.Set.of() : resolveAllowedBranchIds(currentUser, currentDoctor);
+                Branch assignedBranch = !isSysAdmin && allowedBranchIds.size() == 1
+                        ? branchRepository.findById(allowedBranchIds.iterator().next()).orElse(null)
+                        : (!isSysAdmin && allowedBranchIds.isEmpty() ? getDoctorAssignedBranch(currentUser) : null);
+                boolean isDoctorRestricted = !isSysAdmin && assignedBranch != null;
                 if (canSwitchReadOnlyToEditMode(session, queueVisit, isAdmin, isDoctorRestricted, assignedBranch,
                         currentDoctor)) {
                     String target = "redirect:/doctor/examination/" + encodeVisit(visitId) + "/diagnoses";
@@ -714,12 +775,16 @@ public class DiagnosisController {
     ) {
         User currentUser = getLoggedInUser(session);
         boolean isAdmin = currentUser != null && userRepository.hasActiveAdminRole(currentUser.getUserId());
+        boolean isSysAdmin = currentUser != null && userRepository.isSystemAdmin(currentUser.getUserId());
         StaffProfile currentDoctor = currentUser != null
                 ? staffProfileRepository.findByUser_UserId(currentUser.getUserId()).orElse(null)
                 : null;
         boolean isDoctorAccount = currentDoctor != null && !isAdmin;
-        Branch assignedBranch = !isAdmin ? getDoctorAssignedBranch(currentUser) : null;
-        boolean isDoctorRestricted = !isAdmin && assignedBranch != null;
+        java.util.Set<Long> allowedBranchIds = isSysAdmin ? java.util.Set.of() : resolveAllowedBranchIds(currentUser, currentDoctor);
+        Branch assignedBranch = !isSysAdmin && allowedBranchIds.size() == 1
+                ? branchRepository.findById(allowedBranchIds.iterator().next()).orElse(null)
+                : (!isSysAdmin && allowedBranchIds.isEmpty() ? getDoctorAssignedBranch(currentUser) : null);
+        boolean isDoctorRestricted = !isSysAdmin && assignedBranch != null;
         String assignedBranchFullName = assignedBranch != null
                 ? ((assignedBranch.getBranchCode() != null && !assignedBranch.getBranchCode().isEmpty() ? assignedBranch.getBranchCode() + " - " : "") + assignedBranch.getBranchName())
                 : "";
@@ -1021,7 +1086,7 @@ public class DiagnosisController {
             selectedBranch = branches.get(0);
         }
 
-        branches = filterAccessibleBranches(branches, isDoctorRestricted, assignedBranch);
+        branches = filterAccessibleBranches(branches, isSysAdmin, allowedBranchIds, isDoctorRestricted, assignedBranch);
         model.addAttribute("branches", branches);
         model.addAttribute("selectedBranchId", selectedBranchId);
         model.addAttribute("selectedBranch", selectedBranch);
@@ -1087,12 +1152,16 @@ public class DiagnosisController {
 
         User currentUser = getLoggedInUser(session);
         boolean isAdmin = currentUser != null && userRepository.hasActiveAdminRole(currentUser.getUserId());
+        boolean isSysAdmin = currentUser != null && userRepository.isSystemAdmin(currentUser.getUserId());
         StaffProfile currentDoctor = currentUser != null
                 ? staffProfileRepository.findByUser_UserId(currentUser.getUserId()).orElse(null)
                 : null;
         boolean isDoctorAccount = currentDoctor != null && !isAdmin;
-        Branch assignedBranch = !isAdmin ? getDoctorAssignedBranch(currentUser) : null;
-        boolean isDoctorRestricted = !isAdmin && assignedBranch != null;
+        java.util.Set<Long> allowedBranchIds = isSysAdmin ? java.util.Set.of() : resolveAllowedBranchIds(currentUser, currentDoctor);
+        Branch assignedBranch = !isSysAdmin && allowedBranchIds.size() == 1
+                ? branchRepository.findById(allowedBranchIds.iterator().next()).orElse(null)
+                : (!isSysAdmin && allowedBranchIds.isEmpty() ? getDoctorAssignedBranch(currentUser) : null);
+        boolean isDoctorRestricted = !isSysAdmin && assignedBranch != null;
         String assignedBranchFullName = assignedBranch != null
                 ? ((assignedBranch.getBranchCode() != null && !assignedBranch.getBranchCode().isEmpty()
                         ? assignedBranch.getBranchCode() + " - "
@@ -1304,7 +1373,7 @@ public class DiagnosisController {
         if (selectedBranch == null && !branches.isEmpty()) {
             selectedBranch = branches.get(0);
         }
-        branches = filterAccessibleBranches(branches, isDoctorRestricted, assignedBranch);
+        branches = filterAccessibleBranches(branches, isSysAdmin, allowedBranchIds, isDoctorRestricted, assignedBranch);
         model.addAttribute("branches", branches);
         model.addAttribute("selectedBranchId", selectedBranchId);
         model.addAttribute("selectedBranch", selectedBranch);
@@ -1332,12 +1401,16 @@ public class DiagnosisController {
     private String renderEmptyDiagnosisPage(Long branchIdParam, jakarta.servlet.http.HttpSession session, Model model) {
         User currentUser = getLoggedInUser(session);
         boolean isAdmin = currentUser != null && userRepository.hasActiveAdminRole(currentUser.getUserId());
+        boolean isSysAdmin = currentUser != null && userRepository.isSystemAdmin(currentUser.getUserId());
         StaffProfile currentDoctor = currentUser != null
                 ? staffProfileRepository.findByUser_UserId(currentUser.getUserId()).orElse(null)
                 : null;
         boolean isDoctorAccount = currentDoctor != null && !isAdmin;
-        Branch assignedBranch = !isAdmin ? getDoctorAssignedBranch(currentUser) : null;
-        boolean isDoctorRestricted = !isAdmin && assignedBranch != null;
+        java.util.Set<Long> allowedBranchIds = isSysAdmin ? java.util.Set.of() : resolveAllowedBranchIds(currentUser, currentDoctor);
+        Branch assignedBranch = !isSysAdmin && allowedBranchIds.size() == 1
+                ? branchRepository.findById(allowedBranchIds.iterator().next()).orElse(null)
+                : (!isSysAdmin && allowedBranchIds.isEmpty() ? getDoctorAssignedBranch(currentUser) : null);
+        boolean isDoctorRestricted = !isSysAdmin && assignedBranch != null;
         String assignedBranchFullName = assignedBranch != null
                 ? ((assignedBranch.getBranchCode() != null && !assignedBranch.getBranchCode().isEmpty()
                         ? assignedBranch.getBranchCode() + " - "
@@ -1348,13 +1421,18 @@ public class DiagnosisController {
         if (branches.isEmpty()) {
             branches = branchRepository.findAll();
         }
+        branches = filterAccessibleBranches(branches, isSysAdmin, allowedBranchIds, isDoctorRestricted, assignedBranch);
 
         Long selectedBranchId = branchIdParam;
         if (isDoctorRestricted) {
             selectedBranchId = assignedBranch.getBranchId();
         } else {
-            if (selectedBranchId == null && session != null && session.getAttribute("doctorSelectedBranchId") != null) {
-                selectedBranchId = (Long) session.getAttribute("doctorSelectedBranchId");
+            if (selectedBranchId != null && !isSysAdmin && !allowedBranchIds.contains(selectedBranchId)) {
+                selectedBranchId = null;
+            }
+            if (selectedBranchId == null && session != null && session.getAttribute("doctorSelectedBranchId") instanceof Long sBranchId
+                    && (isSysAdmin || allowedBranchIds.contains(sBranchId))) {
+                selectedBranchId = sBranchId;
             }
             if (selectedBranchId == null && !branches.isEmpty()) {
                 selectedBranchId = branches.get(0).getBranchId();

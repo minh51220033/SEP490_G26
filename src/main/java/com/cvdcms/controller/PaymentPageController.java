@@ -427,8 +427,8 @@ public class PaymentPageController {
         populateUserAndSidebar(model, session, "dashboard_finance");
 
         List<Branch> allowedBranches = resolveAllowedBranches(currentUserId);
-        boolean isAdmin = userRepository.hasActiveAdminRole(currentUserId);
-        List<Long> allowedBranchIds = isAdmin ? null : allowedBranches.stream().map(Branch::getBranchId).toList();
+        boolean isSysAdmin = isFinanceAdminOrAccountant(currentUserId);
+        List<Long> allowedBranchIds = isSysAdmin ? null : allowedBranches.stream().map(Branch::getBranchId).toList();
 
         Long targetProfileId = profileId != null ? profileId : patientId;
         model.addAttribute("branches", allowedBranches);
@@ -850,9 +850,9 @@ public class PaymentPageController {
     ) {
         try {
             Long currentUserId = getCurrentUserId(session);
-            boolean isAdmin = userRepository.hasActiveAdminRole(currentUserId);
+            boolean isSysAdmin = isFinanceAdminOrAccountant(currentUserId);
             List<Branch> allowedBranches = resolveAllowedBranches(currentUserId);
-            List<Long> allowedBranchIds = isAdmin ? null : allowedBranches.stream().map(Branch::getBranchId).toList();
+            List<Long> allowedBranchIds = isSysAdmin ? null : allowedBranches.stream().map(Branch::getBranchId).toList();
             if (branchId != null) {
                 allowedBranchIds = List.of(resolveBranchId(branchId, currentUserId));
             }
@@ -888,9 +888,9 @@ public class PaymentPageController {
     ) {
         try {
             Long currentUserId = getCurrentUserId(session);
-            boolean isAdmin = userRepository.hasActiveAdminRole(currentUserId);
+            boolean isSysAdmin = isFinanceAdminOrAccountant(currentUserId);
             List<Branch> allowedBranches = resolveAllowedBranches(currentUserId);
-            List<Long> allowedBranchIds = isAdmin ? null : allowedBranches.stream().map(Branch::getBranchId).toList();
+            List<Long> allowedBranchIds = isSysAdmin ? null : allowedBranches.stream().map(Branch::getBranchId).toList();
 
             BigDecimal depositBalance = BigDecimal.ZERO;
             var patientOpt = patientProfileRepository.findById(profileId);
@@ -898,7 +898,7 @@ public class PaymentPageController {
                 depositBalance = safeMoney(patientOpt.get().getDepositBalance());
             }
 
-            List<Invoice> patientInvoices = (isAdmin || (allowedBranchIds != null && !allowedBranchIds.isEmpty()))
+            List<Invoice> patientInvoices = (isSysAdmin || (allowedBranchIds != null && !allowedBranchIds.isEmpty()))
                     ? invoiceRepository.findInvoicesByPatientAndBranches(profileId, allowedBranchIds)
                     : java.util.Collections.emptyList();
 
@@ -1247,9 +1247,9 @@ public class PaymentPageController {
         Long currentUserId = getCurrentUserId(session);
         populateUserAndSidebar(model, session, "debts");
 
-        boolean isAdmin = userRepository.hasActiveAdminRole(currentUserId);
+        boolean isSysAdmin = isFinanceAdminOrAccountant(currentUserId);
         List<Branch> allowedBranches = resolveAllowedBranches(currentUserId);
-        List<Long> allowedBranchIds = isAdmin ? null : allowedBranches.stream().map(Branch::getBranchId).toList();
+        List<Long> allowedBranchIds = isSysAdmin ? null : allowedBranches.stream().map(Branch::getBranchId).toList();
 
         Long effectiveBranchId = (branchId != null) ? resolveBranchId(branchId, currentUserId) : null;
 

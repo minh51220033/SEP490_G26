@@ -79,12 +79,12 @@ public class PaymentRestController {
         if (branchId == null || userRepository == null || staffProfileRepository == null) {
             return;
         }
-        if (userRepository.hasActiveAdminRole(userId)) {
+        if (userRepository.isSystemAdmin(userId)) {
             return;
         }
-        java.util.Set<Long> activeBranchIds = staffProfileRepository.findByUserUserId(userId)
-                .map(com.cvdcms.entity.StaffProfile::getActiveBranchIds)
-                .orElseGet(java.util.Set::of);
+        java.util.Set<Long> activeBranchIds = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
+        staffProfileRepository.findByUserUserId(userId)
+                .ifPresent(sp -> activeBranchIds.addAll(sp.getActiveBranchIds()));
         boolean hasAssignment = activeBranchIds.contains(branchId);
         if (!hasAssignment) {
             boolean matchesUserBranch = activeBranchIds.isEmpty()
