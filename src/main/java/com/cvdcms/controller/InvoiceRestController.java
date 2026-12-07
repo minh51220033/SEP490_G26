@@ -63,13 +63,13 @@ public class InvoiceRestController {
         if (userId == null) {
             throw new AccessDeniedException("Chưa đăng nhập. Vui lòng đăng nhập để tiếp tục.");
         }
-        boolean isAdmin = userRepository.hasActiveAdminRole(userId);
-        if (isAdmin || branchId == null) {
+        boolean isSystemAdmin = userRepository.isSystemAdmin(userId);
+        if (isSystemAdmin || branchId == null) {
             return;
         }
-        StaffProfile staff = staffProfileRepository.findByUser_UserId(userId)
-                .orElseThrow(() -> new AccessDeniedException("Tài khoản chưa được liên kết với nhân sự."));
-        java.util.Set<Long> activeBranchIds = staff.getActiveBranchIds();
+        java.util.Set<Long> activeBranchIds = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
+        staffProfileRepository.findByUser_UserId(userId)
+                .ifPresent(staff -> activeBranchIds.addAll(staff.getActiveBranchIds()));
         boolean hasAssignment = activeBranchIds.contains(branchId);
         if (!hasAssignment) {
             boolean isFallbackBranch = activeBranchIds.isEmpty()

@@ -657,6 +657,25 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             throw new IllegalStateException(lockReason);
         }
 
+        if (planItem != null) {
+            TreatmentPlan parentPlan = parentPlanOf(planItem);
+            if (parentPlan != null && parentPlan.getStatus() == TreatmentPlanStatus.COMPLETED) {
+                throw new IllegalStateException("Kế hoạch điều trị đã hoàn thành, không thể khởi tạo thêm quy trình.");
+            }
+            if (planItem.getStatus() == TreatmentPlanItemStatus.COMPLETED) {
+                throw new IllegalStateException("Hạng mục kế hoạch điều trị này đã hoàn thành, không thể khởi tạo lại quy trình.");
+            }
+        } else if (planStage != null) {
+            TreatmentPlan parentPlan = planStage.getPlan();
+            if (parentPlan != null && parentPlan.getStatus() == TreatmentPlanStatus.COMPLETED) {
+                throw new IllegalStateException("Kế hoạch điều trị đã hoàn thành, không thể khởi tạo thêm quy trình.");
+            }
+            if (!stageServiceItems.isEmpty() && stageServiceItems.stream()
+                    .allMatch(i -> i.getStatus() == TreatmentPlanItemStatus.COMPLETED)) {
+                throw new IllegalStateException("Các hạng mục dịch vụ trong giai đoạn này đã hoàn thành, không thể khởi tạo lại quy trình.");
+            }
+        }
+
         if (resolvedServiceId != null) {
             var capCheck = checkServiceCapability(visit, resolvedServiceId, userId);
             if (!capCheck.allowed()) {
@@ -915,18 +934,21 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                                 if (tpl == null)
                                     continue;
                                 List<TreatmentPlanItem> openItems = entry.getValue();
-                                TreatmentPlanItem rep = openItems.get(0);
-                                String teeth = openItems.stream()
+                                List<TreatmentPlanItem> pendingItems = openItems.stream()
+                                        .filter(it -> it.getStatus() != TreatmentPlanItemStatus.COMPLETED)
+                                        .toList();
+                                boolean stageItemsCompleted = pendingItems.isEmpty();
+                                List<TreatmentPlanItem> effectiveItems = stageItemsCompleted ? openItems : pendingItems;
+                                TreatmentPlanItem rep = effectiveItems.get(0);
+                                String teeth = effectiveItems.stream()
                                         .map(TreatmentPlanItem::getToothNumbers)
                                         .filter(tn -> tn != null && !tn.isBlank())
                                         .findFirst().orElse(null);
-                                String displayStep = (openItems.size() > 1 && stage.getStageName() != null
+                                String displayStep = (effectiveItems.size() > 1 && stage.getStageName() != null
                                         && !stage.getStageName().isBlank())
-                                                ? stage.getStageName() + " (" + openItems.size() + " bước)"
+                                                ? stage.getStageName() + " (" + effectiveItems.size() + " bước)"
                                                 : rep.getStepName();
                                 var capOpt = checkServiceCapability(visit, sId, null);
-                                boolean stageItemsCompleted = openItems.stream()
-                                        .allMatch(it -> it.getStatus() == TreatmentPlanItemStatus.COMPLETED);
                                 available.add(WorkflowVisitOverviewDTO.ServiceOption.builder()
                                         .serviceId(sId)
                                         .serviceCode(rep.getService().getServiceCode())

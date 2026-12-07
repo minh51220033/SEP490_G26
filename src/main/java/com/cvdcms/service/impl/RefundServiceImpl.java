@@ -114,8 +114,10 @@ public class RefundServiceImpl implements RefundService {
         if (!isAdmin && !userRepository.hasActivePermission(userId, "REFUND_MANAGE")) {
             throw new org.springframework.security.access.AccessDeniedException("Bạn không có quyền thực hiện hoàn tiền (REFUND_MANAGE).");
         }
-        if (!isAdmin && branchId != null) {
-            java.util.Set<Long> activeBranches = staff.getActiveBranchIds();
+        boolean isSystemAdmin = userRepository.isSystemAdmin(userId);
+        if (!isSystemAdmin && branchId != null) {
+            java.util.Set<Long> activeBranches = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
+            activeBranches.addAll(staff.getActiveBranchIds());
             boolean hasAssignment = activeBranches.contains(branchId);
             if (!hasAssignment) {
                 boolean matchesUserBranch = activeBranches.isEmpty()

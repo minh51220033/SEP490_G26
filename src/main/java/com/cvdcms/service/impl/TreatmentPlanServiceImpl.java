@@ -1880,11 +1880,18 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         if (cashier.getStatus() != com.cvdcms.entity.enums.StaffStatus.ACTIVE) {
             throw new IllegalStateException("Hồ sơ nhân viên không ở trạng thái hoạt động.");
         }
-        if (!isAdmin && branchId != null) {
-            boolean hasAssignment = cashier.getActiveBranchIds().contains(branchId);
+        boolean isSystemAdmin = userRepository.isSystemAdmin(cashierUserId);
+        if (!isSystemAdmin && branchId != null) {
+            java.util.Set<Long> activeBranches = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(cashierUserId));
+            activeBranches.addAll(cashier.getActiveBranchIds());
+            boolean hasAssignment = activeBranches.contains(branchId);
             if (!hasAssignment) {
-                throw new org.springframework.security.access.AccessDeniedException(
-                        "Nhân sự (" + cashier.getFullName() + ") không được phân công hoạt động tại chi nhánh ID: " + branchId);
+                boolean matchesUserBranch = activeBranches.isEmpty()
+                        && user.getBranch() != null && branchId.equals(user.getBranch().getBranchId());
+                if (!matchesUserBranch) {
+                    throw new org.springframework.security.access.AccessDeniedException(
+                            "Nhân sự (" + cashier.getFullName() + ") không được phân công hoạt động tại chi nhánh ID: " + branchId);
+                }
             }
         }
         return cashier;
