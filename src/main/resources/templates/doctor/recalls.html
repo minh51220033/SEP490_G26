@@ -6,12 +6,12 @@
 <body class="app-body">
 <div class="app-shell">
 
-    <!-- SIDEBAR DÙNG CHUNG -->
+    <!-- [ROLE:BAC_SI | recalls] SIDEBAR DÙNG CHUNG -->
     <aside th:replace="~{fragments/sidebar :: sidebar('recalls')}"></aside>
     <div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
 
     <div class="app-main">
-        <!-- HEADER TOPBAR DÙNG CHUNG -->
+        <!-- [ROLE:BAC_SI | recalls] HEADER TOPBAR DÙNG CHUNG -->
         <header th:replace="~{fragments/header :: appTopbar('Nhắc hẹn tái khám sau điều trị')}"></header>
 
         <main class="app-content p-3 p-md-4" style="background: #f8fafc !important;">
@@ -196,7 +196,7 @@
                 }
             </style>
 
-            <!-- HÀNG 1: BREADCRUMB & NÚT THAO TÁC TRÊN ĐẦU TRANG -->
+            <!-- [ROLE:BAC_SI | recalls] HÀNG 1: BREADCRUMB & NÚT THAO TÁC TRÊN ĐẦU TRANG -->
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
                 <div>
 
@@ -210,10 +210,12 @@
                 </div>
 
                 <div class="d-flex align-items-center gap-2">
+                    <!-- [ROLE:BAC_SI | recalls] [RC-1] [Nút] Làm mới -->
                     <button type="button" class="btn btn-outline-secondary rounded-pill px-3 py-1 fw-bold d-flex align-items-center gap-2 shadow-xs" onclick="loadRecalls()">
                         <i class="bi bi-arrow-clockwise"></i>
                         <span>Làm mới</span>
                     </button>
+                    <!-- [ROLE:BAC_SI | recalls] [RC-2] [Nút] DS Khám Trong Ngày -->
                     <a th:href="@{/doctor/daily-visits}" class="btn btn-outline-primary rounded-pill px-3 py-1 fw-bold d-flex align-items-center gap-2 shadow-xs">
                         <i class="bi bi-calendar2-week"></i>
                         <span>DS Khám Trong Ngày</span>
@@ -221,9 +223,9 @@
                 </div>
             </div>
 
-            <!-- HÀNG 2: 4 THẺ THỐNG KÊ KPI NỔI BẬT -->
+            <!-- [ROLE:BAC_SI | recalls] HÀNG 2: 4 THẺ THỐNG KÊ KPI NỔI BẬT -->
             <div class="row g-3 mb-4">
-                <!-- Thẻ 1: Tổng số lịch hẹn -->
+                <!-- [ROLE:BAC_SI | recalls] Thẻ 1: Tổng số lịch hẹn -->
                 <div class="col-6 col-lg-3">
                     <div class="rc-stat-card card-blue h-100 d-flex align-items-center justify-content-between">
                         <div>
@@ -237,7 +239,7 @@
                     </div>
                 </div>
 
-                <!-- Thẻ 2: Cần nhắc hôm nay -->
+                <!-- [ROLE:BAC_SI | recalls] Thẻ 2: Cần nhắc hôm nay -->
                 <div class="col-6 col-lg-3">
                     <div class="rc-stat-card card-amber h-100 d-flex align-items-center justify-content-between" style="cursor: pointer;" onclick="setQuickDateFilter('TODAY')">
                         <div>
@@ -251,7 +253,7 @@
                     </div>
                 </div>
 
-                <!-- Thẻ 3: Tái khám 7 ngày tới -->
+                <!-- [ROLE:BAC_SI | recalls] Thẻ 3: Tái khám 7 ngày tới -->
                 <div class="col-6 col-lg-3">
                     <div class="rc-stat-card card-green h-100 d-flex align-items-center justify-content-between" style="cursor: pointer;" onclick="setQuickDateFilter('NEXT_7_DAYS')">
                         <div>
@@ -265,7 +267,7 @@
                     </div>
                 </div>
 
-                <!-- Thẻ 4: Quá hạn chưa đến -->
+                <!-- [ROLE:BAC_SI | recalls] Thẻ 4: Quá hạn chưa đến -->
                 <div class="col-6 col-lg-3">
                     <div class="rc-stat-card card-rose h-100 d-flex align-items-center justify-content-between" style="cursor: pointer;" onclick="setQuickDateFilter('OVERDUE')">
                         <div>
@@ -280,31 +282,36 @@
                 </div>
             </div>
 
-            <!-- HÀNG 3: THANH CÔNG CỤ BỘ LỌC ĐA TIÊU CHÍ -->
+            <!-- [ROLE:BAC_SI | recalls] HÀNG 3: THANH CÔNG CỤ BỘ LỌC ĐA TIÊU CHÍ -->
             <div class="rc-toolbar mb-4">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-                    <!-- Nhóm nút mốc thời gian -->
+                    <!-- [ROLE:BAC_SI | recalls] Nhóm nút mốc thời gian -->
                     <div class="d-flex flex-wrap align-items-center gap-2" id="dateFilterButtonGroup">
+                        <!-- [ROLE:BAC_SI | recalls] [RC-3] [Nút lọc thời gian] Tất cả Hôm nay -->
                         <button type="button" class="rc-filter-btn is-active" data-filter="ALL" onclick="setDateFilter('ALL', this)">
                             <i class="bi bi-grid-fill me-1"></i>Tất cả
                         </button>
+                        <!-- [ROLE:BAC_SI | recalls] [RC-4] [Nút lọc thời gian] Hôm nay 7 ngày tới -->
                         <button type="button" class="rc-filter-btn" data-filter="TODAY" onclick="setDateFilter('TODAY', this)">
                             <i class="bi bi-calendar-event me-1"></i>Hôm nay
                         </button>
+                        <!-- [ROLE:BAC_SI | recalls] [RC-5] [Nút lọc thời gian] 7 ngày tới Tháng này -->
                         <button type="button" class="rc-filter-btn" data-filter="NEXT_7_DAYS" onclick="setDateFilter('NEXT_7_DAYS', this)">
                             <i class="bi bi-calendar-week me-1"></i>7 ngày tới
                         </button>
+                        <!-- [ROLE:BAC_SI | recalls] [RC-6] [Nút lọc thời gian] Tháng này Quá hạn -->
                         <button type="button" class="rc-filter-btn" data-filter="THIS_MONTH" onclick="setDateFilter('THIS_MONTH', this)">
                             <i class="bi bi-calendar-month me-1"></i>Tháng này
                         </button>
+                        <!-- [ROLE:BAC_SI | recalls] [RC-7] [Nút lọc thời gian] Quá hạn -->
                         <button type="button" class="rc-filter-btn text-danger border-danger-subtle" data-filter="OVERDUE" onclick="setDateFilter('OVERDUE', this)">
                             <i class="bi bi-exclamation-circle-fill me-1"></i>Quá hạn
                         </button>
                     </div>
 
-                    <!-- Nhóm lọc theo Bác sĩ & Trạng thái & Ô tìm kiếm -->
+                    <!-- [ROLE:BAC_SI | recalls] Nhóm lọc theo Bác sĩ & Trạng thái & Ô tìm kiếm -->
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                        <!-- Lọc Bác sĩ -->
+                        <!-- [ROLE:BAC_SI | recalls] Lọc Bác sĩ -->
                         <div style="width: 200px;">
                             <select class="form-select form-select-sm rounded-pill" id="filterDoctorSelect" onchange="loadRecalls()">
                                 <option value="">-- Tất cả Bác sĩ --</option>
@@ -312,7 +319,7 @@
                             </select>
                         </div>
 
-                        <!-- Lọc Trạng thái -->
+                        <!-- [ROLE:BAC_SI | recalls] Lọc Trạng thái -->
                         <div style="width: 170px;">
                             <select class="form-select form-select-sm rounded-pill" id="filterStatusSelect" onchange="loadRecalls()">
                                 <option value="ALL">-- Tất cả trạng thái --</option>
@@ -323,7 +330,7 @@
                             </select>
                         </div>
 
-                        <!-- Ô tìm kiếm bệnh nhân -->
+                        <!-- [ROLE:BAC_SI | recalls] Ô tìm kiếm bệnh nhân -->
                         <div class="input-group input-group-sm rounded-pill border" style="width: 260px; overflow: hidden; background: #ffffff;">
                             <span class="input-group-text bg-white border-0 text-muted ps-2">
                                 <i class="bi bi-search"></i>
@@ -339,7 +346,7 @@
                 </div>
             </div>
 
-            <!-- HÀNG 4: BẢNG DANH SÁCH LỊCH HẸN TÁI KHÁM -->
+            <!-- [ROLE:BAC_SI | recalls] HÀNG 4: BẢNG DANH SÁCH LỊCH HẸN TÁI KHÁM -->
             <div class="rc-table-card">
                 <div class="p-3 border-bottom d-flex align-items-center justify-content-between bg-white">
                     <div class="d-flex align-items-center gap-2">
@@ -353,6 +360,7 @@
                 </div>
 
                 <div class="table-responsive">
+                    <!-- [ROLE:BAC_SI | recalls] [RC-8] [Bảng] Danh sách dữ liệu -->
                     <table class="table rc-table align-middle mb-0">
                         <thead>
                         <tr>
@@ -382,7 +390,7 @@
 </div>
 
 <!-- ===================================================================== -->
-<!-- MODAL 1: GHI NHẬN KẾT QUẢ GỌI ĐIỆN CSKH (SCR-44.5 / FT18)            -->
+<!-- [ROLE:BAC_SI | recalls] MODAL 1: GHI NHẬN KẾT QUẢ GỌI ĐIỆN CSKH (SCR-44.5 / FT18) -->
 <!-- ===================================================================== -->
 <div class="modal fade" id="careTaskModal" tabindex="-1" aria-labelledby="careTaskModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -436,7 +444,9 @@
                 </div>
             </div>
             <div class="modal-footer bg-light py-2 px-3">
+                <!-- [ROLE:BAC_SI | recalls] [RC-9] [Nút] Đóng Lưu kết quả -->
                 <button type="button" class="btn btn-secondary btn-sm px-3 rounded-pill" data-bs-dismiss="modal">Đóng</button>
+                <!-- [ROLE:BAC_SI | recalls] [RC-10] [Nút] Lưu kết quả -->
                 <button type="button" class="btn btn-primary btn-sm px-4 fw-bold rounded-pill" onclick="saveCareTaskResult()">
                     <i class="bi bi-check-circle-fill me-1"></i>Lưu kết quả
                 </button>
@@ -446,7 +456,7 @@
 </div>
 
 <!-- ===================================================================== -->
-<!-- MODAL 2: ĐỔI NGÀY HẸN TÁI KHÁM (RESCHEDULE)                          -->
+<!-- [ROLE:BAC_SI | recalls] MODAL 2: ĐỔI NGÀY HẸN TÁI KHÁM (RESCHEDULE) -->
 <!-- ===================================================================== -->
 <div class="modal fade" id="rescheduleModal" tabindex="-1" aria-labelledby="rescheduleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -491,7 +501,9 @@
                 </div>
             </div>
             <div class="modal-footer bg-light py-2 px-3">
+                <!-- [ROLE:BAC_SI | recalls] [RC-11] [Nút] Hủy Xác nhận dời ngày -->
                 <button type="button" class="btn btn-secondary btn-sm px-3 rounded-pill" data-bs-dismiss="modal">Hủy</button>
+                <!-- [ROLE:BAC_SI | recalls] [RC-12] [Nút] Xác nhận dời ngày -->
                 <button type="button" class="btn btn-primary btn-sm px-4 fw-bold rounded-pill" onclick="submitReschedule()">
                     <i class="bi bi-calendar-check me-1"></i>Xác nhận dời ngày
                 </button>
