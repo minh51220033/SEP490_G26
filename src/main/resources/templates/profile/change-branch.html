@@ -99,6 +99,7 @@
                         <span>Bạn đang chọn chuyển sang <strong th:text="${requestedBranch.branchName}">Cơ sở mới</strong>. Nhấn <strong>Lưu cơ sở khám mới</strong> bên dưới để xác nhận cập nhật cho tài khoản và toàn bộ hồ sơ.</span>
                     </div>
 
+                    <!-- [ROLE:USER | profile/change-branch.html] [PRF-BRN-01] [Form] Lưu cơ sở khám mới | [Nối BE: POST /profile/change-branch] -->
                     <form th:action="@{/profile/change-branch}" method="post">
                         <div class="mb-3">
                             <label for="branchSelect" class="form-label fw-semibold text-dark">
@@ -119,6 +120,7 @@
 
                         <div class="d-flex justify-content-end gap-2 pt-3 border-top">
                             <a th:href="@{/profile}" class="btn btn-outline-secondary px-3">Hủy bỏ</a>
+                            <!-- [ROLE:USER | profile/change-branch.html] [PRF-BRN-02] [Button] Lưu cơ sở khám mới | [Nối BE: Submit form] -->
                             <button type="submit" class="btn btn-primary px-4 fw-semibold">
                                 <i class="bi bi-check2-circle me-1"></i> Lưu cơ sở khám mới
                             </button>

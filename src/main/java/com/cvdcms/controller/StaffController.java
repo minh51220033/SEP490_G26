@@ -465,11 +465,6 @@ public class StaffController {
         }
 
         requireStaffWithinBranchScope(session, staff);
-        if (!managesStaffPrimaryBranch(session, staff)) {
-            redirectAttributes.addFlashAttribute("errorMessage",
-                    "Nhân sự này có cơ sở chính thuộc chi nhánh khác. Chỉ Admin cơ sở chính mới có quyền chỉnh sửa hồ sơ gốc.");
-            return "redirect:/admin/staffs/" + id;
-        }
         addLayoutAttributes(session, model);
 
         List<StaffBranchAssignmentView> assignments = staffService.getAssignments(id);

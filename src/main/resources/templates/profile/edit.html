@@ -316,6 +316,7 @@
                     <a th:href="@{/profile}" class="btn btn-light fw-semibold px-3 shadow-sm" style="font-size: 13px;">
                         <i class="bi bi-arrow-left me-1"></i> Quay lại hồ sơ
                     </a>
+                    <!-- [ROLE:USER | profile/edit.html] [PRF-EDT-01] [Button] Đổi mật khẩu | [Thuần FE (mở modal #changePasswordModal)] -->
                     <button type="button" class="btn btn-outline-light px-3" data-bs-toggle="modal" data-bs-target="#changePasswordModal" style="font-size: 13px;">
                         <i class="bi bi-shield-lock me-1"></i> Đổi mật khẩu
                     </button>
@@ -333,6 +334,7 @@
                     </span>
                 </div>
                 <div class="pe-card__body">
+                    <!-- [ROLE:USER | profile/edit.html] [PRF-EDT-02] [Form] edit | [Nối BE: POST /profile/edit] -->
                     <form th:action="@{/profile/edit}" method="post">
                         <div class="row g-3 mb-3">
                             <div class="col-lg-3 col-md-6">
@@ -380,6 +382,7 @@
                             <span class="small text-muted" style="font-size: 12px;">
                                 <i class="bi bi-shield-check text-success me-1"></i>Thay đổi Email/SĐT sẽ đồng bộ trực tiếp sang hồ sơ chuyên môn tương ứng.
                             </span>
+                            <!-- [ROLE:USER | profile/edit.html] [PRF-EDT-03] [Button] Lưu thông tin tài khoản | [Nối BE: Submit form] -->
                             <button type="submit" class="btn btn-primary px-4 fw-semibold shadow-sm">
                                 <i class="bi bi-check2-circle me-1"></i> Lưu thông tin tài khoản
                             </button>
@@ -484,6 +487,7 @@
 
                     <div class="pe-card__body">
                         <!-- Bộ chọn hồ sơ bệnh nhân cần chỉnh sửa -->
+                        <!-- [ROLE:USER | profile/edit.html] [PRF-EDT-04] [Filter] Tìm kiếm & Lọc dữ liệu | [Nối BE: GET /profile/edit] -->
                         <form th:action="@{/profile/edit}" method="get" class="mb-4 pb-3 border-bottom"
                               th:if="${patientProfiles != null and !#lists.isEmpty(patientProfiles)}">
                             <label for="profileSelector" class="pe-label">Chọn hồ sơ bệnh nhân muốn chỉnh sửa:</label>
@@ -504,12 +508,14 @@
                         <!-- Nếu chưa có hồ sơ nào -->
                         <div th:if="${patientProfiles == null or #lists.isEmpty(patientProfiles)}" class="text-center py-4">
                             <p class="text-muted mb-3">Tài khoản của bạn chưa có hồ sơ bệnh nhân nào.</p>
+                            <!-- [ROLE:USER | profile/edit.html] [PRF-EDT-05] [Button] Khởi tạo hồ sơ bệnh nhân mặc định | [Nối BE: GET /profile/complete] -->
                             <a th:href="@{/profile/complete}" class="btn btn-primary">
                                 <i class="bi bi-plus-circle me-1"></i>Khởi tạo hồ sơ bệnh nhân mặc định
                             </a>
                         </div>
 
                         <!-- Biểu mẫu chỉnh sửa chi tiết hồ sơ đang chọn -->
+                        <!-- [ROLE:USER | profile/edit.html] [PRF-EDT-06] [Form] edit-patient | [Nối BE: POST /profile/edit-patient] -->
                         <form th:if="${patientProfile != null}"
                               th:action="@{/profile/edit-patient}"
                               method="post"
@@ -630,6 +636,7 @@
 
                             <div class="d-flex justify-content-end gap-2 pt-3 border-top">
                                 <a th:href="@{/profile}" class="btn btn-outline-secondary px-3">Hủy</a>
+                                <!-- [ROLE:USER | profile/edit.html] [PRF-EDT-07] [Button] Lưu cập nhật hồ sơ bệnh nhân | [Nối BE: Submit form] -->
                                 <button type="submit" class="btn btn-primary px-4 fw-semibold">
                                     <i class="bi bi-save me-1"></i> Lưu cập nhật hồ sơ bệnh nhân
                                 </button>

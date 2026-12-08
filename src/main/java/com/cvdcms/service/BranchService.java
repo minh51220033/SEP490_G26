@@ -330,6 +330,8 @@ public class BranchService {
             throw new IllegalArgumentException("Giờ mở cửa phải trước giờ đóng cửa.");
         }
 
+        String allowedIp = validateAllowedIpRange(config.getAllowedIpRange());
+
         String tvJson = blankToNull(config.getTvConfigJson());
         if (tvJson != null) {
             try {
@@ -337,10 +339,10 @@ public class BranchService {
             } catch (Exception ex) {
                 throw new IllegalArgumentException("Cấu hình TV phải là JSON hợp lệ.");
             }
+            branch.setTvConfigJson(tvJson);
         }
 
-        branch.setAllowedIpRange(blankToNull(config.getAllowedIpRange()));
-        branch.setTvConfigJson(tvJson);
+        branch.setAllowedIpRange(allowedIp);
         if (config.getOpeningTime() != null) {
             branch.setOpeningTime(config.getOpeningTime());
         }
@@ -351,6 +353,86 @@ public class BranchService {
             branch.setWorkingDays(config.getWorkingDays().trim());
         }
         branchRepository.save(branch);
+    }
+
+    private String validateAllowedIpRange(String rawRange) {
+        String cleaned = blankToNull(rawRange);
+        if (cleaned == null) {
+            return null;
+        }
+        String[] entries = cleaned.split("[,;]");
+        java.util.List<String> normalized = new java.util.ArrayList<>();
+        for (String raw : entries) {
+            String entry = raw.trim();
+            if (entry.isEmpty()) {
+                continue;
+            }
+            if (!isValidIpRule(entry)) {
+                throw new IllegalArgumentException(
+                        "Dải IP Wifi không hợp lệ: \"" + entry + "\". "
+                        + "Hỗ trợ IPv4 đơn (192.168.1.10), wildcard (192.168.1.*) hoặc CIDR (192.168.1.0/24).");
+            }
+            normalized.add(entry);
+        }
+        return normalized.isEmpty() ? null : String.join(", ", normalized);
+    }
+
+    private boolean isValidIpRule(String entry) {
+        if (entry.contains("/")) {
+            String[] parts = entry.split("/", -1);
+            if (parts.length != 2 || !isValidIpv4(parts[0])) {
+                return false;
+            }
+            try {
+                int prefix = Integer.parseInt(parts[1]);
+                return prefix >= 0 && prefix <= 32;
+            } catch (NumberFormatException ex) {
+                return false;
+            }
+        }
+        if (entry.contains("*")) {
+            if (!entry.matches("^[0-9.*]+$")) {
+                return false;
+            }
+            String[] octets = entry.split("\\.", -1);
+            if (octets.length < 1 || octets.length > 4) {
+                return false;
+            }
+            for (String oct : octets) {
+                if (oct.isEmpty()) {
+                    return false;
+                }
+                if (oct.contains("*")) {
+                    continue;
+                }
+                if (!isValidOctet(oct)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return isValidIpv4(entry);
+    }
+
+    private boolean isValidIpv4(String ip) {
+        String[] octets = ip.split("\\.", -1);
+        if (octets.length != 4) {
+            return false;
+        }
+        for (String oct : octets) {
+            if (!isValidOctet(oct)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean isValidOctet(String oct) {
+        if (!oct.matches("^[0-9]{1,3}$")) {
+            return false;
+        }
+        int val = Integer.parseInt(oct);
+        return val >= 0 && val <= 255;
     }
 
     private String validatePhone(String phone) {

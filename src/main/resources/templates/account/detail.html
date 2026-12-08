@@ -314,9 +314,9 @@
                                 </button>
                             </form>
                             <span th:if="${canManagePrimary == false}"
-                                  class="badge bg-light text-secondary border px-3 py-2 rounded-3 d-inline-flex align-items-center gap-1"
-                                  style="height: 38px; font-weight: 500;"
-                                  title="Nhân sự kiêm nhiệm (cơ sở chính thuộc chi nhánh khác) — chỉ Admin cơ sở chính mới có quyền chỉnh sửa hoặc khóa tài khoản">
+                                class="badge bg-light text-secondary border px-3 py-2 rounded-3 d-inline-flex align-items-center gap-1"
+                                style="height: 38px; font-weight: 500;"
+                                title="Nhân sự kiêm nhiệm (cơ sở chính thuộc chi nhánh khác) — chỉ Admin cơ sở chính mới có quyền chỉnh sửa hoặc khóa tài khoản">
                                 <i class="bi bi-eye text-muted"></i> Kiêm nhiệm (Chỉ xem)
                             </span>
                             <a th:if="${canManagePrimary == null or canManagePrimary}"
@@ -416,7 +416,7 @@
                                     style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;">
                                     <i class="bi bi-globe2 me-1"></i> Toàn hệ thống
                                 </span>
-                                <span th:if="${account.branch == null and !isTargetAdmin}"
+                                <span th:if="${account.branch == null and !isTargetAdmin and (extraBranches == null or #lists.isEmpty(extraBranches))}"
                                     class="text-muted fw-normal">— Chưa gán chi nhánh —</span>
                             </div>
                         </div>

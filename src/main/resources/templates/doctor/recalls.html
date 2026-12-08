@@ -210,12 +210,12 @@
                 </div>
 
                 <div class="d-flex align-items-center gap-2">
-                    <!-- [ROLE:BAC_SI | recalls] [RC-1] [Nút] Làm mới -->
+                    <!-- [ROLE:BAC_SI | recalls] [RC-1] [Nút] Làm mới | [Nối BE: DiagnosisController.dailyVisits (GET /doctor/daily-visits)] -->
                     <button type="button" class="btn btn-outline-secondary rounded-pill px-3 py-1 fw-bold d-flex align-items-center gap-2 shadow-xs" onclick="loadRecalls()">
                         <i class="bi bi-arrow-clockwise"></i>
                         <span>Làm mới</span>
                     </button>
-                    <!-- [ROLE:BAC_SI | recalls] [RC-2] [Nút] DS Khám Trong Ngày -->
+                    <!-- [ROLE:BAC_SI | recalls] [RC-2] [Nút] DS Khám Trong Ngày | [Nối BE: DiagnosisController.dailyVisits (GET /doctor/daily-visits)] -->
                     <a th:href="@{/doctor/daily-visits}" class="btn btn-outline-primary rounded-pill px-3 py-1 fw-bold d-flex align-items-center gap-2 shadow-xs">
                         <i class="bi bi-calendar2-week"></i>
                         <span>DS Khám Trong Ngày</span>
@@ -287,23 +287,23 @@
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                     <!-- [ROLE:BAC_SI | recalls] Nhóm nút mốc thời gian -->
                     <div class="d-flex flex-wrap align-items-center gap-2" id="dateFilterButtonGroup">
-                        <!-- [ROLE:BAC_SI | recalls] [RC-3] [Nút lọc thời gian] Tất cả Hôm nay -->
+                        <!-- [ROLE:BAC_SI | recalls] [RC-3] [Nút lọc thời gian] Tất cả Hôm nay | [Thuần FE] -->
                         <button type="button" class="rc-filter-btn is-active" data-filter="ALL" onclick="setDateFilter('ALL', this)">
                             <i class="bi bi-grid-fill me-1"></i>Tất cả
                         </button>
-                        <!-- [ROLE:BAC_SI | recalls] [RC-4] [Nút lọc thời gian] Hôm nay 7 ngày tới -->
+                        <!-- [ROLE:BAC_SI | recalls] [RC-4] [Nút lọc thời gian] Hôm nay 7 ngày tới | [Thuần FE] -->
                         <button type="button" class="rc-filter-btn" data-filter="TODAY" onclick="setDateFilter('TODAY', this)">
                             <i class="bi bi-calendar-event me-1"></i>Hôm nay
                         </button>
-                        <!-- [ROLE:BAC_SI | recalls] [RC-5] [Nút lọc thời gian] 7 ngày tới Tháng này -->
+                        <!-- [ROLE:BAC_SI | recalls] [RC-5] [Nút lọc thời gian] 7 ngày tới Tháng này | [Thuần FE] -->
                         <button type="button" class="rc-filter-btn" data-filter="NEXT_7_DAYS" onclick="setDateFilter('NEXT_7_DAYS', this)">
                             <i class="bi bi-calendar-week me-1"></i>7 ngày tới
                         </button>
-                        <!-- [ROLE:BAC_SI | recalls] [RC-6] [Nút lọc thời gian] Tháng này Quá hạn -->
+                        <!-- [ROLE:BAC_SI | recalls] [RC-6] [Nút lọc thời gian] Tháng này Quá hạn | [Thuần FE] -->
                         <button type="button" class="rc-filter-btn" data-filter="THIS_MONTH" onclick="setDateFilter('THIS_MONTH', this)">
                             <i class="bi bi-calendar-month me-1"></i>Tháng này
                         </button>
-                        <!-- [ROLE:BAC_SI | recalls] [RC-7] [Nút lọc thời gian] Quá hạn -->
+                        <!-- [ROLE:BAC_SI | recalls] [RC-7] [Nút lọc thời gian] Quá hạn | [Thuần FE] -->
                         <button type="button" class="rc-filter-btn text-danger border-danger-subtle" data-filter="OVERDUE" onclick="setDateFilter('OVERDUE', this)">
                             <i class="bi bi-exclamation-circle-fill me-1"></i>Quá hạn
                         </button>
@@ -444,9 +444,9 @@
                 </div>
             </div>
             <div class="modal-footer bg-light py-2 px-3">
-                <!-- [ROLE:BAC_SI | recalls] [RC-9] [Nút] Đóng Lưu kết quả -->
+                <!-- [ROLE:BAC_SI | recalls] [RC-9] [Nút] Đóng Lưu kết quả | [Thuần FE (đóng modal)] -->
                 <button type="button" class="btn btn-secondary btn-sm px-3 rounded-pill" data-bs-dismiss="modal">Đóng</button>
-                <!-- [ROLE:BAC_SI | recalls] [RC-10] [Nút] Lưu kết quả -->
+                <!-- [ROLE:BAC_SI | recalls] [RC-10] [Nút] Lưu kết quả | [Nối BE: ReExaminationRestController.updateCareTask (PUT /api/doctor/care-tasks)] -->
                 <button type="button" class="btn btn-primary btn-sm px-4 fw-bold rounded-pill" onclick="saveCareTaskResult()">
                     <i class="bi bi-check-circle-fill me-1"></i>Lưu kết quả
                 </button>
@@ -501,9 +501,9 @@
                 </div>
             </div>
             <div class="modal-footer bg-light py-2 px-3">
-                <!-- [ROLE:BAC_SI | recalls] [RC-11] [Nút] Hủy Xác nhận dời ngày -->
+                <!-- [ROLE:BAC_SI | recalls] [RC-11] [Nút] Hủy Xác nhận dời ngày | [Thuần FE (đóng modal)] -->
                 <button type="button" class="btn btn-secondary btn-sm px-3 rounded-pill" data-bs-dismiss="modal">Hủy</button>
-                <!-- [ROLE:BAC_SI | recalls] [RC-12] [Nút] Xác nhận dời ngày -->
+                <!-- [ROLE:BAC_SI | recalls] [RC-12] [Nút] Xác nhận dời ngày | [Nối BE: ReExaminationRestController.reschedule (PUT /api/doctor/re-examinations/{id}/reschedule)] -->
                 <button type="button" class="btn btn-primary btn-sm px-4 fw-bold rounded-pill" onclick="submitReschedule()">
                     <i class="bi bi-calendar-check me-1"></i>Xác nhận dời ngày
                 </button>

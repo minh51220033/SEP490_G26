@@ -241,6 +241,9 @@ public class AppointmentSlotService {
 
         for (StaffShift schedule : schedules) {
             Branch br = schedule.getBranch();
+            if (br != null && !br.isWorkingOn(date)) {
+                continue;
+            }
             if (schedule.getStartTime() == null || schedule.getEndTime() == null) {
                 continue;
             }
@@ -865,6 +868,7 @@ public class AppointmentSlotService {
             Long doctorId, int durationMinutes, Long excludeId, AppointmentActorType actorType) {
         validateDuration(durationMinutes);
         if (branch == null || date == null || session == null || session == PreferredSession.ANY) return List.of();
+        if (!branch.isWorkingOn(date)) return List.of();
         Range range = range(branch, session);
         if (!range.active || !range.start.isBefore(range.end)) return List.of();
         LocalDateTime nowDt = LocalDateTime.now(clock);
@@ -948,6 +952,9 @@ public class AppointmentSlotService {
             Long doctorId, int durationMinutes, Long excludeId, LocalTime requested,
             AppointmentActorType actorType, boolean allowSoftOverlap) {
         validateDuration(durationMinutes);
+        if (branch != null && date != null && !branch.isWorkingOn(date)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Chi nhánh không làm việc trong ngày này.");
+        }
         Range range = range(branch, session);
         if (!range.active) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Buổi khám không hoạt động tại chi nhánh.");

@@ -437,6 +437,9 @@ public class PublicBookingRestController {
             item.put("label", s.label());
             item.put("active", s.active());
             boolean endedToday = s.endTime() != null && !now.isBefore(s.endTime());
+            if (!branch.isWorkingOn(java.time.LocalDate.now(AppointmentPolicyService.CLINIC_ZONE))) {
+                endedToday = true;
+            }
             if (branch.getClosingTime() != null && !now.isBefore(branch.getClosingTime())) {
                 endedToday = true;
             }

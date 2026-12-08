@@ -48,6 +48,7 @@
                     <a th:href="@{/admin/staffs}" class="btn btn-outline-secondary fw-semibold shadow-sm">
                         <i class="bi bi-arrow-clockwise"></i> Làm mới
                     </a>
+                    <!-- [ROLE:ADMIN | staff/list.html] [STF-01] [Button] Thêm mới nhân sự | [Nối BE: GET /admin/staffs/create] -->
                     <a th:href="@{/admin/staffs/create}" class="btn btn-primary fw-bold shadow-sm" style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
                         <i class="bi bi-plus-lg"></i> Thêm mới nhân sự
                     </a>
@@ -119,6 +120,7 @@
 
             <!-- TOOLBAR / BỘ LỌC ĐỒNG BỘ CHUẨN DOCTOR/DAILY-VISITS -->
             <div class="dv-toolbar-card">
+                <!-- [ROLE:ADMIN | staff/list.html] [STF-02] [Filter] Tìm kiếm / Lọc (staffFilterForm) | [Nối BE: GET /admin/staffs] -->
                 <form th:action="@{/admin/staffs}" method="get" id="staffFilterForm" class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                     <!-- Bên trái: Search box + Segment tabs + Lọc nâng cao -->
                     <div class="d-flex flex-wrap align-items-center gap-3 flex-grow-1">
@@ -130,6 +132,7 @@
                         </div>
 
                         <!-- Nút bấm Tìm kiếm -->
+                        <!-- [ROLE:ADMIN | staff/list.html] [STF-03] [Button] Tìm kiếm | [Nối BE: Submit form] -->
                         <button type="submit" class="btn btn-primary fw-bold px-3 d-inline-flex align-items-center gap-2 rounded-3 shadow-xs" style="height: 44px; font-size: 14px;">
                             <i class="bi bi-search"></i>
                             <span>Tìm kiếm</span>
@@ -148,6 +151,7 @@
                         <input type="hidden" th:if="${selectedStatus != null}" name="status" th:value="${selectedStatus}">
 
                         <!-- Nút Lọc nâng cao -->
+                        <!-- [ROLE:ADMIN | staff/list.html] [STF-04] [Button] Lọc nâng cao 1 | [Thuần FE (mở modal #advancedFilterModal)] -->
                         <button type="button" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#advancedFilterModal" style="height: 44px;">
                             <i class="bi bi-funnel"></i> Lọc nâng cao
                             <span th:if="${(branchFilterActive == true) or (selectedSpecialty != null and selectedSpecialty != '') or (selectedPositionTitle != null and selectedPositionTitle != '') or (selectedHasLicense != null and selectedHasLicense != '') or (selectedRoleId != null)}"
@@ -275,6 +279,7 @@
                                     </button>
                                     <div class="d-flex gap-2">
                                         <button type="button" class="btn btn-secondary-custom btn-vua" id="btnCancelCols">Hủy</button>
+                                        <!-- [ROLE:ADMIN | staff/list.html] [STF-05] [Button] Lưu | [Nối BE: Submit form] -->
                                         <button type="button" id="btnSaveCols" class="btn btn-primary btn-vua">Lưu</button>
                                     </div>
                                 </div>
@@ -284,6 +289,7 @@
                 </div>
 
                 <div class="dv-table-scroll-container">
+                    <!-- [ROLE:ADMIN | staff/list.html] [STF-06] [Table] Bảng: Mã nhân viên, Họ và tên, Chuyên khoa, Vị trí công việc | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                     <table class="dv-data-table" id="staffTable">
                         <thead>
                         <tr>
@@ -410,6 +416,7 @@
                             <!-- 8. Cột Thao tác tĩnh (Luôn hiển thị đầy đủ cụm nút chuẩn như daily-visits) -->
                             <td data-col="actions" class="text-center" style="width: 380px; min-width: 380px;">
                                 <div class="dv-actions-cell-always" onclick="event.stopPropagation()">
+                                    <!-- [ROLE:ADMIN | staff/list.html] [STF-07] [Button] Chi tiết | [Nối BE: GET /admin/staffs/{id}] -->
                                     <a th:href="@{/admin/staffs/{id}(id=${staff.staffId})}"
                                        class="dv-equal-btn-primary"
                                        title="Xem chi tiết hồ sơ nhân sự">
@@ -477,6 +484,7 @@
                                         <a th:href="@{/admin/staffs}" class="btn btn-secondary-custom btn-be">
                                             <i class="bi bi-arrow-counterclockwise"></i> Đặt lại bộ lọc
                                         </a>
+                                        <!-- [ROLE:ADMIN | staff/list.html] [STF-08] [Button] Thêm mới | [Nối BE: GET /admin/staffs/create] -->
                                         <a th:href="@{/admin/staffs/create}" class="btn btn-primary btn-be">
                                             <i class="bi bi-plus-lg"></i> Thêm mới
                                         </a>
@@ -555,6 +563,7 @@
 </div>
 
 <!-- ==================== POPUP 2: MODAL BỘ LỌC NÂNG CAO ==================== -->
+<!-- [ROLE:ADMIN | staff/list.html] [STF-09] [Modal] Bộ lọc nâng cao | [Thuần FE] -->
 <div class="modal fade" id="advancedFilterModal" tabindex="-1" aria-labelledby="advancedFilterModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
         <div class="modal-content shadow border-0" style="border-radius: 12px; overflow: hidden;">
@@ -642,6 +651,7 @@
                 </button>
                 <div class="d-flex gap-2">
                     <button type="button" class="btn btn-secondary-custom btn-vua" data-bs-dismiss="modal">Đóng</button>
+                    <!-- [ROLE:ADMIN | staff/list.html] [STF-10] [Button] Áp dụng | [Nối BE: Submit form] -->
                     <button type="button" id="btnApplyAdvFilter" class="btn btn-primary btn-vua">
                         Áp dụng
                     </button>
@@ -652,6 +662,7 @@
 </div>
 
 <!-- ==================== POPUP 3: QUICK VIEW CHI TIẾT NHÂN VIÊN ==================== -->
+<!-- [ROLE:ADMIN | staff/list.html] [STF-11] [Modal] Thông tin nhân viên | [Thuần FE] -->
 <div class="modal fade" id="quickViewModal" tabindex="-1" aria-labelledby="quickViewModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -702,6 +713,7 @@
                 <a href="#" id="qvDetailLink" class="btn btn-outline-primary btn-vua">
                     <i class="bi bi-box-arrow-up-right"></i> Xem đầy đủ
                 </a>
+                <!-- [ROLE:ADMIN | staff/list.html] [STF-12] [Button] Chỉnh sửa | [Nối BE: Submit form] -->
                 <a href="#" id="qvEditLink" class="btn btn-primary btn-vua">
                     <i class="bi bi-pencil"></i> Chỉnh sửa
                 </a>

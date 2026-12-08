@@ -62,7 +62,7 @@
                     <p>Cấu hình tài khoản nhận tiền chuyển khoản (VietQR). Mỗi chi nhánh có thể có nhiều tài khoản hoạt động nhưng tối đa một tài khoản mặc định.</p>
                 </div>
                 <div>
-                    <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-3] [Nút] Thêm tài khoản mới | [Thuần FE: gọi prepareCreateModal() đồng bộ chi nhánh lọc và mở modal #createAccountModal] -->
+                    <!-- [ROLE:ADMIN | admin/bank-accounts/list.html] [BNK-01] [Button] Thêm tài khoản mới | [Thuần FE (mở modal #createAccountModal)] -->
                     <button type="button" class="fin-btn fin-btn-success" data-bs-toggle="modal" data-bs-target="#createAccountModal" onclick="prepareCreateModal()">
                         <i class="bi bi-plus-lg"></i> Thêm tài khoản mới
                     </button>
@@ -71,7 +71,7 @@
 
             <!-- Bộ lọc theo chi nhánh -->
             <div class="fin-card mb-4 p-3">
-                <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-4] [Form] Lọc tài khoản ngân hàng theo chi nhánh | [Nối BE: GET /admin/bank-accounts -> AdminBankAccountController#listBankAccounts() -> BranchBankAccountServiceImpl#getAccountsByBranch() | BranchBankAccountDTO, Branch] -->
+                <!-- [ROLE:ADMIN | admin/bank-accounts/list.html] [BNK-02] [Filter] Tìm kiếm & Lọc dữ liệu | [Nối BE: GET /admin/bank-accounts] -->
                 <form th:action="@{/admin/bank-accounts}" method="get" class="row g-3 align-items-center">
                     <div class="col-md-5">
                         <label for="branchFilter" class="form-label small fw-bold text-muted">LỌC THEO CHI NHÁNH:</label>
@@ -96,6 +96,7 @@
             <!-- Bảng danh sách tài khoản -->
             <div class="fin-card">
                 <div class="table-responsive">
+                    <!-- [ROLE:ADMIN | admin/bank-accounts/list.html] [BNK-03] [Table] Bảng: Chi nhánh, Ngân hàng, Số tài khoản &amp; Chủ TK, Mặc định | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                     <table class="fin-table">
                         <thead>
                         <tr>
@@ -115,7 +116,7 @@
                                     <i class="bi bi-bank fs-1 d-block mb-3 text-secondary opacity-75"></i>
                                     <h6 class="fw-bold text-dark mb-1">Chưa có tài khoản ngân hàng nào</h6>
                                     <p class="text-muted small mb-3">Chưa có tài khoản ngân hàng nào được cấu hình cho chi nhánh này.</p>
-                                    <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-6] [Nút] Thêm tài khoản ngân hàng (trạng thái trống) | [Thuần FE: gọi prepareCreateModal() và mở modal #createAccountModal] -->
+                                    <!-- [ROLE:ADMIN | admin/bank-accounts/list.html] [BNK-04] [Button] Thêm tài khoản ngân hàng | [Thuần FE (mở modal #createAccountModal)] -->
                                     <button type="button" class="btn btn-primary px-3 py-2 shadow-sm"
                                             data-bs-toggle="modal" data-bs-target="#createAccountModal"
                                             onclick="prepareCreateModal()">
@@ -163,7 +164,7 @@
                             <td class="text-end">
                                 <div class="btn-group btn-group-sm">
                                     <!-- Đặt làm mặc định -->
-                                    <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-7] [Form] Đặt tài khoản làm mặc định chi nhánh | [Nối BE: POST /admin/bank-accounts/{id}/set-default -> AdminBankAccountController#setDefault() -> BranchBankAccountServiceImpl#setDefaultAccount() | Branch, BranchBankAccountVO] -->
+                                    <!-- [ROLE:ADMIN | admin/bank-accounts/list.html] [BNK-05] [Form] Mặc định | [Nối BE: POST /admin/bank-accounts/{id}/set-default] -->
                                     <form th:if="${!acc.isDefault and acc.isActive}"
                                           th:action="@{/admin/bank-accounts/{id}/set-default(id=${acc.accountId})}"
                                           method="post" class="d-inline"
@@ -195,7 +196,7 @@
                                     </button>
 
                                     <!-- Bật / Ngừng sử dụng -->
-                                    <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-10] [Form] Chuyển trạng thái hoạt động tài khoản ngân hàng | [Nối BE: POST /admin/bank-accounts/{id}/toggle-status -> AdminBankAccountController#toggleStatus() -> BranchBankAccountServiceImpl#toggleAccountStatus() | Branch, BranchBankAccountVO] -->
+                                    <!-- [ROLE:ADMIN | admin/bank-accounts/list.html] [BNK-06] [Form] toggle-status | [Nối BE: POST /admin/bank-accounts/{id}/toggle-status] -->
                                     <form th:action="@{/admin/bank-accounts/{id}/toggle-status(id=${acc.accountId})}"
                                           method="post" class="d-inline">
                                         <input type="hidden" name="branchId" th:value="${selectedBranchId}">
@@ -214,7 +215,7 @@
                                     </form>
 
                                     <!-- Xóa (chỉ khi chưa có giao dịch) -->
-                                    <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-13] [Form] Xóa tài khoản ngân hàng chưa phát sinh giao dịch | [Nối BE: POST /admin/bank-accounts/{id}/delete -> AdminBankAccountController#deleteAccount() -> BranchBankAccountServiceImpl#deleteAccount() | Branch, BranchBankAccountVO] -->
+                                    <!-- [ROLE:ADMIN | admin/bank-accounts/list.html] [BNK-07] [Form] delete | [Nối BE: POST /admin/bank-accounts/{id}/delete] -->
                                     <form th:if="${!acc.hasTransactions}"
                                           th:action="@{/admin/bank-accounts/{id}/delete(id=${acc.accountId})}"
                                           method="post" class="d-inline"
@@ -237,10 +238,11 @@
 </div>
 
 <!-- MODAL THÊM TÀI KHOẢN MỚI -->
+<!-- [ROLE:ADMIN | admin/bank-accounts/list.html] [BNK-08] [Modal] Thêm tài khoản ngân hàng nhận tiền | [Thuần FE (mở modal) -> Nối BE: POST /admin/bank-accounts/create] -->
 <div class="modal fade" id="createAccountModal" tabindex="-1" aria-labelledby="createModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-15] [Form] Thêm tài khoản ngân hàng nhận tiền | [Nối BE: POST /admin/bank-accounts/create -> AdminBankAccountController#createBankAccount() -> BranchBankAccountServiceImpl#createAccount() | BranchBankAccountDTO, Branch] -->
+            <!-- [ROLE:ADMIN | admin/bank-accounts/list.html] [BNK-09] [Form] createAccountForm | [Nối BE: POST /admin/bank-accounts/create] -->
             <form id="createAccountForm" th:action="@{/admin/bank-accounts/create}" method="post" novalidate>
                 <div class="modal-header bg-primary text-white">
                     <h5 class="modal-title" id="createModalLabel"><i class="bi bi-bank me-2"></i>Thêm tài khoản ngân hàng nhận tiền</h5>
@@ -327,7 +329,7 @@
                 <div class="modal-footer">
                     <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-18] [Nút] Hủy bỏ | [Thuần FE: đóng modal #createAccountModal (data-bs-dismiss="modal")] -->
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy bỏ</button>
-                    <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-19] [Nút] Lưu tài khoản | [Nối BE: POST /admin/bank-accounts/create -> AdminBankAccountController#createBankAccount() -> BranchBankAccountServiceImpl#createAccount() | BranchBankAccountDTO, Branch] -->
+                    <!-- [ROLE:ADMIN | admin/bank-accounts/list.html] [BNK-10] [Button] Lưu tài khoản | [Nối BE: Submit form] -->
                     <button type="submit" class="btn btn-success"><i class="bi bi-check-lg"></i> Lưu tài khoản</button>
                 </div>
             </form>
@@ -336,10 +338,11 @@
 </div>
 
 <!-- MODAL SỬA TÀI KHOẢN -->
+<!-- [ROLE:ADMIN | admin/bank-accounts/list.html] [BNK-11] [Modal] Chỉnh sửa tài khoản ngân hàng | [Thuần FE (mở modal) -> Nối BE: POST /admin/bank-accounts/0] -->
 <div class="modal fade" id="editAccountModal" tabindex="-1" aria-labelledby="editModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
-            <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-20] [Form] Chỉnh sửa tài khoản ngân hàng (JS gán action /admin/bank-accounts/{id}/update) | [Nối BE: POST /admin/bank-accounts/{id}/update -> AdminBankAccountController#updateBankAccount() -> BranchBankAccountServiceImpl#updateAccount() | BranchBankAccountDTO, Branch] -->
+            <!-- [ROLE:ADMIN | admin/bank-accounts/list.html] [BNK-12] [Form] editAccountForm | [Nối BE: POST /admin/bank-accounts/0] -->
             <form id="editAccountForm" th:action="@{/admin/bank-accounts/0}" method="post" novalidate>
                 <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                 <input type="hidden" id="editBranchIdHidden" name="branchId">
@@ -424,7 +427,7 @@
                 <div class="modal-footer">
                     <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-22] [Nút] Hủy bỏ | [Thuần FE: đóng modal #editAccountModal (data-bs-dismiss="modal")] -->
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy bỏ</button>
-                    <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-23] [Nút] Lưu cập nhật | [Nối BE: POST /admin/bank-accounts/{id}/update -> AdminBankAccountController#updateBankAccount() -> BranchBankAccountServiceImpl#updateAccount() | BranchBankAccountDTO, Branch] -->
+                    <!-- [ROLE:ADMIN | admin/bank-accounts/list.html] [BNK-13] [Button] Lưu cập nhật | [Nối BE: Submit form] -->
                     <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Lưu cập nhật</button>
                 </div>
             </form>

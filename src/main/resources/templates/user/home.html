@@ -718,6 +718,7 @@
 
                         <div class="dv-grid-card">
                             <div class="dv-table-scroll-container">
+                                <!-- [ROLE:USER | user/home.html] [HOME-06] [Table] Bảng: #, Ngày, Doanh số hóa đơn, Thực thu dòng tiền | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                                 <table class="dv-data-table align-middle mb-0" id="dailyStatsTable">
                                     <thead>
                                     <tr>
@@ -898,6 +899,7 @@
                     <div class="fin-card p-4 shadow-sm mb-3">
                         <h4 class="fw-bold fs-5 text-dark mb-3">3. Bảng Cân đối Dòng tiền Thuần &amp; Thặng dư Hoạt động</h4>
                         <div class="table-responsive">
+                            <!-- [ROLE:USER | user/home.html] [HOME-07] [Table] Bảng: Chỉ tiêu Tài chính, Số tiền, Diễn giải chi tiết | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                             <table class="table table-bordered align-middle mb-0">
                                 <thead class="table-light">
                                 <tr>
@@ -965,6 +967,7 @@
                         </div>
 
                         <div class="table-responsive">
+                            <!-- [ROLE:USER | user/home.html] [HOME-08] [Table] Bảng: STT, Mã BN, Họ và Tên, Số Điện Thoại | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                             <table class="table table-hover align-middle table-report mb-0">
                                 <thead>
                                 <tr>
@@ -1123,6 +1126,7 @@
                             <span class="badge bg-light text-secondary border">Dữ liệu thực tế hồ sơ bệnh nhân</span>
                         </div>
                         <div class="table-responsive">
+                            <!-- [ROLE:USER | user/home.html] [HOME-09] [Table] Bảng: STT, Nguồn Khách Hàng, Số Bệnh Nhân, Tỷ Lệ | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                             <table class="table table-hover align-middle table-report mb-0">
                                 <thead>
                                 <tr>
@@ -1256,6 +1260,7 @@
 <!-- ========================================================================= -->
 <!-- SCR-30.2: POPUP CHỌN LOẠI BÁO CÁO & PHẠM VI XUẤT FILE EXCEL (.XLSX)       -->
 <!-- ========================================================================= -->
+<!-- [ROLE:USER | user/home.html] [HOME-10] [Modal] Tùy chọn Xuất Báo Cáo Excel (.xlsx) | [Thuần FE (mở modal) -> Nối BE: POST /admin/reports/export] -->
 <div class="modal fade" id="exportExcelModal" tabindex="-1" aria-labelledby="exportExcelModalLabel" aria-hidden="true" th:if="${isAdmin}">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content shadow">

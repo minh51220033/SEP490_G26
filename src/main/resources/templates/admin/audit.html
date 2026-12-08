@@ -132,6 +132,7 @@
                         <a th:href="@{/admin/audit}" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2">
                             <i class="bi bi-arrow-clockwise"></i> Làm mới
                         </a>
+                        <!-- [ROLE:ADMIN | admin/audit.html] [AUD-01] [Button] Xuất dữ liệu | [Thuần FE (JS: exportAuditCsv)] -->
                         <button type="button" class="btn btn-primary fw-bold px-4 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2" onclick="exportAuditCsv()" style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
                             <i class="bi bi-download"></i> Xuất dữ liệu
                         </button>
@@ -200,6 +201,7 @@
 
                 <!-- TOOLBAR / BỘ LỌC ĐỒNG BỘ CHUẨN DOCTOR/DAILY-VISITS -->
                 <div class="dv-toolbar-card">
+                    <!-- [ROLE:ADMIN | admin/audit.html] [AUD-02] [Filter] Tìm kiếm / Lọc (auditFilterForm) | [Nối BE: GET /admin/audit] -->
                     <form th:action="@{/admin/audit}" method="get" id="auditFilterForm" class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                         <!-- Bên trái: Search box + Segment tabs + Lọc nâng cao -->
                         <div class="d-flex flex-wrap align-items-center gap-3 flex-grow-1">
@@ -211,6 +213,7 @@
                             </div>
 
                             <!-- Nút bấm Tìm kiếm -->
+                            <!-- [ROLE:ADMIN | admin/audit.html] [AUD-03] [Button] Tìm kiếm | [Nối BE: Submit form] -->
                             <button type="submit" class="btn btn-primary fw-bold px-3 d-inline-flex align-items-center gap-2 rounded-3 shadow-xs" style="height: 44px; font-size: 14px;">
                                 <i class="bi bi-search"></i>
                                 <span>Tìm kiếm</span>
@@ -226,6 +229,7 @@
                             <input type="hidden" id="pageIndexInput" name="page" th:value="${currentPage}">
 
                             <!-- Nút Lọc nâng cao -->
+                            <!-- [ROLE:ADMIN | admin/audit.html] [AUD-04] [Button] Lọc nâng cao 1 | [Thuần FE (mở modal #advancedFilterModal)] -->
                             <button type="button" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#advancedFilterModal" style="height: 44px;">
                                 <i class="bi bi-funnel"></i> Lọc nâng cao
                                 <span th:if="${(filter.entityTable != null and filter.entityTable != '') or filter.fromDate != null or filter.toDate != null}"
@@ -358,6 +362,7 @@
                                         </button>
                                         <div class="d-flex gap-2">
                                             <button type="button" class="btn btn-secondary-custom btn-vua" id="btnCancelCols">Hủy</button>
+                                            <!-- [ROLE:ADMIN | admin/audit.html] [AUD-05] [Button] Lưu | [Nối BE: Submit form] -->
                                             <button type="button" id="btnSaveCols" class="btn btn-primary btn-vua">Lưu</button>
                                         </div>
                                     </div>
@@ -367,6 +372,7 @@
                     </div>
 
                     <div class="dv-table-scroll-container">
+                        <!-- [ROLE:ADMIN | admin/audit.html] [AUD-06] [Table] Bảng: #, Thời gian, Người thực hiện, Cơ sở / Chi nhánh | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                         <table class="dv-data-table" id="auditTable">
                             <thead>
                                 <tr>
@@ -464,6 +470,7 @@
                                     <!-- 8. Cột Thao tác tĩnh (Luôn hiển thị đầy đủ cụm nút chuẩn như daily-visits) -->
                                     <td data-col="actions" class="text-center" style="min-width: 200px;">
                                         <div class="dv-actions-cell-always" onclick="event.stopPropagation()">
+                                            <!-- [ROLE:ADMIN | admin/audit.html] [AUD-07] [Button] Chi tiết | [Thuần FE (JS: 'openAuditDetailModal)] -->
                                             <button type="button" class="dv-equal-btn-primary"
                                                     th:onclick="'openAuditDetailModal(' + ${log.logId} + ')'"
                                                     title="Xem chi tiết & đối chiếu dữ liệu thay đổi">
@@ -585,6 +592,7 @@
     </div>
 
     <!-- ==================== POPUP 2: MODAL BỘ LỌC NÂNG CAO (CHI TIẾT ĐẦY ĐỦ) ==================== -->
+    <!-- [ROLE:ADMIN | admin/audit.html] [AUD-08] [Modal] Bộ lọc nâng cao | [Thuần FE] -->
     <div class="modal fade" id="advancedFilterModal" tabindex="-1" aria-labelledby="advancedFilterModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
             <div class="modal-content shadow border-0" style="border-radius: 12px; overflow: hidden;">
@@ -624,6 +632,7 @@
                     </button>
                     <div class="d-flex gap-2">
                         <button type="button" class="btn btn-secondary-custom btn-vua" data-bs-dismiss="modal">Đóng</button>
+                        <!-- [ROLE:ADMIN | admin/audit.html] [AUD-09] [Button] Áp dụng | [Nối BE: Submit form] -->
                         <button type="button" id="btnApplyAdvancedFilter" class="btn btn-primary btn-vua">Áp dụng</button>
                     </div>
                 </div>
@@ -634,6 +643,7 @@
     <!-- =========================================================================
          MODAL SCR-31.2: CHI TIẾT THAO TÁC & ĐỐI CHIẾU DỮ LIỆU THAY ĐỔI (VISUAL DIFF)
          ========================================================================= -->
+    <!-- [ROLE:ADMIN | admin/audit.html] [AUD-10] [Modal] Chi tiết Đối chiếu Dữ liệu Thay đổi | [Thuần FE] -->
     <div class="modal fade" id="auditDetailModal" tabindex="-1" aria-labelledby="auditDetailModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" style="max-width: 860px;">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">

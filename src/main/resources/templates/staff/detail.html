@@ -67,6 +67,7 @@
                               th:text="${staff.status.name() == 'ACTIVE' ? 'Đang làm việc' : 'Đã nghỉ việc'}">
                             Trạng thái
                         </span>
+                        <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-01] [Button] Sửa hồ sơ | [Nối BE: GET /admin/staffs/{id}/edit] -->
                         <a th:if="${canEditPrimaryProfile == null or canEditPrimaryProfile}"
                            th:href="@{/admin/staffs/{id}/edit(id=${staff.staffId})}"
                            class="btn btn-sm btn-primary text-nowrap d-inline-flex align-items-center gap-1">
@@ -83,6 +84,7 @@
 
             <!-- TABS & NỘI DUNG CHI TIẾT (GỘP GỌN 2 TAB) -->
             <section class="staff-card p-4">
+                <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-02] [Tab] Chuyển tab: Hồ sơ, Chuyên môn &amp; Đãi ngộ / Phân công chi nhánh 0 / Phòng &amp; Dịch vụ chuyên môn | [Thuần FE] -->
                 <ul class="nav staff-detail-nav-tabs" role="tablist">
                     <li class="nav-item" role="presentation">
                         <button class="nav-link active" id="tab-profile" data-bs-toggle="tab" data-bs-target="#pane-profile"
@@ -242,6 +244,7 @@
                                             <a th:href="@{/admin/staffs/{id}/edit(id=${staff.staffId})}" class="btn btn-sm btn-outline-primary">
                                                 <i class="bi bi-link-45deg me-1"></i> Chọn tài khoản có sẵn
                                             </a>
+                                            <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-03] [Button] Tạo tài khoản mới | [Nối BE: GET /accounts/create] -->
                                             <a th:href="@{/accounts/create(staffId=${staff.staffId})}" class="btn btn-sm btn-primary">
                                                 <i class="bi bi-plus-lg me-1"></i> Tạo tài khoản mới
                                             </a>
@@ -259,6 +262,7 @@
                             <p class="mb-0 text-muted small">
                                 Một nhân viên có thể làm việc tại nhiều chi nhánh; chỉ có một chi nhánh chính đang hiệu lực.
                             </p>
+                            <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-04] [Button] Thêm phân công chi nhánh | [Thuần FE (mở modal #assignmentModal)] -->
                             <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal"
                                     data-bs-target="#assignmentModal">
                                 <i class="bi bi-plus-lg" aria-hidden="true"></i> Thêm phân công chi nhánh
@@ -266,6 +270,7 @@
                         </div>
 
                         <div class="table-responsive">
+                            <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-05] [Table] Bảng: Chi nhánh, Vai trò, Loại, Từ ngày | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                             <table class="table table-hover align-middle mb-0 staff-table">
                                 <thead class="table-light">
                                 <tr>
@@ -313,11 +318,13 @@
                                                     th:data-is-primary="${a.isPrimary}">
                                                 <i class="bi bi-pencil" aria-hidden="true"></i> Sửa
                                             </button>
+                                            <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-06] [Form] Đặt làm chính | [Nối BE: POST /admin/staffs/{id}/assignments/{aid}/primary] -->
                                             <form th:if="${a.status.name() == 'ACTIVE' and !a.isPrimary and canChangePrimary}"
                                                   th:action="@{/admin/staffs/{id}/assignments/{aid}/primary(id=${staff.staffId}, aid=${a.assignmentId})}"
                                                   method="post" class="d-inline">
                                                 <button type="submit" class="btn btn-sm btn-outline-success">Đặt làm chính</button>
                                             </form>
+                                            <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-07] [Form] Kết thúc | [Nối BE: POST /admin/staffs/{id}/assignments/{aid}/end] -->
                                             <form th:if="${a.status.name() == 'ACTIVE'}"
                                                   th:action="@{/admin/staffs/{id}/assignments/{aid}/end(id=${staff.staffId}, aid=${a.assignmentId})}"
                                                   method="post" class="d-inline">
@@ -453,7 +460,7 @@
                         </style>
 
                         <p class="small text-muted mb-3">
-                            Tích chọn phòng khám và dịch vụ chuyên môn bác sĩ được phép phụ trách, sau đó bấm <strong>Lưu phân quyền</strong> để áp dụng ngay khi xếp lịch trực và đặt lịch khám.
+                            Chọn cơ sở làm việc bên dưới để phân công <strong>phòng khám</strong> và <strong>quyền dịch vụ chuyên môn</strong> riêng theo từng cơ sở cho bác sĩ, sau đó bấm <strong>Lưu phân quyền</strong>.
                         </p>
 
                         <div id="docResAlert" class="alert d-none py-2 px-3 small mb-3" role="alert"></div>
@@ -492,8 +499,9 @@
                             <div class="col-lg-7">
                                 <div class="doc-perm-panel h-100">
                                     <div class="doc-perm-panel-head">
-                                        <h6 class="fw-bold mb-0 text-dark">
-                                            <i class="bi bi-clipboard2-pulse text-primary me-2"></i>Quyền dịch vụ chuyên môn
+                                        <h6 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2 flex-wrap">
+                                            <span><i class="bi bi-clipboard2-pulse text-primary me-2"></i>Quyền dịch vụ chuyên môn</span>
+                                            <span id="docServiceBranchBadge" class="badge rounded-pill text-bg-light border fw-normal" style="font-size: 0.72rem;"></span>
                                         </h6>
                                         <span class="badge bg-light text-secondary border fw-semibold" id="docServiceCountBadge">0 / 0</span>
                                     </div>
@@ -523,6 +531,7 @@
                                 <button type="button" id="btnResetDocPerms" class="btn btn-sm btn-light border d-none">
                                     Đặt lại
                                 </button>
+                                <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-08] [Button] Lưu phân quyền | [Nối BE: Submit form] -->
                                 <button type="button" id="btnSaveDocPerms" class="btn btn-sm btn-primary px-3">
                                     <i class="bi bi-check2-circle me-1"></i>Lưu phân quyền
                                 </button>
@@ -536,8 +545,10 @@
 </div>
 
 <!-- MODAL: THÊM PHÂN CÔNG CHI NHÁNH -->
+<!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-09] [Modal] Thêm phân công chi nhánh | [Thuần FE (mở modal) -> Nối BE: POST /admin/staffs/{id}/assignments] -->
 <div class="modal fade" id="assignmentModal" tabindex="-1" aria-labelledby="assignmentModalTitle" aria-hidden="true">
     <div class="modal-dialog">
+        <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-10] [Form] assignments | [Nối BE: POST /admin/staffs/{id}/assignments] -->
         <form class="modal-content" th:action="@{/admin/staffs/{id}/assignments(id=${staff.staffId})}"
               th:object="${assignmentForm}" method="post">
             <div class="modal-header">
@@ -587,6 +598,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-11] [Button] Thêm phân công | [Nối BE: Submit form] -->
                 <button type="submit" class="btn btn-primary">Thêm phân công</button>
             </div>
         </form>
@@ -594,8 +606,10 @@
 </div>
 
 <!-- MODAL: SỬA PHÂN CÔNG CHI NHÁNH -->
+<!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-12] [Modal] Sửa phân công chi nhánh | [Thuần FE] -->
 <div class="modal fade" id="editAssignmentModal" tabindex="-1" aria-labelledby="editAssignmentModalTitle" aria-hidden="true">
     <div class="modal-dialog">
+        <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-13] [Form] Lưu thay đổi | [Thuần FE (JS submit)] -->
         <form class="modal-content" id="editAssignmentForm" method="post">
             <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
             <div class="modal-header">
@@ -625,6 +639,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-14] [Button] Lưu thay đổi | [Nối BE: Submit form] -->
                 <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
             </div>
         </form>
@@ -969,12 +984,31 @@ document.addEventListener('DOMContentLoaded', function () {
         updateDirtyUI();
     }
 
+    function updateServiceBranchLabel() {
+        const badge = document.getElementById('docServiceBranchBadge');
+        if (!badge || !branchSel) return;
+        const opt = branchSel.options[branchSel.selectedIndex];
+        badge.textContent = opt && opt.value ? opt.textContent.trim() : '';
+        badge.classList.toggle('d-none', !badge.textContent);
+    }
+
     function loadServicesAndPermissions() {
         if (!svcChecklistEl) return;
+        currentBranchId = branchSel ? branchSel.value : '';
+        updateServiceBranchLabel();
+        if (!currentBranchId) {
+            allActiveServices = [];
+            savedServiceIds = new Set();
+            selectedServiceIds = new Set();
+            svcChecklistEl.innerHTML = '<div class="text-muted py-3 text-center">Bác sĩ chưa có chi nhánh đang hiệu lực.</div>';
+            if (svcCountBadge) svcCountBadge.textContent = '0 / 0';
+            updateDirtyUI();
+            return;
+        }
         svcChecklistEl.innerHTML = '<div class="text-muted py-3 text-center">Đang tải danh sách dịch vụ...</div>';
         Promise.all([
             fetch('/admin/api/resources/services').then(r => r.ok ? r.json() : []),
-            fetch(`/admin/api/resources/doctors/${staffId}/services`).then(r => r.ok ? r.json() : [])
+            fetch(`/admin/api/resources/doctors/${staffId}/services?branchId=${encodeURIComponent(currentBranchId)}`).then(r => r.ok ? r.json() : [])
         ]).then(([services, granted]) => {
             allActiveServices = Array.isArray(services) ? services : [];
             const activeGranted = (Array.isArray(granted) ? granted : [])
@@ -990,11 +1024,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (branchSel) {
         branchSel.addEventListener('change', () => {
-            if (isRoomsDirty() && !confirm('Bạn chưa lưu thay đổi phòng ở chi nhánh hiện tại. Chuyển chi nhánh sẽ bỏ thay đổi chưa lưu?')) {
+            if ((isRoomsDirty() || isServicesDirty())
+                    && !confirm('Bạn chưa lưu thay đổi phòng/dịch vụ ở chi nhánh hiện tại. Chuyển chi nhánh sẽ bỏ thay đổi chưa lưu?')) {
                 branchSel.value = currentBranchId;
                 return;
             }
             loadBranchRoomsAndAssignments();
+            loadServicesAndPermissions();
         });
     }
 
@@ -1036,8 +1072,13 @@ document.addEventListener('DOMContentLoaded', function () {
         btnSaveDocPerms.addEventListener('click', () => {
             const origHtml = btnSaveDocPerms.innerHTML;
             btnSaveDocPerms.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>Đang lưu...';
+            if (!currentBranchId) {
+                btnSaveDocPerms.innerHTML = origHtml;
+                showResAlert('Bác sĩ chưa có chi nhánh đang hiệu lực để lưu phân quyền.', true);
+                return;
+            }
             const tasks = [];
-            if (currentBranchId && allBranchRooms.length > 0) {
+            if (allBranchRooms.length > 0) {
                 const activeRoomIdSet = new Set(allBranchRooms.map(r => Number(r.roomId)));
                 const roomIdsToSave = [...selectedRoomIds].filter(id => activeRoomIdSet.has(id));
                 tasks.push(
@@ -1053,7 +1094,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const activeSvcIdSet = new Set(allActiveServices.map(s => Number(s.serviceId)));
             const serviceIdsToSave = [...selectedServiceIds].filter(id => activeSvcIdSet.has(id));
             tasks.push(
-                putJson(`/admin/api/resources/doctors/${staffId}/services/sync`, {
+                putJson(`/admin/api/resources/branches/${currentBranchId}/doctors/${staffId}/services/sync`, {
+                    branchId: Number(currentBranchId),
                     serviceIds: serviceIdsToSave
                 }).then(res => {
                     const synced = (res.serviceIds || serviceIdsToSave).map(Number);

@@ -64,6 +64,7 @@
                         </div>
                     </div>
 
+                    <!-- [ROLE:ADMIN | staff/form.html] [STF-FRM-01] [Form] create} | [Nối BE: POST ${editMode} ? @{/admin/staffs/{id}/edit} : @{/admin/staffs/create}] -->
                     <form
                         th:action="${editMode} ? @{/admin/staffs/{id}/edit(id=${staff.staffId})} : @{/admin/staffs/create}"
                         th:object="${staffForm}" method="post">
@@ -333,6 +334,7 @@
                             <a th:href="@{/admin/staffs}"
                                 onclick="if (document.referrer && document.referrer.indexOf(window.location.host) !== -1) { event.preventDefault(); window.history.back(); }"
                                 class="btn btn-light">Hủy</a>
+                            <!-- [ROLE:ADMIN | staff/form.html] [STF-FRM-02] [Button] Lưu | [Nối BE: Submit form] -->
                             <button type="submit" class="btn btn-primary">
                                 <i class="bi bi-check-lg" aria-hidden="true"></i>
                                 <span th:text="${editMode} ? 'Lưu thay đổi' : 'Tạo hồ sơ'">Lưu</span>

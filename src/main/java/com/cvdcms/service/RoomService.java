@@ -8,11 +8,16 @@ import com.cvdcms.entity.enums.RoomStatus;
 import com.cvdcms.entity.enums.RoomType;
 import com.cvdcms.repository.BranchRepository;
 import com.cvdcms.repository.ClinicResourceRepository;
+import com.cvdcms.repository.StaffShiftRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 // Nghiệp vụ quản lý Phòng khám (clinic_resources type ROOM) theo từng chi nhánh - FT40.
 @Service
@@ -21,6 +26,10 @@ public class RoomService {
     private final ClinicResourceRepository clinicResourceRepository;
     private final BranchRepository branchRepository;
 
+    @Autowired(required = false)
+    private StaffShiftRepository staffShiftRepository;
+
+    @Autowired
     public RoomService(
             ClinicResourceRepository clinicResourceRepository,
             BranchRepository branchRepository) {
@@ -88,6 +97,9 @@ public class RoomService {
             room.setRoomType(dto.getRoomType());
         }
         if (dto.getStatus() != null) {
+            if (dto.getStatus() != RoomStatus.ACTIVE && room.getRoomStatus() == RoomStatus.ACTIVE) {
+                assertNoUpcomingActiveShiftsInRoom(branchId, roomId, code, "tạm ngừng / bảo trì");
+            }
             room.setRoomStatus(dto.getStatus());
         }
         if (dto.getFloorLabel() != null) {
@@ -124,7 +136,28 @@ public class RoomService {
             throw new IllegalArgumentException(
                     "Phòng đang có " + chairCount + " ghế nha. Hãy chuyển hoặc xóa ghế trước khi xóa phòng.");
         }
+        assertNoUpcomingActiveShiftsInRoom(branchId, roomId, room.getRoomCode(), "xóa");
         clinicResourceRepository.delete(room);
+    }
+
+    private void assertNoUpcomingActiveShiftsInRoom(Long branchId, Long roomId, String roomCode, String actionLabel) {
+        if (staffShiftRepository == null || branchId == null || roomId == null) {
+            return;
+        }
+        LocalDate today = LocalDate.now();
+        LocalTime now = LocalTime.now();
+        long upcoming = staffShiftRepository
+                .findByBranchAndDateRangeWithDetails(branchId, today, today.plusYears(2)).stream()
+                .filter(s -> s != null && "ACTIVE".equalsIgnoreCase(s.getStatus()))
+                .filter(s -> Objects.equals(roomId, s.getRoomResourceId()))
+                .filter(s -> s.getShiftDate() != null && (s.getShiftDate().isAfter(today)
+                        || (s.getShiftDate().equals(today) && (s.getEndTime() == null || s.getEndTime().isAfter(now)))))
+                .count();
+        if (upcoming > 0) {
+            throw new IllegalArgumentException(
+                    "Không thể " + actionLabel + " phòng " + roomCode + " vì đang có " + upcoming
+                            + " ca trực sắp tới tại phòng này. Vui lòng chuyển phòng hoặc gỡ ca trên Bảng phân ca trước.");
+        }
     }
 
     private ClinicResource getRoomOfBranch(Long branchId, Long roomId) {
