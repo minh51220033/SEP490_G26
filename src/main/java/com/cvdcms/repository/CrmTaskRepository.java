@@ -104,6 +104,17 @@ public interface CrmTaskRepository extends JpaRepository<CrmTask, Long> {
     @Query("""
         SELECT t
         FROM CrmTask t
+        WHERE t.patientProfile.profileId = :profileId
+          AND t.taskType IN :taskTypes
+        """)
+    List<CrmTask> findByPatientProfileIdAndTaskTypes(
+            @Param("profileId") Long profileId,
+            @Param("taskTypes") Collection<CrmTaskType> taskTypes
+    );
+
+    @Query("""
+        SELECT t
+        FROM CrmTask t
         LEFT JOIN FETCH t.branch b
         LEFT JOIN FETCH t.appointment a
         LEFT JOIN FETCH t.assignedStaff s

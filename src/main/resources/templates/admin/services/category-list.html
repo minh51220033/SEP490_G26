@@ -26,6 +26,7 @@
       <!-- 4 THẺ KPI TỔNG QUAN -->
       <div class="row g-3 mb-3">
         <div class="col-xl-3 col-sm-6">
+          <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-1] [Link] Tổng nhóm dịch vụ | [Nối BE: GET /admin/services/categories -> AdminServiceCatalogController#listCategories() -> ServiceCatalogServiceImpl#getAllCategories() | ServiceCategoryDTO] -->
           <a th:href="@{/admin/services/categories}" class="text-decoration-none">
             <div class="dv-kpi-card" style="--kpi-accent: #0284c7;" th:classappend="${selectedActive == null} ? 'active-kpi' : ''">
               <div>
@@ -40,6 +41,7 @@
           </a>
         </div>
         <div class="col-xl-3 col-sm-6">
+          <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-2] [Link] Đang sử dụng | [Nối BE: GET /admin/services/categories?active=true -> AdminServiceCatalogController#listCategories() -> ServiceCatalogServiceImpl#getAllCategories() | ServiceCategoryDTO] -->
           <a th:href="@{/admin/services/categories(active=true)}" class="text-decoration-none">
             <div class="dv-kpi-card" style="--kpi-accent: #10b981;" th:classappend="${selectedActive != null and selectedActive == true} ? 'active-kpi' : ''">
               <div>
@@ -54,6 +56,7 @@
           </a>
         </div>
         <div class="col-xl-3 col-sm-6">
+          <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-3] [Link] Danh mục dịch vụ | [Nối BE: GET /admin/services -> AdminServiceCatalogController#listServices() -> ServiceCatalogServiceImpl#getAllServices() | Service] -->
           <a th:href="@{/admin/services}" class="text-decoration-none">
             <div class="dv-kpi-card" style="--kpi-accent: #6366f1;">
               <div>
@@ -68,6 +71,7 @@
           </a>
         </div>
         <div class="col-xl-3 col-sm-6">
+          <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-4] [Link] Ngừng sử dụng | [Nối BE: GET /admin/services/categories?active=false -> AdminServiceCatalogController#listCategories() -> ServiceCatalogServiceImpl#getAllCategories() | ServiceCategoryDTO] -->
           <a th:href="@{/admin/services/categories(active=false)}" class="text-decoration-none">
             <div class="dv-kpi-card" style="--kpi-accent: #f59e0b;" th:classappend="${selectedActive != null and selectedActive == false} ? 'active-kpi' : ''">
               <div>
@@ -99,6 +103,7 @@
       <!-- NHÓM DANH MỤC DỊCH VỤ -->
       <section class="panel catalog-filter-panel p-0 mb-3" id="service-categories">
         <!-- TÌM KIẾM & BỘ LỌC NHÓM DỊCH VỤ -->
+        <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-5] [Bộ lọc] Tìm kiếm & lọc nhóm dịch vụ | [Nối BE: GET /admin/services/categories -> AdminServiceCatalogController#listCategories() -> ServiceCatalogServiceImpl#getAllCategories() | ServiceCategoryDTO] -->
         <form th:action="@{/admin/services/categories}"
               method="get"
               class="p-3">
@@ -155,11 +160,13 @@
 
             <!-- 3. Nút Lọc và Bỏ lọc -->
             <div class="col-auto ms-auto d-flex gap-2">
+              <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-6] [Nút] Lọc | [Nối BE: GET /admin/services/categories -> AdminServiceCatalogController#listCategories() -> ServiceCatalogServiceImpl#getAllCategories() | ServiceCategoryDTO] -->
               <button type="submit" class="btn btn-primary">
                 <i class="bi bi-funnel" aria-hidden="true"></i>
                 Lọc
               </button>
 
+              <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-7] [Nút] Bỏ lọc | [Nối BE: GET /admin/services/categories -> AdminServiceCatalogController#listCategories() -> ServiceCatalogServiceImpl#getAllCategories() | ServiceCategoryDTO] -->
               <a th:href="@{/admin/services/categories}"
                  class="btn btn-outline-secondary">
                 Bỏ lọc
@@ -177,6 +184,7 @@
             <span class="badge bg-primary-subtle text-primary rounded-pill fw-bold" th:text="|Tổng ${#lists.size(categories)}|">Tổng 0</span>
           </div>
           <div class="fin-topbar-right">
+            <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-8] [Nút] Thêm mới nhóm dịch vụ | [Thuần FE: mở modal Bootstrap #createCategoryModal] -->
             <button type="button" class="btn btn-primary btn-sm fw-semibold d-inline-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#createCategoryModal">
               <i class="bi bi-plus-lg"></i> Thêm mới nhóm dịch vụ
             </button>
@@ -247,6 +255,7 @@
                 <div class="d-inline-flex align-items-center justify-content-center gap-1 flex-nowrap">
 
                   <!-- Sửa: icon bút chì, viền xanh -->
+                  <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-9] [Nút] Sửa (icon bút chì) | [Nối BE: GET /admin/services/categories/{categoryId}/edit -> AdminServiceCatalogController#editCategory() -> ServiceCatalogServiceImpl#getCategoryById() | ServiceCategoryDTO] -->
                   <a th:href="@{/admin/services/categories/{id}/edit(id=${category.categoryId})}"
                      class="btn btn-sm btn-outline-primary"
                      title="Sửa"
@@ -255,10 +264,12 @@
                   </a>
 
                   <!-- Ngừng / Kích hoạt: icon tạm dừng (viền vàng) / icon phát (viền xanh lá) -->
+                  <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-10] [Form] Đổi trạng thái nhóm dịch vụ | [Nối BE: POST /admin/services/categories/{categoryId}/toggle -> AdminServiceCatalogController#toggleCategoryStatus() -> ServiceCatalogServiceImpl#toggleCategoryStatus() | ServiceCategoryDTO] -->
                   <form th:action="@{/admin/services/categories/{id}/toggle(id=${category.categoryId})}"
                         method="post"
                         class="d-inline m-0"
                         onsubmit="return confirm('Bạn có chắc muốn đổi trạng thái nhóm dịch vụ này?');">
+                    <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-11] [Nút] Ngừng sử dụng / Kích hoạt (icon tạm dừng/phát) | [Nối BE: POST /admin/services/categories/{categoryId}/toggle -> AdminServiceCatalogController#toggleCategoryStatus() -> ServiceCatalogServiceImpl#toggleCategoryStatus() | ServiceCategoryDTO] -->
                     <button type="submit"
                             class="btn btn-sm"
                             th:classappend="${category.isActive == true} ? 'btn-outline-warning' : 'btn-outline-success'"
@@ -271,6 +282,7 @@
                   </form>
 
                   <!-- Xóa: icon thùng rác, viền đỏ -->
+                  <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-12] [Form] Xóa nhóm dịch vụ | [Nối BE: POST /admin/services/categories/{categoryId}/delete -> AdminServiceCatalogController#deleteCategory() -> ServiceCatalogServiceImpl#deleteCategory() | ServiceCategoryDTO] -->
                   <form th:action="@{/admin/services/categories/{id}/delete(id=${category.categoryId})}"
                         method="post"
                         class="d-inline m-0"
@@ -278,6 +290,7 @@
                         data-delete-kind="nhóm dịch vụ"
                         th:attr="data-delete-name=${category.categoryName}">
                     <input type="hidden" name="deleteToken" th:value="${deleteToken}">
+                    <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-13] [Nút] Xóa (icon thùng rác) | [Thuần FE: mở modal xác nhận #deleteConfirmModal trước khi submit form POST /admin/services/categories/{categoryId}/delete] -->
                     <button type="submit"
                             class="btn btn-sm btn-outline-danger"
                             title="Xóa"
@@ -299,10 +312,12 @@
                   <p th:if="${(keyword != null and keyword != '') or selectedActive != null}">Không có nhóm dịch vụ nào khớp với tiêu chí tìm kiếm hoặc bộ lọc được chọn.</p>
                   <p th:unless="${(keyword != null and keyword != '') or selectedActive != null}">Hãy thêm nhóm mới để phân loại và quản lý dịch vụ nha khoa.</p>
                   <div class="d-flex justify-content-center gap-2 mt-2">
+                    <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-14] [Nút] Xóa bộ lọc | [Nối BE: GET /admin/services/categories -> AdminServiceCatalogController#listCategories() -> ServiceCatalogServiceImpl#getAllCategories() | ServiceCategoryDTO] -->
                     <a th:if="${(keyword != null and keyword != '') or selectedActive != null}"
                        th:href="@{/admin/services/categories}" class="btn btn-sm btn-outline-secondary">
                       <i class="bi bi-arrow-counterclockwise me-1"></i>Xóa bộ lọc
                     </a>
+                    <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-15] [Nút] Thêm nhóm mới (trạng thái trống) | [Thuần FE: mở modal Bootstrap #createCategoryModal] -->
                     <button type="button" class="btn btn-sm btn-primary"
                             data-bs-toggle="modal" data-bs-target="#createCategoryModal">
                       <i class="bi bi-plus-lg me-1"></i>Thêm nhóm mới
@@ -354,12 +369,14 @@
 <div class="modal fade" id="createCategoryModal" tabindex="-1" aria-labelledby="createCategoryModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content shadow border-0" style="border-radius: 12px; overflow: hidden;">
+      <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-16] [Form] Thêm nhóm dịch vụ mới (modal) | [Nối BE: POST /admin/services/categories -> AdminServiceCatalogController#createCategory() -> ServiceCatalogServiceImpl#createCategory() | ServiceCategoryDTO] -->
       <form th:action="@{/admin/services/categories}" method="post" id="createCategoryForm">
         <div class="modal-header border-bottom py-3 px-4">
           <h5 class="modal-title fw-bold text-dark d-flex align-items-center" id="createCategoryModalLabel">
             <i class="bi bi-folder-plus text-primary me-2 fs-5"></i>
             <span>Thêm nhóm dịch vụ mới</span>
           </h5>
+          <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-17] [Nút] Đóng modal (icon X) | [Thuần FE: đóng modal Bootstrap #createCategoryModal] -->
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body p-4">
@@ -426,7 +443,9 @@
           </div>
         </div>
         <div class="modal-footer border-top py-3 px-4 bg-light">
+          <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-18] [Nút] Hủy | [Thuần FE: đóng modal Bootstrap #createCategoryModal] -->
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+          <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-19] [Nút] Lưu nhóm dịch vụ | [Nối BE: POST /admin/services/categories -> AdminServiceCatalogController#createCategory() -> ServiceCatalogServiceImpl#createCategory() | ServiceCategoryDTO] -->
           <button type="submit" class="btn btn-primary px-4 fw-semibold">
             <i class="bi bi-check-lg me-1"></i>Lưu nhóm dịch vụ
           </button>
@@ -445,6 +464,7 @@
           <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
           <span>Xác nhận xóa</span>
         </h5>
+        <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-20] [Nút] Đóng modal (icon X) | [Thuần FE: đóng modal Bootstrap #deleteConfirmModal] -->
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body p-4">
@@ -455,7 +475,9 @@
         </div>
       </div>
       <div class="modal-footer border-top py-3 px-4 bg-light">
+        <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-21] [Nút] Hủy | [Thuần FE: đóng modal Bootstrap #deleteConfirmModal] -->
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+        <!-- [ROLE:ADMIN | admin/services/category-list] [CAT-22] [Nút] Xác nhận xóa | [Nối BE: POST /admin/services/categories/{categoryId}/delete -> AdminServiceCatalogController#deleteCategory() -> ServiceCatalogServiceImpl#deleteCategory() | ServiceCategoryDTO (submit form xóa qua JS)] -->
         <button type="button" class="btn btn-danger px-4 fw-semibold" id="confirmDeleteBtn">
           <i class="bi bi-trash me-1"></i>Xác nhận xóa
         </button>

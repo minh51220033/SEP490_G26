@@ -19,6 +19,7 @@
                 <h2 class="h4 mb-0"
                     th:text="${categoryEditingId == null ? 'Thêm nhóm dịch vụ' : 'Sửa nhóm dịch vụ'}">
                 </h2>
+                <!-- [ROLE:ADMIN | admin/services/category-form] [CAF-1] [Link] Quay lại danh sách | [Nối BE: GET /admin/services/categories -> AdminServiceCatalogController#listCategories() -> ServiceCatalogServiceImpl#getAllCategories() | ServiceCategoryDTO] -->
                 <a th:href="@{/admin/services/categories}" class="btn btn-outline-secondary">
                     Quay lại danh sách
                 </a>
@@ -32,6 +33,7 @@
                     </div>
                 </div>
 
+                <!-- [ROLE:ADMIN | admin/services/category-form] [CAF-2] [Form] Thêm / Sửa nhóm dịch vụ | [Nối BE: POST /admin/services/categories (hoặc POST /admin/services/categories/{categoryId}/update) -> AdminServiceCatalogController#createCategory() / #updateCategory() -> ServiceCatalogServiceImpl#createCategory() / #updateCategory() | ServiceCategoryDTO] -->
                 <form th:object="${categoryForm}"
                       th:action="@{${categoryEditingId == null ? '/admin/services/categories' : '/admin/services/categories/' + categoryEditingId + '/update'}}"
                       method="post"
@@ -164,6 +166,7 @@
                     </p>
 
                     <div class="d-flex gap-2">
+                        <!-- [ROLE:ADMIN | admin/services/category-form] [CAF-3] [Nút] Thêm nhóm / Lưu thay đổi | [Nối BE: POST /admin/services/categories (hoặc POST /admin/services/categories/{categoryId}/update) -> AdminServiceCatalogController#createCategory() / #updateCategory() -> ServiceCatalogServiceImpl#createCategory() / #updateCategory() | ServiceCategoryDTO] -->
                         <button type="submit"
                                 class="btn btn-primary"
                                 th:text="${categoryEditingId == null}
@@ -171,6 +174,7 @@
                                     : 'Lưu thay đổi'">
                         </button>
 
+                        <!-- [ROLE:ADMIN | admin/services/category-form] [CAF-4] [Nút] Hủy | [Nối BE: GET /admin/services/categories -> AdminServiceCatalogController#listCategories() -> ServiceCatalogServiceImpl#getAllCategories() | ServiceCategoryDTO] -->
                         <a th:href="@{/admin/services/categories}"
                            class="btn btn-outline-secondary">
                             Hủy

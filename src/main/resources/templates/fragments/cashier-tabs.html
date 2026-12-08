@@ -11,6 +11,7 @@
 </div>
 
 <!-- Dropdown chọn nhanh khoảng thời gian đặt cạnh bộ lọc ngày dùng chung cho Thu ngân -->
+<!-- [ROLE:KE_TOAN | fragments/cashier-tabs] [CSH-1] [Bộ lọc] Chọn nhanh (Hôm nay / Hôm qua / 7 ngày qua / Tháng này / Xóa ngày) | [Thuần FE: JS window.handleFinanceQuickDateChange(this) tự điền ngày từ/đến vào ô lọc] -->
 <select th:fragment="quickDateSelect(fromInputId, toInputId)"
         class="fin-select fin-quick-date-select is-placeholder"
         th:attr="data-quick-date-from=${fromInputId}, data-quick-date-to=${toInputId}"

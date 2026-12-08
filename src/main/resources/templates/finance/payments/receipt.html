@@ -45,9 +45,11 @@
 
 <div class="container text-center mb-4 no-print">
     <div class="d-inline-flex gap-2 p-2 bg-white rounded shadow-sm border">
+        <!-- [ROLE:KE_TOAN | finance/payments/receipt] [RCP-1] [Nút] In Phiếu thu | [Thuần FE: gọi window.print() để in phiếu thu viện phí] -->
         <button onclick="window.print()" class="btn btn-success btn-sm px-4 fw-bold">
             🖨️ In Phiếu thu
         </button>
+        <!-- [ROLE:KE_TOAN | finance/payments/receipt] [RCP-2] [Nút] Đóng cửa sổ | [Thuần FE: gọi window.close() để đóng cửa sổ/tab in phiếu thu] -->
         <button onclick="window.close()" class="btn btn-outline-secondary btn-sm px-3">
             Đóng cửa sổ
         </button>

@@ -16,10 +16,12 @@
             <div class="inv-workspace">
                 <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-0" role="alert">
                     <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}"></span>
+                    <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-1] [Nút] Đóng thông báo thành công (Close) | [Thuần FE: đóng alert Bootstrap data-bs-dismiss="alert"] -->
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
                 <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-0" role="alert">
                     <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}"></span>
+                    <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-2] [Nút] Đóng thông báo lỗi (Close) | [Thuần FE: đóng alert Bootstrap data-bs-dismiss="alert"] -->
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
 
@@ -59,16 +61,20 @@
                     </div>
 
                     <div class="inv-header-actions">
+                        <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-3] [Link] Quay lại | [Nối BE: GET /invoices (hoặc returnUrl nội bộ) -> InvoicePageController#listInvoices() -> InvoiceServiceImpl#getInvoices() | Invoice] -->
                         <a th:href="${returnUrl != null and !returnUrl.isBlank() ? returnUrl : '/invoices'}" class="inv-btn inv-btn-outline">
                             <i class="bi bi-arrow-left"></i> Quay lại
                         </a>
+                        <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-4] [Link] In hóa đơn | [Nối BE: GET /invoices/{id}/print -> InvoicePageController#printInvoice() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice, FinancialTransaction] -->
                         <a th:href="@{/invoices/{id}/print(id=${invoice.invoiceId})}" target="_blank" class="inv-btn inv-btn-outline">
                             <i class="bi bi-printer"></i> In hóa đơn
                         </a>
+                        <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-5] [Link] Điều chỉnh / Hủy | [Nối BE: GET /invoices/{id}/adjust -> InvoicePageController#adjustInvoiceForm() -> InvoiceServiceImpl#getInvoiceWithDetails() & getInvoiceAuditLogs() | Invoice, InvoiceAuditLogView] -->
                         <a th:if="${invoice.status.name() != 'CANCELLED'}"
                            th:href="@{/invoices/{id}/adjust(id=${invoice.invoiceId})}" class="inv-btn inv-btn-outline">
                             <i class="bi bi-pencil-square"></i> Điều chỉnh / Hủy
                         </a>
+                        <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-6] [Nút] Thu tiền | [Thuần FE: gọi openInvoiceQuickPayModal() mở modal #quickPayModal, tải preview phân bổ FIFO và khởi tạo VietQrPaymentBox] -->
                         <button type="button"
                                 th:if="${invoice.status.name() != 'CANCELLED' and invoice.paymentStatus.name() != 'PAID'}"
                                 class="inv-btn inv-btn-primary"
@@ -334,6 +340,7 @@
                                     <tbody>
                                     <tr th:each="p : ${payments}">
                                         <td>
+                                            <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-7] [Link] Mã phiếu thu (In biên lai) | [Nối BE: GET /payments/{id}/receipt -> PaymentPageController#printReceipt() -> PaymentServiceImpl#getPaymentById() & PaymentAllocationServiceImpl#getAllocationsByPaymentId() | FinancialTransaction, PaymentAllocationDTO] -->
                                             <a th:href="@{/payments/{id}/receipt(id=${p.paymentId})}" target="_blank"
                                                class="fw-bold text-primary text-decoration-none" th:text="${p.paymentCode}">TT1001</a>
                                         </td>
@@ -348,6 +355,7 @@
                                         <td th:text="${p.cashier != null ? p.cashier.fullName : (p.createdBy != null ? p.createdBy.username : 'N/A')}">Thu ngân A</td>
                                         <td class="text-center">
                                             <div class="d-inline-flex gap-1">
+                                                <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-8] [Nút] Phân bổ (Xem chi tiết phân bổ từng dịch vụ/thuốc) | [Nối BE: GET /api/payments/{paymentId}/allocations (qua JS showPaymentAllocations() mở modal #paymentAllocationModal) -> PaymentRestController#getPaymentAllocations() -> PaymentAllocationServiceImpl#getAllocationsByPaymentId() | PaymentAllocationDTO] -->
                                                 <button type="button" class="inv-btn inv-btn-sm inv-btn-tonal"
                                                         th:data-payment-id="${p.paymentId}"
                                                         th:data-payment-code="${p.paymentCode}"
@@ -355,6 +363,7 @@
                                                         title="Xem chi tiết phân bổ từng dịch vụ/thuốc">
                                                     <i class="bi bi-list-check"></i> Phân bổ
                                                 </button>
+                                                <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-9] [Link] Icon máy in (In phiếu thu) | [Nối BE: GET /payments/{id}/receipt -> PaymentPageController#printReceipt() -> PaymentServiceImpl#getPaymentById() & PaymentAllocationServiceImpl#getAllocationsByPaymentId() | FinancialTransaction, PaymentAllocationDTO] -->
                                                 <a th:href="@{/payments/{id}/receipt(id=${p.paymentId})}" target="_blank"
                                                    class="inv-btn inv-btn-sm inv-btn-outline" title="In phiếu thu">
                                                     <i class="bi bi-printer"></i>
@@ -407,6 +416,7 @@
                                 <h4 class="inv-card-title">
                                     <i class="bi bi-clock-history"></i> Nhật ký thao tác hóa đơn
                                 </h4>
+                                <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-10] [Nút] Mở/Thu gọn Nhật ký thao tác hóa đơn | [Thuần FE: bật/tắt collapse Bootstrap #invoiceAuditCollapse] -->
                                 <button type="button" class="inv-btn inv-btn-sm inv-btn-outline"
                                         data-bs-toggle="collapse" data-bs-target="#invoiceAuditCollapse"
                                         th:attr="aria-expanded=${auditLogs != null and auditLogs.size() > 1}">
@@ -521,6 +531,7 @@
                                              th:with="dep=${invoice.patientProfile.depositBalance != null ? invoice.patientProfile.depositBalance : 0}"
                                              th:text="${#numbers.formatDecimal(dep, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</div>
                                     </div>
+                                    <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-11] [Link] Nạp tạm ứng | [Nối BE: GET /payments/deposits/create?profileId=... -> PaymentPageController#createDepositForm() -> PaymentServiceImpl#getPatientDepositHistory() | PatientProfile, FinancialTransaction] -->
                                     <a th:href="@{/payments/deposits/create(profileId=${invoice.patientProfile.profileId})}"
                                        class="inv-btn inv-btn-sm inv-btn-tonal">
                                         <i class="bi bi-wallet2"></i> Nạp tạm ứng
@@ -546,6 +557,7 @@
                 <h5 class="modal-title">
                     <i class="bi bi-list-check me-2"></i>Chi tiết phân bổ phiếu thu: <span id="mAllocPaymentCode" class="fw-bold font-monospace"></span>
                 </h5>
+                <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-12] [Nút] Đóng modal Chi tiết phân bổ phiếu thu (X) | [Thuần FE: đóng modal Bootstrap #paymentAllocationModal] -->
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body p-3">
@@ -573,6 +585,7 @@
                 </div>
             </div>
             <div class="modal-footer bg-light">
+                <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-13] [Nút] Đóng (Modal chi tiết phân bổ) | [Thuần FE: đóng modal Bootstrap #paymentAllocationModal] -->
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
             </div>
         </div>
@@ -584,6 +597,7 @@
      th:if="${invoice.status.name() != 'CANCELLED' and invoice.paymentStatus.name() != 'PAID'}">
     <div id="invoiceQuickPayDialog" class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content shadow">
+            <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-14] [Form] Biểu mẫu ghi nhận thanh toán viện phí (#quickPayForm) | [Nối BE: POST /payments/create -> PaymentPageController#processPayment() -> PaymentServiceImpl#processPayment() | PaymentRequestDTO, FinancialTransaction, Invoice] -->
             <form id="quickPayForm" th:action="@{/payments/create}" method="post" novalidate>
                 <input type="hidden" name="returnUrl"
                        th:value="${returnUrl != null and !returnUrl.isBlank() ? '/invoices/' + invoice.invoiceId + '?returnUrl=' + returnUrl : '/invoices/' + invoice.invoiceId}">
@@ -592,6 +606,7 @@
                     <h5 class="modal-title" id="quickPayModalLabel">
                         <i class="bi bi-cash-coin me-2"></i> Ghi nhận Thanh toán Viện phí
                     </h5>
+                    <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-15] [Nút] Đóng modal Ghi nhận Thanh toán Viện phí (X) | [Thuần FE: đóng modal Bootstrap #quickPayModal] -->
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4">
@@ -639,6 +654,7 @@
 
                             <div class="mb-3">
                                 <label for="modalPayAmount" class="form-label fw-bold">Số tiền thanh toán đợt này (VNĐ):</label>
+                                <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-16] [Bộ lọc] Số tiền thanh toán đợt này (xem trước phân bổ FIFO realtime) | [Nối BE: GET /api/payments/allocation-preview?invoiceId=...&amount=... (qua JS triggerInvoiceAllocationPreview()) -> PaymentRestController#previewAllocation() -> PaymentAllocationServiceImpl#previewPaymentAllocation() | PaymentAllocationPreviewDTO] -->
                                 <input type="text" id="modalPayAmount" name="amount" class="form-control" required
                                        data-cashier-money="true"
                                        min="1000"
@@ -678,6 +694,7 @@
 
                             <div class="mb-3">
                                 <label for="modalPayMethod" class="form-label fw-bold">Phương thức thanh toán:</label>
+                                <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-17] [Bộ lọc] Phương thức thanh toán (kích hoạt VietQR khi chọn chuyển khoản) | [Nối BE: GET /api/finance/branches/{branchId}/bank-accounts & GET /api/finance/qr-info (qua VietQrPaymentBox) -> PaymentQrRestController#getBranchBankAccounts() / getQrInfo() -> BranchBankAccountServiceImpl#getActiveAccountOptions() / getQrInfo() | BranchBankAccountOptionDTO, PaymentQrInfoDTO] -->
                                 <select id="modalPayMethod" name="paymentMethod" class="form-select">
                                     <option value="CASH">Tiền mặt</option>
                                     <option value="BANK_TRANSFER">Chuyển khoản ngân hàng</option>
@@ -716,7 +733,9 @@
                     </div>
                 </div>
                 <div class="modal-footer bg-light">
+                    <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-18] [Nút] Đóng (Modal thanh toán) | [Thuần FE: đóng modal Bootstrap #quickPayModal] -->
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                    <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-19] [Nút] Xác nhận Thu tiền | [Nối BE: POST /payments/create -> PaymentPageController#processPayment() -> PaymentServiceImpl#processPayment() | PaymentRequestDTO, FinancialTransaction, Invoice] -->
                     <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Xác nhận Thu tiền</button>
                 </div>
             </form>

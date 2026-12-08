@@ -20,18 +20,22 @@
         </div>
         <div class="d-flex align-items-center gap-2">
             <div th:replace="~{fragments/header :: branchSelectInline}"></div>
+            <!-- [ROLE:ADMIN | fragments/catalog-tabs] [CTB-1] [Nút] Làm mới (Nhóm dịch vụ) | [Nối BE: GET /admin/services/categories -> AdminServiceCatalogController#listCategories() -> ServiceCatalogServiceImpl#getAllCategories() | ServiceCategoryDTO] -->
             <a th:if="${activeTab == 'categories'}" th:href="@{/admin/services/categories}"
                class="btn btn-outline-secondary catalog-refresh-btn">
                 <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Làm mới
             </a>
+            <!-- [ROLE:ADMIN | fragments/catalog-tabs] [CTB-2] [Nút] Làm mới (Danh mục dịch vụ) | [Nối BE: GET /admin/services -> AdminServiceCatalogController#listServices() -> ServiceCatalogServiceImpl#getAllServices() | Service] -->
             <a th:if="${activeTab == 'services'}" th:href="@{/admin/services}"
                class="btn btn-outline-secondary catalog-refresh-btn">
                 <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Làm mới
             </a>
+            <!-- [ROLE:ADMIN | fragments/catalog-tabs] [CTB-3] [Nút] Làm mới (Danh mục thuốc) | [Nối BE: GET /admin/medications -> AdminMedicationController#list() -> MedicationServiceImpl#searchMedicationsPage() | MedicationDTO] -->
             <a th:if="${activeTab == 'medications'}" th:href="@{/admin/medications}"
                class="btn btn-outline-secondary catalog-refresh-btn">
                 <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Làm mới
             </a>
+            <!-- [ROLE:ADMIN | fragments/catalog-tabs] [CTB-4] [Nút] Làm mới (Danh mục ICD-10) | [Nối BE: GET /admin/icd10 -> AdminIcd10Controller#list() -> Icd10DiseaseServiceImpl#getAllDiseases() | Icd10DiseaseDTO] -->
             <a th:if="${activeTab == 'icd10'}" th:href="@{/admin/icd10}"
                class="btn btn-outline-secondary catalog-refresh-btn">
                 <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Làm mới
@@ -45,6 +49,7 @@
              th:with="hasFullAdmin=${(isUnrestrictedAdmin != null ? isUnrestrictedAdmin : (session != null and session.isUnrestrictedAdmin == true))}">
 
             <!-- 1. Nhóm dịch vụ -->
+            <!-- [ROLE:ADMIN | fragments/catalog-tabs] [CTB-5] [Tab] Nhóm dịch vụ | [Nối BE: GET /admin/services/categories -> AdminServiceCatalogController#listCategories() -> ServiceCatalogServiceImpl#getAllCategories() | ServiceCategoryDTO] -->
             <a th:href="@{/admin/services/categories}"
                class="catalog-tab-item"
                th:classappend="${activeTab == 'categories'} ? 'is-active' : ''"
@@ -55,6 +60,7 @@
             </a>
 
             <!-- 2. Danh mục dịch vụ -->
+            <!-- [ROLE:ADMIN | fragments/catalog-tabs] [CTB-6] [Tab] Danh mục dịch vụ | [Nối BE: GET /admin/services -> AdminServiceCatalogController#listServices() -> ServiceCatalogServiceImpl#getAllServices() | Service] -->
             <a th:href="@{/admin/services}"
                class="catalog-tab-item"
                th:classappend="${activeTab == 'services'} ? 'is-active' : ''"
@@ -65,6 +71,7 @@
             </a>
 
             <!-- 3. Danh mục thuốc -->
+            <!-- [ROLE:ADMIN | fragments/catalog-tabs] [CTB-7] [Tab] Danh mục thuốc | [Nối BE: GET /admin/medications -> AdminMedicationController#list() -> MedicationServiceImpl#searchMedicationsPage() | MedicationDTO] -->
             <a th:href="@{/admin/medications}"
                class="catalog-tab-item"
                th:classappend="${activeTab == 'medications'} ? 'is-active' : ''"
@@ -75,6 +82,7 @@
             </a>
 
             <!-- 4. Danh mục ICD-10 -->
+            <!-- [ROLE:ADMIN | fragments/catalog-tabs] [CTB-8] [Tab] Danh mục ICD-10 | [Nối BE: GET /admin/icd10 -> AdminIcd10Controller#list() -> Icd10DiseaseServiceImpl#getAllDiseases() | Icd10DiseaseDTO] -->
             <a th:href="@{/admin/icd10}"
                class="catalog-tab-item"
                th:classappend="${activeTab == 'icd10'} ? 'is-active' : ''"

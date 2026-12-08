@@ -31,6 +31,7 @@
             <div id="cashierTabContent" class="cashier-tab-content">
             <!-- Filter Bar chuẩn CV-DCMS / Daily-Visits -->
             <div class="fin-card fin-filter-container">
+                <!-- [ROLE:KE_TOAN | finance/payments/list] [PAY-1] [Form] Bộ lọc lịch sử thanh toán (từ khóa, cơ sở, loại phiếu, phương thức, khoảng ngày) | [Nối BE: GET /payments -> PaymentPageController#listPayments() -> PaymentServiceImpl#getPayments() | FinancialTransaction] -->
                 <form th:action="@{/payments}" method="get" class="fin-filter-bar">
                     <input type="hidden" name="size" th:value="${pageSize}">
                     <input type="hidden" name="page" value="0">
@@ -80,7 +81,9 @@
 
                     <!-- Nút thao tác lọc -->
                     <div class="d-flex gap-2 align-items-center ms-auto">
+                        <!-- [ROLE:KE_TOAN | finance/payments/list] [PAY-2] [Nút] Tìm kiếm | [Nối BE: GET /payments -> PaymentPageController#listPayments() -> PaymentServiceImpl#getPayments() | FinancialTransaction] -->
                         <button type="submit" class="fin-btn fin-btn-primary"><i class="bi bi-search"></i> Tìm kiếm</button>
+                        <!-- [ROLE:KE_TOAN | finance/payments/list] [PAY-3] [Nút] Đặt lại | [Nối BE: GET /payments -> PaymentPageController#listPayments() -> PaymentServiceImpl#getPayments() | FinancialTransaction] -->
                         <a th:href="@{/payments}" class="fin-btn fin-btn-outline" title="Đặt lại bộ lọc"><i class="bi bi-arrow-clockwise"></i> Đặt lại</a>
                     </div>
                 </form>
@@ -91,6 +94,7 @@
                 <div class="fin-sum-card">
                     <div class="fin-sum-head">
                         <span class="fin-sum-label">Tổng thu theo bộ lọc</span>
+                        <!-- [ROLE:KE_TOAN | finance/payments/list] [PAY-4] [Nút] + (Lập hóa đơn mới) | [Nối BE: GET /invoices/create -> InvoicePageController#createInvoiceForm() -> InvoiceServiceImpl#getUnbilledPerformedServices() | Invoice] -->
                         <a th:href="@{/invoices/create(branchId=${selectedBranchId}, returnUrl='/payments')}" class="fin-sum-quick-btn is-income" title="Lập hóa đơn mới">+</a>
                     </div>
                     <p class="fin-sum-value"
@@ -161,6 +165,7 @@
                                     <i class="bi bi-cash-stack empty-icon"></i>
                                     <h6>Ch&#432;a c&#243; phi&#7871;u thu n&#224;o</h6>
                                     <p>Ch&#432;a c&#243; phi&#7871;u thu vi&#7879;n ph&#237; ho&#7863;c n&#7895;p t&#7841;m &#7913;ng n&#224;o ph&#249; h&#7887;p v&#7899;i &#273;i&#7873;u ki&#7879;n l&#7885;c.</p>
+                                    <!-- [ROLE:KE_TOAN | finance/payments/list] [PAY-5] [Nút] Lập hóa đơn mới (trạng thái trống) | [Nối BE: GET /invoices/create -> InvoicePageController#createInvoiceForm() -> InvoiceServiceImpl#getUnbilledPerformedServices() | Invoice] -->
                                     <a th:href="@{/invoices/create(branchId=${selectedBranchId}, returnUrl='/payments')}" class="btn btn-sm btn-success">
                                         <i class="bi bi-plus-lg me-1"></i>L&#7853;p h&#243;a &#273;&#417;n m&#7899;i
                                     </a>
@@ -169,6 +174,7 @@
                         </tr>
                         <tr th:each="p : ${payments}">
                             <td data-column-key="payment_code">
+                                <!-- [ROLE:KE_TOAN | finance/payments/list] [PAY-6] [Link] Mã phiếu thu (Mở in phiếu thu) | [Nối BE: GET /payments/{id}/receipt -> PaymentPageController#printReceipt() -> PaymentServiceImpl#getPaymentById(), PaymentAllocationServiceImpl#getAllocationsByPaymentId() | FinancialTransaction, PaymentAllocationDTO] -->
                                 <a th:href="@{/payments/{id}/receipt(id=${p.paymentId})}" target="_blank"
                                    class="fw-bold text-success text-decoration-none" th:text="${p.paymentCode}">TT10001</a>
                             </td>
@@ -177,30 +183,32 @@
                                 <small class="text-muted d-block" th:text="${#temporals.format(p.paidAt, 'HH:mm')}">14:30</small>
                             </td>
                             <td data-column-key="payment_type">
-                                <span th:if="${p.paymentType.name() == 'PAYMENT'}" class="badge bg-primary text-white">Thanh toán HĐ</span>
-                                <span th:if="${p.paymentType.name() == 'ADVANCE_DEPOSIT'}" class="badge bg-warning text-dark">Nộp tạm ứng</span>
+                                <span th:if="${p.paymentType != null and p.paymentType.name() == 'PAYMENT'}" class="badge bg-primary text-white">Thanh toán HĐ</span>
+                                <span th:if="${p.paymentType != null and p.paymentType.name() == 'ADVANCE_DEPOSIT'}" class="badge bg-warning text-dark">Nộp tạm ứng</span>
                             </td>
                             <td data-column-key="patient">
-                                <div class="fw-bold text-dark" th:text="${p.patientProfile.fullName}">Nguyễn Văn An</div>
-                                <small class="text-muted" th:text="${p.patientProfile.patientCode} + ' - ' + ${p.patientProfile.phoneNumber}">BN001 - 098...</small>
+                                <div class="fw-bold text-dark" th:text="${p.patientProfile != null ? p.patientProfile.fullName : '-'}">Nguyễn Văn An</div>
+                                <small class="text-muted" th:text="${p.patientProfile != null ? (p.patientProfile.patientCode + (p.patientProfile.phoneNumber != null ? ' - ' + p.patientProfile.phoneNumber : '')) : '-'}">BN001 - 098...</small>
                             </td>
                             <td data-column-key="invoice_code">
+                                <!-- [ROLE:KE_TOAN | finance/payments/list] [PAY-7] [Link] Mã hóa đơn liên kết (Xem chi tiết hóa đơn) | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice] -->
                                 <a th:if="${p.invoice != null}" th:href="@{/invoices/{id}(id=${p.invoice.invoiceId})}"
                                    class="text-primary fw-bold text-decoration-none" th:text="${p.invoice.invoiceCode}">HD123456</a>
                                 <span th:if="${p.invoice == null}" class="text-muted small">-</span>
                             </td>
-                            <td data-column-key="branch" th:text="${p.branch.branchName}">Cơ sở Quận 1</td>
+                            <td data-column-key="branch" th:text="${p.branch != null ? p.branch.branchName : '-'}">Cơ sở Quận 1</td>
                             <td data-column-key="method">
-                                <span th:if="${p.paymentMethod.name() == 'CASH'}" class="fin-badge fin-badge-method">💵 Tiền mặt</span>
-                                <span th:if="${p.paymentMethod.name() == 'BANK_TRANSFER'}" class="fin-badge fin-badge-method">🏦 Chuyển khoản QR</span>
-                                <span th:if="${p.paymentMethod.name() == 'POS_CARD'}" class="fin-badge fin-badge-method">💳 Quẹt thẻ POS</span>
-                                <span th:if="${p.paymentMethod.name() == 'DEPOSIT_WALLET'}" class="fin-badge fin-badge-method">👛 Ví tạm ứng</span>
+                                <span th:if="${p.paymentMethod != null and p.paymentMethod.name() == 'CASH'}" class="fin-badge fin-badge-method">💵 Tiền mặt</span>
+                                <span th:if="${p.paymentMethod != null and p.paymentMethod.name() == 'BANK_TRANSFER'}" class="fin-badge fin-badge-method">🏦 Chuyển khoản QR</span>
+                                <span th:if="${p.paymentMethod != null and p.paymentMethod.name() == 'POS_CARD'}" class="fin-badge fin-badge-method">💳 Quẹt thẻ POS</span>
+                                <span th:if="${p.paymentMethod != null and p.paymentMethod.name() == 'DEPOSIT_WALLET'}" class="fin-badge fin-badge-method">👛 Ví tạm ứng</span>
                                 <small class="text-muted d-block" th:if="${p.transactionRef != null and !p.transactionRef.isEmpty()}" th:text="'Ref: ' + ${p.transactionRef}"></small>
                             </td>
                             <td data-column-key="amount" class="text-end fw-bold text-success fs-6"
                                 th:text="${#numbers.formatDecimal(p.amount, 0, 'COMMA', 0, 'POINT')} + ' đ'">500.000 đ</td>
-                            <td data-column-key="cashier" th:text="${p.cashier.fullName}">Nguyễn Thu Ngân</td>
+                            <td data-column-key="cashier" th:text="${p.cashier != null ? p.cashier.fullName : '-'}">Nguyễn Thu Ngân</td>
                             <td data-column-key="actions" data-column-action="true" class="text-center">
+                                <!-- [ROLE:KE_TOAN | finance/payments/list] [PAY-8] [Nút] In phiếu (In phiếu thu viện phí) | [Nối BE: GET /payments/{id}/receipt -> PaymentPageController#printReceipt() -> PaymentServiceImpl#getPaymentById(), PaymentAllocationServiceImpl#getAllocationsByPaymentId() | FinancialTransaction, PaymentAllocationDTO] -->
                                 <a th:href="@{/payments/{id}/receipt(id=${p.paymentId})}" target="_blank"
                                    class="fin-table-btn fin-table-btn-print" title="In phi&#7871;u thu vi&#7879;n ph&#237;">
                                     <i class="bi bi-printer"></i> <span>In phi&#7871;u</span>
@@ -219,6 +227,7 @@
                     <div class="cv-pagination-right">
                         <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
+                            <!-- [ROLE:KE_TOAN | finance/payments/list] [PAY-9] [Bộ lọc] Số dòng/trang | [Thuần FE: JS changePageSize(this.value) đổi kích thước trang và tải lại GET /payments] -->
                             <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" onchange="changePageSize(this.value)" aria-label="Số dòng trên mỗi trang">
                                 <option value="10" th:selected="${pageSize == 10}">10</option>
                                 <option value="25" th:selected="${pageSize == 25}">25</option>
@@ -230,18 +239,22 @@
                             <span th:text="${fromItem != null ? fromItem : 0}">0</span> - <span th:text="${toItem != null ? toItem : 0}">0</span>
                         </div>
                         <div class="d-flex align-items-center gap-1">
+                            <!-- [ROLE:KE_TOAN | finance/payments/list] [PAY-10] [Link] Trang đầu | [Nối BE: GET /payments?page=0 -> PaymentPageController#listPayments() -> PaymentServiceImpl#getPayments() | FinancialTransaction] -->
                             <a class="cv-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                th:href="@{/payments(page=0, size=${pageSize}, branchId=${selectedBranchId}, paymentType=${selectedPaymentType}, paymentMethod=${selectedPaymentMethod}, startDate=${startDate}, endDate=${endDate}, keyword=${keyword})}" title="Trang đầu">
                                 <i class="bi bi-chevron-bar-left"></i>
                             </a>
+                            <!-- [ROLE:KE_TOAN | finance/payments/list] [PAY-11] [Link] Trang trước | [Nối BE: GET /payments?page={currentPage-1} -> PaymentPageController#listPayments() -> PaymentServiceImpl#getPayments() | FinancialTransaction] -->
                             <a class="cv-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                th:href="@{/payments(page=${currentPage - 1}, size=${pageSize}, branchId=${selectedBranchId}, paymentType=${selectedPaymentType}, paymentMethod=${selectedPaymentMethod}, startDate=${startDate}, endDate=${endDate}, keyword=${keyword})}" title="Trang trước">
                                 <i class="bi bi-chevron-left"></i>
                             </a>
+                            <!-- [ROLE:KE_TOAN | finance/payments/list] [PAY-12] [Link] Trang sau | [Nối BE: GET /payments?page={currentPage+1} -> PaymentPageController#listPayments() -> PaymentServiceImpl#getPayments() | FinancialTransaction] -->
                             <a class="cv-nav-btn" th:classappend="${currentPage >= (totalPages != null and totalPages > 0 ? totalPages - 1 : 0)} ? 'disabled' : ''"
                                th:href="@{/payments(page=${currentPage + 1}, size=${pageSize}, branchId=${selectedBranchId}, paymentType=${selectedPaymentType}, paymentMethod=${selectedPaymentMethod}, startDate=${startDate}, endDate=${endDate}, keyword=${keyword})}" title="Trang sau">
                                 <i class="bi bi-chevron-right"></i>
                             </a>
+                            <!-- [ROLE:KE_TOAN | finance/payments/list] [PAY-13] [Link] Trang cuối | [Nối BE: GET /payments?page={lastPage} -> PaymentPageController#listPayments() -> PaymentServiceImpl#getPayments() | FinancialTransaction] -->
                             <a class="cv-nav-btn" th:classappend="${currentPage >= (totalPages != null and totalPages > 0 ? totalPages - 1 : 0)} ? 'disabled' : ''"
                                th:href="@{/payments(page=${totalPages != null and totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, branchId=${selectedBranchId}, paymentType=${selectedPaymentType}, paymentMethod=${selectedPaymentMethod}, startDate=${startDate}, endDate=${endDate}, keyword=${keyword})}" title="Trang cuối">
                                 <i class="bi bi-chevron-bar-right"></i>
@@ -256,6 +269,7 @@
     const form = kwInput ? kwInput.closest('form') : null;
     if (!form || !kwInput) return;
     let debounceTimer = null;
+    // [ROLE:KE_TOAN | finance/payments/list] [PAY-14] [Bộ lọc] Tìm kiếm tự động theo từ khóa (debounce 350ms) | [Nối BE: GET /payments -> PaymentPageController#listPayments() -> PaymentServiceImpl#getPayments() | FinancialTransaction]
     kwInput.addEventListener('input', function() {
         if (debounceTimer) clearTimeout(debounceTimer);
         debounceTimer = setTimeout(function() { form.submit(); }, 350);

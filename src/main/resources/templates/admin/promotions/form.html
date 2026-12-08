@@ -18,12 +18,14 @@
             <!-- Alert Messages -->
             <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}"></span>
+                <!-- [ROLE:ADMIN | admin/promotions/form] [PRF-1] [Nút] Đóng thông báo lỗi (icon X) | [Thuần FE: đóng alert Bootstrap] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
 
             <!-- Page Header -->
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <div>
+                    <!-- [ROLE:ADMIN | admin/promotions/form] [PRF-2] [Link] Quay lại danh sách chương trình | [Nối BE: GET /admin/promotions -> AdminPromotionController#listPromotions() -> PromotionServiceImpl#getAllPromotions() | Promotion] -->
                     <a th:href="@{/admin/promotions}" class="text-decoration-none text-muted small">
                         <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách chương trình
                     </a>
@@ -36,6 +38,7 @@
 
             <!-- Form Card -->
             <div class="fin-card">
+                <!-- [ROLE:ADMIN | admin/promotions/form] [PRF-3] [Form] Tạo mới / Chỉnh sửa chương trình khuyến mãi | [Nối BE: POST /admin/promotions/save -> AdminPromotionController#savePromotion() -> PromotionServiceImpl#createPromotion() / #updatePromotion() | PromotionDTO, Promotion] -->
                 <form id="promotionFormEl" th:action="@{/admin/promotions/save}" th:object="${promotionForm}" method="post" novalidate>
                     <input type="hidden" th:field="*{promotionId}">
                     <input type="hidden" th:field="*{usedCount}">
@@ -174,10 +177,12 @@
                             </div>
 
                             <div class="d-grid gap-2 mt-4">
+                                <!-- [ROLE:ADMIN | admin/promotions/form] [PRF-4] [Nút] LƯU THAY ĐỔI / PHÁT HÀNH CHƯƠNG TRÌNH | [Nối BE: POST /admin/promotions/save -> AdminPromotionController#savePromotion() -> PromotionServiceImpl#createPromotion() / #updatePromotion() | PromotionDTO, Promotion] -->
                                 <button type="submit" class="fin-btn fin-btn-primary py-3 fs-6">
                                     <i class="bi bi-check2-circle fs-5 me-1"></i>
                                     <span th:text="${isEdit} ? 'LƯU THAY ĐỔI' : 'PHÁT HÀNH CHƯƠNG TRÌNH'">LƯU</span>
                                 </button>
+                                <!-- [ROLE:ADMIN | admin/promotions/form] [PRF-5] [Nút] Hủy bỏ | [Nối BE: GET /admin/promotions -> AdminPromotionController#listPromotions() -> PromotionServiceImpl#getAllPromotions() | Promotion] -->
                                 <a th:href="@{/admin/promotions}" class="fin-btn fin-btn-outline text-center">Hủy bỏ</a>
                             </div>
                         </div>

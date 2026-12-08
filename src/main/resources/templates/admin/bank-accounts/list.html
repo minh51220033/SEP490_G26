@@ -46,10 +46,12 @@
             <!-- Thông báo thành công / lỗi -->
             <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-4" role="alert">
                 <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}"></span>
+                <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-1] [Nút] Đóng thông báo thành công (btn-close) | [Thuần FE: đóng khung thông báo Bootstrap (data-bs-dismiss="alert")] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}"></span>
+                <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-2] [Nút] Đóng thông báo lỗi (btn-close) | [Thuần FE: đóng khung thông báo Bootstrap (data-bs-dismiss="alert")] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
 
@@ -73,6 +75,7 @@
                 <form th:action="@{/admin/bank-accounts}" method="get" class="row g-3 align-items-center">
                     <div class="col-md-5">
                         <label for="branchFilter" class="form-label small fw-bold text-muted">LỌC THEO CHI NHÁNH:</label>
+                        <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-5] [Bộ lọc] Lọc theo chi nhánh | [Nối BE: GET /admin/bank-accounts -> AdminBankAccountController#listBankAccounts() -> BranchBankAccountServiceImpl#getAccountsByBranch() | BranchBankAccountDTO, Branch (tự submit form khi thay đổi)] -->
                         <select id="branchFilter" name="branchId" class="form-select" onchange="this.form.submit()">
                             <option value="">-- Tất cả chi nhánh trong hệ thống --</option>
                             <option th:each="b : ${branches}"
@@ -167,12 +170,14 @@
                                           method="post" class="d-inline"
                                           onsubmit="return confirm('Đặt tài khoản này làm tài khoản nhận tiền mặc định cho chi nhánh?')">
                                         <input type="hidden" name="branchId" th:value="${selectedBranchId}">
+                                        <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-8] [Nút] Mặc định | [Nối BE: POST /admin/bank-accounts/{id}/set-default -> AdminBankAccountController#setDefault() -> BranchBankAccountServiceImpl#setDefaultAccount() | Branch, BranchBankAccountVO] -->
                                         <button type="submit" class="btn btn-outline-warning" title="Đặt làm mặc định">
                                             <i class="bi bi-star"></i> Mặc định
                                         </button>
                                     </form>
 
                                     <!-- Nút Sửa -->
+                                    <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-9] [Nút] Chỉnh sửa tài khoản (icon bút chì) | [Thuần FE: gọi openEditModal(this) nạp dữ liệu data-* vào #editAccountForm và mở modal #editAccountModal] -->
                                     <button type="button" class="btn btn-outline-primary"
                                             th:data-account-id="${acc.accountId}"
                                             th:data-branch-id="${acc.branchId}"
@@ -196,11 +201,13 @@
                                           method="post" class="d-inline">
                                         <input type="hidden" name="branchId" th:value="${selectedBranchId}">
                                         <input type="hidden" name="active" th:value="${!acc.isActive}">
+                                        <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-11] [Nút] Ngừng sử dụng (icon tạm dừng) | [Nối BE: POST /admin/bank-accounts/{id}/toggle-status -> AdminBankAccountController#toggleStatus() -> BranchBankAccountServiceImpl#toggleAccountStatus() | Branch, BranchBankAccountVO] -->
                                         <button th:if="${acc.isActive}" type="submit" class="btn btn-outline-secondary"
                                                 onclick="return confirm('Bạn có chắc chắn muốn NGỪNG SỬ DỤNG tài khoản này?')"
                                                 title="Ngừng sử dụng">
                                             <i class="bi bi-pause-circle"></i>
                                         </button>
+                                        <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-12] [Nút] Kích hoạt lại (icon phát) | [Nối BE: POST /admin/bank-accounts/{id}/toggle-status -> AdminBankAccountController#toggleStatus() -> BranchBankAccountServiceImpl#toggleAccountStatus() | Branch, BranchBankAccountVO] -->
                                         <button th:unless="${acc.isActive}" type="submit" class="btn btn-outline-success"
                                                 title="Kích hoạt lại">
                                             <i class="bi bi-play-circle"></i>
@@ -214,6 +221,7 @@
                                           method="post" class="d-inline"
                                           onsubmit="return confirm('Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản chưa sử dụng này?')">
                                         <input type="hidden" name="branchId" th:value="${selectedBranchId}">
+                                        <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-14] [Nút] Xóa tài khoản tạo nhầm (icon thùng rác) | [Nối BE: POST /admin/bank-accounts/{id}/delete -> AdminBankAccountController#deleteAccount() -> BranchBankAccountServiceImpl#deleteAccount() | Branch, BranchBankAccountVO] -->
                                         <button type="submit" class="btn btn-outline-danger" title="Xóa tài khoản tạo nhầm">
                                             <i class="bi bi-trash"></i>
                                         </button>
@@ -238,6 +246,7 @@
             <form id="createAccountForm" th:action="@{/admin/bank-accounts/create}" method="post" novalidate>
                 <div class="modal-header bg-primary text-white">
                     <h5 class="modal-title" id="createModalLabel"><i class="bi bi-bank me-2"></i>Thêm tài khoản ngân hàng nhận tiền</h5>
+                    <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-16] [Nút] Đóng modal thêm tài khoản (btn-close) | [Thuần FE: đóng modal #createAccountModal (data-bs-dismiss="modal")] -->
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4">
@@ -258,6 +267,7 @@
 
                     <div class="mb-3">
                         <label for="quickSelectBank" class="form-label fw-bold text-muted small">CHỌN NHANH NGÂN HÀNG HỖ TRỢ VIETQR:</label>
+                        <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-17] [Bộ lọc] Chọn nhanh ngân hàng hỗ trợ VietQR | [Thuần FE: gọi onPopularBankSelected(this, 'create') tự điền Mã BIN, Tên ngân hàng và Tên viết tắt] -->
                         <select id="quickSelectBank" class="form-select" onchange="onPopularBankSelected(this, 'create')">
                             <option value="">-- Chọn ngân hàng để tự điền Mã BIN &amp; Tên ngân hàng --</option>
                             <option th:each="pb : ${popularBanks}"
@@ -317,6 +327,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
+                    <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-18] [Nút] Hủy bỏ | [Thuần FE: đóng modal #createAccountModal (data-bs-dismiss="modal")] -->
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy bỏ</button>
                     <!-- [ROLE:ADMIN | admin/bank-accounts/list.html] [BNK-10] [Button] Lưu tài khoản | [Nối BE: Submit form] -->
                     <button type="submit" class="btn btn-success"><i class="bi bi-check-lg"></i> Lưu tài khoản</button>
@@ -337,6 +348,7 @@
                 <input type="hidden" id="editBranchIdHidden" name="branchId">
                 <div class="modal-header bg-dark text-white">
                     <h5 class="modal-title" id="editModalLabel"><i class="bi bi-pencil-square me-2"></i>Chỉnh sửa tài khoản ngân hàng</h5>
+                    <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-21] [Nút] Đóng modal chỉnh sửa tài khoản (btn-close) | [Thuần FE: đóng modal #editAccountModal (data-bs-dismiss="modal")] -->
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4">
@@ -413,6 +425,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
+                    <!-- [ROLE:ADMIN | admin/bank-accounts/list] [BNK-22] [Nút] Hủy bỏ | [Thuần FE: đóng modal #editAccountModal (data-bs-dismiss="modal")] -->
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy bỏ</button>
                     <!-- [ROLE:ADMIN | admin/bank-accounts/list.html] [BNK-13] [Button] Lưu cập nhật | [Nối BE: Submit form] -->
                     <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Lưu cập nhật</button>

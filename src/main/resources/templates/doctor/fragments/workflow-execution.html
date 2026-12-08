@@ -291,6 +291,7 @@
                 <span class="df-tab-count-pill" id="ft43ExecCountBadge">0 quy trình</span>
 
                 <div id="ft43DetailHeaderLeft" class="d-none d-inline-flex align-items-center gap-2 flex-wrap">
+                    <!-- [ROLE:BAC_SI | doctor/workflow-execution] [WFE-1] [Nút] Quay lại danh sách | [Thuần FE: gọi FT43.backToList() chuyển viewMode về LIST và renderAll()] -->
                     <button type="button" class="df-tab-btn df-tab-btn-secondary"
                         onclick="window.FT43 && window.FT43.backToList()">
                         <i class="bi bi-arrow-left"></i>
@@ -303,14 +304,17 @@
                 </div>
 
                 <div class="df-tab-actions">
+                    <!-- [ROLE:BAC_SI | doctor/workflow-execution] [WFE-2] [Nút] Nhật ký | [Nối BE: GET /api/doctor/workflows/execution/{executionId}/history -> ClinicalWorkflowRestController#getExecutionHistory() -> ClinicalWorkflowServiceImpl#getExecutionHistory() | WorkflowHistoryEntryDTO] -->
                     <button type="button" id="ft43DetailHistoryBtn" class="df-tab-btn df-tab-btn-secondary d-none"
                         onclick="window.FT43 && window.FT43.openActiveHistory()">
                         <i class="bi bi-clock-history"></i><span>Nhật ký</span>
                     </button>
+                    <!-- [ROLE:BAC_SI | doctor/workflow-execution] [WFE-3] [Link] Mẫu quy trình | [Nối BE: GET /doctor/workflows -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
                     <a th:href="@{/doctor/workflows}" id="ft43TemplatesLink" target="_blank"
                         class="df-tab-btn df-tab-btn-secondary">
                         <i class="bi bi-sliders"></i><span>Mẫu quy trình</span>
                     </a>
+                    <!-- [ROLE:BAC_SI | doctor/workflow-execution] [WFE-4] [Nút] Làm mới | [Nối BE: GET /api/doctor/workflows/execution/visit/{visitId} -> ClinicalWorkflowRestController#getVisitOverview() -> ClinicalWorkflowServiceImpl#getVisitOverview() | WorkflowVisitOverviewDTO] -->
                     <button type="button" class="df-tab-btn df-tab-btn-secondary"
                         onclick="window.FT43 && window.FT43.reload()">
                         <i class="bi bi-arrow-clockwise"></i><span>Làm mới</span>
@@ -323,6 +327,7 @@
                 class="alert d-none mx-3 mt-2 mb-0 py-2 px-3 small d-flex align-items-center justify-content-between"
                 role="alert">
                 <span id="ft43AlertText"></span>
+                <!-- [ROLE:BAC_SI | doctor/workflow-execution] [WFE-5] [Nút] Đóng thông báo | [Thuần FE: ẩn banner cảnh báo #ft43AlertBox] -->
                 <button type="button" class="btn-close btn-sm"
                     onclick="document.getElementById('ft43AlertBox').classList.add('d-none')"></button>
             </div>
@@ -373,6 +378,7 @@
                             </h6>
                             <div class="small text-secondary" id="ft43ModalStepSub"></div>
                         </div>
+                        <!-- [ROLE:BAC_SI | doctor/workflow-execution] [WFE-6] [Nút] Đóng (X) modal Tạm dừng / Bỏ qua bước | [Thuần FE: đóng modal #ft43StepActionModal (data-bs-dismiss="modal")] -->
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
                     </div>
                     <div class="modal-body p-4">
@@ -390,8 +396,10 @@
                         <div id="ft43ModalError" class="alert alert-danger py-2 px-3 small mt-2 mb-0 d-none"></div>
                     </div>
                     <div class="modal-footer bg-light py-2 px-4">
+                        <!-- [ROLE:BAC_SI | doctor/workflow-execution] [WFE-7] [Nút] Hủy (Modal Tạm dừng / Bỏ qua bước) | [Thuần FE: đóng modal #ft43StepActionModal (data-bs-dismiss="modal")] -->
                         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3"
                             data-bs-dismiss="modal">Hủy</button>
+                        <!-- [ROLE:BAC_SI | doctor/workflow-execution] [WFE-8] [Nút] Xác nhận (Tạm dừng / Bỏ qua bước) | [Nối BE: POST /api/doctor/workflows/execution/step -> ClinicalWorkflowRestController#updateStepExecution() -> ClinicalWorkflowServiceImpl#performStepAction() | WorkflowExecutionDTO (action=PAUSE/SKIP)] -->
                         <button type="button" class="btn btn-sm btn-primary rounded-pill px-4 fw-bold"
                             id="ft43ModalSubmitBtn" onclick="window.FT43 && window.FT43.submitStepModal()">
                             Xác nhận
@@ -413,6 +421,7 @@
                             <div class="small text-secondary">Bổ sung bước riêng cho bệnh nhân hiện tại, không làm thay
                                 đổi quy trình mẫu của Admin</div>
                         </div>
+                        <!-- [ROLE:BAC_SI | doctor/workflow-execution] [WFE-9] [Nút] Đóng (X) modal Thêm bước phát sinh | [Thuần FE: đóng modal #ft43AdhocModal (data-bs-dismiss="modal")] -->
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
                     </div>
                     <div class="modal-body p-4">
@@ -449,8 +458,10 @@
                         <div id="ft43AdhocError" class="alert alert-danger py-2 px-3 small mt-2 mb-0 d-none"></div>
                     </div>
                     <div class="modal-footer bg-light py-2 px-4">
+                        <!-- [ROLE:BAC_SI | doctor/workflow-execution] [WFE-10] [Nút] Hủy (Modal Thêm bước phát sinh) | [Thuần FE: đóng modal #ft43AdhocModal (data-bs-dismiss="modal")] -->
                         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3"
                             data-bs-dismiss="modal">Hủy</button>
+                        <!-- [ROLE:BAC_SI | doctor/workflow-execution] [WFE-11] [Nút] Chèn bước | [Nối BE: POST /api/doctor/workflows/execution/{executionId}/adhoc-step -> ClinicalWorkflowRestController#addAdhocStep() -> ClinicalWorkflowServiceImpl#addAdhocStep() | WorkflowExecutionDTO] -->
                         <button type="button" class="btn btn-sm btn-primary rounded-pill px-4 fw-bold"
                             onclick="window.FT43 && window.FT43.submitAdhocStep()">
                             <i class="bi bi-plus-circle me-1"></i>Chèn bước
@@ -474,12 +485,14 @@
                             </h6>
                             <div class="small text-secondary" id="ft43HistorySubtitle"></div>
                         </div>
+                        <!-- [ROLE:BAC_SI | doctor/workflow-execution] [WFE-12] [Nút] Đóng (X) modal Nhật ký quy trình | [Thuần FE: đóng modal #ft43HistoryModal (data-bs-dismiss="modal")] -->
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
                     </div>
                     <div class="modal-body p-4">
                         <div id="ft43HistoryBody"></div>
                     </div>
                     <div class="modal-footer bg-light py-2 px-4">
+                        <!-- [ROLE:BAC_SI | doctor/workflow-execution] [WFE-13] [Nút] Đóng (Footer modal Nhật ký quy trình) | [Thuần FE: đóng modal #ft43HistoryModal (data-bs-dismiss="modal")] -->
                         <button type="button" class="btn btn-sm btn-secondary rounded-pill px-3"
                             data-bs-dismiss="modal">Đóng</button>
                     </div>
@@ -498,6 +511,7 @@
                             <h6 class="modal-title fw-bold mb-0" id="ft43FilmModalTitle">Xem phim Cận lâm sàng</h6>
                             <div class="small opacity-75" id="ft43FilmModalSub"></div>
                         </div>
+                        <!-- [ROLE:BAC_SI | doctor/workflow-execution] [WFE-14] [Nút] Đóng (X) modal Xem phim Cận lâm sàng | [Thuần FE: đóng modal #ft43FilmModal (data-bs-dismiss="modal")] -->
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
                             aria-label="Đóng"></button>
                     </div>
@@ -979,12 +993,14 @@
                             subLine = 'Bắt đầu: ' + d.startedAt;
                         }
 
+                        // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-15] [Nút] Xóa quy trình chưa làm bước nào | [Nối BE: DELETE /api/doctor/workflows/execution/{executionId} -> ClinicalWorkflowRestController#deleteExecution() -> ClinicalWorkflowServiceImpl#deleteExecution() | PerformedService]
                         var delBtn = (d.canDelete && !state.locked)
                             ? '<button type="button" class="df-btn-icon-muted" title="Xóa quy trình chưa làm bước nào" '
                             + 'onclick="window.FT43.deleteExecution(' + Number(d.executionId) + ')"><i class="bi bi-trash3-fill"></i></button>'
                             : '';
                         var ctaLabel = (d.status === 'COMPLETED' || state.locked || d.canCurrentDoctorPerform === false) ? 'Chi tiết' : 'Thực hiện';
                         var ctaIcon = (d.status === 'COMPLETED' || state.locked || d.canCurrentDoctorPerform === false) ? 'bi-eye' : 'bi-list-check';
+                        // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-16] [Nút] Chuyển BS (trên dòng tiến trình đang mở) | [Thuần FE: gọi DFHandover.open() mở modal chuyển bác sĩ chuyên môn]
                         var handoverBtn = (!state.locked && d.status !== 'COMPLETED' && d.canCurrentDoctorPerform === false)
                             ? '<button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1" style="font-size:12.5px;" '
                             + 'data-service-id="' + Number(d.serviceId) + '" data-service-name="' + esc(d.serviceName || d.templateName || '') + '" '
@@ -992,6 +1008,7 @@
                             + '<i class="bi bi-arrow-left-right"></i><span>Chuyển BS</span></button>'
                             : '';
 
+                        // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-17] [Nút] Thực hiện / Chi tiết (chọn tiến trình) | [Thuần FE: gọi FT43.selectExecution() mở không gian làm việc 2 cột chi tiết bước]
                         return '<div class="wf-stage-item-row is-clickable" onclick="window.FT43.selectExecution(' + Number(d.executionId) + ')">'
                             + '  <div class="flex-grow-1" style="min-width: 240px;">'
                             + '    <div class="d-flex align-items-center flex-wrap gap-1">'
@@ -1045,6 +1062,8 @@
                         pBadges += '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1" style="font-size:11px;" title="' + deferredHintTitle + '"><i class="bi bi-calendar2-week me-1"></i>Hẹn ca sau</span>';
                     }
 
+                    // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-18] [Nút] Chuyển BS (giai đoạn chưa bắt đầu) | [Thuần FE: gọi DFHandover.open() mở modal chuyển bác sĩ chuyên môn]
+                    // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-19] [Nút] Bắt đầu (khởi tạo quy trình từ giai đoạn KHDT) | [Nối BE: POST /api/doctor/workflows/execution/start -> ClinicalWorkflowRestController#startExecution() -> ClinicalWorkflowServiceImpl#startExecution() | WorkflowExecutionDTO]
                     var startCall = 'window.FT43.startService(' + Number(d.serviceId) + ',' + (d.planItemId ? Number(d.planItemId) : 'null') + ',' + (d.planStageId ? Number(d.planStageId) : 'null') + ')';
                     var handoverCall = 'window.DFHandover && window.DFHandover.open(Number(this.getAttribute(\'data-service-id\')), this.getAttribute(\'data-service-name\'))';
                     var clickableAttr = (state.locked || needsHandover || isCompleted) ? '' : (' onclick="' + startCall + '"');
@@ -1104,6 +1123,7 @@
                     if (state.executions.length === 0 && pending.length === 0) {
                         var planUrl = (document.getElementById('ft43AddServicePlanLink') || {}).href
                             || 'javascript:void(0)';
+                        // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-20] [Link] Thêm dịch vụ vào KHDT ca hôm nay (Empty State) | [Thuần FE: điều hướng theo liên kết lập KHDT từ #ft43AddServicePlanLink]
                         tbody.innerHTML = '<tr>'
                             + '<td colspan="5" class="text-center py-5">'
                             + '  <div class="text-secondary mb-2" style="font-size: 28px;"><i class="bi bi-inbox"></i></div>'
@@ -1214,6 +1234,7 @@
                         var padPx = indentLevel === 2 ? 40 : 20;
                         var rowBg = indentLevel === 2 ? '#fafcff' : '#ffffff';
 
+                        // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-21] [Nút] Mở/Thu gọn nhóm dịch vụ | [Thuần FE: gọi FT43.toggleGroup() đóng/mở danh sách giai đoạn con]
                         var out = '<tr class="wf-service-group-row' + (isExpanded ? ' is-expanded' : '') + '" '
                             + 'style="background: ' + rowBg + ';" '
                             + 'data-group-key="' + esc(g.key) + '" '
@@ -1279,6 +1300,7 @@
                             ? '<span class="badge bg-light text-dark border df-num">R-' + esc(pSum.toothNumbers) + '</span>'
                             : '<span class="text-muted small">Toàn hàm</span>';
 
+                        // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-22] [Nút] Mở/Thu gọn nhóm Kế hoạch điều trị | [Thuần FE: gọi FT43.togglePlan() đóng/mở danh sách dịch vụ trong kế hoạch]
                         html += '<tr class="wf-service-group-row' + (isPlanExpanded ? ' is-expanded' : '') + '" '
                             + 'style="background: #f8fafc; border-top: 1.5px solid #cbd5e1;" '
                             + 'data-plan-key="' + esc(planNode.key) + '" '
@@ -1337,6 +1359,7 @@
                                         ? '<span class="badge bg-light text-dark border df-num">R-' + esc(cSum.toothNumbers) + '</span>'
                                         : '<span class="text-muted small">Toàn hàm</span>';
 
+                                    // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-23] [Nút] Mở/Thu gọn nhóm Combo dịch vụ | [Thuần FE: gọi FT43.toggleCombo() đóng/mở các dịch vụ thành phần trong combo]
                                     html += '<tr class="wf-service-group-row' + (isComboExpanded ? ' is-expanded' : '') + '" '
                                         + 'style="background: #eff6ff;" '
                                         + 'data-combo-key="' + esc(ch.key) + '" '
@@ -1484,11 +1507,13 @@
                             : (st.executionStatus === 'SKIPPED' ? '<i class="bi bi-skip-forward"></i>' : esc(st.sequenceOrder));
                         var sessions = (st.resultData && Array.isArray(st.resultData.sessions)) ? st.resultData.sessions.length : 0;
                         var canDeleteAdhoc = !isLockedExec && st.isAdhoc && st.executionStatus === 'PENDING' && !st.resultNote && sessions === 0;
+                        // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-24] [Nút] Xóa bước phát sinh chưa thực hiện | [Nối BE: DELETE /api/doctor/workflows/execution/{executionId}/adhoc-step/{stepId} -> ClinicalWorkflowRestController#removeAdhocStep() -> ClinicalWorkflowServiceImpl#removeAdhocStep() | WorkflowExecutionDTO]
                         var deleteAdhocBtn = canDeleteAdhoc
                             ? '<button type="button" class="wf-btn-icon-muted ms-auto" title="Xóa bước phát sinh chưa thực hiện" '
                             + 'onclick="event.stopPropagation(); window.FT43.removeAdhocStep(' + Number(ex.executionId) + ',' + Number(st.stepId) + ')"><i class="bi bi-trash3"></i></button>'
                             : '';
 
+                        // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-25] [Nút] Chọn bước trong Stepper | [Thuần FE: gọi FT43.selectStep() chọn bước và render khung thao tác bên phải]
                         return '<div class="wf-step-item ' + (selected ? 'is-selected' : '') + '" onclick="window.FT43.selectStep(' + Number(ex.executionId) + ',' + Number(st.stepId) + ')">'
                             + '<span class="wf-step-num st-' + esc(st.executionStatus) + '">' + numContent + '</span>'
                             + '<div class="flex-grow-1" style="min-width:0;">'
@@ -1509,6 +1534,7 @@
                             + '</div>';
                     }).join('');
 
+                    // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-26] [Nút] Thêm bước phát sinh (chỉ ca này) | [Thuần FE: gọi FT43.openAdhocModal() mở modal #ft43AdhocModal]
                     var footerBtn = (!isLockedExec && ex.status !== 'COMPLETED' && ex.status !== 'CANCELLED')
                         ? '<div class="p-3 bg-white">'
                         + '<button type="button" class="btn btn-sm btn-outline-primary w-100 rounded-pill py-2 fw-semibold" onclick="window.FT43.openAdhocModal()">'
@@ -1540,6 +1566,7 @@
                             stateNotice = '<div class="alert alert-warning py-2 px-3 small mb-3"><i class="bi bi-lock-fill me-2"></i>' + esc(ex.lockedReason) + '</div>';
                         }
                     } else if (ex.canCurrentDoctorPerform === false) {
+                        // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-27] [Nút] Chuyển BS chuyên môn (Banner cảnh báo quyền) | [Thuần FE: gọi DFHandover.open() mở modal chuyển bác sĩ chuyên môn]
                         stateNotice = '<div class="alert alert-danger py-2 px-3 small mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">'
                             + '<span><i class="bi bi-shield-lock-fill me-2"></i>' + esc(ex.capabilityReason || 'Dịch vụ này cần bác sĩ chuyên môn hoặc phòng phù hợp.') + '</span>'
                             + '<button type="button" class="btn btn-sm btn-primary rounded-pill px-3 py-1 fw-semibold text-white" '
@@ -1552,6 +1579,7 @@
                     } else if (step.readOnlyByOtherDoctor && step.staffName) {
                         stateNotice = '<div class="alert alert-secondary py-2 px-3 small mb-3"><i class="bi bi-eye-fill me-2"></i>Bước này đã được thực hiện bởi <strong>' + esc(step.staffName) + '</strong> (chế độ chỉ xem, bảo toàn trách nhiệm chuyên môn).</div>';
                     } else if (!isDoneOrSkipped && !isCurrentOpen) {
+                        // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-28] [Nút] Về bước đang mở | [Thuần FE: gọi FT43.selectStep() quay lại bước hiện tại đang mở trong tiến trình]
                         stateNotice = '<div class="alert alert-info py-2 px-3 small mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">'
                             + '<span><i class="bi bi-info-circle-fill me-2"></i>Cần thực hiện theo đúng thứ tự. Hiện tại đang ở bước: <strong>' + esc(ex.currentStepName || '') + '</strong>.</span>'
                             + (ex.currentStepId ? '<button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 py-0 fw-semibold" onclick="window.FT43.selectStep(' + Number(ex.executionId) + ',' + Number(ex.currentStepId) + ')">Về bước đang mở</button>' : '')
@@ -1588,15 +1616,19 @@
                     if (isEditable) {
                         var leftActions = [];
                         if (ex.flowMode === 'INTERRUPTIBLE' && step.executionStatus === 'IN_PROGRESS') {
+                            // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-29] [Nút] Tạm dừng (chờ CLS) | [Thuần FE: gọi FT43.openStepModal(..., 'PAUSE') mở #ft43StepActionModal; xác nhận gọi POST /api/doctor/workflows/execution/step]
                             leftActions.push('<button type="button" class="btn btn-sm btn-outline-warning text-dark rounded-pill px-3 py-2 fw-semibold" '
                                 + 'onclick="window.FT43.openStepModal(' + Number(ex.executionId) + ',' + Number(step.stepId) + ',\'PAUSE\')">'
                                 + '<i class="bi bi-pause-circle me-1"></i>Tạm dừng (chờ CLS)</button>');
                         }
                         if (step.isOptional && step.executionStatus === 'PENDING') {
+                            // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-30] [Nút] Bỏ qua bước | [Thuần FE: gọi FT43.openStepModal(..., 'SKIP') mở #ft43StepActionModal; xác nhận gọi POST /api/doctor/workflows/execution/step]
                             leftActions.push('<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-2 fw-semibold" '
                                 + 'onclick="window.FT43.openStepModal(' + Number(ex.executionId) + ',' + Number(step.stepId) + ',\'SKIP\')">'
                                 + '<i class="bi bi-skip-forward me-1"></i>Bỏ qua bước</button>');
                         }
+                        // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-31] [Nút] Lưu kết quả buổi này | [Nối BE: POST /api/doctor/workflows/execution/step -> ClinicalWorkflowRestController#updateStepExecution() -> ClinicalWorkflowServiceImpl#performStepAction() | WorkflowExecutionDTO (action=SAVE_DRAFT)]
+                        // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-32] [Nút] Hoàn thành bước | [Nối BE: POST /api/doctor/workflows/execution/step -> ClinicalWorkflowRestController#updateStepExecution() -> ClinicalWorkflowServiceImpl#performStepAction() | WorkflowExecutionDTO (action=COMPLETE; khung Labo gọi thêm PATCH /api/doctor/labo-orders/{laboId}/status -> LaboRestController#updateStatus())]
                         actionsHtml = '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-3 mt-3 border-top">'
                             + '<div class="d-flex flex-wrap gap-2">' + leftActions.join('') + '</div>'
                             + '<div class="d-flex flex-wrap gap-2 ms-auto">'
@@ -1639,6 +1671,7 @@
                     var chips = list.length > 0
                         ? list.map(function (t) { return '<span class="wf-tooth-chip">' + (t === 'Toàn hàm' ? 'Toàn hàm' : 'R' + esc(t)) + '</span>'; }).join(' ')
                         : '<span class="text-muted small fst-italic">Chưa chọn vị trí răng</span>';
+                    // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-33] [Nút] Chọn răng FDI | [Thuần FE: gọi FT43.openToothPopover() mở popover #ft43ToothPopover chọn vị trí răng FDI]
                     var btn = isEditable
                         ? '<button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 fw-semibold" '
                         + 'onclick="window.FT43.openToothPopover(event,' + Number(execId) + ',' + Number(stepId) + ')">'
@@ -1776,21 +1809,25 @@
                             if (ord.fromPreviousVisit && ord.originVisitCode) {
                                 extMetaBadges += '<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1" style="font-size:10.5px;">Từ ca ' + esc(ord.originVisitCode) + '</span>';
                             }
+                            // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-34] [Nút] Gắn bước này / Đang gắn bước này (Phiếu CLS) | [Thuần FE: gọi FT43.selectXrayOrder() gắn orderId vào draft.data bước hiện tại]
                             var selectBtn = isEditable && orders.length > 1
                                 ? '<button type="button" class="btn btn-sm ' + (isLinked ? 'btn-primary' : 'btn-outline-secondary') + ' rounded-pill px-2 py-0 fw-semibold" style="font-size:11.5px;" '
                                 + '        onclick="window.FT43.selectXrayOrder(' + Number(ex.executionId) + ',' + Number(step.stepId) + ',' + Number(ord.orderId) + ',' + Number(ord.orderItemId) + ')">'
                                 + '  <i class="bi ' + (isLinked ? 'bi-check-circle-fill' : 'bi-link-45deg') + ' me-1"></i>' + (isLinked ? 'Đang gắn bước này' : 'Gắn bước này')
                                 + '</button>'
                                 : (isLinked ? '<span class="badge bg-primary text-white rounded-pill" style="font-size:11px;">Đang gắn bước</span>' : '');
+                            // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-35] [Nút] Tải ảnh/PDF KQ / Bổ sung ảnh/PDF | [Nối BE: POST /api/doctor/paraclinical-orders/{orderItemId}/upload -> DoctorParaclinicalRestController#uploadResultImage() -> ParaclinicalOrderServiceImpl#updateOrder() / recordExternalLabResult() | ParaclinicalOrderItemResponseDTO]
                             var uploadBtnHtml = isEditable
                                 ? '<label class="btn btn-sm btn-outline-primary rounded-pill px-2 py-0 fw-semibold mb-0" style="font-size:11.5px; cursor:pointer;" title="Tải ảnh hoặc file PDF kết quả">'
                                 + '  <i class="bi bi-upload me-1"></i>' + (isDone ? 'Bổ sung ảnh/PDF' : 'Tải ảnh/PDF KQ')
                                 + '  <input type="file" accept="image/*,.pdf" class="d-none" onchange="window.FT43.uploadXrayFile(' + Number(ord.orderItemId) + ', this, ' + Number(ex.executionId) + ', ' + Number(step.stepId) + ', ' + Number(ord.orderId) + ')">'
                                 + '</label>'
                                 : '';
+                            // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-36] [Link] Mở PDF (Kết quả CLS) | [Thuần FE: mở trực tiếp URL file PDF kết quả ở tab mới]
                             var pdfViewBtn = isPdf
                                 ? '<a href="' + esc(img) + '" target="_blank" rel="noopener" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-0 fw-semibold" style="font-size:11.5px;"><i class="bi bi-file-earmark-pdf me-1"></i>Mở PDF</a>'
                                 : '';
+                            // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-37] [Nút] Đã có KQ (Xác nhận kết quả CLS) | [Nối BE: PUT /api/doctor/paraclinical-orders/{orderItemId}/status -> DoctorParaclinicalRestController#updateStatus() -> ParaclinicalOrderServiceImpl#updateStatus() | ParaclinicalOrderItemResponseDTO]
                             var markDoneBtn = (isEditable && !isDone)
                                 ? '<button type="button" class="btn btn-sm btn-outline-success rounded-pill px-2 py-0 fw-semibold" style="font-size:11.5px;" '
                                 + '        onclick="window.FT43.markXrayDone(' + Number(ord.orderItemId) + ',' + Number(ex.executionId) + ',' + Number(step.stepId) + ',' + Number(ord.orderId) + ')">'
@@ -1821,6 +1858,7 @@
                         var svcOpts = state.paraclinicalServices.map(function (s) {
                             return '<option value="' + Number(s.serviceId) + '" data-service-type="' + esc(s.serviceType || '') + '">' + esc(s.serviceName) + '</option>';
                         }).join('');
+                        // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-38] [Nút] Tạo chỉ định mới (CLS / X-quang) | [Nối BE: POST /api/doctor/visits/{visitId}/paraclinical-orders -> DoctorParaclinicalRestController#createOrder() -> ParaclinicalOrderServiceImpl#createOrder() | ParaclinicalOrderCreateDTO, ParaclinicalOrderItemResponseDTO]
                         createBar = '<div class="d-flex flex-wrap align-items-center gap-2 mt-2 pt-2 border-top">'
                             + '<select id="ft43NewXraySvc-' + step.stepId + '" class="form-select form-select-sm" style="max-width:250px;" '
                             + '        onchange="var opt=this.options[this.selectedIndex];var c=document.getElementById(\'ft43NewXrayExt-' + step.stepId + '\');if(c&&opt){c.checked=(opt.getAttribute(\'data-service-type\')===\'LAB\');}">' + svcOpts + '</select>'
@@ -1868,6 +1906,7 @@
                         var canMarkDelivered = isEditable && (statusVal === 'SENT' || statusVal === 'PROCESSING');
                         var isRework = statusVal === 'RETURNED' || !!vals.requestLaboRework;
 
+                        // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-39] [Nút] Đã nhận mẫu về phòng khám (Labo) & Yêu cầu chỉnh sửa (RETURNED) | [Nối BE: PATCH /api/doctor/labo-orders/{laboId}/status -> LaboRestController#updateStatus() -> LaboOrderServiceImpl#updateStatus() | LaboOrderResponseDTO]
                         ticketHtml = '<div class="wf-labo-ticket mb-3">'
                             + '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">'
                             + '  <div class="d-flex align-items-center gap-2">'
@@ -1901,6 +1940,7 @@
                             return '<option value="' + Number(s.supplierId) + '">' + esc(s.supplierName) + '</option>';
                         }).join('');
                         var defaultTeeth = (vals.teeth && vals.teeth.length) ? vals.teeth.join(', ') : (ex.toothNumbers || '');
+                        // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-40] [Nút] Lập & Gửi phiếu xưởng (SENT) | [Nối BE: POST /api/doctor/labo-orders -> LaboRestController#createOrderJson() -> LaboOrderServiceImpl#createOrder() | LaboOrderRequestDTO, LaboOrderResponseDTO]
                         ticketHtml = '<div class="wf-soft-card mb-3">'
                             + '<div class="d-flex align-items-center justify-content-between mb-2">'
                             + '  <span class="fw-bold text-dark small"><i class="bi bi-send text-primary me-1"></i>Chưa có phiếu đặt xưởng Labo — Lập &amp; Gửi ngay</span>'
@@ -2000,6 +2040,7 @@
                 function renderReusePriorStepBanner(ex, step) {
                     var found = findPriorStepData(ex, step);
                     if (!found) return '';
+                    // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-41] [Nút] Kế thừa kết quả đã làm | [Thuần FE: gọi FT43.reusePriorStep() sao chép dữ liệu cùng khung từ bước đã hoàn tất vào draft hiện tại]
                     return '<div class="alert alert-light border border-primary-subtle py-2 px-3 small mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">'
                         + '<span><i class="bi bi-layers text-primary me-1"></i>Tìm thấy dữ liệu cùng khung đã làm ở bước <strong>' + esc(found.step.stepName) + '</strong> (' + esc(found.execution.serviceName) + ').</span>'
                         + '<button type="button" class="btn btn-sm df-btn-tonal-primary rounded-pill px-3 py-1 fw-semibold" '
@@ -2191,6 +2232,7 @@
                         }).join('');
                     }
 
+                    // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-42] [Nút] Chọn từng răng FDI / Toàn hàm / Xong (Popover răng) | [Thuần FE: gọi FT43.toggleTooth() cập nhật draft.data.teeth và đóng popover #ft43ToothPopover]
                     pop.innerHTML = '<div class="d-flex justify-content-between align-items-center mb-2">'
                         + '<strong class="small text-dark">Chọn vị trí răng (FDI)</strong>'
                         + '<button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-0 fw-semibold" style="font-size:11.5px;" '
@@ -2450,6 +2492,7 @@
                     startCombo(Number(sel.value));
                 }
 
+                // [ROLE:BAC_SI | doctor/workflow-execution] [WFE-43] [Nút] Áp dụng Combo dịch vụ vào bàn quy trình (startCombo) | [Nối BE: POST /api/doctor/workflows/execution/start-combo -> ClinicalWorkflowRestController#startComboExecution() -> ClinicalWorkflowServiceImpl#startComboExecution() | WorkflowExecutionDTO]
                 function startCombo(comboId, patientConfirmed) {
                     if (!state.visitId || !comboId) return;
                     fetch('/api/doctor/workflows/execution/start-combo', {
