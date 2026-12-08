@@ -117,6 +117,7 @@
 
             <!-- TOOLBAR / BỘ LỌC ĐỒNG BỘ CHUẨN DOCTOR/DAILY-VISITS -->
             <div class="dv-toolbar-card">
+                <!-- [ROLE:ADMIN | leave/admin_list.html] [LEV-ADM-01] [Filter] Tìm kiếm / Lọc (leaveFilterForm) | [Nối BE: GET /admin/leave-requests] -->
                 <form th:action="@{/admin/leave-requests}" method="get" id="leaveFilterForm" class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                     <!-- Bên trái: Search box + Segment tabs + Lọc nâng cao -->
                     <div class="d-flex flex-wrap align-items-center gap-3 flex-grow-1">
@@ -128,6 +129,7 @@
                         </div>
 
                         <!-- Nút bấm Tìm kiếm -->
+                        <!-- [ROLE:ADMIN | leave/admin_list.html] [LEV-ADM-02] [Button] Tìm kiếm | [Nối BE: Submit form] -->
                         <button type="submit" class="btn btn-primary fw-bold px-3 d-inline-flex align-items-center gap-2 rounded-3 shadow-xs" style="height: 44px; font-size: 14px;">
                             <i class="bi bi-search"></i>
                             <span>Tìm kiếm</span>
@@ -141,6 +143,7 @@
                         <input type="hidden" id="endDateInput" name="endDate" th:value="${selectedEndDate}">
 
                         <!-- Nút Lọc nâng cao -->
+                        <!-- [ROLE:ADMIN | leave/admin_list.html] [LEV-ADM-03] [Button] Lọc nâng cao 1 | [Thuần FE (mở modal #advancedFilterModal)] -->
                         <button type="button" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#advancedFilterModal" style="height: 44px;">
                             <i class="bi bi-funnel"></i> Lọc nâng cao
                             <span th:if="${(selectedBranchId != null) or (selectedStaffId != null) or (selectedStartDate != null) or (selectedEndDate != null)}"
@@ -279,6 +282,7 @@
                                     </button>
                                     <div class="d-flex gap-2">
                                         <button type="button" class="btn btn-secondary-custom btn-vua" id="btnCancelCols">Hủy</button>
+                                        <!-- [ROLE:ADMIN | leave/admin_list.html] [LEV-ADM-04] [Button] Lưu | [Nối BE: Submit form] -->
                                         <button type="button" id="btnSaveCols" class="btn btn-primary btn-vua">Lưu</button>
                                     </div>
                                 </div>
@@ -288,6 +292,7 @@
                 </div>
 
                 <div class="dv-table-scroll-container">
+                    <!-- [ROLE:ADMIN | leave/admin_list.html] [LEV-ADM-05] [Table] Bảng: #, Bác sĩ yêu cầu, Chi nhánh, Thời gian nghỉ | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                     <table class="dv-data-table" id="leaveTable">
                         <thead>
                         <tr>
@@ -454,6 +459,7 @@
                             <!-- 10. Cột Thao tác tĩnh (Luôn hiển thị đầy đủ cụm nút chuẩn như daily-visits) -->
                             <td data-col="actions" class="text-center" style="width: 380px; min-width: 380px;">
                                 <div class="dv-actions-cell-always" onclick="event.stopPropagation()">
+                                    <!-- [ROLE:ADMIN | leave/admin_list.html] [LEV-ADM-06] [Button] Chi tiết | [Nối BE: Submit form] -->
                                     <button type="button" class="dv-equal-btn-primary btn-trigger-review"
                                             th:data-leave-id="${r.leaveId}"
                                             th:title="${r.status.name() == 'PENDING'} ? 'Xét duyệt đơn' : 'Xem chi tiết đơn'">
@@ -553,6 +559,7 @@
 </div>
 
 <!-- ==================== POPUP 1: MODAL BỘ LỌC NÂNG CAO (ĐỒNG BỘ QUẢN LÝ TÀI KHOẢN) ==================== -->
+<!-- [ROLE:ADMIN | leave/admin_list.html] [LEV-ADM-07] [Modal] Bộ lọc nâng cao | [Thuần FE] -->
 <div class="modal fade" id="advancedFilterModal" tabindex="-1" aria-labelledby="advancedFilterModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
         <div class="modal-content shadow border-0" style="border-radius: 12px; overflow: hidden;">
@@ -607,6 +614,7 @@
                 </button>
                 <div class="d-flex gap-2">
                     <button type="button" class="btn btn-secondary-custom btn-vua" data-bs-dismiss="modal">Đóng</button>
+                    <!-- [ROLE:ADMIN | leave/admin_list.html] [LEV-ADM-08] [Button] Áp dụng | [Nối BE: Submit form] -->
                     <button type="button" id="btnApplyAdvancedFilter" class="btn btn-primary btn-vua">Áp dụng</button>
                 </div>
             </div>
@@ -615,6 +623,7 @@
 </div>
 
 <!-- ==================== POPUP 2: MODAL CHI TIẾT, DUYỆT ĐƠN & LỊCH HẸN ẢNH HƯỞNG (SCR-42.4, SCR-42.5) ==================== -->
+<!-- [ROLE:ADMIN | leave/admin_list.html] [LEV-ADM-09] [Modal] Chi tiết Yêu cầu Nghỉ phép / Khóa lịch Bác sĩ | [Thuần FE] -->
 <div class="modal fade" id="reviewModal" tabindex="-1" aria-labelledby="reviewModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow" style="border-radius: 12px; overflow: hidden;">
@@ -704,6 +713,7 @@
                                 <i class="bi bi-info-circle-fill me-1"></i>
                                 <strong>Thông báo Lễ tân:</strong> Cần liên hệ đổi lịch hoặc phân bổ bác sĩ khác cho các bệnh nhân sau:
                             </div>
+                            <!-- [ROLE:ADMIN | leave/admin_list.html] [LEV-ADM-10] [Table] Bảng: Mã LH, Bệnh nhân, SĐT, Ngày &amp; Giờ | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                             <table class="table table-sm table-striped align-middle mb-0" style="font-size: 0.8rem;">
                                 <thead class="table-light">
                                 <tr>
@@ -755,6 +765,7 @@
                     <button type="button" class="btn btn-outline-danger btn-vua px-3" id="btnReject">
                         <i class="bi bi-x-circle me-1"></i> Từ chối
                     </button>
+                    <!-- [ROLE:ADMIN | leave/admin_list.html] [LEV-ADM-11] [Button] Phê duyệt &amp; Khóa lịch | [Nối BE: Submit form] -->
                     <button type="button" class="btn btn-primary btn-vua px-3" id="btnApprove">
                         <i class="bi bi-check-circle-fill me-1"></i> Phê duyệt &amp; Khóa lịch
                     </button>
@@ -765,6 +776,7 @@
 </div>
 
 <!-- Form ẩn gửi yêu cầu Phê duyệt / Từ chối mang theo CSRF Token chuẩn Thymeleaf -->
+<!-- [ROLE:ADMIN | leave/admin_list.html] [LEV-ADM-12] [Form] leaveActionForm | [Thuần FE (JS submit)] -->
 <form id="leaveActionForm" method="post" style="display: none;">
     <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
     <input type="hidden" name="reviewNote" id="leaveActionReviewNote" value="" />

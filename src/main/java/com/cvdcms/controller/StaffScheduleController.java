@@ -12,6 +12,7 @@ import com.cvdcms.entity.enums.DoctorShiftAssignmentRole;
 import com.cvdcms.entity.enums.DoctorShiftAssignmentStatus;
 import com.cvdcms.entity.enums.RoomStatus;
 import com.cvdcms.entity.enums.ScheduleStatus;
+import com.cvdcms.entity.enums.ShiftCode;
 import com.cvdcms.repository.ClinicResourceRepository;
 import com.cvdcms.repository.StaffShiftRepository;
 import com.cvdcms.service.BranchService;
@@ -29,6 +30,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.*;
 
 // FT33 - Phân ca làm việc: SCR-33.1 (bảng phân ca tuần - ADMIN), SCR-33.3 (lịch cá nhân - mọi nhân viên).
@@ -74,6 +76,15 @@ public class StaffScheduleController {
         User user = (User) session.getAttribute("loggedInUser");
         if (!userRepository.hasActivePermission(user.getUserId(), "SCHEDULE_MANAGE")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền xếp lịch làm việc.");
+        }
+    }
+
+    private void requireBranchAccess(HttpSession session, Long branchId) {
+        if (branchId == null) return;
+        User user = (User) session.getAttribute("loggedInUser");
+        if (user == null || user.getUserId() == null
+                || !branchService.canUserAccessBranch(user.getUserId(), branchId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền thao tác lịch trực của cơ sở này.");
         }
     }
 
@@ -227,7 +238,7 @@ public class StaffScheduleController {
                 roomDoctorsMap.put(rm.getRoomId(), new ArrayList<>());
                 roomDoctorIdsSeen.put(rm.getRoomId(), new LinkedHashSet<>());
             }
-            // 1. Nạp danh sách bác sĩ đã được phân công phòng trong Hồ sơ nhân sự -> tab Phòng & Dịch vụ chuyên môn
+            // Chỉ nạp danh sách bác sĩ đã được cấp quyền phân công phòng trong Hồ sơ nhân sự -> tab Phòng & Dịch vụ chuyên môn
             if (resourceAssignmentAdminService != null) {
                 for (var ra : resourceAssignmentAdminService.getActiveRoomAssignments(branchId, null)) {
                     if (ra.getStaff() == null || ra.getStaff().getStaffId() == null
@@ -240,25 +251,6 @@ public class StaffScheduleController {
                         entry.put("staffId", sid);
                         entry.put("effectiveFrom", ra.getEffectiveFrom() != null ? ra.getEffectiveFrom().toString() : null);
                         entry.put("effectiveTo", ra.getEffectiveTo() != null ? ra.getEffectiveTo().toString() : null);
-                        roomDoctorsMap.get(rid).add(entry);
-                    }
-                }
-            }
-            // 2. Bổ sung các bác sĩ đã từng có ca trực tại phòng (dữ liệu seed/cũ)
-            if (staffShiftRepository != null) {
-                List<StaffShift> roomShifts = staffShiftRepository
-                        .findByBranch_BranchIdAndShiftDateBetweenAndRoomResourceIdIsNotNullAndStatusIn(
-                                branchId, monday.minusWeeks(4), monday.plusWeeks(8), List.of("ACTIVE"));
-                for (StaffShift ss : roomShifts) {
-                    if (ss.getStaff() == null || ss.getStaff().getStaffId() == null || ss.getRoomResourceId() == null) continue;
-                    Long rid = ss.getRoomResourceId();
-                    Long sid = ss.getStaff().getStaffId();
-                    if (!doctorStaffIds.contains(sid) || !roomDoctorIdsSeen.containsKey(rid)) continue;
-                    if (roomDoctorIdsSeen.get(rid).add(sid)) {
-                        Map<String, Object> entry = new LinkedHashMap<>();
-                        entry.put("staffId", sid);
-                        entry.put("effectiveFrom", null);
-                        entry.put("effectiveTo", null);
                         roomDoctorsMap.get(rid).add(entry);
                     }
                 }
@@ -303,14 +295,41 @@ public class StaffScheduleController {
                 }
                 Map<Long, Map<Long, List<Object>>> shiftMap = doctorRoomMatrix.get(dsa.getWorkDate());
                 if (shiftMap == null) continue;
-                Map<Long, List<Object>> roomMap = shiftMap.get(dsa.getShift().getShiftId());
+                Long matchedShiftId = dsa.getShift() != null ? dsa.getShift().getShiftId() : null;
+                Map<Long, List<Object>> roomMap = matchedShiftId != null ? shiftMap.get(matchedShiftId) : null;
+                if (roomMap == null && dsa.getShift() != null) {
+                    // Khớp dự phòng theo giờ ca hoặc ShiftCode cho ca tùy chỉnh / chi nhánh khác CN-Q1
+                    LocalTime dsaStart = dsa.getShift().getStartTime();
+                    LocalTime dsaEnd = dsa.getShift().getEndTime();
+                    ShiftCode dsaCode = ShiftCode.fromCodeOrName(
+                            dsa.getShift().getShiftCode(), dsa.getShift().getShiftName(), dsaStart, dsaEnd);
+                    for (var sh : displayedShifts) {
+                        if (dsaStart != null && dsaEnd != null
+                                && dsaStart.equals(sh.getStartTime()) && dsaEnd.equals(sh.getEndTime())) {
+                            matchedShiftId = sh.getShiftId();
+                            roomMap = shiftMap.get(matchedShiftId);
+                            break;
+                        }
+                    }
+                    if (roomMap == null) {
+                        for (var sh : displayedShifts) {
+                            ShiftCode shCode = ShiftCode.fromCodeOrName(
+                                    sh.getShiftCode(), sh.getShiftName(), sh.getStartTime(), sh.getEndTime());
+                            if (shCode == dsaCode && shiftMap.containsKey(sh.getShiftId())) {
+                                matchedShiftId = sh.getShiftId();
+                                roomMap = shiftMap.get(matchedShiftId);
+                                break;
+                            }
+                        }
+                    }
+                }
                 if (roomMap == null) continue;
                 if (filterRoomId != null && !filterRoomId.equals(dsa.getRoom().getRoomId())) continue;
                 if (filterStaffId != null && !filterStaffId.equals(dsa.getStaff().getStaffId())) continue;
                 if (!matchesStatusFilter(dsa.getStatus(), filterStatus)) continue;
                 roomMap.computeIfAbsent(dsa.getRoom().getRoomId(), k -> new ArrayList<>()).add(dsa);
                 if (dsa.getStatus() == DoctorShiftAssignmentStatus.ACTIVE) {
-                    activeDoctorRoomSlots.add(dsa.getWorkDate() + "|" + dsa.getShift().getShiftId() + "|" + dsa.getRoom().getRoomId());
+                    activeDoctorRoomSlots.add(dsa.getWorkDate() + "|" + matchedShiftId + "|" + dsa.getRoom().getRoomId());
                 }
             }
 
@@ -418,6 +437,7 @@ public class StaffScheduleController {
             return "redirect:/login";
         }
         requireAdmin(session);
+        requireBranchAccess(session, branchId);
         try {
             boolean isDoctorInBranch = scheduleService.getAssignableStaff(branchId).stream()
                     .anyMatch(a -> a.getStaff() != null && Objects.equals(staffId, a.getStaff().getStaffId())
@@ -442,6 +462,7 @@ public class StaffScheduleController {
             return "redirect:/login";
         }
         requireAdmin(session);
+        requireBranchAccess(session, branchId);
         try {
             boolean hadAttendance = scheduleService.remove(id);
             if (hadAttendance) {
@@ -463,6 +484,7 @@ public class StaffScheduleController {
             return "redirect:/login";
         }
         requireAdmin(session);
+        requireBranchAccess(session, branchId);
         LocalDate monday = StaffScheduleService.mondayOf(week);
         int n = scheduleService.copyWeek(branchId, monday.minusWeeks(1), monday);
         if (n > 0) {
@@ -491,6 +513,7 @@ public class StaffScheduleController {
             return "redirect:/login";
         }
         requireAdmin(session);
+        requireBranchAccess(session, branchId);
         User user = (User) session.getAttribute("loggedInUser");
         try {
             if (doctorShiftAssignmentService == null) {
@@ -519,6 +542,7 @@ public class StaffScheduleController {
             return "redirect:/login";
         }
         requireAdmin(session);
+        requireBranchAccess(session, branchId);
         User user = (User) session.getAttribute("loggedInUser");
         try {
             doctorShiftAssignmentService.removeDoctorFromRoom(id, user != null ? user.getUserId() : null);
@@ -544,6 +568,7 @@ public class StaffScheduleController {
             return "redirect:/login";
         }
         requireAdmin(session);
+        requireBranchAccess(session, branchId);
         User user = (User) session.getAttribute("loggedInUser");
         try {
             doctorShiftAssignmentService.moveDoctorToRoom(id, targetRoomId, user != null ? user.getUserId() : null);
@@ -583,6 +608,7 @@ public class StaffScheduleController {
             return "redirect:/login";
         }
         requireAdmin(session);
+        requireBranchAccess(session, branchId);
         User user = (User) session.getAttribute("loggedInUser");
         try {
             DoctorShiftAssignmentService.ReplacementResult res = doctorShiftAssignmentService.replaceDoctorInShift(

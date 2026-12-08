@@ -60,6 +60,7 @@
                     <a th:href="@{/branches}" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2">
                         <i class="bi bi-arrow-clockwise"></i> Làm mới
                     </a>
+                    <!-- [ROLE:ADMIN | branch/list.html] [BRN-01] [Button] Thêm mới cơ sở | [Thuần FE (mở modal #createBranchModal)] -->
                     <button th:if="${isSystemAdmin}" type="button" class="btn btn-primary fw-bold px-4 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#createBranchModal" style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
                         <i class="bi bi-plus-lg"></i> Thêm mới cơ sở
                     </button>
@@ -131,6 +132,7 @@
                         </div>
 
                         <!-- Nút bấm Tìm kiếm -->
+                        <!-- [ROLE:ADMIN | branch/list.html] [BRN-02] [Button] Tìm kiếm | [Thuần FE (JS: if)] -->
                         <button type="button" id="btnSearchBranch" onclick="if(typeof applyAllFilters==='function') applyAllFilters();"
                                 class="btn btn-primary fw-bold px-3 d-inline-flex align-items-center gap-2 rounded-3 shadow-xs" style="height: 44px; font-size: 14px;">
                             <i class="bi bi-search"></i>
@@ -145,6 +147,7 @@
                         </select>
 
                         <!-- Nút Lọc nâng cao -->
+                        <!-- [ROLE:ADMIN | branch/list.html] [BRN-03] [Button] Lọc nâng cao 0 | [Thuần FE (mở modal #branchAdvancedFilterModal)] -->
                         <button type="button" id="btnOpenBranchAdvFilter"
                                 class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-2"
                                 data-bs-toggle="modal" data-bs-target="#branchAdvancedFilterModal" style="height: 44px;">
@@ -269,6 +272,7 @@
                                     </button>
                                     <div class="d-flex gap-2">
                                         <button type="button" class="btn btn-secondary-custom btn-vua" id="btnCancelCols">Hủy</button>
+                                        <!-- [ROLE:ADMIN | branch/list.html] [BRN-04] [Button] Lưu | [Nối BE: Submit form] -->
                                         <button type="button" id="btnSaveCols" class="btn btn-primary btn-vua">Lưu</button>
                                     </div>
                                 </div>
@@ -278,6 +282,7 @@
                 </div>
 
                 <div class="dv-table-scroll-container">
+                    <!-- [ROLE:ADMIN | branch/list.html] [BRN-05] [Table] Bảng: #, Mã cơ sở, Tên chi nhánh, Địa chỉ | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                     <table class="dv-data-table" id="branchTable">
                         <thead>
                         <tr>
@@ -398,6 +403,7 @@
                             <!-- 8. Cột Thao tác tĩnh (Gọn gàng 2 nút: Chi tiết/Quản lý cơ sở + Đổi trạng thái/Xóa nhầm) -->
                             <td class="text-center" data-col="actions" style="min-width: 240px;">
                                 <div class="dv-actions-cell-always" onclick="event.stopPropagation()">
+                                    <!-- [ROLE:ADMIN | branch/list.html] [BRN-06] [Button] Chi tiết | [Nối BE: GET /admin/branches/{id}] -->
                                     <a th:href="@{/admin/branches/{id}(id=${branch.branchId})}"
                                        class="dv-equal-btn-primary" title="Xem chi tiết cơ sở, quản lý sơ đồ phòng, ghế &amp; sửa thông tin">
                                         <i class="bi bi-eye"></i>
@@ -405,6 +411,7 @@
                                     </a>
 
                                     <!-- Nút Xóa: Chỉ hiện khi tạo nhầm (chưa có dữ liệu) -->
+                                    <!-- [ROLE:ADMIN | branch/list.html] [BRN-07] [Form] Xóa | [Nối BE: POST /admin/branches/{id}/delete] -->
                                     <form th:if="${isSystemAdmin and canDeleteMap != null and canDeleteMap[branch.branchId]}"
                                           th:action="@{/admin/branches/{id}/delete(id=${branch.branchId})}"
                                           method="post" class="d-inline m-0">
@@ -417,6 +424,7 @@
                                     </form>
 
                                     <!-- Nút Ngừng hoạt động (Chỉ hiện khi cơ sở ĐÃ CÓ DỮ LIỆU và đang hoạt động) -->
+                                    <!-- [ROLE:ADMIN | branch/list.html] [BRN-08] [Form] Ngừng | [Nối BE: POST /admin/branches/{id}/deactivate] -->
                                     <form th:if="${isSystemAdmin and (canDeleteMap == null or !canDeleteMap[branch.branchId]) and branch.isActive}"
                                           th:action="@{/admin/branches/{id}/deactivate(id=${branch.branchId})}"
                                           method="post" class="d-inline m-0">
@@ -429,6 +437,7 @@
                                     </form>
 
                                     <!-- Nút Kích hoạt lại (Chỉ hiện khi cơ sở ĐÃ CÓ DỮ LIỆU và đang ngừng hoạt động) -->
+                                    <!-- [ROLE:ADMIN | branch/list.html] [BRN-09] [Form] Kích hoạt | [Nối BE: POST /admin/branches/{id}/activate] -->
                                     <form th:if="${isSystemAdmin and (canDeleteMap == null or !canDeleteMap[branch.branchId]) and !branch.isActive}"
                                           th:action="@{/admin/branches/{id}/activate(id=${branch.branchId})}"
                                           method="post" class="d-inline m-0">
@@ -501,6 +510,7 @@
                                     <p class="staff-empty-desc">
                                         Hệ thống chưa có cơ sở phòng khám nào. Bấm nút bên dưới để thêm chi nhánh đầu tiên.
                                     </p>
+                                    <!-- [ROLE:ADMIN | branch/list.html] [BRN-10] [Button] Thêm chi nhánh | [Thuần FE (mở modal #createBranchModal)] -->
                                     <button th:if="${isSystemAdmin}" type="button" class="btn btn-primary btn-vua" data-bs-toggle="modal" data-bs-target="#createBranchModal">
                                         <i class="bi bi-plus-lg me-1"></i> Thêm chi nhánh
                                     </button>
@@ -567,6 +577,7 @@
 </div>
 
 <!-- ==================== POPUP: MODAL BỘ LỌC NÂNG CAO (chuẩn CV-DCMS) ==================== -->
+<!-- [ROLE:ADMIN | branch/list.html] [BRN-11] [Modal] Bộ lọc nâng cao | [Thuần FE] -->
 <div class="modal fade" id="branchAdvancedFilterModal" tabindex="-1" aria-labelledby="branchAdvFilterTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
         <div class="modal-content shadow border-0" style="border-radius: 12px; overflow: hidden;">
@@ -631,6 +642,7 @@
                 </button>
                 <div class="d-flex gap-2">
                     <button type="button" class="btn btn-secondary-custom btn-vua" data-bs-dismiss="modal">Đóng</button>
+                    <!-- [ROLE:ADMIN | branch/list.html] [BRN-12] [Button] Áp dụng | [Nối BE: Submit form] -->
                     <button type="button" id="btnApplyBranchAdvFilter" class="btn btn-primary btn-vua">
                         Áp dụng
                     </button>
@@ -641,8 +653,10 @@
 </div>
 
 <!-- ==================== MODAL: THÊM CHI NHÁNH MỚI chuẩn CV-DCMS ==================== -->
+<!-- [ROLE:ADMIN | branch/list.html] [BRN-13] [Modal] Thêm chi nhánh mới | [Thuần FE (mở modal) -> Nối BE: POST /admin/branches] -->
 <div class="modal fade" id="createBranchModal" tabindex="-1" aria-labelledby="createBranchTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 540px;">
+        <!-- [ROLE:ADMIN | branch/list.html] [BRN-14] [Form] branches | [Nối BE: POST /admin/branches] -->
         <form class="modal-content shadow border-0" style="border-radius: 12px; overflow: hidden;"
               th:action="@{/admin/branches}" th:object="${branchForm}" method="post" enctype="multipart/form-data">
             <div class="modal-header py-3 px-4 bg-white" style="border-bottom: 1px solid #e2e8f0;">
@@ -709,6 +723,7 @@
             </div>
             <div class="modal-footer py-3 px-4 bg-white" style="border-top: 1px solid #e2e8f0;">
                 <button type="button" class="btn btn-secondary-custom btn-vua" data-bs-dismiss="modal">Hủy</button>
+                <!-- [ROLE:ADMIN | branch/list.html] [BRN-15] [Button] Thêm chi nhánh | [Nối BE: Submit form] -->
                 <button type="submit" class="btn btn-primary btn-vua">
                     <i class="bi bi-check-lg me-1"></i>Thêm chi nhánh
                 </button>

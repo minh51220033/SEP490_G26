@@ -126,6 +126,7 @@
                     <span th:text="${error}">Đã xảy ra lỗi.</span>
                 </div>
 
+                <!-- [ROLE:USER | profile/complete.html] [PRF-CMP-01] [Form] Xóa hồ sơ này | [Nối BE: POST /profile/complete] -->
                 <form th:action="@{/profile/complete}" method="post" enctype="multipart/form-data" id="completeForm">
 
                     <div id="profilesContainer">
@@ -219,6 +220,7 @@
                             <i class="bi bi-person-plus-fill"></i><span>Thêm hồ sơ người thân khác</span>
                         </button>
 
+                        <!-- [ROLE:USER | profile/complete.html] [PRF-CMP-02] [Button] Hoàn tất &amp; Bắt đầu sử dụng | [Nối BE: Submit form] -->
                         <button type="submit"
                             class="btn btn-primary px-4 py-2 fw-bold d-inline-flex align-items-center gap-2 rounded-3 shadow-sm"
                             style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">

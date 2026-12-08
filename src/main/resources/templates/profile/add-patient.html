@@ -93,11 +93,13 @@
                 <div class="ap-card__body">
                     <div th:if="${branch == null}" class="text-center py-4">
                         <p class="text-muted mb-3">Vui lòng chọn cơ sở khám chữa bệnh cho tài khoản trước khi thêm hồ sơ bệnh nhân mới.</p>
+                        <!-- [ROLE:PATIENT | profile/add-patient.html] [PRF-PAT-01] [Button] Thiết lập cơ sở khám ngay | [Nối BE: GET /profile/change-branch] -->
                         <a th:href="@{/profile/change-branch}" class="btn btn-primary">
                             <i class="bi bi-buildings me-1"></i>Thiết lập cơ sở khám ngay
                         </a>
                     </div>
 
+                    <!-- [ROLE:PATIENT | profile/add-patient.html] [PRF-PAT-02] [Form] add-patient | [Nối BE: POST /profile/add-patient] -->
                     <form th:if="${branch != null}"
                           th:action="@{/profile/add-patient}"
                           method="post"
@@ -168,6 +170,7 @@
 
                         <div class="d-flex justify-content-end gap-2 pt-3 border-top">
                             <a th:href="@{/profile}" class="btn btn-outline-secondary px-3">Hủy</a>
+                            <!-- [ROLE:PATIENT | profile/add-patient.html] [PRF-PAT-03] [Button] Tạo hồ sơ bệnh nhân | [Nối BE: Submit form] -->
                             <button type="submit" class="btn btn-primary px-4 fw-semibold">
                                 <i class="bi bi-check2-circle me-1"></i> Tạo hồ sơ bệnh nhân
                             </button>

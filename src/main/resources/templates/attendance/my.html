@@ -339,18 +339,18 @@
 
 
 
-            <!-- TIÊU ĐỀ TRANG: KẾT HỢP LỊCH LÀM VIỆC & CHẤM CÔNG CỦA TÔI (DUY NHẤT 1 TAB) -->
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 pb-1">
+            <!-- TIÊU ĐỀ TRANG: KẾT HỢP LỊCH LÀM VIỆC & CHẤM CÔNG CỦA TÔI (ĐỒNG BỘ PIXEL VỚI ĐƠN NGHỈ PHÉP) -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 pb-1" style="min-height: 44px;">
                 <div class="d-flex align-items-center gap-3">
                     <div class="dv-header-icon" style="background: linear-gradient(135deg, #0284c7, #1d4ed8); color: white; width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; margin-right: 4px;">
                         <i class="bi bi-calendar-check-fill"></i>
                     </div>
                     <div>
-                        <h1 class="dv-page-title mb-0" style="font-size: 17px; font-weight: 800; line-height: 1.2;">Lịch làm việc &amp; Chấm công của tôi</h1>
-                        <p class="dv-page-subtitle mb-0 text-muted" style="font-size: 12px;" th:if="${staff != null}">
+                        <h1 class="dv-page-title mb-0" style="font-size: 17px; font-weight: 800; line-height: 1.25;">Lịch làm việc &amp; Chấm công của tôi</h1>
+                        <p class="dv-page-subtitle mb-0 text-muted" style="font-size: 12px; line-height: 1.4;" th:if="${staff != null}">
                             Tuần <strong class="text-primary" th:text="${#temporals.format(monday, 'dd/MM/yyyy')} + ' - ' + ${#temporals.format(monday.plusDays(6), 'dd/MM/yyyy')}">09/11/2026 - 15/11/2026</strong> · <strong class="text-dark" th:text="${staff.fullName}">BS. Test Nha Khoa</strong> (<span th:text="${staff.staffCode}">BS-TEST</span>)
                         </p>
-                        <p class="dv-page-subtitle mb-0 text-muted" style="font-size: 12px;" th:if="${staff == null}">
+                        <p class="dv-page-subtitle mb-0 text-muted" style="font-size: 12px; line-height: 1.4;" th:if="${staff == null}">
                             Lịch làm việc ca trực và ghi nhận thời gian chấm công cá nhân
                         </p>
                     </div>
@@ -365,14 +365,14 @@
             <!-- THANH 2 TAB CHUYỂN NHANH: LỊCH LÀM VIỆC & CHẤM CÔNG | YÊU CẦU NGHỈ / KHÓA LỊCH -->
             <div class="d-flex flex-wrap align-items-center gap-2 mb-3 pb-2 border-bottom" style="border-color: #e2e8f0 !important;">
                 <a th:href="@{/attendance/my}"
-                   class="btn btn-sm fw-bold px-3 py-1.5 rounded-3 d-inline-flex align-items-center gap-1.5"
-                   style="background: #0284c7; color: #fff; border: 1px solid #0284c7; font-size: 13px;">
+                   class="btn btn-sm fw-semibold px-3 py-1 rounded-3 d-inline-flex align-items-center gap-2"
+                   style="height: 34px; background: #0284c7; color: #fff; border: 1px solid #0284c7; font-size: 13px;">
                     <i class="bi bi-calendar-check"></i><span>Lịch làm việc &amp; Chấm công</span>
                 </a>
                 <a th:href="@{/doctor/leave-requests}"
                    th:if="${permissionCodes != null and #lists.contains(permissionCodes, 'HR_LEAVE_REQUESTS')}"
-                   class="btn btn-sm fw-semibold px-3 py-1.5 rounded-3 d-inline-flex align-items-center gap-1.5"
-                   style="background: #ffffff; color: #475569; border: 1px solid #cbd5e1; font-size: 13px;">
+                   class="btn btn-sm fw-semibold px-3 py-1 rounded-3 d-inline-flex align-items-center gap-2"
+                   style="height: 34px; background: #ffffff; color: #475569; border: 1px solid #cbd5e1; font-size: 13px;">
                     <i class="bi bi-calendar2-x text-primary"></i><span>Yêu cầu nghỉ / Khóa lịch</span>
                 </a>
             </div>
@@ -441,13 +441,16 @@
                             <!-- Hàng nút Check-in / Check-out + IP -->
                             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-2 border-top" style="border-color: #f1f5f9 !important;">
                                 <div class="d-flex align-items-center gap-2">
+                                    <!-- [ROLE:STAFF | attendance/my.html] [ATT-MY-01] [Form] Check-in vào ca | [Nối BE: POST /attendance/check-in] -->
                                     <form th:action="@{/attendance/check-in}" method="post" class="m-0">
+                                        <!-- [ROLE:STAFF | attendance/my.html] [ATT-MY-02] [Button] Check-in vào ca | [Nối BE: Submit form] -->
                                         <button type="submit" class="btn btn-primary fw-bold px-3 py-1 rounded-2 shadow-xs d-inline-flex align-items-center gap-2" id="btnCheckIn"
                                                 style="height: 32px; font-size: 12px; background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;"
                                                 th:disabled="${#lists.isEmpty(todayShifts) or (todayRecord != null and todayRecord.checkInAt != null and todayRecord.checkOutAt == null)}">
                                             <i class="bi bi-box-arrow-in-right"></i> Check-in vào ca
                                         </button>
                                     </form>
+                                    <!-- [ROLE:STAFF | attendance/my.html] [ATT-MY-03] [Form] Check-out tan ca | [Nối BE: POST /attendance/check-out] -->
                                     <form th:action="@{/attendance/check-out}" method="post" class="m-0">
                                         <button type="submit" class="btn btn-outline-primary fw-bold px-3 py-1 rounded-2 shadow-xs d-inline-flex align-items-center gap-2" id="btnCheckOut"
                                                 style="height: 32px; font-size: 12px;"
@@ -610,6 +613,7 @@
                         <!-- Cụm Lọc Nâng Cao + Điều hướng Tháng -->
                         <div class="d-flex align-items-center gap-2 ms-auto flex-wrap">
                             <!-- Nút Lọc nâng cao chuẩn daily-visits -->
+                            <!-- [ROLE:STAFF | attendance/my.html] [ATT-MY-04] [Button] Lọc nâng cao 1 | [Thuần FE (mở modal #myAttAdvancedFilterModal)] -->
                             <button type="button" class="dv-adv-filter-btn" data-bs-toggle="modal" data-bs-target="#myAttAdvancedFilterModal">
                                 <i class="bi bi-funnel-fill text-primary"></i>
                                 <span>Lọc nâng cao</span>
@@ -735,6 +739,7 @@
                                     </div>
                                     <div class="custom-column-footer">
                                         <button type="button" class="btn btn-sm btn-outline-secondary fw-semibold" id="btnResetColumns">Lấy lại mặc định</button>
+                                        <!-- [ROLE:STAFF | attendance/my.html] [ATT-MY-05] [Button] Áp dụng | [Nối BE: Submit form] -->
                                         <button type="button" class="btn btn-sm btn-primary fw-bold px-3" id="btnSaveColumns">Áp dụng</button>
                                     </div>
                                 </div>
@@ -743,6 +748,7 @@
                     </div>
 
                     <div class="dv-table-scroll-container">
+                        <!-- [ROLE:STAFF | attendance/my.html] [ATT-MY-06] [Table] Bảng: #, Ngày làm việc, Chi nhánh, Ca trực quy định | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                         <table class="dv-data-table" id="myAttendanceTable">
                             <thead>
                             <tr>
@@ -897,6 +903,7 @@
 </div>
 
 <!-- MODAL BỘ LỌC NÂNG CAO (ĐẶT NGOÀI .app-shell ĐỂ KHÔNG BỊ BACKDROP ĐÈ) -->
+<!-- [ROLE:STAFF | attendance/my.html] [ATT-MY-07] [Modal] Bộ lọc nâng cao lịch sử chấm công | [Thuần FE] -->
 <div class="modal fade" id="myAttAdvancedFilterModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg rounded-4">
@@ -931,6 +938,7 @@
                 </button>
                 <div class="d-flex gap-2">
                     <button type="button" class="btn btn-light fw-semibold rounded-3 px-3" data-bs-dismiss="modal">Hủy</button>
+                    <!-- [ROLE:STAFF | attendance/my.html] [ATT-MY-08] [Button] Áp dụng bộ lọc | [Nối BE: Submit form] -->
                     <button type="button" class="btn btn-primary fw-bold rounded-3 px-4" id="btnApplyMyAdvModal">
                         <i class="bi bi-check2-circle me-1"></i>Áp dụng bộ lọc
                     </button>
@@ -941,6 +949,7 @@
 </div>
 
 <!-- MODAL ĐỐI SOÁT & CHI TIẾT BẢN GHI CHẤM CÔNG CÁ NHÂN -->
+<!-- [ROLE:STAFF | attendance/my.html] [ATT-MY-09] [Modal] Đối soát chấm công ngày | [Thuần FE] -->
 <div class="modal fade" id="myRecordDetailModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg rounded-4">

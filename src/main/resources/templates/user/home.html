@@ -379,6 +379,7 @@
                        class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2" style="font-size: 13.5px;" title="Làm mới dữ liệu">
                         <i class="bi bi-arrow-clockwise"></i> Làm mới
                     </a>
+                    <!-- [ROLE:USER | user/home.html] [HOME-01] [Button] Xuất Excel (.xlsx) | [Thuần FE (mở modal #exportExcelModal)] -->
                     <button type="button" class="btn btn-success fw-bold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2"
                             data-bs-toggle="modal" data-bs-target="#exportExcelModal" style="border: none; font-size: 13.5px;">
                         <i class="bi bi-file-earmark-excel"></i> Xuất Excel (.xlsx)
@@ -430,6 +431,7 @@
 
             <!-- BỘ LỌC CHUNG THEO THỜI GIAN & THUẾ SUẤT (SCR-29.4) -->
             <div class="report-filter-bar shadow-sm" th:if="${filter != null}">
+                <!-- [ROLE:USER | user/home.html] [HOME-02] [Filter] Tìm kiếm / Lọc (reportFilterForm) | [Nối BE: GET /home] -->
                 <form id="reportFilterForm" th:action="@{/home}" method="get" class="row g-3 align-items-end">
                     <input type="hidden" name="tab" id="activeTabInput" th:value="${activeTab}">
                     <input type="hidden" name="branchId" id="branchSelect" th:value="${selectedBranchId}">
@@ -459,6 +461,7 @@
                             <button type="button" class="btn btn-outline-secondary" onclick="setDateRange('thisWeek')">Tuần này</button>
                             <button type="button" class="btn btn-outline-secondary" onclick="setDateRange('thisMonth')">Tháng này</button>
                         </div>
+                        <!-- [ROLE:USER | user/home.html] [HOME-03] [Button] Áp dụng lọc | [Nối BE: Submit form] -->
                         <button type="submit" class="btn btn-sm btn-primary-brand px-3 d-inline-flex align-items-center gap-1 shadow-sm">
                             <i class="bi bi-funnel-fill"></i> Áp dụng lọc
                         </button>
@@ -634,6 +637,7 @@
                                 </div>
 
                                 <div class="d-flex align-items-center gap-2 flex-wrap ms-auto">
+                                    <!-- [ROLE:USER | user/home.html] [HOME-04] [Button] Lọc nâng cao 0 | [Thuần FE (JS: dailyStatsToggleAdvPanel)] -->
                                     <button type="button" class="dv-adv-filter-btn" id="dailyStatsAdvBtn"
                                             onclick="dailyStatsToggleAdvPanel()">
                                         <i class="bi bi-funnel-fill text-primary"></i>
@@ -641,6 +645,7 @@
                                         <span class="dv-filter-pulse-badge d-none" id="dailyStatsAdvBadge">0</span>
                                         <i class="bi bi-chevron-down small" id="dailyStatsAdvChevron"></i>
                                     </button>
+                                    <!-- [ROLE:USER | user/home.html] [HOME-05] [Button] Xuất CSV | [Thuần FE (JS: dailyStatsExportCsv)] -->
                                     <button type="button" class="dv-toolbar-primary-btn" onclick="dailyStatsExportCsv()"
                                             title="Xuất bảng diễn biến ra file CSV">
                                         <i class="bi bi-download"></i> <span>Xuất CSV</span>
@@ -696,6 +701,7 @@
 
                         <div class="dv-grid-card">
                             <div class="dv-table-scroll-container">
+                                <!-- [ROLE:USER | user/home.html] [HOME-06] [Table] Bảng: #, Ngày, Doanh số hóa đơn, Thực thu dòng tiền | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                                 <table class="dv-data-table align-middle mb-0" id="dailyStatsTable">
                                     <thead>
                                     <tr>
@@ -873,6 +879,7 @@
                     <div class="fin-card p-4 shadow-sm mb-3">
                         <h4 class="fw-bold fs-5 text-dark mb-3">3. Bảng Cân đối Dòng tiền Thuần &amp; Thặng dư Hoạt động</h4>
                         <div class="table-responsive">
+                            <!-- [ROLE:USER | user/home.html] [HOME-07] [Table] Bảng: Chỉ tiêu Tài chính, Số tiền, Diễn giải chi tiết | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                             <table class="table table-bordered align-middle mb-0">
                                 <thead class="table-light">
                                 <tr>
@@ -940,6 +947,7 @@
                         </div>
 
                         <div class="table-responsive">
+                            <!-- [ROLE:USER | user/home.html] [HOME-08] [Table] Bảng: STT, Mã BN, Họ và Tên, Số Điện Thoại | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                             <table class="table table-hover align-middle table-report mb-0">
                                 <thead>
                                 <tr>
@@ -1097,6 +1105,7 @@
                             <span class="badge bg-light text-secondary border">Dữ liệu thực tế hồ sơ bệnh nhân</span>
                         </div>
                         <div class="table-responsive">
+                            <!-- [ROLE:USER | user/home.html] [HOME-09] [Table] Bảng: STT, Nguồn Khách Hàng, Số Bệnh Nhân, Tỷ Lệ | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                             <table class="table table-hover align-middle table-report mb-0">
                                 <thead>
                                 <tr>
@@ -1225,9 +1234,11 @@
 <!-- ========================================================================= -->
 <!-- SCR-30.2: POPUP CHỌN LOẠI BÁO CÁO & PHẠM VI XUẤT FILE EXCEL (.XLSX)       -->
 <!-- ========================================================================= -->
+<!-- [ROLE:USER | user/home.html] [HOME-10] [Modal] Tùy chọn Xuất Báo Cáo Excel (.xlsx) | [Thuần FE (mở modal) -> Nối BE: POST /admin/reports/export] -->
 <div class="modal fade" id="exportExcelModal" tabindex="-1" aria-labelledby="exportExcelModalLabel" aria-hidden="true" th:if="${isAdmin}">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content shadow">
+            <!-- [ROLE:USER | user/home.html] [HOME-11] [Filter] Tìm kiếm & Lọc dữ liệu | [Nối BE: GET /admin/reports/export] -->
             <form th:action="@{/admin/reports/export}" method="get">
                 <div class="modal-header bg-success text-white">
                     <h5 class="modal-title fs-6 fw-bold" id="exportExcelModalLabel">
@@ -1286,6 +1297,7 @@
                 </div>
                 <div class="modal-footer bg-light">
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                    <!-- [ROLE:USER | user/home.html] [HOME-12] [Button] Tải file Excel (.xlsx) | [Nối BE: Submit form] -->
                     <button type="submit" class="btn btn-success btn-sm px-3 d-inline-flex align-items-center gap-1 shadow-sm">
                         <i class="bi bi-download"></i> Tải file Excel (.xlsx)
                     </button>

@@ -59,13 +59,32 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
     }
 
     @Override
-    @Transactional(readOnly = true)
     public List<BranchBankAccountDTO> getAccountsByBranch(Long branchId) {
         List<Branch> branches;
         if (branchId != null) {
             branches = branchRepository.findById(branchId).map(List::of).orElse(List.of());
         } else {
             branches = branchRepository.findAllByOrderByBranchNameAsc();
+        }
+
+        // Tự động cấp accountId cho các bản ghi JSON cũ bị thiếu ID để Sửa/Ngừng/Xóa không bị lỗi /admin/bank-accounts//delete
+        long nextId = -1L;
+        for (Branch branch : branches) {
+            List<BranchBankAccountVO> raw = branch.getBankAccountsSafe();
+            boolean mutated = false;
+            for (BranchBankAccountVO b : raw) {
+                if (b != null && b.getAccountId() == null) {
+                    if (nextId < 0) {
+                        nextId = nextAccountId();
+                    }
+                    b.setAccountId(nextId++);
+                    mutated = true;
+                }
+            }
+            if (mutated) {
+                branch.setBankAccounts(new ArrayList<>(raw));
+                branchRepository.saveAndFlush(branch);
+            }
         }
 
         List<BranchBankAccountDTO> dtos = new ArrayList<>();
@@ -326,8 +345,13 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
         Map<String, Object> oldState = captureState(branch, account);
 
         account.setIsActive(active);
-        if (!active && Boolean.TRUE.equals(account.getIsDefault())) {
+        boolean wasDefault = Boolean.TRUE.equals(account.getIsDefault());
+        if (!active && wasDefault) {
             account.setIsDefault(false);
+            accounts.stream()
+                    .filter(a -> !Objects.equals(a.getAccountId(), accountId) && Boolean.TRUE.equals(a.getIsActive()))
+                    .min(accountComparator())
+                    .ifPresent(nextDefault -> nextDefault.setIsDefault(true));
         }
         account.setUpdatedAt(LocalDateTime.now());
 
@@ -385,7 +409,14 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
         }
 
         Map<String, Object> oldState = captureState(branch, account);
+        boolean wasDefault = Boolean.TRUE.equals(account.getIsDefault());
         accounts.removeIf(a -> Objects.equals(a.getAccountId(), accountId));
+        if (wasDefault) {
+            accounts.stream()
+                    .filter(a -> Boolean.TRUE.equals(a.getIsActive()))
+                    .min(accountComparator())
+                    .ifPresent(nextDefault -> nextDefault.setIsDefault(true));
+        }
         branch.setBankAccounts(accounts);
         branchRepository.saveAndFlush(branch);
 
@@ -511,8 +542,19 @@ public class BranchBankAccountServiceImpl implements BranchBankAccountService {
 
         transferContent = sanitizeTransferContent(transferContent);
 
+        if (selectedAccount.getBankBin() == null || selectedAccount.getBankBin().isBlank()
+                || selectedAccount.getAccountNumber() == null || selectedAccount.getAccountNumber().isBlank()) {
+            return PaymentQrInfoDTO.builder()
+                    .success(false)
+                    .branchId(branchId)
+                    .branchName(branch.getBranchName())
+                    .errorMessage("Tài khoản ngân hàng mặc định của chi nhánh đang thiếu Mã BIN hoặc Số tài khoản. Vui lòng cập nhật lại thông tin tài khoản.")
+                    .build();
+        }
+
         String encodedContent = URLEncoder.encode(transferContent, StandardCharsets.UTF_8);
-        String encodedHolder = URLEncoder.encode(selectedAccount.getAccountHolderName(), StandardCharsets.UTF_8);
+        String holderSafe = selectedAccount.getAccountHolderName() != null ? selectedAccount.getAccountHolderName() : "";
+        String encodedHolder = URLEncoder.encode(holderSafe, StandardCharsets.UTF_8);
         String qrUrl = String.format(
                 "https://img.vietqr.io/image/%s-%s-compact2.png?amount=%s&addInfo=%s&accountName=%s",
                 selectedAccount.getBankBin(),

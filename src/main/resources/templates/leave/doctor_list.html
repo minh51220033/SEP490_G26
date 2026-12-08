@@ -82,20 +82,27 @@
                     position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
                     color: #94a3b8; font-size: 13px; pointer-events: none;
                 }
+                body.staff-page-body .app-content,
+                body.account-page-body .app-content {
+                    overflow-y: auto !important;
+                    overflow-x: hidden !important;
+                    gap: 0 !important;
+                    display: block !important;
+                }
             </style>
 
             <!-- 1. TIÊU ĐỀ TRANG ĐỒNG BỘ 100% VỚI LỊCH LÀM VIỆC & CHẤM CÔNG -->
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 pb-1">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3 pb-1" style="min-height: 44px;">
                 <div class="d-flex align-items-center gap-3">
                     <div class="dv-header-icon" style="background: linear-gradient(135deg, #0284c7, #1d4ed8); color: white; width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; margin-right: 4px;">
                         <i class="bi bi-calendar-x-fill"></i>
                     </div>
                     <div>
-                        <h1 class="dv-page-title mb-0" style="font-size: 17px; font-weight: 800; line-height: 1.2;">Đơn xin nghỉ phép &amp; Khóa lịch Bác sĩ</h1>
-                        <p class="dv-page-subtitle mb-0 text-muted" style="font-size: 12px;">
+                        <h1 class="dv-page-title mb-0" style="font-size: 17px; font-weight: 800; line-height: 1.25;">Đơn xin nghỉ phép &amp; Khóa lịch Bác sĩ</h1>
+                        <p class="dv-page-subtitle mb-0 text-muted" style="font-size: 12px; line-height: 1.4;">
                             <span th:if="${doctor != null}">
                                 Bác sĩ: <strong class="text-dark" th:text="${doctor.fullName}">Bác sĩ</strong> (<span th:text="${doctor.staffCode}">BS001</span>) ·
-                                Chuyên khoa: <span class="badge bg-light text-primary border" th:text="${doctor.specialty != null ? doctor.specialty : 'Nha khoa tổng quát'}">Tổng quát</span>
+                                Chuyên khoa: <strong class="text-primary" th:text="${doctor.specialty != null ? doctor.specialty : 'Nha khoa tổng quát'}">Tổng quát</strong>
                             </span>
                             <span th:if="${doctor == null}" class="text-danger">Tài khoản chưa liên kết hồ sơ Bác sĩ</span>
                         </p>
@@ -104,6 +111,7 @@
 
                 <div class="d-flex align-items-center gap-2 flex-shrink-0 flex-wrap">
                     <div th:replace="~{fragments/header :: branchSelectInline}"></div>
+                    <!-- [ROLE:DOCTOR | leave/doctor_list.html] [LEV-DOC-01] [Button] Gửi yêu cầu nghỉ / Khóa lịch | [Thuần FE (mở modal #createLeaveModal)] -->
                     <button type="button" class="btn btn-primary fw-bold px-3 py-1 rounded-3 shadow-xs d-inline-flex align-items-center gap-2"
                             style="height: 32px; font-size: 12.5px; background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;"
                             data-bs-toggle="modal" data-bs-target="#createLeaveModal"
@@ -117,12 +125,12 @@
             <div class="d-flex flex-wrap align-items-center gap-2 mb-3 pb-2 border-bottom" style="border-color: #e2e8f0 !important;">
                 <a th:href="@{${permissionCodes != null and #lists.contains(permissionCodes, 'HR_MY_ATTENDANCE') ? '/attendance/my' : '/schedules/my'}}"
                    class="btn btn-sm fw-semibold px-3 py-1 rounded-3 d-inline-flex align-items-center gap-2"
-                   style="background: #ffffff; color: #475569; border: 1px solid #cbd5e1; font-size: 13px;">
+                   style="height: 34px; background: #ffffff; color: #475569; border: 1px solid #cbd5e1; font-size: 13px;">
                     <i class="bi bi-calendar-check text-primary"></i><span>Lịch làm việc &amp; Chấm công</span>
                 </a>
                 <a th:href="@{/doctor/leave-requests}"
-                   class="btn btn-sm fw-bold px-3 py-1 rounded-3 d-inline-flex align-items-center gap-2"
-                   style="background: #0284c7; color: #fff; border: 1px solid #0284c7; font-size: 13px;">
+                   class="btn btn-sm fw-semibold px-3 py-1 rounded-3 d-inline-flex align-items-center gap-2"
+                   style="height: 34px; background: #0284c7; color: #fff; border: 1px solid #0284c7; font-size: 13px;">
                     <i class="bi bi-calendar2-x"></i><span>Yêu cầu nghỉ / Khóa lịch</span>
                 </a>
             </div>
@@ -207,6 +215,7 @@
 
             <div class="staff-table-card p-3">
                 <div class="dv-table-scroll-container rounded-3 border">
+                    <!-- [ROLE:DOCTOR | leave/doctor_list.html] [LEV-DOC-02] [Table] Bảng: #, Cơ sở, Thời gian nghỉ, Ca trực | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                     <table class="dv-data-table align-middle mb-0" id="doctorLeaveTable">
                         <thead>
                             <tr>
@@ -249,6 +258,7 @@
                                     <div class="d-flex flex-column align-items-center gap-2">
                                         <i class="bi bi-calendar-check text-secondary" style="font-size: 2.2rem; opacity: 0.5;"></i>
                                         <span>Bạn chưa có đơn xin nghỉ phép nào.</span>
+                                        <!-- [ROLE:DOCTOR | leave/doctor_list.html] [LEV-DOC-03] [Button] Tạo đơn ngay | [Thuần FE (mở modal #createLeaveModal)] -->
                                         <button type="button" class="btn btn-sm btn-outline-primary mt-1"
                                                 data-bs-toggle="modal" data-bs-target="#createLeaveModal"
                                                 th:disabled="${doctor == null}">
@@ -260,7 +270,7 @@
                             <tr th:each="r, iter : ${requests}" class="dv-data-row leave-row"
                                 th:attr="data-status=${r.status.name()},
                                          data-search=|${r.branch.branchName} ${r.reason} ${r.reviewNote != null ? r.reviewNote : ''}|">
-                                <td class="text-center text-muted fw-semibold" th:text="${iter.count}">1</td>
+                                <td class="text-center text-muted fw-semibold row-stt-index" th:text="${iter.count}">1</td>
                                 <td class="overflow-hidden">
                                     <span class="fw-semibold text-dark text-truncate d-block" th:text="${r.branch.branchName}" th:title="${r.branch.branchName}">Cơ sở Đống Đa</span>
                                 </td>
@@ -322,6 +332,7 @@
                                 </td>
                                 <td class="text-center">
                                     <div class="dv-actions-cell-always" th:if="${r.status.name() == 'PENDING'}">
+                                        <!-- [ROLE:DOCTOR | leave/doctor_list.html] [LEV-DOC-04] [Form] Hủy đơn | [Nối BE: POST /doctor/leave-requests/{id}/cancel] -->
                                         <form th:action="@{/doctor/leave-requests/{id}/cancel(id=${r.leaveId})}"
                                               method="post" class="d-inline m-0"
                                               onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn xin nghỉ phép này?');">
@@ -347,6 +358,44 @@
                         </tbody>
                     </table>
                 </div>
+
+                <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+                <div class="cv-pagination-footer">
+                    <div class="cv-pagination-left">
+                        Tổng số: <strong id="totalItemsCount" th:text="${requests != null ? requests.size() : 0}">0</strong> đơn
+                    </div>
+
+                    <div class="cv-pagination-right">
+                        <div class="cv-page-size-wrapper">
+                            <span>Số dòng/trang</span>
+                            <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang">
+                                <option value="10" selected>10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                            </select>
+                        </div>
+
+                        <div class="cv-page-range">
+                            <span id="fromItemText">0</span> - <span id="toItemText">0</span>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-1">
+                            <button type="button" id="btnFirstPage" class="cv-nav-btn disabled" title="Trang đầu">
+                                <i class="bi bi-chevron-bar-left"></i>
+                            </button>
+                            <button type="button" id="btnPrevPage" class="cv-nav-btn disabled" title="Trang trước">
+                                <i class="bi bi-chevron-left"></i>
+                            </button>
+                            <button type="button" id="btnNextPage" class="cv-nav-btn disabled" title="Trang sau">
+                                <i class="bi bi-chevron-right"></i>
+                            </button>
+                            <button type="button" id="btnLastPage" class="cv-nav-btn disabled" title="Trang cuối">
+                                <i class="bi bi-chevron-bar-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
 
                     </main>
@@ -356,9 +405,11 @@
 <!-- ============================================================= -->
             <!-- 4. MODAL GỬI YÊU CẦU NGHỈ PHÉP / KHÓA LỊCH (SCR-42.1) -->
             <!-- ============================================================= -->
+            <!-- [ROLE:DOCTOR | leave/doctor_list.html] [LEV-DOC-05] [Modal] Gửi yêu cầu nghỉ phép / Khóa lịch khám (SCR-42.1) | [Thuần FE (mở modal) -> Nối BE: POST /doctor/leave-requests] -->
             <div class="modal fade" id="createLeaveModal" tabindex="-1" aria-labelledby="createLeaveModalLabel" aria-hidden="true">
                 <div class="modal-dialog modal-dialog-centered modal-lg">
                     <div class="modal-content border-0 shadow">
+                        <!-- [ROLE:DOCTOR | leave/doctor_list.html] [LEV-DOC-06] [Form] leaveRequestForm | [Nối BE: POST /doctor/leave-requests] -->
                         <form th:action="@{/doctor/leave-requests}" method="post" id="leaveRequestForm">
                             <div class="modal-header bg-light border-bottom py-3">
                                 <div class="d-flex align-items-center gap-2">
@@ -457,6 +508,7 @@
                                                     Vui lòng đánh dấu chọn <strong>"Nghỉ đột xuất / Khẩn cấp"</strong> dưới đây.
                                                 </div>
                                             </div>
+                                            <!-- [ROLE:DOCTOR | leave/doctor_list.html] [LEV-DOC-07] [Button] Đồng ý đánh dấu | [Nối BE: Submit form] -->
                                             <button type="button" class="btn btn-sm btn-danger py-1 px-2" id="autoCheckEmergencyBtn" style="font-size: 0.75rem;">
                                                 Đồng ý đánh dấu
                                             </button>
@@ -492,6 +544,7 @@
 
                             <div class="modal-footer bg-light border-top py-2 px-3">
                                 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                                <!-- [ROLE:DOCTOR | leave/doctor_list.html] [LEV-DOC-08] [Button] Gửi đơn xin nghỉ | [Nối BE: Submit form] -->
                                 <button type="submit" class="btn btn-primary btn-sm px-3">
                                     <i class="bi bi-send me-1"></i> Gửi đơn xin nghỉ
                                 </button>
@@ -587,24 +640,72 @@
                         loadShifts(branchSelect.value, prevShiftId);
                     }
 
-                    // Lọc nhanh theo thẻ KPI trạng thái & ô tìm kiếm
+                    // Lọc nhanh theo thẻ KPI trạng thái, ô tìm kiếm & phân trang phía client
                     const kpiCards = document.querySelectorAll('.leave-kpi-card');
                     const searchInput = document.getElementById('leaveSearchInput');
-                    const leaveRows = document.querySelectorAll('.leave-row');
+                    const leaveRows = Array.from(document.querySelectorAll('.leave-row'));
                     const visibleCountEl = document.getElementById('leaveVisibleCount');
-                    let selectedStatus = '';
+                    const totalItemsCountEl = document.getElementById('totalItemsCount');
+                    const pageSizeSelect = document.getElementById('pageSizeSelect');
+                    const fromItemText = document.getElementById('fromItemText');
+                    const toItemText = document.getElementById('toItemText');
+                    const btnFirst = document.getElementById('btnFirstPage');
+                    const btnPrev = document.getElementById('btnPrevPage');
+                    const btnNext = document.getElementById('btnNextPage');
+                    const btnLast = document.getElementById('btnLastPage');
 
-                    function applyLeaveFilters() {
+                    let selectedStatus = '';
+                    let currentPage = 0;
+                    let pageSize = parseInt(pageSizeSelect?.value || '10', 10) || 10;
+
+                    function setNavDisabled(btn, cond) {
+                        if (!btn) return;
+                        btn.disabled = cond;
+                        btn.classList.toggle('disabled', cond);
+                    }
+
+                    function applyLeaveFilters(resetPage = false) {
+                        if (resetPage) currentPage = 0;
                         const kw = (searchInput?.value || '').trim().toLowerCase();
-                        let shown = 0;
+                        const matchedRows = [];
+
                         leaveRows.forEach(row => {
                             const matchStatus = !selectedStatus || row.dataset.status === selectedStatus;
                             const matchKw = !kw || (row.dataset.search || '').toLowerCase().includes(kw);
-                            const visible = matchStatus && matchKw;
-                            row.style.display = visible ? '' : 'none';
-                            if (visible) shown++;
+                            if (matchStatus && matchKw) {
+                                matchedRows.push(row);
+                            } else {
+                                row.style.display = 'none';
+                            }
                         });
-                        if (visibleCountEl) visibleCountEl.textContent = `Hiển thị ${shown} đơn`;
+
+                        const total = matchedRows.length;
+                        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+                        if (currentPage >= totalPages) currentPage = totalPages - 1;
+                        if (currentPage < 0) currentPage = 0;
+
+                        const startIdx = currentPage * pageSize;
+                        const endIdx = Math.min(startIdx + pageSize, total);
+
+                        matchedRows.forEach((row, idx) => {
+                            if (idx >= startIdx && idx < endIdx) {
+                                row.style.display = '';
+                                const sttEl = row.querySelector('.row-stt-index');
+                                if (sttEl) sttEl.textContent = (idx + 1);
+                            } else {
+                                row.style.display = 'none';
+                            }
+                        });
+
+                        if (visibleCountEl) visibleCountEl.textContent = `Hiển thị ${total} đơn`;
+                        if (totalItemsCountEl) totalItemsCountEl.textContent = total;
+                        if (fromItemText) fromItemText.textContent = total === 0 ? 0 : (startIdx + 1);
+                        if (toItemText) toItemText.textContent = endIdx;
+
+                        setNavDisabled(btnFirst, currentPage <= 0 || total === 0);
+                        setNavDisabled(btnPrev, currentPage <= 0 || total === 0);
+                        setNavDisabled(btnNext, currentPage >= totalPages - 1 || total === 0);
+                        setNavDisabled(btnLast, currentPage >= totalPages - 1 || total === 0);
                     }
 
                     kpiCards.forEach(card => {
@@ -612,10 +713,28 @@
                             selectedStatus = this.dataset.statusVal || '';
                             kpiCards.forEach(c => c.classList.remove('active-kpi'));
                             this.classList.add('active-kpi');
-                            applyLeaveFilters();
+                            applyLeaveFilters(true);
                         });
                     });
-                    searchInput?.addEventListener('input', applyLeaveFilters);
+                    searchInput?.addEventListener('input', () => applyLeaveFilters(true));
+                    pageSizeSelect?.addEventListener('change', function () {
+                        pageSize = parseInt(this.value, 10) || 10;
+                        applyLeaveFilters(true);
+                    });
+                    btnFirst?.addEventListener('click', () => { currentPage = 0; applyLeaveFilters(false); });
+                    btnPrev?.addEventListener('click', () => { if (currentPage > 0) { currentPage--; applyLeaveFilters(false); } });
+                    btnNext?.addEventListener('click', () => { currentPage++; applyLeaveFilters(false); });
+                    btnLast?.addEventListener('click', () => {
+                        const kw = (searchInput?.value || '').trim().toLowerCase();
+                        const total = leaveRows.filter(row =>
+                            (!selectedStatus || row.dataset.status === selectedStatus)
+                            && (!kw || (row.dataset.search || '').toLowerCase().includes(kw))
+                        ).length;
+                        currentPage = Math.max(0, Math.ceil(total / pageSize) - 1);
+                        applyLeaveFilters(false);
+                    });
+
+                    applyLeaveFilters(false);
 
                     // Tự động mở lại modal nếu server trả về lỗi
                     const hasError = /*[[${errorMessage != null}]]*/ false;

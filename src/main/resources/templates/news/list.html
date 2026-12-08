@@ -45,6 +45,7 @@
 
             <!-- THANH TÌM KIẾM TIN TỨC GỌN 1 HÀNG -->
             <div class="cp-v2-toolbar">
+                <!-- [ROLE:PUBLIC | news/list.html] [NEWS-01] [Filter] Tìm kiếm & Lọc dữ liệu | [Nối BE: GET /news] -->
                 <form th:action="@{/news}" method="get" class="row g-2 align-items-center" role="search">
                     <div class="col-12 col-md-7 col-lg-8">
                         <div class="cp-v2-search-wrap">
@@ -67,6 +68,7 @@
                     </div>
 
                     <div class="col-6 col-md-2 col-lg-2 d-flex gap-2">
+                        <!-- [ROLE:PUBLIC | news/list.html] [NEWS-02] [Button] Tìm | [Nối BE: Submit form] -->
                         <button type="submit" class="cp-v2-btn-primary flex-grow-1">
                             <i class="bi bi-search"></i> Tìm
                         </button>
@@ -132,6 +134,7 @@
                 <i class="bi bi-newspaper fs-1 text-muted mb-2 d-block"></i>
                 <h6 class="fw-bold">Chưa có bài viết phù hợp</h6>
                 <p class="text-muted small mb-3">Hiện chưa có bài viết nào khớp với từ khóa tìm kiếm của bạn.</p>
+                <!-- [ROLE:PUBLIC | news/list.html] [NEWS-03] [Button] Xem tất cả tin tức | [Nối BE: GET /news] -->
                 <a th:href="@{/news}" class="cp-v2-btn-primary">
                     <i class="bi bi-arrow-counterclockwise"></i> Xem tất cả tin tức
                 </a>

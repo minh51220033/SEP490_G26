@@ -89,12 +89,27 @@ public class LeaveRequestService {
 
         ShiftCode shiftCode = null;
         if (shiftId != null && shiftId > 0) {
-            shiftCode = ShiftCode.fromLegacyShiftId(shiftId);
+            WorkShiftService.WorkShiftView matchedShift = null;
+            if (workShiftService != null) {
+                for (WorkShiftService.WorkShiftView ws : workShiftService.getShiftsByBranch(branchId)) {
+                    if (Objects.equals(ws.getShiftId(), shiftId)) {
+                        matchedShift = ws;
+                        break;
+                    }
+                }
+            }
+            shiftCode = matchedShift != null
+                    ? ShiftCode.fromCodeOrName(matchedShift.getShiftCode(), matchedShift.getShiftName(),
+                            matchedShift.getStartTime(), matchedShift.getEndTime())
+                    : ShiftCode.fromLegacyShiftId(shiftId);
+            LocalTime shiftEndTime = matchedShift != null && matchedShift.getEndTime() != null
+                    ? matchedShift.getEndTime()
+                    : shiftCode.getDefaultEndTime();
             if (!startDate.isEqual(endDate)) {
                 throw new IllegalArgumentException("Nếu xin nghỉ theo ca làm việc cụ thể, ngày bắt đầu và kết thúc phải cùng một ngày.");
             }
-            if (startDate.isEqual(today) && shiftCode.getDefaultEndTime() != null && shiftCode.getDefaultEndTime().isBefore(LocalTime.now())) {
-                throw new IllegalArgumentException("Ca làm việc này trong ngày hôm nay đã kết thúc (" + shiftCode.getDefaultEndTime() + "). Không thể nộp đơn xin nghỉ cho ca đã qua.");
+            if (startDate.isEqual(today) && shiftEndTime != null && shiftEndTime.isBefore(LocalTime.now())) {
+                throw new IllegalArgumentException("Ca làm việc này trong ngày hôm nay đã kết thúc (" + shiftEndTime + "). Không thể nộp đơn xin nghỉ cho ca đã qua.");
             }
         }
 

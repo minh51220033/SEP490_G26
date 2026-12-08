@@ -97,6 +97,12 @@ public class ReceptionService {
         if (emergency || branch == null || nowTime == null) {
             return;
         }
+        LocalDate today = LocalDate.now(clock);
+        if (!branch.isWorkingOn(today)) {
+            throw error(HttpStatus.CONFLICT,
+                    "Cơ sở " + branch.getBranchName()
+                            + " không mở cửa tiếp nhận khám vào hôm nay. Chỉ ca Cấp cứu mới được tiếp nhận vào ngày nghỉ.");
+        }
         if (branch.getOpeningTime() != null) {
             int buffer = Math.max(0, earlyCheckInBufferMinutes);
             LocalTime earliest = branch.getOpeningTime().toSecondOfDay() >= buffer * 60L

@@ -7,11 +7,16 @@ import com.cvdcms.entity.enums.ChairStatus;
 import com.cvdcms.entity.enums.ClinicResourceType;
 import com.cvdcms.repository.BranchRepository;
 import com.cvdcms.repository.ClinicResourceRepository;
+import com.cvdcms.repository.StaffShiftRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 // Nghiệp vụ quản lý Ghế nha khoa (clinic_resources type DENTAL_CHAIR) - FT40.
 @Service
@@ -20,6 +25,10 @@ public class DentalChairService {
     private final ClinicResourceRepository clinicResourceRepository;
     private final BranchRepository branchRepository;
 
+    @Autowired(required = false)
+    private StaffShiftRepository staffShiftRepository;
+
+    @Autowired
     public DentalChairService(
             ClinicResourceRepository clinicResourceRepository,
             BranchRepository branchRepository) {
@@ -85,9 +94,29 @@ public class DentalChairService {
             throw new IllegalArgumentException("Mã ghế '" + code + "' đã được dùng bởi ghế khác.");
         }
 
+        ClinicResource newRoom = resolveRoom(branchId, dto.getRoomId());
+        Long currentRoomId = chair.getRoom() != null ? chair.getRoom().getRoomId() : null;
+        Long newRoomId = newRoom != null ? newRoom.getRoomId() : null;
+        boolean roomChanged = !Objects.equals(currentRoomId, newRoomId);
+
+        if (chair.getChairStatus() == ChairStatus.IN_USE) {
+            if (roomChanged) {
+                throw new IllegalArgumentException("Không thể chuyển phòng cho ghế " + chair.getChairCode() + " khi đang có ca khám (Đang dùng).");
+            }
+            if (dto.getStatus() == ChairStatus.MAINTENANCE || dto.getStatus() == ChairStatus.INACTIVE) {
+                throw new IllegalArgumentException("Không thể chuyển ghế " + chair.getChairCode() + " sang Bảo trì / Không hoạt động khi đang có ca khám (Đang dùng).");
+            }
+        }
+        if (roomChanged) {
+            assertNoUpcomingActiveShiftsOnChair(branchId, chairId, chair.getChairCode(), "chuyển phòng cho");
+        }
+        if (dto.getStatus() == ChairStatus.MAINTENANCE || dto.getStatus() == ChairStatus.INACTIVE) {
+            assertNoUpcomingActiveShiftsOnChair(branchId, chairId, chair.getChairCode(), "bảo trì / ngừng hoạt động");
+        }
+
         chair.setChairCode(code);
         chair.setChairName(name);
-        chair.setRoom(resolveRoom(branchId, dto.getRoomId()));
+        chair.setRoom(newRoom);
         if (dto.getStatus() != null) {
             chair.setChairStatus(dto.getStatus());
         }
@@ -97,6 +126,13 @@ public class DentalChairService {
     @Transactional
     public ClinicResource updateChairStatus(Long branchId, Long chairId, ChairStatus status) {
         ClinicResource chair = getChairOfBranch(branchId, chairId);
+        if (chair.getChairStatus() == ChairStatus.IN_USE
+                && (status == ChairStatus.MAINTENANCE || status == ChairStatus.INACTIVE)) {
+            throw new IllegalArgumentException("Không thể chuyển ghế " + chair.getChairCode() + " sang Bảo trì / Không hoạt động khi đang có ca khám (Đang dùng).");
+        }
+        if (status == ChairStatus.MAINTENANCE || status == ChairStatus.INACTIVE) {
+            assertNoUpcomingActiveShiftsOnChair(branchId, chairId, chair.getChairCode(), "bảo trì / ngừng hoạt động");
+        }
         chair.setChairStatus(status);
         return clinicResourceRepository.save(chair);
     }
@@ -107,7 +143,28 @@ public class DentalChairService {
         if (chair.getChairStatus() == ChairStatus.IN_USE) {
             throw new IllegalArgumentException("Không thể xóa ghế đang có ca khám (IN_USE).");
         }
+        assertNoUpcomingActiveShiftsOnChair(branchId, chairId, chair.getChairCode(), "xóa");
         clinicResourceRepository.delete(chair);
+    }
+
+    private void assertNoUpcomingActiveShiftsOnChair(Long branchId, Long chairId, String chairCode, String actionLabel) {
+        if (staffShiftRepository == null || branchId == null || chairId == null) {
+            return;
+        }
+        LocalDate today = LocalDate.now();
+        LocalTime now = LocalTime.now();
+        long upcoming = staffShiftRepository
+                .findByBranchAndDateRangeWithDetails(branchId, today, today.plusYears(2)).stream()
+                .filter(s -> s != null && "ACTIVE".equalsIgnoreCase(s.getStatus()))
+                .filter(s -> Objects.equals(chairId, s.getChairResourceId()))
+                .filter(s -> s.getShiftDate() != null && (s.getShiftDate().isAfter(today)
+                        || (s.getShiftDate().equals(today) && (s.getEndTime() == null || s.getEndTime().isAfter(now)))))
+                .count();
+        if (upcoming > 0) {
+            throw new IllegalArgumentException(
+                    "Không thể " + actionLabel + " ghế " + chairCode + " vì đang được gán đích danh cho " + upcoming
+                            + " ca trực bác sĩ sắp tới. Vui lòng cập nhật lại phân công trên Bảng phân ca trước.");
+        }
     }
 
     private ClinicResource resolveRoom(Long branchId, Long roomId) {
