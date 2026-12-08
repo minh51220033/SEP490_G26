@@ -734,7 +734,7 @@
         <!-- ===================================================================== -->
         <div class="modal fade" id="chairsideWorkflowModal" tabindex="-1" aria-labelledby="chairsideWorkflowModalLabel"
             aria-hidden="true">
-            <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
                 <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
                     <div class="modal-header bg-white border-bottom text-dark py-3 px-4">
                         <div>
@@ -1002,7 +1002,7 @@
                             </div>
 
                             <!-- 3. SL, ĐƠN GIÁ, CHIẾT KHẤU -->
-                            <div class="row g-3 mb-3">
+                            <div class="row g-2 mb-2">
                                 <div class="col-md-4">
                                     <label class="form-label fw-bold small text-secondary">
                                         Số lượng (<span id="treatUnitBadge">Đơn vị</span>) <span
@@ -1036,7 +1036,7 @@
                             </div>
 
                             <!-- 4. BÁC SĨ & PHỤ TÁ -->
-                            <div class="row g-3 mb-3">
+                            <div class="row g-2 mb-2">
                                 <div class="col-md-6"
                                     th:with="activeDoc=${defaultActingDoctor != null ? defaultActingDoctor : (visit != null ? visit.primaryDoctor : null)}">
                                     <label class="form-label fw-bold small text-secondary">
@@ -1080,7 +1080,7 @@
                                     placeholder="Ví dụ: Lắp 2 răng sứ Titan R16 khít sát, cắn khớp tốt, dặn tái khám sau 1 tuần..."></textarea>
                             </div>
                         </div>
-                        <div class="modal-footer bg-white border-top px-4 py-3">
+                        <div class="modal-footer bg-white border-top px-3 py-2">
                             <button type="button" class="btn btn-outline-secondary btn-sm px-3"
                                 data-bs-dismiss="modal">Đóng</button>
                             <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold"
@@ -1103,38 +1103,119 @@
         <!-- MODAL KÊ ĐƠN THUỐC (SCR-18.3 & SCR-18.4)                               -->
         <!-- Theo chuẩn giao diện CV-DCMS                         -->
         <!-- ===================================================================== -->
+        <style>
+            .med-combo {
+                position: relative;
+                display: flex;
+                align-items: stretch;
+                width: 100%;
+            }
+
+            .med-combo-input {
+                flex: 1;
+                min-width: 0;
+                height: 31px;
+                border: 1px solid #cbd5e1;
+                border-right: none;
+                border-radius: 6px 0 0 6px;
+                padding: 4px 10px;
+                font-size: 13px;
+                background: #fff;
+            }
+
+            .med-combo-input:focus {
+                outline: none;
+                border-color: #0284c7;
+            }
+
+            .med-combo-btn {
+                width: 30px;
+                background: #f8fafc;
+                border: 1px solid #cbd5e1;
+                border-radius: 0 6px 6px 0;
+                color: #64748b;
+                cursor: pointer;
+            }
+
+            .med-combo-btn:hover {
+                background: #e2e8f0;
+                color: #0f172a;
+            }
+
+            .med-combo-menu {
+                position: fixed;
+                max-height: 300px;
+                overflow-y: auto;
+                background: #fff;
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.14);
+                z-index: 20000;
+                display: none;
+            }
+
+            .med-combo-menu.show {
+                display: block;
+            }
+
+            .med-combo-item {
+                display: flex;
+                justify-content: space-between;
+                gap: 12px;
+                padding: 8px 12px;
+                font-size: 13px;
+                border-bottom: 1px solid #f1f5f9;
+                cursor: pointer;
+            }
+
+            .med-combo-item small {
+                white-space: nowrap;
+            }
+
+            .med-combo-item:hover {
+                background: #f0f9ff;
+                color: #0284c7;
+            }
+
+            #addPrescriptionModal .drug-qty.is-invalid {
+                background-image: none;
+                padding-right: 0.5rem;
+            }
+
+            .med-combo-empty {
+                padding: 10px 12px;
+                font-size: 13px;
+                color: #94a3b8;
+            }
+        </style>
         <div class="modal fade" id="addPrescriptionModal" tabindex="-1" aria-labelledby="addPrescriptionModalLabel"
             aria-hidden="true">
             <div class="modal-dialog modal-xl modal-dialog-centered">
                 <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
-                    <div class="modal-header bg-white border-bottom text-dark px-4 py-3">
+                    <div class="modal-header bg-white border-bottom text-dark px-3 py-2">
                         <div>
                             <h5 class="modal-title fs-6 fw-bold d-flex align-items-center gap-2 mb-0"
                                 id="addPrescriptionModalLabel">
                                 <i class="bi bi-capsule text-primary"></i>
                                 <span id="prescModalTitleText">Kê đơn thuốc (SCR-18.3 &amp; SCR-18.4)</span>
                             </h5>
-                            <small class="df-meta-tertiary">Tra cứu tồn kho chi nhánh (chỉ xem) — lưu đơn không trừ kho,
-                                Kế toán sẽ quyết định mua tại phòng khám &amp; xuất kho FEFO khi lập hóa đơn</small>
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <form id="prescriptionForm" onsubmit="submitPrescription(event)">
-                        <div class="modal-body p-4">
+                        <div class="modal-body px-3 py-3">
                             <input type="hidden" id="prescVisitId" th:value="${visit.visitId}">
                             <input type="hidden" id="prescEditId" value="">
-                            <div id="prescStockErrorBanner" class="alert alert-danger d-none py-2 px-3 mb-3 small"
-                                role="alert"></div>
 
                             <!-- 1. TÊN ĐƠN THUỐC -->
-                            <div class="mb-3">
+                            <div class="mb-2">
                                 <label class="form-label fw-bold small text-secondary">Tên đơn thuốc</label>
                                 <input type="text" class="form-control" id="prescTitle"
                                     placeholder="VD: Đơn sau nhổ răng khôn - để trống cũng được">
                             </div>
 
                             <!-- 3. BÁC SĨ KÊ ĐƠN, NGÀY KÊ, GIỜ KÊ -->
-                            <div class="row g-3 mb-3">
+                            <div class="row g-2 mb-2">
                                 <div class="col-md-6"
                                     th:with="activeDoc=${defaultActingDoctor != null ? defaultActingDoctor : (visit != null ? visit.primaryDoctor : null)}">
                                     <label class="form-label fw-bold small text-secondary">Bác sĩ kê đơn <span
@@ -1155,13 +1236,15 @@
                                     </th:block>
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label fw-bold small text-secondary" for="prescDateTime">Thời gian kê đơn</label>
-                                    <input type="datetime-local" class="form-control bg-light" id="prescDateTime" readonly>
+                                    <label class="form-label fw-bold small text-secondary" for="prescDateTime">Thời gian
+                                        kê đơn</label>
+                                    <input type="datetime-local" class="form-control bg-light" id="prescDateTime"
+                                        readonly>
                                 </div>
                             </div>
 
                             <!-- 4. CHẨN ĐOÁN BỆNH LÝ TỰ ĐỘNG TỪ FT14 -->
-                            <div class="row g-3 mb-3">
+                            <div class="row g-2 mb-2">
                                 <div class="col-md-4">
                                     <label class="form-label fw-bold small text-secondary">Mã ICD10</label>
                                     <input type="text" class="form-control bg-light" id="prescIcdCode"
@@ -1184,13 +1267,7 @@
                                             class="text-danger">*</span>
                                     </label>
                                     <div class="d-flex align-items-center gap-2">
-                                        <div class="input-group input-group-sm" style="width: 260px;">
-                                            <span class="input-group-text bg-white"><i
-                                                    class="bi bi-search text-muted"></i></span>
-                                            <input type="text" class="form-control" id="prescMedSearchInput"
-                                                placeholder="Tìm nhanh thuốc trong kho..."
-                                                oninput="filterPrescriptionCatalogOptions(this.value)">
-                                        </div>
+
                                         <button type="button" class="btn btn-sm btn-outline-primary fw-semibold"
                                             onclick="addDrugRow()">
                                             <i class="bi bi-plus-lg"></i> Thêm dòng
@@ -1204,11 +1281,10 @@
                                                 <th style="width: 36px;" class="text-center">TT</th>
                                                 <th style="min-width: 230px;">Thuốc (Danh mục liên kết kho)</th>
                                                 <th style="min-width: 155px;">Tồn khả dụng / HSD</th>
-                                                <th style="width: 72px;" class="text-center">ĐVT</th>
-                                                <th style="width: 78px;" class="text-center">SL</th>
+                                                <th style="width: 82px;" class="text-center">ĐVT</th>
+                                                <th style="width: 120px;" class="text-center">SL</th>
                                                 <th style="width: 100px;" class="text-end">Đơn giá (đ)</th>
                                                 <th style="width: 105px;" class="text-end">Thành tiền</th>
-                                                <th>Cách dùng</th>
                                                 <th style="width: 42px;" class="text-center">Xóa</th>
                                             </tr>
                                         </thead>
@@ -1223,33 +1299,26 @@
                                                 </td>
                                                 <td class="text-end fw-bold text-success fs-6 py-2"
                                                     id="prescModalEstimatedTotal">0 đ</td>
-                                                <td colspan="2"></td>
+                                                <td></td>
                                             </tr>
                                         </tfoot>
                                     </table>
                                 </div>
-                                <div
-                                    class="df-soft-panel py-2 px-3 mt-2 mb-0 d-flex align-items-center justify-content-between df-meta-tertiary">
-                                    <div>
-                                        <i class="bi bi-box-seam-fill text-primary me-1"></i>
-                                        <strong class="text-dark">Tra cứu tồn kho chi nhánh (chỉ xem):</strong> Tồn kho
-                                        hiển thị các lô còn hạn &amp; khả dụng tại chi nhánh để bác sĩ tham khảo.
-                                        Lưu đơn thuốc không trừ kho; bộ phận Kế toán sẽ quyết định bệnh nhân mua thuốc
-                                        tại phòng khám hay mua ngoài và xuất kho FEFO khi lập hóa đơn.
-                                    </div>
-                                </div>
+                                <div id="prescStockErrorBanner" class="alert alert-danger d-none py-2 px-3 mt-2 mb-0 small"
+                                    role="alert"></div>
                             </div>
 
                             <!-- 6. LỜI DẶN & LƯU Ý CỦA BÁC SĨ -->
-                            <div class="mb-3">
-                                <label class="form-label fw-bold small text-secondary" for="prescAdviceNotes">Lời dặn &amp; Lưu ý của bác sĩ</label>
-                                <textarea class="form-control" id="prescAdviceNotes" rows="3"
+                            <div class="mb-2">
+                                <label class="form-label fw-bold small text-secondary" for="prescAdviceNotes">Lời dặn
+                                    &amp; Lưu ý của bác sĩ</label>
+                                <textarea class="form-control" id="prescAdviceNotes" rows="2"
                                     placeholder="Ví dụ: Vệ sinh răng miệng sạch sẽ, kiêng đồ cứng nóng 3 ngày đầu; ghi chú dị ứng thuốc hoặc tiền sử bệnh nền nếu có..."></textarea>
                             </div>
 
                             <!-- 7. CHỦ ĐỘNG CHỌN CHĂM SÓC SAU KÊ ĐƠN (MẶC ĐỊNH TẮT) -->
                             <div
-                                class="mt-3 p-3 rounded-3 border bg-light d-flex align-items-center justify-content-between gap-2">
+                                class="mt-2 py-2 px-3 rounded-3 border bg-light d-flex align-items-center justify-content-between gap-2">
                                 <div>
                                     <label class="form-check-label fw-bold text-dark small d-block mb-0"
                                         for="prescRequireCareToggle">
@@ -1268,7 +1337,7 @@
                             </div>
 
                         </div>
-                        <div class="modal-footer bg-white border-top px-4 py-3">
+                        <div class="modal-footer bg-white border-top px-3 py-2">
                             <button type="button" class="btn btn-outline-secondary btn-sm px-3"
                                 data-bs-dismiss="modal">Đóng</button>
                             <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold" id="submitPrescBtn">
@@ -3320,6 +3389,97 @@
             return medOptions;
         }
 
+        function renderMedComboMenu(rowIdx, showAll) {
+            const tr = document.getElementById(`drug-row-${rowIdx}`);
+            if (!tr) return null;
+            const menu = tr.querySelector('.med-combo-menu');
+            const input = tr.querySelector('.drug-search');
+            const kw = showAll ? '' : (input.value || '').trim().toLowerCase();
+            const list = (Array.isArray(availableMedications) ? availableMedications : []).filter(m =>
+                !kw || `${m.drugName || ''} ${m.drugCode || ''} ${m.activeIngredient || ''}`.toLowerCase().includes(kw));
+            menu.innerHTML = list.length ? list.map(m => {
+                const avail = Number(m.availableStock || 0);
+                const unit = m.unit || 'Viên';
+                const st = m.stockStatus === 'EXPIRED_ONLY' ? 'Chỉ còn lô hết hạn' : (avail <= 0 ? 'Hết hàng' : `Tồn: ${formatStockNumber(avail)} ${unit}`);
+                return `<div class="med-combo-item" onmousedown="event.preventDefault(); pickMedFromCombo(${rowIdx}, ${m.medicationId})"><span>${_safeEscapeHtml(medDisplayLabel(m))}</span><small class="${avail <= 0 ? 'text-danger' : 'text-muted'}">${_safeEscapeHtml(st)}</small></div>`;
+            }).join('') : '<div class="med-combo-empty">Không tìm thấy thuốc</div>';
+            return menu;
+        }
+
+        function openMedCombo(rowIdx, showAll) {
+            closeAllMedCombos();
+            const menu = renderMedComboMenu(rowIdx, showAll);
+            if (!menu) return;
+            const box = menu.parentElement.getBoundingClientRect();
+            menu.style.left = box.left + 'px';
+            menu.style.top = (box.bottom + 4) + 'px';
+            menu.style.width = Math.max(box.width, 380) + 'px';
+            menu.classList.add('show');
+        }
+
+        function closeAllMedCombos() {
+            document.querySelectorAll('.med-combo-menu.show').forEach(m => m.classList.remove('show'));
+        }
+
+        function toggleMedCombo(event, rowIdx) {
+            event.stopPropagation();
+            const tr = document.getElementById(`drug-row-${rowIdx}`);
+            const menu = tr?.querySelector('.med-combo-menu');
+            if (menu && menu.classList.contains('show')) { closeAllMedCombos(); return; }
+            openMedCombo(rowIdx, true);
+            tr?.querySelector('.drug-search')?.focus();
+        }
+
+        function pickMedFromCombo(rowIdx, medId) {
+            const tr = document.getElementById(`drug-row-${rowIdx}`);
+            if (!tr) return;
+            const selectEl = tr.querySelector('.drug-select');
+            selectEl.innerHTML = buildMedicationOptionsHtml(medId, '', '');
+            selectEl.value = String(medId);
+            onDrugSelectChange(selectEl, rowIdx);
+            closeAllMedCombos();
+        }
+
+        document.addEventListener('click', function (ev) {
+            if (!ev.target.closest('.med-combo')) closeAllMedCombos();
+        });
+        document.addEventListener('scroll', function (ev) {
+            if (!ev.target.closest || !ev.target.closest('.med-combo-menu')) closeAllMedCombos();
+        }, true);
+
+        function medDisplayLabel(m) {
+            return `${m.drugName || ''} (${m.drugCode || ''})`;
+        }
+
+        function buildMedicationDatalistHtml() {
+            if (!Array.isArray(availableMedications)) return '';
+            return availableMedications.map(m => {
+                const avail = Number(m.availableStock || 0);
+                const unit = m.unit || 'Viên';
+                const st = m.stockStatus === 'EXPIRED_ONLY' ? 'Chỉ còn lô hết hạn' : (avail <= 0 ? 'Hết hàng' : `Tồn: ${formatStockNumber(avail)} ${unit}`);
+                return `<option value="${_safeEscapeHtml(medDisplayLabel(m))}">${_safeEscapeHtml(st)}</option>`;
+            }).join('');
+        }
+
+        function onDrugSearchInput(inputEl, rowIdx) {
+            const tr = document.getElementById(`drug-row-${rowIdx}`);
+            if (!tr) return;
+            const selectEl = tr.querySelector('.drug-select');
+            const customNameInput = tr.querySelector('.drug-custom-name');
+            const val = (inputEl.value || '').trim().toLowerCase();
+            const med = Array.isArray(availableMedications)
+                ? availableMedications.find(m => medDisplayLabel(m).toLowerCase() === val) : null;
+            if (!med) {
+                selectEl.value = '';
+                if (customNameInput) customNameInput.value = '';
+                onDrugSelectChange(selectEl, rowIdx);
+                return;
+            }
+            selectEl.innerHTML = buildMedicationOptionsHtml(med.medicationId, '', '');
+            selectEl.value = String(med.medicationId);
+            onDrugSelectChange(selectEl, rowIdx);
+        }
+
         function filterPrescriptionCatalogOptions(keyword) {
             document.querySelectorAll('#prescDrugsTableBody tr').forEach(tr => {
                 const selectEl = tr.querySelector('.drug-select');
@@ -3383,14 +3543,14 @@
                 if (!medId && !customName) {
                     return;
                 }
-                if (isNaN(qty) || qty <= 0) {
+                if (isNaN(qty) || qty < 1 || !Number.isInteger(qty)) {
                     if (qtyEl) qtyEl.classList.add('is-invalid');
-                    if (warnEl) {
-                        warnEl.textContent = 'SL phải > 0';
-                        warnEl.classList.add('text-danger');
-                        warnEl.classList.remove('d-none');
-                    }
-                    errors.push('Số lượng kê phải lớn hơn 0.');
+                    errors.push('Số lượng kê phải là số nguyên dương (≥ 1).');
+                    return;
+                }
+                if (qty > 1000) {
+                    if (qtyEl) qtyEl.classList.add('is-invalid');
+                    errors.push('Số lượng kê mỗi thuốc tối đa 1000.');
                     return;
                 }
                 if (medId) {
@@ -3624,11 +3784,17 @@
             tr.innerHTML = `
             <td class="text-center fw-bold text-muted drug-tt">${tbody.children.length + 1}</td>
             <td>
-                <select class="form-select form-select-sm mb-1 drug-select" onchange="onDrugSelectChange(this, ${currentIdx})">
+                <div class="med-combo">
+                    <input type="text" class="med-combo-input drug-search" autocomplete="off" placeholder="Gõ để tìm hoặc chọn thuốc trong kho..." value="${_safeEscapeHtml(matchedMed ? medDisplayLabel(matchedMed) : (drugName || ''))}" onfocus="openMedCombo(${currentIdx}, true)" onclick="openMedCombo(${currentIdx}, true)" oninput="onDrugSearchInput(this, ${currentIdx}); openMedCombo(${currentIdx}, false)" onkeydown="if(event.key==='Escape'){closeAllMedCombos();}">
+                    <button type="button" class="med-combo-btn" tabindex="-1" title="Mở danh sách thuốc" onclick="toggleMedCombo(event, ${currentIdx})"><i class="bi bi-chevron-down"></i></button>
+                    <div class="med-combo-menu"></div>
+                </div>
+                <select class="drug-select d-none" onchange="onDrugSelectChange(this, ${currentIdx})">
                     ${medOptions}
                 </select>
-                <input type="text" class="form-control form-control-sm drug-custom-name bg-light" readonly placeholder="Tên thuốc đã chọn từ danh mục kho..." value="${_safeEscapeHtml(matchedMed ? matchedMed.drugName : (drugName || ''))}">
+                <input type="hidden" class="drug-custom-name" value="${_safeEscapeHtml(matchedMed ? matchedMed.drugName : (drugName || ''))}">
                 <input type="hidden" class="drug-code" value="${_safeEscapeHtml(matchedMed ? (matchedMed.drugCode || '') : '')}">
+                <input type="hidden" class="drug-usage" value="${_safeEscapeHtml(usage || '')}">
             </td>
             <td class="drug-stock-cell">
                 ${renderStockBadgeHtml(matchedMed, editAllowance)}
@@ -3637,17 +3803,13 @@
                 <input type="text" class="form-control form-control-sm text-center drug-unit bg-light" readonly value="${_safeEscapeHtml(unit || 'Viên')}">
             </td>
             <td>
-                <input type="number" class="form-control form-control-sm text-center fw-bold drug-qty" value="${quantity || 1}" min="0.5" step="0.5" oninput="calcPrescDrugRowTotal(${currentIdx})">
-                <div class="text-danger fw-semibold d-none drug-stock-warn" style="font-size: 11px; margin-top: 2px;"></div>
+                <input type="number" class="form-control form-control-sm text-center fw-bold drug-qty" value="${Math.max(1, Math.round(Number(quantity) || 1))}" min="1" step="1" inputmode="numeric" onkeydown="if(['.', ',', 'e', 'E', '-', '+'].includes(event.key)) event.preventDefault();" oninput="calcPrescDrugRowTotal(${currentIdx})">
             </td>
             <td>
                 <input type="number" class="form-control form-control-sm text-end drug-price bg-light" readonly value="${price || 0}" min="0" step="500" oninput="calcPrescDrugRowTotal(${currentIdx})">
             </td>
             <td class="text-end fw-semibold text-primary drug-subtotal">
                 ${new Intl.NumberFormat('vi-VN').format(lineTotal)} đ
-            </td>
-            <td>
-                <input type="text" class="form-control form-control-sm drug-usage" placeholder="Cách dùng (VD: Ngày uống 2 lần, mỗi lần 1 viên sau ăn)" value="${_safeEscapeHtml(usage || '')}">
             </td>
             <td class="text-center">
                 <button type="button" class="btn btn-sm btn-link text-danger p-0" onclick="removeDrugRow(this)">
@@ -3742,6 +3904,8 @@
             const usageInput = tr.querySelector('.drug-usage');
 
             if (customNameInput) customNameInput.value = name || '';
+            const drugSearchInput = tr.querySelector('.drug-search');
+            if (drugSearchInput) drugSearchInput.value = `${name || ''} (${code || ''})`;
             if (codeInput) codeInput.value = code || '';
             if (unitInput) unitInput.value = unit || 'Viên';
             if (usageInput && !usageInput.value) usageInput.value = usage || '';

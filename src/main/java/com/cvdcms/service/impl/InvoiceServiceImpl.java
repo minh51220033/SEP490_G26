@@ -120,9 +120,10 @@ public class InvoiceServiceImpl implements InvoiceService {
             throw new IllegalStateException("Hồ sơ nhân viên (" + staff.getStaffCode() + " - " + staff.getFullName() + ") không ở trạng thái hoạt động (ACTIVE).");
         }
 
-        boolean isAdmin = userRepository.hasActiveAdminRole(userId);
-        if (!isAdmin && branchId != null) {
-            java.util.Set<Long> activeBranches = staff.getActiveBranchIds();
+        boolean isSystemAdmin = userRepository.isSystemAdmin(userId);
+        if (!isSystemAdmin && branchId != null) {
+            java.util.Set<Long> activeBranches = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
+            activeBranches.addAll(staff.getActiveBranchIds());
             boolean hasAssignment = activeBranches.contains(branchId);
             if (!hasAssignment) {
                 boolean matchesUserBranch = activeBranches.isEmpty()

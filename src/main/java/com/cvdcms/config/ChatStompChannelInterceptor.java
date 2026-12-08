@@ -81,6 +81,9 @@ public class ChatStompChannelInterceptor implements ChannelInterceptor {
         }
 
         StompCommand command = accessor.getCommand();
+        if (command != StompCommand.CONNECT && command != StompCommand.SUBSCRIBE && command != StompCommand.SEND) {
+            return message;
+        }
         ChatStompPrincipal principal = resolvePrincipal(accessor);
 
         if (command == StompCommand.CONNECT) {
@@ -132,7 +135,9 @@ public class ChatStompChannelInterceptor implements ChannelInterceptor {
             Object unameObj = sessionAttrs.get(ChatWebSocketHandshakeInterceptor.ATTR_USERNAME);
             if (uidObj instanceof Number num && unameObj instanceof String uname) {
                 ChatStompPrincipal created = new ChatStompPrincipal(num.longValue(), uname);
-                accessor.setUser(created);
+                if (accessor.isMutable()) {
+                    accessor.setUser(created);
+                }
                 return created;
             }
         }

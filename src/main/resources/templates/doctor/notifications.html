@@ -98,6 +98,7 @@
                                 Cập nhật mới nhất dành cho tài khoản của bạn.
                             </div>
                         </div>
+                        <!-- [ROLE:BAC_SI | notifications] [NF-1] [Nút] Đánh dấu tất cả đã đọc | [Nối BE: DoctorNotificationController.markAllRead (POST /api/doctor/notifications/read-all)] -->
                         <button type="button" id="dnMarkAllBtn" class="btn btn-primary rounded-pill px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2 text-nowrap"
                                 style="background: #0284c7; border-color: #0284c7; font-size: 13.5px;"
                                 onclick="markAllDoctorNotificationsRead()">
@@ -109,6 +110,7 @@
                     <div class="dn-toolbar-card mb-3">
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                             <div class="d-flex flex-wrap align-items-center gap-2" id="dnCategoryTabs">
+                                <!-- [ROLE:BAC_SI | notifications] [NF-2] [Nút] Tất cả | [Nối BE: DoctorNotificationController.getNotifications (GET /api/doctor/notifications)] -->
                                 <button type="button"
                                         th:each="tab : ${notifTabs}"
                                         class="dn-cat-btn"
@@ -123,6 +125,7 @@
                                     <input class="form-check-input ms-0 mt-0" type="checkbox" role="switch" id="dnUnreadOnlySwitch" onchange="onToggleUnreadOnly()" style="cursor: pointer;">
                                     <label class="form-check-label small fw-semibold text-dark mb-0" for="dnUnreadOnlySwitch" style="cursor: pointer;">Chỉ hiện chưa đọc</label>
                                 </div>
+                                <!-- [ROLE:BAC_SI | notifications] [NF-3] [Nút] Làm mới | [Nối BE: DoctorNotificationController.getNotifications (GET /api/doctor/notifications)] -->
                                 <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1"
                                         onclick="loadDoctorNotifications()">
                                     <i class="bi bi-arrow-clockwise"></i><span>Làm mới</span>

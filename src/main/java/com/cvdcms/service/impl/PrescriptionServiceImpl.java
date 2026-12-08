@@ -770,8 +770,14 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             if (itemDTO.getMedicationId() == null && (itemDTO.getDrugName() == null || itemDTO.getDrugName().trim().isEmpty())) {
                 continue;
             }
-            if (itemDTO.getQuantity() == null || itemDTO.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new IllegalArgumentException("Số lượng thuốc kê đơn phải lớn hơn 0!");
+            if (itemDTO.getQuantity() == null || itemDTO.getQuantity().compareTo(BigDecimal.ONE) < 0) {
+                throw new IllegalArgumentException("Số lượng thuốc kê đơn phải lớn hơn hoặc bằng 1!");
+            }
+            if (itemDTO.getQuantity().stripTrailingZeros().scale() > 0) {
+                throw new IllegalArgumentException("Số lượng thuốc kê đơn phải là số nguyên!");
+            }
+            if (itemDTO.getQuantity().compareTo(BigDecimal.valueOf(1000)) > 0) {
+                throw new IllegalArgumentException("Số lượng thuốc kê đơn tối đa 1000!");
             }
 
             InventoryItem med = null;
