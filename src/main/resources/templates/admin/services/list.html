@@ -33,6 +33,7 @@
         <!-- DANH SÁCH DỊCH VỤ & SẢN PHẨM -->
         <section class="panel catalog-filter-panel p-0 mb-3">
           <!-- LỌC THEO NHÓM -->
+          <!-- [ROLE:ADMIN | admin/services/list] [SVC-1] [Bộ lọc] Tìm kiếm & lọc danh sách dịch vụ | [Nối BE: GET /admin/services -> AdminServiceCatalogController#listServices() -> ServiceCatalogServiceImpl#getAllServices() | Service, ServiceCategoryDTO] -->
           <form id="filterForm" th:action="@{/admin/services}" method="get" class="p-3 border-bottom">
             <input type="hidden" id="pageSizeInput" name="size" th:value="${pageSize}">
             <input type="hidden" id="pageIndexInput" name="page" th:value="${currentPage}">
@@ -97,11 +98,13 @@
 
               <!-- 5. Nút Lọc và Bỏ lọc -->
               <div class="col-auto ms-auto d-flex gap-2">
+                <!-- [ROLE:ADMIN | admin/services/list] [SVC-2] [Nút] Lọc | [Nối BE: GET /admin/services -> AdminServiceCatalogController#listServices() -> ServiceCatalogServiceImpl#getAllServices() | Service] -->
                 <button type="submit" class="btn btn-primary">
                   <i class="bi bi-funnel" aria-hidden="true"></i>
                   Lọc
                 </button>
 
+                <!-- [ROLE:ADMIN | admin/services/list] [SVC-3] [Nút] Bỏ lọc | [Nối BE: GET /admin/services -> AdminServiceCatalogController#listServices() -> ServiceCatalogServiceImpl#getAllServices() | Service] -->
                 <a th:href="@{/admin/services}" class="btn btn-outline-secondary">
                   Bỏ lọc
                 </a>
@@ -123,6 +126,7 @@
             </div>
 
             <div class="fin-topbar-right">
+              <!-- [ROLE:ADMIN | admin/services/list] [SVC-4] [Nút] Thêm dịch vụ mới | [Thuần FE: mở modal Bootstrap #createServiceModal] -->
               <button type="button" class="btn btn-primary btn-sm fw-semibold d-inline-flex align-items-center gap-1"
                 id="openCreateServiceModalBtn" data-bs-toggle="modal" data-bs-target="#createServiceModal">
                 <i class="bi bi-plus-lg" aria-hidden="true"></i>
@@ -226,20 +230,24 @@
                     <div class="d-inline-flex align-items-center justify-content-center gap-1 flex-nowrap">
 
                       <!-- Sửa: icon bút chì, viền xanh -->
+                      <!-- [ROLE:ADMIN | admin/services/list] [SVC-5] [Nút] Sửa (icon bút chì) | [Nối BE: GET /admin/services/{serviceId}/edit -> AdminServiceCatalogController#showUpdateServiceForm() -> ServiceCatalogServiceImpl#getServiceUpdateForm() | Service, ServiceUpdateDTO] -->
                       <a th:href="@{/admin/services/{id}/edit(id=${service.serviceId})}"
                         class="btn btn-sm btn-outline-primary" title="Sửa" aria-label="Sửa">
                         <i class="bi bi-pencil" aria-hidden="true"></i>
                       </a>
 
                       <!-- Cấu hình: icon bánh răng, viền xám -->
+                      <!-- [ROLE:ADMIN | admin/services/list] [SVC-6] [Nút] Cấu hình (icon bánh răng) | [Nối BE: GET /admin/services/{serviceId}/config -> AdminServiceCatalogController#showTechnicalConfigForm() -> ServiceCatalogServiceImpl#getServiceTechnicalConfig() | Service, ServiceTechnicalConfigDTO] -->
                       <a th:href="@{/admin/services/{id}/config(id=${service.serviceId})}"
                         class="btn btn-sm btn-outline-secondary" title="Cấu hình" aria-label="Cấu hình">
                         <i class="bi bi-gear" aria-hidden="true"></i>
                       </a>
 
                       <!-- Ngừng / Kích hoạt: icon tạm dừng (viền vàng) / icon phát (viền xanh lá) -->
+                      <!-- [ROLE:ADMIN | admin/services/list] [SVC-7] [Form] Đổi trạng thái dịch vụ | [Nối BE: POST /admin/services/{serviceId}/toggle -> AdminServiceCatalogController#toggleServiceStatus() -> ServiceCatalogServiceImpl#toggleServiceStatus() | Service] -->
                       <form th:action="@{/admin/services/{id}/toggle(id=${service.serviceId})}" method="post"
                         class="d-inline m-0" onsubmit="return confirm('Bạn có chắc muốn đổi trạng thái dịch vụ này?');">
+                        <!-- [ROLE:ADMIN | admin/services/list] [SVC-8] [Nút] Ngừng sử dụng / Kích hoạt (icon tạm dừng/phát) | [Nối BE: POST /admin/services/{serviceId}/toggle -> AdminServiceCatalogController#toggleServiceStatus() -> ServiceCatalogServiceImpl#toggleServiceStatus() | Service] -->
                         <button type="submit" class="btn btn-sm"
                           th:classappend="${service.status.name() == 'ACTIVE'} ? 'btn-outline-warning' : 'btn-outline-success'"
                           th:title="${service.status.name() == 'ACTIVE'} ? 'Ngừng sử dụng' : 'Kích hoạt'"
@@ -251,10 +259,12 @@
                       </form>
 
                       <!-- Xóa: icon thùng rác, viền đỏ -->
+                      <!-- [ROLE:ADMIN | admin/services/list] [SVC-9] [Form] Xóa dịch vụ | [Nối BE: POST /admin/services/{serviceId}/delete -> AdminServiceCatalogController#deleteService() -> ServiceCatalogServiceImpl#deleteService() | Service] -->
                       <form th:action="@{/admin/services/{id}/delete(id=${service.serviceId})}" method="post"
                         class="d-inline m-0" data-delete-catalog-form data-delete-kind="dịch vụ"
                         th:attr="data-delete-name=${service.serviceName}">
                         <input type="hidden" name="deleteToken" th:value="${deleteToken}">
+                        <!-- [ROLE:ADMIN | admin/services/list] [SVC-10] [Nút] Xóa (icon thùng rác) | [Nối BE: POST /admin/services/{serviceId}/delete -> AdminServiceCatalogController#deleteService() -> ServiceCatalogServiceImpl#deleteService() | Service] -->
                         <button type="submit" class="btn btn-sm btn-outline-danger" title="Xóa" aria-label="Xóa">
                           <i class="bi bi-trash" aria-hidden="true"></i>
                         </button>
@@ -292,11 +302,13 @@
                       </p>
 
                       <div class="d-flex justify-content-center gap-2 mt-2">
+                        <!-- [ROLE:ADMIN | admin/services/list] [SVC-11] [Nút] Xóa bộ lọc | [Nối BE: GET /admin/services -> AdminServiceCatalogController#listServices() -> ServiceCatalogServiceImpl#getAllServices() | Service] -->
                         <a th:if="${hasFilter}" th:href="@{/admin/services}" class="btn btn-sm btn-outline-secondary">
                           <i class="bi bi-arrow-counterclockwise me-1"></i>
                           Xóa bộ lọc
                         </a>
 
+                        <!-- [ROLE:ADMIN | admin/services/list] [SVC-12] [Nút] Thêm dịch vụ mới (trạng thái trống) | [Thuần FE: mở modal Bootstrap #createServiceModal] -->
                         <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal"
                           data-bs-target="#createServiceModal">
                           <i class="bi bi-plus-lg me-1"></i>
@@ -322,6 +334,7 @@
               <!-- Dropdown chọn số dòng/trang -->
               <div class="cv-page-size-wrapper">
                 <span>Số dòng/trang</span>
+                <!-- [ROLE:ADMIN | admin/services/list] [SVC-13] [Bộ lọc] Số dòng/trang | [Thuần FE: cập nhật #pageSizeInput, reset page=0 và submit #filterForm gọi GET /admin/services] -->
                 <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select"
                   aria-label="Số dòng trên mỗi trang">
                   <option value="10" th:selected="${pageSize == 10}">10</option>
@@ -337,16 +350,19 @@
               <!-- Cụm 4 nút phân trang (|< < > >|) -->
               <div class="d-flex align-items-center gap-1">
                 <!-- 1. Về trang đầu -->
+                <!-- [ROLE:ADMIN | admin/services/list] [SVC-14] [Link] Trang đầu | [Nối BE: GET /admin/services?page=0 -> AdminServiceCatalogController#listServices() -> ServiceCatalogServiceImpl#getAllServices() | Service] -->
                 <a th:href="@{/admin/services(page=0, size=${pageSize}, q=${keyword}, categoryId=${selectedCategoryId}, status=${selectedStatus}, kind=${selectedKind}, type=${selectedServiceType})}"
                   class="cv-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''" title="Trang đầu">
                   <i class="bi bi-chevron-bar-left"></i>
                 </a>
                 <!-- 2. Trang trước -->
+                <!-- [ROLE:ADMIN | admin/services/list] [SVC-15] [Link] Trang trước | [Nối BE: GET /admin/services?page={prev} -> AdminServiceCatalogController#listServices() -> ServiceCatalogServiceImpl#getAllServices() | Service] -->
                 <a th:href="@{/admin/services(page=${currentPage - 1}, size=${pageSize}, q=${keyword}, categoryId=${selectedCategoryId}, status=${selectedStatus}, kind=${selectedKind}, type=${selectedServiceType})}"
                   class="cv-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''" title="Trang trước">
                   <i class="bi bi-chevron-left"></i>
                 </a>
                 <!-- 3. Trang sau -->
+                <!-- [ROLE:ADMIN | admin/services/list] [SVC-16] [Link] Trang sau | [Nối BE: GET /admin/services?page={next} -> AdminServiceCatalogController#listServices() -> ServiceCatalogServiceImpl#getAllServices() | Service] -->
                 <a th:href="@{/admin/services(page=${currentPage + 1}, size=${pageSize}, q=${keyword}, categoryId=${selectedCategoryId}, status=${selectedStatus}, kind=${selectedKind}, type=${selectedServiceType})}"
                   class="cv-nav-btn"
                   th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
@@ -354,6 +370,7 @@
                   <i class="bi bi-chevron-right"></i>
                 </a>
                 <!-- 4. Đến trang cuối -->
+                <!-- [ROLE:ADMIN | admin/services/list] [SVC-17] [Link] Trang cuối | [Nối BE: GET /admin/services?page={last} -> AdminServiceCatalogController#listServices() -> ServiceCatalogServiceImpl#getAllServices() | Service] -->
                 <a th:href="@{/admin/services(page=${totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, q=${keyword}, categoryId=${selectedCategoryId}, status=${selectedStatus}, kind=${selectedKind}, type=${selectedServiceType})}"
                   class="cv-nav-btn"
                   th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
@@ -417,6 +434,7 @@
     aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content shadow border-0" style="border-radius: 12px; overflow: hidden;">
+        <!-- [ROLE:ADMIN | admin/services/list] [SVC-18] [Form] Thêm dịch vụ mới (modal) | [Nối BE: POST /admin/services -> AdminServiceCatalogController#createService() -> ServiceCatalogServiceImpl#createService() | ServiceCreateDTO, Service] -->
         <form th:action="@{/admin/services}" th:attr="data-upload-url=@{/admin/services/upload/image}" method="post"
           id="createServiceForm">
           <div class="modal-header border-bottom py-3 px-4">
@@ -424,6 +442,7 @@
               <i id="createModalIcon" class="bi bi-tools text-primary me-2 fs-5"></i>
               <span id="createModalTitleText">Thêm dịch vụ mới</span>
             </h5>
+            <!-- [ROLE:ADMIN | admin/services/list] [SVC-19] [Nút] Đóng modal (icon X) | [Thuần FE: đóng modal Bootstrap #createServiceModal] -->
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body p-4">
@@ -592,6 +611,7 @@
                         Hỗ trợ định dạng JPG, JPEG, PNG, WEBP (tối đa 5MB). Nhấn hoặc kéo thả ảnh vào đây.
                       </div>
                     </div>
+                    <!-- [ROLE:ADMIN | admin/services/list] [SVC-20] [Nút] Chọn ảnh từ máy tính | [Nối BE: POST /admin/services/upload/image -> AdminServiceCatalogController#uploadServiceImage() | Service (qua service-editor.js)] -->
                     <button type="button" id="selectServiceImageBtn" class="btn btn-sm btn-outline-primary">
                       <i class="bi bi-upload me-1" aria-hidden="true"></i>
                       Chọn ảnh từ máy tính
@@ -609,10 +629,12 @@
                         Ảnh này sẽ hiển thị trên danh mục quản trị và trang bảng giá dịch vụ của khách hàng.
                       </div>
                       <div class="d-flex flex-wrap gap-2">
+                        <!-- [ROLE:ADMIN | admin/services/list] [SVC-21] [Nút] Thay đổi ảnh | [Nối BE: POST /admin/services/upload/image -> AdminServiceCatalogController#uploadServiceImage() | Service (qua service-editor.js)] -->
                         <button type="button" id="changeServiceImageBtn" class="btn btn-sm btn-outline-primary">
                           <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>
                           Thay đổi ảnh
                         </button>
+                        <!-- [ROLE:ADMIN | admin/services/list] [SVC-22] [Nút] Xóa ảnh | [Thuần FE: xóa ảnh xem trước và reset #imageUrl qua service-editor.js] -->
                         <button type="button" id="removeServiceImageBtn" class="btn btn-sm btn-outline-danger">
                           <i class="bi bi-trash me-1" aria-hidden="true"></i>
                           Xóa ảnh
@@ -635,7 +657,9 @@
             </div>
           </div>
           <div class="modal-footer border-top py-2 px-4 bg-light">
+            <!-- [ROLE:ADMIN | admin/services/list] [SVC-23] [Nút] Đóng | [Thuần FE: đóng modal Bootstrap #createServiceModal] -->
             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+            <!-- [ROLE:ADMIN | admin/services/list] [SVC-24] [Nút] Thêm dịch vụ | [Nối BE: POST /admin/services -> AdminServiceCatalogController#createService() -> ServiceCatalogServiceImpl#createService() | ServiceCreateDTO, Service] -->
             <button type="submit" class="btn btn-primary">
               <i class="bi bi-check-lg me-1"></i><span id="createModalSubmitText">Thêm dịch vụ</span>
             </button>

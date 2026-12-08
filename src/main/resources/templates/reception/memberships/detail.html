@@ -50,16 +50,19 @@
             <!-- Alert Messages -->
             <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-4" role="alert">
                 <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}"></span>
+                <!-- [ROLE:LE_TAN | reception/memberships/detail] [RMD-1] [Nút] Đóng thông báo thành công (btn-close) | [Thuần FE: đóng khung thông báo Bootstrap (data-bs-dismiss="alert")] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}"></span>
+                <!-- [ROLE:LE_TAN | reception/memberships/detail] [RMD-2] [Nút] Đóng thông báo lỗi (btn-close) | [Thuần FE: đóng khung thông báo Bootstrap (data-bs-dismiss="alert")] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
 
             <!-- Header điều hướng -->
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <div>
+                    <!-- [ROLE:LE_TAN | reception/memberships/detail] [RMD-3] [Link] Quay lại danh sách tra cứu | [Nối BE: GET /reception/memberships -> ReceptionMembershipController#searchMemberships() -> LoyaltyServiceImpl#searchMemberCards() | MemberCardDTO] -->
                     <a th:href="@{/reception/memberships}" class="text-decoration-none text-muted small">
                         <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách tra cứu
                     </a>
@@ -69,9 +72,11 @@
                     </h2>
                 </div>
                 <div class="d-flex gap-2">
+                    <!-- [ROLE:LE_TAN | reception/memberships/detail] [RMD-4] [Nút] Điều chỉnh điểm thủ công | [Thuần FE: mở modal #adjustModal điều chỉnh điểm thủ công (data-bs-toggle="modal")] -->
                     <button th:if="${isAdmin}" type="button" class="fin-btn fin-btn-outline" data-bs-toggle="modal" data-bs-target="#adjustModal">
                         <i class="bi bi-plus-slash-minus me-1"></i> Điều chỉnh điểm thủ công
                     </button>
+                    <!-- [ROLE:LE_TAN | reception/memberships/detail] [RMD-5] [Link] Lập hóa đơn viện phí | [Nối BE: GET /invoices/create -> InvoicePageController#createInvoiceForm() | Invoice, PatientProfile] -->
                     <a th:href="@{/invoices/create(profileId=${card.profileId})}" class="fin-btn fin-btn-primary">
                         <i class="bi bi-receipt me-1"></i> Lập hóa đơn viện phí
                     </a>
@@ -186,6 +191,7 @@
                             <td class="text-end fw-bold" th:text="${tx.balanceAfter} + ' điểm'">150 điểm</td>
                             <td th:text="${tx.reason}">Tích điểm từ thanh toán</td>
                             <td class="text-center">
+                                <!-- [ROLE:LE_TAN | reception/memberships/detail] [RMD-6] [Link] Chứng từ hóa đơn (HD #{id}) | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() | Invoice] -->
                                 <a th:if="${tx.referenceType == 'INVOICE' and tx.referenceId != null}"
                                    th:href="@{/invoices/{id}(id=${tx.referenceId})}"
                                    class="badge bg-light text-primary border text-decoration-none"
@@ -213,11 +219,13 @@
 <div th:if="${isAdmin}" class="modal fade" id="adjustModal" tabindex="-1" aria-labelledby="adjustModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
+            <!-- [ROLE:LE_TAN | reception/memberships/detail] [RMD-7] [Form] Điều chỉnh điểm tích lũy thủ công | [Nối BE: POST /reception/memberships/{profileId}/adjust-points -> ReceptionMembershipController#adjustPoints() -> LoyaltyServiceImpl#adjustPoints() | PointAdjustmentDTO, PatientLoyaltyLedger] -->
             <form th:action="@{/reception/memberships/{id}/adjust-points(id=${card.profileId})}" method="post">
                 <div class="modal-header bg-light">
                     <h5 class="modal-title fw-bold" id="adjustModalLabel">
                         <i class="bi bi-sliders text-warning me-2"></i>Điều chỉnh điểm thủ công
                     </h5>
+                    <!-- [ROLE:LE_TAN | reception/memberships/detail] [RMD-8] [Nút] Đóng modal điều chỉnh điểm (btn-close) | [Thuần FE: đóng modal #adjustModal (data-bs-dismiss="modal")] -->
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4">
@@ -242,7 +250,9 @@
                     </div>
                 </div>
                 <div class="modal-footer bg-light">
+                    <!-- [ROLE:LE_TAN | reception/memberships/detail] [RMD-9] [Nút] Hủy | [Thuần FE: đóng modal #adjustModal (data-bs-dismiss="modal")] -->
                     <button type="button" class="fin-btn fin-btn-outline" data-bs-dismiss="modal">Hủy</button>
+                    <!-- [ROLE:LE_TAN | reception/memberships/detail] [RMD-10] [Nút] Xác nhận điều chỉnh | [Nối BE: POST /reception/memberships/{profileId}/adjust-points -> ReceptionMembershipController#adjustPoints() -> LoyaltyServiceImpl#adjustPoints() | PointAdjustmentDTO, PatientLoyaltyLedger] -->
                     <button type="submit" class="fin-btn fin-btn-primary" onclick="return confirm('Bạn có chắc chắn muốn thực hiện giao dịch điều chỉnh điểm này?');">
                         <i class="bi bi-check2-circle me-1"></i> Xác nhận điều chỉnh
                     </button>

@@ -19,10 +19,12 @@
                 <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-4"
                     role="alert">
                     <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}"></span>
+                    <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-1] [Nút] Đóng thông báo thành công | [Thuần FE: Bootstrap đóng alert thông báo thành công (data-bs-dismiss="alert")] -->
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
                 <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
                     <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}"></span>
+                    <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-2] [Nút] Đóng thông báo lỗi | [Thuần FE: Bootstrap đóng alert thông báo lỗi (data-bs-dismiss="alert")] -->
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
 
@@ -33,6 +35,7 @@
                 <div class="expense-income-tab-content" id="expenseIncomeTabContent">
                     <!-- Bộ lọc đồng bộ Form Khách hàng -->
                     <div class="fin-card fin-filter-container">
+                        <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-3] [Bộ lọc] Bộ lọc danh sách kỳ lương (Chi nhánh, Tháng, Năm, Trạng thái) | [Nối BE: GET /payroll -> PayrollPageController#listPeriods() -> PayrollServiceImpl#getPeriods() | Payroll, PayrollPeriodView] -->
                         <form th:action="@{/payroll}" method="get" class="fin-filter-bar">
                             <div class="fin-form-group">
                                 <select id="branchSelect" name="branchId" class="fin-select" title="Cơ sở chi nhánh">
@@ -70,7 +73,9 @@
                             </div>
 
                             <div class="d-flex gap-2 align-items-center ms-auto">
+                                <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-4] [Nút] Lọc dữ liệu | [Nối BE: GET /payroll -> PayrollPageController#listPeriods() -> PayrollServiceImpl#getPeriods() | Payroll, PayrollPeriodView] -->
                                 <button type="submit" class="fin-btn fin-btn-primary"><i class="bi bi-search"></i> Lọc dữ liệu</button>
+                                <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-5] [Link] Đặt lại | [Nối BE: GET /payroll -> PayrollPageController#listPeriods() -> PayrollServiceImpl#getPeriods() | Payroll, PayrollPeriodView] -->
                                 <a th:href="@{/payroll}" class="fin-btn fin-btn-outline" title="Đặt lại bộ lọc"><i class="bi bi-arrow-clockwise"></i> Đặt lại</a>
                             </div>
                         </form>
@@ -83,10 +88,12 @@
                                 Hiển thị <span class="text-primary fw-bolder" th:text="${periods.numberOfElements}">0</span> / <span th:text="${periods.totalElements}">0</span> kỳ lương
                             </div>
                             <div class="fin-topbar-right">
+                                <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-6] [Link] Thiết lập lương nhân sự | [Nối BE: GET /admin/staffs -> StaffController#listStaff() -> StaffProfileServiceImpl | StaffProfile] -->
                                 <a th:href="@{/admin/staffs}" class="fin-btn fin-btn-outline fin-btn-sm"
                                    title="Thiết lập mức lương cơ bản &amp; phụ cấp cho từng nhân sự">
                                     <i class="bi bi-person-gear"></i> Thiết lập lương nhân sự
                                 </a>
+                                <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-7] [Nút] Khởi tạo kỳ lương mới | [Thuần FE: mở modal #createPeriodModal khởi tạo kỳ lương mới] -->
                                 <button type="button" class="fin-btn fin-btn-primary fin-btn-sm" data-bs-toggle="modal"
                                         data-bs-target="#createPeriodModal">
                                     <i class="bi bi-plus-lg"></i> Khởi tạo kỳ lương mới
@@ -115,6 +122,7 @@
                                                 <i class="bi bi-calculator empty-icon"></i>
                                                 <h6>Chưa có kỳ lương nào</h6>
                                                 <p>Khởi tạo kỳ lương hàng tháng để tính lương cơ bản, hoa hồng và khấu trừ tạm ứng.</p>
+                                                <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-8] [Nút] Khởi tạo kỳ lương mới (trạng thái trống) | [Thuần FE: mở modal #createPeriodModal khi chưa có kỳ lương] -->
                                                 <button type="button" class="btn btn-sm btn-primary"
                                                     data-bs-toggle="modal" data-bs-target="#createPeriodModal">
                                                     <i class="bi bi-plus-lg me-1"></i>Khởi tạo kỳ lương mới
@@ -125,6 +133,7 @@
                                     <tr th:each="p : ${periods.content}">
                                         <td data-column-key="period" class="fw-bold text-dark" th:text="${p.month} + '/' + ${p.year}"></td>
                                         <td data-column-key="name">
+                                            <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-9] [Link] Tên bảng lương (Xem chi tiết kỳ lương) | [Nối BE: GET /payroll/{id} -> PayrollPageController#periodDetail() -> PayrollServiceImpl#getPeriodDetail(), getPeriodItems() | Payroll, PayrollPeriodView, PayrollItemView] -->
                                             <a th:href="@{/payroll/{id}(id=${p.periodId})}"
                                                 class="fw-bold text-primary text-decoration-none"
                                                 th:text="${p.periodName}"></a>
@@ -149,11 +158,13 @@
                                         </td>
                                         <td data-column-key="actions" data-column-action="true" class="text-center">
                                             <div class="fin-table-actions">
+                                                <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-10] [Link] Xem chi tiết bảng lương (Icon mắt) | [Nối BE: GET /payroll/{id} -> PayrollPageController#periodDetail() -> PayrollServiceImpl#getPeriodDetail(), getPeriodItems() | Payroll, PayrollPeriodView, PayrollItemView] -->
                                                 <a th:href="@{/payroll/{id}(id=${p.periodId})}"
                                                     class="fin-table-btn fin-table-btn-view fin-table-btn-icon"
                                                     title="Xem chi tiết bảng lương">
                                                     <i class="bi bi-eye"></i>
                                                 </a>
+                                                <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-11] [Link] Xuất Excel | [Nối BE: GET /payroll/{id}/export -> PayrollPageController#exportPayrollPeriodExcel() -> PayrollServiceImpl#getPeriodDetail(), getPeriodItems() | PayrollPeriodView, PayrollItemView] -->
                                                 <a th:href="@{/payroll/{id}/export(id=${p.periodId})}"
                                                     class="fin-table-btn fin-table-btn-pay" title="Xuất file Excel">
                                                     <i class="bi bi-file-earmark-excel"></i> <span>Xuất Excel</span>
@@ -180,18 +191,22 @@
                                     <span th:text="${(periods.number + 1) * periods.size > periods.totalElements ? periods.totalElements : (periods.number + 1) * periods.size}">10</span>
                                 </div>
                                 <div class="d-flex align-items-center gap-1" th:if="${periods.totalPages > 1}">
+                                    <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-12] [Link] Trang đầu | [Nối BE: GET /payroll?page=0 -> PayrollPageController#listPeriods() -> PayrollServiceImpl#getPeriods() | PayrollPeriodView] -->
                                     <a th:href="@{/payroll(branchId=${selectedBranchId}, month=${selectedMonth}, year=${selectedYear}, status=${selectedStatus}, page=0)}"
                                         class="cv-nav-btn" th:classappend="${periods.first} ? 'disabled'" title="Trang đầu">
                                         <i class="bi bi-chevron-bar-left"></i>
                                     </a>
+                                    <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-13] [Link] Trang trước | [Nối BE: GET /payroll?page=... -> PayrollPageController#listPeriods() -> PayrollServiceImpl#getPeriods() | PayrollPeriodView] -->
                                     <a th:href="@{/payroll(branchId=${selectedBranchId}, month=${selectedMonth}, year=${selectedYear}, status=${selectedStatus}, page=${periods.number - 1})}"
                                         class="cv-nav-btn" th:classappend="${periods.first} ? 'disabled'" title="Trang trước">
                                         <i class="bi bi-chevron-left"></i>
                                     </a>
+                                    <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-14] [Link] Trang sau | [Nối BE: GET /payroll?page=... -> PayrollPageController#listPeriods() -> PayrollServiceImpl#getPeriods() | PayrollPeriodView] -->
                                     <a th:href="@{/payroll(branchId=${selectedBranchId}, month=${selectedMonth}, year=${selectedYear}, status=${selectedStatus}, page=${periods.number + 1})}"
                                         class="cv-nav-btn" th:classappend="${periods.last} ? 'disabled'" title="Trang sau">
                                         <i class="bi bi-chevron-right"></i>
                                     </a>
+                                    <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-15] [Link] Trang cuối | [Nối BE: GET /payroll?page=... -> PayrollPageController#listPeriods() -> PayrollServiceImpl#getPeriods() | PayrollPeriodView] -->
                                     <a th:href="@{/payroll(branchId=${selectedBranchId}, month=${selectedMonth}, year=${selectedYear}, status=${selectedStatus}, page=${periods.totalPages - 1})}"
                                         class="cv-nav-btn" th:classappend="${periods.last} ? 'disabled'" title="Trang cuối">
                                         <i class="bi bi-chevron-bar-right"></i>
@@ -204,12 +219,14 @@
                     <!-- Modal Khởi Tạo Kỳ Lương Mới -->
                     <div class="modal fade" id="createPeriodModal" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog modal-dialog-centered">
+                            <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-16] [Form] Khởi tạo kỳ lương mới | [Nối BE: POST /payroll/create -> PayrollPageController#createPeriod() -> PayrollServiceImpl#createPeriod() | PayrollPeriodCreateDTO, Payroll] -->
                             <form id="createPeriodForm" th:action="@{/payroll/create}" method="post" novalidate>
                                 <div class="modal-content">
                                     <div class="modal-header">
                                         <h5 class="modal-title"><i
                                                 class="bi bi-calendar-plus text-primary me-2"></i>Khởi tạo kỳ lương mới
                                         </h5>
+                                        <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-17] [Nút] Đóng modal Khởi tạo kỳ lương mới | [Thuần FE: Bootstrap đóng modal #createPeriodModal] -->
                                         <button type="button" class="btn-close" data-bs-dismiss="modal"
                                             aria-label="Close"></button>
                                     </div>
@@ -257,15 +274,19 @@
                                         <div class="alert alert-info py-2 small mb-0">
                                             <i class="bi bi-info-circle me-1"></i> Hệ thống sẽ tự động quét nhân sự đang
                                             hoạt động tại chi nhánh, áp dụng <strong>mức lương cơ bản &amp; phụ
-                                                cấp</strong> đã cài đặt trong <a th:href="@{/admin/staffs}"
+                                                cấp</strong> đã cài đặt trong
+                                            <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-18] [Link] Hồ sơ nhân sự | [Nối BE: GET /admin/staffs -> StaffController#listStaff() -> StaffProfileServiceImpl | StaffProfile] -->
+                                            <a th:href="@{/admin/staffs}"
                                                 target="_blank"
                                                 class="fw-bold text-decoration-underline text-primary">Hồ sơ nhân
                                                 sự</a>.
                                         </div>
                                     </div>
                                     <div class="modal-footer">
+                                        <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-19] [Nút] Hủy | [Thuần FE: Bootstrap đóng modal #createPeriodModal] -->
                                         <button type="button" class="btn btn-secondary"
                                             data-bs-dismiss="modal">Hủy</button>
+                                        <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-20] [Nút] Khởi tạo | [Nối BE: POST /payroll/create -> PayrollPageController#createPeriod() -> PayrollServiceImpl#createPeriod() | PayrollPeriodCreateDTO, Payroll] -->
                                         <button type="submit" class="btn btn-primary"><i
                                                 class="bi bi-check-lg me-1"></i> Khởi tạo</button>
                                     </div>

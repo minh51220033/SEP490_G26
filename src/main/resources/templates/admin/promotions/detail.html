@@ -18,16 +18,19 @@
             <!-- Alert Messages -->
             <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-4" role="alert">
                 <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}"></span>
+                <!-- [ROLE:ADMIN | admin/promotions/detail] [PRD-1] [Nút] Đóng thông báo thành công (icon X) | [Thuần FE: đóng alert Bootstrap] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}"></span>
+                <!-- [ROLE:ADMIN | admin/promotions/detail] [PRD-2] [Nút] Đóng thông báo lỗi (icon X) | [Thuần FE: đóng alert Bootstrap] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
 
             <!-- Page Header -->
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <div>
+                    <!-- [ROLE:ADMIN | admin/promotions/detail] [PRD-3] [Link] Quay lại danh sách khuyến mãi | [Nối BE: GET /admin/promotions -> AdminPromotionController#listPromotions() -> PromotionServiceImpl#getAllPromotions() | Promotion] -->
                     <a th:href="@{/admin/promotions}" class="text-decoration-none text-muted small">
                         <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách khuyến mãi
                     </a>
@@ -37,9 +40,11 @@
                     </h2>
                 </div>
                 <div class="d-flex gap-2">
+                    <!-- [ROLE:ADMIN | admin/promotions/detail] [PRD-4] [Nút] Cấp phát Voucher cho bệnh nhân | [Thuần FE: mở modal Bootstrap #issueModal] -->
                     <button type="button" class="fin-btn fin-btn-primary" data-bs-toggle="modal" data-bs-target="#issueModal">
                         <i class="bi bi-person-plus-fill me-1"></i> Cấp phát Voucher cho bệnh nhân
                     </button>
+                    <!-- [ROLE:ADMIN | admin/promotions/detail] [PRD-5] [Nút] Chỉnh sửa | [Nối BE: GET /admin/promotions/{id}/edit -> AdminPromotionController#editForm() -> PromotionServiceImpl#getPromotionById() | Promotion, PromotionDTO] -->
                     <a th:href="@{/admin/promotions/{id}/edit(id=${promo.promotionId})}" class="fin-btn fin-btn-outline">
                         <i class="bi bi-pencil-square me-1"></i> Chỉnh sửa
                     </a>
@@ -137,6 +142,7 @@
                         <h5 class="fw-bold m-0 text-dark"><i class="bi bi-ticket-detailed me-2 text-primary"></i>Danh sách Voucher cá nhân đã phát hành</h5>
                         <p class="text-muted small m-0">Voucher được phát hành riêng cho bệnh nhân theo chương trình này</p>
                     </div>
+                    <!-- [ROLE:ADMIN | admin/promotions/detail] [PRD-6] [Nút] Cấp thêm Voucher | [Thuần FE: mở modal Bootstrap #issueModal] -->
                     <button type="button" class="fin-btn fin-btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#issueModal">
                         <i class="bi bi-plus-lg me-1"></i> Cấp thêm Voucher
                     </button>
@@ -195,11 +201,13 @@
 <div class="modal fade" id="issueModal" tabindex="-1" aria-labelledby="issueModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow">
+            <!-- [ROLE:ADMIN | admin/promotions/detail] [PRD-7] [Form] Cấp phát Voucher cho bệnh nhân | [Nối BE: POST /admin/promotions/{id}/issue-vouchers -> AdminPromotionController#issueVouchers() -> PromotionServiceImpl#issueVouchers() | IssueVoucherDTO, PatientLoyaltyLedger] -->
             <form th:action="@{/admin/promotions/{id}/issue-vouchers(id=${promo.promotionId})}" method="post">
                 <div class="modal-header bg-light">
                     <h5 class="modal-title fw-bold" id="issueModalLabel">
                         <i class="bi bi-ticket-perforated text-danger me-2"></i>Cấp phát Voucher cá nhân cho bệnh nhân
                     </h5>
+                    <!-- [ROLE:ADMIN | admin/promotions/detail] [PRD-8] [Nút] Đóng modal (icon X) | [Thuần FE: đóng modal Bootstrap #issueModal] -->
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4">
@@ -239,7 +247,9 @@
                     </div>
                 </div>
                 <div class="modal-footer bg-light">
+                    <!-- [ROLE:ADMIN | admin/promotions/detail] [PRD-9] [Nút] Hủy | [Thuần FE: đóng modal Bootstrap #issueModal] -->
                     <button type="button" class="fin-btn fin-btn-outline" data-bs-dismiss="modal">Hủy</button>
+                    <!-- [ROLE:ADMIN | admin/promotions/detail] [PRD-10] [Nút] Phát hành Voucher | [Nối BE: POST /admin/promotions/{id}/issue-vouchers -> AdminPromotionController#issueVouchers() -> PromotionServiceImpl#issueVouchers() | IssueVoucherDTO, PatientLoyaltyLedger] -->
                     <button type="submit" class="fin-btn fin-btn-primary">
                         <i class="bi bi-send me-1"></i> Phát hành Voucher
                     </button>

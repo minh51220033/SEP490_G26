@@ -16,6 +16,7 @@
         </div>
         <div class="d-flex align-items-center gap-2">
             <div th:replace="~{fragments/header :: branchSelectInline}"></div>
+            <!-- [ROLE:LE_TAN | fragments/membership-tabs] [MTB-1] [Nút] Làm mới | [Nối BE: GET /reception/memberships hoặc /admin/membership-tiers hoặc /admin/promotions -> ReceptionMembershipController#searchMemberships() / AdminMembershipTierController#listTiers() / AdminPromotionController#listPromotions() | MemberCardDTO, Promotion] -->
             <a id="membershipRefreshBtn"
                th:href="${activeTab == 'tiers'} ? @{/admin/membership-tiers} : (${activeTab == 'promotions'} ? @{/admin/promotions} : @{/reception/memberships})"
                class="btn btn-outline-secondary membership-refresh-btn">
@@ -27,6 +28,7 @@
          th:with="hasFullAdmin=${(isUnrestrictedAdmin != null ? isUnrestrictedAdmin : (session != null and session.isUnrestrictedAdmin == true))}">
         <ul class="membership-tabs-list">
             <li th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'RECEPTION_MEMBERSHIPS'))}">
+                <!-- [ROLE:LE_TAN | fragments/membership-tabs] [MTB-2] [Tab] Thẻ bệnh nhân | [Nối BE: GET /reception/memberships -> ReceptionMembershipController#searchMemberships() -> LoyaltyServiceImpl#searchMemberCards() | MemberCardDTO] -->
                 <a th:href="@{/reception/memberships}" class="membership-tab-btn"
                    id="tab-membership-cards"
                    th:classappend="${activeTab == 'cards'} ? 'active' : ''"
@@ -35,6 +37,7 @@
                 </a>
             </li>
             <li th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'CATALOG_MEMBERSHIP_TIERS'))}">
+                <!-- [ROLE:LE_TAN | fragments/membership-tabs] [MTB-3] [Tab] Hạng thẻ & Tích điểm | [Nối BE: GET /admin/membership-tiers -> AdminMembershipTierController#listTiers() -> MembershipTierServiceImpl#getAllTiers() | Promotion, MembershipTierDTO] -->
                 <a th:href="@{/admin/membership-tiers}" class="membership-tab-btn"
                    id="tab-membership-tiers"
                    th:classappend="${activeTab == 'tiers'} ? 'active' : ''"
@@ -43,6 +46,7 @@
                 </a>
             </li>
             <li th:if="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'CATALOG_PROMOTIONS'))}">
+                <!-- [ROLE:LE_TAN | fragments/membership-tabs] [MTB-4] [Tab] Khuyến mãi & Voucher | [Nối BE: GET /admin/promotions -> AdminPromotionController#listPromotions() | Promotion] -->
                 <a th:href="@{/admin/promotions}" class="membership-tab-btn"
                    id="tab-membership-promotions"
                    th:classappend="${activeTab == 'promotions'} ? 'active' : ''"
@@ -55,6 +59,7 @@
     <script th:src="@{/js/membership-tabs.js(v='20261125-1')}"></script>
 </section>
 
+<!-- [ROLE:LE_TAN | fragments/membership-tabs] [MTB-5] [Link] Thành viên & Ưu đãi (menu sidebar) | [Nối BE: GET /reception/memberships hoặc /admin/membership-tiers hoặc /admin/promotions -> ReceptionMembershipController#searchMemberships() / AdminMembershipTierController#listTiers() / AdminPromotionController#listPromotions() | MemberCardDTO, Promotion] -->
 <a th:fragment="membershipMenu(activeMenu)" class="side-link side-sublink"
    th:with="hasFullAdmin=${(isUnrestrictedAdmin != null ? isUnrestrictedAdmin : (session != null and session.isUnrestrictedAdmin == true))}"
    th:href="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'RECEPTION_MEMBERSHIPS'))} ? @{/reception/memberships} : (${permissionCodes != null and #lists.contains(permissionCodes, 'CATALOG_MEMBERSHIP_TIERS')} ? @{/admin/membership-tiers} : @{/admin/promotions})"

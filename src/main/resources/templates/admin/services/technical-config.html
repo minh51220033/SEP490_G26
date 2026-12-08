@@ -32,6 +32,7 @@
             </p>
           </div>
 
+          <!-- [ROLE:ADMIN | admin/services/technical-config] [TEC-1] [Link] Quay lại danh sách | [Nối BE: GET /admin/services -> AdminServiceCatalogController#listServices() -> ServiceCatalogServiceImpl#getAllServices() | Service] -->
           <a th:href="@{/admin/services}" class="btn btn-outline-secondary">
             Quay lại danh sách
           </a>
@@ -40,6 +41,7 @@
         <div class="alert alert-success" role="status" th:if="${successMessage}" th:text="${successMessage}">
         </div>
 
+        <!-- [ROLE:ADMIN | admin/services/technical-config] [TEC-2] [Form] Cấu hình kỹ thuật dịch vụ | [Nối BE: POST /admin/services/{serviceId}/config -> AdminServiceCatalogController#updateTechnicalConfig() -> ServiceCatalogServiceImpl#updateServiceTechnicalConfig() | ServiceTechnicalConfigDTO, Service] -->
         <form id="serviceTechnicalConfigForm" th:object="${technicalConfigForm}"
           th:action="@{/admin/services/{id}/config(id=${service.serviceId})}"
           th:attr="data-paraclinical=${paraclinical}" method="post">
@@ -72,6 +74,7 @@
                 </p>
               </div>
 
+              <!-- [ROLE:ADMIN | admin/services/technical-config] [TEC-3] [Nút] Thêm thông số | [Thuần FE: thêm dòng thông số kết quả mới từ #resultParameterRowTemplate qua service-technical-config.js] -->
               <button id="addResultParameter" type="button" class="btn btn-outline-primary">
                 <i class="bi bi-plus-lg" aria-hidden="true"></i>
                 Thêm thông số
@@ -145,10 +148,12 @@
           </section>
 
           <div class="d-flex flex-wrap gap-2 mb-4">
+            <!-- [ROLE:ADMIN | admin/services/technical-config] [TEC-4] [Nút] Lưu cấu hình | [Nối BE: POST /admin/services/{serviceId}/config -> AdminServiceCatalogController#updateTechnicalConfig() -> ServiceCatalogServiceImpl#updateServiceTechnicalConfig() | ServiceTechnicalConfigDTO, Service] -->
             <button id="saveTechnicalConfig" type="submit" class="btn btn-primary">
               Lưu cấu hình
             </button>
 
+            <!-- [ROLE:ADMIN | admin/services/technical-config] [TEC-5] [Link] Sửa thông tin dịch vụ | [Nối BE: GET /admin/services/{serviceId}/edit -> AdminServiceCatalogController#showUpdateServiceForm() -> ServiceCatalogServiceImpl#getServiceUpdateForm() | Service, ServiceUpdateDTO] -->
             <a th:href="@{/admin/services/{id}/edit(id=${service.serviceId})}" class="btn btn-outline-secondary">
               Sửa thông tin dịch vụ
             </a>
@@ -192,6 +197,7 @@
             </td>
 
             <td>
+              <!-- [ROLE:ADMIN | admin/services/technical-config] [TEC-6] [Nút] Xóa | [Thuần FE: xóa dòng thông số kết quả khỏi bảng qua service-technical-config.js] -->
               <button type="button" data-remove-parameter class="btn btn-sm btn-outline-danger">
                 Xóa
               </button>

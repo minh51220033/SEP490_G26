@@ -355,6 +355,7 @@
 
             <div th:if="${warningMessage}" class="alert alert-warning alert-dismissible fade show mb-3" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${warningMessage}"></span>
+                <!-- [ROLE:CHUNG | user/home] [HOME-1] [Nút] Đóng cảnh báo ngày lọc (btn-close) | [Thuần FE: đóng khung cảnh báo Bootstrap (data-bs-dismiss="alert")] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
 
@@ -375,10 +376,12 @@
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <div th:replace="~{fragments/header :: branchSelectInline}"></div>
+                    <!-- [ROLE:CHUNG | user/home] [HOME-2] [Nút] Làm mới | [Nối BE: GET /home -> UserController#home() -> ReportServiceImpl#getDashboardReport(), getFinancialReport(), getOperationalReport() | ReportDashboardDTO, FinancialReportDTO, OperationalReportDTO] -->
                     <a th:href="@{/home(branchId=${selectedBranchId}, startDate=${filter != null ? filter.startDate : null}, endDate=${filter != null ? filter.endDate : null}, tab=${activeTab})}"
                        class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2" style="font-size: 13.5px;" title="Làm mới dữ liệu">
                         <i class="bi bi-arrow-clockwise"></i> Làm mới
                     </a>
+                    <!-- [ROLE:CHUNG | user/home] [HOME-3] [Nút] Xuất Excel (.xlsx) | [Thuần FE: mở modal #exportExcelModal chọn phạm vi xuất file Excel (data-bs-toggle="modal")] -->
                     <button type="button" class="btn btn-success fw-bold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2"
                             data-bs-toggle="modal" data-bs-target="#exportExcelModal" style="border: none; font-size: 13.5px;">
                         <i class="bi bi-file-earmark-excel"></i> Xuất Excel (.xlsx)
@@ -389,6 +392,7 @@
             <!-- THÔNG TIN HOẠT ĐỘNG HIỆN TẠI (HIỂN THỊ TRÊN BỘ LỌC BÁO CÁO) -->
             <section class="row g-3 mb-3" aria-label="Hoạt động hiện tại trong ngày">
                 <div class="col-sm-6">
+                    <!-- [ROLE:CHUNG | user/home] [HOME-4] [Link] Lịch hẹn hôm nay (Mở Quản lý lịch hẹn) | [Nối BE: GET /reception/appointments -> ReceptionAppointmentPageController#dashboard() | Appointment] -->
                     <a th:href="@{/reception/appointments(branchId=${selectedBranchId})}"
                        class="realtime-stat-card text-decoration-none shadow-sm"
                        title="Mở Quản lý lịch hẹn">
@@ -408,6 +412,7 @@
                     </a>
                 </div>
                 <div class="col-sm-6">
+                    <!-- [ROLE:CHUNG | user/home] [HOME-5] [Link] Bệnh nhân đang chờ (Mở Hàng chờ tiếp đón) | [Nối BE: GET /reception/queue -> QueueWorkflowController#page() | Visit] -->
                     <a th:href="@{/reception/queue(branchId=${selectedBranchId})}"
                        class="realtime-stat-card text-decoration-none shadow-sm"
                        title="Mở Hàng chờ tiếp đón">
@@ -430,6 +435,7 @@
 
             <!-- BỘ LỌC CHUNG THEO THỜI GIAN & THUẾ SUẤT (SCR-29.4) -->
             <div class="report-filter-bar shadow-sm" th:if="${filter != null}">
+                <!-- [ROLE:CHUNG | user/home] [HOME-6] [Form] Bộ lọc Dashboard quản trị theo thời gian và chi nhánh | [Nối BE: GET /home -> UserController#home() -> ReportServiceImpl#getDashboardReport(), getFinancialReport(), getOperationalReport() | ReportFilterDTO, ReportDashboardDTO, FinancialReportDTO, OperationalReportDTO] -->
                 <form id="reportFilterForm" th:action="@{/home}" method="get" class="row g-3 align-items-end">
                     <input type="hidden" name="tab" id="activeTabInput" th:value="${activeTab}">
                     <input type="hidden" name="branchId" id="branchSelect" th:value="${selectedBranchId}">
@@ -455,10 +461,14 @@
                     <!-- Nút Thao tác & Phím tắt nhanh -->
                     <div class="col-md-6 d-flex flex-wrap gap-2 justify-content-md-end">
                         <div class="btn-group btn-group-sm" role="group">
+                            <!-- [ROLE:CHUNG | user/home] [HOME-7] [Bộ lọc] Hôm nay | [Thuần FE: gọi setDateRange('today') gán mốc hôm nay và submit #reportFilterForm tới GET /home] -->
                             <button type="button" class="btn btn-outline-secondary" onclick="setDateRange('today')">Hôm nay</button>
+                            <!-- [ROLE:CHUNG | user/home] [HOME-8] [Bộ lọc] Tuần này | [Thuần FE: gọi setDateRange('thisWeek') gán mốc tuần này và submit #reportFilterForm tới GET /home] -->
                             <button type="button" class="btn btn-outline-secondary" onclick="setDateRange('thisWeek')">Tuần này</button>
+                            <!-- [ROLE:CHUNG | user/home] [HOME-9] [Bộ lọc] Tháng này | [Thuần FE: gọi setDateRange('thisMonth') gán mốc tháng này và submit #reportFilterForm tới GET /home] -->
                             <button type="button" class="btn btn-outline-secondary" onclick="setDateRange('thisMonth')">Tháng này</button>
                         </div>
+                        <!-- [ROLE:CHUNG | user/home] [HOME-10] [Nút] Áp dụng lọc | [Nối BE: GET /home -> UserController#home() -> ReportServiceImpl#getDashboardReport(), getFinancialReport(), getOperationalReport() | ReportFilterDTO] -->
                         <button type="submit" class="btn btn-sm btn-primary-brand px-3 d-inline-flex align-items-center gap-1 shadow-sm">
                             <i class="bi bi-funnel-fill"></i> Áp dụng lọc
                         </button>
@@ -468,18 +478,21 @@
 
             <!-- TAB NAVIGATION DẠNG THẺ RIÊNG BIỆT (PILL CARDS) -->
             <div class="d-flex flex-wrap gap-2 mb-3" id="reportTabs" role="tablist" th:if="${dashboard != null}">
+                <!-- [ROLE:CHUNG | user/home] [HOME-11] [Tab] Tổng quan điều hành | [Thuần FE: chuyển tab Bootstrap #overview-pane và gọi switchReportTab('overview')] -->
                 <button class="report-tab-pill" th:classappend="${activeTab == 'overview' ? 'active' : ''}"
                         id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview-pane" type="button" role="tab"
                         onclick="switchReportTab('overview')">
                     <i class="bi bi-speedometer2 text-primary me-1"></i> Tổng quan điều hành
                     <span class="badge rounded-pill bg-light text-secondary border ms-1">29.1</span>
                 </button>
+                <!-- [ROLE:CHUNG | user/home] [HOME-12] [Tab] Báo cáo Tài chính & Dòng tiền | [Thuần FE: chuyển tab Bootstrap #financial-pane và gọi switchReportTab('financial')] -->
                 <button class="report-tab-pill" th:classappend="${activeTab == 'financial' ? 'active' : ''}"
                         id="financial-tab" data-bs-toggle="tab" data-bs-target="#financial-pane" type="button" role="tab"
                         onclick="switchReportTab('financial')">
                     <i class="bi bi-cash-stack text-success me-1"></i> Báo cáo Tài chính & Dòng tiền
                     <span class="badge rounded-pill bg-light text-secondary border ms-1">29.2</span>
                 </button>
+                <!-- [ROLE:CHUNG | user/home] [HOME-13] [Tab] Công nợ Bệnh nhân | [Thuần FE: chuyển tab Bootstrap #debts-pane và gọi switchReportTab('debts')] -->
                 <button class="report-tab-pill" th:classappend="${activeTab == 'debts' ? 'active' : ''}"
                         id="debts-tab" data-bs-toggle="tab" data-bs-target="#debts-pane" type="button" role="tab"
                         onclick="switchReportTab('debts')">
@@ -487,6 +500,7 @@
                     <span class="badge rounded-pill bg-danger text-white ms-1"
                           th:text="${financial != null and financial.patientDebts != null ? #lists.size(financial.patientDebts) : 0}">0</span>
                 </button>
+                <!-- [ROLE:CHUNG | user/home] [HOME-14] [Tab] Vận hành & Nguồn khách | [Thuần FE: chuyển tab Bootstrap #operational-pane và gọi switchReportTab('operational')] -->
                 <button class="report-tab-pill" th:classappend="${activeTab == 'operational' ? 'active' : ''}"
                         id="operational-tab" data-bs-toggle="tab" data-bs-target="#operational-pane" type="button" role="tab"
                         onclick="switchReportTab('operational')">
@@ -624,9 +638,11 @@
                             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                                 <div class="dv-search-box">
                                     <i class="bi bi-search search-lead-icon"></i>
+                                    <!-- [ROLE:CHUNG | user/home] [HOME-15] [Bộ lọc] Tìm kiếm diễn biến theo ngày | [Thuần FE: gọi dailyStatsApplyFilters() lọc nhanh các dòng bảng #dailyStatsTable] -->
                                     <input type="search" id="dailyStatsSearch"
                                            placeholder="Tìm theo ngày (dd/MM/yyyy), doanh số, thực thu, lượt khám..."
                                            autocomplete="off" oninput="dailyStatsApplyFilters()">
+                                    <!-- [ROLE:CHUNG | user/home] [HOME-16] [Nút] Xóa từ khóa (icon X) | [Thuần FE: gọi dailyStatsClearSearchInput() xóa ô tìm kiếm và lọc lại bảng] -->
                                     <button type="button" class="search-clear-btn" id="dailyStatsClearSearch"
                                             title="Xóa từ khóa" onclick="dailyStatsClearSearchInput()">
                                         <i class="bi bi-x-lg"></i>
@@ -634,6 +650,7 @@
                                 </div>
 
                                 <div class="d-flex align-items-center gap-2 flex-wrap ms-auto">
+                                    <!-- [ROLE:CHUNG | user/home] [HOME-17] [Nút] Lọc nâng cao | [Thuần FE: gọi dailyStatsToggleAdvPanel() ẩn/hiện khung lọc #dailyStatsAdvPanel] -->
                                     <button type="button" class="dv-adv-filter-btn" id="dailyStatsAdvBtn"
                                             onclick="dailyStatsToggleAdvPanel()">
                                         <i class="bi bi-funnel-fill text-primary"></i>
@@ -641,6 +658,7 @@
                                         <span class="dv-filter-pulse-badge d-none" id="dailyStatsAdvBadge">0</span>
                                         <i class="bi bi-chevron-down small" id="dailyStatsAdvChevron"></i>
                                     </button>
+                                    <!-- [ROLE:CHUNG | user/home] [HOME-18] [Nút] Xuất CSV | [Thuần FE: gọi dailyStatsExportCsv() tạo và tải file CSV từ bảng diễn biến ngày] -->
                                     <button type="button" class="dv-toolbar-primary-btn" onclick="dailyStatsExportCsv()"
                                             title="Xuất bảng diễn biến ra file CSV">
                                         <i class="bi bi-download"></i> <span>Xuất CSV</span>
@@ -654,6 +672,7 @@
                                         <label for="dailyStatsFilterActivity" class="form-label small fw-semibold text-secondary mb-1">
                                             <i class="bi bi-activity me-1 text-primary"></i>Phân loại phát sinh
                                         </label>
+                                        <!-- [ROLE:CHUNG | user/home] [HOME-19] [Bộ lọc] Phân loại phát sinh | [Thuần FE: gọi dailyStatsApplyFilters() lọc theo trạng thái phát sinh doanh số/lượt khám] -->
                                         <select id="dailyStatsFilterActivity" class="form-select dv-adv-control" onchange="dailyStatsApplyFilters()">
                                             <option value="ALL">Tất cả các ngày</option>
                                             <option value="HAS_ANY">Có doanh số hoặc lượt khám</option>
@@ -666,6 +685,7 @@
                                         <label for="dailyStatsFilterRange" class="form-label small fw-semibold text-secondary mb-1">
                                             <i class="bi bi-calendar-range me-1 text-primary"></i>Khoảng thời gian
                                         </label>
+                                        <!-- [ROLE:CHUNG | user/home] [HOME-20] [Bộ lọc] Khoảng thời gian | [Thuần FE: gọi dailyStatsApplyFilters() lọc 7 ngày hoặc 14 ngày gần nhất] -->
                                         <select id="dailyStatsFilterRange" class="form-select dv-adv-control" onchange="dailyStatsApplyFilters()">
                                             <option value="ALL">Toàn bộ ngày trong kỳ</option>
                                             <option value="LAST_7">7 ngày gần nhất</option>
@@ -676,6 +696,7 @@
                                         <label for="dailyStatsSortBy" class="form-label small fw-semibold text-secondary mb-1">
                                             <i class="bi bi-sort-down me-1 text-primary"></i>Sắp xếp dữ liệu
                                         </label>
+                                        <!-- [ROLE:CHUNG | user/home] [HOME-21] [Bộ lọc] Sắp xếp dữ liệu | [Thuần FE: gọi dailyStatsApplyFilters() sắp xếp bảng theo ngày, doanh số, thực thu hoặc lượt khám] -->
                                         <select id="dailyStatsSortBy" class="form-select dv-adv-control" onchange="dailyStatsApplyFilters()">
                                             <option value="DATE_ASC">Ngày tăng dần (mặc định)</option>
                                             <option value="DATE_DESC">Ngày mới nhất → cũ nhất</option>
@@ -686,6 +707,7 @@
                                     </div>
                                 </div>
                                 <div class="d-flex justify-content-end mt-2">
+                                    <!-- [ROLE:CHUNG | user/home] [HOME-22] [Nút] Đặt lại bộ lọc | [Thuần FE: gọi dailyStatsResetFilters() xóa toàn bộ điều kiện lọc bảng diễn biến ngày] -->
                                     <button type="button" class="btn btn-sm btn-link text-danger text-decoration-none fw-semibold"
                                             onclick="dailyStatsResetFilters()">
                                         <i class="bi bi-arrow-counterclockwise me-1"></i>Đặt lại bộ lọc
@@ -769,6 +791,7 @@
                                 <div class="cv-pagination-right">
                                     <div class="cv-page-size-wrapper">
                                         <span>Số bản ghi/trang</span>
+                                        <!-- [ROLE:CHUNG | user/home] [HOME-23] [Bộ lọc] Số bản ghi/trang | [Thuần FE: gọi dailyStatsChangePageSize() đổi số dòng hiển thị mỗi trang] -->
                                         <select id="dailyStatsPageSize" class="form-select cv-page-size-select" onchange="dailyStatsChangePageSize()">
                                             <option value="10" selected>10</option>
                                             <option value="20">20</option>
@@ -778,9 +801,11 @@
                                     </div>
                                     <span class="cv-page-range" id="dailyStatsPageRange">0 - 0</span>
                                     <div class="d-flex align-items-center gap-1">
+                                        <!-- [ROLE:CHUNG | user/home] [HOME-24] [Nút] Trang trước (icon mũi tên trái) | [Thuần FE: gọi dailyStatsPrevPage() chuyển về trang trước] -->
                                         <button type="button" class="cv-nav-btn" id="dailyStatsPrevBtn" onclick="dailyStatsPrevPage()" title="Trang trước">
                                             <i class="bi bi-chevron-left"></i>
                                         </button>
+                                        <!-- [ROLE:CHUNG | user/home] [HOME-25] [Nút] Trang sau (icon mũi tên phải) | [Thuần FE: gọi dailyStatsNextPage() chuyển sang trang sau] -->
                                         <button type="button" class="cv-nav-btn" id="dailyStatsNextBtn" onclick="dailyStatsNextPage()" title="Trang sau">
                                             <i class="bi bi-chevron-right"></i>
                                         </button>
@@ -965,6 +990,7 @@
                                 <tr th:each="d, dStat : ${financial.patientDebts}">
                                     <td class="text-center" th:text="${dStat.count}">1</td>
                                     <td>
+                                        <!-- [ROLE:CHUNG | user/home] [HOME-26] [Link] Mã bệnh nhân (Xem Dashboard chi tiết bệnh nhân) | [Nối BE: GET /payments/dashboard -> PaymentPageController#patientFinancialDashboard() | PatientDebtSummaryDTO, PatientProfile] -->
                                         <a th:href="@{/payments/dashboard(patientId=${d.profileId})}" class="fw-bold text-primary text-decoration-none"
                                            th:text="${d.patientCode}" title="Xem Dashboard chi tiết bệnh nhân">BN10001</a>
                                     </td>
@@ -1151,6 +1177,7 @@
                     </h2>
                     <p class="welcome-card__desc">Chúc bạn một ngày làm việc hiệu quả cùng CV-DCMS.</p>
                     <div class="mt-3">
+                        <!-- [ROLE:CHUNG | user/home] [HOME-27] [Link] Xem Cổng thông tin Khách hàng | [Nối BE: GET / -> UserController#customerPortalLanding() | Branch, Service, News] -->
                         <a th:href="@{/}" class="btn-outline-brand">
                             <i class="bi bi-globe2" aria-hidden="true"></i> Xem Cổng thông tin Khách hàng
                         </a>
@@ -1182,6 +1209,7 @@
                 </div>
 
                 <div class="feature-grid">
+                    <!-- [ROLE:CHUNG | user/home] [HOME-28] [Link] Quản lý lịch hẹn | [Nối BE: GET /reception/appointments -> ReceptionAppointmentPageController#dashboard() | Appointment] -->
                     <a th:href="@{/reception/appointments}" class="feature-card">
                         <span class="icon-tile"><i class="bi bi-calendar3" aria-hidden="true"></i></span>
                         <span class="feature-card__body">
@@ -1190,6 +1218,7 @@
                             <span class="feature-card__link">Xem lịch hẹn <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
                         </span>
                     </a>
+                    <!-- [ROLE:CHUNG | user/home] [HOME-29] [Link] Tiếp đón & Check-in | [Nối BE: GET /reception/check-in -> ReceptionCheckInController#page() | Visit, Appointment] -->
                     <a th:href="@{/reception/check-in}" class="feature-card">
                         <span class="icon-tile"><i class="bi bi-person-check" aria-hidden="true"></i></span>
                         <span class="feature-card__body">
@@ -1198,6 +1227,7 @@
                             <span class="feature-card__link">Mở tiếp đón <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
                         </span>
                     </a>
+                    <!-- [ROLE:CHUNG | user/home] [HOME-30] [Link] Hàng chờ khám | [Nối BE: GET /reception/queue -> QueueWorkflowController#page() | Visit] -->
                     <a th:href="@{/reception/queue}" class="feature-card">
                         <span class="icon-tile"><i class="bi bi-list-ol" aria-hidden="true"></i></span>
                         <span class="feature-card__body">
@@ -1206,6 +1236,7 @@
                             <span class="feature-card__link">Xem hàng chờ <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
                         </span>
                     </a>
+                    <!-- [ROLE:CHUNG | user/home] [HOME-31] [Link] Hồ sơ bệnh nhân | [Nối BE: GET /reception/patients -> PatientPageController#list() | PatientProfile] -->
                     <a th:href="@{/reception/patients}" class="feature-card">
                         <span class="icon-tile"><i class="bi bi-person-vcard" aria-hidden="true"></i></span>
                         <span class="feature-card__body">
@@ -1228,11 +1259,13 @@
 <div class="modal fade" id="exportExcelModal" tabindex="-1" aria-labelledby="exportExcelModalLabel" aria-hidden="true" th:if="${isAdmin}">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content shadow">
+            <!-- [ROLE:CHUNG | user/home] [HOME-32] [Form] Tùy chọn xuất báo cáo Excel (.xlsx) | [Nối BE: GET /admin/reports/export -> AdminReportController#exportReports() -> ReportServiceImpl#exportReportToExcel() | ReportDashboardDTO, FinancialReportDTO, OperationalReportDTO] -->
             <form th:action="@{/admin/reports/export}" method="get">
                 <div class="modal-header bg-success text-white">
                     <h5 class="modal-title fs-6 fw-bold" id="exportExcelModalLabel">
                         <i class="bi bi-file-earmark-excel me-1"></i> Tùy chọn Xuất Báo Cáo Excel (.xlsx)
                     </h5>
+                    <!-- [ROLE:CHUNG | user/home] [HOME-33] [Nút] Đóng modal xuất Excel (btn-close) | [Thuần FE: đóng modal #exportExcelModal (data-bs-dismiss="modal")] -->
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4">
@@ -1285,7 +1318,9 @@
                     </div>
                 </div>
                 <div class="modal-footer bg-light">
+                    <!-- [ROLE:CHUNG | user/home] [HOME-34] [Nút] Đóng | [Thuần FE: đóng modal #exportExcelModal (data-bs-dismiss="modal")] -->
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                    <!-- [ROLE:CHUNG | user/home] [HOME-35] [Nút] Tải file Excel (.xlsx) | [Nối BE: GET /admin/reports/export -> AdminReportController#exportReports() -> ReportServiceImpl#exportReportToExcel() | ReportDashboardDTO, FinancialReportDTO, OperationalReportDTO] -->
                     <button type="submit" class="btn btn-success btn-sm px-3 d-inline-flex align-items-center gap-1 shadow-sm">
                         <i class="bi bi-download"></i> Tải file Excel (.xlsx)
                     </button>

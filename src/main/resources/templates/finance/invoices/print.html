@@ -46,9 +46,11 @@
 <!-- Toolbar (Hidden on print) -->
 <div class="container text-center mb-4 no-print">
     <div class="d-inline-flex gap-2 p-2 bg-white rounded shadow-sm border">
+        <!-- [ROLE:KE_TOAN | finance/invoices/print] [INP-1] [Nút] In Bảng kê & Hóa đơn | [Thuần FE: gọi window.print() mở hộp thoại in hóa đơn] -->
         <button onclick="window.print()" class="btn btn-primary btn-sm px-4 fw-bold">
             🖨️ In Bảng kê &amp; Hóa đơn
         </button>
+        <!-- [ROLE:KE_TOAN | finance/invoices/print] [INP-2] [Nút] Đóng cửa sổ | [Thuần FE: gọi window.close() đóng tab/cửa sổ in] -->
         <button onclick="window.close()" class="btn btn-outline-secondary btn-sm px-3">
             Đóng cửa sổ
         </button>
