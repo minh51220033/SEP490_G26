@@ -469,7 +469,7 @@
                                         </select>
                                     </div>
                                     <div class="col-md-2 d-grid">
-                                        <!-- [ROLE:BAC_SI | workflow-form] [WFF-2] [Nút] Thêm bước -->
+                                        <!-- [ROLE:BAC_SI | workflow-form] [WFF-2] [Nút] Thêm bước | [Thuần FE] -->
                                         <button type="button" class="df-btn-tonal-primary" onclick="addQuickStepFromComposer()">
                                             <i class="bi bi-plus-circle"></i>
                                             <span>Thêm bước</span>
@@ -484,7 +484,7 @@
                             <!-- [ROLE:BAC_SI | workflow-form] Micro-state khi chưa có bước nào -->
                             <div id="stepsEmptyState" class="text-center py-4 px-3 rounded-3 border bg-light d-none">
                                 <div class="small text-secondary mb-2">Quy trình chưa có bước thao tác nào. Nhập tên bước ở thanh phía trên để bắt đầu.</div>
-                                <!-- [ROLE:BAC_SI | workflow-form] [WFF-3] [Nút] Chèn 3 bước mẫu cơ bản -->
+                                <!-- [ROLE:BAC_SI | workflow-form] [WFF-3] [Nút] Chèn 3 bước mẫu cơ bản | [Thuần FE] -->
                                 <button type="button" class="df-btn-tonal-sm" onclick="addSampleDefaultSteps()">
                                     <i class="bi bi-magic"></i>
                                     <span>Chèn 3 bước mẫu cơ bản</span>
@@ -495,13 +495,13 @@
 
                     <!-- [ROLE:BAC_SI | workflow-form] 4. THANH HÀNH ĐỘNG CUỐI TRANG (SECONDARY TRÁI — 1 PRIMARY CTA PHẢI) -->
                     <div class="wf-action-footer">
-                        <!-- [ROLE:BAC_SI | workflow-form] [WFF-4] [Nút] Hủy bỏ -->
+                        <!-- [ROLE:BAC_SI | workflow-form] [WFF-4] [Nút] Hủy bỏ | [Nối BE: ClinicalWorkflowController.getWorkflowsPage (GET /doctor/workflows)] -->
                         <a th:href="@{/doctor/workflows}" class="wf-secondary-btn">
                             <i class="bi bi-x-lg"></i>
                             <span>Hủy bỏ</span>
                         </a>
 
-                        <!-- [ROLE:BAC_SI | workflow-form] [WFF-5] [Nút] Lưu quy trình kỹ thuật -->
+                        <!-- [ROLE:BAC_SI | workflow-form] [WFF-5] [Nút] Lưu quy trình kỹ thuật | [Nối BE: ClinicalWorkflowRestController.saveWorkflow (POST /api/doctor/workflows)] -->
                         <button type="submit" id="btnSaveWorkflow" class="wf-primary-cta">
                             <i class="bi bi-check-circle-fill"></i>
                             <span id="btnSaveWorkflowLabel"

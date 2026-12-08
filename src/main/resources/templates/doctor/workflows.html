@@ -816,7 +816,7 @@
                                 </div>
                             </td>
                             <td class="text-center">
-                                <!-- [ROLE:BAC_SI | workflows] [WF-3] [Nút] 4 bước chuẩn -->
+                                <!-- [ROLE:BAC_SI | workflows] [WF-3] [Nút] 4 bước chuẩn | [Nối BE: ClinicalWorkflowRestController.getWorkflowById (GET /api/doctor/workflows/{id})] -->
                                 <button type="button" class="dv-step-pill-btn" th:data-id="${wf.templateId}" onclick="viewWorkflowStepsModal(this.getAttribute('data-id'))" title="Bấm xem các bước lâm sàng">
                                     <i class="bi bi-list-ol"></i>
                                     <span><strong th:text="${wf.stepCount != null ? wf.stepCount : (wf.steps != null ? wf.steps.size() : 0)}">4</strong> bước chuẩn</span>
@@ -835,7 +835,7 @@
                             </td>
                             <td class="text-end pe-4">
                                 <div class="d-flex align-items-center justify-content-end gap-2">
-                                    <!-- [ROLE:BAC_SI | workflows] [WF-4] [Nút] Xem <a th:href="@{'/doctor/workflows/' + ${wf.templateId} + '/edit'}" -->
+                                    <!-- [ROLE:BAC_SI | workflows] [WF-4] [Nút] Xem <a th:href="@{'/doctor/workflows/' + ${wf.templateId} + '/edit'}" | [Nối BE: ClinicalWorkflowRestController.getWorkflowById (GET /api/doctor/workflows/{id})] -->
                                     <button type="button" class="btn btn-sm btn-outline-primary rounded-3 px-2 py-1 fw-bold d-inline-flex align-items-center gap-1"
                                             title="Xem các bước lâm sàng" th:data-id="${wf.templateId}" onclick="viewWorkflowStepsModal(this.getAttribute('data-id'))">
                                         <i class="bi bi-eye-fill"></i> <span>Xem</span>
@@ -845,7 +845,7 @@
                                        title="Chỉnh sửa quy trình &amp; các bước">
                                         <i class="bi bi-pencil-square"></i>
                                     </a>
-                                    <!-- [ROLE:BAC_SI | workflows] [WF-5] [Nút] Xóa quy trình -->
+                                    <!-- [ROLE:BAC_SI | workflows] [WF-5] [Nút] Xóa quy trình | [Nối BE: ClinicalWorkflowRestController.deleteWorkflow (DELETE /api/doctor/workflows/{id})] -->
                                     <button type="button" class="btn btn-sm btn-outline-danger rounded-3 px-2 py-1"
                                             title="Xóa quy trình" th:data-id="${wf.templateId}" onclick="deleteWorkflow(this.getAttribute('data-id'))">
                                         <i class="bi bi-trash3-fill"></i>
@@ -936,7 +936,7 @@
                         Không có quy trình kỹ thuật nào khớp với từ khóa tìm kiếm hoặc bộ lọc hiện tại. Bác sĩ có thể bấm "Đặt lại bộ lọc" để xem toàn bộ danh mục quy trình.
                     </p>
                     <div class="d-flex align-items-center justify-content-center gap-3 flex-wrap">
-                        <!-- [ROLE:BAC_SI | workflows] [WF-6] [Nút] Đặt lại bộ lọc <a th:href="@{/doctor/workflows/create}" -->
+                        <!-- [ROLE:BAC_SI | workflows] [WF-6] [Nút] Đặt lại bộ lọc <a th:href="@{/doctor/workflows/create}" | [Nối BE: ClinicalWorkflowController.createWorkflowPage (GET /doctor/workflows/create)] -->
                         <button type="button" class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm"
                                 style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none; font-size: 14.5px;"
                                 onclick="resetFilters()">
@@ -961,7 +961,7 @@
                             <span>Combo dịch vụ mẫu</span>
                         </h2>
                     </div>
-                    <!-- [ROLE:BAC_SI | workflows] [WF-7] [Nút] Thêm Combo -->
+                    <!-- [ROLE:BAC_SI | workflows] [WF-7] [Nút] Thêm Combo | [Thuần FE (mở modal)] -->
                     <button type="button" class="btn btn-sm btn-outline-primary rounded-3 px-3 py-2 fw-semibold text-nowrap"
                             onclick="openComboModal(null)">
                         <i class="bi bi-plus-lg me-1"></i>Thêm Combo
@@ -1015,13 +1015,13 @@
                                 <td class="text-end align-top py-3 fw-bold text-primary text-nowrap"
                                     th:text="${c.totalBasePrice != null ? #numbers.formatInteger(c.totalBasePrice, 1, 'POINT') + ' đ' : '0 đ'}">0 đ</td>
                                 <td class="text-end pe-4 align-top py-3 text-nowrap">
-                                    <!-- [ROLE:BAC_SI | workflows] [WF-9] [Nút] <button type="button" class="btn btn-sm btn-light text-secondary round -->
+                                    <!-- [ROLE:BAC_SI | workflows] [WF-9] [Nút] <button type="button" class="btn btn-sm btn-light text-secondary round | [Thuần FE (mở modal)] -->
                                     <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 me-1"
                                             title="Chỉnh sửa Combo" th:data-id="${c.comboId}"
                                             onclick="openComboModal(Number(this.getAttribute('data-id')))">
                                         <i class="bi bi-pencil"></i>
                                     </button>
-                                    <!-- [ROLE:BAC_SI | workflows] [WF-10] [Nút] Xóa Combo -->
+                                    <!-- [ROLE:BAC_SI | workflows] [WF-10] [Nút] Xóa Combo | [Nối BE: ClinicalWorkflowRestController.deleteCombo (DELETE /api/doctor/workflows/combos/{comboId})] -->
                                     <button type="button" class="btn btn-sm btn-light text-secondary rounded-3"
                                             title="Xóa Combo" th:data-id="${c.comboId}"
                                             onclick="deleteCombo(Number(this.getAttribute('data-id')))">
@@ -1053,23 +1053,23 @@
                             <span id="comboFromItem" th:text="${combos != null and !#lists.isEmpty(combos) ? 1 : 0}">0</span> - <span id="comboToItem" th:text="${combos != null ? (combos.size() > 10 ? 10 : combos.size()) : 0}">0</span>
                         </div>
                         <div class="d-flex align-items-center gap-1">
-                            <!-- [ROLE:BAC_SI | workflows] [WF-11] [Nút] Trang đầu -->
+                            <!-- [ROLE:BAC_SI | workflows] [WF-11] [Nút] Trang đầu | [Thuần FE] -->
                             <a href="javascript:void(0)" id="comboNavFirst" class="cv-nav-btn disabled"
                                onclick="goToComboPage(0)" title="Trang đầu">
                                 <i class="bi bi-chevron-bar-left"></i>
                             </a>
-                            <!-- [ROLE:BAC_SI | workflows] [WF-12] [Nút] <a href="javascript:void(0)" id="comboNavNext" class="cv-nav-btn" th:c -->
+                            <!-- [ROLE:BAC_SI | workflows] [WF-12] [Nút] <a href="javascript:void(0)" id="comboNavNext" class="cv-nav-btn" th:c | [Thuần FE] -->
                             <a href="javascript:void(0)" id="comboNavPrev" class="cv-nav-btn disabled"
                                onclick="goToComboPage(comboCurrentPage - 1)" title="Trang trước">
                                 <i class="bi bi-chevron-left"></i>
                             </a>
-                            <!-- [ROLE:BAC_SI | workflows] [WF-13] [Nút] <a href="javascript:void(0)" id="comboNavLast" class="cv-nav-btn" -->
+                            <!-- [ROLE:BAC_SI | workflows] [WF-13] [Nút] <a href="javascript:void(0)" id="comboNavLast" class="cv-nav-btn" | [Thuần FE] -->
                             <a href="javascript:void(0)" id="comboNavNext" class="cv-nav-btn"
                                th:classappend="${combos == null or combos.size() <= 10} ? 'disabled' : ''"
                                onclick="goToComboPage(comboCurrentPage + 1)" title="Trang sau">
                                 <i class="bi bi-chevron-right"></i>
                             </a>
-                            <!-- [ROLE:BAC_SI | workflows] [WF-14] [Nút] Trang cuối -->
+                            <!-- [ROLE:BAC_SI | workflows] [WF-14] [Nút] Trang cuối | [Thuần FE] -->
                             <a href="javascript:void(0)" id="comboNavLast" class="cv-nav-btn"
                                th:classappend="${combos == null or combos.size() <= 10} ? 'disabled' : ''"
                                onclick="goToComboPage(comboTotalPages - 1)" title="Trang cuối">
@@ -1127,9 +1127,9 @@
                 </div>
             </div>
             <div class="modal-footer border-top py-2 px-4 bg-light">
-                <!-- [ROLE:BAC_SI | workflows] [WF-15] [Nút] Đóng Chỉnh sửa quy trình này -->
+                <!-- [ROLE:BAC_SI | workflows] [WF-15] [Nút] Đóng Chỉnh sửa quy trình này | [Thuần FE (đóng modal)] -->
                 <button type="button" class="btn btn-secondary px-4 rounded-pill fw-bold" data-bs-dismiss="modal">Đóng</button>
-                <!-- [ROLE:BAC_SI | workflows] [WF-16] [Nút] Chỉnh sửa quy trình này -->
+                <!-- [ROLE:BAC_SI | workflows] [WF-16] [Nút] Chỉnh sửa quy trình này | [Thuần FE (đóng modal) + Nối BE: ClinicalWorkflowRestController.getWorkflowById (GET /api/doctor/workflows/{id})] -->
                 <button type="button" class="btn btn-primary px-4 rounded-pill fw-bold" id="btnEditFromView"
                         style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
                     <i class="bi bi-pencil-square me-1"></i>Chỉnh sửa quy trình này
@@ -1185,7 +1185,7 @@
 
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="small fw-bold text-dark"><i class="bi bi-list-check text-primary me-1"></i>Dịch vụ thành phần trong Combo</span>
-                    <!-- [ROLE:BAC_SI | workflows] [WF-17] [Nút] Thêm dịch vụ vào gói -->
+                    <!-- [ROLE:BAC_SI | workflows] [WF-17] [Nút] Thêm dịch vụ vào gói | [Thuần FE] -->
                     <button type="button" class="btn btn-sm btn-outline-primary rounded-3 px-3 py-1 fw-semibold" onclick="addComboItemRow()">
                         <i class="bi bi-plus-lg me-1"></i>Thêm dịch vụ vào gói
                     </button>
@@ -1196,9 +1196,9 @@
                 </div>
             </div>
             <div class="modal-footer border-top py-3 px-4 bg-light d-flex justify-content-between align-items-center">
-                <!-- [ROLE:BAC_SI | workflows] [WF-18] [Nút] Hủy bỏ Lưu Combo dịch vụ -->
+                <!-- [ROLE:BAC_SI | workflows] [WF-18] [Nút] Hủy bỏ Lưu Combo dịch vụ | [Thuần FE (đóng modal)] -->
                 <button type="button" class="btn btn-outline-secondary px-4 rounded-3 fw-semibold" data-bs-dismiss="modal">Hủy bỏ</button>
-                <!-- [ROLE:BAC_SI | workflows] [WF-19] [Nút] Lưu Combo dịch vụ -->
+                <!-- [ROLE:BAC_SI | workflows] [WF-19] [Nút] Lưu Combo dịch vụ | [Nối BE: ClinicalWorkflowRestController.saveCombo (POST /api/doctor/workflows/combos)] -->
                 <button type="button" class="btn btn-primary px-4 rounded-3 fw-bold" onclick="saveComboForm()"
                         style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
                     <i class="bi bi-check-circle-fill me-1"></i>Lưu Combo dịch vụ
@@ -1282,7 +1282,7 @@
                                     </div>
                                 </div>
                                 <div class="d-flex justify-content-end">
-                                    <!-- [ROLE:BAC_SI | workflows] [WF-20] [Nút] Thêm cột mẫu -->
+                                    <!-- [ROLE:BAC_SI | workflows] [WF-20] [Nút] Thêm cột mẫu | [Thuần FE] -->
                                     <button type="button" class="btn btn-sm btn-outline-primary rounded-3 px-3 py-1 fw-semibold"
                                             onclick="addDraftFrameField()">
                                         <i class="bi bi-plus-lg me-1"></i>Thêm cột mẫu
@@ -1297,9 +1297,9 @@
                 </div>
             </div>
             <div class="modal-footer border-top py-3 px-4 bg-light d-flex justify-content-between align-items-center">
-                <!-- [ROLE:BAC_SI | workflows] [WF-21] [Nút] Đóng -->
+                <!-- [ROLE:BAC_SI | workflows] [WF-21] [Nút] Đóng | [Thuần FE (đóng modal)] -->
                 <button type="button" class="btn btn-outline-secondary px-4 rounded-3 fw-semibold" data-bs-dismiss="modal">Đóng</button>
-                <!-- [ROLE:BAC_SI | workflows] [WF-22] [Nút] Lưu cấu hình khung -->
+                <!-- [ROLE:BAC_SI | workflows] [WF-22] [Nút] Lưu cấu hình khung | [Nối BE: ClinicalWorkflowRestController.updateFrameFields (PUT /api/doctor/workflows/frames/{frameKey}/fields)] -->
                 <button th:if="${canManageWorkflowTemplates == true}"
                         type="button" id="btnSaveFrameTemplateFields"
                         class="btn btn-primary px-4 rounded-3 fw-bold"

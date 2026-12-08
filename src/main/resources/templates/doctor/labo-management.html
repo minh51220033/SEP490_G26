@@ -254,11 +254,11 @@
 
                 <div class="d-flex align-items-center gap-2 flex-shrink-0 flex-wrap">
                     <div th:replace="~{fragments/header :: branchSelectInline}"></div>
-                    <!-- [ROLE:BAC_SI | labo-management] [LB-1] [Nút] Làm mới Thêm phiếu -->
+                    <!-- [ROLE:BAC_SI | labo-management] [LB-1] [Nút] Làm mới Thêm phiếu | [Thuần FE (reload trang)] -->
                     <button type="button" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2" style="height: 38px; font-size: 13px;" onclick="window.location.reload()" title="Làm mới dữ liệu">
                         <i class="bi bi-arrow-clockwise"></i> Làm mới
                     </button>
-                    <!-- [ROLE:BAC_SI | labo-management] [LB-2] [Nút] Thêm phiếu -->
+                    <!-- [ROLE:BAC_SI | labo-management] [LB-2] [Nút] Thêm phiếu | [Thuần FE (mở modal)] -->
                     <button type="button" class="btn btn-primary fw-bold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2" style="height: 38px; font-size: 13px; background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;" onclick="openCreateLaboModalMain()">
                         <i class="bi bi-plus-lg"></i> Thêm phiếu
                     </button>
@@ -267,19 +267,19 @@
 
             <!-- [ROLE:BAC_SI | labo-management] 2. THANH TABS PHÂN HỆ QUẢN LÝ LABO CHUẨN CV-DCMS -->
             <div class="lab-tab-nav mb-3">
-                <!-- [ROLE:BAC_SI | labo-management] [LB-3] [Nút] Phiếu đặt xưởng <button type="button" class="lab-tab-btn" id="btnTabSu -->
+                <!-- [ROLE:BAC_SI | labo-management] [LB-3] [Nút] Phiếu đặt xưởng <button type="button" class="lab-tab-btn" id="btnTabSu | [Thuần FE (chuyển tab)] -->
                 <button type="button" class="lab-tab-btn" id="btnTabOrders"
                         th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'CLINICAL_LABO'))}"
                         th:classappend="${currentTab == 'orders' or currentTab == null ? 'active' : ''}" onclick="switchLabTab('orders')">
                     <i class="bi bi-file-earmark-medical me-2"></i>Phiếu đặt xưởng
                 </button>
-                <!-- [ROLE:BAC_SI | labo-management] [LB-4] [Nút] Nhà cung cấp <button type="button" class="lab-tab-btn" id="btnTabPrici -->
+                <!-- [ROLE:BAC_SI | labo-management] [LB-4] [Nút] Nhà cung cấp <button type="button" class="lab-tab-btn" id="btnTabPrici | [Thuần FE (chuyển tab)] -->
                 <button type="button" class="lab-tab-btn" id="btnTabSuppliers"
                         th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'LABO_SUPPLIERS'))}"
                         th:classappend="${currentTab == 'suppliers' ? 'active' : ''}" onclick="switchLabTab('suppliers')">
                     <i class="bi bi-building me-2"></i>Nhà cung cấp
                 </button>
-                <!-- [ROLE:BAC_SI | labo-management] [LB-5] [Nút] Bảng giá -->
+                <!-- [ROLE:BAC_SI | labo-management] [LB-5] [Nút] Bảng giá | [Thuần FE (chuyển tab)] -->
                 <button type="button" class="lab-tab-btn" id="btnTabPricing"
                         th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'LABO_PRICING'))}"
                         th:classappend="${currentTab == 'pricing' ? 'active' : ''}" onclick="switchLabTab('pricing')">
@@ -326,7 +326,7 @@
                         </div>
 
                         <div class="d-flex align-items-center gap-2">
-                            <!-- [ROLE:BAC_SI | labo-management] [LB-6] [Nút] Thêm phiếu -->
+                            <!-- [ROLE:BAC_SI | labo-management] [LB-6] [Nút] Thêm phiếu | [Thuần FE (mở modal)] -->
                             <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 py-1 fw-bold" onclick="openCreateLaboModalMain()">
                                 <i class="bi bi-plus-lg me-1"></i>Thêm phiếu
                             </button>
@@ -485,7 +485,7 @@
                                 </div>
                                 <!-- [ROLE:BAC_SI | labo-management] NẾU CHƯA CÓ ẢNH -->
                                 <div th:unless="${order.imageUrl != null and !#strings.isEmpty(order.imageUrl)}">
-                                    <!-- [ROLE:BAC_SI | labo-management] [LB-8] [Nút] + Gắn ảnh -->
+                                    <!-- [ROLE:BAC_SI | labo-management] [LB-8] [Nút] + Gắn ảnh | [Thuần FE (mở modal)] -->
                                     <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1" style="font-size: 11.5px;"
                                             th:data-id="${order.laboId}" th:data-code="${order.laboCode}"
                                             onclick="openQuickUploadImageModal(this.getAttribute('data-id'), this.getAttribute('data-code'))">
@@ -498,17 +498,17 @@
                             </td>
                             <td class="text-center">
                                 <div class="btn-group btn-group-sm">
-                                    <!-- [ROLE:BAC_SI | labo-management] [LB-9] [Nút] In phiếu -->
+                                    <!-- [ROLE:BAC_SI | labo-management] [LB-9] [Nút] In phiếu | [Nối BE: LaboRestController.getOrderById (GET /api/doctor/labo-orders/{laboId})] -->
                                     <button type="button" class="btn btn-sm btn-outline-primary" title="In phiếu"
                                             th:data-id="${order.laboId}" onclick="printOrder(this.getAttribute('data-id'))">
                                         <i class="bi bi-printer-fill"></i>
                                     </button>
-                                    <!-- [ROLE:BAC_SI | labo-management] [LB-10] [Nút] Sửa -->
+                                    <!-- [ROLE:BAC_SI | labo-management] [LB-10] [Nút] Sửa | [Nối BE: LaboRestController.getOrderById (GET /api/doctor/labo-orders/{laboId})] -->
                                     <button type="button" class="btn btn-sm btn-outline-secondary" title="Sửa"
                                             th:data-id="${order.laboId}" onclick="openEditLaboModalMain(this.getAttribute('data-id'))">
                                         <i class="bi bi-pencil-square"></i>
                                     </button>
-                                    <!-- [ROLE:BAC_SI | labo-management] [LB-11] [Nút] Xóa -->
+                                    <!-- [ROLE:BAC_SI | labo-management] [LB-11] [Nút] Xóa | [Nối BE: LaboRestController.deleteOrder (DELETE /api/doctor/labo-orders/{laboId})] -->
                                     <button type="button" class="btn btn-sm btn-outline-danger" title="Xóa"
                                             th:data-id="${order.laboId}" onclick="deleteOrderMain(this.getAttribute('data-id'))">
                                         <i class="bi bi-trash3-fill"></i>
@@ -518,28 +518,28 @@
                             <!-- [ROLE:BAC_SI | labo-management] CỤM NÚT NỔI BÁM MÉP PHẢI KHI HOVER QUA HÀNG (CHUẨN DAILY-VISITS) -->
                             <td class="labo-floating-actions-track">
                                 <div class="labo-floating-actions-bar" onclick="event.stopPropagation()">
-                                    <!-- [ROLE:BAC_SI | labo-management] [LB-12] [Nút] Sửa -->
+                                    <!-- [ROLE:BAC_SI | labo-management] [LB-12] [Nút] Sửa | [Nối BE: LaboRestController.getOrderById (GET /api/doctor/labo-orders/{laboId})] -->
                                     <button type="button" class="btn btn-sm btn-white bg-white border fw-bold text-dark px-2 py-1 rounded-2 d-inline-flex align-items-center gap-1 shadow-xs"
                                             style="border-color: #cbd5e1 !important; font-size: 12.5px;"
                                             th:data-id="${order.laboId}" onclick="openEditLaboModalMain(this.getAttribute('data-id'))" title="Chỉnh sửa phiếu đặt xưởng">
                                         <i class="bi bi-pencil-square text-primary"></i>
                                         <span>Sửa</span>
                                     </button>
-                                    <!-- [ROLE:BAC_SI | labo-management] [LB-13] [Nút] Ảnh KQ -->
+                                    <!-- [ROLE:BAC_SI | labo-management] [LB-13] [Nút] Ảnh KQ | [Thuần FE (mở modal)] -->
                                     <button type="button" class="btn btn-sm btn-white bg-white border fw-bold text-dark px-2 py-1 rounded-2 d-inline-flex align-items-center gap-1 shadow-xs"
                                             style="border-color: #cbd5e1 !important; font-size: 12.5px;"
                                             th:data-id="${order.laboId}" th:data-code="${order.laboCode}" onclick="openQuickUploadImageModal(this.getAttribute('data-id'), this.getAttribute('data-code'))" title="Đính kèm ảnh giấy xét nghiệm / phiếu xưởng">
                                         <i class="bi bi-camera-fill text-info"></i>
                                         <span>Ảnh KQ</span>
                                     </button>
-                                    <!-- [ROLE:BAC_SI | labo-management] [LB-14] [Nút] In phiếu -->
+                                    <!-- [ROLE:BAC_SI | labo-management] [LB-14] [Nút] In phiếu | [Nối BE: LaboRestController.getOrderById (GET /api/doctor/labo-orders/{laboId})] -->
                                     <button type="button" class="btn btn-sm btn-white bg-white border fw-bold text-dark px-2 py-1 rounded-2 d-inline-flex align-items-center gap-1 shadow-xs"
                                             style="border-color: #cbd5e1 !important; font-size: 12.5px;"
                                             th:data-id="${order.laboId}" onclick="printOrder(this.getAttribute('data-id'))" title="In phiếu đặt xưởng">
                                         <i class="bi bi-printer-fill text-secondary"></i>
                                         <span>In phiếu</span>
                                     </button>
-                                    <!-- [ROLE:BAC_SI | labo-management] [LB-15] [Nút] Xóa phiếu đặt xưởng -->
+                                    <!-- [ROLE:BAC_SI | labo-management] [LB-15] [Nút] Xóa phiếu đặt xưởng | [Nối BE: LaboRestController.deleteOrder (DELETE /api/doctor/labo-orders/{laboId})] -->
                                     <button type="button" class="btn btn-sm btn-light border text-danger px-2 py-1 rounded-2 d-inline-flex align-items-center shadow-xs"
                                             style="background: #fff1f2; border-color: #fecdd3 !important;"
                                             th:data-id="${order.laboId}" onclick="deleteOrderMain(this.getAttribute('data-id'))" title="Xóa phiếu đặt xưởng">
@@ -622,7 +622,7 @@
                                oninput="filterSuppliersLocal(this.value)">
                     </div>
 
-                    <!-- [ROLE:BAC_SI | labo-management] [LB-16] [Nút] Thêm -->
+                    <!-- [ROLE:BAC_SI | labo-management] [LB-16] [Nút] Thêm | [Thuần FE (mở modal)] -->
                     <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 py-1 fw-bold" onclick="openAddSupplierModal()">
                         <i class="bi bi-plus-lg me-1"></i>Thêm
                     </button>
@@ -657,14 +657,14 @@
                             <td class="text-center">
                                 <div class="d-flex align-items-center justify-content-center gap-2">
                                     <span class="text-success fs-6" title="Đang hoạt động"><i class="bi bi-power"></i></span>
-                                    <!-- [ROLE:BAC_SI | labo-management] [LB-18] [Nút] Chỉnh sửa -->
+                                    <!-- [ROLE:BAC_SI | labo-management] [LB-18] [Nút] Chỉnh sửa | [Thuần FE (mở modal)] -->
                                     <button type="button" class="btn btn-sm btn-link text-primary p-0" title="Chỉnh sửa"
                                             th:data-id="${sup.supplierId}" th:data-name="${sup.supplierName}" th:data-code="${sup.supplierCode}"
                                             th:data-phone="${sup.phoneNumber}" th:data-addr="${sup.address}"
                                             onclick="openEditSupplierModal(this.getAttribute('data-id'), this.getAttribute('data-name'), this.getAttribute('data-code'), this.getAttribute('data-phone'), this.getAttribute('data-addr'))">
                                         <i class="bi bi-pencil"></i>
                                     </button>
-                                    <!-- [ROLE:BAC_SI | labo-management] [LB-19] [Nút] Xóa -->
+                                    <!-- [ROLE:BAC_SI | labo-management] [LB-19] [Nút] Xóa | [Nối BE: SupplierController.deactivate (POST /api/suppliers/{id}/deactivate)] -->
                                     <button type="button" class="btn btn-sm btn-link text-danger p-0" title="Xóa"
                                             th:data-id="${sup.supplierId}" onclick="deleteSupplier(this.getAttribute('data-id'))">
                                         <i class="bi bi-trash"></i>
@@ -1035,11 +1035,11 @@
 
                 <!-- [ROLE:BAC_SI | labo-management] FOOTER: NÚT LƯU VÀ ĐÓNG CỐ ĐỊNH Ở ĐÁY -->
                 <div class="modal-footer py-2 px-4 bg-light border-top d-flex justify-content-end gap-2 flex-shrink-0" style="border-color: #e2e8f0 !important;">
-                    <!-- [ROLE:BAC_SI | labo-management] [LB-22] [Nút] Đóng Lưu -->
+                    <!-- [ROLE:BAC_SI | labo-management] [LB-22] [Nút] Đóng Lưu | [Thuần FE (đóng modal)] -->
                     <button type="button" class="btn btn-sm fw-medium px-3" data-bs-dismiss="modal" style="background-color: #ffffff; color: #475569; border: 1px solid #cbd5e1; border-radius: 8px; min-width: 75px; height: 36px;">
                         Đóng
                     </button>
-                    <!-- [ROLE:BAC_SI | labo-management] [LB-23] [Nút] Lưu -->
+                    <!-- [ROLE:BAC_SI | labo-management] [LB-23] [Nút] Lưu | [Nối BE: LaboRestController.createOrder / updateOrder (POST/PUT /api/doctor/labo-orders)] -->
                     <button type="submit" class="btn btn-sm text-white fw-semibold px-4" id="btnSaveMainModal" style="background-color: #1d4ed8; border-color: #1d4ed8; border-radius: 8px; min-width: 85px; height: 36px;">
                         <i class="bi bi-check2-circle me-1"></i> Lưu
                     </button>
@@ -1085,11 +1085,11 @@
                         <input type="text" class="form-control" id="supplierAddressInput" placeholder="Quận 5, TP. Hồ Chí Minh" style="border-radius: 8px; height: 42px; border-color: #cbd5e1; font-size: 14px;">
                     </div>
                     <div class="d-flex justify-content-end align-items-center gap-2 pt-3 mt-3 border-top" style="border-color: #f1f5f9 !important;">
-                        <!-- [ROLE:BAC_SI | labo-management] [LB-25] [Nút] Lưu Đóng -->
+                        <!-- [ROLE:BAC_SI | labo-management] [LB-25] [Nút] Lưu Đóng | [Thuần FE (đóng modal)] -->
                         <button type="submit" class="btn btn-sm text-white fw-semibold px-4" style="background-color: #1d4ed8; border-color: #1d4ed8; border-radius: 8px; min-width: 90px; height: 38px;">
                             Lưu
                         </button>
-                        <!-- [ROLE:BAC_SI | labo-management] [LB-26] [Nút] Đóng -->
+                        <!-- [ROLE:BAC_SI | labo-management] [LB-26] [Nút] Đóng | [Thuần FE (đóng modal)] -->
                         <button type="button" class="btn btn-sm fw-medium px-3" data-bs-dismiss="modal" style="background-color: #ffffff; color: #475569; border: 1px solid #cbd5e1; border-radius: 8px; min-width: 80px; height: 38px;">
                             Đóng
                         </button>
@@ -1126,9 +1126,9 @@
                         <input type="url" class="form-control form-control-sm" id="quickUrlSelect" placeholder="https://...">
                     </div>
                     <div class="d-flex justify-content-end gap-2 pt-2 border-top">
-                        <!-- [ROLE:BAC_SI | labo-management] [LB-28] [Nút] Hủy Lưu ảnh vào phiếu -->
+                        <!-- [ROLE:BAC_SI | labo-management] [LB-28] [Nút] Hủy Lưu ảnh vào phiếu | [Thuần FE (đóng modal)] -->
                         <button type="button" class="btn btn-sm btn-outline-secondary px-3" data-bs-dismiss="modal">Hủy</button>
-                        <!-- [ROLE:BAC_SI | labo-management] [LB-29] [Nút] Lưu ảnh vào phiếu -->
+                        <!-- [ROLE:BAC_SI | labo-management] [LB-29] [Nút] Lưu ảnh vào phiếu | [Nối BE: LaboRestController.uploadImage (POST /api/doctor/labo-orders/{laboId}/upload-image)] -->
                         <button type="submit" class="btn btn-sm btn-primary px-3 fw-semibold" id="btnSubmitQuickImage">
                             <i class="bi bi-cloud-upload-fill me-1"></i>Lưu ảnh vào phiếu
                         </button>
@@ -1209,9 +1209,9 @@
                 </div>
             </div>
             <div class="modal-footer py-2 px-4 bg-light border-top d-print-none">
-                <!-- [ROLE:BAC_SI | labo-management] [LB-31] [Nút] Đóng In phiếu ngay -->
+                <!-- [ROLE:BAC_SI | labo-management] [LB-31] [Nút] Đóng In phiếu ngay | [Thuần FE (đóng modal)] -->
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
-                <!-- [ROLE:BAC_SI | labo-management] [LB-32] [Nút] In phiếu ngay -->
+                <!-- [ROLE:BAC_SI | labo-management] [LB-32] [Nút] In phiếu ngay | [Thuần FE (in window.print)] -->
                 <button type="button" class="btn btn-sm btn-primary fw-semibold px-3" onclick="window.print()">
                     <i class="bi bi-printer-fill me-1"></i>In phiếu ngay
                 </button>
@@ -1233,11 +1233,11 @@
                     </div>
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                    <!-- [ROLE:BAC_SI | labo-management] [LB-33] [Nút] Xoay Tải về -->
+                    <!-- [ROLE:BAC_SI | labo-management] [LB-33] [Nút] Xoay Tải về | [Thuần FE (xoay ảnh)] -->
                     <button type="button" class="btn btn-sm btn-outline-light py-1 px-2" onclick="rotateViewerImage()">
                         <i class="bi bi-arrow-clockwise"></i> Xoay
                     </button>
-                    <!-- [ROLE:BAC_SI | labo-management] [LB-34] [Nút] Tải về -->
+                    <!-- [ROLE:BAC_SI | labo-management] [LB-34] [Nút] Tải về | [Thuần FE (đóng modal / tải ảnh)] -->
                     <a id="viewerDownloadBtn" href="#" target="_blank" download="ket_qua.jpg" class="btn btn-sm btn-outline-light py-1 px-2">
                         <i class="bi bi-download"></i> Tải về
                     </a>

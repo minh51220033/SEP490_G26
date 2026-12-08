@@ -452,7 +452,7 @@
                             hoặc mở danh sách ca khám để theo dõi.
                         </p>
                         <div class="d-flex align-items-center justify-content-center gap-2">
-                            <!-- [ROLE:BAC_SI | diagnoses] [DG-1] [Nút] Xem danh sách ca khám -->
+                            <!-- [ROLE:BAC_SI | diagnoses] [DG-1] [Nút] Xem danh sách ca khám | [Thuần FE (mở drawer) + Nối BE: DoctorPatientRestController.getDailyVisits (GET /api/doctor/patients/daily-visits)] -->
                             <button type="button" class="btn btn-primary fw-bold px-3 py-2 rounded-3 shadow-sm"
                                 onclick="openDailyVisitsDrawer()">
                                 <i class="bi bi-list-task me-1"></i> Xem danh sách ca khám
@@ -554,7 +554,7 @@
                                         </span>
                                         <th:block
                                             th:if="${isReadOnlyView != true and (visit.status == null or visit.status.name() != 'WAITING_PAYMENT')}">
-                                            <!-- [ROLE:BAC_SI | diagnoses] [DG-2] [Nút] Chuyển bệnh nhân sang bác sĩ chuyên môn khác qua hàng đợi &amp; TV -->
+                                            <!-- [ROLE:BAC_SI | diagnoses] [DG-2] [Nút] Chuyển bệnh nhân sang bác sĩ chuyên môn khác qua hàng đợi &amp; TV | [Thuần FE (mở modal) + Nối BE: DoctorExaminationRestController.getHandoverOptions / handoverPatient (GET/POST /api/doctor/visits/{visitId}/handover*)] -->
                                             <button type="button" id="btnOpenDoctorHandover"
                                                 class="btn btn-outline-primary rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-2 text-nowrap"
                                                 style="height: 36px; font-size: 13px;"
@@ -563,7 +563,7 @@
                                                 <i class="bi bi-arrow-left-right"></i>
                                                 <span>Chuyển BS</span>
                                             </button>
-                                            <!-- [ROLE:BAC_SI | diagnoses] [DG-3] [Nút] <button type="button" id="btnDirectHandover" class="btn btn-primary ro -->
+                                            <!-- [ROLE:BAC_SI | diagnoses] [DG-3] [Nút] <button type="button" id="btnDirectHandover" class="btn btn-primary ro | [Nối BE: DoctorExaminationRestController.checkCompletionReadiness (GET /api/doctor/visits/{visitId}/completion-check)] -->
                                             <button type="button" id="btnDirectHandover"
                                                 class="btn btn-primary rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-2 shadow-sm text-white text-nowrap"
                                                 style="background: #0284c7; border-color: #0284c7; height: 36px; font-size: 13px;"
@@ -578,7 +578,7 @@
 
                                         <th:block
                                             th:if="${visit.status != null and visit.status.name() == 'WAITING_PAYMENT'}">
-                                            <!-- [ROLE:BAC_SI | diagnoses] [DG-4] [Nút] Mở lại ca khám để bổ sung/sửa đổi nếu Kế toán chưa thu tiền -->
+                                            <!-- [ROLE:BAC_SI | diagnoses] [DG-4] [Nút] Mở lại ca khám để bổ sung/sửa đổi nếu Kế toán chưa thu tiền | [Nối BE: DoctorExaminationRestController.reopenClinicalExamination (POST /api/doctor/visits/{visitId}/reopen-clinical)] -->
                                             <button type="button"
                                                 class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-2 fw-semibold d-inline-flex align-items-center gap-1 text-nowrap"
                                                 th:data-visit-id="${visit.visitId}"
@@ -601,7 +601,7 @@
                                     </span>
                                     <div id="visitHandoverBannerDetail" class="text-secondary"></div>
                                 </div>
-                                <!-- [ROLE:BAC_SI | diagnoses] [DG-5] [Nút] Trả lại BS trước -->
+                                <!-- [ROLE:BAC_SI | diagnoses] [DG-5] [Nút] Trả lại BS trước | [Nối BE: DoctorExaminationRestController.handoverPatient (POST /api/doctor/visits/{visitId}/handover)] -->
                                 <button type="button" id="btnQuickReturnHandover"
                                         class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold d-none text-nowrap">
                                     Trả lại BS trước
@@ -796,20 +796,20 @@
                                     <div class="df-tab-actions"
                                          th:if="${isClinicalLocked != true and isReadOnlyView != true}">
                                         <span class="small fw-semibold text-success" id="generalExamSavedNotice"></span>
-                                        <!-- [ROLE:BAC_SI | diagnoses] [DG-22] [Nút] Chỉnh sửa -->
+                                        <!-- [ROLE:BAC_SI | diagnoses] [DG-22] [Nút] Chỉnh sửa | [Thuần FE (bật form sửa)] -->
                                         <button type="button" id="btnOpenGeneralExamEdit" class="df-tab-btn df-tab-btn-primary"
                                                 onclick="toggleGeneralExamEdit(true)">
                                             <i class="bi bi-pencil-square"></i>
                                             <span th:text="${generalExam != null or (visit != null and visit.initialSymptoms != null and !#strings.isEmpty(#strings.trim(visit.initialSymptoms)))} ? 'Chỉnh sửa' : 'Tạo mới'">Chỉnh sửa</span>
                                         </button>
                                         <div id="generalExamEditActions" class="d-none d-inline-flex align-items-center gap-2">
-                                            <!-- [ROLE:BAC_SI | diagnoses] [DG-23] [Nút] Đóng <button type="button" id="btnSaveGeneralExamBottom" class="df-tab -->
+                                            <!-- [ROLE:BAC_SI | diagnoses] [DG-23] [Nút] Đóng <button type="button" id="btnSaveGeneralExamBottom" class="df-tab | [Thuần FE (đóng form sửa)] -->
                                             <button type="button" class="df-tab-btn df-tab-btn-secondary"
                                                     onclick="toggleGeneralExamEdit(false)">
                                                 <i class="bi bi-x-lg"></i>
                                                 <span>Đóng</span>
                                             </button>
-                                            <!-- [ROLE:BAC_SI | diagnoses] [DG-24] [Nút] Lưu -->
+                                            <!-- [ROLE:BAC_SI | diagnoses] [DG-24] [Nút] Lưu | [Nối BE: DoctorExaminationRestController.saveGeneralExamination (POST /api/doctor/visits/{visitId}/general-examination)] -->
                                             <button type="button" id="btnSaveGeneralExamBottom" class="df-tab-btn df-tab-btn-primary"
                                                     onclick="saveGeneralExamination()">
                                                 <i class="bi bi-check-lg" id="btnSaveGeneralExamIcon"></i>
@@ -841,7 +841,7 @@
                                     </div>
                                     <div class="d-flex align-items-center gap-2 mt-2 mt-md-0"
                                         th:if="${visit.status.name() == 'WAITING_PAYMENT'}">
-                                        <!-- [ROLE:BAC_SI | diagnoses] [DG-25] [Nút] Mở lại ca khám -->
+                                        <!-- [ROLE:BAC_SI | diagnoses] [DG-25] [Nút] Mở lại ca khám | [Nối BE: DoctorExaminationRestController.reopenClinicalExamination (POST /api/doctor/visits/{visitId}/reopen-clinical)] -->
                                         <button type="button"
                                             class="btn btn-sm btn-outline-dark rounded-pill fw-semibold px-3 py-1"
                                             th:data-visit-id="${visit.visitId}"
@@ -994,12 +994,12 @@
                 <span class="badge bg-primary text-white rounded-pill ms-1" id="dvdTotalCountBadge">0 ca</span>
             </h5>
             <div class="d-flex align-items-center gap-2">
-                <!-- [ROLE:BAC_SI | diagnoses] [DG-26] [Nút] Tải lại danh sách -->
+                <!-- [ROLE:BAC_SI | diagnoses] [DG-26] [Nút] Tải lại danh sách | [Nối BE: DoctorPatientRestController.getDailyVisits (GET /api/doctor/patients/daily-visits)] -->
                 <button type="button" class="btn btn-sm btn-light border text-secondary" onclick="refreshDailyVisits()"
                     title="Tải lại danh sách">
                     <i class="bi bi-arrow-clockwise"></i>
                 </button>
-                <!-- [ROLE:BAC_SI | diagnoses] [DG-27] [Nút] Đóng -->
+                <!-- [ROLE:BAC_SI | diagnoses] [DG-27] [Nút] Đóng | [Thuần FE (đóng drawer)] -->
                 <button type="button" class="btn btn-sm btn-light border-0 text-dark fs-5 py-0 px-2"
                     onclick="closeDailyVisitsDrawer()" title="Đóng">
                     <i class="bi bi-x-lg"></i>
@@ -1022,27 +1022,27 @@
             <!-- [ROLE:BAC_SI | diagnoses] 2. LỌC THEO NGÀY & TUẦN -->
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div class="dvd-date-row">
-                    <!-- [ROLE:BAC_SI | diagnoses] [DG-28] [Nút] Hôm nay -->
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-28] [Nút] Hôm nay | [Thuần FE] -->
                     <button type="button" class="dvd-date-btn is-active" id="btnDateToday"
                         onclick="setDvdDateFilter('TODAY')">
                         <i class="bi bi-calendar-event me-1"></i>Hôm nay
                     </button>
-                    <!-- [ROLE:BAC_SI | diagnoses] [DG-29] [Nút] Hôm qua -->
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-29] [Nút] Hôm qua | [Thuần FE] -->
                     <button type="button" class="dvd-date-btn" id="btnDateYesterday"
                         onclick="setDvdDateFilter('YESTERDAY')">
                         Hôm qua
                     </button>
-                    <!-- [ROLE:BAC_SI | diagnoses] [DG-30] [Nút] Tuần này -->
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-30] [Nút] Tuần này | [Thuần FE] -->
                     <button type="button" class="dvd-date-btn" id="btnDateThisWeek"
                         onclick="setDvdDateFilter('THIS_WEEK')">
                         <i class="bi bi-calendar2-range-fill me-1 text-warning"></i>Tuần này
                     </button>
-                    <!-- [ROLE:BAC_SI | diagnoses] [DG-31] [Nút] Tuần trước Tất cả -->
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-31] [Nút] Tuần trước Tất cả | [Thuần FE] -->
                     <button type="button" class="dvd-date-btn" id="btnDateLastWeek"
                         onclick="setDvdDateFilter('LAST_WEEK')">
                         Tuần trước
                     </button>
-                    <!-- [ROLE:BAC_SI | diagnoses] [DG-32] [Nút] Tất cả <input type="date" id="dvdDatePicker" class="dvd-date-picker-in -->
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-32] [Nút] Tất cả <input type="date" id="dvdDatePicker" class="dvd-date-picker-in | [Thuần FE] -->
                     <button type="button" class="dvd-date-btn" id="btnDateAll" onclick="setDvdDateFilter('ALL')">
                         Tất cả
                     </button>
@@ -1064,50 +1064,50 @@
                         ca</span>
                 </div>
                 <div class="dvd-status-bar" id="dvdStatusBar">
-                    <!-- [ROLE:BAC_SI | diagnoses] [DG-33] [Nút] Tất cả 0 -->
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-33] [Nút] Tất cả 0 | [Thuần FE] -->
                     <button type="button" class="dvd-status-pill is-active" data-status="ALL"
                         onclick="setDvdStatusFilter('ALL')">
                         Tất cả <span class="badge bg-secondary rounded-pill" id="badgeCountAll">0</span>
                     </button>
-                    <!-- [ROLE:BAC_SI | diagnoses] [DG-34] [Nút] Chờ khám 0 <button type="button" class="dvd-status-pill" data-status=" -->
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-34] [Nút] Chờ khám 0 <button type="button" class="dvd-status-pill" data-status=" | [Thuần FE] -->
                     <button type="button" class="dvd-status-pill" data-status="WAITING"
                         onclick="setDvdStatusFilter('WAITING')">
                         <span class="rounded-circle d-inline-block bg-warning" style="width: 7px; height: 7px;"></span>
                         Chờ khám <span class="badge bg-warning text-dark rounded-pill" id="badgeCountWaiting">0</span>
                     </button>
-                    <!-- [ROLE:BAC_SI | diagnoses] [DG-35] [Nút] Đang khám 0 <button type="button" class="dvd-status-pill" data-status= -->
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-35] [Nút] Đang khám 0 <button type="button" class="dvd-status-pill" data-status= | [Thuần FE] -->
                     <button type="button" class="dvd-status-pill" data-status="IN_EXAM"
                         onclick="setDvdStatusFilter('IN_EXAM')">
                         <span class="rounded-circle d-inline-block bg-primary" style="width: 7px; height: 7px;"></span>
                         Đang khám <span class="badge bg-primary text-white rounded-pill" id="badgeCountInExam">0</span>
                     </button>
-                    <!-- [ROLE:BAC_SI | diagnoses] [DG-36] [Nút] Đang điều trị 0 -->
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-36] [Nút] Đang điều trị 0 | [Thuần FE] -->
                     <button type="button" class="dvd-status-pill" data-status="IN_TREATMENT"
                         onclick="setDvdStatusFilter('IN_TREATMENT')">
                         <span class="rounded-circle d-inline-block bg-info" style="width: 7px; height: 7px;"></span>
                         Đang điều trị <span class="badge bg-info text-dark rounded-pill"
                             id="badgeCountInTreatment">0</span>
                     </button>
-                    <!-- [ROLE:BAC_SI | diagnoses] [DG-37] [Nút] Chờ CLS 0 <button type="button" class="dvd-status-pill" data-status="W -->
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-37] [Nút] Chờ CLS 0 <button type="button" class="dvd-status-pill" data-status="W | [Thuần FE] -->
                     <button type="button" class="dvd-status-pill" data-status="WAITING_PARACLINICAL"
                         onclick="setDvdStatusFilter('WAITING_PARACLINICAL')">
                         Chờ CLS <span class="badge bg-secondary text-white rounded-pill"
                             id="badgeCountWaitingCls">0</span>
                     </button>
-                    <!-- [ROLE:BAC_SI | diagnoses] [DG-38] [Nút] Chờ T.Toán 0 <button type="button" class="dvd-status-pill" data-status -->
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-38] [Nút] Chờ T.Toán 0 <button type="button" class="dvd-status-pill" data-status | [Thuần FE] -->
                     <button type="button" class="dvd-status-pill" data-status="WAITING_PAYMENT"
                         onclick="setDvdStatusFilter('WAITING_PAYMENT')">
                         Chờ T.Toán <span class="badge bg-dark text-white rounded-pill"
                             id="badgeCountWaitingPayment">0</span>
                     </button>
-                    <!-- [ROLE:BAC_SI | diagnoses] [DG-39] [Nút] Hoàn thành 0 -->
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-39] [Nút] Hoàn thành 0 | [Thuần FE] -->
                     <button type="button" class="dvd-status-pill" data-status="COMPLETED"
                         onclick="setDvdStatusFilter('COMPLETED')">
                         <span class="rounded-circle d-inline-block bg-success" style="width: 7px; height: 7px;"></span>
                         Hoàn thành <span class="badge bg-success text-white rounded-pill"
                             id="badgeCountCompleted">0</span>
                     </button>
-                    <!-- [ROLE:BAC_SI | diagnoses] [DG-40] [Nút] Đã hủy 0 -->
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-40] [Nút] Đã hủy 0 | [Thuần FE] -->
                     <button type="button" class="dvd-status-pill" data-status="CANCELLED"
                         onclick="setDvdStatusFilter('CANCELLED')">
                         Đã hủy <span class="badge bg-danger text-white rounded-pill" id="badgeCountCancelled">0</span>
@@ -1216,10 +1216,10 @@
                     </div>
                 </div>
                 <div class="modal-footer border-top bg-light px-4 py-3 d-flex justify-content-end gap-2">
-                    <!-- [ROLE:BAC_SI | diagnoses] [DG-41] [Nút] Hủy -->
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-41] [Nút] Hủy | [Thuần FE (đóng modal)] -->
                     <button type="button" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold"
                         data-bs-dismiss="modal">Hủy</button>
-                    <!-- [ROLE:BAC_SI | diagnoses] [DG-42] [Nút] Xác nhận hoàn tất khám -->
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-42] [Nút] Xác nhận hoàn tất khám | [Nối BE: DoctorExaminationRestController.completeClinicalExamination (POST /api/doctor/visits/{visitId}/complete-clinical) + EmrRestController.create (POST /api/emr/records)] -->
                     <button type="button" id="btnConfirmCompleteExamModal"
                         class="btn btn-primary rounded-pill px-4 fw-bold text-white"
                         style="background-color: #0284c7; border-color: #0284c7;"
@@ -1256,7 +1256,7 @@
                             (EMR)</strong> của ca khám này không?
                     </p>
                     <div class="d-grid gap-2">
-                        <!-- [ROLE:BAC_SI | diagnoses] [DG-43] [Nút] Mở Bệnh án điện tử (EMR) ngay -->
+                        <!-- [ROLE:BAC_SI | diagnoses] [DG-43] [Nút] Mở Bệnh án điện tử (EMR) ngay | [Nối BE: EmrPageController.list / detail (GET /emr/records/{id})] -->
                         <button type="button"
                             class="btn btn-primary py-2 fw-bold d-flex align-items-center justify-content-center gap-2"
                             id="btnOpenEmrFromSuccessModal"
@@ -1265,12 +1265,12 @@
                             <span>Mở Bệnh án điện tử (EMR) ngay</span>
                         </button>
                         <div class="d-flex gap-2 mt-1">
-                            <!-- [ROLE:BAC_SI | diagnoses] [DG-44] [Nút] DS Ca khám -->
+                            <!-- [ROLE:BAC_SI | diagnoses] [DG-44] [Nút] DS Ca khám | [Nối BE: DiagnosisController.dailyVisits (GET /doctor/daily-visits)] -->
                             <a th:href="@{/doctor/daily-visits}" class="btn btn-outline-secondary w-50 py-2 fw-semibold"
                                 style="border-radius: 10px;">
                                 <i class="bi bi-calendar2-week me-1"></i> DS Ca khám
                             </a>
-                            <!-- [ROLE:BAC_SI | diagnoses] [DG-45] [Nút] Ở lại ca khám -->
+                            <!-- [ROLE:BAC_SI | diagnoses] [DG-45] [Nút] Ở lại ca khám | [Thuần FE (reload trang)] -->
                             <button type="button" class="btn btn-light border w-50 py-2 fw-semibold"
                                 onclick="window.location.reload()" style="border-radius: 10px;">
                                 <i class="bi bi-arrow-repeat me-1"></i> Ở lại ca khám
@@ -2534,7 +2534,7 @@
                     </div>
                 </div>
                 <div class="modal-footer border-0 bg-light p-3 justify-content-center">
-                    <!-- [ROLE:BAC_SI | diagnoses] [DG-46] [Nút] Đã hiểu -->
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-46] [Nút] Đã hiểu | [Thuần FE (đóng modal)] -->
                     <button type="button" class="btn btn-primary fw-bold px-4 py-2 rounded-3 shadow-sm"
                         data-bs-dismiss="modal" style="font-size: 14px; background: #0284c7; border: none;">
                         <i class="bi bi-check2 me-1"></i> Đã hiểu

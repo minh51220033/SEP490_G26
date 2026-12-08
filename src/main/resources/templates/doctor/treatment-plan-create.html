@@ -769,7 +769,7 @@
                     <div class="df-unified-top-bar px-3 py-2 border-bottom bg-white">
                         <div class="df-exam-bound d-flex flex-wrap align-items-center justify-content-between gap-2">
                             <div class="d-flex align-items-center gap-2">
-                                <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-1] [Nút] Mở menu hệ thống -->
+                                <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-1] [Nút] Mở menu hệ thống | [Thuần FE (mở menu)] -->
                                 <button type="button"
                                     class="btn btn-sm btn-light border d-lg-none py-1 px-2 text-primary fw-bold"
                                     data-sidebar-toggle aria-controls="appSidebar" aria-label="Mở menu hệ thống"
@@ -880,7 +880,7 @@
                                     </span>
                                     <th:block
                                         th:if="${visit.status == null or visit.status.name() != 'WAITING_PAYMENT'}">
-                                        <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-2] [Nút] Chuyển bệnh nhân sang bác sĩ chuyên môn khác qua hàng đợi &amp; TV -->
+                                        <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-2] [Nút] Chuyển bệnh nhân sang bác sĩ chuyên môn khác qua hàng đợi &amp; TV | [Thuần FE (mở modal) + Nối BE: DoctorExaminationRestController.handoverPatient (GET/POST /api/doctor/visits/{visitId}/handover*)] -->
                                         <button type="button" id="btnOpenDoctorHandover"
                                             class="btn btn-outline-primary rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-2 text-nowrap"
                                             style="height: 36px; font-size: 13px;"
@@ -912,7 +912,7 @@
                                 </span>
                                 <div id="visitHandoverBannerDetail" class="text-secondary"></div>
                             </div>
-                            <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-3] [Nút] Trả lại BS trước -->
+                            <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-3] [Nút] Trả lại BS trước | [Nối BE: DoctorExaminationRestController.handoverPatient (POST /api/doctor/visits/{visitId}/handover)] -->
                             <button type="button" id="btnQuickReturnHandover"
                                 class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold d-none text-nowrap">
                                 Trả lại BS trước
@@ -1064,7 +1064,7 @@
                                     0 kế hoạch
                                 </span>
                                 <div class="df-tab-actions" th:if="${!isClinicalLocked}">
-                                    <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-6] [Nút] Tạo thêm -->
+                                    <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-6] [Nút] Tạo thêm | [Thuần FE (mở form tạo mới)] -->
                                     <button type="button" id="btnOpenCreatePlanWorkspace"
                                         class="df-tab-btn df-tab-btn-primary" onclick="openCreatePlanWorkspace()">
                                         <i class="bi bi-plus-lg"></i>
@@ -1143,7 +1143,7 @@
                                             <td class="text-center" onclick="event.stopPropagation()">
                                                 <div
                                                     class="d-flex align-items-center justify-content-center gap-2 flex-nowrap">
-                                                    <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-8] [Nút] Mở &amp; thêm dịch vụ vào KHDT ca hôm nay -->
+                                                    <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-8] [Nút] Mở &amp; thêm dịch vụ vào KHDT ca hôm nay | [Nối BE: TreatmentPlanRestController.getPlanById (GET /api/doctor/treatment-plans/{id})] -->
                                                     <button type="button"
                                                         style="width: 32px; height: 32px; border: 1px solid #e2e8f0; background: #ffffff; color: #0284c7; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;"
                                                         th:data-plan-id="${plan.planId}"
@@ -1152,7 +1152,7 @@
                                                         aria-label="Mở &amp; chỉnh sửa kế hoạch">
                                                         <i class="bi bi-pencil-square"></i>
                                                     </button>
-                                                    <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-9] [Nút] Xóa kế hoạch điều trị -->
+                                                    <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-9] [Nút] Xóa kế hoạch điều trị | [Nối BE: TreatmentPlanRestController.deletePlan (DELETE /api/doctor/treatment-plans/{id})] -->
                                                     <button type="button" th:if="${!isClinicalLocked}"
                                                         class="df-btn-icon-muted" th:data-plan-id="${plan.planId}"
                                                         onclick="deletePlanFromList(this.getAttribute('data-plan-id'))"
@@ -1209,7 +1209,7 @@
                                             <td class="text-center" onclick="event.stopPropagation()">
                                                 <div
                                                     class="d-flex align-items-center justify-content-center gap-2 flex-nowrap">
-                                                    <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-10] [Nút] Mở &amp; chỉnh sửa kế hoạch điều trị này -->
+                                                    <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-10] [Nút] Mở &amp; chỉnh sửa kế hoạch điều trị này | [Nối BE: TreatmentPlanRestController.getPlanById (GET /api/doctor/treatment-plans/{id})] -->
                                                     <button type="button"
                                                         style="width: 32px; height: 32px; border: 1px solid #e2e8f0; background: #ffffff; color: #0284c7; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;"
                                                         th:data-plan-id="${plan.planId}"
@@ -1218,7 +1218,7 @@
                                                         aria-label="Mở &amp; chỉnh sửa kế hoạch">
                                                         <i class="bi bi-pencil-square"></i>
                                                     </button>
-                                                    <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-11] [Nút] Xóa kế hoạch điều trị -->
+                                                    <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-11] [Nút] Xóa kế hoạch điều trị | [Nối BE: TreatmentPlanRestController.deletePlan (DELETE /api/doctor/treatment-plans/{id})] -->
                                                     <button type="button" th:if="${!isClinicalLocked}"
                                                         class="df-btn-icon-muted" th:data-plan-id="${plan.planId}"
                                                         onclick="deletePlanFromList(this.getAttribute('data-plan-id'))"
@@ -1262,7 +1262,7 @@
                             <section class="df-main-card" style="margin: 0 auto 24px;">
                                 <div class="df-tab-actionbar">
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-12] [Nút] Quay lại danh sách -->
+                                        <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-12] [Nút] Quay lại danh sách | [Thuần FE (đóng form)] -->
                                         <button type="button" class="df-tab-btn df-tab-btn-secondary"
                                             onclick="closePlanFormWorkspace()">
                                             <i class="bi bi-arrow-left"></i>
@@ -1367,7 +1367,7 @@
                                                             oninput="filterServiceCombo(this.value)"
                                                             onkeydown="handleServiceComboKey(event)">
                                                         <input type="hidden" id="selectedServiceIdHidden">
-                                                        <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-13] [Nút] <div class="combobox-menu w-100" id="serviceComboMenu" -->
+                                                        <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-13] [Nút] <div class="combobox-menu w-100" id="serviceComboMenu" | [Thuần FE] -->
                                                         <button type="button" class="combobox-btn"
                                                             onclick="toggleServiceCombo(event)"
                                                             title="Mở danh sách dịch vụ">
@@ -1388,13 +1388,13 @@
                                                             placeholder="VD: 16, 26..."
                                                             oninput="syncQuickAddQtyFromTeeth()"
                                                             onkeydown="if(event.key==='Enter'){event.preventDefault(); addServiceFromPicker();}">
-                                                        <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-14] [Nút] Răng <button type="button" class="btn btn-outline-secondary px-2" -->
+                                                        <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-14] [Nút] Răng <button type="button" class="btn btn-outline-secondary px-2" | [Thuần FE] -->
                                                         <button type="button" class="btn btn-outline-secondary px-2"
                                                             onclick="openFdiToothPopover(this, 'quickAddTeethInput')"
                                                             title="Chọn trên sơ đồ răng">
                                                             <i class="bi bi-grid-3x3-gap"></i> Răng
                                                         </button>
-                                                        <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-15] [Nút] Toàn hàm -->
+                                                        <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-15] [Nút] Toàn hàm | [Thuần FE] -->
                                                         <button type="button" class="btn btn-outline-secondary px-2"
                                                             id="quickAddFullJawBtn" onclick="selectQuickAddFullJaw()"
                                                             title="Đặt phạm vi Toàn hàm">
@@ -1413,7 +1413,7 @@
                                                 </div>
 
                                                 <div class="col-md-2">
-                                                    <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-16] [Nút] Thêm dịch vụ -->
+                                                    <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-16] [Nút] Thêm dịch vụ | [Thuần FE] -->
                                                     <button type="button"
                                                         class="btn btn-sm df-btn-tonal-primary w-100 d-flex align-items-center justify-content-center gap-1"
                                                         style="height: 36px;" onclick="addServiceFromPicker()">
@@ -1454,7 +1454,7 @@
                                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2"
                                             id="tpSubTabsHeader">
                                             <div class="tp-subtabs" role="tablist">
-                                                <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-18] [Nút] Lộ trình thủ thuật <span class="badge bg-light text-secondary border r -->
+                                                <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-18] [Nút] Lộ trình thủ thuật <span class="badge bg-light text-secondary border r | [Thuần FE (chuyển tab)] -->
                                                 <button type="button" class="tp-subtab-btn" id="tpSubTabBtn-roadmap"
                                                     onclick="switchPlanSubTab('roadmap')">
                                                     <i class="bi bi-diagram-3"></i>
@@ -1463,7 +1463,7 @@
                                                         class="badge bg-light text-secondary border rounded-pill df-num"
                                                         id="stagesTotalBadge">0 giai đoạn</span>
                                                 </button>
-                                                <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-19] [Nút] Chẩn đoán đính kèm (ICD-10) <span class="badge bg-light text-secondary -->
+                                                <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-19] [Nút] Chẩn đoán đính kèm (ICD-10) <span class="badge bg-light text-secondary | [Thuần FE (chuyển tab)] -->
                                                 <button type="button" class="tp-subtab-btn" id="tpSubTabBtn-diagnosis"
                                                     onclick="switchPlanSubTab('diagnosis')">
                                                     <i class="bi bi-clipboard2-pulse"></i>
@@ -1472,7 +1472,7 @@
                                                         class="badge bg-light text-secondary border rounded-pill df-num"
                                                         id="diagSelectedSummary">0 đã chọn</span>
                                                 </button>
-                                                <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-20] [Nút] Thanh toán theo đợt <span class="badge bg-light text-secondary border -->
+                                                <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-20] [Nút] Thanh toán theo đợt <span class="badge bg-light text-secondary border | [Thuần FE (chuyển tab)] -->
                                                 <button type="button" class="tp-subtab-btn" id="tpSubTabBtn-installment"
                                                     onclick="switchPlanSubTab('installment')">
                                                     <i class="bi bi-calendar2-range"></i>
@@ -1583,13 +1583,13 @@
                                                             </select>
                                                         </div>
                                                         <div class="col-md-4 d-flex gap-2">
-                                                            <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-22] [Nút] Chia đều tự động <button type="button" id="btnStageGenInstallments" -->
+                                                            <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-22] [Nút] Chia đều tự động <button type="button" id="btnStageGenInstallments" | [Thuần FE] -->
                                                             <button type="button" id="btnAutoGenInstallments"
                                                                 class="btn btn-sm df-btn-tonal-primary flex-grow-1"
                                                                 onclick="autoGenerateInstallments()">
                                                                 <i class="bi bi-calculator me-1"></i> Chia đều tự động
                                                             </button>
-                                                            <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-23] [Nút] Theo giai đoạn -->
+                                                            <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-23] [Nút] Theo giai đoạn | [Thuần FE] -->
                                                             <button type="button" id="btnStageGenInstallments"
                                                                 class="btn btn-sm btn-outline-secondary fw-semibold"
                                                                 onclick="generateInstallmentsFromStages()"
@@ -1631,7 +1631,7 @@
                                                 </div>
                                                 <div
                                                     class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
-                                                    <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-25] [Nút] Thêm đợt thủ công -->
+                                                    <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-25] [Nút] Thêm đợt thủ công | [Thuần FE] -->
                                                     <button type="button" id="btnAddCustomInstallment"
                                                         class="btn btn-sm btn-outline-secondary"
                                                         onclick="addCustomInstallmentRow()">
@@ -1672,7 +1672,7 @@
                                             <div class="df-meta-tertiary" style="font-size: 12px;" id="footerSubNote">
                                                 Đồng bộ trực tiếp vào hồ sơ</div>
                                         </div>
-                                        <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-26] [Nút] Lưu -->
+                                        <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-26] [Nút] Lưu | [Nối BE: TreatmentPlanRestController.createPlan / updatePlan (POST/PUT /api/doctor/treatment-plans)] -->
                                         <button type="button" id="btnSaveTreatmentPlan"
                                             class="btn btn-primary px-4 py-2 fw-bold d-flex align-items-center gap-2"
                                             th:disabled="${isClinicalLocked}" onclick="submitTreatmentPlan()">
@@ -1710,7 +1710,7 @@
         <div class="card-body p-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <span class="small text-muted">Hàm trên (Phải &larr; | &rarr; Trái)</span>
-                <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-27] [Nút] Chọn Toàn hàm -->
+                <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-27] [Nút] Chọn Toàn hàm | [Thuần FE] -->
                 <button type="button" id="fdiSelectFullJawBtn" class="btn btn-sm btn-outline-primary py-0 px-2"
                     style="font-size: 11.5px;" onclick="selectFdiFullJaw()">Chọn Toàn hàm</button>
             </div>
@@ -1719,9 +1719,9 @@
             <div id="fdiLowerRow" class="d-grid gap-1 mb-2" style="grid-template-columns: repeat(16, 1fr);"></div>
             <div class="small text-muted mb-3">Hàm dưới (Phải &larr; | &rarr; Trái)</div>
             <div class="d-flex justify-content-end gap-2">
-                <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-28] [Nút] Hủy Áp dụng răng đã chọn -->
+                <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-28] [Nút] Hủy Áp dụng răng đã chọn | [Thuần FE] -->
                 <button type="button" class="btn btn-sm btn-light border" onclick="closeFdiToothPopover()">Hủy</button>
-                <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-29] [Nút] Áp dụng răng đã chọn -->
+                <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-29] [Nút] Áp dụng răng đã chọn | [Thuần FE] -->
                 <button type="button" class="btn btn-sm btn-primary fw-semibold px-3"
                     onclick="applyFdiToothSelection()">Áp dụng răng đã chọn</button>
             </div>

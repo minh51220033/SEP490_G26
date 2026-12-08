@@ -1102,7 +1102,7 @@
 
                     <div class="d-flex align-items-center gap-2 flex-wrap ms-auto">
                         <div th:replace="~{fragments/header :: branchSelectInline}"></div>
-                        <!-- [ROLE:BAC_SI | daily-visits] [DV-1] [Nút] Làm mới dữ liệu -->
+                        <!-- [ROLE:BAC_SI | daily-visits] [DV-1] [Nút] Làm mới dữ liệu | [Nối BE: DoctorPatientRestController.getDailyVisits (GET /api/doctor/patients/daily-visits)] -->
                         <button type="button"
                             class="btn btn-outline-secondary bg-white fw-semibold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2"
                             style="font-size: 14px;" onclick="fetchDailyVisits()">
@@ -1116,19 +1116,19 @@
                 <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap mb-3">
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <div class="dv-quick-segment">
-                            <!-- [ROLE:BAC_SI | daily-visits] [DV-2] [Nút] Bảng dữ liệu -->
+                            <!-- [ROLE:BAC_SI | daily-visits] [DV-2] [Nút] Bảng dữ liệu | [Thuần FE] -->
                             <button type="button" class="dv-seg-btn active" id="btnViewTable"
                                 onclick="switchViewMode('TABLE')">
                                 <i class="bi bi-table"></i> Bảng dữ liệu
                             </button>
-                            <!-- [ROLE:BAC_SI | daily-visits] [DV-3] [Nút] Thẻ (Card) -->
+                            <!-- [ROLE:BAC_SI | daily-visits] [DV-3] [Nút] Thẻ (Card) | [Thuần FE] -->
                             <button type="button" class="dv-seg-btn" id="btnViewCard"
                                 onclick="switchViewMode('CARD')">
                                 <i class="bi bi-grid-3x3-gap-fill"></i> Thẻ (Card)
                             </button>
                         </div>
 
-                        <!-- [ROLE:BAC_SI | daily-visits] [DV-4] [Nút] btnEnterExamination -->
+                        <!-- [ROLE:BAC_SI | daily-visits] [DV-4] [Nút] btnEnterExamination | [Nối BE: DoctorExaminationRestController.enterExamination (POST /api/doctor/visits/enter-exam)] -->
                         <button type="button"
                             id="btnEnterExamination"
                             onclick="return handleEnterExamClick(event)"
@@ -1145,7 +1145,7 @@
                             <span id="dvCalledDeskStatusText">Đang tải hàng chờ...</span>
                         </div>
 
-                        <!-- [ROLE:BAC_SI | daily-visits] [DV-5] [Nút] btnMarkAbsent -->
+                        <!-- [ROLE:BAC_SI | daily-visits] [DV-5] [Nút] btnMarkAbsent | [Thuần FE (mở modal)] -->
                         <button type="button"
                             id="btnMarkAbsent"
                             onclick="openAbsentModal()"
@@ -1199,26 +1199,26 @@
 
                         <!-- [ROLE:BAC_SI | daily-visits] Filter Chính #2: Trạng thái bệnh nhân trong hàng chờ -->
                         <div class="dv-quick-segment" aria-label="Bộ lọc hàng chờ khám">
-                            <!-- [ROLE:BAC_SI | daily-visits] [DV-6] [Nút lọc trạng thái] Tất cả chờ 0 -->
+                            <!-- [ROLE:BAC_SI | daily-visits] [DV-6] [Nút lọc trạng thái] Tất cả chờ 0 | [Thuần FE] -->
                             <button type="button" class="dv-seg-btn active" data-pri-status="ALL"
                                 onclick="setPrimaryStatusFilter('ALL')">
                                 Tất cả chờ <span class="dv-seg-count" id="cntAll">0</span>
                             </button>
-                            <!-- [ROLE:BAC_SI | daily-visits] [DV-7] [Nút lọc trạng thái] Đang gọi 0 -->
+                            <!-- [ROLE:BAC_SI | daily-visits] [DV-7] [Nút lọc trạng thái] Đang gọi 0 | [Thuần FE] -->
                             <button type="button" class="dv-seg-btn" data-pri-status="CALLED"
                                 onclick="setPrimaryStatusFilter('CALLED')">
                                 <span class="rounded-circle d-inline-block"
                                     style="width:8px;height:8px;background:#2563eb;"></span>
                                 Đang gọi <span class="dv-seg-count" id="cntCalled">0</span>
                             </button>
-                            <!-- [ROLE:BAC_SI | daily-visits] [DV-8] [Nút lọc trạng thái] Chờ khám 0 -->
+                            <!-- [ROLE:BAC_SI | daily-visits] [DV-8] [Nút lọc trạng thái] Chờ khám 0 | [Thuần FE] -->
                             <button type="button" class="dv-seg-btn" data-pri-status="WAITING"
                                 onclick="setPrimaryStatusFilter('WAITING')">
                                 <span class="rounded-circle d-inline-block"
                                     style="width:8px;height:8px;background:#f59e0b;"></span>
                                 Chờ khám <span class="dv-seg-count" id="cntWaiting">0</span>
                             </button>
-                            <!-- [ROLE:BAC_SI | daily-visits] [DV-9] [Nút lọc trạng thái] Chờ đọc KQ 0 -->
+                            <!-- [ROLE:BAC_SI | daily-visits] [DV-9] [Nút lọc trạng thái] Chờ đọc KQ 0 | [Thuần FE] -->
                             <button type="button" class="dv-seg-btn" data-pri-status="WAITING_RESULT"
                                 onclick="setPrimaryStatusFilter('WAITING_RESULT')">
                                 <span class="rounded-circle d-inline-block"
@@ -1247,7 +1247,7 @@
                                 <i class="bi bi-sliders2-vertical text-primary"></i>
                                 <span>Bộ lọc hàng chờ nâng cao</span>
                             </div>
-                            <!-- [ROLE:BAC_SI | daily-visits] [DV-10] [Nút] Đặt lại mặc định -->
+                            <!-- [ROLE:BAC_SI | daily-visits] [DV-10] [Nút] Đặt lại mặc định | [Thuần FE] -->
                             <button type="button"
                                 class="btn btn-sm btn-link text-danger fw-bold text-decoration-none p-0"
                                 onclick="resetAllFilters()">
@@ -1328,7 +1328,7 @@
                         <span class="small fw-bold text-secondary"><i class="bi bi-funnel me-1"></i>Đang lọc
                             theo:</span>
                         <div id="activeFilterChipsList" class="d-flex flex-wrap gap-2"></div>
-                        <!-- [ROLE:BAC_SI | daily-visits] [DV-11] [Nút] Xóa tất cả bộ lọc -->
+                        <!-- [ROLE:BAC_SI | daily-visits] [DV-11] [Nút] Xóa tất cả bộ lọc | [Thuần FE] -->
                         <button type="button"
                             class="btn btn-sm btn-link text-danger fw-bold text-decoration-none p-0 ms-auto"
                             onclick="resetAllFilters()">
@@ -1352,7 +1352,7 @@
                         <!-- [ROLE:BAC_SI | daily-visits] Nút Tùy biến cột & Ghim cột (Pin Column) -->
                         <div class="d-flex align-items-center gap-2">
                             <div class="dv-col-customizer-wrapper" id="colCustomizerWrapper">
-                                <!-- [ROLE:BAC_SI | daily-visits] [DV-12] [Nút] Tùy biến cột &amp; Ghim cột -->
+                                <!-- [ROLE:BAC_SI | daily-visits] [DV-12] [Nút] Tùy biến cột &amp; Ghim cột | [Thuần FE] -->
                                 <button type="button"
                                     class="btn btn-white bg-white border fw-bold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-2 shadow-xs"
                                     style="font-size: 13.5px; border-color: #cbd5e1 !important; color: #0f172a;"
@@ -1374,7 +1374,7 @@
                                             <div class="text-muted" style="font-size: 11.5px;">Ẩn/hiện, kéo thả đổi thứ
                                                 tự hoặc bấm 📌 để ghim cột</div>
                                         </div>
-                                        <!-- [ROLE:BAC_SI | daily-visits] [DV-13] [Nút] Mặc định -->
+                                        <!-- [ROLE:BAC_SI | daily-visits] [DV-13] [Nút] Mặc định | [Thuần FE] -->
                                         <button type="button"
                                             class="btn btn-sm btn-link text-primary fw-bold text-decoration-none p-0"
                                             onclick="resetDefaultColumns()">
@@ -1385,7 +1385,7 @@
                                         <!-- [ROLE:BAC_SI | daily-visits] Render động bằng JS -->
                                     </div>
                                     <div class="p-2 bg-light border-top text-end">
-                                        <!-- [ROLE:BAC_SI | daily-visits] [DV-14] [Nút] Hoàn tất -->
+                                        <!-- [ROLE:BAC_SI | daily-visits] [DV-14] [Nút] Hoàn tất | [Thuần FE] -->
                                         <button type="button" class="btn btn-primary btn-sm px-3 fw-bold rounded-pill"
                                             onclick="closeColumnCustomizer()">
                                             Hoàn tất
@@ -1479,7 +1479,7 @@
                             Hiện chưa có bệnh nhân nào đang trong hàng chờ khám phù hợp với điều kiện lọc.
                         </p>
                         <div class="d-flex align-items-center justify-content-center gap-3 flex-wrap">
-                            <!-- [ROLE:BAC_SI | daily-visits] [DV-16] [Nút] Đặt lại bộ lọc -->
+                            <!-- [ROLE:BAC_SI | daily-visits] [DV-16] [Nút] Đặt lại bộ lọc | [Thuần FE] -->
                             <button type="button" class="btn btn-outline-secondary rounded-pill px-4 py-2 fw-bold"
                                 style="font-size: 14.5px;" onclick="resetAllFilters()">
                                 <i class="bi bi-arrow-counterclockwise me-2"></i>Đặt lại bộ lọc
@@ -1512,7 +1512,7 @@
                     </div>
                 </div>
                 <div class="modal-footer border-0 bg-light p-3 justify-content-center">
-                    <!-- [ROLE:BAC_SI | daily-visits] [DV-17] [Nút] Đã hiểu -->
+                    <!-- [ROLE:BAC_SI | daily-visits] [DV-17] [Nút] Đã hiểu | [Thuần FE (đóng modal)] -->
                     <button type="button" class="btn btn-primary fw-bold px-4 py-2 rounded-3 shadow-sm" data-bs-dismiss="modal" style="font-size: 14px; background: #0284c7; border: none;">
                         <i class="bi bi-check2 me-1"></i> Đã hiểu
                     </button>
@@ -1546,9 +1546,9 @@
                                value="Bệnh nhân vắng mặt khi gọi số" placeholder="Nhập lý do vắng mặt...">
                     </div>
                     <div class="modal-footer bg-white border-top px-4 py-3 justify-content-end gap-2">
-                        <!-- [ROLE:BAC_SI | daily-visits] [DV-19] [Nút] Hủy Xác nhận vắng mặt -->
+                        <!-- [ROLE:BAC_SI | daily-visits] [DV-19] [Nút] Hủy Xác nhận vắng mặt | [Thuần FE (đóng modal)] -->
                         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-2 fw-semibold" data-bs-dismiss="modal">Hủy</button>
-                        <!-- [ROLE:BAC_SI | daily-visits] [DV-20] [Nút] Xác nhận vắng mặt -->
+                        <!-- [ROLE:BAC_SI | daily-visits] [DV-20] [Nút] Xác nhận vắng mặt | [Nối BE: DoctorExaminationRestController.callAbsent (POST /api/doctor/visits/call-absent)] -->
                         <button type="submit" id="btnSubmitAbsentModal" class="btn btn-sm btn-warning rounded-pill px-4 py-2 fw-bold text-dark">Xác nhận vắng mặt</button>
                     </div>
                 </form>
