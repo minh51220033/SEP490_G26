@@ -334,7 +334,7 @@ public class CustomerCareAutomationService {
         if (profileId == null || branchId == null) {
             return 0;
         }
-        List<CrmTask> patientTasks = taskRepository.findByPatientProfileIdAndTypesWithDetails(
+        List<CrmTask> patientTasks = taskRepository.findByPatientProfileIdAndTaskTypes(
                 profileId, CrmTaskRepository.CUSTOMER_CARE_TYPES);
         int closed = 0;
         String syncNote = "Tự động hoàn tất do bệnh nhân đã đặt lại lịch mới mã "
@@ -665,7 +665,7 @@ public class CustomerCareAutomationService {
 
     private boolean existsByVisitAndCareType(Long profileId, Long visitId, CustomerCareTaskType careType) {
         List<CrmTask> list = profileId != null
-                ? taskRepository.findByPatientProfileIdAndTypesWithDetails(profileId, CrmTaskRepository.CUSTOMER_CARE_TYPES)
+                ? taskRepository.findByPatientProfileIdAndTaskTypes(profileId, CrmTaskRepository.CUSTOMER_CARE_TYPES)
                 : taskRepository.findByTaskTypeIn(CrmTaskRepository.CUSTOMER_CARE_TYPES);
         return list != null && list.stream().anyMatch(t ->
                 Objects.equals(t.getVisitId(), visitId) && t.getCareTaskType() == careType);
@@ -673,7 +673,7 @@ public class CustomerCareAutomationService {
 
     private boolean existsByPrescriptionAndCareType(Long profileId, Long prescriptionId, CustomerCareTaskType careType) {
         List<CrmTask> list = profileId != null
-                ? taskRepository.findByPatientProfileIdAndTypesWithDetails(profileId, CrmTaskRepository.CUSTOMER_CARE_TYPES)
+                ? taskRepository.findByPatientProfileIdAndTaskTypes(profileId, CrmTaskRepository.CUSTOMER_CARE_TYPES)
                 : taskRepository.findByTaskTypeIn(CrmTaskRepository.CUSTOMER_CARE_TYPES);
         return list != null && list.stream().anyMatch(t ->
                 Objects.equals(t.getPrescriptionId(), prescriptionId) && t.getCareTaskType() == careType);

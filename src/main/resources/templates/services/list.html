@@ -11,6 +11,7 @@
         <div class="container-xl">
             <nav aria-label="breadcrumb" class="mb-2">
                 <ol class="breadcrumb small mb-2">
+                    <!-- [ROLE:CONG_KHAI | services/list] [PSV-1] [Link] Trang chủ | [Nối BE: GET /home -> UserController#home() | Branch, Service] -->
                     <li class="breadcrumb-item"><a th:href="@{/home}" class="text-decoration-none text-secondary">Trang chủ</a></li>
                     <li class="breadcrumb-item active fw-semibold text-primary" aria-current="page">Dịch vụ &amp; Bảng giá</li>
                 </ol>
@@ -23,6 +24,7 @@
                 <div class="cp-v2-branch-chip" th:if="${currentPortalBranch != null}">
                     <span class="cp-v2-branch-chip__dot"></span>
                     <span th:text="${currentPortalBranch.branchName}">Cơ sở Cường Việt</span>
+                    <!-- [ROLE:CONG_KHAI | services/list] [PSV-2] [Link] Đổi cơ sở | [Nối BE: GET /home#lien-he -> UserController#home() | Branch] -->
                     <a th:href="@{/home#lien-he}" class="cp-v2-branch-chip__change">Đổi cơ sở</a>
                 </div>
             </div>
@@ -39,6 +41,7 @@
 
             <!-- THANH TÌM KIẾM & LỌC 1 HÀNG GỌN GÀNG (Đã xóa dải pill lặp chức năng) -->
             <div class="cp-v2-toolbar">
+                <!-- [ROLE:CONG_KHAI | services/list] [PSV-3] [Bộ lọc] Tìm kiếm & lọc bảng giá dịch vụ công khai | [Nối BE: GET /services -> PublicServiceCatalogController#showPublicServiceCatalog() -> ServiceCatalogServiceImpl#getPublicServices(), CustomerPortalServiceImpl#getActiveServicePromotionsMap() | Service, ServiceCategoryDTO, ServicePromotionViewDTO] -->
                 <form method="get" th:action="@{/services}" class="row g-2 align-items-center">
                     <div class="col-12 col-lg-5">
                         <div class="cp-v2-search-wrap">
@@ -74,9 +77,11 @@
                     </div>
 
                     <div class="col-12 col-lg-2 d-flex gap-2">
+                        <!-- [ROLE:CONG_KHAI | services/list] [PSV-4] [Nút] Lọc | [Nối BE: GET /services -> PublicServiceCatalogController#showPublicServiceCatalog() -> ServiceCatalogServiceImpl#getPublicServices() | Service] -->
                         <button type="submit" class="cp-v2-btn-primary flex-grow-1">
                             <i class="bi bi-funnel"></i> Lọc
                         </button>
+                        <!-- [ROLE:CONG_KHAI | services/list] [PSV-5] [Nút] Đặt lại bộ lọc (icon quay lại) | [Nối BE: GET /services -> PublicServiceCatalogController#showPublicServiceCatalog() -> ServiceCatalogServiceImpl#getPublicServices() | Service] -->
                         <a th:href="@{/services}" class="cp-v2-btn-ghost px-3" title="Đặt lại bộ lọc">
                             <i class="bi bi-arrow-counterclockwise"></i>
                         </a>
@@ -90,6 +95,7 @@
                          th:with="promo=${servicePromotions != null ? servicePromotions[svc.serviceId] : null},
                                   listedPrice=${(svc.basePrice != null ? svc.basePrice : T(java.math.BigDecimal).ZERO).add(svc.surchargeAmount != null ? svc.surchargeAmount : T(java.math.BigDecimal).ZERO)}">
 
+                    <!-- [ROLE:CONG_KHAI | services/list] [PSV-6] [Link] Ảnh đại diện dịch vụ | [Nối BE: GET /services/{id} -> PublicServiceCatalogController#showPublicServiceDetail() -> ServiceCatalogServiceImpl#getPublicServiceById() | Service, ServicePromotionViewDTO] -->
                     <a th:href="@{/services/{id}(id=${svc.serviceId})}" class="cp-v2-card__media text-decoration-none">
                         <img th:if="${svc.imageUrl != null and !#strings.isEmpty(svc.imageUrl)}"
                              th:src="${svc.imageUrl}"
@@ -112,6 +118,7 @@
 
                     <div class="cp-v2-card__body">
                         <h2 class="cp-v2-card__title">
+                            <!-- [ROLE:CONG_KHAI | services/list] [PSV-7] [Link] Tên dịch vụ | [Nối BE: GET /services/{id} -> PublicServiceCatalogController#showPublicServiceDetail() -> ServiceCatalogServiceImpl#getPublicServiceById() | Service, ServicePromotionViewDTO] -->
                             <a th:href="@{/services/{id}(id=${svc.serviceId})}"
                                th:text="${svc.serviceName}">Tên dịch vụ</a>
                         </h2>
@@ -145,9 +152,11 @@
                         </div>
 
                         <div class="cp-v2-card__foot">
+                            <!-- [ROLE:CONG_KHAI | services/list] [PSV-8] [Nút] Chi tiết | [Nối BE: GET /services/{id} -> PublicServiceCatalogController#showPublicServiceDetail() -> ServiceCatalogServiceImpl#getPublicServiceById() | Service, ServicePromotionViewDTO] -->
                             <a th:href="@{/services/{id}(id=${svc.serviceId})}" class="cp-v2-btn-ghost px-3" style="height: 36px; font-size: 13px;">
                                 Chi tiết
                             </a>
+                            <!-- [ROLE:CONG_KHAI | services/list] [PSV-9] [Nút] Đặt lịch | [Nối BE: GET /home?openBooking=true&serviceId={id} -> UserController#home() | Service] -->
                             <a th:if="${svc.isBookableOnline == true}"
                                th:href="@{/home(openBooking='true',serviceId=${svc.serviceId})}"
                                class="cp-v2-btn-primary px-3" style="height: 36px; font-size: 13px;">
@@ -164,6 +173,7 @@
                 <i class="bi bi-clipboard2-x fs-1 text-muted mb-2 d-block"></i>
                 <h6 class="fw-bold">Không tìm thấy dịch vụ phù hợp</h6>
                 <p class="text-muted small mb-3">Thử thay đổi từ khóa hoặc chọn lại nhóm chuyên khoa khác.</p>
+                <!-- [ROLE:CONG_KHAI | services/list] [PSV-10] [Nút] Xem toàn bộ dịch vụ | [Nối BE: GET /services -> PublicServiceCatalogController#showPublicServiceCatalog() -> ServiceCatalogServiceImpl#getPublicServices() | Service] -->
                 <a th:href="@{/services}" class="cp-v2-btn-primary">
                     <i class="bi bi-arrow-counterclockwise"></i> Xem toàn bộ dịch vụ
                 </a>
@@ -179,6 +189,7 @@
                 </div>
                 <ul class="pagination mb-0">
                     <li class="page-item" th:classappend="${currentPage == 0} ? 'disabled'">
+                        <!-- [ROLE:CONG_KHAI | services/list] [PSV-11] [Link] Trước (phân trang) | [Nối BE: GET /services?page={prev} -> PublicServiceCatalogController#showPublicServiceCatalog() -> ServiceCatalogServiceImpl#getPublicServices() | Service] -->
                         <a class="page-link"
                            th:href="@{/services(page=${currentPage - 1}, size=${pageSize}, categoryId=${selectedCategoryId}, serviceType=${selectedServiceType}, keyword=${selectedKeyword})}">
                             <i class="bi bi-chevron-left"></i> Trước
@@ -187,11 +198,13 @@
                     <li class="page-item"
                         th:each="p : ${#numbers.sequence(0, totalPages - 1)}"
                         th:classappend="${p == currentPage} ? 'active'">
+                        <!-- [ROLE:CONG_KHAI | services/list] [PSV-12] [Link] Số trang (phân trang) | [Nối BE: GET /services?page={p} -> PublicServiceCatalogController#showPublicServiceCatalog() -> ServiceCatalogServiceImpl#getPublicServices() | Service] -->
                         <a class="page-link"
                            th:href="@{/services(page=${p}, size=${pageSize}, categoryId=${selectedCategoryId}, serviceType=${selectedServiceType}, keyword=${selectedKeyword})}"
                            th:text="${p + 1}">1</a>
                     </li>
                     <li class="page-item" th:classappend="${currentPage + 1 >= totalPages} ? 'disabled'">
+                        <!-- [ROLE:CONG_KHAI | services/list] [PSV-13] [Link] Sau (phân trang) | [Nối BE: GET /services?page={next} -> PublicServiceCatalogController#showPublicServiceCatalog() -> ServiceCatalogServiceImpl#getPublicServices() | Service] -->
                         <a class="page-link"
                            th:href="@{/services(page=${currentPage + 1}, size=${pageSize}, categoryId=${selectedCategoryId}, serviceType=${selectedServiceType}, keyword=${selectedKeyword})}">
                             Sau <i class="bi bi-chevron-right"></i>

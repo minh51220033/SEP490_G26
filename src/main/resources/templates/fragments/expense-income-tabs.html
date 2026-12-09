@@ -6,6 +6,7 @@
     THANH ĐIỀU HƯỚNG TÀI CHÍNH (Đồng bộ qua fragments/finance-tabs)
     Nhóm: Phòng khám (clinic)
 -->
+<!-- [ROLE:KE_TOAN | fragments/expense-income-tabs] [EIT-1] [Tab] Thanh điều hướng Tài chính nhóm Phòng khám (ủy quyền fragments/finance-tabs) | [Thuần FE: Fragment Thymeleaf nhúng thanh tab điều hướng nhóm Phòng khám] -->
 <div th:fragment="expenseIncomeTabs(activeTab)">
     <div th:replace="~{fragments/finance-tabs :: financeTabs('clinic', ${activeTab})}"></div>
 </div>

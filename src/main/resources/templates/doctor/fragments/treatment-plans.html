@@ -826,6 +826,7 @@
             </span>
 
             <div id="tpDetailBackWrap" class="d-none d-inline-flex align-items-center gap-2 flex-wrap">
+                <!-- [ROLE:BAC_SI | doctor/treatment-plans] [TPL-1] [Nút] Quay lại danh sách | [Thuần FE: gọi closeTreatmentPlanDetail() ẩn khung chi tiết và mở lại danh sách kế hoạch] -->
                 <button type="button" class="df-tab-btn df-tab-btn-secondary" onclick="closeTreatmentPlanDetail()">
                     <i class="bi bi-arrow-left"></i>
                     <span>Quay lại danh sách</span>
@@ -949,6 +950,7 @@
                                 </td>
                                 <td data-col-id="status" class="text-center" th:id="'plan-status-cell-' + ${plan.planId}">
                                     <div class="dropdown d-inline-block" onclick="event.stopPropagation()">
+                                        <!-- [ROLE:BAC_SI | doctor/treatment-plans] [TPL-2] [Nút] Đổi trạng thái phác đồ | [Thuần FE: mở dropdown chọn trạng thái kế hoạch điều trị] -->
                                         <button class="btn btn-sm dropdown-toggle rounded-pill px-2 py-1 fw-bold border shadow-sm d-inline-flex align-items-center gap-1"
                                                 th:classappend="${plan.statusBadgeClass}"
                                                 type="button" data-bs-toggle="dropdown" aria-expanded="false" data-bs-popper-config='{"strategy":"fixed"}'
@@ -957,16 +959,21 @@
                                         </button>
                                         <ul class="dropdown-menu dropdown-menu-end shadow-sm border py-1 rounded-3" style="font-size: 13px; min-width: 175px;">
                                             <li><h6 class="dropdown-header text-uppercase text-muted" style="font-size: 10px; letter-spacing: 0.5px;">Cập nhật trạng thái</h6></li>
+                                            <!-- [ROLE:BAC_SI | doctor/treatment-plans] [TPL-3] [Nút] BN đã đồng ý | [Nối BE: PUT /api/doctor/treatment-plans/{id}/status?status=ACCEPTED -> TreatmentPlanRestController#updateStatus() -> TreatmentPlanServiceImpl#updatePlanStatus() | TreatmentPlanResponseDTO] -->
                                             <li><a class="dropdown-item py-1 d-flex align-items-center gap-2" href="javascript:void(0)" th:data-plan-id="${plan.planId}" onclick="updatePlanStatusDirectly(this.getAttribute('data-plan-id'), 'ACCEPTED')"><span class="badge bg-info-subtle text-info border">BN đã đồng ý</span></a></li>
+                                            <!-- [ROLE:BAC_SI | doctor/treatment-plans] [TPL-4] [Nút] Đang điều trị | [Nối BE: PUT /api/doctor/treatment-plans/{id}/status?status=IN_PROGRESS -> TreatmentPlanRestController#updateStatus() -> TreatmentPlanServiceImpl#updatePlanStatus() | TreatmentPlanResponseDTO] -->
                                             <li><a class="dropdown-item py-1 d-flex align-items-center gap-2" href="javascript:void(0)" th:data-plan-id="${plan.planId}" onclick="updatePlanStatusDirectly(this.getAttribute('data-plan-id'), 'IN_PROGRESS')"><span class="badge bg-primary-subtle text-primary border">Đang điều trị</span></a></li>
+                                            <!-- [ROLE:BAC_SI | doctor/treatment-plans] [TPL-5] [Nút] Hoàn thành phác đồ | [Nối BE: PUT /api/doctor/treatment-plans/{id}/status?status=COMPLETED -> TreatmentPlanRestController#updateStatus() -> TreatmentPlanServiceImpl#updatePlanStatus() | TreatmentPlanResponseDTO] -->
                                             <li><a class="dropdown-item py-1 d-flex align-items-center gap-2" href="javascript:void(0)" th:data-plan-id="${plan.planId}" onclick="updatePlanStatusDirectly(this.getAttribute('data-plan-id'), 'COMPLETED')"><span class="badge bg-success-subtle text-success border">Hoàn thành phác đồ</span></a></li>
                                             <li><hr class="dropdown-divider my-1"></li>
+                                            <!-- [ROLE:BAC_SI | doctor/treatment-plans] [TPL-6] [Nút] Hủy kế hoạch | [Nối BE: PUT /api/doctor/treatment-plans/{id}/status?status=CANCELLED -> TreatmentPlanRestController#updateStatus() -> TreatmentPlanServiceImpl#updatePlanStatus() | TreatmentPlanResponseDTO] -->
                                             <li><a class="dropdown-item py-1 d-flex align-items-center gap-2 text-danger" href="javascript:void(0)" th:data-plan-id="${plan.planId}" onclick="updatePlanStatusDirectly(this.getAttribute('data-plan-id'), 'CANCELLED')"><span class="badge bg-danger-subtle text-danger border">Hủy kế hoạch</span></a></li>
                                         </ul>
                                     </div>
                                 </td>
                                 <td data-col-id="actions" class="text-center">
                                     <div class="d-flex align-items-center justify-content-center gap-2 flex-nowrap" onclick="event.stopPropagation()">
+                                        <!-- [ROLE:BAC_SI | doctor/treatment-plans] [TPL-7] [Nút] Xem lộ trình & thực hiện | [Nối BE: GET /api/doctor/treatment-plans/{id} -> TreatmentPlanRestController#getPlanById() -> TreatmentPlanServiceImpl#getPlanById() | TreatmentPlanResponseDTO] -->
                                         <button type="button" class="df-btn-plan-detail"
                                                 th:data-id="${plan.planId}"
                                                 onclick="openTreatmentPlanDetail(this.getAttribute('data-id'))"
@@ -974,6 +981,7 @@
                                                 aria-label="Xem lộ trình &amp; thực hiện">
                                             <i class="bi bi-eye"></i>
                                         </button>
+                                        <!-- [ROLE:BAC_SI | doctor/treatment-plans] [TPL-8] [Nút] Xóa kế hoạch này | [Nối BE: DELETE /api/doctor/treatment-plans/{id} -> TreatmentPlanRestController#deletePlan() -> TreatmentPlanServiceImpl#deletePlan() | TreatmentPlan] -->
                                         <button type="button" class="df-btn-plan-delete df-btn-icon-muted"
                                                 title="Xóa kế hoạch này"
                                                 th:data-id="${plan.planId}"
@@ -993,6 +1001,7 @@
                     <i class="bi bi-funnel text-secondary fs-3 d-block mb-2"></i>
                     <div class="fw-bold text-dark mb-1" style="font-size: 14.5px;">Không tìm thấy kế hoạch điều trị phù hợp</div>
                     <p class="df-meta-tertiary mb-2">Thử đổi từ khóa tìm kiếm, trạng thái hoặc khoảng thời gian lọc.</p>
+                    <!-- [ROLE:BAC_SI | doctor/treatment-plans] [TPL-9] [Nút] Xóa bộ lọc | [Thuần FE: gọi tpResetAllFilters() đặt lại từ khóa, trạng thái và khoảng ngày lọc] -->
                     <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold" onclick="tpResetAllFilters()">
                         <i class="bi bi-arrow-counterclockwise me-1"></i>Xóa bộ lọc
                     </button>
@@ -1006,6 +1015,7 @@
                     <div class="tp-pagination-right">
                         <div class="d-flex align-items-center gap-2">
                             <span>Số dòng/trang</span>
+                            <!-- [ROLE:BAC_SI | doctor/treatment-plans] [TPL-10] [Bộ lọc] Số dòng/trang | [Thuần FE: gọi tpChangePageSize() đổi kích thước trang client-side] -->
                             <select id="tpPageSizeSelect" class="form-select form-select-sm df-num" style="width: 72px;"
                                     onchange="tpChangePageSize(this.value)">
                                 <option value="10">10</option>
@@ -1321,6 +1331,7 @@
                 if (nav) {
                     const isFirst = tpState.page <= 1;
                     const isLast = tpState.page >= totalPages;
+                    // [ROLE:BAC_SI | doctor/treatment-plans] [TPL-11] [Nút] Trang đầu / Trang trước / Trang sau / Trang cuối | [Thuần FE: gọi tpGoPage() chuyển trang client-side bảng kế hoạch điều trị]
                     nav.innerHTML = `
                         <button type="button" class="tp-page-btn" ${isFirst ? 'disabled' : ''} onclick="tpGoPage(1)" title="Trang đầu"><i class="bi bi-chevron-bar-left"></i></button>
                         <button type="button" class="tp-page-btn" ${isFirst ? 'disabled' : ''} onclick="tpGoPage(${tpState.page - 1})" title="Trang trước"><i class="bi bi-chevron-left"></i></button>
@@ -1342,6 +1353,7 @@
                 }
             }
 
+            // [ROLE:BAC_SI | doctor/treatment-plans] [TPL-12] [Nút] Ghim cột / Di chuyển cột Lên-Xuống / Ẩn-Hiện cột | [Thuần FE: gọi tpTogglePinColumn(), tpMoveCol(), tpToggleColumnVisibility() tùy biến cột lưu localStorage]
             function renderTpColumnCustomizerList() {
                 const container = document.getElementById('tpColCustomizerList');
                 if (!container) return;
