@@ -854,7 +854,7 @@
 
                     function extractServiceKey(raw) {
                         var stageName = raw.planStageName ? String(raw.planStageName).trim() : '';
-                        var svMatch = stageName.match(/^\[((?:CĐ|SV)\s*#?\d+)\]/i);
+                        var svMatch = stageName.match(new RegExp('^\\[' + '((?:CĐ|SV)\\s*#?\\d+)\\]', 'i'));
                         if (svMatch) {
                             return 'sv:' + svMatch[1].toUpperCase().replace(/\s+/g, '');
                         }

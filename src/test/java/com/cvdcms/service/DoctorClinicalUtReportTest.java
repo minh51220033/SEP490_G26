@@ -63,8 +63,8 @@ class DoctorClinicalUtReportTest {
         User u = new User();
         u.setUserId(userId);
         u.setUsername("doctor" + staffId);
-        u.setPrimaryRole(UserRole.DOCTOR);
-        u.setPrimaryBranch(b);
+        u.setPrimaryRole(PrimaryRole.DOCTOR);
+        u.setBranch(b);
         StaffProfile s = new StaffProfile();
         s.setStaffId(staffId);
         s.setUser(u);
@@ -305,7 +305,7 @@ class DoctorClinicalUtReportTest {
         void utcid01_completeNoFeeToCompleted() {
             Visit v = inExamVisit();
             when(visitRepository.findById(100L)).thenReturn(Optional.of(v));
-            when(diagnosisRepository.findByVisitVisitId(100L)).thenReturn(List.of(mainDiag(v)));
+            when(diagnosisRepository.findByVisitIdWithDetails(100L)).thenReturn(List.of(mainDiag(v)));
             when(performedServiceRepository.findByVisitIdWithDetails(100L)).thenReturn(List.of());
             when(prescriptionRepository.findByVisitId(100L)).thenReturn(List.of());
             when(visitRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -323,7 +323,7 @@ class DoctorClinicalUtReportTest {
             ps.setStatus(PerformedServiceStatus.COMPLETED);
             ps.setFinalPrice(new BigDecimal("500000"));
             when(visitRepository.findById(100L)).thenReturn(Optional.of(v));
-            when(diagnosisRepository.findByVisitVisitId(100L)).thenReturn(List.of(mainDiag(v)));
+            when(diagnosisRepository.findByVisitIdWithDetails(100L)).thenReturn(List.of(mainDiag(v)));
             when(performedServiceRepository.findByVisitIdWithDetails(100L)).thenReturn(List.of(ps));
             when(prescriptionRepository.findByVisitId(100L)).thenReturn(List.of());
             when(visitRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -339,11 +339,11 @@ class DoctorClinicalUtReportTest {
             item.setQuantity(BigDecimal.TEN);
             item.setUnitPrice(new BigDecimal("5000"));
             PrescriptionEntryVO rx = new PrescriptionEntryVO();
-            rx.setStatus(PrescriptionStatus.PRESCRIBED);
+            rx.setStatus(PrescriptionStatus.PENDING);
             rx.setItems(List.of(item));
 
             when(visitRepository.findById(100L)).thenReturn(Optional.of(v));
-            when(diagnosisRepository.findByVisitVisitId(100L)).thenReturn(List.of(mainDiag(v)));
+            when(diagnosisRepository.findByVisitIdWithDetails(100L)).thenReturn(List.of(mainDiag(v)));
             when(performedServiceRepository.findByVisitIdWithDetails(100L)).thenReturn(List.of());
             when(prescriptionRepository.findByVisitId(100L)).thenReturn(List.of(rx));
             when(visitRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -359,7 +359,7 @@ class DoctorClinicalUtReportTest {
             exam.setExamInitialized(true);
             v.setClinicalExam(exam);
             when(visitRepository.findById(100L)).thenReturn(Optional.of(v));
-            when(diagnosisRepository.findByVisitVisitId(100L)).thenReturn(List.of(mainDiag(v)));
+            when(diagnosisRepository.findByVisitIdWithDetails(100L)).thenReturn(List.of(mainDiag(v)));
             when(performedServiceRepository.findByVisitIdWithDetails(100L)).thenReturn(List.of());
             when(prescriptionRepository.findByVisitId(100L)).thenReturn(List.of());
             when(visitRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -396,7 +396,7 @@ class DoctorClinicalUtReportTest {
             v.setEmrRecord(EmrRecordVO.builder().status(EmrRecordStatus.DOCTOR_SIGNATURE_PENDING).build());
             v.syncEmrStatus();
             when(visitRepository.findById(100L)).thenReturn(Optional.of(v));
-            when(diagnosisRepository.findByVisitVisitId(100L)).thenReturn(List.of(mainDiag(v)));
+            when(diagnosisRepository.findByVisitIdWithDetails(100L)).thenReturn(List.of(mainDiag(v)));
             when(performedServiceRepository.findByVisitIdWithDetails(100L)).thenReturn(List.of());
             when(prescriptionRepository.findByVisitId(100L)).thenReturn(List.of());
             assertThrows(IllegalStateException.class, () -> service.completeClinicalExamination(100L, "Notes"));
@@ -408,7 +408,7 @@ class DoctorClinicalUtReportTest {
             TreatmentPlan plan = new TreatmentPlan();
             plan.setIsInstallment(true);
             TreatmentPlanItem item = new TreatmentPlanItem();
-            item.setTreatmentPlan(plan);
+            item.setPlan(plan);
             PerformedService ps = new PerformedService();
             ps.setPerformedId(10L);
             ps.setVisit(v);
@@ -417,7 +417,7 @@ class DoctorClinicalUtReportTest {
             ps.setFinalPrice(new BigDecimal("2000000"));
 
             when(visitRepository.findById(100L)).thenReturn(Optional.of(v));
-            when(diagnosisRepository.findByVisitVisitId(100L)).thenReturn(List.of(mainDiag(v)));
+            when(diagnosisRepository.findByVisitIdWithDetails(100L)).thenReturn(List.of(mainDiag(v)));
             when(performedServiceRepository.findByVisitIdWithDetails(100L)).thenReturn(List.of(ps));
             when(prescriptionRepository.findByVisitId(100L)).thenReturn(List.of());
             when(visitRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -433,7 +433,7 @@ class DoctorClinicalUtReportTest {
             exam.setExamInitialized(true);
             v.setClinicalExam(exam);
             when(visitRepository.findById(100L)).thenReturn(Optional.of(v));
-            when(diagnosisRepository.findByVisitVisitId(100L)).thenReturn(List.of(mainDiag(v)));
+            when(diagnosisRepository.findByVisitIdWithDetails(100L)).thenReturn(List.of(mainDiag(v)));
             when(performedServiceRepository.findByVisitIdWithDetails(100L)).thenReturn(List.of());
             when(prescriptionRepository.findByVisitId(100L)).thenReturn(List.of());
             when(visitRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -517,7 +517,7 @@ class DoctorClinicalUtReportTest {
             plan.setPatientProfile(p);
             TreatmentPlanItem item = new TreatmentPlanItem();
             item.setPlanItemId(500L);
-            item.setTreatmentPlan(plan);
+            item.setPlan(plan);
             item.setStatus(TreatmentPlanItemStatus.PLANNED);
 
             when(visitRepository.lockById(100L)).thenReturn(Optional.of(v));
@@ -701,7 +701,6 @@ class DoctorClinicalUtReportTest {
             item.setStepName("Trám răng Composite");
             item.setQuantity(BigDecimal.ONE);
             item.setEstimatedPrice(new BigDecimal("500000"));
-            item.setDiscountAmount(BigDecimal.ZERO);
 
             TreatmentPlanStageRequestDTO stage = new TreatmentPlanStageRequestDTO();
             stage.setStageName("Giai đoạn 1");
@@ -770,11 +769,11 @@ class DoctorClinicalUtReportTest {
                 return tp;
             });
 
-            TreatmentPlanInstallmentRequestDTO inst = new TreatmentPlanInstallmentRequestDTO();
+            TreatmentPlanInstallmentDTO inst = new TreatmentPlanInstallmentDTO();
             inst.setInstallmentOrder(1);
-            inst.setInstallmentName("Đợt 1");
-            inst.setAmount(new BigDecimal("500000"));
-            inst.setDueDate(LocalDate.now().plusDays(7).toString());
+            inst.setPhaseName("Đợt 1");
+            inst.setExpectedAmount(new BigDecimal("500000"));
+            inst.setExpectedDate(LocalDate.now().plusDays(7).toString());
 
             TreatmentPlanRequestDTO req = validPlanReq();
             req.setIsInstallment(true);
@@ -1192,7 +1191,7 @@ class DoctorClinicalUtReportTest {
             TreatmentPlanStageVO stage = buildStage(200L, TreatmentPlanStageStatus.IN_PROGRESS);
             TreatmentPlanItem item = new TreatmentPlanItem();
             item.setPlanItemId(500L);
-            item.setTreatmentPlan(stage.getPlan());
+            item.setPlan(stage.getPlan());
             item.setStatus(TreatmentPlanItemStatus.PLANNED);
             stage.setItems(List.of(item));
 
@@ -1239,16 +1238,16 @@ class DoctorClinicalUtReportTest {
             TreatmentPlanInstallmentVO inst1 = new TreatmentPlanInstallmentVO();
             inst1.setInstallmentId(1L);
             inst1.setInstallmentOrder(1);
-            inst1.setInstallmentName("Đợt 1");
-            inst1.setAmount(new BigDecimal("1000000"));
+            inst1.setPhaseName("Đợt 1");
+            inst1.setExpectedAmount(new BigDecimal("1000000"));
             inst1.setPaidAmount(BigDecimal.ZERO);
             inst1.setStatus(TreatmentPlanInstallmentStatus.PENDING);
 
             TreatmentPlanInstallmentVO inst2 = new TreatmentPlanInstallmentVO();
             inst2.setInstallmentId(2L);
             inst2.setInstallmentOrder(2);
-            inst2.setInstallmentName("Đợt 2");
-            inst2.setAmount(new BigDecimal("1000000"));
+            inst2.setPhaseName("Đợt 2");
+            inst2.setExpectedAmount(new BigDecimal("1000000"));
             inst2.setPaidAmount(BigDecimal.ZERO);
             inst2.setStatus(TreatmentPlanInstallmentStatus.PENDING);
 
@@ -1388,8 +1387,6 @@ class DoctorClinicalUtReportTest {
                     visitPrescriptionStore, inventoryItemRepository, visitRepository,
                     staffProfileRepository, patientProfileRepository,
                     inventoryBatchRepository, stockMovementRepository);
-            lenient().when(visitPrescriptionStore.nextPrescriptionId()).thenReturn(301L);
-            lenient().when(visitPrescriptionStore.nextItemId()).thenReturn(401L, 402L);
         }
 
         private PrescriptionRequestDTO validRxReq(Long visitId, Long medId, BigDecimal qty) {
@@ -1419,9 +1416,7 @@ class DoctorClinicalUtReportTest {
             when(visitRepository.findById(100L)).thenReturn(Optional.of(v));
             when(staffProfileRepository.findById(2L)).thenReturn(Optional.of(doc));
             when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(med));
-            when(inventoryBatchRepository.findByBranch_BranchIdAndInventoryItem_ItemIdAndStatusAndQtyOnHandGreaterThanOrderByExpiryDateAsc(
-                    anyLong(), anyLong(), any(), any())).thenReturn(List.of());
-            when(visitPrescriptionStore.saveEntry(eq(100L), any())).thenAnswer(inv -> inv.getArgument(1));
+            when(visitPrescriptionStore.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
             PrescriptionResponseDTO res = service.createPrescription(validRxReq(100L, 10L, BigDecimal.TEN));
             assertNotNull(res);
@@ -1439,7 +1434,7 @@ class DoctorClinicalUtReportTest {
             req.setClientRequestId("REQ-123");
             PrescriptionResponseDTO res = service.createPrescription(req);
             assertEquals("DT-301", res.getPrescriptionCode());
-            verify(visitPrescriptionStore, never()).saveEntry(anyLong(), any());
+            verify(visitPrescriptionStore, never()).save(any());
         }
 
         @Test @DisplayName("UTCID03 (N) - Không truyền doctorId tự lấy primaryDoctor của ca khám")
@@ -1452,9 +1447,7 @@ class DoctorClinicalUtReportTest {
 
             when(visitRepository.findById(100L)).thenReturn(Optional.of(v));
             when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(med));
-            when(inventoryBatchRepository.findByBranch_BranchIdAndInventoryItem_ItemIdAndStatusAndQtyOnHandGreaterThanOrderByExpiryDateAsc(
-                    anyLong(), anyLong(), any(), any())).thenReturn(List.of());
-            when(visitPrescriptionStore.saveEntry(eq(100L), any())).thenAnswer(inv -> inv.getArgument(1));
+            when(visitPrescriptionStore.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
             PrescriptionRequestDTO req = validRxReq(100L, 10L, BigDecimal.TEN);
             req.setDoctorId(null);
@@ -1544,9 +1537,7 @@ class DoctorClinicalUtReportTest {
             when(visitRepository.findById(100L)).thenReturn(Optional.of(v));
             when(staffProfileRepository.findById(2L)).thenReturn(Optional.of(doc));
             when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(med));
-            when(inventoryBatchRepository.findByBranch_BranchIdAndInventoryItem_ItemIdAndStatusAndQtyOnHandGreaterThanOrderByExpiryDateAsc(
-                    anyLong(), anyLong(), any(), any())).thenReturn(List.of());
-            when(visitPrescriptionStore.saveEntry(eq(100L), any())).thenAnswer(inv -> inv.getArgument(1));
+            when(visitPrescriptionStore.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
             PrescriptionRequestDTO req = validRxReq(100L, 10L, BigDecimal.TEN);
             req.setConfirmAllergyWarning(true);
@@ -1565,9 +1556,7 @@ class DoctorClinicalUtReportTest {
             when(visitRepository.findById(100L)).thenReturn(Optional.of(v));
             when(staffProfileRepository.findById(2L)).thenReturn(Optional.of(doc));
             when(inventoryItemRepository.findById(10L)).thenReturn(Optional.of(med));
-            when(inventoryBatchRepository.findByBranch_BranchIdAndInventoryItem_ItemIdAndStatusAndQtyOnHandGreaterThanOrderByExpiryDateAsc(
-                    anyLong(), anyLong(), any(), any())).thenReturn(List.of());
-            when(visitPrescriptionStore.saveEntry(eq(100L), any())).thenAnswer(inv -> inv.getArgument(1));
+            when(visitPrescriptionStore.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
             PrescriptionResponseDTO res = service.createPrescription(validRxReq(100L, 10L, null));
             assertEquals(0, BigDecimal.ONE.compareTo(res.getItems().get(0).getQuantity()));
@@ -1605,7 +1594,7 @@ class DoctorClinicalUtReportTest {
 
         private WorkflowTemplateRequestDTO validTemplateDto(Long templateId, Long serviceId) {
             WorkflowStepDTO step = new WorkflowStepDTO();
-            step.setStepOrder(1);
+            step.setSequenceOrder(1);
             step.setStepName("Khám & chụp phim");
             step.setStepType("CLINICAL");
 
@@ -1638,7 +1627,7 @@ class DoctorClinicalUtReportTest {
             existing.setTemplateId(1L);
             existing.setTemplateCode("QT-TRAM-01");
             existing.setTemplateName("Old");
-            existing.setStatus("ACTIVE");
+            existing.setStatus(WorkflowTemplateStatus.ACTIVE);
             s.setWorkflowDefinition(existing);
 
             when(serviceRepo.findAll()).thenReturn(List.of(s));
@@ -1666,7 +1655,7 @@ class DoctorClinicalUtReportTest {
             WorkflowDefinitionVO existing = new WorkflowDefinitionVO();
             existing.setTemplateId(1L);
             existing.setTemplateCode("QT-TRAM-01");
-            existing.setStatus("DRAFT");
+            existing.setStatus(WorkflowTemplateStatus.DRAFT);
             s.setWorkflowDefinition(existing);
 
             when(serviceRepo.findAll()).thenReturn(List.of(s));
@@ -1784,7 +1773,7 @@ class DoctorClinicalUtReportTest {
         }
 
         private EmrAccess.Scope scopeFor(User u) {
-            return new EmrAccess.Scope(u, Set.of(1L), true, false);
+            return new EmrAccess.Scope(u, false, true, Set.of(1L));
         }
 
         private Visit pendingSignVisit(Long id, Branch b, StaffProfile primaryDoc, EmrRecordStatus st) {

@@ -345,9 +345,14 @@ public class DiagnosisServiceImpl implements DiagnosisService {
             missingRequirements.add("Ca khám này đã hoàn tất toàn bộ quy trình và xuất hóa đơn.");
         }
 
-        // Bắt buộc có ít nhất 1 dịch vụ thực hiện, đơn thuốc, cận lâm sàng hoặc kế hoạch điều trị trước khi kết thúc khám
-        if (treatmentPlanCount <= 0 && !hasBillableForCompletion) {
-            missingRequirements.add("Ca khám chưa có dịch vụ thực hiện, đơn thuốc, cận lâm sàng hoặc kế hoạch điều trị. Vui lòng ghi nhận ít nhất một mục trước khi hoàn tất khám.");
+        boolean hasGeneralExam = (visit.getClinicalExam() != null
+                && (Boolean.TRUE.equals(visit.getClinicalExam().getExamInitialized())
+                        || !visit.getClinicalExam().getExamHistory().isEmpty()))
+                || (visit.getInitialSymptoms() != null && !visit.getInitialSymptoms().trim().isEmpty());
+
+        // Bắt buộc có ít nhất 1 dữ liệu khám (khám tổng quát, chẩn đoán, dịch vụ, đơn thuốc, CLS hoặc KHDT) trước khi kết thúc khám
+        if (!hasDiagnosis && !hasGeneralExam && treatmentPlanCount <= 0 && !hasBillableForCompletion) {
+            missingRequirements.add("Ca khám chưa có thông tin khám tổng quát, chẩn đoán, dịch vụ thực hiện, đơn thuốc, cận lâm sàng hoặc kế hoạch điều trị. Vui lòng ghi nhận ít nhất một mục trước khi hoàn tất khám.");
         }
 
         // Kiểm tra điều kiện 1: Chẩn đoán ICD-10 (tùy chọn, chỉ cảnh báo nếu chưa có)

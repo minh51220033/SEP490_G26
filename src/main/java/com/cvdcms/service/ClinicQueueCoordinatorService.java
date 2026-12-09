@@ -941,7 +941,7 @@ public class ClinicQueueCoordinatorService {
             }
         } else {
             if (!eligibleNow) {
-                bannerText = "Chưa tới ca trực hoặc ca đã kết thúc (" + waitingList.size() + " lượt chờ)";
+                bannerText = "Vui lòng chấm công vào ca trực (hoặc ca đã kết thúc) — " + waitingList.size() + " lượt chờ";
             } else if (waitingBlockReason != null) {
                 bannerText = waitingBlockReason + " (" + waitingList.size() + " lượt chờ)";
             } else if (hasCallableWaiting) {
@@ -1043,6 +1043,12 @@ public class ClinicQueueCoordinatorService {
                     "Bàn khám hiện đang mở lại ca " + reopenedActive.getVisitCode()
                             + " (" + patientName(reopenedActive)
                             + "). Vui lòng hoàn tất lại ca này trước khi bấm Vào khám lượt tiếp theo.");
+        }
+
+        // 1c. Chặn vào ca khám mới nếu bác sĩ chưa chấm công vào ca trực (hoặc ca trực chưa mở/đã kết thúc)
+        if (!isDoctorEligibleToCallToday(branchId, doctor, today)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Vui lòng chấm công vào ca trực trước khi bắt đầu khám.");
         }
 
         // 2. Xác định đúng lượt đang ở trạng thái Đang gọi (CALLED) của bàn này; nếu bàn rảnh và còn WAITING thì tự gọi ngay
