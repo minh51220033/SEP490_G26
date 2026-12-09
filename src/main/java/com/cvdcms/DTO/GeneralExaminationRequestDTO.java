@@ -26,4 +26,13 @@ public class GeneralExaminationRequestDTO {
     private String hygieneStatus;  // GOOD, MEDIUM, POOR
     private String gingivaStatus;  // HEALTHY, GINGIVITIS, PERIODONTITIS
     private String summaryAssessment;
+
+    // Cờ ghi thêm/cập nhật dòng trong danh sách lịch sử khám sơ bộ
+    private Boolean recordHistory;
+    // Nếu có logId -> cập nhật đúng lần khám đó; nếu null -> tạo mới 1 lần khám sơ bộ
+    private Long logId;
+
+    // Danh sách lịch sử các lần khám sơ bộ đã lưu
+    @Builder.Default
+    private java.util.List<com.cvdcms.entity.vo.VisitClinicalExamVO.GeneralExamLogVO> examHistory = new java.util.ArrayList<>();
 }

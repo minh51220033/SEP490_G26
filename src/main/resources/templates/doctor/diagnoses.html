@@ -796,26 +796,12 @@
                                     <div class="df-tab-actions"
                                          th:if="${isClinicalLocked != true and isReadOnlyView != true}">
                                         <span class="small fw-semibold text-success" id="generalExamSavedNotice"></span>
-                                        <!-- [ROLE:BAC_SI | diagnoses] [DG-22] [Nút] Chỉnh sửa | [Thuần FE (bật form sửa)] -->
-                                        <button type="button" id="btnOpenGeneralExamEdit" class="df-tab-btn df-tab-btn-primary"
-                                                onclick="toggleGeneralExamEdit(true)">
-                                            <i class="bi bi-pencil-square"></i>
-                                            <span th:text="${generalExam != null or (visit != null and visit.initialSymptoms != null and !#strings.isEmpty(#strings.trim(visit.initialSymptoms)))} ? 'Chỉnh sửa' : 'Tạo mới'">Chỉnh sửa</span>
+                                        <!-- [ROLE:BAC_SI | diagnoses] [DG-22] [Nút] Tạo mới khám sơ bộ | [Thuần FE (mở form tạo mới)] -->
+                                        <button type="button" id="btnOpenGeneralExamCreate" class="df-tab-btn df-tab-btn-primary"
+                                                onclick="openGeneralExamCreate()">
+                                            <i class="bi bi-plus-lg"></i>
+                                            <span>Tạo mới</span>
                                         </button>
-                                        <div id="generalExamEditActions" class="d-none d-inline-flex align-items-center gap-2">
-                                            <!-- [ROLE:BAC_SI | diagnoses] [DG-23] [Nút] Đóng <button type="button" id="btnSaveGeneralExamBottom" class="df-tab | [Thuần FE (đóng form sửa)] -->
-                                            <button type="button" class="df-tab-btn df-tab-btn-secondary"
-                                                    onclick="toggleGeneralExamEdit(false)">
-                                                <i class="bi bi-x-lg"></i>
-                                                <span>Đóng</span>
-                                            </button>
-                                            <!-- [ROLE:BAC_SI | diagnoses] [DG-24] [Nút] Lưu | [Nối BE: DoctorExaminationRestController.saveGeneralExamination (POST /api/doctor/visits/{visitId}/general-examination)] -->
-                                            <button type="button" id="btnSaveGeneralExamBottom" class="df-tab-btn df-tab-btn-primary"
-                                                    onclick="saveGeneralExamination()">
-                                                <i class="bi bi-check-lg" id="btnSaveGeneralExamIcon"></i>
-                                                <span id="btnSaveGeneralExamText">Lưu</span>
-                                            </button>
-                                        </div>
                                     </div>
                                 </div>
 

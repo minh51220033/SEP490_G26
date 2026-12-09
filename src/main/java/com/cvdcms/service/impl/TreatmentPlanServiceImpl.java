@@ -403,7 +403,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         LocalDate startDate = parseLocalDateSafe(request.getStartDate(), LocalDate.now());
         plan.setStartDate(startDate);
 
-        LocalDate expectedEndDate = parseLocalDateSafe(request.getExpectedEndDate(), startDate.plusDays(90));
+        LocalDate expectedEndDate = parseLocalDateSafe(request.getExpectedEndDate(), startDate.plusDays(7));
         plan.setExpectedEndDate(expectedEndDate);
 
         plan.setNotes(buildPlanNotesWithDiagnosis(request.getNotes(), request.getDiagnosisText()));

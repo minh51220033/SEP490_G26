@@ -316,6 +316,7 @@ public class DoctorExaminationRestController {
 
             response.put("success", true);
             response.put("message", "Đã lưu thông tin khám tổng quát thành công!");
+            response.put("examHistory", diagnosisService.getGeneralExamination(visitId).getExamHistory());
             return ResponseEntity.ok(response);
         } catch (IllegalStateException | IllegalArgumentException ex) {
             response.put("success", false);

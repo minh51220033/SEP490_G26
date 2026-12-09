@@ -579,14 +579,14 @@
                     }
 
                     /* Nút Thao Tác Nhanh */
-                    
+
                     /* =========================================================================
                        CƠ CHẾ NÚT ẤN NHANH Ở CUỐI BẢNG (CHUẨN DEMO-TABLE.HTML)
                        - Cột "Nút ấn nhanh" là một cột bình thường ở cuối bảng, không đè lấp dữ liệu
                        - Khi hover vào dòng: Hiện mượt mà cụm 3 nút thao tác
                        - 3 nút có chiều dài cân bằng tuyệt đối (128px / 120px)
                        ========================================================================= */
-                    
+
                     /* Cột Nút ấn nhanh ở cuối: Luôn hiển thị đầy đủ trên mọi hàng */
                     .dv-actions-cell-always {
                         display: flex;
@@ -597,7 +597,7 @@
                     }
 
                     /* Khung Hover nổi chuẩn demo-table.html: Khi cuộn ngang ở bất kỳ cột nào, hover qua hàng sẽ nổi cụm nút ở mép phải */
-                    
+
 
                     .dv-row-actions-wrap {
                         display: flex;
@@ -611,7 +611,8 @@
                         transition: opacity 0.16s ease, visibility 0.16s ease, transform 0.16s ease;
                     }
 
-                    .dv-data-table tbody tr.dv-data-row:hover 
+                    .dv-data-table tbody tr.dv-data-row:hover
+
                     /* Cột Nút ấn nhanh ở cuối: Luôn hiển thị đầy đủ trên mọi hàng */
                     .dv-actions-cell-always {
                         display: flex;
@@ -722,7 +723,8 @@
                         transform: translateY(-1px);
                         box-shadow: 0 4px 10px rgba(2, 132, 199, 0.15);
                     }
-.dv-hover-btn-primary {
+
+                    .dv-hover-btn-primary {
                         background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
                         color: #ffffff !important;
                         border: none;
@@ -766,7 +768,7 @@
                         color: #0369a1 !important;
                     }
 
-                    
+
                     /* 3 NÚT THAO TÁC CÓ CHIỀU DÀI BẰNG NHAU (WIDTH: 110PX) */
                     .dv-btn-action-eq {
                         width: 110px;
@@ -971,111 +973,121 @@
                         box-shadow: 0 10px 24px rgba(2, 132, 199, 0.1);
                         transform: translateY(-2px);
                     }
-                
-        /* ========================================================================= */
-        /* ========================================================================= */
-        /* INTEGRATED TABLE FOOTER PAGINATION (LIỀN ĐÁY BẢNG, KHÔNG TÁCH Ô)          */
-        /* ========================================================================= */
-        .dv-pagination-container {
-            background: #ffffff;
-            border-top: 1px solid #e2e8f0;
-            border-left: none;
-            border-right: none;
-            border-bottom: none;
-            border-radius: 0 0 12px 12px;
-            padding: 10px 20px;
-            padding-right: 90px; /* Tránh nút chat tròn */
-            margin-top: 0;
-            margin-bottom: 0;
-            box-shadow: none;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-        }
-        .modern-pagination-nav {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            list-style: none;
-            margin: 0;
-            padding: 0;
-        }
-        .modern-pagination-nav .pg-btn {
-            min-width: 32px;
-            height: 32px;
-            padding: 0 9px;
-            border: 1px solid #e2e8f0;
-            background: #ffffff;
-            color: #334155;
-            font-size: 13px;
-            font-weight: 600;
-            border-radius: 7px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.18s ease;
-            user-select: none;
-        }
-        .modern-pagination-nav .pg-btn:hover:not(.is-disabled):not(.is-active) {
-            background-color: #f1f5f9;
-            border-color: #cbd5e1;
-            color: #0284c7;
-        }
-        .modern-pagination-nav .pg-btn.is-active {
-            background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
-            border-color: transparent;
-            color: #ffffff;
-            box-shadow: 0 2px 5px rgba(2, 132, 199, 0.35);
-            font-weight: 700;
-        }
-        .modern-pagination-nav .pg-btn.is-disabled {
-            background-color: #f8fafc;
-            border-color: #f1f5f9;
-            color: #cbd5e1;
-            cursor: not-allowed;
-            opacity: 0.65;
-        }
-        .modern-pagination-nav .pg-dots {
-            min-width: 22px;
-            text-align: center;
-            color: #94a3b8;
-            font-size: 13px;
-            font-weight: 700;
-            user-select: none;
-        }
-        .modern-pagination-nav .pg-btn:hover:not(.is-disabled):not(.is-active) {
-            background-color: #f1f5f9;
-            border-color: #cbd5e1;
-            color: #0284c7;
-            transform: translateY(-1px);
-        }
-        .modern-pagination-nav .pg-btn.is-active {
-            background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
-            border-color: transparent;
-            color: #ffffff;
-            box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
-            font-weight: 700;
-        }
-        .modern-pagination-nav .pg-btn.is-disabled {
-            background-color: #f8fafc;
-            border-color: #f1f5f9;
-            color: #cbd5e1;
-            cursor: not-allowed;
-            opacity: 0.7;
-        }
-        .modern-pagination-nav .pg-dots {
-            min-width: 24px;
-            text-align: center;
-            color: #94a3b8;
-            font-size: 13px;
-            font-weight: 700;
-            user-select: none;
-        }
 
-    </style>
+                    /* ========================================================================= */
+                    /* ========================================================================= */
+                    /* INTEGRATED TABLE FOOTER PAGINATION (LIỀN ĐÁY BẢNG, KHÔNG TÁCH Ô)          */
+                    /* ========================================================================= */
+                    .dv-pagination-container {
+                        background: #ffffff;
+                        border-top: 1px solid #e2e8f0;
+                        border-left: none;
+                        border-right: none;
+                        border-bottom: none;
+                        border-radius: 0 0 12px 12px;
+                        padding: 10px 20px;
+                        padding-right: 90px;
+                        /* Tránh nút chat tròn */
+                        margin-top: 0;
+                        margin-bottom: 0;
+                        box-shadow: none;
+                        display: flex;
+                        flex-wrap: wrap;
+                        align-items: center;
+                        justify-content: space-between;
+                        gap: 12px;
+                    }
+
+                    .modern-pagination-nav {
+                        display: inline-flex;
+                        align-items: center;
+                        gap: 5px;
+                        list-style: none;
+                        margin: 0;
+                        padding: 0;
+                    }
+
+                    .modern-pagination-nav .pg-btn {
+                        min-width: 32px;
+                        height: 32px;
+                        padding: 0 9px;
+                        border: 1px solid #e2e8f0;
+                        background: #ffffff;
+                        color: #334155;
+                        font-size: 13px;
+                        font-weight: 600;
+                        border-radius: 7px;
+                        display: inline-flex;
+                        align-items: center;
+                        justify-content: center;
+                        cursor: pointer;
+                        transition: all 0.18s ease;
+                        user-select: none;
+                    }
+
+                    .modern-pagination-nav .pg-btn:hover:not(.is-disabled):not(.is-active) {
+                        background-color: #f1f5f9;
+                        border-color: #cbd5e1;
+                        color: #0284c7;
+                    }
+
+                    .modern-pagination-nav .pg-btn.is-active {
+                        background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+                        border-color: transparent;
+                        color: #ffffff;
+                        box-shadow: 0 2px 5px rgba(2, 132, 199, 0.35);
+                        font-weight: 700;
+                    }
+
+                    .modern-pagination-nav .pg-btn.is-disabled {
+                        background-color: #f8fafc;
+                        border-color: #f1f5f9;
+                        color: #cbd5e1;
+                        cursor: not-allowed;
+                        opacity: 0.65;
+                    }
+
+                    .modern-pagination-nav .pg-dots {
+                        min-width: 22px;
+                        text-align: center;
+                        color: #94a3b8;
+                        font-size: 13px;
+                        font-weight: 700;
+                        user-select: none;
+                    }
+
+                    .modern-pagination-nav .pg-btn:hover:not(.is-disabled):not(.is-active) {
+                        background-color: #f1f5f9;
+                        border-color: #cbd5e1;
+                        color: #0284c7;
+                        transform: translateY(-1px);
+                    }
+
+                    .modern-pagination-nav .pg-btn.is-active {
+                        background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+                        border-color: transparent;
+                        color: #ffffff;
+                        box-shadow: 0 2px 6px rgba(2, 132, 199, 0.35);
+                        font-weight: 700;
+                    }
+
+                    .modern-pagination-nav .pg-btn.is-disabled {
+                        background-color: #f8fafc;
+                        border-color: #f1f5f9;
+                        color: #cbd5e1;
+                        cursor: not-allowed;
+                        opacity: 0.7;
+                    }
+
+                    .modern-pagination-nav .pg-dots {
+                        min-width: 24px;
+                        text-align: center;
+                        color: #94a3b8;
+                        font-size: 13px;
+                        font-weight: 700;
+                        user-select: none;
+                    }
+                </style>
 
                 <!-- ========================================================================= -->
                 <!-- [ROLE:BAC_SI | daily-visits] 1. TIÊU ĐỀ TRANG & NÚT ĐIỀU HƯỚNG NHANH (ĐỒNG BỘ HEADER CHUẨN HỆ THỐNG) -->
@@ -1096,7 +1108,8 @@
                                         th:text="${currentDoctorName}">Bác sĩ</span>
                                 </span>
                             </div>
-                            <p class="dv-page-subtitle">Hiển thị danh sách bệnh nhân đang chờ theo thứ tự ưu tiên để bác sĩ bấm Vào khám</p>
+                            <p class="dv-page-subtitle">Hiển thị danh sách bệnh nhân đang chờ theo thứ tự ưu tiên để bác
+                                sĩ bấm Vào khám</p>
                         </div>
                     </div>
 
@@ -1122,16 +1135,13 @@
                                 <i class="bi bi-table"></i> Bảng dữ liệu
                             </button>
                             <!-- [ROLE:BAC_SI | daily-visits] [DV-3] [Nút] Thẻ (Card) | [Thuần FE] -->
-                            <button type="button" class="dv-seg-btn" id="btnViewCard"
-                                onclick="switchViewMode('CARD')">
+                            <button type="button" class="dv-seg-btn" id="btnViewCard" onclick="switchViewMode('CARD')">
                                 <i class="bi bi-grid-3x3-gap-fill"></i> Thẻ (Card)
                             </button>
                         </div>
 
                         <!-- [ROLE:BAC_SI | daily-visits] [DV-4] [Nút] btnEnterExamination | [Nối BE: DoctorExaminationRestController.enterExamination (POST /api/doctor/visits/enter-exam)] -->
-                        <button type="button"
-                            id="btnEnterExamination"
-                            onclick="return handleEnterExamClick(event)"
+                        <button type="button" id="btnEnterExamination" onclick="return handleEnterExamClick(event)"
                             class="btn btn-primary fw-bold px-4 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2"
                             style="font-size: 14px; background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
                             <i class="bi bi-person-workspace"></i>
@@ -1146,9 +1156,7 @@
                         </div>
 
                         <!-- [ROLE:BAC_SI | daily-visits] [DV-5] [Nút] btnMarkAbsent | [Thuần FE (mở modal)] -->
-                        <button type="button"
-                            id="btnMarkAbsent"
-                            onclick="openAbsentModal()"
+                        <button type="button" id="btnMarkAbsent" onclick="openAbsentModal()"
                             class="btn btn-outline-warning fw-bold px-3 py-2 rounded-3 shadow-sm d-none d-inline-flex align-items-center gap-2 text-dark"
                             style="font-size: 13.5px;">
                             <i class="bi bi-person-x-fill text-warning"></i>
@@ -1284,8 +1292,9 @@
                                         <option value="GT">&gt; Lớn hơn</option>
                                         <option value="LT">&lt; Nhỏ hơn</option>
                                     </select>
-                                    <input type="number" class="form-control dv-adv-control" id="advAgeValue" style="width: 42%;"
-                                        placeholder="Tuổi..." min="0" max="120" oninput="applyAdvancedFilters()">
+                                    <input type="number" class="form-control dv-adv-control" id="advAgeValue"
+                                        style="width: 42%;" placeholder="Tuổi..." min="0" max="120"
+                                        oninput="applyAdvancedFilters()">
                                 </div>
                             </div>
 
@@ -1294,7 +1303,8 @@
                                 <label class="dv-adv-label">
                                     <i class="bi bi-person-badge text-primary"></i> Bác sĩ điều trị
                                 </label>
-                                <select class="form-select dv-adv-control" id="advDoctorSelect" onchange="applyAdvancedFilters()">
+                                <select class="form-select dv-adv-control" id="advDoctorSelect"
+                                    onchange="applyAdvancedFilters()">
                                     <option value="ALL">-- Tất cả Bác sĩ --</option>
                                 </select>
                             </div>
@@ -1304,7 +1314,8 @@
                                 <label class="dv-adv-label">
                                     <i class="bi bi-geo-alt text-primary"></i> Ghế khám
                                 </label>
-                                <select class="form-select dv-adv-control" id="advChairSelect" onchange="applyAdvancedFilters()">
+                                <select class="form-select dv-adv-control" id="advChairSelect"
+                                    onchange="applyAdvancedFilters()">
                                     <option value="ALL">-- Tất cả Ghế khám --</option>
                                 </select>
                             </div>
@@ -1314,7 +1325,8 @@
                                 <label class="dv-adv-label">
                                     <i class="bi bi-gender-ambiguous text-primary"></i> Giới tính
                                 </label>
-                                <select class="form-select dv-adv-control" id="advGenderSelect" onchange="applyAdvancedFilters()">
+                                <select class="form-select dv-adv-control" id="advGenderSelect"
+                                    onchange="applyAdvancedFilters()">
                                     <option value="ALL">-- Tất cả --</option>
                                     <option value="Nam">Nam</option>
                                     <option value="Nữ">Nữ</option>
@@ -1345,7 +1357,8 @@
                     <div class="dv-grid-topbar">
                         <div class="d-flex align-items-center gap-3 flex-wrap">
                             <div class="fw-bold text-dark" style="font-size: 15px;">
-                                Hiển thị <span class="text-primary fw-bolder" id="visibleCountText">0</span> bệnh nhân chờ khám
+                                Hiển thị <span class="text-primary fw-bolder" id="visibleCountText">0</span> bệnh nhân
+                                chờ khám
                             </div>
                         </div>
 
@@ -1417,7 +1430,7 @@
                         </table>
                     </div>
 
-<!-- [ROLE:BAC_SI | daily-visits] CHẾ ĐỘ 2: XEM DẠNG THẺ (CARD VIEW) -->
+                    <!-- [ROLE:BAC_SI | daily-visits] CHẾ ĐỘ 2: XEM DẠNG THẺ (CARD VIEW) -->
                     <div class="dv-card-grid" id="dvCardContainer" style="display: none;"></div>
 
                     <!-- [ROLE:BAC_SI | daily-visits] FOOTER PHÂN TRANG chuẩn CV-DCMS -->
@@ -1431,7 +1444,8 @@
                             <!-- [ROLE:BAC_SI | daily-visits] Dropdown chọn số dòng/trang -->
                             <div class="cv-page-size-wrapper">
                                 <span>Số dòng/trang</span>
-                                <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang" onchange="changeDvPageSize(this.value)">
+                                <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select"
+                                    aria-label="Số dòng trên mỗi trang" onchange="changeDvPageSize(this.value)">
                                     <option value="10">10</option>
                                     <option value="25">25</option>
                                     <option value="50">50</option>
@@ -1488,73 +1502,94 @@
                     </div>
                 </div>
 
-            
-    <!-- [ROLE:BAC_SI | daily-visits] MODAL CẢNH BÁO GIỚI HẠN PHÂN QUYỀN CƠ SỞ CHO BÁC SĨ -->
-    <div class="modal fade" id="branchWarningModal" tabindex="-1" aria-hidden="true" style="z-index: 1065;">
-        <div class="modal-dialog modal-dialog-centered" style="max-width: 450px;">
-            <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
-                <div class="modal-body p-4 text-center">
-                    <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3 shadow-sm"
-                         style="width: 68px; height: 68px; background: #fef3c7; color: #d97706; font-size: 34px;">
-                        <i class="bi bi-shield-exclamation"></i>
-                    </div>
-                    <h5 class="fw-bold text-dark mb-2" style="font-size: 17px;">Cảnh báo giới hạn tác nghiệp theo Cơ sở</h5>
-                    <p class="text-secondary small mb-3">
-                        Bác sĩ chỉ có quyền tác nghiệp và xử lý ca khám tại cơ sở đang phân công làm việc:
-                    </p>
-                    <div class="p-2 rounded-3 mb-3 fw-bold text-primary border border-primary-subtle" style="background: #e0f2fe; font-size: 15px;">
-                        <i class="bi bi-geo-alt-fill me-2 text-primary"></i>
-                        <span id="warningAssignedBranchDisplay" th:text="${doctorAssignedBranchFullName != null and !doctorAssignedBranchFullName.isEmpty() ? doctorAssignedBranchFullName : 'Cơ sở hiện tại'}">CN02 - Cơ sở Đống Đa</span>
-                    </div>
-                    <div class="alert alert-warning py-2 px-3 small text-start mb-0 rounded-3 border-0 d-flex align-items-start gap-2" style="background: #fffbeb; color: #92400e;">
-                        <i class="bi bi-exclamation-triangle-fill fs-5 mt-1 text-warning flex-shrink-0"></i>
-                        <span id="warningTargetBranchText" style="line-height: 1.45;">Bạn không được phép tác động hoặc vào khám các ca bệnh tại cơ sở khác!</span>
-                    </div>
-                </div>
-                <div class="modal-footer border-0 bg-light p-3 justify-content-center">
-                    <!-- [ROLE:BAC_SI | daily-visits] [DV-17] [Nút] Đã hiểu | [Thuần FE (đóng modal)] -->
-                    <button type="button" class="btn btn-primary fw-bold px-4 py-2 rounded-3 shadow-sm" data-bs-dismiss="modal" style="font-size: 14px; background: #0284c7; border: none;">
-                        <i class="bi bi-check2 me-1"></i> Đã hiểu
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
 
-    <!-- [ROLE:BAC_SI | daily-visits] MODAL XÁC NHẬN BỆNH NHÂN VẮNG MẶT -->
-    <div class="modal fade" id="absentConfirmModal" tabindex="-1" aria-labelledby="absentConfirmModalLabel" aria-hidden="true" style="z-index: 1065;">
-        <div class="modal-dialog modal-dialog-centered" style="max-width: 430px;">
-            <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
-                <div class="modal-header bg-white border-bottom px-4 py-3">
-                    <h5 class="modal-title fw-bold text-dark d-flex align-items-center gap-2 mb-0" style="font-size: 15.5px;" id="absentConfirmModalLabel">
-                        <span class="d-inline-flex align-items-center justify-content-center rounded-circle bg-warning-subtle text-warning-emphasis" style="width: 32px; height: 32px;">
-                            <i class="bi bi-person-x-fill"></i>
-                        </span>
-                        <span>Xác nhận vắng mặt</span>
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                <!-- [ROLE:BAC_SI | daily-visits] MODAL CẢNH BÁO GIỚI HẠN PHÂN QUYỀN CƠ SỞ CHO BÁC SĨ -->
+                <div class="modal fade" id="branchWarningModal" tabindex="-1" aria-hidden="true" style="z-index: 1065;">
+                    <div class="modal-dialog modal-dialog-centered" style="max-width: 450px;">
+                        <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
+                            <div class="modal-body p-4 text-center">
+                                <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3 shadow-sm"
+                                    style="width: 68px; height: 68px; background: #fef3c7; color: #d97706; font-size: 34px;">
+                                    <i class="bi bi-shield-exclamation"></i>
+                                </div>
+                                <h5 class="fw-bold text-dark mb-2" style="font-size: 17px;">Cảnh báo giới hạn tác nghiệp
+                                    theo Cơ sở</h5>
+                                <p class="text-secondary small mb-3">
+                                    Bác sĩ chỉ có quyền tác nghiệp và xử lý ca khám tại cơ sở đang phân công làm việc:
+                                </p>
+                                <div class="p-2 rounded-3 mb-3 fw-bold text-primary border border-primary-subtle"
+                                    style="background: #e0f2fe; font-size: 15px;">
+                                    <i class="bi bi-geo-alt-fill me-2 text-primary"></i>
+                                    <span id="warningAssignedBranchDisplay"
+                                        th:text="${doctorAssignedBranchFullName != null and !doctorAssignedBranchFullName.isEmpty() ? doctorAssignedBranchFullName : 'Cơ sở hiện tại'}">CN02
+                                        - Cơ sở Đống Đa</span>
+                                </div>
+                                <div class="alert alert-warning py-2 px-3 small text-start mb-0 rounded-3 border-0 d-flex align-items-start gap-2"
+                                    style="background: #fffbeb; color: #92400e;">
+                                    <i class="bi bi-exclamation-triangle-fill fs-5 mt-1 text-warning flex-shrink-0"></i>
+                                    <span id="warningTargetBranchText" style="line-height: 1.45;">Bạn không được phép
+                                        tác động hoặc vào khám các ca bệnh tại cơ sở khác!</span>
+                                </div>
+                            </div>
+                            <div class="modal-footer border-0 bg-light p-3 justify-content-center">
+                                <!-- [ROLE:BAC_SI | daily-visits] [DV-17] [Nút] Đã hiểu | [Thuần FE (đóng modal)] -->
+                                <button type="button" class="btn btn-primary fw-bold px-4 py-2 rounded-3 shadow-sm"
+                                    data-bs-dismiss="modal" style="font-size: 14px; background: #0284c7; border: none;">
+                                    <i class="bi bi-check2 me-1"></i> Đã hiểu
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <!-- [ROLE:BAC_SI | daily-visits] [DV-18] [Form] Biểu mẫu absentConfirmForm -->
-                <form id="absentConfirmForm" novalidate onsubmit="event.preventDefault(); submitAbsentModal();">
-                    <div class="modal-body p-4" style="background: #f8fafc;">
-                        <div id="absentModalError" class="alert alert-danger py-2 px-3 small d-none mb-3"></div>
-                        <p class="small text-secondary mb-2">
-                            Tạm dừng lượt <strong class="text-dark" id="absentTargetLabel">P-01</strong> và tự gọi người kế tiếp trong hàng đợi.
-                        </p>
-                        <label for="absentReasonInput" class="form-label small fw-semibold text-dark mb-1">Ghi chú (tùy chọn)</label>
-                        <input type="text" id="absentReasonInput" class="form-control form-control-sm" maxlength="220"
-                               value="Bệnh nhân vắng mặt khi gọi số" placeholder="Nhập lý do vắng mặt...">
+
+                <!-- [ROLE:BAC_SI | daily-visits] MODAL XÁC NHẬN BỆNH NHÂN VẮNG MẶT -->
+                <div class="modal fade" id="absentConfirmModal" tabindex="-1" aria-labelledby="absentConfirmModalLabel"
+                    aria-hidden="true" style="z-index: 1065;">
+                    <div class="modal-dialog modal-dialog-centered" style="max-width: 430px;">
+                        <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
+                            <div class="modal-header bg-white border-bottom px-4 py-3">
+                                <h5 class="modal-title fw-bold text-dark d-flex align-items-center gap-2 mb-0"
+                                    style="font-size: 15.5px;" id="absentConfirmModalLabel">
+                                    <span
+                                        class="d-inline-flex align-items-center justify-content-center rounded-circle bg-warning-subtle text-warning-emphasis"
+                                        style="width: 32px; height: 32px;">
+                                        <i class="bi bi-person-x-fill"></i>
+                                    </span>
+                                    <span>Xác nhận vắng mặt</span>
+                                </h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"
+                                    aria-label="Đóng"></button>
+                            </div>
+                            <!-- [ROLE:BAC_SI | daily-visits] [DV-18] [Form] Biểu mẫu absentConfirmForm -->
+                            <form id="absentConfirmForm" novalidate
+                                onsubmit="event.preventDefault(); submitAbsentModal();">
+                                <div class="modal-body p-4" style="background: #f8fafc;">
+                                    <div id="absentModalError" class="alert alert-danger py-2 px-3 small d-none mb-3">
+                                    </div>
+                                    <p class="small text-secondary mb-2">
+                                        Tạm dừng lượt <strong class="text-dark" id="absentTargetLabel">P-01</strong> và
+                                        tự gọi người kế tiếp trong hàng đợi.
+                                    </p>
+                                    <label for="absentReasonInput"
+                                        class="form-label small fw-semibold text-dark mb-1">Ghi chú (tùy chọn)</label>
+                                    <input type="text" id="absentReasonInput" class="form-control form-control-sm"
+                                        maxlength="220" value="Bệnh nhân vắng mặt khi gọi số"
+                                        placeholder="Nhập lý do vắng mặt...">
+                                </div>
+                                <div class="modal-footer bg-white border-top px-4 py-3 justify-content-end gap-2">
+                                    <!-- [ROLE:BAC_SI | daily-visits] [DV-19] [Nút] Hủy Xác nhận vắng mặt | [Thuần FE (đóng modal)] -->
+                                    <button type="button"
+                                        class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-2 fw-semibold"
+                                        data-bs-dismiss="modal">Hủy</button>
+                                    <!-- [ROLE:BAC_SI | daily-visits] [DV-20] [Nút] Xác nhận vắng mặt | [Nối BE: DoctorExaminationRestController.callAbsent (POST /api/doctor/visits/call-absent)] -->
+                                    <button type="submit" id="btnSubmitAbsentModal"
+                                        class="btn btn-sm btn-warning rounded-pill px-4 py-2 fw-bold text-dark">Xác nhận
+                                        vắng mặt</button>
+                                </div>
+                            </form>
+                        </div>
                     </div>
-                    <div class="modal-footer bg-white border-top px-4 py-3 justify-content-end gap-2">
-                        <!-- [ROLE:BAC_SI | daily-visits] [DV-19] [Nút] Hủy Xác nhận vắng mặt | [Thuần FE (đóng modal)] -->
-                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-2 fw-semibold" data-bs-dismiss="modal">Hủy</button>
-                        <!-- [ROLE:BAC_SI | daily-visits] [DV-20] [Nút] Xác nhận vắng mặt | [Nối BE: DoctorExaminationRestController.callAbsent (POST /api/doctor/visits/call-absent)] -->
-                        <button type="submit" id="btnSubmitAbsentModal" class="btn btn-sm btn-warning rounded-pill px-4 py-2 fw-bold text-dark">Xác nhận vắng mặt</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
+                </div>
 
             </main>
         </div>
@@ -1636,7 +1671,7 @@
                     try {
                         const errData = await res.json();
                         if (errData && errData.message) msg = errData.message;
-                    } catch (_) {}
+                    } catch (_) { }
                     renderDoctorDeskStatus({
                         canEnterExam: false,
                         canMarkAbsent: false,
@@ -1649,7 +1684,7 @@
                 }
                 currentDeskStatus = await res.json();
                 renderDoctorDeskStatus(currentDeskStatus);
-            } catch (_) {}
+            } catch (_) { }
         }
 
         function renderDoctorDeskStatus(status) {
@@ -1877,15 +1912,15 @@
 
         // Cấu hình cột mặc định: Ghim cột STT Lượt khám & Họ tên bên trái VÀ Cột 'Nút ấn nhanh' ở cuối bảng
         const DEFAULT_COLUMNS = [
-            { id: 'turnNumber', label: 'STT Lượt khám',             visible: true, pinned: 'left', minWidth: 165 },
-            { id: 'patient',    label: 'Họ và tên Bệnh nhân',       visible: true, pinned: 'left', minWidth: 560 },
-            { id: 'visitCode',  label: 'Mã ca khám',                visible: true, pinned: false,  minWidth: 145 },
-            { id: 'checkIn',    label: 'Giờ tiếp đón',              visible: true, pinned: false,  minWidth: 165 },
-            { id: 'symptoms',   label: 'Lý do khám / Triệu chứng',  visible: true, pinned: false,  minWidth: 320 },
-            { id: 'chair',      label: 'Ghế khám',                  visible: true, pinned: false,  minWidth: 155 },
-            { id: 'doctor',     label: 'Bác sĩ phụ trách',          visible: true, pinned: false,  minWidth: 210 },
-            { id: 'status',     label: 'Trạng thái ca khám',        visible: true, pinned: false,  minWidth: 200 },
-            { id: 'actions',    label: 'Hồ sơ',                     visible: true, pinned: false,  minWidth: 165, nonHidable: true }
+            { id: 'turnNumber', label: 'STT Lượt khám', visible: true, pinned: 'left', minWidth: 165 },
+            { id: 'patient', label: 'Họ và tên Bệnh nhân', visible: true, pinned: 'left', minWidth: 560 },
+            { id: 'visitCode', label: 'Mã ca khám', visible: true, pinned: false, minWidth: 145 },
+            { id: 'checkIn', label: 'Giờ tiếp đón', visible: true, pinned: false, minWidth: 165 },
+            { id: 'symptoms', label: 'Lý do khám / Triệu chứng', visible: true, pinned: false, minWidth: 320 },
+            { id: 'chair', label: 'Ghế khám', visible: true, pinned: false, minWidth: 155 },
+            { id: 'doctor', label: 'Bác sĩ phụ trách', visible: true, pinned: false, minWidth: 210 },
+            { id: 'status', label: 'Trạng thái ca khám', visible: true, pinned: false, minWidth: 200 },
+            { id: 'actions', label: 'Hồ sơ', visible: true, pinned: false, minWidth: 165, nonHidable: true }
         ];
 
         let columnConfig = loadColumnConfig();
@@ -2712,8 +2747,8 @@
             const priorityText = v.queuePriorityLabel
                 || (isEmergency ? 'P1 · Cấp cứu'
                     : isOnTimeAppointment ? 'P2 · Đúng giờ'
-                    : isWalkIn ? 'P3 · Vãng lai'
-                    : 'P4 · Trễ >15p');
+                        : isWalkIn ? 'P3 · Vãng lai'
+                            : 'P4 · Trễ >15p');
             const returningResult = v.status === 'WAITING_RESULT';
             const reasonTitle = v.priorityReason ? escapeHtml(v.priorityReason) : escapeHtml(priorityText);
 
@@ -3182,7 +3217,7 @@
                     .then(() => loadScript('https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js', () => !!window.SockJS))
                     .then(() => loadScript('https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js', () => !!window.Stomp))
                     .then(() => { if (window.SockJS && window.Stomp) cb(); })
-                    .catch(() => {});
+                    .catch(() => { });
             };
 
             if (currentDoctorStaffId || effectiveBranch) {
@@ -3198,7 +3233,7 @@
                                 if (payload && payload.eventType === 'EMERGENCY_REPORTED') {
                                     fetchDoctorDeskStatus();
                                 }
-                            } catch (_) {}
+                            } catch (_) { }
                             clearTimeout(refreshTimer);
                             refreshTimer = setTimeout(() => fetchDailyVisits(), 300);
                         };
@@ -3209,8 +3244,8 @@
                             if (effectiveBranch) {
                                 stomp.subscribe(`/topic/queue/branch/${effectiveBranch}`, scheduleRefresh);
                             }
-                        }, () => {});
-                    } catch (_) {}
+                        }, () => { });
+                    } catch (_) { }
                 });
             }
         });
