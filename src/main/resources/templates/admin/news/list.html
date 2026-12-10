@@ -206,6 +206,7 @@
                         <a th:href="@{/news}" target="_blank" rel="noopener" class="btn btn-outline-primary fw-semibold shadow-sm">
                             <i class="bi bi-box-arrow-up-right"></i> Trang tin tức
                         </a>
+                        <!-- [ROLE:ADMIN | admin/news/list.html] [NEWS-ADM-01] [Button] Thêm mới | [Nối BE: GET /admin/news/create] -->
                         <a th:href="@{/admin/news/create}" class="btn btn-primary fw-bold shadow-sm" style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
                             <i class="bi bi-plus-lg"></i> Thêm mới
                         </a>
@@ -277,6 +278,7 @@
 
                 <!-- TOOLBAR / BỘ LỌC ĐỒNG BỘ CHUẨN DOCTOR/DAILY-VISITS -->
                 <div class="dv-toolbar-card">
+                    <!-- [ROLE:ADMIN | admin/news/list.html] [NEWS-ADM-02] [Filter] Tìm kiếm / Lọc (newsFilterForm) | [Nối BE: GET /admin/news] -->
                     <form th:action="@{/admin/news}" method="get" id="newsFilterForm" class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                         <div class="d-flex flex-wrap align-items-center gap-3 flex-grow-1">
                             <div class="dv-search-box">
@@ -286,6 +288,7 @@
                             </div>
 
                             <!-- Nút bấm Tìm kiếm -->
+                            <!-- [ROLE:ADMIN | admin/news/list.html] [NEWS-ADM-03] [Button] Tìm kiếm | [Nối BE: Submit form] -->
                             <button type="submit" class="btn btn-primary fw-bold px-3 d-inline-flex align-items-center gap-2 rounded-3 shadow-xs" style="height: 44px; font-size: 14px;">
                                 <i class="bi bi-search"></i>
                                 <span>Tìm kiếm</span>
@@ -300,6 +303,7 @@
                             <input type="hidden" id="statusInput" name="status" th:value="${status}">
 
                             <!-- Nút Lọc nâng cao -->
+                            <!-- [ROLE:ADMIN | admin/news/list.html] [NEWS-ADM-04] [Button] Lọc nâng cao 1 | [Thuần FE (mở modal #advancedFilterModal)] -->
                             <button type="button" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#advancedFilterModal" style="height: 44px;">
                                 <i class="bi bi-funnel"></i> Lọc nâng cao
                                 <span th:if="${(branchId != null) or (status != null and status != '')}"
@@ -447,6 +451,7 @@
                                         </button>
                                         <div class="d-flex gap-2">
                                             <button type="button" class="btn btn-secondary-custom btn-vua" id="btnCancelCols">Hủy</button>
+                                            <!-- [ROLE:ADMIN | admin/news/list.html] [NEWS-ADM-05] [Button] Lưu | [Nối BE: Submit form] -->
                                             <button type="button" id="btnSaveCols" class="btn btn-primary btn-vua">Lưu</button>
                                         </div>
                                     </div>
@@ -456,6 +461,7 @@
                     </div>
 
                     <div class="dv-table-scroll-container">
+                        <!-- [ROLE:ADMIN | admin/news/list.html] [NEWS-ADM-06] [Table] Bảng: #, Tiêu đề bài viết, Cơ sở / Chi nhánh, Người tạo | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                         <table class="dv-data-table" id="newsTable">
                             <thead>
                             <tr>
@@ -550,6 +556,7 @@
                                 <td data-col="actions" class="text-center">
                                     <div class="dv-actions-cell-always" onclick="event.stopPropagation()">
                                         <!-- Nút 1: Xem trên trang chủ (dv-equal-btn-primary) -->
+                                        <!-- [ROLE:ADMIN | admin/news/list.html] [NEWS-ADM-07] [Button] Xem bài | [Nối BE: GET '/news/' + ${news.slug}] -->
                                         <a th:href="@{'/news/' + ${news.slug}}" target="_blank" rel="noopener"
                                            class="dv-equal-btn-primary" title="Xem trên trang chủ">
                                             <i class="bi bi-eye"></i>
@@ -564,8 +571,10 @@
                                         </a>
 
                                         <!-- Nút 3: Xóa bài viết (dv-equal-btn-danger) -->
+                                        <!-- [ROLE:ADMIN | admin/news/list.html] [NEWS-ADM-08] [Form] Xóa | [Nối BE: POST '/admin/news/' + ${news.newsId} + '/delete'] -->
                                         <form th:action="@{'/admin/news/' + ${news.newsId} + '/delete'}" method="post" class="d-inline"
                                               onsubmit="return confirm('Bạn có chắc chắn muốn xóa bài viết này không?');">
+                                            <!-- [ROLE:ADMIN | admin/news/list.html] [NEWS-ADM-09] [Button] Xóa | [Nối BE: Submit form] -->
                                             <button type="submit" class="dv-equal-btn-danger" title="Xóa bài viết">
                                                 <i class="bi bi-trash"></i>
                                                 <span>Xóa</span>
@@ -681,6 +690,7 @@
     </div>
 
     <!-- MODAL LỌC NÂNG CAO TIN TỨC -->
+    <!-- [ROLE:ADMIN | admin/news/list.html] [NEWS-ADM-10] [Modal] Bộ lọc nâng cao | [Thuần FE] -->
     <div class="modal fade" id="advancedFilterModal" tabindex="-1" aria-labelledby="advancedFilterModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
             <div class="modal-content shadow border-0" style="border-radius: 12px; overflow: hidden;">
@@ -737,6 +747,7 @@
                     </button>
                     <div class="d-flex gap-2">
                         <button type="button" class="btn btn-secondary-custom btn-vua" data-bs-dismiss="modal">Đóng</button>
+                        <!-- [ROLE:ADMIN | admin/news/list.html] [NEWS-ADM-11] [Button] Áp dụng | [Nối BE: Submit form] -->
                         <button type="button" id="btnApplyAdvancedFilter" class="btn btn-primary btn-vua">Áp dụng</button>
                     </div>
                 </div>

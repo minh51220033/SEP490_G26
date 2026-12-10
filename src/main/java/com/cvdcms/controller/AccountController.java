@@ -126,13 +126,30 @@ public class AccountController {
                 boolean excludeAdminAccounts = !rootAdmin;
                 Set<Long> scopedBranchIds = getScopedBranchIds(loggedInUser);
                 boolean branchFilterExplicit = (branchId != null);
-                if (!sysAdmin) {
-                        if (branchId != null && !scopedBranchIds.contains(branchId)) {
+                if (branchId != null) {
+                        if (!sysAdmin && !scopedBranchIds.contains(branchId)) {
                                 branchId = null;
+                        } else {
+                                session.setAttribute("currentBranchId", branchId);
                         }
-                        if (branchId == null && scopedBranchIds.size() == 1) {
+                }
+                if (!sysAdmin && branchId == null && !scopedBranchIds.isEmpty()) {
+                        Object sb = session.getAttribute("currentBranchId");
+                        if (sb instanceof Long sId && scopedBranchIds.contains(sId)) {
+                                branchId = sId;
+                        } else {
                                 branchId = scopedBranchIds.iterator().next();
+                                session.setAttribute("currentBranchId", branchId);
                         }
+                }
+                if (branchId != null) {
+                        Long finalBranchId = branchId;
+                        branchRepository.findById(finalBranchId).ifPresent(b -> {
+                                model.addAttribute("currentBranchId", b.getBranchId());
+                                model.addAttribute("currentBranch", b);
+                                model.addAttribute("currentBranchCode", b.getBranchCode());
+                                model.addAttribute("currentBranchName", b.getBranchName());
+                        });
                 }
                 model.addAttribute("isRootAdmin", rootAdmin);
                 model.addAttribute("isSystemAdmin", sysAdmin);
@@ -281,6 +298,7 @@ public class AccountController {
                                 branchFilterExplicit && branchId != null && (sysAdmin || scopedBranchIds.size() > 1));
                 model.addAttribute("selectedUserType", userType == null ? null : userType.name());
 
+                Map<Long, String> displayBranchNameMap = new HashMap<>();
                 Map<Long, Integer> extraBranchesCountMap = new HashMap<>();
                 Map<Long, String> extraBranchesTooltipMap = new HashMap<>();
                 Map<Long, Boolean> readOnlyAccountMap = new HashMap<>();
@@ -289,6 +307,13 @@ public class AccountController {
                                         RbacCatalog.getManagedBranchIds(acc));
                         staffProfileRepository.findByUser_UserId(acc.getUserId())
                                         .ifPresent(sp -> mIds.addAll(sp.getActiveBranchIds()));
+                        if (acc.getBranch() != null) {
+                                displayBranchNameMap.put(acc.getUserId(), acc.getBranch().getBranchName());
+                        } else if (!mIds.isEmpty()) {
+                                Long firstBranchId = mIds.iterator().next();
+                                displayBranchNameMap.put(acc.getUserId(),
+                                                branchNameById.getOrDefault(firstBranchId, "Cơ sở #" + firstBranchId));
+                        }
                         if (mIds.size() > 1) {
                                 extraBranchesCountMap.put(acc.getUserId(), mIds.size() - 1);
                                 String names = mIds.stream()
@@ -301,6 +326,7 @@ public class AccountController {
                                 readOnlyAccountMap.put(acc.getUserId(), true);
                         }
                 }
+                model.addAttribute("displayBranchNameMap", displayBranchNameMap);
                 model.addAttribute("extraBranchesCountMap", extraBranchesCountMap);
                 model.addAttribute("extraBranchesTooltipMap", extraBranchesTooltipMap);
                 model.addAttribute("readOnlyAccountMap", readOnlyAccountMap);
@@ -308,13 +334,12 @@ public class AccountController {
                 // Họ tên hiển thị theo từng tài khoản (nhân sự / bệnh nhân / admin)
                 model.addAttribute("displayNames", buildDisplayNames(accountPage.getContent()));
 
-                // Số liệu KPI tổng quan đúng theo phạm vi tài khoản người dùng hiện tại được
-                // phép quản lý
+                // Số liệu KPI tổng quan đúng theo chi nhánh / phạm vi tài khoản đang xem
                 List<User> scopedAllUsers = userRepository.searchUsersInBranches(
                                 "",
                                 null,
                                 null,
-                                null,
+                                branchId,
                                 sysAdmin ? null : scopedBranchIds,
                                 null,
                                 excludeAdminAccounts,
@@ -968,7 +993,8 @@ public class AccountController {
                         return "redirect:/accounts/" + id;
                 }
 
-                // Theo quy tắc Cơ sở chính chủ quản: chỉ Admin quản lý cơ sở chính (hoặc Admin toàn hệ thống) mới được khóa/mở khóa tài khoản.
+                // Theo quy tắc Cơ sở chính chủ quản: chỉ Admin quản lý cơ sở chính (hoặc Admin
+                // toàn hệ thống) mới được khóa/mở khóa tài khoản.
                 if (!managesPrimaryBranch(currentUser, targetAccount)) {
                         redirectAttributes.addFlashAttribute(
                                         "errorMessage",
@@ -1037,8 +1063,10 @@ public class AccountController {
 
         /**
          * Quy tắc "Cơ sở chính chủ quản" (Home Branch):
-         * Admin toàn hệ thống quản lý mọi tài khoản; Admin chi nhánh chỉ nắm quyền chỉnh sửa / đổi vai trò / khóa
-         * đối với tài khoản có CƠ SỞ CHÍNH thuộc phạm vi quản lý của mình (nhân sự kiêm nhiệm từ cơ sở khác chỉ xem).
+         * Admin toàn hệ thống quản lý mọi tài khoản; Admin chi nhánh chỉ nắm quyền
+         * chỉnh sửa / đổi vai trò / khóa
+         * đối với tài khoản có CƠ SỞ CHÍNH thuộc phạm vi quản lý của mình (nhân sự kiêm
+         * nhiệm từ cơ sở khác chỉ xem).
          */
         private boolean managesPrimaryBranch(User actor, User targetUser) {
                 if (actor == null || targetUser == null || isSystemAdmin(actor)) {
@@ -1051,7 +1079,8 @@ public class AccountController {
                 Long primaryBranchId = null;
                 if (targetUser.getUserId() != null) {
                         primaryBranchId = staffProfileRepository.findByUser_UserId(targetUser.getUserId())
-                                        .map(sp -> sp.getPrimaryBranch() != null ? sp.getPrimaryBranch().getBranchId() : null)
+                                        .map(sp -> sp.getPrimaryBranch() != null ? sp.getPrimaryBranch().getBranchId()
+                                                        : null)
                                         .orElse(null);
                 }
                 if (primaryBranchId == null && targetUser.getBranch() != null) {
@@ -1104,7 +1133,8 @@ public class AccountController {
                                         HttpStatus.FORBIDDEN,
                                         "Bạn chỉ có quyền quản lý các tài khoản thuộc các cơ sở trong phạm vi quản lý của mình.");
                 }
-                // Với thao tác chỉnh sửa / đổi vai trò / phân quyền / khóa: bắt buộc Admin phải quản lý CƠ SỞ CHÍNH của tài khoản.
+                // Với thao tác chỉnh sửa / đổi vai trò / phân quyền / khóa: bắt buộc Admin phải
+                // quản lý CƠ SỞ CHÍNH của tài khoản.
                 if (isMutation && !managesPrimaryBranch(currentUser, targetUser)) {
                         throw new ResponseStatusException(
                                         HttpStatus.FORBIDDEN,

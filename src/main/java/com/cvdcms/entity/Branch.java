@@ -12,9 +12,12 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -121,6 +124,24 @@ public class Branch {
 
     public void setWorkingDays(String workingDays) {
         getSessionPoliciesSafe().setWorkingDays(workingDays);
+    }
+
+    @Transient
+    public boolean isWorkingOn(LocalDate date) {
+        if (date == null) {
+            return true;
+        }
+        String days = getWorkingDays();
+        if (days == null || days.isBlank()) {
+            return true;
+        }
+        String token = date.getDayOfWeek() == DayOfWeek.SUNDAY
+                ? "CN"
+                : String.valueOf(date.getDayOfWeek().getValue() + 1);
+        return Arrays.stream(days.split("[,;]"))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .anyMatch(token::equalsIgnoreCase);
     }
 
     @Transient

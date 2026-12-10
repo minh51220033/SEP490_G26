@@ -6,7 +6,7 @@
 <body class="app-body" th:classappend="${isReadOnlyView == true ? 'is-readonly-exam-view' : ''}">
     <div class="app-shell">
 
-        <!-- SIDEBAR DÙNG CHUNG -->
+        <!-- [ROLE:BAC_SI | diagnoses] SIDEBAR DÙNG CHUNG -->
         <aside
             th:replace="~{fragments/sidebar :: sidebar(${isReadOnlyView == true ? (readonlySidebarMenu != null ? readonlySidebarMenu : 'doctor-records') : 'examination'})}">
         </aside>
@@ -354,13 +354,13 @@
                 </style>
 
                 <!-- ========================================================= -->
-                <!-- 1. UNIFIED PATIENT & RECORD HEADER (GỘP THỐNG NHẤT, GỌN GÀNG) -->
+                <!-- [ROLE:BAC_SI | diagnoses] 1. UNIFIED PATIENT & RECORD HEADER (GỘP THỐNG NHẤT, GỌN GÀNG) -->
                 <!-- ========================================================= -->
                 <div class="df-unified-header">
-                    <!-- HÀNG 1: BREADCRUMB & THANH CÔNG CỤ ĐIỀU PHỐI CƠ SỞ -->
+                    <!-- [ROLE:BAC_SI | diagnoses] HÀNG 1: BREADCRUMB & THANH CÔNG CỤ ĐIỀU PHỐI CƠ SỞ -->
                     <div class="df-unified-top-bar px-3 py-2 border-bottom bg-white">
                         <div class="df-exam-bound d-flex flex-wrap align-items-center justify-content-between gap-2">
-                            <!-- THONG BAO CANH BAO TU FLASH ATTRIBUTE -->
+                            <!-- [ROLE:BAC_SI | diagnoses] THONG BAO CANH BAO TU FLASH ATTRIBUTE -->
                             <div th:if="${errorMessage != null}"
                                 class="w-100 alert alert-warning border-0 shadow-sm rounded-3 d-flex align-items-center gap-2 mb-2 px-3 py-2"
                                 style="background: #fffbeb; border-left: 4px solid #f59e0b !important;">
@@ -371,14 +371,14 @@
                                     aria-label="Close"></button>
                             </div>
                             <div class="d-flex align-items-center gap-2">
-                                <!-- Nút mở menu sidebar trên thiết bị di động / màn hình nhỏ -->
+                                <!-- [ROLE:BAC_SI | diagnoses] Nút mở menu sidebar trên thiết bị di động / màn hình nhỏ -->
                                 <button type="button"
                                     class="btn btn-sm btn-light border d-lg-none py-1 px-2 text-primary fw-bold"
                                     data-sidebar-toggle aria-controls="appSidebar" aria-label="Mở menu hệ thống"
                                     title="Mở menu hệ thống">
                                     <i class="bi bi-list fs-6"></i>
                                 </button>
-                                <!-- BREADCRUMB PHÂN CẤP CHUẨN BOOTSTRAP -->
+                                <!-- [ROLE:BAC_SI | diagnoses] BREADCRUMB PHÂN CẤP CHUẨN BOOTSTRAP -->
                                 <nav aria-label="breadcrumb" class="df-exam-breadcrumb-nav mb-0"
                                     th:if="${isReadOnlyView == true}">
                                     <ol class="breadcrumb mb-0">
@@ -415,7 +415,7 @@
                                 </nav>
                             </div>
 
-                            <!-- THANH CÔNG CỤ KHI Ở CHẾ ĐỘ CHỈ XEM CHI TIẾT LƯỢT KHÁM -->
+                            <!-- [ROLE:BAC_SI | diagnoses] THANH CÔNG CỤ KHI Ở CHẾ ĐỘ CHỈ XEM CHI TIẾT LƯỢT KHÁM -->
                             <div class="d-flex align-items-center gap-2 flex-wrap" th:if="${isReadOnlyView == true}">
                                 <a th:if="${canSwitchToEditMode == true and visit != null}"
                                     th:href="@{/doctor/examination/{id}/diagnoses(id=${visitToken != null ? visitToken : idCodec.encodeVisit(visit.visitId)})}"
@@ -429,16 +429,16 @@
                                 </span>
                             </div>
 
-                            <!-- THANH CÔNG CỤ -->
+                            <!-- [ROLE:BAC_SI | diagnoses] THANH CÔNG CỤ -->
                             <div class="df-clinic-toolbar d-flex align-items-center flex-wrap gap-2"
                                 th:unless="${isReadOnlyView == true}">
-                                <!-- Dropdown Cơ sở chuẩn CV-DCMS -->
+                                <!-- [ROLE:BAC_SI | diagnoses] Dropdown Cơ sở chuẩn CV-DCMS -->
                                 <div th:replace="~{fragments/header :: branchSelectInline}"></div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- MÀN HÌNH RỖNG KHI CƠ SỞ CHƯA CÓ CA KHÁM NÀO -->
+                    <!-- [ROLE:BAC_SI | diagnoses] MÀN HÌNH RỖNG KHI CƠ SỞ CHƯA CÓ CA KHÁM NÀO -->
                     <div th:if="${visit == null}" class="df-exam-bound p-5 my-5 text-center">
                         <div class="mb-3">
                             <div class="d-inline-flex align-items-center justify-content-center rounded-circle"
@@ -452,6 +452,7 @@
                             hoặc mở danh sách ca khám để theo dõi.
                         </p>
                         <div class="d-flex align-items-center justify-content-center gap-2">
+                            <!-- [ROLE:BAC_SI | diagnoses] [DG-1] [Nút] Xem danh sách ca khám | [Thuần FE (mở drawer) + Nối BE: DoctorPatientRestController.getDailyVisits (GET /api/doctor/patients/daily-visits)] -->
                             <button type="button" class="btn btn-primary fw-bold px-3 py-2 rounded-3 shadow-sm"
                                 onclick="openDailyVisitsDrawer()">
                                 <i class="bi bi-list-task me-1"></i> Xem danh sách ca khám
@@ -460,7 +461,7 @@
                     </div>
 
                     <th:block th:if="${visit != null}">
-                        <!-- HÀNG 2: THÔNG TIN HỒ SƠ BỆNH NHÂN (1 HÀNG GỌN, BỎ TRÙNG LẶP & BỎ DẢI CẢNH BÁO ĐỎ) -->
+                        <!-- [ROLE:BAC_SI | diagnoses] HÀNG 2: THÔNG TIN HỒ SƠ BỆNH NHÂN (1 HÀNG GỌN, BỎ TRÙNG LẶP & BỎ DẢI CẢNH BÁO ĐỎ) -->
                         <div class="px-3 py-2">
                             <div
                                 class="df-exam-bound d-flex flex-wrap flex-lg-nowrap align-items-center justify-content-between gap-3">
@@ -493,7 +494,7 @@
                                                 <i class="bi bi-stethoscope me-1"></i>Đang khám
                                             </span>
                                         </div>
-                                        <!-- DẢI THÔNG TIN LÂM SÀNG LIỀN MẠCH -->
+                                        <!-- [ROLE:BAC_SI | diagnoses] DẢI THÔNG TIN LÂM SÀNG LIỀN MẠCH -->
                                         <div
                                             class="d-flex flex-wrap align-items-center gap-2 mt-1 text-muted small df-num">
                                             <span><i class="bi bi-telephone text-secondary"></i> <strong
@@ -529,7 +530,7 @@
                                     </div>
                                 </div>
 
-                                <!-- NÚT TRẠNG THÁI / HOÀN TẤT KHÁM (ĐƯA BỆNH ÁN SANG TAB RIÊNG, BỎ BADGE LẶP) -->
+                                <!-- [ROLE:BAC_SI | diagnoses] NÚT TRẠNG THÁI / HOÀN TẤT KHÁM (ĐƯA BỆNH ÁN SANG TAB RIÊNG, BỎ BADGE LẶP) -->
                                 <div class="d-flex flex-column align-items-end gap-1 flex-shrink-0"
                                     th:if="${isReadOnlyView == true}">
                                     <div class="d-flex align-items-center gap-2 justify-content-end">
@@ -553,6 +554,7 @@
                                         </span>
                                         <th:block
                                             th:if="${isReadOnlyView != true and (visit.status == null or visit.status.name() != 'WAITING_PAYMENT')}">
+                                            <!-- [ROLE:BAC_SI | diagnoses] [DG-2] [Nút] Chuyển bệnh nhân sang bác sĩ chuyên môn khác qua hàng đợi &amp; TV | [Thuần FE (mở modal) + Nối BE: DoctorExaminationRestController.getHandoverOptions / handoverPatient (GET/POST /api/doctor/visits/{visitId}/handover*)] -->
                                             <button type="button" id="btnOpenDoctorHandover"
                                                 class="btn btn-outline-primary rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-2 text-nowrap"
                                                 style="height: 36px; font-size: 13px;"
@@ -561,6 +563,7 @@
                                                 <i class="bi bi-arrow-left-right"></i>
                                                 <span>Chuyển BS</span>
                                             </button>
+                                            <!-- [ROLE:BAC_SI | diagnoses] [DG-3] [Nút] <button type="button" id="btnDirectHandover" class="btn btn-primary ro | [Nối BE: DoctorExaminationRestController.checkCompletionReadiness (GET /api/doctor/visits/{visitId}/completion-check)] -->
                                             <button type="button" id="btnDirectHandover"
                                                 class="btn btn-primary rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-2 shadow-sm text-white text-nowrap"
                                                 style="background: #0284c7; border-color: #0284c7; height: 36px; font-size: 13px;"
@@ -575,6 +578,7 @@
 
                                         <th:block
                                             th:if="${visit.status != null and visit.status.name() == 'WAITING_PAYMENT'}">
+                                            <!-- [ROLE:BAC_SI | diagnoses] [DG-4] [Nút] Mở lại ca khám để bổ sung/sửa đổi nếu Kế toán chưa thu tiền | [Nối BE: DoctorExaminationRestController.reopenClinicalExamination (POST /api/doctor/visits/{visitId}/reopen-clinical)] -->
                                             <button type="button"
                                                 class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-2 fw-semibold d-inline-flex align-items-center gap-1 text-nowrap"
                                                 th:data-visit-id="${visit.visitId}"
@@ -587,7 +591,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <!-- BANNER BÀN GIAO NỘI BỘ (CHỈ HIỆN KHI CA KHÁM CÓ LỊCH SỬ CHUYỂN BS) -->
+                            <!-- [ROLE:BAC_SI | diagnoses] BANNER BÀN GIAO NỘI BỘ (CHỈ HIỆN KHI CA KHÁM CÓ LỊCH SỬ CHUYỂN BS) -->
                             <div id="visitHandoverBanner" th:unless="${isReadOnlyView == true}"
                                  class="df-exam-bound d-none mt-2 px-3 py-2 rounded-3 bg-white border border-info shadow-sm d-flex align-items-center justify-content-between gap-2 flex-wrap"
                                  style="border-left: 4px solid #0284c7 !important; background: linear-gradient(90deg, #f0f9ff 0%, #ffffff 45%) !important;">
@@ -597,24 +601,29 @@
                                     </span>
                                     <div id="visitHandoverBannerDetail" class="text-secondary"></div>
                                 </div>
+                                <!-- [ROLE:BAC_SI | diagnoses] [DG-5] [Nút] Trả lại BS trước | [Nối BE: DoctorExaminationRestController.handoverPatient (POST /api/doctor/visits/{visitId}/handover)] -->
                                 <button type="button" id="btnQuickReturnHandover"
                                         class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold d-none text-nowrap">
                                     Trả lại BS trước
                                 </button>
                             </div>
                         </div>
-                        <!-- HÀNG 3: THANH 13 TAB ĐIỀU HƯỚNG WRAP 2 HÀNG GỌN GÀNG (KHÔNG CUỘN NGANG) -->
+                        <!-- [ROLE:BAC_SI | diagnoses] HÀNG 3: THANH 13 TAB ĐIỀU HƯỚNG WRAP 2 HÀNG GỌN GÀNG (KHÔNG CUỘN NGANG) -->
                         <div class="df-subnav-container">
                             <div class="df-exam-bound">
+                                <!-- [ROLE:BAC_SI | diagnoses] [DG-6] [Tab] Thông tin bệnh nhân <a href="javascript:void(0)" class="df-subnav-item -->
                                 <nav class="df-subnav" id="mainSubnav">
+                                    <!-- [ROLE:BAC_SI | diagnoses] [DG-7] [Tab] Thông tin bệnh nhân -->
                                     <a href="javascript:void(0)" class="df-subnav-item" data-tab="tab-patient-info"
                                         onclick="switchMainTab('tab-patient-info', this)">
                                         <i class="bi bi-person-lines-fill"></i> Thông tin bệnh nhân
                                     </a>
+                                    <!-- [ROLE:BAC_SI | diagnoses] [DG-8] [Tab] Khám sơ bộ -->
                                     <a href="javascript:void(0)" class="df-subnav-item active"
                                         data-tab="tab-examination" onclick="switchMainTab('tab-examination', this)">
                                         <i class="bi bi-heart-pulse-fill"></i> Khám sơ bộ
                                     </a>
+                                    <!-- [ROLE:BAC_SI | diagnoses] [DG-9] [Tab] Cận lâm sàng <span class="badge bg-light text-secondary border ms-1 df -->
                                     <a href="javascript:void(0)" class="df-subnav-item" data-tab="tab-paraclinical"
                                         onclick="switchMainTab('tab-paraclinical', this)">
                                         <i class="bi bi-film"></i> Cận lâm sàng
@@ -623,6 +632,7 @@
                                             th:classappend="${paraclinicalOrders == null or #lists.isEmpty(paraclinicalOrders)} ? 'd-none' : ''"
                                             th:text="${paraclinicalOrders != null ? #lists.size(paraclinicalOrders) : 0}">0</span>
                                     </a>
+                                    <!-- [ROLE:BAC_SI | diagnoses] [DG-10] [Tab] Chẩn đoán <span class="badge bg-light text-secondary border ms-1 df-ta -->
                                     <a href="javascript:void(0)" class="df-subnav-item" data-tab="tab-diagnoses"
                                         onclick="switchMainTab('tab-diagnoses', this)">
                                         <i class="bi bi-clipboard2-pulse"></i> Chẩn đoán
@@ -631,6 +641,7 @@
                                             th:classappend="${diagnoses == null or #lists.isEmpty(diagnoses)} ? 'd-none' : ''"
                                             th:text="${diagnoses != null ? #lists.size(diagnoses) : 0}">0</span>
                                     </a>
+                                    <!-- [ROLE:BAC_SI | diagnoses] [DG-11] [Tab] Tình trạng răng 0 -->
                                     <a href="javascript:void(0)" class="df-subnav-item" data-tab="tab-odontogram"
                                         onclick="switchMainTab('tab-odontogram', this)">
                                         <i class="bi bi-grid-3x3-gap"></i> Tình trạng răng
@@ -645,6 +656,7 @@
                                             th:classappend="${treatmentPlans == null or #lists.isEmpty(treatmentPlans)} ? 'd-none' : ''"
                                             th:text="${treatmentPlans != null ? #lists.size(treatmentPlans) : 0}">0</span>
                                     </a>
+                                    <!-- [ROLE:BAC_SI | diagnoses] [DG-12] [Tab] Kế hoạch điều trị <span class="badge bg-light text-secondary border ms -->
                                     <a href="javascript:void(0)" class="df-subnav-item" data-tab="tab-treatment-plan"
                                         onclick="switchMainTab('tab-treatment-plan', this)">
                                         <i class="bi bi-diagram-3"></i> Kế hoạch điều trị
@@ -653,6 +665,7 @@
                                             th:classappend="${treatmentPlans == null or #lists.isEmpty(treatmentPlans)} ? 'd-none' : ''"
                                             th:text="${treatmentPlans != null ? #lists.size(treatmentPlans) : 0}">0</span>
                                     </a>
+                                    <!-- [ROLE:BAC_SI | diagnoses] [DG-13] [Tab] Quy trình điều trị <span class="badge bg-light text-secondary border m -->
                                     <a href="javascript:void(0)" class="df-subnav-item"
                                         data-tab="tab-workflow-execution"
                                         onclick="switchMainTab('tab-workflow-execution', this)">
@@ -663,6 +676,7 @@
                                             th:classappend="${workflowNavCount == null or workflowNavCount == 0} ? 'd-none' : ''"
                                             th:text="${workflowNavCount != null ? workflowNavCount : 0}">0</span>
                                     </a>
+                                    <!-- [ROLE:BAC_SI | diagnoses] [DG-14] [Tab] Bệnh án <span class="badge bg-light text-secondary border ms-1 df-tab- -->
                                     <a href="javascript:void(0)" class="df-subnav-item" data-tab="tab-emr"
                                         onclick="switchMainTab('tab-emr', this)">
                                         <i class="bi bi-file-earmark-medical"></i> Bệnh án
@@ -671,6 +685,7 @@
                                             th:classappend="${patientEmrRecords == null or #lists.isEmpty(patientEmrRecords)} ? 'd-none' : ''"
                                             th:text="${patientEmrRecords != null ? #lists.size(patientEmrRecords) : 0}">0</span>
                                     </a>
+                                    <!-- [ROLE:BAC_SI | diagnoses] [DG-15] [Tab] Đơn thuốc <span class="badge bg-light text-secondary border ms-1 df-ta -->
                                     <a href="javascript:void(0)" class="df-subnav-item" data-tab="tab-prescriptions"
                                         onclick="switchMainTab('tab-prescriptions', this)">
                                         <i class="bi bi-capsule"></i> Đơn thuốc
@@ -679,6 +694,7 @@
                                             th:classappend="${prescriptions == null or #lists.isEmpty(prescriptions)} ? 'd-none' : ''"
                                             th:text="${prescriptions != null ? #lists.size(prescriptions) : 0}">0</span>
                                     </a>
+                                    <!-- [ROLE:BAC_SI | diagnoses] [DG-16] [Tab] Lịch hẹn <span class="badge bg-light text-secondary border ms-1 df-tab -->
                                     <a href="javascript:void(0)" class="df-subnav-item" data-tab="tab-appointments"
                                         onclick="switchMainTab('tab-appointments', this)">
                                         <i class="bi bi-calendar-event"></i> Lịch hẹn
@@ -687,6 +703,7 @@
                                             th:classappend="${reExaminations == null or #lists.isEmpty(reExaminations)} ? 'd-none' : ''"
                                             th:text="${reExaminations != null ? #lists.size(reExaminations) : 0}">0</span>
                                     </a>
+                                    <!-- [ROLE:BAC_SI | diagnoses] [DG-17] [Tab] Chăm sóc <span class="badge bg-light text-secondary border ms-1 df-tab -->
                                     <a href="javascript:void(0)" class="df-subnav-item" data-tab="tab-customer-care"
                                         onclick="switchMainTab('tab-customer-care', this)">
                                         <i class="bi bi-chat-heart"></i> Chăm sóc
@@ -695,6 +712,7 @@
                                             th:classappend="${(careTasks == null or #lists.isEmpty(careTasks)) and (careInteractions == null or #lists.isEmpty(careInteractions))} ? 'd-none' : ''"
                                             th:text="${(careTasks != null ? #lists.size(careTasks) : 0) + (careInteractions != null ? #lists.size(careInteractions) : 0)}">0</span>
                                     </a>
+                                    <!-- [ROLE:BAC_SI | diagnoses] [DG-18] [Tab] Dịch vụ thực hiện <span class="badge bg-light text-secondary border ms -->
                                     <a href="javascript:void(0)" class="df-subnav-item"
                                         data-tab="tab-performed-services"
                                         onclick="switchMainTab('tab-performed-services', this)">
@@ -704,6 +722,7 @@
                                             th:classappend="${performedServices == null or #lists.isEmpty(performedServices)} ? 'd-none' : ''"
                                             th:text="${performedServices != null ? #lists.size(performedServices) : 0}">0</span>
                                     </a>
+                                    <!-- [ROLE:BAC_SI | diagnoses] [DG-19] [Tab] Đặt xưởng <span class="badge bg-light text-secondary border ms-1 df-ta -->
                                     <a href="javascript:void(0)" class="df-subnav-item" data-tab="tab-labo"
                                         onclick="switchMainTab('tab-labo', this)">
                                         <i class="bi bi-box-seam"></i> Đặt xưởng
@@ -712,6 +731,7 @@
                                             th:classappend="${laboOrders == null or #lists.isEmpty(laboOrders)} ? 'd-none' : ''"
                                             th:text="${laboOrders != null ? #lists.size(laboOrders) : 0}">0</span>
                                     </a>
+                                    <!-- [ROLE:BAC_SI | diagnoses] [DG-20] [Tab] Film ảnh <span class="badge bg-light text-secondary border ms-1 df-tab -->
                                     <a href="javascript:void(0)" class="df-subnav-item" data-tab="tab-clinical-photos"
                                         onclick="switchMainTab('tab-clinical-photos', this)">
                                         <i class="bi bi-images"></i> Film ảnh
@@ -720,6 +740,7 @@
                                             th:classappend="${(clinicalPhotos == null or #lists.isEmpty(clinicalPhotos)) and (galleryXrayPhotos == null or #lists.isEmpty(galleryXrayPhotos))} ? 'd-none' : ''"
                                             th:text="${(clinicalPhotos != null ? #lists.size(clinicalPhotos) : 0) + (galleryXrayPhotos != null ? #lists.size(galleryXrayPhotos) : 0)}">0</span>
                                     </a>
+                                    <!-- [ROLE:BAC_SI | diagnoses] [DG-21] [Tab] Lời dặn -->
                                     <a href="javascript:void(0)" class="df-subnav-item" data-tab="tab-instructions"
                                         onclick="switchMainTab('tab-instructions', this)">
                                         <i class="bi bi-card-checklist"></i> Lời dặn
@@ -749,22 +770,22 @@
                 </div>
 
                 <!-- ========================================================= -->
-                <!-- TAB CONTENT CONTAINER (CHUYỂN ĐỔI TAB & KÉO CUỘN ĐỘC LẬP) -->
+                <!-- [ROLE:BAC_SI | diagnoses] TAB CONTENT CONTAINER (CHUYỂN ĐỔI TAB & KÉO CUỘN ĐỘC LẬP) -->
                 <!-- ========================================================= -->
                 <div class="df-tab-content-container p-3 p-md-4" id="mainTabContainer" style="background: #f8fafc;">
                     <div class="df-exam-bound">
 
-                        <!-- TAB 1: THÔNG TIN BỆNH NHÂN -->
+                        <!-- [ROLE:BAC_SI | diagnoses] TAB 1: THÔNG TIN BỆNH NHÂN -->
                         <div class="df-tab-pane" id="tab-patient-info" style="display: none;">
                             <div th:replace="~{doctor/fragments/patient-info-tab :: patientInfoTab}"></div>
                         </div>
 
-                        <!-- TAB 2: KHÁM & ĐIỀU TRỊ (KHÁM TỔNG QUÁT & CẬN LÂM SÀNG) -->
+                        <!-- [ROLE:BAC_SI | diagnoses] TAB 2: KHÁM & ĐIỀU TRỊ (KHÁM TỔNG QUÁT & CẬN LÂM SÀNG) -->
                         <div class="df-tab-pane active" id="tab-examination" style="display: block;">
                             <div class="df-session-card" id="diagnosisSection"
                                 th:with="isClinicalLocked=${(isReadOnlyView != null and isReadOnlyView) or (visit != null and visit.status != null and (visit.status.name() == 'WAITING_PAYMENT' or visit.status.name() == 'COMPLETED'))}">
 
-                                <!-- Header ca khám (Ngày khám: dd-MM-yyyy + Nút Chỉnh sửa / Lưu cùng 1 hàng) -->
+                                <!-- [ROLE:BAC_SI | diagnoses] Header ca khám (Ngày khám: dd-MM-yyyy + Nút Chỉnh sửa / Lưu cùng 1 hàng) -->
                                 <div class="df-tab-actionbar">
                                     <div class="df-session-title">
                                         <i class="bi bi-calendar2-event"></i>
@@ -775,27 +796,16 @@
                                     <div class="df-tab-actions"
                                          th:if="${isClinicalLocked != true and isReadOnlyView != true}">
                                         <span class="small fw-semibold text-success" id="generalExamSavedNotice"></span>
-                                        <button type="button" id="btnOpenGeneralExamEdit" class="df-tab-btn df-tab-btn-primary"
-                                                onclick="toggleGeneralExamEdit(true)">
-                                            <i class="bi bi-pencil-square"></i>
-                                            <span th:text="${generalExam != null or (visit != null and visit.initialSymptoms != null and !#strings.isEmpty(#strings.trim(visit.initialSymptoms)))} ? 'Chỉnh sửa' : 'Tạo mới'">Chỉnh sửa</span>
+                                        <!-- [ROLE:BAC_SI | diagnoses] [DG-22] [Nút] Tạo mới khám sơ bộ | [Thuần FE (mở form tạo mới)] -->
+                                        <button type="button" id="btnOpenGeneralExamCreate" class="df-tab-btn df-tab-btn-primary"
+                                                onclick="openGeneralExamCreate()">
+                                            <i class="bi bi-plus-lg"></i>
+                                            <span>Tạo mới</span>
                                         </button>
-                                        <div id="generalExamEditActions" class="d-none d-inline-flex align-items-center gap-2">
-                                            <button type="button" class="df-tab-btn df-tab-btn-secondary"
-                                                    onclick="toggleGeneralExamEdit(false)">
-                                                <i class="bi bi-x-lg"></i>
-                                                <span>Đóng</span>
-                                            </button>
-                                            <button type="button" id="btnSaveGeneralExamBottom" class="df-tab-btn df-tab-btn-primary"
-                                                    onclick="saveGeneralExamination()">
-                                                <i class="bi bi-check-lg" id="btnSaveGeneralExamIcon"></i>
-                                                <span id="btnSaveGeneralExamText">Lưu</span>
-                                            </button>
-                                        </div>
                                     </div>
                                 </div>
 
-                                <!-- BANNER THÔNG BÁO KHÓA BỆNH ÁN KHI ĐÃ HOÀN TẤT (BR-EMR-02) -->
+                                <!-- [ROLE:BAC_SI | diagnoses] BANNER THÔNG BÁO KHÓA BỆNH ÁN KHI ĐÃ HOÀN TẤT (BR-EMR-02) -->
                                 <div th:if="${isReadOnlyView != true and visit.status != null and (visit.status.name() == 'WAITING_PAYMENT' or visit.status.name() == 'COMPLETED')}"
                                     id="clinicalLockedBanner"
                                     class="alert alert-warning border border-warning-subtle d-flex flex-wrap align-items-center justify-content-between p-3 rounded-3 mb-3">
@@ -817,6 +827,7 @@
                                     </div>
                                     <div class="d-flex align-items-center gap-2 mt-2 mt-md-0"
                                         th:if="${visit.status.name() == 'WAITING_PAYMENT'}">
+                                        <!-- [ROLE:BAC_SI | diagnoses] [DG-25] [Nút] Mở lại ca khám | [Nối BE: DoctorExaminationRestController.reopenClinicalExamination (POST /api/doctor/visits/{visitId}/reopen-clinical)] -->
                                         <button type="button"
                                             class="btn btn-sm btn-outline-dark rounded-pill fw-semibold px-3 py-1"
                                             th:data-visit-id="${visit.visitId}"
@@ -827,78 +838,78 @@
                                 </div>
 
                                 <!-- ============================================================= -->
-                                <!-- 1. KHÁM TỔNG QUÁT (TÓM TẮT 4 DÒNG + SWAP FORM SỬA)            -->
+                                <!-- [ROLE:BAC_SI | diagnoses] 1. KHÁM TỔNG QUÁT (TÓM TẮT 4 DÒNG + SWAP FORM SỬA) -->
                                 <!-- ============================================================= -->
                                 <div th:replace="~{doctor/fragments/general-examination :: generalExamSection}"></div>
 
                             </div>
                         </div>
 
-                        <!-- TAB: CHỈ ĐỊNH CẬN LÂM SÀNG & HÌNH ẢNH -->
+                        <!-- [ROLE:BAC_SI | diagnoses] TAB: CHỈ ĐỊNH CẬN LÂM SÀNG & HÌNH ẢNH -->
                         <div class="df-tab-pane" id="tab-paraclinical" style="display: none;"
                             th:with="isClinicalLocked=${(isReadOnlyView != null and isReadOnlyView) or (visit != null and visit.status != null and (visit.status.name() == 'WAITING_PAYMENT' or visit.status.name() == 'COMPLETED'))}">
                             <div th:replace="~{doctor/fragments/paraclinical-orders :: paraclinicalOrdersSection}"></div>
                         </div>
 
-                        <!-- TAB: CHẨN ĐOÁN BỆNH LÝ (ICD-10) & SƠ ĐỒ RĂNG -->
+                        <!-- [ROLE:BAC_SI | diagnoses] TAB: CHẨN ĐOÁN BỆNH LÝ (ICD-10) & SƠ ĐỒ RĂNG -->
                         <div class="df-tab-pane" id="tab-diagnoses" style="display: none;"
                             th:with="isClinicalLocked=${(isReadOnlyView != null and isReadOnlyView) or (visit != null and visit.status != null and (visit.status.name() == 'WAITING_PAYMENT' or visit.status.name() == 'COMPLETED'))}">
                             <div th:replace="~{doctor/fragments/icd10-diagnosis :: icd10DiagnosisSection}"></div>
                         </div>
 
-                        <!-- TAB: TÌNH TRẠNG RĂNG (ODONTOGRAM FDI) -->
+                        <!-- [ROLE:BAC_SI | diagnoses] TAB: TÌNH TRẠNG RĂNG (ODONTOGRAM FDI) -->
                         <div class="df-tab-pane" id="tab-odontogram" style="display: none;">
                             <div
                                 th:replace="~{doctor/fragments/odontogram-tab :: odontogramTab(${patient != null ? patient.profileId : null}, ${visit != null ? visit.visitId : null}, ${visit != null ? visit.visitCode : ''}, ${isClinicalLocked}, ${patient != null and patient.dob != null ? #temporals.format(patient.dob, 'yyyy-MM-dd') : ''}, 'tabBadge-tab-odontogram')}">
                             </div>
                         </div>
 
-                        <!-- TAB 3: KẾ HOẠCH ĐIỀU TRỊ (FT15) -->
+                        <!-- [ROLE:BAC_SI | diagnoses] TAB 3: KẾ HOẠCH ĐIỀU TRỊ (FT15) -->
                         <div class="df-tab-pane" id="tab-treatment-plan" style="display: none;">
                             <div th:replace="~{doctor/fragments/treatment-plans :: treatmentPlanSection}"></div>
                         </div>
 
-                        <!-- TAB 4: ĐƠN THUỐC (FT18) -->
+                        <!-- [ROLE:BAC_SI | diagnoses] TAB 4: ĐƠN THUỐC (FT18) -->
                         <div class="df-tab-pane" id="tab-prescriptions" style="display: none;">
                             <div th:replace="~{doctor/fragments/prescriptions :: prescriptionsSection}"></div>
                         </div>
 
-                        <!-- TAB 5: LỊCH HẸN -->
+                        <!-- [ROLE:BAC_SI | diagnoses] TAB 5: LỊCH HẸN -->
                         <div class="df-tab-pane" id="tab-appointments" style="display: none;">
                             <div th:replace="~{doctor/fragments/appointments-tab :: appointmentsTab}"></div>
                         </div>
 
-                        <!-- TAB 6: CHĂM SÓC -->
+                        <!-- [ROLE:BAC_SI | diagnoses] TAB 6: CHĂM SÓC -->
                         <div class="df-tab-pane" id="tab-customer-care" style="display: none;">
                             <div th:replace="~{doctor/fragments/patient-care-tab :: patientCareTab}"></div>
                         </div>
 
-                        <!-- TAB 7: DỊCH VỤ THỰC HIỆN (FT16) -->
+                        <!-- [ROLE:BAC_SI | diagnoses] TAB 7: DỊCH VỤ THỰC HIỆN (FT16) -->
                         <div class="df-tab-pane" id="tab-performed-services" style="display: none;">
                             <div th:replace="~{doctor/fragments/performed-services :: performedServicesSection}"></div>
                         </div>
 
-                        <!-- TAB: QUY TRÌNH THỰC HIỆN (FT43) -->
+                        <!-- [ROLE:BAC_SI | diagnoses] TAB: QUY TRÌNH THỰC HIỆN (FT43) -->
                         <div class="df-tab-pane" id="tab-workflow-execution" style="display: none;">
                             <div th:replace="~{doctor/fragments/workflow-execution :: workflowExecutionSection}"></div>
                         </div>
 
-                        <!-- TAB: BỆNH ÁN ĐIỆN TỬ (EMR) -->
+                        <!-- [ROLE:BAC_SI | diagnoses] TAB: BỆNH ÁN ĐIỆN TỬ (EMR) -->
                         <div class="df-tab-pane" id="tab-emr" style="display: none;">
                             <div th:replace="~{doctor/fragments/emr-tab :: emrTab}"></div>
                         </div>
 
-                        <!-- TAB 8: ĐẶT XƯỞNG LABO -->
+                        <!-- [ROLE:BAC_SI | diagnoses] TAB 8: ĐẶT XƯỞNG LABO -->
                         <div class="df-tab-pane" id="tab-labo" style="display: none;">
                             <div th:replace="~{doctor/fragments/labo-tab :: laboTab}"></div>
                         </div>
 
-                        <!-- TAB 9: FILM ẢNH (FT17) -->
+                        <!-- [ROLE:BAC_SI | diagnoses] TAB 9: FILM ẢNH (FT17) -->
                         <div class="df-tab-pane" id="tab-clinical-photos" style="display: none;">
                             <div th:replace="~{doctor/fragments/clinical-photos :: clinicalPhotosSection}"></div>
                         </div>
 
-                        <!-- TAB 10: LỜI DẶN -->
+                        <!-- [ROLE:BAC_SI | diagnoses] TAB 10: LỜI DẶN -->
                         <div class="df-tab-pane" id="tab-instructions" style="display: none;">
                             <div th:replace="~{doctor/fragments/instructions-tab :: instructionsTab}"></div>
                         </div>
@@ -946,7 +957,7 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- MODALS CHO BAR 2 & BAR 3: CẬN LÂM SÀNG, CHẨN ĐOÁN & ĐIỀU TRỊ         -->
+    <!-- [ROLE:BAC_SI | diagnoses] MODALS CHO BAR 2 & BAR 3: CẬN LÂM SÀNG, CHẨN ĐOÁN & ĐIỀU TRỊ -->
     <!-- ===================================================================== -->
     <th:block th:if="${visit != null}">
         <div th:replace="~{doctor/fragments/paraclinical-orders :: paraclinicalOrdersModal}"></div>
@@ -956,12 +967,12 @@
     </th:block>
 
     <!-- ========================================================= -->
-    <!-- MINI-SIDEBAR / DRAWER: DANH SÁCH CA KHÁM TRONG NGÀY -->
+    <!-- [ROLE:BAC_SI | diagnoses] MINI-SIDEBAR / DRAWER: DANH SÁCH CA KHÁM TRONG NGÀY -->
     <!-- ========================================================= -->
     <div id="dailyVisitsBackdrop" class="daily-visits-drawer-backdrop" onclick="closeDailyVisitsDrawer()"></div>
 
     <aside id="dailyVisitsDrawer" class="daily-visits-drawer" aria-label="Danh sách ca khám trong ngày">
-        <!-- HEADER -->
+        <!-- [ROLE:BAC_SI | diagnoses] HEADER -->
         <div class="dvd-header">
             <h5 class="dvd-title">
                 <i class="bi bi-calendar2-check-fill text-primary fs-5"></i>
@@ -969,10 +980,12 @@
                 <span class="badge bg-primary text-white rounded-pill ms-1" id="dvdTotalCountBadge">0 ca</span>
             </h5>
             <div class="d-flex align-items-center gap-2">
+                <!-- [ROLE:BAC_SI | diagnoses] [DG-26] [Nút] Tải lại danh sách | [Nối BE: DoctorPatientRestController.getDailyVisits (GET /api/doctor/patients/daily-visits)] -->
                 <button type="button" class="btn btn-sm btn-light border text-secondary" onclick="refreshDailyVisits()"
                     title="Tải lại danh sách">
                     <i class="bi bi-arrow-clockwise"></i>
                 </button>
+                <!-- [ROLE:BAC_SI | diagnoses] [DG-27] [Nút] Đóng | [Thuần FE (đóng drawer)] -->
                 <button type="button" class="btn btn-sm btn-light border-0 text-dark fs-5 py-0 px-2"
                     onclick="closeDailyVisitsDrawer()" title="Đóng">
                     <i class="bi bi-x-lg"></i>
@@ -980,9 +993,9 @@
             </div>
         </div>
 
-        <!-- FILTER SECTION -->
+        <!-- [ROLE:BAC_SI | diagnoses] FILTER SECTION -->
         <div class="dvd-filter-section">
-            <!-- 1. TÌM KIẾM CHI TIẾT -->
+            <!-- [ROLE:BAC_SI | diagnoses] 1. TÌM KIẾM CHI TIẾT -->
             <div class="dvd-search-box">
                 <i class="bi bi-search dvd-search-icon"></i>
                 <input type="text" id="dvdSearchInput" placeholder="Tìm theo tên BN, Mã BN, SĐT, Mã ca..."
@@ -992,25 +1005,30 @@
                 </button>
             </div>
 
-            <!-- 2. LỌC THEO NGÀY & TUẦN -->
+            <!-- [ROLE:BAC_SI | diagnoses] 2. LỌC THEO NGÀY & TUẦN -->
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div class="dvd-date-row">
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-28] [Nút] Hôm nay | [Thuần FE] -->
                     <button type="button" class="dvd-date-btn is-active" id="btnDateToday"
                         onclick="setDvdDateFilter('TODAY')">
                         <i class="bi bi-calendar-event me-1"></i>Hôm nay
                     </button>
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-29] [Nút] Hôm qua | [Thuần FE] -->
                     <button type="button" class="dvd-date-btn" id="btnDateYesterday"
                         onclick="setDvdDateFilter('YESTERDAY')">
                         Hôm qua
                     </button>
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-30] [Nút] Tuần này | [Thuần FE] -->
                     <button type="button" class="dvd-date-btn" id="btnDateThisWeek"
                         onclick="setDvdDateFilter('THIS_WEEK')">
                         <i class="bi bi-calendar2-range-fill me-1 text-warning"></i>Tuần này
                     </button>
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-31] [Nút] Tuần trước Tất cả | [Thuần FE] -->
                     <button type="button" class="dvd-date-btn" id="btnDateLastWeek"
                         onclick="setDvdDateFilter('LAST_WEEK')">
                         Tuần trước
                     </button>
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-32] [Nút] Tất cả <input type="date" id="dvdDatePicker" class="dvd-date-picker-in | [Thuần FE] -->
                     <button type="button" class="dvd-date-btn" id="btnDateAll" onclick="setDvdDateFilter('ALL')">
                         Tất cả
                     </button>
@@ -1021,7 +1039,7 @@
                 </div>
             </div>
 
-            <!-- 3. LỌC THEO TRẠNG THÁI CHI TIẾT -->
+            <!-- [ROLE:BAC_SI | diagnoses] 3. LỌC THEO TRẠNG THÁI CHI TIẾT -->
             <div>
                 <div class="d-flex align-items-center justify-content-between mb-1">
                     <span class="small text-secondary fw-semibold"
@@ -1032,42 +1050,50 @@
                         ca</span>
                 </div>
                 <div class="dvd-status-bar" id="dvdStatusBar">
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-33] [Nút] Tất cả 0 | [Thuần FE] -->
                     <button type="button" class="dvd-status-pill is-active" data-status="ALL"
                         onclick="setDvdStatusFilter('ALL')">
                         Tất cả <span class="badge bg-secondary rounded-pill" id="badgeCountAll">0</span>
                     </button>
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-34] [Nút] Chờ khám 0 <button type="button" class="dvd-status-pill" data-status=" | [Thuần FE] -->
                     <button type="button" class="dvd-status-pill" data-status="WAITING"
                         onclick="setDvdStatusFilter('WAITING')">
                         <span class="rounded-circle d-inline-block bg-warning" style="width: 7px; height: 7px;"></span>
                         Chờ khám <span class="badge bg-warning text-dark rounded-pill" id="badgeCountWaiting">0</span>
                     </button>
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-35] [Nút] Đang khám 0 <button type="button" class="dvd-status-pill" data-status= | [Thuần FE] -->
                     <button type="button" class="dvd-status-pill" data-status="IN_EXAM"
                         onclick="setDvdStatusFilter('IN_EXAM')">
                         <span class="rounded-circle d-inline-block bg-primary" style="width: 7px; height: 7px;"></span>
                         Đang khám <span class="badge bg-primary text-white rounded-pill" id="badgeCountInExam">0</span>
                     </button>
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-36] [Nút] Đang điều trị 0 | [Thuần FE] -->
                     <button type="button" class="dvd-status-pill" data-status="IN_TREATMENT"
                         onclick="setDvdStatusFilter('IN_TREATMENT')">
                         <span class="rounded-circle d-inline-block bg-info" style="width: 7px; height: 7px;"></span>
                         Đang điều trị <span class="badge bg-info text-dark rounded-pill"
                             id="badgeCountInTreatment">0</span>
                     </button>
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-37] [Nút] Chờ CLS 0 <button type="button" class="dvd-status-pill" data-status="W | [Thuần FE] -->
                     <button type="button" class="dvd-status-pill" data-status="WAITING_PARACLINICAL"
                         onclick="setDvdStatusFilter('WAITING_PARACLINICAL')">
                         Chờ CLS <span class="badge bg-secondary text-white rounded-pill"
                             id="badgeCountWaitingCls">0</span>
                     </button>
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-38] [Nút] Chờ T.Toán 0 <button type="button" class="dvd-status-pill" data-status | [Thuần FE] -->
                     <button type="button" class="dvd-status-pill" data-status="WAITING_PAYMENT"
                         onclick="setDvdStatusFilter('WAITING_PAYMENT')">
                         Chờ T.Toán <span class="badge bg-dark text-white rounded-pill"
                             id="badgeCountWaitingPayment">0</span>
                     </button>
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-39] [Nút] Hoàn thành 0 | [Thuần FE] -->
                     <button type="button" class="dvd-status-pill" data-status="COMPLETED"
                         onclick="setDvdStatusFilter('COMPLETED')">
                         <span class="rounded-circle d-inline-block bg-success" style="width: 7px; height: 7px;"></span>
                         Hoàn thành <span class="badge bg-success text-white rounded-pill"
                             id="badgeCountCompleted">0</span>
                     </button>
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-40] [Nút] Đã hủy 0 | [Thuần FE] -->
                     <button type="button" class="dvd-status-pill" data-status="CANCELLED"
                         onclick="setDvdStatusFilter('CANCELLED')">
                         Đã hủy <span class="badge bg-danger text-white rounded-pill" id="badgeCountCancelled">0</span>
@@ -1076,7 +1102,7 @@
             </div>
         </div>
 
-        <!-- QUICK SUMMARY / ACTIVE INFO -->
+        <!-- [ROLE:BAC_SI | diagnoses] QUICK SUMMARY / ACTIVE INFO -->
         <div class="dvd-summary-bar">
             <span>
                 <i class="bi bi-info-circle text-primary me-1"></i>
@@ -1087,16 +1113,16 @@
             </span>
         </div>
 
-        <!-- SCROLLABLE VISITS CONTAINER -->
+        <!-- [ROLE:BAC_SI | diagnoses] SCROLLABLE VISITS CONTAINER -->
         <div class="dvd-list-container" id="dvdVisitsContainer">
-            <!-- Dynamic visit cards -->
+            <!-- [ROLE:BAC_SI | diagnoses] Dynamic visit cards -->
         </div>
     </aside>
 
 
 
     <!-- ===================================================================== -->
-    <!-- MODAL: HẸN TÁI KHÁM SAU ĐIỀU TRỊ (SCR-18.1 / FT18)                    -->
+    <!-- [ROLE:BAC_SI | diagnoses] MODAL: HẸN TÁI KHÁM SAU ĐIỀU TRỊ (SCR-18.1 / FT18) -->
     <!-- ===================================================================== -->
     <th:block th:if="${visit != null}">
         <th:block th:replace="~{doctor/fragments/modal-re-examination :: reExamModal}"></th:block>
@@ -1104,7 +1130,7 @@
         <th:block th:replace="~{doctor/fragments/instructions-tab :: instructionsModals}"></th:block>
     </th:block>
 
-    <!-- TOAST THÔNG BÁO -->
+    <!-- [ROLE:BAC_SI | diagnoses] TOAST THÔNG BÁO -->
     <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 2060;">
         <div id="liveToast" class="toast align-items-center text-white bg-success border-0 shadow" role="alert"
             aria-live="assertive" aria-atomic="true">
@@ -1118,7 +1144,7 @@
         </div>
     </div>
 
-    <!-- MODAL XÁC NHẬN HOÀN TẤT CA KHÁM & BÀN GIAO SANG KẾ TOÁN -->
+    <!-- [ROLE:BAC_SI | diagnoses] MODAL XÁC NHẬN HOÀN TẤT CA KHÁM & BÀN GIAO SANG KẾ TOÁN -->
     <div class="modal fade" id="completeExaminationModal" tabindex="-1" aria-labelledby="completeExaminationModalLabel"
         aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
@@ -1176,8 +1202,10 @@
                     </div>
                 </div>
                 <div class="modal-footer border-top bg-light px-4 py-3 d-flex justify-content-end gap-2">
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-41] [Nút] Hủy | [Thuần FE (đóng modal)] -->
                     <button type="button" class="btn btn-outline-secondary rounded-pill px-3 fw-semibold"
                         data-bs-dismiss="modal">Hủy</button>
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-42] [Nút] Xác nhận hoàn tất khám | [Nối BE: DoctorExaminationRestController.completeClinicalExamination (POST /api/doctor/visits/{visitId}/complete-clinical) + EmrRestController.create (POST /api/emr/records)] -->
                     <button type="button" id="btnConfirmCompleteExamModal"
                         class="btn btn-primary rounded-pill px-4 fw-bold text-white"
                         style="background-color: #0284c7; border-color: #0284c7;"
@@ -1189,7 +1217,7 @@
         </div>
     </div>
 
-    <!-- MODAL THÔNG BÁO HOÀN TẤT CA KHÁM VÀ MỞ NHANH BỆNH ÁN ĐIỆN TỬ (EMR) -->
+    <!-- [ROLE:BAC_SI | diagnoses] MODAL THÔNG BÁO HOÀN TẤT CA KHÁM VÀ MỞ NHANH BỆNH ÁN ĐIỆN TỬ (EMR) -->
     <div class="modal fade" id="examCompletedSuccessModal" tabindex="-1"
         aria-labelledby="examCompletedSuccessModalLabel" aria-hidden="true" data-bs-backdrop="static">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
@@ -1214,6 +1242,7 @@
                             (EMR)</strong> của ca khám này không?
                     </p>
                     <div class="d-grid gap-2">
+                        <!-- [ROLE:BAC_SI | diagnoses] [DG-43] [Nút] Mở Bệnh án điện tử (EMR) ngay | [Nối BE: EmrPageController.list / detail (GET /emr/records/{id})] -->
                         <button type="button"
                             class="btn btn-primary py-2 fw-bold d-flex align-items-center justify-content-center gap-2"
                             id="btnOpenEmrFromSuccessModal"
@@ -1222,10 +1251,12 @@
                             <span>Mở Bệnh án điện tử (EMR) ngay</span>
                         </button>
                         <div class="d-flex gap-2 mt-1">
+                            <!-- [ROLE:BAC_SI | diagnoses] [DG-44] [Nút] DS Ca khám | [Nối BE: DiagnosisController.dailyVisits (GET /doctor/daily-visits)] -->
                             <a th:href="@{/doctor/daily-visits}" class="btn btn-outline-secondary w-50 py-2 fw-semibold"
                                 style="border-radius: 10px;">
                                 <i class="bi bi-calendar2-week me-1"></i> DS Ca khám
                             </a>
+                            <!-- [ROLE:BAC_SI | diagnoses] [DG-45] [Nút] Ở lại ca khám | [Thuần FE (reload trang)] -->
                             <button type="button" class="btn btn-light border w-50 py-2 fw-semibold"
                                 onclick="window.location.reload()" style="border-radius: 10px;">
                                 <i class="bi bi-arrow-repeat me-1"></i> Ở lại ca khám
@@ -2438,29 +2469,29 @@
     </script>
 
     <!-- ===================================================================== -->
-    <!-- FRONTEND SCRIPTS TỪ CÁC FRAGMENT                                      -->
+    <!-- [ROLE:BAC_SI | diagnoses] FRONTEND SCRIPTS TỪ CÁC FRAGMENT -->
     <!-- ===================================================================== -->
     <th:block th:if="${visit != null}">
-        <!-- BAR 1: Scripts Khám tổng quát & Tiền sử -->
+        <!-- [ROLE:BAC_SI | diagnoses] BAR 1: Scripts Khám tổng quát & Tiền sử -->
         <th:block th:replace="~{doctor/fragments/general-examination :: generalExamScript}"></th:block>
 
-        <!-- BAR 2: Scripts Chỉ định Cận lâm sàng & Chẩn đoán hình ảnh -->
+        <!-- [ROLE:BAC_SI | diagnoses] BAR 2: Scripts Chỉ định Cận lâm sàng & Chẩn đoán hình ảnh -->
         <th:block th:replace="~{doctor/fragments/paraclinical-orders :: paraclinicalOrdersScript}"></th:block>
 
-        <!-- BAR 3: Scripts Chẩn đoán & Điều trị (ICD-10, Dịch vụ thực hiện FT16, Đơn thuốc FT18) -->
+        <!-- [ROLE:BAC_SI | diagnoses] BAR 3: Scripts Chẩn đoán & Điều trị (ICD-10, Dịch vụ thực hiện FT16, Đơn thuốc FT18) -->
         <th:block th:replace="~{doctor/fragments/clinical-treatment :: clinicalTreatmentScripts}"></th:block>
 
-        <!-- BAR 3 (Kế hoạch): Scripts Kế hoạch & Lộ trình điều trị FT15 -->
+        <!-- [ROLE:BAC_SI | diagnoses] BAR 3 (Kế hoạch): Scripts Kế hoạch & Lộ trình điều trị FT15 -->
         <th:block th:replace="~{doctor/fragments/treatment-plans :: treatmentPlanScripts}"></th:block>
 
-        <!-- BAR 4: Scripts Kho ảnh lâm sàng & So sánh Before/After FT17 -->
+        <!-- [ROLE:BAC_SI | diagnoses] BAR 4: Scripts Kho ảnh lâm sàng & So sánh Before/After FT17 -->
         <th:block th:replace="~{doctor/fragments/clinical-photos :: clinicalPhotosScripts}"></th:block>
 
-        <!-- BAR 5: Scripts Đặt xưởng Labo & Mẫu xét nghiệm gửi ngoài FT15/FT13 -->
+        <!-- [ROLE:BAC_SI | diagnoses] BAR 5: Scripts Đặt xưởng Labo & Mẫu xét nghiệm gửi ngoài FT15/FT13 -->
         <th:block th:replace="~{doctor/fragments/labo-tab :: laboTabScript}"></th:block>
     </th:block>
 
-    <!-- MODAL CẢNH BÁO GIỚI HẠN PHÂN QUYỀN CƠ SỞ CHO BÁC SĨ -->
+    <!-- [ROLE:BAC_SI | diagnoses] MODAL CẢNH BÁO GIỚI HẠN PHÂN QUYỀN CƠ SỞ CHO BÁC SĨ -->
     <div class="modal fade" id="branchWarningModal" tabindex="-1" aria-hidden="true" style="z-index: 2055;">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 450px;">
             <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
@@ -2489,6 +2520,7 @@
                     </div>
                 </div>
                 <div class="modal-footer border-0 bg-light p-3 justify-content-center">
+                    <!-- [ROLE:BAC_SI | diagnoses] [DG-46] [Nút] Đã hiểu | [Thuần FE (đóng modal)] -->
                     <button type="button" class="btn btn-primary fw-bold px-4 py-2 rounded-3 shadow-sm"
                         data-bs-dismiss="modal" style="font-size: 14px; background: #0284c7; border: none;">
                         <i class="bi bi-check2 me-1"></i> Đã hiểu
@@ -2498,7 +2530,7 @@
         </div>
     </div>
 
-    <!-- BANNER / TOAST CẢNH BÁO CẤP CỨU TỨC THÌ KHI ĐANG KHÁM -->
+    <!-- [ROLE:BAC_SI | diagnoses] BANNER / TOAST CẢNH BÁO CẤP CỨU TỨC THÌ KHI ĐANG KHÁM -->
     <div id="clinicalEmergencyFloatAlert" class="position-fixed top-0 end-0 p-3 d-none"
         style="z-index: 2060; max-width: 440px;">
         <div class="alert alert-danger border-0 shadow-lg rounded-4 mb-0 p-3"

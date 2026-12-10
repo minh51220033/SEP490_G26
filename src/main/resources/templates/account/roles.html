@@ -304,6 +304,7 @@
                                             <i class="bi bi-check-circle-fill me-1"></i>Đang chọn
                                         </span>
                                         <th:block th:if="${!r.isSystem}">
+                                            <!-- [ROLE:ADMIN | account/roles.html] [ACC-ROL-01] [Filter] Tìm kiếm & Lọc dữ liệu | [Thuần FE (JS submit)] -->
                                             <form th:if="${userCountByRoleId[r.roleId] != null and userCountByRoleId[r.roleId] > 0 and r.isActive}"
                                                   th:action="@{/accounts/roles/{id}/toggle-status(id=${r.roleId})}"
                                                   method="post"
@@ -316,6 +317,7 @@
                                                 </button>
                                             </form>
 
+                                            <!-- [ROLE:ADMIN | account/roles.html] [ACC-ROL-02] [Form] Kích hoạt | [Nối BE: POST /accounts/roles/{id}/toggle-status] -->
                                             <form th:if="${!r.isActive}"
                                                   th:action="@{/accounts/roles/{id}/toggle-status(id=${r.roleId})}"
                                                   method="post"
@@ -328,6 +330,7 @@
                                                 </button>
                                             </form>
 
+                                            <!-- [ROLE:ADMIN | account/roles.html] [ACC-ROL-03] [Form] delete | [Nối BE: POST /accounts/roles/{id}/delete] -->
                                             <form th:if="${userCountByRoleId[r.roleId] == null or userCountByRoleId[r.roleId] == 0}"
                                                   th:action="@{/accounts/roles/{id}/delete(id=${r.roleId})}"
                                                   method="post"
@@ -372,6 +375,7 @@
                                     <span id="mainSelectedCountBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 text-nowrap"
                                           th:attr="data-total-perms=${totalPermissionsCount}"
                                           th:text="|${selectedPermissionIds.size()} / ${totalPermissionsCount} quyền|">0 / 61 quyền</span>
+                                    <!-- [ROLE:ADMIN | account/roles.html] [ACC-ROL-04] [Button] Đổi tên | [Thuần FE (JS: toggleRoleInfoEdit)] -->
                                     <button type="button" class="btn btn-sm btn-link text-decoration-none py-0 px-1 text-muted"
                                             th:if="${selectedRoleEditable}"
                                             onclick="toggleRoleInfoEdit()"
@@ -385,19 +389,23 @@
                             </div>
                             <div class="d-flex align-items-center gap-2 flex-nowrap">
                                 <th:block th:if="${selectedRoleEditable}">
+                                    <!-- [ROLE:ADMIN | account/roles.html] [ACC-ROL-05] [Button] Cho phép tất cả | [Thuần FE (JS: toggleContainerPermissions)] -->
                                     <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" onclick="toggleContainerPermissions('mainRoleMatrixContainer', true)">
                                         <i class="bi bi-check2-all me-1"></i>Cho phép tất cả
                                     </button>
+                                    <!-- [ROLE:ADMIN | account/roles.html] [ACC-ROL-06] [Button] Bỏ chọn | [Thuần FE (JS: toggleContainerPermissions)] -->
                                     <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" onclick="toggleContainerPermissions('mainRoleMatrixContainer', false)">
                                         Bỏ chọn
                                     </button>
                                 </th:block>
                                 <div class="btn-group btn-group-sm text-nowrap" role="group">
+                                    <!-- [ROLE:ADMIN | account/roles.html] [ACC-ROL-07] [Button] Thu gọn | [Thuần FE (JS: toggleAllModules)] -->
                                     <button type="button" class="btn btn-outline-secondary"
                                             onclick="toggleAllModules('mainRoleMatrixContainer', false)"
                                             title="Thu gọn tất cả nhóm tab con">
                                         <i class="bi bi-arrows-collapse me-1"></i>Thu gọn
                                     </button>
+                                    <!-- [ROLE:ADMIN | account/roles.html] [ACC-ROL-08] [Button] Mở rộng | [Thuần FE (JS: toggleAllModules)] -->
                                     <button type="button" class="btn btn-outline-secondary"
                                             onclick="toggleAllModules('mainRoleMatrixContainer', true)"
                                             title="Mở rộng tất cả nhóm tab con">
@@ -442,6 +450,7 @@
                             </div>
                         </div>
 
+                        <!-- [ROLE:ADMIN | account/roles.html] [ACC-ROL-09] [Form] Lưu tên | [Nối BE: POST /accounts/roles/{id}/update] -->
                         <form th:action="@{/accounts/roles/{id}/update(id=${selectedRole.roleId})}" method="post">
                             <!-- KHỐI ĐỔI TÊN VAI TRÒ (MẶC ĐỊNH ẨN, CHỈ HIỆN KHI BẤM "ĐỔI TÊN") -->
                             <div id="roleInfoEditBlock" class="p-3 mb-3 bg-light rounded-3 border" style="display: none;">
@@ -454,6 +463,7 @@
                                     </div>
                                     <input type="hidden" name="description" th:value="${selectedRole.description}">
                                     <div class="d-flex gap-2" th:if="${selectedRoleEditable}">
+                                        <!-- [ROLE:ADMIN | account/roles.html] [ACC-ROL-10] [Button] Lưu tên | [Nối BE: Submit form] -->
                                         <button type="submit" class="btn btn-sm btn-primary">
                                             <i class="bi bi-check-lg me-1"></i>Lưu tên
                                         </button>
@@ -624,6 +634,7 @@
                                     <a th:href="@{/accounts/roles(editRoleId=${selectedRole.roleId})}" class="btn btn-outline-secondary px-4">
                                         <i class="bi bi-x-circle me-1"></i> Hủy
                                     </a>
+                                    <!-- [ROLE:ADMIN | account/roles.html] [ACC-ROL-11] [Button] Lưu cấu hình vai trò | [Nối BE: Submit form] -->
                                     <button type="submit" class="btn btn-primary px-4">
                                         <i class="bi bi-check2-circle me-1"></i> Lưu cấu hình vai trò
                                     </button>
@@ -641,8 +652,10 @@
 </div>
 
 <!-- MODAL THÊM VAI TRÒ MỚI (PHONG CÁCH CV-DCMS) -->
+<!-- [ROLE:ADMIN | account/roles.html] [ACC-ROL-12] [Modal] Thêm vai trò mới | [Thuần FE (mở modal) -> Nối BE: POST /accounts/roles/create] -->
 <div class="modal fade" id="createRoleModal" tabindex="-1" aria-labelledby="createRoleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <!-- [ROLE:ADMIN | account/roles.html] [ACC-ROL-13] [Form] modalRoleMatrixContainer | [Nối BE: POST /accounts/roles/create] -->
         <form th:action="@{/accounts/roles/create}" method="post" class="modal-content" id="modalRoleMatrixContainer">
             <div class="modal-header">
                 <div>
@@ -829,6 +842,7 @@
                     </div></div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <!-- [ROLE:ADMIN | account/roles.html] [ACC-ROL-14] [Button] Lưu vai trò mới | [Nối BE: Submit form] -->
                     <button type="submit" class="btn btn-primary px-4">
                         <i class="bi bi-check2-circle me-1"></i> Lưu vai trò mới
                     </button>

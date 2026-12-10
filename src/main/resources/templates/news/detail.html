@@ -69,6 +69,7 @@
 
                 <!-- Tương tác bài viết (Like bài viết - FT38 SCR-38.3) -->
                 <div style="display:flex; justify-content:space-between; align-items:center; padding:18px 0 6px; border-top:1px solid #e2e8f0; margin-top:28px;">
+                    <!-- [ROLE:PUBLIC | news/detail.html] [NEWS-DTL-01] [Form] Thích bài viết 0 | [Nối BE: POST '/news/' + ${news.newsId} + '/like'] -->
                     <form th:action="@{'/news/' + ${news.newsId} + '/like'}" method="post">
                         <button type="submit" class="nw-btn"
                                 th:classappend="${isArticleLiked} ? 'nw-btn--primary' : 'nw-btn--neutral'"
@@ -113,6 +114,7 @@
                 </div>
 
                 <!-- Form đăng bình luận: yêu cầu đăng nhập và không bị cấm -->
+                <!-- [ROLE:PUBLIC | news/detail.html] [NEWS-DTL-02] [Form] Đăng bình luận | [Nối BE: POST /news/{id}/comments] -->
                 <form th:if="${session.loggedInUser != null and !isBanned}"
                       th:action="@{/news/{id}/comments(id=${news.newsId})}"
                       method="post">
@@ -164,6 +166,7 @@
 
                             <!-- Thao tác dành cho Admin -->
                             <div class="nw-mod" th:if="${isAdmin}">
+                                <!-- [ROLE:PUBLIC | news/detail.html] [NEWS-DTL-03] [Form] Xóa | [Nối BE: POST /admin/comments/{id}/delete] -->
                                 <form th:action="@{/admin/comments/{id}/delete(id=${comment.commentId})}" method="post"
                                       onsubmit="return confirm('Bạn có chắc muốn ẩn/xóa bình luận này?');">
                                     <button type="submit" class="nw-chip-btn nw-chip-btn--danger">
@@ -189,6 +192,7 @@
 
                         <!-- Form sửa bình luận -->
                         <div class="nw-comment__panel" th:id="|edit-form-${comment.commentId}|">
+                            <!-- [ROLE:PUBLIC | news/detail.html] [NEWS-DTL-04] [Form] Lưu chỉnh sửa | [Nối BE: POST /comments/{id}/edit] -->
                             <form th:action="@{/comments/{id}/edit(id=${comment.commentId})}" method="post">
                             <textarea class="nw-textarea" name="content" rows="3" maxlength="2000" required
                                       aria-label="Sửa bình luận" th:text="${comment.content}"></textarea>
@@ -204,6 +208,7 @@
 
                         <!-- Thao tác của bình luận -->
                         <div class="nw-comment__actions">
+                            <!-- [ROLE:PUBLIC | news/detail.html] [NEWS-DTL-05] [Form] 0 | [Nối BE: POST /comments/{id}/like] -->
                             <form th:action="@{/comments/{id}/like(id=${comment.commentId})}" method="post">
                                 <button type="submit" class="nw-action nw-action--like"
                                         th:classappend="${likedCommentIds != null and likedCommentIds.contains(comment.commentId)} ? 'nw-action--liked' : ''"
@@ -214,6 +219,7 @@
                                 </button>
                             </form>
 
+                            <!-- [ROLE:PUBLIC | news/detail.html] [NEWS-DTL-06] [Button] Trả lời | [Thuần FE (JS: |toggleReply)] -->
                             <button th:if="${session.loggedInUser != null and !isBanned}" type="button" class="nw-action"
                                     th:onclick="|toggleReply(${comment.commentId})|">
                                 <i class="bi bi-reply"></i> Trả lời
@@ -221,9 +227,11 @@
 
                             <th:block th:if="${session.loggedInUser != null and comment.user != null
                                           and session.loggedInUser.userId == comment.user.userId and !isBanned}">
+                                <!-- [ROLE:PUBLIC | news/detail.html] [NEWS-DTL-07] [Button] Sửa | [Thuần FE (JS: |toggleEdit)] -->
                                 <button type="button" class="nw-action" th:onclick="|toggleEdit(${comment.commentId})|">
                                     <i class="bi bi-pencil"></i> Sửa
                                 </button>
+                                <!-- [ROLE:PUBLIC | news/detail.html] [NEWS-DTL-08] [Form] Xóa | [Nối BE: POST /comments/{id}/delete] -->
                                 <form th:action="@{/comments/{id}/delete(id=${comment.commentId})}" method="post"
                                       onsubmit="return confirm('Bạn có chắc muốn xóa bình luận này?');">
                                     <button type="submit" class="nw-action nw-action--danger">
@@ -246,6 +254,7 @@
                     <!-- Form trả lời -->
                     <div class="nw-comment__panel" th:id="|reply-form-${comment.commentId}|"
                          th:if="${session.loggedInUser != null and !isBanned}">
+                        <!-- [ROLE:PUBLIC | news/detail.html] [NEWS-DTL-09] [Form] Gửi phản hồi | [Nối BE: POST /comments/{id}/reply] -->
                         <form th:action="@{/comments/{id}/reply(id=${comment.commentId})}" method="post">
                         <textarea class="nw-textarea" name="content" rows="2" maxlength="2000"
                                   aria-label="Viết phản hồi" placeholder="Viết phản hồi..." required></textarea>
@@ -368,6 +377,7 @@
             <h3 style="margin:0; font-size:18px; font-weight:700; color:#0f172a;">🚫 Cấm người dùng bình luận</h3>
             <button type="button" onclick="closeDetailBanModal()" style="border:none; background:none; font-size:20px; cursor:pointer; color:#64748b;">&times;</button>
         </div>
+        <!-- [ROLE:PUBLIC | news/detail.html] [NEWS-DTL-10] [Form] Xác nhận cấm | [Thuần FE (JS submit)] -->
         <form id="detailBanForm" method="post">
             <p style="font-size:14px; color:#475569; margin-bottom:14px;">
                 Áp dụng lệnh cấm bình luận đối với tài khoản: <strong id="detailModalUsername" style="color:#dc2626;"></strong>.

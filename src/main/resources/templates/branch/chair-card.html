@@ -19,6 +19,7 @@
                       : 'Không hoạt động'}">Khả dụng</span>
     </div>
 
+    <!-- [ROLE:ADMIN | branch/chair-card.html] [BRN-CHR-01] [Form] status | [Nối BE: POST /admin/branches/{id}/chairs/{cid}/status] -->
     <form th:action="@{/admin/branches/{id}/chairs/{cid}/status(id=${branch.branchId},cid=${chair.chairId})}"
           method="post" class="mt-2">
         <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
@@ -36,11 +37,13 @@
     </form>
 
     <div class="chair-card__actions">
+        <!-- [ROLE:ADMIN | branch/chair-card.html] [BRN-CHR-02] [Button] Sửa | [Thuần FE (mở modal #chairModal)] -->
         <button type="button" class="btn btn-sm btn-outline-secondary"
                 data-bs-toggle="modal" data-bs-target="#chairModal" data-mode="edit"
                 th:attr="data-chair-id=${chair.chairId},data-chair-code=${chair.chairCode},data-chair-name=${chair.chairName},data-chair-status=${st},data-room-id=${chair.room != null ? chair.room.roomId : ''}">
             <i class="bi bi-pencil" aria-hidden="true"></i> Sửa
         </button>
+        <!-- [ROLE:ADMIN | branch/chair-card.html] [BRN-CHR-03] [Form] delete | [Nối BE: POST /admin/branches/{id}/chairs/{cid}/delete] -->
         <form th:action="@{/admin/branches/{id}/chairs/{cid}/delete(id=${branch.branchId},cid=${chair.chairId})}"
               method="post" class="d-inline" onsubmit="return confirm('Xóa ghế nha này?');">
             <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />

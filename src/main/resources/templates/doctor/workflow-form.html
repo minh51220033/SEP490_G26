@@ -6,12 +6,12 @@
 <body class="app-body">
 <div class="app-shell">
 
-    <!-- SIDEBAR DÙNG CHUNG -->
+    <!-- [ROLE:BAC_SI | workflow-form] SIDEBAR DÙNG CHUNG -->
     <aside th:replace="~{fragments/sidebar :: sidebar('workflows')}"></aside>
     <div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
 
     <div class="app-main">
-        <!-- TOPBAR -->
+        <!-- [ROLE:BAC_SI | workflow-form] TOPBAR -->
         <header th:replace="~{fragments/header :: appTopbar(${isEditMode == true ? 'Chỉnh sửa quy trình điều trị' : 'Thêm quy trình điều trị mới'})}"></header>
 
         <main class="app-content p-3 p-md-4" style="background: #f1f5f9 !important; min-height: calc(100vh - 64px);">
@@ -288,9 +288,10 @@
             </style>
 
             <div class="wf-form-shell">
-                <!-- 1. THANH ĐIỀU HƯỚNG & TIÊU ĐỀ TRANG -->
+                <!-- [ROLE:BAC_SI | workflow-form] 1. THANH ĐIỀU HƯỚNG & TIÊU ĐỀ TRANG -->
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                     <div class="d-flex flex-wrap align-items-center gap-3">
+                        <!-- [ROLE:BAC_SI | workflow-form] [WFF-1] [Link] Quay lại danh sách | [Nối BE: GET /doctor/workflows -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
                         <a th:href="@{/doctor/workflows}" class="wf-back-link">
                             <i class="bi bi-arrow-left"></i>
                             <span>Quay lại danh sách</span>
@@ -322,7 +323,7 @@
                     </div>
                 </div>
 
-                <!-- THÔNG BÁO PHÂN QUYỀN / LỖI / THÀNH CÔNG INLINE -->
+                <!-- [ROLE:BAC_SI | workflow-form] THÔNG BÁO PHÂN QUYỀN / LỖI / THÀNH CÔNG INLINE -->
                 <div th:if="${canManageWorkflowTemplates != true}"
                      class="alert alert-warning d-flex align-items-center gap-2 py-2 px-3 mb-0 border"
                      style="border-radius: 12px; font-size: 13.5px;" role="alert">
@@ -335,10 +336,11 @@
                 <div id="wfPageSuccessBanner" class="alert alert-success py-2 px-3 small d-none mb-0"
                      style="border-radius: 12px;" role="status"></div>
 
+                <!-- [ROLE:BAC_SI | workflow-form] [WFF-2] [Form] Biểu mẫu cấu hình quy trình kỹ thuật (workflowPageForm) | [Nối BE: POST /api/doctor/workflows -> ClinicalWorkflowRestController#saveWorkflow() -> ClinicalWorkflowServiceImpl#saveTemplate() | WorkflowTemplateRequestDTO, WorkflowTemplateResponseDTO] -->
                 <form id="workflowPageForm" novalidate onsubmit="event.preventDefault(); saveWorkflowForm();">
                     <input type="hidden" id="formTemplateId" th:value="${workflow != null ? workflow.templateId : ''}">
 
-                    <!-- 2. KHỐI THÔNG TIN CHUNG QUY TRÌNH -->
+                    <!-- [ROLE:BAC_SI | workflow-form] 2. KHỐI THÔNG TIN CHUNG QUY TRÌNH -->
                     <section class="wf-surface-card mb-3">
                         <div class="wf-surface-header">
                             <h2 class="wf-surface-title">
@@ -388,6 +390,7 @@
                                     <label class="form-label small fw-bold text-dark mb-1" for="formServiceId">
                                         Dịch vụ nha khoa liên kết
                                     </label>
+                                    <!-- [ROLE:BAC_SI | workflow-form] [WFF-3] [Bộ lọc] Chọn dịch vụ nha khoa liên kết | [Thuần FE: gọi syncFullJawSwitchFromService() đồng bộ công tắc Toàn hàm theo requiresTooth của dịch vụ] -->
                                     <select id="formServiceId" class="form-select" onchange="syncFullJawSwitchFromService()">
                                         <option value="">-- Chọn dịch vụ liên kết --</option>
                                         <option th:each="s : ${activeServices}"
@@ -430,7 +433,7 @@
                         </div>
                     </section>
 
-                    <!-- 3. KHỐI DANH SÁCH CÁC BƯỚC TRONG QUY TRÌNH -->
+                    <!-- [ROLE:BAC_SI | workflow-form] 3. KHỐI DANH SÁCH CÁC BƯỚC TRONG QUY TRÌNH -->
                     <section class="wf-surface-card mb-3">
                         <div class="wf-surface-header">
                             <h2 class="wf-surface-title">
@@ -443,7 +446,7 @@
                         </div>
 
                         <div class="wf-surface-body">
-                            <!-- Thanh ghép bước nhanh từ 5 khung chuẩn -->
+                            <!-- [ROLE:BAC_SI | workflow-form] Thanh ghép bước nhanh từ 5 khung chuẩn -->
                             <div class="wf-quick-composer">
                                 <div class="row g-2 align-items-end">
                                     <div class="col-md-6">
@@ -468,6 +471,7 @@
                                         </select>
                                     </div>
                                     <div class="col-md-2 d-grid">
+                                        <!-- [ROLE:BAC_SI | workflow-form] [WFF-4] [Nút] Thêm bước | [Thuần FE: gọi addQuickStepFromComposer() chèn bước mới từ thanh ghép nhanh vào #stepsContainer] -->
                                         <button type="button" class="df-btn-tonal-primary" onclick="addQuickStepFromComposer()">
                                             <i class="bi bi-plus-circle"></i>
                                             <span>Thêm bước</span>
@@ -476,12 +480,13 @@
                                 </div>
                             </div>
 
-                            <!-- Danh sách các bước -->
+                            <!-- [ROLE:BAC_SI | workflow-form] Danh sách các bước -->
                             <div id="stepsContainer"></div>
 
-                            <!-- Micro-state khi chưa có bước nào -->
+                            <!-- [ROLE:BAC_SI | workflow-form] Micro-state khi chưa có bước nào -->
                             <div id="stepsEmptyState" class="text-center py-4 px-3 rounded-3 border bg-light d-none">
                                 <div class="small text-secondary mb-2">Quy trình chưa có bước thao tác nào. Nhập tên bước ở thanh phía trên để bắt đầu.</div>
+                                <!-- [ROLE:BAC_SI | workflow-form] [WFF-5] [Nút] Chèn 3 bước mẫu cơ bản | [Thuần FE: gọi addSampleDefaultSteps() thêm 3 bước lâm sàng mẫu vào #stepsContainer] -->
                                 <button type="button" class="df-btn-tonal-sm" onclick="addSampleDefaultSteps()">
                                     <i class="bi bi-magic"></i>
                                     <span>Chèn 3 bước mẫu cơ bản</span>
@@ -490,13 +495,15 @@
                         </div>
                     </section>
 
-                    <!-- 4. THANH HÀNH ĐỘNG CUỐI TRANG (SECONDARY TRÁI — 1 PRIMARY CTA PHẢI) -->
+                    <!-- [ROLE:BAC_SI | workflow-form] 4. THANH HÀNH ĐỘNG CUỐI TRANG (SECONDARY TRÁI — 1 PRIMARY CTA PHẢI) -->
                     <div class="wf-action-footer">
+                        <!-- [ROLE:BAC_SI | workflow-form] [WFF-6] [Link] Hủy bỏ | [Nối BE: GET /doctor/workflows -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | Quay lại danh sách quy trình] -->
                         <a th:href="@{/doctor/workflows}" class="wf-secondary-btn">
                             <i class="bi bi-x-lg"></i>
                             <span>Hủy bỏ</span>
                         </a>
 
+                        <!-- [ROLE:BAC_SI | workflow-form] [WFF-7] [Nút] Lưu quy trình kỹ thuật / Lưu cập nhật quy trình | [Nối BE: POST /api/doctor/workflows -> ClinicalWorkflowRestController#saveWorkflow() -> ClinicalWorkflowServiceImpl#saveTemplate() | WorkflowTemplateRequestDTO, WorkflowTemplateResponseDTO] -->
                         <button type="submit" id="btnSaveWorkflow" class="wf-primary-cta">
                             <i class="bi bi-check-circle-fill"></i>
                             <span id="btnSaveWorkflowLabel"
@@ -690,6 +697,10 @@
         const row = document.createElement('div');
         row.className = 'wf-step-card step-edit-row';
         row.id = rowId;
+        // [ROLE:BAC_SI | workflow-form] [WFF-8] [Nút] Chuyển lên / Chuyển xuống (Sắp xếp thứ tự bước) | [Thuần FE: gọi moveStepRow(rowId, -1/1) hoán đổi vị trí bước và đánh lại số thứ tự]
+        // [ROLE:BAC_SI | workflow-form] [WFF-9] [Nút] Cấu hình nâng cao / Thu gọn cấu hình nâng cao | [Thuần FE: gọi toggleStepAdvancedPanel(rowId) ẩn/hiện cấu hình BYT & hàng đợi]
+        // [ROLE:BAC_SI | workflow-form] [WFF-10] [Nút] Xóa bước này | [Thuần FE: gọi removeStepRow(rowId) xóa thẻ bước khỏi DOM và đánh lại số thứ tự]
+        // [ROLE:BAC_SI | workflow-form] [WFF-11] [Nút] Thêm trường (Trường riêng của bước) | [Thuần FE: gọi addCustomFieldRowToStep(rowId) thêm dòng trường tùy biến vào bước]
         row.innerHTML = `
             <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-2">
@@ -887,6 +898,7 @@
         const item = document.createElement('div');
         item.className = 'cf-edit-item wf-cf-item row g-2 align-items-center mx-0';
         item.dataset.cfId = cfId;
+        // [ROLE:BAC_SI | workflow-form] [WFF-12] [Nút] Xóa trường (Trường riêng của bước) | [Thuần FE: xóa phần tử .cf-edit-item khỏi DOM]
         item.innerHTML = `
             <div class="col-md-4">
                 <input type="text" class="form-control form-control-sm cf-label-input" value="${escapeHtml(cf.label || '')}" placeholder="Tên trường (VD: Độ khít)">

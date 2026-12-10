@@ -859,7 +859,8 @@ public class ServiceCatalogServiceImpl
      */
     private boolean isParaclinicalType(ServiceType serviceType) {
         return serviceType == ServiceType.LAB
-                || serviceType == ServiceType.XRAY;
+                || serviceType == ServiceType.XRAY
+                || serviceType == ServiceType.PARACLINICAL;
     }
 
     /**

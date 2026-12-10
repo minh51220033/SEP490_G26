@@ -47,11 +47,39 @@ public class VisitClinicalExamVO implements Serializable {
     // DoctorCoverGrant list (1:N per Visit)
     private List<CoverGrantVO> coverGrants = new ArrayList<>();
 
+    // Danh sách lịch sử các lần ghi nhận khám sơ bộ trong ca khám
+    private List<GeneralExamLogVO> examHistory = new ArrayList<>();
+
     public List<CoverGrantVO> getCoverGrants() {
         if (this.coverGrants == null) {
             this.coverGrants = new ArrayList<>();
         }
         return this.coverGrants;
+    }
+
+    public List<GeneralExamLogVO> getExamHistory() {
+        if (this.examHistory == null) {
+            this.examHistory = new ArrayList<>();
+        }
+        return this.examHistory;
+    }
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class GeneralExamLogVO implements Serializable {
+        private Long logId;
+        private String recordedAt;
+        private String doctorName;
+        private String initialSymptoms;
+        private Boolean hasAllergies;
+        private String allergyDetails;
+        private String underlyingSummary;
+        private String tmjStatus;
+        private String hygieneStatus;
+        private String gingivaStatus;
+        private String summaryAssessment;
     }
 
     @Getter

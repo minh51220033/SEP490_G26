@@ -41,6 +41,7 @@
                            class="btn btn-outline-primary fw-semibold shadow-xs">
                             <i class="bi bi-calendar-week"></i> Bảng phân ca tuần
                         </a>
+                        <!-- [ROLE:ADMIN | attendance/branch.html] [ATT-BRN-01] [Button] Nhật ký toàn cơ sở ( 0 lượt) | [Nối BE: Submit form] -->
                         <button th:if="${!#lists.isEmpty(records)}" type="button"
                                 class="btn btn-primary fw-bold shadow-xs btn-view-all-att"
                                 style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
@@ -109,6 +110,7 @@
 
                 <!-- TOOLBAR / BỘ LỌC ĐỒNG BỘ GỌN GÀNG -->
                 <div class="dv-toolbar-card" style="padding: 10px 16px; margin-bottom: 12px;">
+                    <!-- [ROLE:ADMIN | attendance/branch.html] [ATT-BRN-02] [Filter] Tìm kiếm / Lọc (attFilterForm) | [Nối BE: GET /admin/attendance] -->
                     <form th:action="@{/admin/attendance}" method="get" id="attFilterForm" class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                         <input type="hidden" id="monthInput" name="month" th:value="${month}">
                         <div class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
@@ -119,12 +121,14 @@
                             </div>
 
                             <!-- Nút bấm Tìm kiếm -->
+                            <!-- [ROLE:ADMIN | attendance/branch.html] [ATT-BRN-03] [Button] Tìm kiếm | [Nối BE: Submit form] -->
                             <button type="button" id="btnAttSearch" class="btn btn-primary fw-bold px-3 d-inline-flex align-items-center gap-2 rounded-3 shadow-xs" style="height: 36px; font-size: 13px;">
                                 <i class="bi bi-search"></i>
                                 <span>Tìm kiếm</span>
                             </button>
 
                             <!-- Nút Lọc nâng cao -->
+                            <!-- [ROLE:ADMIN | attendance/branch.html] [ATT-BRN-04] [Button] Lọc nâng cao 1 | [Thuần FE (mở modal #advancedFilterModal)] -->
                             <button type="button" class="btn btn-outline-secondary fw-semibold px-3 py-1 rounded-3 d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#advancedFilterModal" style="height: 36px; font-size: 13px;">
                                 <i class="bi bi-funnel"></i> Lọc nâng cao
                                 <span id="advFilterBadge" class="badge bg-primary text-white rounded-pill" style="display: none;">1</span>
@@ -147,6 +151,7 @@
                                class="btn btn-outline-secondary fw-semibold px-3 py-1 rounded-3 d-inline-flex align-items-center gap-1" style="height: 36px; font-size: 13px;">
                                 <i class="bi bi-chevron-left"></i> Tháng trước
                             </a>
+                            <!-- [ROLE:ADMIN | attendance/branch.html] [ATT-BRN-05] [Button] Tháng này ( 11/2026 ) | [Nối BE: GET /admin/attendance] -->
                             <a th:href="@{/admin/attendance(branchId=${selectedBranchId})}"
                                class="btn btn-primary fw-bold px-3 py-1 rounded-3 d-inline-flex align-items-center"
                                style="height: 36px; font-size: 13px; background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
@@ -251,6 +256,7 @@
                                         </button>
                                         <div class="d-flex gap-2">
                                             <button type="button" class="btn btn-secondary-custom btn-vua" id="btnCancelCols">Hủy</button>
+                                            <!-- [ROLE:ADMIN | attendance/branch.html] [ATT-BRN-06] [Button] Lưu | [Nối BE: Submit form] -->
                                             <button type="button" id="btnSaveCols" class="btn btn-primary btn-vua">Lưu</button>
                                         </div>
                                     </div>
@@ -260,6 +266,7 @@
                     </div>
 
                     <div class="dv-table-scroll-container">
+                        <!-- [ROLE:ADMIN | attendance/branch.html] [ATT-BRN-07] [Table] Bảng: #, Nhân sự, Ngày công (Thực tế / Lịch), Đúng giờ | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                         <table class="dv-data-table" id="attSummaryTable">
                             <thead>
                             <tr>
@@ -483,6 +490,7 @@
     </div>
 
     <!-- ==================== POPUP 1: MODAL BỘ LỌC NÂNG CAO (ĐỒNG BỘ QUẢN LÝ TÀI KHOẢN) ==================== -->
+    <!-- [ROLE:ADMIN | attendance/branch.html] [ATT-BRN-08] [Modal] Bộ lọc nâng cao | [Thuần FE] -->
     <div class="modal fade" id="advancedFilterModal" tabindex="-1" aria-labelledby="advancedFilterModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
             <div class="modal-content shadow border-0" style="border-radius: 12px; overflow: hidden;">
@@ -547,6 +555,7 @@
                     </button>
                     <div class="d-flex gap-2">
                         <button type="button" class="btn btn-secondary-custom btn-vua" data-bs-dismiss="modal">Đóng</button>
+                        <!-- [ROLE:ADMIN | attendance/branch.html] [ATT-BRN-09] [Button] Áp dụng | [Nối BE: Submit form] -->
                         <button type="button" id="btnApplyAdvancedFilter" class="btn btn-primary btn-vua">Áp dụng</button>
                     </div>
                 </div>
@@ -555,6 +564,7 @@
     </div>
 
     <!-- ==================== POPUP 2: MODAL CHI TIẾT LƯỢT CHẤM CÔNG ==================== -->
+    <!-- [ROLE:ADMIN | attendance/branch.html] [ATT-BRN-10] [Modal] Chi tiết lượt chấm công | [Thuần FE] -->
     <div class="modal fade" id="staffAttendanceDetailModal" tabindex="-1"
         aria-labelledby="staffAttendanceDetailModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
@@ -584,6 +594,7 @@
 
                 <div class="modal-body p-0">
                     <div class="table-responsive">
+                        <!-- [ROLE:ADMIN | attendance/branch.html] [ATT-BRN-11] [Table] Bảng: Nhân viên, Ngày, Chi nhánh, Giờ vào (Check-in) | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                         <table class="table table-hover align-middle mb-0" id="modalAttRecordsTable">
                             <thead class="table-light sticky-top">
                                 <tr>

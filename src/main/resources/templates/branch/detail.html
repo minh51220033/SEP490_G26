@@ -136,6 +136,7 @@
             <!-- TAB -->
             <section class="panel">
                 <!-- ĐIỀU HƯỚNG TAB: GỘP 2 TAB CHUẨN KHOA HỌC -->
+                <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-01] [Tab] Chuyển tab: Sơ đồ phòng &amp; ghế / Thông tin &amp; Cài đặt cơ sở | [Thuần FE] -->
                 <ul class="nav nav-tabs mb-3" role="tablist">
                     <li class="nav-item" role="presentation">
                         <button class="nav-link active" id="tab-map" data-bs-toggle="tab" data-bs-target="#pane-map"
@@ -163,10 +164,12 @@
                                 <span><i class="legend__dot legend__dot--maintenance"></i>Bảo trì</span>
                             </div>
                             <div class="d-flex gap-2">
+                                <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-02] [Button] Thêm phòng | [Thuần FE (mở modal #roomModal)] -->
                                 <button type="button" class="btn btn-outline-primary btn-sm"
                                         data-bs-toggle="modal" data-bs-target="#roomModal" data-mode="create">
                                     <i class="bi bi-plus-lg" aria-hidden="true"></i> Thêm phòng
                                 </button>
+                                <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-03] [Button] Thêm ghế | [Thuần FE (mở modal #chairModal)] -->
                                 <button type="button" class="btn btn-primary btn-sm"
                                         data-bs-toggle="modal" data-bs-target="#chairModal" data-mode="create">
                                     <i class="bi bi-plus-lg" aria-hidden="true"></i> Thêm ghế
@@ -195,15 +198,17 @@
                                     </span>
                                 </div>
                                 <div class="d-flex gap-2">
+                                    <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-04] [Button] Sửa | [Thuần FE (mở modal #roomModal)] -->
                                     <button type="button" class="btn btn-sm btn-outline-secondary"
                                             data-bs-toggle="modal" data-bs-target="#roomModal" data-mode="edit"
                                             th:attr="data-room-id=${room.roomId},data-room-code=${room.roomCode},data-room-name=${room.roomName},data-room-type=${room.roomType},data-room-status=${room.status},data-floor-label=${room.floorLabel},data-zone-label=${room.zoneLabel},data-floor-order=${room.floorOrder}">
                                         <i class="bi bi-pencil" aria-hidden="true"></i> Sửa
                                     </button>
+                                    <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-05] [Form] Xóa | [Nối BE: POST /admin/branches/{id}/rooms/{rid}/delete] -->
                                     <form th:action="@{/admin/branches/{id}/rooms/{rid}/delete(id=${branch.branchId},rid=${room.roomId})}"
                                           method="post" class="d-inline"
                                           onsubmit="return confirm('Xóa phòng này? Phòng phải không còn ghế nào.');">
-                                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                                        <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                                         <button type="submit" class="btn btn-sm btn-outline-danger">
                                             <i class="bi bi-trash" aria-hidden="true"></i> Xóa
                                         </button>
@@ -252,6 +257,7 @@
                                         <i class="bi bi-info-circle-fill text-primary"></i>
                                         <span>Thông tin hành chính &amp; Hình ảnh</span>
                                     </h6>
+                                    <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-06] [Form] update | [Nối BE: POST /admin/branches/{id}/update] -->
                                     <form th:action="@{/admin/branches/{id}/update(id=${branch.branchId})}"
                                           th:object="${branch}" method="post" enctype="multipart/form-data">
                                         <div class="row g-2">
@@ -319,6 +325,7 @@
                                             </div>
                                         </div>
                                         <div class="mt-3">
+                                            <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-07] [Button] Lưu thông tin cơ sở | [Nối BE: Submit form] -->
                                             <button type="submit" class="btn btn-primary btn-sm fw-bold px-3">
                                                 <i class="bi bi-save me-1" aria-hidden="true"></i> Lưu thông tin cơ sở
                                             </button>
@@ -334,6 +341,7 @@
                                         <i class="bi bi-wifi text-primary"></i>
                                         <span>Cấu hình Wifi &amp; Giờ làm việc</span>
                                     </h6>
+                                    <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-08] [Form] branchConfigForm | [Nối BE: POST /admin/branches/{id}/config] -->
                                     <form id="branchConfigForm" th:action="@{/admin/branches/{id}/config(id=${branch.branchId})}"
                                           th:object="${config}" method="post">
                                         <div class="row g-2">
@@ -418,6 +426,7 @@
                                     </div>
                                     <small class="text-muted">Cấu hình tài khoản ngân hàng nhận tiền chuyển khoản (VietQR) cho chi nhánh này.</small>
                                 </div>
+                                <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-09] [Button] Thêm tài khoản ngân hàng | [Thuần FE (mở modal #createBranchAccountModal)] -->
                                 <button type="button"
                                         class="btn btn-primary btn-sm fw-bold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2"
                                         style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;"
@@ -429,6 +438,7 @@
 
                             <!-- Bảng danh sách tài khoản chuẩn dv-data-table -->
                             <div class="dv-table-scroll-container bank-table-scroll" th:if="${bankAccounts != null and !#lists.isEmpty(bankAccounts)}">
+                                <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-10] [Table] Bảng: #, Mã ngân hàng, Ngân hàng, Số tài khoản &amp; Chủ TK | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                                 <table class="dv-data-table" id="branchBankAccountTable">
                                     <thead>
                                     <tr>
@@ -551,8 +561,10 @@
                                                 </button>
 
                                                 <!-- Bật / Ngừng sử dụng -->
+                                                <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-11] [Form] Ngừng | [Nối BE: POST /admin/bank-accounts/{id}/toggle-status] -->
                                                 <form th:action="@{/admin/bank-accounts/{id}/toggle-status(id=${acc.accountId})}"
                                                       method="post" class="d-inline m-0">
+                                                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                                                     <input type="hidden" name="branchId" th:value="${branch.branchId}">
                                                     <input type="hidden" name="active" th:value="${!acc.isActive}">
                                                     <input type="hidden" name="returnUrl" th:value="'/admin/branches/' + ${branch.branchId} + '#pane-settings'">
@@ -570,10 +582,12 @@
                                                 </form>
 
                                                 <!-- Xóa (chỉ khi chưa có giao dịch) -->
+                                                <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-12] [Form] Xóa | [Nối BE: POST /admin/bank-accounts/{id}/delete] -->
                                                 <form th:if="${!acc.hasTransactions}"
                                                       th:action="@{/admin/bank-accounts/{id}/delete(id=${acc.accountId})}"
                                                       method="post" class="d-inline m-0"
                                                       onsubmit="return confirm('Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản chưa phát sinh giao dịch này?')">
+                                                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                                                     <input type="hidden" name="branchId" th:value="${branch.branchId}">
                                                     <input type="hidden" name="returnUrl" th:value="'/admin/branches/' + ${branch.branchId} + '#pane-settings'">
                                                     <button type="submit" class="dv-equal-btn-secondary text-danger border-danger-subtle" title="Xóa tài khoản tạo nhầm">
@@ -593,6 +607,7 @@
                                 <i class="bi bi-qr-code-scan text-muted fs-1 d-block mb-2"></i>
                                 <h6 class="fw-bold text-secondary mb-1">Chi nhánh chưa có tài khoản ngân hàng nhận tiền nào</h6>
                                 <p class="text-muted small mb-3">Thêm tài khoản ngân hàng để hệ thống tự động sinh mã VietQR khi thanh toán hóa đơn / thu đợt điều trị.</p>
+                                <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-13] [Button] Thêm tài khoản ngay | [Thuần FE (mở modal #createBranchAccountModal)] -->
                                 <button type="button"
                                         class="btn btn-primary btn-sm fw-bold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-2"
                                         style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;"
@@ -613,10 +628,12 @@
 
 
 <!-- ============ MODAL: PHÒNG (thêm / sửa dùng chung) ============ -->
+<!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-14] [Modal] Thêm phòng khám | [Thuần FE (mở modal) -> Nối BE: POST /admin/branches/{id}/rooms] -->
 <div class="modal fade" id="roomModal" tabindex="-1" aria-labelledby="roomModalTitle" aria-hidden="true">
     <div class="modal-dialog">
+        <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-15] [Form] roomForm | [Nối BE: POST /admin/branches/{id}/rooms] -->
         <form class="modal-content" id="roomForm" method="post" th:action="@{/admin/branches/{id}/rooms(id=${branch.branchId})}">
-            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
             <div class="modal-header">
                 <h5 class="modal-title" id="roomModalTitle">Thêm phòng khám</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
@@ -664,6 +681,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-16] [Button] Lưu phòng | [Nối BE: Submit form] -->
                 <button type="submit" class="btn btn-primary">Lưu phòng</button>
             </div>
         </form>
@@ -671,10 +689,12 @@
 </div>
 
 <!-- ============ MODAL: GHẾ (thêm / sửa dùng chung) ============ -->
+<!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-17] [Modal] Thêm ghế nha | [Thuần FE (mở modal) -> Nối BE: POST /admin/branches/{id}/chairs] -->
 <div class="modal fade" id="chairModal" tabindex="-1" aria-labelledby="chairModalTitle" aria-hidden="true">
     <div class="modal-dialog">
+        <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-18] [Form] Lưu ghế | [Nối BE: POST /admin/branches/{id}/chairs] -->
         <form class="modal-content" id="chairForm" method="post" th:action="@{/admin/branches/{id}/chairs(id=${branch.branchId})}">
-            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
             <div class="modal-header">
                 <h5 class="modal-title" id="chairModalTitle">Thêm ghế nha</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
@@ -716,6 +736,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
+                <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-19] [Button] Lưu ghế | [Nối BE: Submit form] -->
                 <button type="submit" class="btn btn-primary">Lưu ghế</button>
             </div>
         </form>
@@ -723,11 +744,13 @@
 </div>
 
 <!-- ============ MODAL: THÊM TÀI KHOẢN NGÂN HÀNG (CHI NHÁNH) ============ -->
+<!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-20] [Modal] Thêm tài khoản ngân hàng nhận tiền (VietQR) | [Thuần FE (mở modal) -> Nối BE: POST /admin/bank-accounts/create] -->
 <div class="modal fade" id="createBranchAccountModal" tabindex="-1" aria-labelledby="createBranchAccountModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
+            <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-21] [Form] create | [Nối BE: POST /admin/bank-accounts/create] -->
             <form th:action="@{/admin/bank-accounts/create}" method="post">
-                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                 <input type="hidden" name="branchId" th:value="${branch.branchId}">
                 <input type="hidden" name="returnUrl" th:value="'/admin/branches/' + ${branch.branchId} + '#pane-settings'">
                 <div class="modal-header bg-primary text-white">
@@ -802,6 +825,7 @@
                 </div>
                 <div class="modal-footer bg-light">
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy bỏ</button>
+                    <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-22] [Button] Lưu tài khoản | [Nối BE: Submit form] -->
                     <button type="submit" class="btn btn-primary btn-sm fw-bold px-3">
                         <i class="bi bi-check2-circle me-1"></i> Lưu tài khoản
                     </button>
@@ -812,11 +836,13 @@
 </div>
 
 <!-- ============ MODAL: CHỈNH SỬA TÀI KHOẢN NGÂN HÀNG (CHI NHÁNH) ============ -->
+<!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-23] [Modal] Chỉnh sửa tài khoản ngân hàng | [Thuần FE (mở modal) -> Nối BE: POST /admin/bank-accounts/0/update] -->
 <div class="modal fade" id="editBranchAccountModal" tabindex="-1" aria-labelledby="editBranchAccountModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
+            <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-24] [Form] editBranchAccountForm | [Nối BE: POST /admin/bank-accounts/0/update] -->
             <form id="editBranchAccountForm" th:action="@{/admin/bank-accounts/0/update}" method="post">
-                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                 <input type="hidden" id="editBranchIdHidden" name="branchId" th:value="${branch.branchId}">
                 <input type="hidden" name="returnUrl" th:value="'/admin/branches/' + ${branch.branchId} + '#pane-settings'">
                 <div class="modal-header bg-primary text-white">
@@ -885,6 +911,7 @@
                 </div>
                 <div class="modal-footer bg-light">
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy bỏ</button>
+                    <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-25] [Button] Lưu thay đổi | [Nối BE: Submit form] -->
                     <button type="submit" class="btn btn-primary btn-sm fw-bold px-3">
                         <i class="bi bi-save me-1"></i> Lưu thay đổi
                     </button>
@@ -1048,12 +1075,12 @@
             const notes = btn.getAttribute('data-notes') || '';
             const hasTx = btn.getAttribute('data-has-tx') === 'true';
 
-            document.getElementById('editBranchAccountForm').action = '/admin/bank-accounts/' + accId + '/update';
-            document.getElementById('editBranchBankBin').value = bin;
-            document.getElementById('editBranchBankName').value = bankName;
+            document.getElementById('editBranchAccountForm').action = '/admin/bank-accounts/' + (accId || '') + '/update';
+            document.getElementById('editBranchBankBin').value = bin || '';
+            document.getElementById('editBranchBankName').value = bankName || '';
             document.getElementById('editBranchBankShort').value = bankShort || '';
-            document.getElementById('editBranchAccountNum').value = accNum;
-            document.getElementById('editBranchHolder').value = holder;
+            document.getElementById('editBranchAccountNum').value = accNum || '';
+            document.getElementById('editBranchHolder').value = holder || '';
             document.getElementById('editBranchNotes').value = notes;
 
             const defaultCheckbox = document.getElementById('editBranchIsDefault');

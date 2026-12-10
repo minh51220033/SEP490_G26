@@ -128,6 +128,7 @@
                 0 dịch vụ đã làm
             </span>
             <div class="df-tab-actions">
+                <!-- [ROLE:BAC_SI | doctor/performed-services] [PFS-1] [Nút] Kế hoạch điều trị | [Thuần FE: gọi switchMainTab('tab-treatment-plan') chuyển sang tab Kế hoạch điều trị] -->
                 <button type="button" class="df-tab-btn df-tab-btn-secondary" onclick="switchMainTab('tab-treatment-plan')"
                         title="Chuyển sang Kế hoạch điều trị để thao tác">
                     <i class="bi bi-diagram-3"></i><span>Kế hoạch điều trị</span>
@@ -188,6 +189,7 @@
                             <p class="df-meta-tertiary mb-3" style="max-width: 480px;">
                                 Chọn các bước thủ thuật trong <strong>Kế hoạch điều trị</strong> và nhấn <em>"Làm trong ca này"</em> để tự động ghi nhận.
                             </p>
+                            <!-- [ROLE:BAC_SI | doctor/performed-services] [PFS-2] [Nút] Mở Kế hoạch điều trị & Chọn bước thực hiện | [Thuần FE: gọi switchMainTab('tab-treatment-plan') chuyển sang tab Kế hoạch điều trị từ Empty State] -->
                             <button type="button" class="btn btn-sm df-btn-tonal-primary px-3 py-2 rounded-pill fw-semibold"
                                     onclick="switchMainTab('tab-treatment-plan')">
                                 Mở Kế hoạch điều trị &amp; Chọn bước thực hiện
@@ -239,6 +241,7 @@
                         </span>
                     </td>
                     <td th:if="${!(isClinicalLocked == true or isReadOnlyView == true)}" class="text-center" style="white-space: nowrap;">
+                        <!-- [ROLE:BAC_SI | doctor/performed-services] [PFS-3] [Nút] Hủy dịch vụ thực hiện này | [Nối BE: DELETE /api/doctor/performed-services/{id} -> PerformedServiceRestController#cancelPerformedService() -> PerformedServiceServiceImpl#cancelPerformedService() | PerformedService] -->
                         <button th:if="${ps.status != 'CANCELLED'}"
                                 type="button"
                                 class="df-btn-icon-muted"
@@ -266,6 +269,7 @@
 
     <!-- Script hỗ trợ thực hiện nhanh bước KHDT ngay tại tab FT16 -->
     <script>
+        // [ROLE:BAC_SI | doctor/performed-services] [PFS-4] [Nút] Thực hiện nhanh bước KHDT từ tab Dịch vụ thực hiện | [Nối BE: POST /api/doctor/treatment-plans/items/{itemId}/execute-in-visit -> TreatmentPlanRestController#executeItemInVisit() -> PerformedServiceServiceImpl#createPerformedService(), TreatmentPlanServiceImpl#syncPlanProgressAndStatus() | PerformedServiceResponseDTO, TreatmentPlanResponseDTO]
         function executePlanItemFromTab(planItemId) {
             if (typeof executePlanItemDirectly === 'function') {
                 executePlanItemDirectly(planItemId);

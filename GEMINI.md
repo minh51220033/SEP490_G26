@@ -41,4 +41,15 @@ Mọi phản hồi và hành động của AI trong dự án này bắt buộc p
 - **Tối giản bề mặt & Phân cấp 3 tầng (Refactoring UI / Material 3)**: Tránh lạm dụng `table-bordered` và thẻ card viền dày lồng nhau; ưu tiên tách khối bằng nền nhẹ (`#f8fafc` trên `#ffffff`), khoảng trắng bội số 4px/8px và phân tách hàng ngang mảnh `#f1f5f9`. Tiêu đề section dùng Sentence case ngắn gọn (3–5 từ). Nút xóa dạng icon giữ màu xám trung tính mặc định, chỉ hiện đỏ khi hover.
 - **Biểu mẫu & Validate UX (Atlassian)**: Không disable nút Submit form; giữ nút bấm được và báo lỗi inline ngay cạnh trường thiếu / banner đầu thẻ (tự ẩn ngay khi sửa đúng), kết hợp autofocus vào ô nhập chính đầu tiên khi tạo mới.
 
+## 9. Phân biệt rõ Thuần FE vs Có nối BE khi giải thích & đánh dấu UI
+- Khi giải thích hoặc gắn comment cho nút/thành phần giao diện, luôn nói rõ:
+  - **Thuần FE**: chỉ thao tác giao diện trên trình duyệt (ẩn/hiện modal, đổi tab, chuyển chế độ xem/sửa, validate/lọc phía client), không gửi request lên server.
+  - **Có nối BE**: chỉ rõ nút/thành phần nào trực tiếp gọi API (`fetch`), submit form hoặc chuyển trang (`th:href`) và đi kèm chuỗi liên kết Controller → Service → Repository → Entity (nếu có).
+
+## 10. Quy chuẩn Seed & Update Database chuẩn Enum Java
+- **Giữ kiểu `VARCHAR` cho cột Enum**: Không đổi cột `VARCHAR` map `@Enumerated(EnumType.STRING)` sang MySQL `ENUM(...)` để tránh lệch Hibernate schema validation.
+- **Đối chiếu Enum Java trước khi chạy SQL**: Trước khi `INSERT`/`UPDATE` bất kỳ cột trạng thái/loại nào vào `cv_dcms_v2_compact`, luôn kiểm tra đúng tên constant trong `src/main/java/com/cvdcms/entity/enums/` (ví dụ `LaboOrderType`: `NEW/REDO/WARRANTY`; `LaboOrderStatus`: `SENT/PROCESSING/...`; `LeaveType`: `ANNUAL/SICK/...`; `VisitStatus`: `WAITING/IN_EXAM/...`) để tránh lỗi `No enum constant`.
+- **Trạng thái ca trực & hàng chờ khi seed test Bác sĩ**: Khi seed lượt khám hôm nay (`CURDATE()`), đảm bảo `staff_shifts` có `attendance_status = 'CHECKED_IN'` và không có đơn `leave_requests` `APPROVED` trùng ngày để luồng vào khám / tự gọi số hoạt động đúng nghiệp vụ.
+
+
 

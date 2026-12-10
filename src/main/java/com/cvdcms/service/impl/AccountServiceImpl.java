@@ -2,20 +2,28 @@ package com.cvdcms.service.impl;
 
 import com.cvdcms.DTO.AccountCreateDTO;
 import com.cvdcms.DTO.AccountUpdateDTO;
+import com.cvdcms.entity.Appointment;
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.StaffProfile;
+import com.cvdcms.entity.StaffShift;
 import com.cvdcms.entity.User;
+import com.cvdcms.entity.enums.AppointmentStatus;
 import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.entity.enums.PrimaryRole;
 import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.entity.enums.UserType;
+import com.cvdcms.entity.enums.VisitStatus;
 import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.entity.vo.UserAccessControlVO;
+import com.cvdcms.repository.AppointmentRepository;
 import com.cvdcms.repository.BranchRepository;
 import com.cvdcms.repository.StaffProfileRepository;
+import com.cvdcms.repository.StaffShiftRepository;
 import com.cvdcms.repository.UserRepository;
+import com.cvdcms.repository.VisitRepository;
 import com.cvdcms.security.RbacCatalog;
 import com.cvdcms.service.AccountService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -26,6 +34,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -38,6 +47,16 @@ public class AccountServiceImpl implements AccountService {
     private final BranchRepository branchRepository;
     private final StaffProfileRepository staffProfileRepository;
 
+    @Autowired(required = false)
+    private StaffShiftRepository staffShiftRepository;
+
+    @Autowired(required = false)
+    private AppointmentRepository appointmentRepository;
+
+    @Autowired(required = false)
+    private VisitRepository visitRepository;
+
+    @Autowired
     public AccountServiceImpl(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
@@ -202,18 +221,23 @@ public class AccountServiceImpl implements AccountService {
             }
         } else {
             boolean isAdminUser = RbacCatalog.isAdmin(user);
-            boolean allowMultiBranch = !isPatientAccount(user);
-            applyBranchScopeToUser(user, allowMultiBranch, dto.getBranchId(), dto.getManagedBranchIds());
-            Branch newBranch = user.getBranch();
-
-            if (!isAdminUser) {
-                staffProfileRepository.findByUser_UserId(userId).ifPresent(staff -> {
-                    if (newBranch != null) {
-                        staff.setPrimaryBranch(newBranch);
-                        syncPrimaryBranchAssignmentInVo(staff, user, newBranch);
-                        staffProfileRepository.save(staff);
-                    }
-                });
+            StaffProfile linkedStaff = !isAdminUser
+                    ? staffProfileRepository.findByUser_UserId(userId).orElse(null)
+                    : null;
+            if (linkedStaff != null) {
+                // Chi nhánh của nhân sự được quản lý tập trung tại Quản lý nhân sự -> Phân công chi nhánh.
+                // Khi sửa tài khoản hoặc đổi vai trò ở /accounts/{id}/edit, giữ nguyên toàn bộ các chi nhánh đang hoạt động
+                // và đồng bộ ngược sang user.branch + user.accessControl.managedBranchIds.
+                Branch staffPrimary = linkedStaff.getPrimaryBranch() != null
+                        ? linkedStaff.getPrimaryBranch()
+                        : user.getBranch();
+                Set<Long> staffActiveBranchIds = linkedStaff.getActiveBranchIds();
+                if (staffPrimary != null) {
+                    applyBranchScopeToUser(user, true, staffPrimary.getBranchId(), new ArrayList<>(staffActiveBranchIds));
+                }
+            } else {
+                boolean allowMultiBranch = !isPatientAccount(user);
+                applyBranchScopeToUser(user, allowMultiBranch, dto.getBranchId(), dto.getManagedBranchIds());
             }
         }
 
@@ -303,14 +327,78 @@ public class AccountServiceImpl implements AccountService {
                     "Không thể chuyển đổi tài khoản nhân sự sang vai trò Bệnh nhân.");
         }
 
+        StaffProfile staff = staffProfileRepository.findByUser_UserId(userId).orElse(null);
+        boolean wasDoctor = RbacCatalog.hasRole(user, "DOCTOR", "BAC_SI");
+        boolean targetIsDoctor = isDoctorRole(selectedRole);
+        if (wasDoctor && !targetIsDoctor && staff != null) {
+            validateNoUpcomingDoctorCommitments(staff);
+        }
+
         RbacCatalog.applyRoleDefToUser(user, selectedRole);
         applyUserPermissionCustomization(user, selectedRole, permissionIds, customPermissionsSubmitted);
         userRepository.save(user);
 
-        StaffProfile staff = staffProfileRepository.findByUser_UserId(userId).orElse(null);
         if (staff != null) {
             syncStaffRoleAssignmentHistoryInVo(staff, user, selectedRole);
             staffProfileRepository.save(staff);
+        }
+    }
+
+    private boolean isDoctorRole(RbacCatalog.RoleDef role) {
+        return role != null && ("DOCTOR".equalsIgnoreCase(role.getCode())
+                || "BAC_SI".equalsIgnoreCase(role.getCode())
+                || role.getPrimaryRole() == PrimaryRole.DOCTOR);
+    }
+
+    private void validateNoUpcomingDoctorCommitments(StaffProfile staff) {
+        LocalDate today = LocalDate.now();
+        LocalTime now = LocalTime.now();
+
+        if (staffShiftRepository != null) {
+            long upcomingRoomShifts = staffShiftRepository
+                    .findByStaffAndDateRangeWithDetails(staff.getStaffId(), today, today.plusYears(2)).stream()
+                    .filter(s -> s != null && "ACTIVE".equalsIgnoreCase(s.getStatus()) && s.getRoomResourceId() != null)
+                    .filter(s -> s.getShiftDate() != null && (s.getShiftDate().isAfter(today)
+                            || (s.getShiftDate().equals(today) && (s.getEndTime() == null || s.getEndTime().isAfter(now)))))
+                    .count();
+            if (upcomingRoomShifts > 0) {
+                throw new IllegalArgumentException(
+                        "Không thể đổi vai trò của bác sĩ " + staff.getFullName() + " vì đang có "
+                                + upcomingRoomShifts
+                                + " ca trực phòng khám sắp tới. Vui lòng gỡ hoặc thay thế bác sĩ trên Bảng phân ca trước.");
+            }
+        }
+
+        if (appointmentRepository != null) {
+            List<Appointment> activeAppts = appointmentRepository.findAffectedAppointments(
+                    staff.getStaffId(),
+                    today,
+                    today.plusYears(2),
+                    List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED, AppointmentStatus.CHECKED_IN));
+            if (!activeAppts.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "Không thể đổi vai trò của bác sĩ " + staff.getFullName() + " vì đang có "
+                                + activeAppts.size()
+                                + " lịch hẹn khám chưa hoàn tất. Vui lòng điều chuyển bác sĩ phụ trách các lịch hẹn này trước.");
+            }
+        }
+
+        if (visitRepository != null) {
+            long activeVisits = visitRepository.countByPrimaryDoctor_StaffIdAndStatusIn(
+                    staff.getStaffId(),
+                    List.of(
+                            VisitStatus.WAITING,
+                            VisitStatus.IN_EXAM,
+                            VisitStatus.WAITING_PARACLINICAL,
+                            VisitStatus.WAITING_RESULT,
+                            VisitStatus.IN_TREATMENT
+                    ));
+            if (activeVisits > 0) {
+                throw new IllegalArgumentException(
+                        "Không thể đổi vai trò của bác sĩ " + staff.getFullName() + " vì đang phụ trách "
+                                + activeVisits
+                                + " lượt khám đang chờ/đang điều trị chưa hoàn tất. Vui lòng hoàn tất hoặc bàn giao sang bác sĩ khác trước.");
+            }
         }
     }
 

@@ -45,6 +45,7 @@
                 <span th:text="${error}">Có lỗi xảy ra.</span>
             </div>
 
+            <!-- [ROLE:ADMIN | admin/news/edit.html] [NEWS-EDT-01] [Form] newsForm | [Nối BE: POST '/admin/news/' + ${newsUpdateDTO.newsId}] -->
             <form id="newsForm" th:action="@{'/admin/news/' + ${newsUpdateDTO.newsId}}" th:object="${newsUpdateDTO}"
                   method="post" th:attr="data-upload-url=@{/admin/news/upload/image}" class="nw-form-grid">
 

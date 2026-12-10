@@ -65,6 +65,7 @@
                     </div>
                 </div>
 
+                <!-- [ROLE:ADMIN | account/edit.html] [ACC-EDT-01] [Form] edit | [Nối BE: POST /accounts/{id}/edit] -->
                 <form th:action="@{/accounts/{id}/edit(id=${account.userId})}" th:object="${accountUpdateDTO}" method="post">
                     <div class="row g-4">
                         <!-- CỘT TRÁI: THÔNG TIN LIÊN HỆ & CHI NHÁNH -->
@@ -110,6 +111,10 @@
                                             <span th:if="${account.branch == null and !isTargetAdmin}" class="text-muted small">Chưa gán chi nhánh</span>
                                         </div>
                                         <input type="hidden" name="branchId" th:if="${branchLocked}" th:value="${accountUpdateDTO.branchId}" />
+                                        <input type="hidden" name="managedBranchIds"
+                                               th:if="${branchLocked and selectedManagedBranchIds != null}"
+                                               th:each="mbId : ${selectedManagedBranchIds}"
+                                               th:value="${mbId}" />
                                         <div class="form-text small text-muted" th:unless="${branchLocked}">Chi nhánh hoạt động chính của tài khoản.</div>
                                         <div class="form-text small text-muted" th:if="${linkedStaff}">
                                             <i class="bi bi-lock me-1"></i> Quản lý theo phân công nhân sự.
@@ -236,6 +241,7 @@
                                class="btn btn-outline-secondary">
                                 <i class="bi bi-x-circle me-1"></i> Hủy bỏ
                             </a>
+                            <!-- [ROLE:ADMIN | account/edit.html] [ACC-EDT-02] [Button] Lưu thay đổi | [Nối BE: Submit form] -->
                             <button type="submit" class="btn btn-primary px-4">
                                 <i class="bi bi-check-lg me-1"></i> Lưu thay đổi
                             </button>

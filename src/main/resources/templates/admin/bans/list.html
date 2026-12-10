@@ -49,6 +49,7 @@
                         <a th:href="@{/admin/comments}" class="btn btn-outline-primary fw-semibold shadow-sm">
                             <i class="bi bi-chat-dots"></i> Kiểm duyệt bình luận
                         </a>
+                        <!-- [ROLE:ADMIN | admin/bans/list.html] [BAN-01] [Button] Cấm tài khoản | [Thuần FE (JS: openCreateBanModal)] -->
                         <button type="button" class="btn btn-primary fw-bold shadow-sm" style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;" onclick="openCreateBanModal()">
                             <i class="bi bi-plus-lg"></i> Cấm tài khoản
                         </button>
@@ -106,6 +107,7 @@
 
                 <!-- TOOLBAR / BỘ LỌC ĐỒNG BỘ CHUẨN DOCTOR/DAILY-VISITS -->
                 <div class="dv-toolbar-card">
+                    <!-- [ROLE:ADMIN | admin/bans/list.html] [BAN-02] [Filter] Tìm kiếm / Lọc (banFilterForm) | [Nối BE: GET /admin/bans] -->
                     <form th:action="@{/admin/bans}" method="get" id="banFilterForm" class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                         <div class="d-flex flex-wrap align-items-center gap-3 flex-grow-1">
                             <!-- Ô tìm kiếm chuẩn -->
@@ -116,6 +118,7 @@
                             </div>
 
                             <!-- Nút bấm Tìm kiếm -->
+                            <!-- [ROLE:ADMIN | admin/bans/list.html] [BAN-03] [Button] Tìm kiếm | [Nối BE: Submit form] -->
                             <button type="submit" class="btn btn-primary fw-bold px-3 d-inline-flex align-items-center gap-2 rounded-3 shadow-xs" style="height: 44px; font-size: 14px;">
                                 <i class="bi bi-search"></i>
                                 <span>Tìm kiếm</span>
@@ -126,6 +129,7 @@
                             <input type="hidden" id="activeOnlyInput" name="activeOnly" th:value="${activeOnly}">
 
                             <!-- Nút Lọc nâng cao -->
+                            <!-- [ROLE:ADMIN | admin/bans/list.html] [BAN-04] [Button] Lọc nâng cao 1 | [Thuần FE (mở modal #advancedFilterModal)] -->
                             <button type="button" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#advancedFilterModal" style="height: 44px;">
                                 <i class="bi bi-funnel"></i> Lọc nâng cao
                                 <span th:if="${activeOnly != null}"
@@ -230,6 +234,7 @@
                                         </button>
                                         <div class="d-flex gap-2">
                                             <button type="button" class="btn btn-secondary-custom btn-vua" id="btnCancelCols">Hủy</button>
+                                            <!-- [ROLE:ADMIN | admin/bans/list.html] [BAN-05] [Button] Lưu | [Nối BE: Submit form] -->
                                             <button type="button" id="btnSaveCols" class="btn btn-primary btn-vua">Lưu</button>
                                         </div>
                                     </div>
@@ -239,6 +244,7 @@
                     </div>
 
                     <div class="dv-table-scroll-container">
+                        <!-- [ROLE:ADMIN | admin/bans/list.html] [BAN-06] [Table] Bảng: #, Tài khoản, Lý do cấm, Người cấm | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                         <table class="dv-data-table" id="banTable">
                             <thead>
                             <tr>
@@ -336,6 +342,7 @@
                                 <td data-col="actions" class="text-center" style="min-width: 360px;">
                                     <div class="dv-actions-cell-always" onclick="event.stopPropagation()">
                                         <!-- Nút 1: Xem bình luận -->
+                                        <!-- [ROLE:ADMIN | admin/bans/list.html] [BAN-07] [Button] Xem bình luận | [Nối BE: GET /admin/comments] -->
                                         <a th:href="@{/admin/comments(keyword=${ban.user != null ? ban.user.username : ''})}"
                                            class="dv-equal-btn-primary"
                                            title="Xem các bình luận của tài khoản này">
@@ -343,6 +350,7 @@
                                         </a>
 
                                         <!-- Nút 2: Sửa lệnh (chỉ hiển thị khi Đang bị cấm) -->
+                                        <!-- [ROLE:ADMIN | admin/bans/list.html] [BAN-08] [Button] Sửa lệnh | [Thuần FE (JS: openRebanModal)] -->
                                         <button th:if="${ban.active}" type="button"
                                                 class="dv-equal-btn-secondary"
                                                 th:data-username="${ban.user != null ? ban.user.username : ''}"
@@ -353,12 +361,14 @@
                                         </button>
 
                                         <!-- Nút 3: Gỡ cấm (nếu active) HOẶC Cấm (nếu !active) -->
+                                        <!-- [ROLE:ADMIN | admin/bans/list.html] [BAN-09] [Form] Gỡ cấm | [Nối BE: POST '/admin/bans/' + ${ban.banId} + '/unban'] -->
                                         <form th:if="${ban.active}" th:action="@{'/admin/bans/' + ${ban.banId} + '/unban'}" method="post" class="d-inline"
                                               onsubmit="return confirm('Bạn có chắc muốn GỠ CẤM bình luận cho tài khoản này không?');">
                                             <button type="submit" class="dv-equal-btn-secondary" style="color: #059669 !important; border-color: #a7f3d0 !important;" title="Gỡ cấm ngay">
                                                 <span>Gỡ cấm</span>
                                             </button>
                                         </form>
+                                        <!-- [ROLE:ADMIN | admin/bans/list.html] [BAN-10] [Button] Cấm | [Thuần FE (JS: openRebanModal)] -->
                                         <button th:if="${!ban.active}" type="button" class="dv-equal-btn-danger"
                                                 th:data-username="${ban.user != null ? ban.user.username : ''}"
                                                 onclick="openRebanModal(this.getAttribute('data-username'), '', false)"
@@ -485,9 +495,11 @@
     </div>
 
     <!-- Modal Thêm mới / Cấm tài khoản -->
+    <!-- [ROLE:ADMIN | admin/bans/list.html] [BAN-11] [Modal] Áp dụng lệnh cấm bình luận | [Thuần FE (mở modal) -> Nối BE: POST /admin/bans/create] -->
     <div class="modal fade" id="createBanModal" tabindex="-1" aria-labelledby="createBanModalLabel" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
+                <!-- [ROLE:ADMIN | admin/bans/list.html] [BAN-12] [Form] Áp dụng cấm | [Nối BE: POST /admin/bans/create] -->
                 <form th:action="@{/admin/bans/create}" method="post">
                     <div class="modal-header">
                         <h5 class="modal-title" id="createBanModalLabel">
@@ -521,6 +533,7 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary-custom btn-vua" data-bs-dismiss="modal">Hủy</button>
+                        <!-- [ROLE:ADMIN | admin/bans/list.html] [BAN-13] [Button] Áp dụng cấm | [Nối BE: Submit form] -->
                         <button type="submit" class="btn btn-danger btn-vua">
                             <i class="bi bi-slash-circle me-1"></i> Áp dụng cấm
                         </button>
@@ -531,6 +544,7 @@
     </div>
 
     <!-- MODAL LỌC NÂNG CAO TÀI KHOẢN BỊ CẤM -->
+    <!-- [ROLE:ADMIN | admin/bans/list.html] [BAN-14] [Modal] Bộ lọc nâng cao | [Thuần FE] -->
     <div class="modal fade" id="advancedFilterModal" tabindex="-1" aria-labelledby="advancedFilterModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
             <div class="modal-content shadow border-0" style="border-radius: 12px; overflow: hidden;">
@@ -557,6 +571,7 @@
                     </button>
                     <div class="d-flex gap-2">
                         <button type="button" class="btn btn-secondary-custom btn-vua" data-bs-dismiss="modal">Đóng</button>
+                        <!-- [ROLE:ADMIN | admin/bans/list.html] [BAN-15] [Button] Áp dụng | [Nối BE: Submit form] -->
                         <button type="button" id="btnApplyAdvancedFilter" class="btn btn-primary btn-vua">Áp dụng</button>
                     </div>
                 </div>

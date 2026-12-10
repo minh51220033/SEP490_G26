@@ -65,18 +65,19 @@ public class PaymentQrRestController {
             throw new AccessDeniedException("Thông tin tài khoản không hợp lệ.");
         }
 
-        if (userRepository.hasActiveAdminRole(userId)) {
-            return; // Admin có quyền truy cập toàn bộ chi nhánh
+        if (userRepository.isSystemAdmin(userId)) {
+            return; // Admin toàn hệ thống có quyền truy cập toàn bộ chi nhánh
         }
 
         if (targetBranchId == null) {
             return;
         }
 
-        List<Long> activeBranchIds = staffProfileRepository.findByUserUserId(userId)
-                .map(sp -> (List<Long>) new java.util.ArrayList<>(sp.getActiveBranchIds()))
-                .orElseGet(List::of);
-        if (activeBranchIds == null || activeBranchIds.isEmpty()) {
+        java.util.Set<Long> activeBranchIdSet = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
+        staffProfileRepository.findByUserUserId(userId)
+                .ifPresent(sp -> activeBranchIdSet.addAll(sp.getActiveBranchIds()));
+        List<Long> activeBranchIds = new java.util.ArrayList<>(activeBranchIdSet);
+        if (activeBranchIds.isEmpty()) {
             User dbUser = userRepository.findById(userId).orElse(null);
             if (dbUser != null && dbUser.getBranch() != null && dbUser.getBranch().getBranchId() != null) {
                 activeBranchIds = List.of(dbUser.getBranch().getBranchId());

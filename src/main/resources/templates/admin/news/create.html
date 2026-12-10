@@ -41,6 +41,7 @@
                 <span th:text="${error}">Có lỗi xảy ra.</span>
             </div>
 
+            <!-- [ROLE:ADMIN | admin/news/create.html] [NEWS-CRT-01] [Form] newsForm | [Nối BE: POST /admin/news] -->
             <form id="newsForm" th:action="@{/admin/news}" th:object="${newsCreateDTO}" method="post"
                   th:attr="data-upload-url=@{/admin/news/upload/image}" class="nw-form-grid">
 

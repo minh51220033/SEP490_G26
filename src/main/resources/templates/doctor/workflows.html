@@ -6,12 +6,12 @@
 <body class="app-body">
 <div class="app-shell">
 
-    <!-- SIDEBAR DÙNG CHUNG -->
+    <!-- [ROLE:BAC_SI | workflows] SIDEBAR DÙNG CHUNG -->
     <aside th:replace="~{fragments/sidebar :: sidebar('workflows')}"></aside>
     <div th:replace="~{fragments/sidebar :: sidebarBackdrop}"></div>
 
     <div class="app-main">
-        <!-- TOPBAR -->
+        <!-- [ROLE:BAC_SI | workflows] TOPBAR -->
         <header th:replace="~{fragments/header :: appTopbar('Quy trình điều trị')}"></header>
 
         <main class="app-content p-3 p-md-4" style="background: #f1f5f9 !important; min-height: calc(100vh - 64px); gap: 10px !important;">
@@ -531,7 +531,7 @@
             </style>
 
             <!-- ========================================================================= -->
-            <!-- 1. TIÊU ĐỀ TRANG & NÚT HÀNH ĐỘNG (ĐỒNG BỘ HEADER CHUẨN HỆ THỐNG)          -->
+            <!-- [ROLE:BAC_SI | workflows] 1. TIÊU ĐỀ TRANG & NÚT HÀNH ĐỘNG (ĐỒNG BỘ HEADER CHUẨN HỆ THỐNG) -->
             <!-- ========================================================================= -->
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-0">
                 <div class="d-flex align-items-center gap-3">
@@ -550,10 +550,11 @@
             </div>
 
             <!-- ========================================================================= -->
-            <!-- 2. 4 THẺ KPI THỐNG KÊ (Bấm thẻ để lọc nhanh danh sách)                   -->
+            <!-- [ROLE:BAC_SI | workflows] 2. 4 THẺ KPI THỐNG KÊ (Bấm thẻ để lọc nhanh danh sách) -->
             <!-- ========================================================================= -->
             <div class="row g-2 mb-0">
                 <div class="col-xl-3 col-sm-6">
+                    <!-- [ROLE:BAC_SI | workflows] [WF-1] [Bộ lọc] Tổng số quy trình (Thẻ KPI) | [Nối BE: GET /doctor/workflows -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
                     <div class="dv-kpi-card" id="kpiCardAll" th:classappend="${selectedStatus == null or selectedStatus == '' or selectedStatus == 'ALL'} ? 'active-kpi' : ''" style="--kpi-accent: #0284c7;" onclick="setStatusFilter('ALL')">
                         <div>
                             <div class="dv-kpi-num" id="statTotal" th:text="${allWorkflows != null ? allWorkflows.size() : (totalItems != null ? totalItems : 0)}">0</div>
@@ -567,6 +568,7 @@
                 </div>
 
                 <div class="col-xl-3 col-sm-6">
+                    <!-- [ROLE:BAC_SI | workflows] [WF-2] [Bộ lọc] Đang áp dụng (Thẻ KPI) | [Nối BE: GET /doctor/workflows?status=ACTIVE -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
                     <div class="dv-kpi-card" id="kpiCardActive" th:classappend="${selectedStatus == 'ACTIVE'} ? 'active-kpi' : ''" style="--kpi-accent: #10b981;" onclick="setStatusFilter('ACTIVE')">
                         <div>
                             <div class="dv-kpi-num text-success" id="statActive">0</div>
@@ -580,6 +582,7 @@
                 </div>
 
                 <div class="col-xl-3 col-sm-6">
+                    <!-- [ROLE:BAC_SI | workflows] [WF-3] [Bộ lọc] Bản nháp / Cập nhật (Thẻ KPI) | [Nối BE: GET /doctor/workflows?status=DRAFT -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
                     <div class="dv-kpi-card" id="kpiCardDraft" th:classappend="${selectedStatus == 'DRAFT'} ? 'active-kpi' : ''" style="--kpi-accent: #f59e0b;" onclick="setStatusFilter('DRAFT')">
                         <div>
                             <div class="dv-kpi-num text-warning" id="statDraft">0</div>
@@ -593,6 +596,7 @@
                 </div>
 
                 <div class="col-xl-3 col-sm-6">
+                    <!-- [ROLE:BAC_SI | workflows] [WF-4] [Bộ lọc] Dịch vụ đã chuẩn hóa (Thẻ KPI) | [Nối BE: GET /doctor/workflows -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
                     <div class="dv-kpi-card" id="kpiCardService" style="--kpi-accent: #6366f1;" onclick="setStatusFilter('ALL')">
                         <div>
                             <div class="dv-kpi-num" style="color: #4f46e5;" id="statServices">0</div>
@@ -607,42 +611,48 @@
             </div>
 
             <!-- ========================================================================= -->
-            <!-- 3. BỘ LỌC TỐI GIẢN & TÌM KIẾM CỠ LỚN (FORM GET chuẩn CV-DCMS)            -->
+            <!-- [ROLE:BAC_SI | workflows] 3. BỘ LỌC TỐI GIẢN & TÌM KIẾM CỠ LỚN (FORM GET chuẩn CV-DCMS) -->
             <!-- ========================================================================= -->
             <div class="dv-toolbar-card">
+                <!-- [ROLE:BAC_SI | workflows] [WF-5] [Form] Bộ lọc & tìm kiếm quy trình (filterForm) | [Nối BE: GET /doctor/workflows -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates(), PerformedServiceServiceImpl#getAllActiveServices() | WorkflowTemplateResponseDTO, ServiceDTO] -->
                 <form id="filterForm" method="get" th:action="@{/doctor/workflows}">
                     <input type="hidden" id="pageSizeInput" name="size" th:value="${pageSize}">
                     <input type="hidden" id="pageIndexInput" name="page" th:value="${currentPage}">
                     <input type="hidden" id="statusInput" name="status" th:value="${selectedStatus}">
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
-                        <!-- Search Input -->
+                        <!-- [ROLE:BAC_SI | workflows] Search Input -->
                         <div class="dv-search-box">
                             <i class="bi bi-search search-lead-icon"></i>
                             <input type="text" id="searchInput" name="keyword" th:value="${keyword}"
                                    placeholder="Tìm theo tên kỹ thuật, mã quy trình, dịch vụ..."
                                    autocomplete="off">
+                            <!-- [ROLE:BAC_SI | workflows] [WF-6] [Nút] Xóa từ khóa | [Nối BE: GET /doctor/workflows -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | Gọi clearSearchInput() xóa từ khóa và submit filterForm] -->
                             <button type="button" class="search-clear-btn" id="clearSearchBtn"
                                     onclick="clearSearchInput()" title="Xóa từ khóa">
                                 <i class="bi bi-x-lg"></i>
                             </button>
                         </div>
 
-                        <!-- Quick Segment Status Filter -->
+                        <!-- [ROLE:BAC_SI | workflows] Quick Segment Status Filter -->
                         <div class="dv-quick-segment" aria-label="Bộ lọc trạng thái">
+                            <!-- [ROLE:BAC_SI | workflows] [WF-7] [Tab] Tất cả | [Nối BE: GET /doctor/workflows -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
                             <a th:href="@{/doctor/workflows(size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId})}"
                                class="dv-seg-btn" th:classappend="${selectedStatus == null or selectedStatus == '' or selectedStatus == 'ALL'} ? 'active' : ''">
                                 Tất cả <span class="dv-seg-count" id="cntAll" th:text="${allWorkflows != null ? allWorkflows.size() : totalItems}">0</span>
                             </a>
+                            <!-- [ROLE:BAC_SI | workflows] [WF-8] [Tab] Đang áp dụng | [Nối BE: GET /doctor/workflows?status=ACTIVE -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
                             <a th:href="@{/doctor/workflows(status='ACTIVE', size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId})}"
                                class="dv-seg-btn" th:classappend="${selectedStatus == 'ACTIVE'} ? 'active' : ''">
                                 <span class="rounded-circle d-inline-block" style="width:8px;height:8px;background:#10b981;"></span>
                                 Đang áp dụng <span class="dv-seg-count" id="cntActive">0</span>
                             </a>
+                            <!-- [ROLE:BAC_SI | workflows] [WF-9] [Tab] Bản nháp | [Nối BE: GET /doctor/workflows?status=DRAFT -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
                             <a th:href="@{/doctor/workflows(status='DRAFT', size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId})}"
                                class="dv-seg-btn" th:classappend="${selectedStatus == 'DRAFT'} ? 'active' : ''">
                                 <span class="rounded-circle d-inline-block" style="width:8px;height:8px;background:#f59e0b;"></span>
                                 Bản nháp <span class="dv-seg-count" id="cntDraft">0</span>
                             </a>
+                            <!-- [ROLE:BAC_SI | workflows] [WF-10] [Tab] Ngừng áp dụng | [Nối BE: GET /doctor/workflows?status=INACTIVE -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
                             <a th:href="@{/doctor/workflows(status='INACTIVE', size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId})}"
                                class="dv-seg-btn" th:classappend="${selectedStatus == 'INACTIVE'} ? 'active' : ''">
                                 <span class="rounded-circle d-inline-block" style="width:8px;height:8px;background:#64748b;"></span>
@@ -650,8 +660,9 @@
                             </a>
                         </div>
 
-                        <!-- Service Filter Dropdown -->
+                        <!-- [ROLE:BAC_SI | workflows] Service Filter Dropdown -->
                         <div>
+                            <!-- [ROLE:BAC_SI | workflows] [WF-11] [Bộ lọc] Lọc theo dịch vụ nha khoa | [Nối BE: GET /doctor/workflows?serviceId=... -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | ServiceDTO, WorkflowTemplateResponseDTO] -->
                             <select id="serviceFilter" name="serviceId" class="dv-select-control" onchange="const p = document.getElementById('pageIndexInput'); if (p) p.value = '0'; document.getElementById('filterForm').submit();">
                                 <option value="">-- Tất cả dịch vụ nha khoa --</option>
                                 <option th:each="s : ${activeServices}" th:value="${s.serviceId}" th:text="${s.serviceName}" th:selected="${selectedServiceId == s.serviceId}">Cạo vôi răng</option>
@@ -661,7 +672,7 @@
                 </form>
             </div>
 
-            <!-- THƯ VIỆN 5 KHUNG BƯỚC CÓ SẴN (GHÉP QUY TRÌNH KHÔNG CẦN CODE LẠI) -->
+            <!-- [ROLE:BAC_SI | workflows] THƯ VIỆN 5 KHUNG BƯỚC CÓ SẴN (GHÉP QUY TRÌNH KHÔNG CẦN CODE LẠI) -->
             <div class="dv-toolbar-card mb-0">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                     <div class="fw-bold text-dark" style="font-size: 14px;">
@@ -671,6 +682,7 @@
                 </div>
                 <div class="row g-2" id="frameLibraryGrid">
                     <div class="col-6 col-md">
+                        <!-- [ROLE:BAC_SI | workflows] [WF-12] [Nút] Khung Khám lâm sàng | [Nối BE: GET /api/doctor/workflows/frames -> ClinicalWorkflowRestController#getFrameCustomFields() -> ClinicalWorkflowServiceImpl#getAllFrameCustomFields() | WorkflowStepDTO.CustomFieldDTO (mở #framePreviewModal)] -->
                         <div class="wf-frame-lib-card p-2 rounded-3 border bg-light h-100" role="button" tabindex="0"
                              data-frame-key="CLINICAL_EXAM" onclick="openFramePreviewModal('CLINICAL_EXAM')"
                              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openFramePreviewModal('CLINICAL_EXAM');}">
@@ -682,6 +694,7 @@
                         </div>
                     </div>
                     <div class="col-6 col-md">
+                        <!-- [ROLE:BAC_SI | workflows] [WF-13] [Nút] Khung X-quang / CLS | [Nối BE: GET /api/doctor/workflows/frames -> ClinicalWorkflowRestController#getFrameCustomFields() -> ClinicalWorkflowServiceImpl#getAllFrameCustomFields() | WorkflowStepDTO.CustomFieldDTO (mở #framePreviewModal)] -->
                         <div class="wf-frame-lib-card p-2 rounded-3 border bg-light h-100" role="button" tabindex="0"
                              data-frame-key="XRAY" onclick="openFramePreviewModal('XRAY')"
                              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openFramePreviewModal('XRAY');}">
@@ -693,6 +706,7 @@
                         </div>
                     </div>
                     <div class="col-6 col-md">
+                        <!-- [ROLE:BAC_SI | workflows] [WF-14] [Nút] Khung Nội nha / Ống tủy | [Nối BE: GET /api/doctor/workflows/frames -> ClinicalWorkflowRestController#getFrameCustomFields() -> ClinicalWorkflowServiceImpl#getAllFrameCustomFields() | WorkflowStepDTO.CustomFieldDTO (mở #framePreviewModal)] -->
                         <div class="wf-frame-lib-card p-2 rounded-3 border bg-light h-100" role="button" tabindex="0"
                              data-frame-key="ENDODONTICS" onclick="openFramePreviewModal('ENDODONTICS')"
                              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openFramePreviewModal('ENDODONTICS');}">
@@ -704,6 +718,7 @@
                         </div>
                     </div>
                     <div class="col-6 col-md">
+                        <!-- [ROLE:BAC_SI | workflows] [WF-15] [Nút] Khung Thủ thuật | [Nối BE: GET /api/doctor/workflows/frames -> ClinicalWorkflowRestController#getFrameCustomFields() -> ClinicalWorkflowServiceImpl#getAllFrameCustomFields() | WorkflowStepDTO.CustomFieldDTO (mở #framePreviewModal)] -->
                         <div class="wf-frame-lib-card p-2 rounded-3 border bg-light h-100" role="button" tabindex="0"
                              data-frame-key="PROCEDURE" onclick="openFramePreviewModal('PROCEDURE')"
                              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openFramePreviewModal('PROCEDURE');}">
@@ -715,6 +730,7 @@
                         </div>
                     </div>
                     <div class="col-12 col-md">
+                        <!-- [ROLE:BAC_SI | workflows] [WF-16] [Nút] Khung Phục hình / Labo | [Nối BE: GET /api/doctor/workflows/frames -> ClinicalWorkflowRestController#getFrameCustomFields() -> ClinicalWorkflowServiceImpl#getAllFrameCustomFields() | WorkflowStepDTO.CustomFieldDTO (mở #framePreviewModal)] -->
                         <div class="wf-frame-lib-card p-2 rounded-3 border bg-light h-100" role="button" tabindex="0"
                              data-frame-key="PROSTHETICS_LABO" onclick="openFramePreviewModal('PROSTHETICS_LABO')"
                              onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openFramePreviewModal('PROSTHETICS_LABO');}">
@@ -729,24 +745,26 @@
             </div>
 
             <!-- ========================================================================= -->
-            <!-- 4. KHỐI BẢNG DỮ LIỆU THÔNG MINH (chuẩn CV-DCMS GRID - CẤM TRÙNG LẶP THÔNG TIN) -->
+            <!-- [ROLE:BAC_SI | workflows] 4. KHỐI BẢNG DỮ LIỆU THÔNG MINH (chuẩn CV-DCMS GRID - CẤM TRÙNG LẶP THÔNG TIN) -->
             <!-- ========================================================================= -->
             <div class="dv-grid-card">
-                <!-- Grid Topbar -->
+                <!-- [ROLE:BAC_SI | workflows] Grid Topbar -->
                 <div class="dv-grid-topbar">
                     <div class="d-flex align-items-center gap-3 flex-wrap">
                         <div class="fw-bold text-dark" style="font-size: 15px;">
                             Hiển thị <span class="text-primary fw-bolder" id="visibleCountText" th:text="${workflows != null ? workflows.size() : 0}">0</span> quy trình kỹ thuật
                         </div>
                     </div>
+                    <!-- [ROLE:BAC_SI | workflows] [WF-17] [Link] Thêm quy trình mới | [Nối BE: GET /doctor/workflows/create -> ClinicalWorkflowController#createWorkflowPage() -> PerformedServiceServiceImpl#getAllActiveServices(), ClinicalWorkflowServiceImpl#getAllFrameCustomFields() | ServiceDTO] -->
                     <a th:href="@{/doctor/workflows/create}"
                        class="btn btn-sm btn-outline-primary rounded-3 px-3 py-2 fw-semibold text-nowrap text-decoration-none">
                         <i class="bi bi-plus-lg me-1"></i>Thêm quy trình mới
                     </a>
                 </div>
 
-                <!-- Table Container -->
+                <!-- [ROLE:BAC_SI | workflows] Table Container -->
                 <div class="dv-table-container" id="tableContainer">
+                    <!-- [ROLE:BAC_SI | workflows] Bảng danh sách mẫu quy trình kỹ thuật (workflowTable) -->
                     <table class="dv-data-table" id="workflowTable">
                         <thead>
                         <tr>
@@ -758,7 +776,7 @@
                         </tr>
                         </thead>
                         <tbody id="workflowTableBody">
-                        <!-- Thymeleaf SSR First-Paint -->
+                        <!-- [ROLE:BAC_SI | workflows] Thymeleaf SSR First-Paint -->
                         <tr th:if="${workflows == null or #lists.isEmpty(workflows)}">
                             <td colspan="5" class="text-center py-5 text-muted">
                                 <i class="bi bi-tools fs-2 d-block mb-2 text-secondary opacity-50"></i>
@@ -778,6 +796,7 @@
                                                   th:text="'v' + ${wf.versionNumber != null ? wf.versionNumber : 1} + '.0'">v1.0</span>
                                         </div>
                                         <div>
+                                            <!-- [ROLE:BAC_SI | workflows] [WF-18] [Link] Tên quy trình (Xem chi tiết các bước) | [Nối BE: GET /api/doctor/workflows/{id} -> ClinicalWorkflowRestController#getWorkflowById() -> ClinicalWorkflowServiceImpl#getTemplateById() | WorkflowTemplateResponseDTO] -->
                                             <a href="javascript:void(0)" class="proc-main-title"
                                                th:data-id="${wf.templateId}"
                                                onclick="viewWorkflowStepsModal(this.getAttribute('data-id'))"
@@ -814,6 +833,7 @@
                                 </div>
                             </td>
                             <td class="text-center">
+                                <!-- [ROLE:BAC_SI | workflows] [WF-19] [Nút] Số bước chuẩn (Xem các bước lâm sàng) | [Nối BE: GET /api/doctor/workflows/{id} -> ClinicalWorkflowRestController#getWorkflowById() -> ClinicalWorkflowServiceImpl#getTemplateById() | WorkflowTemplateResponseDTO] -->
                                 <button type="button" class="dv-step-pill-btn" th:data-id="${wf.templateId}" onclick="viewWorkflowStepsModal(this.getAttribute('data-id'))" title="Bấm xem các bước lâm sàng">
                                     <i class="bi bi-list-ol"></i>
                                     <span><strong th:text="${wf.stepCount != null ? wf.stepCount : (wf.steps != null ? wf.steps.size() : 0)}">4</strong> bước chuẩn</span>
@@ -832,15 +852,18 @@
                             </td>
                             <td class="text-end pe-4">
                                 <div class="d-flex align-items-center justify-content-end gap-2">
+                                    <!-- [ROLE:BAC_SI | workflows] [WF-20] [Nút] Xem | [Nối BE: GET /api/doctor/workflows/{id} -> ClinicalWorkflowRestController#getWorkflowById() -> ClinicalWorkflowServiceImpl#getTemplateById() | WorkflowTemplateResponseDTO] -->
                                     <button type="button" class="btn btn-sm btn-outline-primary rounded-3 px-2 py-1 fw-bold d-inline-flex align-items-center gap-1"
                                             title="Xem các bước lâm sàng" th:data-id="${wf.templateId}" onclick="viewWorkflowStepsModal(this.getAttribute('data-id'))">
                                         <i class="bi bi-eye-fill"></i> <span>Xem</span>
                                     </button>
+                                    <!-- [ROLE:BAC_SI | workflows] [WF-21] [Link] Chỉnh sửa quy trình & các bước | [Nối BE: GET /doctor/workflows/{id}/edit -> ClinicalWorkflowController#editWorkflowPage() -> ClinicalWorkflowServiceImpl#getTemplateById() | WorkflowTemplateResponseDTO] -->
                                     <a th:href="@{'/doctor/workflows/' + ${wf.templateId} + '/edit'}"
                                        class="btn btn-sm btn-outline-secondary rounded-3 px-2 py-1 fw-bold"
                                        title="Chỉnh sửa quy trình &amp; các bước">
                                         <i class="bi bi-pencil-square"></i>
                                     </a>
+                                    <!-- [ROLE:BAC_SI | workflows] [WF-22] [Nút] Xóa quy trình | [Nối BE: DELETE /api/doctor/workflows/{id} -> ClinicalWorkflowRestController#deleteWorkflow() -> ClinicalWorkflowServiceImpl#deleteTemplate() | Service.workflowDefinition] -->
                                     <button type="button" class="btn btn-sm btn-outline-danger rounded-3 px-2 py-1"
                                             title="Xóa quy trình" th:data-id="${wf.templateId}" onclick="deleteWorkflow(this.getAttribute('data-id'))">
                                         <i class="bi bi-trash3-fill"></i>
@@ -852,17 +875,18 @@
                     </table>
                 </div>
 
-                <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS -->
+                <!-- [ROLE:BAC_SI | workflows] FOOTER PHÂN TRANG chuẩn CV-DCMS -->
                 <div class="cv-pagination-footer">
-                    <!-- Bên trái: Tổng số -->
+                    <!-- [ROLE:BAC_SI | workflows] Bên trái: Tổng số -->
                     <div class="cv-pagination-left">
                         Tổng số: <strong id="footerTotalItems" th:text="${totalItems}">0</strong>
                     </div>
-                    <!-- Bên phải: Số dòng/trang + Range + 4 Nút điều hướng -->
+                    <!-- [ROLE:BAC_SI | workflows] Bên phải: Số dòng/trang + Range + 4 Nút điều hướng -->
                     <div class="cv-pagination-right">
-                        <!-- Dropdown chọn số dòng/trang -->
+                        <!-- [ROLE:BAC_SI | workflows] Dropdown chọn số dòng/trang -->
                         <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
+                            <!-- [ROLE:BAC_SI | workflows] [WF-23] [Bộ lọc] Số dòng/trang (Quy trình) | [Nối BE: GET /doctor/workflows?size=... -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
                             <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" aria-label="Số dòng trên mỗi trang">
                                 <option value="10" th:selected="${pageSize == 10}">10</option>
                                 <option value="25" th:selected="${pageSize == 25}">25</option>
@@ -870,34 +894,34 @@
                                 <option value="100" th:selected="${pageSize == 100}">100</option>
                             </select>
                         </div>
-                        <!-- Khoảng hiển thị bản ghi (Ví dụ: 1 - 10) -->
+                        <!-- [ROLE:BAC_SI | workflows] Khoảng hiển thị bản ghi (Ví dụ: 1 - 10) -->
                         <div class="cv-page-range">
                             <span th:text="${fromItem}">0</span> - <span th:text="${toItem}">0</span>
                         </div>
-                        <!-- Cụm 4 nút phân trang (|< < > >|) -->
+                        <!-- [ROLE:BAC_SI | workflows] Cụm 4 nút phân trang (|< < > >|) -->
                         <div class="d-flex align-items-center gap-1">
-                            <!-- 1. Về trang đầu -->
+                            <!-- [ROLE:BAC_SI | workflows] [WF-24] [Link] Trang đầu (Quy trình) | [Nối BE: GET /doctor/workflows?page=0 -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
                             <a th:href="@{/doctor/workflows(page=0, size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId}, status=${selectedStatus})}"
                                class="cv-nav-btn"
                                th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                title="Trang đầu">
                                 <i class="bi bi-chevron-bar-left"></i>
                             </a>
-                            <!-- 2. Trang trước -->
+                            <!-- [ROLE:BAC_SI | workflows] [WF-25] [Link] Trang trước (Quy trình) | [Nối BE: GET /doctor/workflows?page=... -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
                             <a th:href="@{/doctor/workflows(page=${currentPage - 1}, size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId}, status=${selectedStatus})}"
                                class="cv-nav-btn"
                                th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                title="Trang trước">
                                 <i class="bi bi-chevron-left"></i>
                             </a>
-                            <!-- 3. Trang sau -->
+                            <!-- [ROLE:BAC_SI | workflows] [WF-26] [Link] Trang sau (Quy trình) | [Nối BE: GET /doctor/workflows?page=... -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
                             <a th:href="@{/doctor/workflows(page=${currentPage + 1}, size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId}, status=${selectedStatus})}"
                                class="cv-nav-btn"
                                th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
                                title="Trang sau">
                                 <i class="bi bi-chevron-right"></i>
                             </a>
-                            <!-- 4. Đến trang cuối -->
+                            <!-- [ROLE:BAC_SI | workflows] [WF-27] [Link] Trang cuối (Quy trình) | [Nối BE: GET /doctor/workflows?page=... -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
                             <a th:href="@{/doctor/workflows(page=${totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId}, status=${selectedStatus})}"
                                class="cv-nav-btn"
                                th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
@@ -908,7 +932,7 @@
                     </div>
                 </div>
 
-                <!-- Empty State SVG thân thiện -->
+                <!-- [ROLE:BAC_SI | workflows] Empty State SVG thân thiện -->
                 <div class="dv-empty-state-box" id="dvEmptyState" style="display: none;">
                     <div class="dv-empty-svg-wrap">
                         <svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -931,11 +955,13 @@
                         Không có quy trình kỹ thuật nào khớp với từ khóa tìm kiếm hoặc bộ lọc hiện tại. Bác sĩ có thể bấm "Đặt lại bộ lọc" để xem toàn bộ danh mục quy trình.
                     </p>
                     <div class="d-flex align-items-center justify-content-center gap-3 flex-wrap">
+                        <!-- [ROLE:BAC_SI | workflows] [WF-28] [Nút] Đặt lại bộ lọc | [Nối BE: GET /doctor/workflows -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | Gọi resetFilters() đặt lại bộ lọc và submit filterForm] -->
                         <button type="button" class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm"
                                 style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none; font-size: 14.5px;"
                                 onclick="resetFilters()">
                             <i class="bi bi-arrow-counterclockwise me-1"></i>Đặt lại bộ lọc
                         </button>
+                        <!-- [ROLE:BAC_SI | workflows] [WF-29] [Link] Thêm quy trình mới | [Nối BE: GET /doctor/workflows/create -> ClinicalWorkflowController#createWorkflowPage() -> PerformedServiceServiceImpl#getAllActiveServices() | ServiceDTO] -->
                         <a th:href="@{/doctor/workflows/create}"
                            class="btn btn-outline-primary rounded-pill px-4 py-2 fw-bold text-decoration-none"
                            style="font-size: 14.5px;">
@@ -946,7 +972,7 @@
             </div>
 
             <!-- ========================================================================= -->
-            <!-- TẦNG 1 · COMBO DỊCH VỤ MẪU (CHUẨN CV-DCMS)                     -->
+            <!-- [ROLE:BAC_SI | workflows] TẦNG 1 · COMBO DỊCH VỤ MẪU (CHUẨN CV-DCMS) -->
             <!-- ========================================================================= -->
             <div class="dv-grid-card mt-0" id="comboSectionCard">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-4 py-3 border-bottom" style="background: #f8fafc;">
@@ -955,6 +981,7 @@
                             <span>Combo dịch vụ mẫu</span>
                         </h2>
                     </div>
+                    <!-- [ROLE:BAC_SI | workflows] [WF-30] [Nút] Thêm Combo | [Thuần FE: gọi openComboModal(null) mở modal #comboEditorModal ở chế độ tạo mới] -->
                     <button type="button" class="btn btn-sm btn-outline-primary rounded-3 px-3 py-2 fw-semibold text-nowrap"
                             onclick="openComboModal(null)">
                         <i class="bi bi-plus-lg me-1"></i>Thêm Combo
@@ -962,6 +989,7 @@
                 </div>
 
                 <div class="table-responsive">
+                    <!-- [ROLE:BAC_SI | workflows] Bảng danh sách Combo dịch vụ mẫu -->
                     <table class="table mb-0 align-middle">
                         <thead class="table-light">
                             <tr class="small text-secondary text-uppercase">
@@ -1007,11 +1035,13 @@
                                 <td class="text-end align-top py-3 fw-bold text-primary text-nowrap"
                                     th:text="${c.totalBasePrice != null ? #numbers.formatInteger(c.totalBasePrice, 1, 'POINT') + ' đ' : '0 đ'}">0 đ</td>
                                 <td class="text-end pe-4 align-top py-3 text-nowrap">
+                                    <!-- [ROLE:BAC_SI | workflows] [WF-31] [Nút] Chỉnh sửa Combo | [Thuần FE: gọi openComboModal(comboId) nạp dữ liệu từ combosData và mở modal #comboEditorModal] -->
                                     <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 me-1"
                                             title="Chỉnh sửa Combo" th:data-id="${c.comboId}"
                                             onclick="openComboModal(Number(this.getAttribute('data-id')))">
                                         <i class="bi bi-pencil"></i>
                                     </button>
+                                    <!-- [ROLE:BAC_SI | workflows] [WF-32] [Nút] Xóa Combo | [Nối BE: DELETE /api/doctor/workflows/combos/{comboId} -> ClinicalWorkflowRestController#deleteCombo() -> ClinicalWorkflowServiceImpl#deleteCombo() | ServiceComboDTO] -->
                                     <button type="button" class="btn btn-sm btn-light text-secondary rounded-3"
                                             title="Xóa Combo" th:data-id="${c.comboId}"
                                             onclick="deleteCombo(Number(this.getAttribute('data-id')))">
@@ -1023,7 +1053,7 @@
                     </table>
                 </div>
 
-                <!-- FOOTER PHÂN TRANG chuẩn CV-DCMS CHO COMBO DỊCH VỤ MẪU -->
+                <!-- [ROLE:BAC_SI | workflows] FOOTER PHÂN TRANG chuẩn CV-DCMS CHO COMBO DỊCH VỤ MẪU -->
                 <div class="cv-pagination-footer">
                     <div class="cv-pagination-left">
                         Tổng số: <strong id="comboFooterTotalItems" th:text="${combos != null ? combos.size() : 0}">0</strong>
@@ -1031,6 +1061,7 @@
                     <div class="cv-pagination-right">
                         <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
+                            <!-- [ROLE:BAC_SI | workflows] [WF-33] [Bộ lọc] Số dòng/trang (Combo) | [Thuần FE: gọi changeComboPageSize() cập nhật số dòng phân trang client-side bảng Combo] -->
                             <select id="comboPageSizeSelect" class="form-select form-select-sm cv-page-size-select"
                                     aria-label="Số dòng Combo trên mỗi trang" onchange="changeComboPageSize(this.value)">
                                 <option value="10" selected>10</option>
@@ -1043,19 +1074,23 @@
                             <span id="comboFromItem" th:text="${combos != null and !#lists.isEmpty(combos) ? 1 : 0}">0</span> - <span id="comboToItem" th:text="${combos != null ? (combos.size() > 10 ? 10 : combos.size()) : 0}">0</span>
                         </div>
                         <div class="d-flex align-items-center gap-1">
+                            <!-- [ROLE:BAC_SI | workflows] [WF-34] [Nút] Trang đầu (Combo) | [Thuần FE: gọi goToComboPage(0) chuyển về trang đầu bảng Combo] -->
                             <a href="javascript:void(0)" id="comboNavFirst" class="cv-nav-btn disabled"
                                onclick="goToComboPage(0)" title="Trang đầu">
                                 <i class="bi bi-chevron-bar-left"></i>
                             </a>
+                            <!-- [ROLE:BAC_SI | workflows] [WF-35] [Nút] Trang trước (Combo) | [Thuần FE: gọi goToComboPage(comboCurrentPage - 1) lùi 1 trang bảng Combo] -->
                             <a href="javascript:void(0)" id="comboNavPrev" class="cv-nav-btn disabled"
                                onclick="goToComboPage(comboCurrentPage - 1)" title="Trang trước">
                                 <i class="bi bi-chevron-left"></i>
                             </a>
+                            <!-- [ROLE:BAC_SI | workflows] [WF-36] [Nút] Trang sau (Combo) | [Thuần FE: gọi goToComboPage(comboCurrentPage + 1) tiến 1 trang bảng Combo] -->
                             <a href="javascript:void(0)" id="comboNavNext" class="cv-nav-btn"
                                th:classappend="${combos == null or combos.size() <= 10} ? 'disabled' : ''"
                                onclick="goToComboPage(comboCurrentPage + 1)" title="Trang sau">
                                 <i class="bi bi-chevron-right"></i>
                             </a>
+                            <!-- [ROLE:BAC_SI | workflows] [WF-37] [Nút] Trang cuối (Combo) | [Thuần FE: gọi goToComboPage(comboTotalPages - 1) đến trang cuối bảng Combo] -->
                             <a href="javascript:void(0)" id="comboNavLast" class="cv-nav-btn"
                                th:classappend="${combos == null or combos.size() <= 10} ? 'disabled' : ''"
                                onclick="goToComboPage(comboTotalPages - 1)" title="Trang cuối">
@@ -1070,7 +1105,7 @@
 </div>
 
 <!-- ===================================================================== -->
-<!-- MODAL 1: XEM CHI TIẾT CÁC BƯỚC CỦA QUY TRÌNH (VIEW STEPS TIMELINE)     -->
+<!-- [ROLE:BAC_SI | workflows] MODAL 1: XEM CHI TIẾT CÁC BƯỚC CỦA QUY TRÌNH (VIEW STEPS TIMELINE) -->
 <!-- ===================================================================== -->
 <div class="modal fade" id="viewStepsModal" tabindex="-1" aria-labelledby="viewStepsModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -1092,6 +1127,7 @@
                         </div>
                     </div>
                 </div>
+                <!-- [ROLE:BAC_SI | workflows] [WF-38] [Nút] Đóng (X) modal Xem chi tiết quy trình | [Thuần FE: đóng modal #viewStepsModal (data-bs-dismiss="modal")] -->
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body p-4">
@@ -1109,11 +1145,13 @@
                 </h6>
 
                 <div id="viewStepsTimelineContainer">
-                    <!-- Dynamic Step Timeline Items -->
+                    <!-- [ROLE:BAC_SI | workflows] Dynamic Step Timeline Items -->
                 </div>
             </div>
             <div class="modal-footer border-top py-2 px-4 bg-light">
+                <!-- [ROLE:BAC_SI | workflows] [WF-39] [Nút] Đóng (Modal Xem chi tiết quy trình) | [Thuần FE: đóng modal #viewStepsModal (data-bs-dismiss="modal")] -->
                 <button type="button" class="btn btn-secondary px-4 rounded-pill fw-bold" data-bs-dismiss="modal">Đóng</button>
+                <!-- [ROLE:BAC_SI | workflows] [WF-40] [Nút] Chỉnh sửa quy trình này | [Nối BE: GET /doctor/workflows/{id}/edit -> ClinicalWorkflowController#editWorkflowPage() -> ClinicalWorkflowServiceImpl#getTemplateById() | Điều hướng qua openEditWorkflowModal(templateId)] -->
                 <button type="button" class="btn btn-primary px-4 rounded-pill fw-bold" id="btnEditFromView"
                         style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
                     <i class="bi bi-pencil-square me-1"></i>Chỉnh sửa quy trình này
@@ -1124,7 +1162,7 @@
 </div>
 
 <!-- ===================================================================== -->
-<!-- MODAL 3: TẠO / CHỈNH SỬA COMBO DỊCH VỤ MẪU (TẦNG 1 COMBO)            -->
+<!-- [ROLE:BAC_SI | workflows] MODAL 3: TẠO / CHỈNH SỬA COMBO DỊCH VỤ MẪU (TẦNG 1 COMBO) -->
 <!-- ===================================================================== -->
 <div class="modal fade" id="comboEditorModal" tabindex="-1" aria-labelledby="comboEditorModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -1139,6 +1177,7 @@
                         <h5 class="modal-title fw-bold mb-0 text-dark" id="comboEditorModalLabel">Cấu hình Combo dịch vụ mẫu</h5>
                     </div>
                 </div>
+                <!-- [ROLE:BAC_SI | workflows] [WF-41] [Nút] Đóng (X) modal Cấu hình Combo | [Thuần FE: đóng modal #comboEditorModal (data-bs-dismiss="modal")] -->
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body p-4">
@@ -1169,17 +1208,20 @@
 
                 <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="small fw-bold text-dark"><i class="bi bi-list-check text-primary me-1"></i>Dịch vụ thành phần trong Combo</span>
+                    <!-- [ROLE:BAC_SI | workflows] [WF-42] [Nút] Thêm dịch vụ vào gói | [Thuần FE: gọi addComboItemRow() chèn thêm dòng chọn dịch vụ thành phần vào #comboItemsContainer] -->
                     <button type="button" class="btn btn-sm btn-outline-primary rounded-3 px-3 py-1 fw-semibold" onclick="addComboItemRow()">
                         <i class="bi bi-plus-lg me-1"></i>Thêm dịch vụ vào gói
                     </button>
                 </div>
 
                 <div id="comboItemsContainer" class="d-flex flex-column gap-2">
-                    <!-- Dynamic combo service rows -->
+                    <!-- [ROLE:BAC_SI | workflows] Dynamic combo service rows -->
                 </div>
             </div>
             <div class="modal-footer border-top py-3 px-4 bg-light d-flex justify-content-between align-items-center">
+                <!-- [ROLE:BAC_SI | workflows] [WF-43] [Nút] Hủy bỏ (Modal Combo) | [Thuần FE: đóng modal #comboEditorModal (data-bs-dismiss="modal")] -->
                 <button type="button" class="btn btn-outline-secondary px-4 rounded-3 fw-semibold" data-bs-dismiss="modal">Hủy bỏ</button>
+                <!-- [ROLE:BAC_SI | workflows] [WF-44] [Nút] Lưu Combo dịch vụ | [Nối BE: POST /api/doctor/workflows/combos -> ClinicalWorkflowRestController#saveCombo() -> ClinicalWorkflowServiceImpl#saveCombo() | ServiceComboDTO] -->
                 <button type="button" class="btn btn-primary px-4 rounded-3 fw-bold" onclick="saveComboForm()"
                         style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
                     <i class="bi bi-check-circle-fill me-1"></i>Lưu Combo dịch vụ
@@ -1190,7 +1232,7 @@
 </div>
 
 <!-- ===================================================================== -->
-<!-- MODAL 4: XEM TRƯỚC KHUNG THAO TÁC & THÊM CỘT MẪU (ADMIN)             -->
+<!-- [ROLE:BAC_SI | workflows] MODAL 4: XEM TRƯỚC KHUNG THAO TÁC & THÊM CỘT MẪU (ADMIN) -->
 <!-- ===================================================================== -->
 <div class="modal fade" id="framePreviewModal" tabindex="-1" aria-labelledby="framePreviewModalTitle" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
@@ -1206,6 +1248,7 @@
                         <div class="small text-secondary" id="framePreviewModalSubtitle">Giao diện bác sĩ sử dụng khi thao tác từng bước tại ghế</div>
                     </div>
                 </div>
+                <!-- [ROLE:BAC_SI | workflows] [WF-45] [Nút] Đóng (X) modal Xem trước Khung | [Thuần FE: đóng modal #framePreviewModal (data-bs-dismiss="modal")] -->
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body p-4">
@@ -1213,18 +1256,18 @@
                 <div id="framePreviewSuccessBox" class="alert alert-success d-none py-2 px-3 small mb-3" role="status"></div>
 
                 <div class="row g-4 align-items-start">
-                    <!-- CỘT TRÁI: XEM TRƯỚC KHUNG BÁC SĨ THAO TÁC -->
+                    <!-- [ROLE:BAC_SI | workflows] CỘT TRÁI: XEM TRƯỚC KHUNG BÁC SĨ THAO TÁC -->
                     <div class="col-lg-7">
                         <div class="d-flex align-items-center justify-content-between mb-2">
                             <span class="small fw-bold text-dark"><i class="bi bi-eye text-primary me-1"></i>Xem trước giao diện bác sĩ tại ghế</span>
                             <span class="badge bg-light text-secondary border" style="font-size: 11px;">Chế độ xem trước</span>
                         </div>
                         <div id="framePreviewLiveCanvas" class="p-3 rounded-4 border bg-white shadow-sm">
-                            <!-- Rendered dynamically by JS -->
+                            <!-- [ROLE:BAC_SI | workflows] Rendered dynamically by JS -->
                         </div>
                     </div>
 
-                    <!-- CỘT PHẢI: DANH SÁCH & THÊM CỘT MẪU CHO KHUNG -->
+                    <!-- [ROLE:BAC_SI | workflows] CỘT PHẢI: DANH SÁCH & THÊM CỘT MẪU CHO KHUNG -->
                     <div class="col-lg-5">
                         <div class="p-3 rounded-4 border bg-light">
                             <div class="d-flex align-items-center justify-content-between mb-2">
@@ -1232,7 +1275,7 @@
                                 <span class="badge bg-white text-secondary border" id="frameTemplateFieldsCountBadge" style="font-size: 11px;">0 cột</span>
                             </div>
                             <div id="frameTemplateFieldsList" class="d-flex flex-column gap-2 mb-3">
-                                <!-- Rendered dynamically by JS -->
+                                <!-- [ROLE:BAC_SI | workflows] Rendered dynamically by JS -->
                             </div>
 
                             <div th:if="${canManageWorkflowTemplates == true}" class="border-top pt-3 mt-2">
@@ -1263,6 +1306,7 @@
                                     </div>
                                 </div>
                                 <div class="d-flex justify-content-end">
+                                    <!-- [ROLE:BAC_SI | workflows] [WF-46] [Nút] Thêm cột mẫu | [Thuần FE: gọi addDraftFrameField() thêm cột/trường mẫu nháp vào draftFrameFields và render lại xem trước] -->
                                     <button type="button" class="btn btn-sm btn-outline-primary rounded-3 px-3 py-1 fw-semibold"
                                             onclick="addDraftFrameField()">
                                         <i class="bi bi-plus-lg me-1"></i>Thêm cột mẫu
@@ -1277,7 +1321,9 @@
                 </div>
             </div>
             <div class="modal-footer border-top py-3 px-4 bg-light d-flex justify-content-between align-items-center">
+                <!-- [ROLE:BAC_SI | workflows] [WF-47] [Nút] Đóng (Modal Xem trước Khung) | [Thuần FE: đóng modal #framePreviewModal (data-bs-dismiss="modal")] -->
                 <button type="button" class="btn btn-outline-secondary px-4 rounded-3 fw-semibold" data-bs-dismiss="modal">Đóng</button>
+                <!-- [ROLE:BAC_SI | workflows] [WF-48] [Nút] Lưu cấu hình khung | [Nối BE: PUT /api/doctor/workflows/frames/{frameKey}/fields -> ClinicalWorkflowRestController#saveFrameCustomFields() -> ClinicalWorkflowServiceImpl#saveFrameCustomFields() | WorkflowStepDTO.CustomFieldDTO] -->
                 <button th:if="${canManageWorkflowTemplates == true}"
                         type="button" id="btnSaveFrameTemplateFields"
                         class="btn btn-primary px-4 rounded-3 fw-bold"
@@ -1290,7 +1336,7 @@
     </div>
 </div>
 
-<!-- Service template cache for Combo Modal JS -->
+<!-- [ROLE:BAC_SI | workflows] Service template cache for Combo Modal JS -->
 <select id="comboServiceCatalogTemplate" class="d-none" aria-hidden="true">
     <option value="">-- Chọn dịch vụ phòng khám --</option>
     <option th:each="s : ${activeServices}" th:value="${s.serviceId}"
@@ -1539,6 +1585,7 @@
             const versionText = 'v' + (wf.versionNumber || 1) + '.0';
             const cleanName = formatProcedureName(wf.templateName);
 
+            // [ROLE:BAC_SI | workflows] [WF-49] [Nút] Xem / Số bước chuẩn / Chỉnh sửa / Xóa quy trình (render động JS) | [Nối BE: GET /api/doctor/workflows/{id}, GET /doctor/workflows/{id}/edit, DELETE /api/doctor/workflows/{id} -> ClinicalWorkflowRestController & ClinicalWorkflowController -> ClinicalWorkflowServiceImpl | WorkflowTemplateResponseDTO]
             html += `
                 <tr class="dv-data-row" id="wf-row-${wf.templateId}">
                     <td class="ps-4">
@@ -1871,6 +1918,7 @@
             const statusPill = c.status === 'INACTIVE'
                 ? '<span class="badge rounded-pill bg-secondary-subtle text-secondary">Tạm ngưng</span>'
                 : '';
+            // [ROLE:BAC_SI | workflows] [WF-50] [Nút] Chỉnh sửa Combo & Xóa Combo (render động JS) | [Nối BE: DELETE /api/doctor/workflows/combos/{comboId} -> ClinicalWorkflowRestController#deleteCombo() -> ClinicalWorkflowServiceImpl#deleteCombo(); Chỉnh sửa thuần FE mở #comboEditorModal | ServiceComboDTO]
             return `
                 <tr>
                     <td class="ps-4 align-top py-3">
@@ -1927,6 +1975,7 @@
         const templateOpts = document.getElementById('comboServiceCatalogTemplate')?.innerHTML || '';
         const row = document.createElement('div');
         row.className = 'combo-item-row border rounded-3 p-2 bg-light d-flex flex-wrap align-items-center gap-2';
+        // [ROLE:BAC_SI | workflows] [WF-51] [Nút] Gỡ dịch vụ khỏi gói Combo (render động JS) | [Thuần FE: xóa dòng .combo-item-row khỏi #comboItemsContainer]
         row.innerHTML = `
             <select class="form-select form-select-sm combo-item-service flex-grow-1" style="min-width: 240px;">
                 ${templateOpts}
@@ -2242,6 +2291,7 @@
             const sub = f.type === 'select'
                 ? `Lựa chọn: ${(f.options || []).join(', ')}`
                 : (f.placeholder ? `Gợi ý: ${f.placeholder}` : 'Không có gợi ý');
+            // [ROLE:BAC_SI | workflows] [WF-52] [Nút] Xóa cột mẫu nháp (render động JS) | [Thuần FE: gọi removeDraftFrameField(idx) xóa trường khỏi draftFrameFields và render lại xem trước]
             return `
                 <div class="p-2 rounded-3 border bg-white d-flex align-items-start justify-content-between gap-2">
                     <div style="min-width: 0;">

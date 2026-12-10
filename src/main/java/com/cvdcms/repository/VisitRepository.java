@@ -368,6 +368,8 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
                             @Param("excludeVisitId") Long excludeVisitId,
                             @Param("statuses") java.util.Collection<VisitStatus> statuses);
 
+    long countByPrimaryDoctor_StaffIdAndStatusIn(Long doctorId, Collection<VisitStatus> statuses);
+
     @Query("""
         SELECT COUNT(v) FROM Visit v
         WHERE v.chairId = :chairId

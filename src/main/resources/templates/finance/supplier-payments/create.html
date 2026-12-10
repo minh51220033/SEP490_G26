@@ -273,6 +273,7 @@
         <main class="app-content finance-page">
             <div id="spvToast" class="alert alert-success alert-dismissible fade show mb-3" role="alert" style="display: none;">
                 <i class="bi bi-check-circle-fill me-2"></i><span id="spvToastText"></span>
+                <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-1] [Nút] Đóng thông báo nhanh (Toast) | [Thuần FE: ẩn khối #spvToast] -->
                 <button type="button" class="btn-close" onclick="document.getElementById('spvToast').style.display='none'"></button>
             </div>
 
@@ -282,11 +283,13 @@
                         <h1 class="spv-title">Phiếu thanh toán Nhà cung cấp</h1>
                         <p class="spv-sub">Đối soát công nợ nhập kho vật tư theo chi nhánh và xác nhận chữ ký kế toán</p>
                     </div>
+                    <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-2] [Link] Quay lại | [Nối BE: GET /supplier-payments (hoặc returnUrl nội bộ) -> SupplierPaymentPageController#listSupplierPayments() / supplierPaymentDetail() | SupplierDebtSummaryDTO] -->
                     <a th:href="${returnUrl}" class="btn btn-sm btn-light border text-secondary rounded-pill px-3 d-inline-flex align-items-center gap-1">
                         <i class="bi bi-arrow-left"></i><span>Quay lại</span>
                     </a>
                 </div>
 
+                <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-3] [Form] Lập phiếu thanh toán Nhà cung cấp | [Nối BE: POST /supplier-payments/pay -> SupplierPaymentPageController#createSupplierPayment() -> SupplierPaymentServiceImpl#createPaymentForFinance() | SupplierPaymentCreateDTO, SupplierPaymentResponseDTO, FinancialTransaction] -->
                 <form id="spVoucherForm" novalidate>
                     <div id="spvInlineError" class="alert alert-danger py-2 px-3 small mb-3" style="display: none;">
                         <i class="bi bi-exclamation-circle me-1"></i><span id="spvInlineErrorText"></span>
@@ -321,6 +324,7 @@
 
                                 <div class="col-md-6">
                                     <label for="spvBranchId" class="spv-field-label">Chi nhánh chi trả <span class="text-danger">*</span></label>
+                                    <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-4] [Bộ lọc] Chi nhánh chi trả (tải lại NCC theo chi nhánh) | [Nối BE: GET /supplier-payments/create -> SupplierPaymentPageController#createSupplierPaymentPage() -> SupplierPaymentServiceImpl#getDebtSummariesForFinance() | SupplierDebtSummaryDTO] -->
                                     <select id="spvBranchId" class="form-select spv-control" required>
                                         <option th:each="b : ${branches}"
                                                 th:value="${b.branchId}"
@@ -332,6 +336,7 @@
                                 <!-- Hàng 2: Nhà cung cấp & Phiếu nhập đối ứng -->
                                 <div class="col-md-6">
                                     <label for="spvSupplierId" class="spv-field-label">Nhà cung cấp <span class="text-danger">*</span></label>
+                                    <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-5] [Bộ lọc] Nhà cung cấp (nạp phiếu nhập chưa tất toán) | [Nối BE: GET /supplier-payments/api/unpaid-receipts -> SupplierPaymentPageController#getUnpaidReceipts() -> SupplierPaymentServiceImpl#getUnpaidReceiptsForFinance() | StockReceiptResponseDTO] -->
                                     <select id="spvSupplierId" class="form-select spv-control" required autofocus>
                                         <option value="">-- Chọn nhà cung cấp đang có công nợ --</option>
                                         <option th:each="s : ${payableSuppliers}"
@@ -365,6 +370,7 @@
                                 <div class="col-md-6">
                                     <div class="d-flex justify-content-between align-items-center mb-1">
                                         <label for="spvAmount" class="spv-field-label m-0">Số tiền thanh toán (VNĐ) <span class="text-danger">*</span></label>
+                                        <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-6] [Nút] Trả hết nợ | [Thuần FE: gọi fillSpvMaxDebt() điền công nợ tối đa vào ô số tiền và cập nhật bản xem trước] -->
                                         <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none fw-semibold" onclick="fillSpvMaxDebt()">
                                             Trả hết nợ
                                         </button>
@@ -486,10 +492,13 @@
 
                     <!-- Footer buttons: Secondary trái -> Tonal -> Primary phải -->
                     <div class="spv-footer-actions">
+                        <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-7] [Link] Đóng | [Nối BE: GET /supplier-payments (hoặc returnUrl nội bộ) -> SupplierPaymentPageController#listSupplierPayments() / supplierPaymentDetail() | SupplierDebtSummaryDTO] -->
                         <a th:href="${returnUrl}" class="spv-btn-close">Đóng</a>
+                        <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-8] [Nút] Lưu và tiếp tục | [Nối BE: POST /supplier-payments/pay -> SupplierPaymentPageController#createSupplierPayment() -> SupplierPaymentServiceImpl#createPaymentForFinance() | SupplierPaymentCreateDTO, SupplierPaymentResponseDTO] -->
                         <button type="button" id="spvSaveAndContinueBtn" class="spv-btn-tonal">
                             Lưu và tiếp tục
                         </button>
+                        <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-9] [Nút] Lưu phiếu thanh toán | [Nối BE: POST /supplier-payments/pay -> SupplierPaymentPageController#createSupplierPayment() -> SupplierPaymentServiceImpl#createPaymentForFinance() | SupplierPaymentCreateDTO, SupplierPaymentResponseDTO, FinancialTransaction] -->
                         <button type="submit" id="spvSaveBtn" class="spv-btn-primary">
                             <i class="bi bi-check2-circle"></i> Lưu phiếu thanh toán
                         </button>
@@ -631,6 +640,7 @@
                 if (selectedRecId && String(r.receiptId) === selectedRecId) {
                     tr.className = 'is-active';
                 }
+                // [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-10] [Nút] Chọn phiếu nhập đối ứng | [Thuần FE: nút tạo động trong renderReceiptsTable() chọn phiếu nhập vào #spvReceiptId và gọi onReceiptChanged(true)]
                 tr.innerHTML = `
                     <td class="fw-bold text-primary font-monospace">${r.receiptCode || ''}</td>
                     <td>${fmtVnDateShort(r.receiptDate)}</td>

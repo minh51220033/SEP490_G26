@@ -3,24 +3,33 @@ package com.cvdcms.service;
 import com.cvdcms.DTO.LinkableUserDTO;
 import com.cvdcms.DTO.StaffAssignmentDTO;
 import com.cvdcms.DTO.StaffFormDTO;
+import com.cvdcms.entity.Appointment;
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.StaffProfile;
+import com.cvdcms.entity.StaffShift;
 import com.cvdcms.entity.User;
+import com.cvdcms.entity.enums.AppointmentStatus;
 import com.cvdcms.entity.enums.AssignmentStatus;
 import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.entity.enums.UserType;
+import com.cvdcms.entity.enums.VisitStatus;
 import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
+import com.cvdcms.repository.AppointmentRepository;
 import com.cvdcms.repository.BranchRepository;
 import com.cvdcms.repository.StaffProfileRepository;
+import com.cvdcms.repository.StaffShiftRepository;
 import com.cvdcms.repository.UserRepository;
+import com.cvdcms.repository.VisitRepository;
 import com.cvdcms.security.RbacCatalog;
 import com.cvdcms.security.RbacCatalog.RoleView;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -72,6 +81,16 @@ public class StaffProfileService {
     private final BranchRepository branchRepository;
     private final UserRepository userRepository;
 
+    @Autowired(required = false)
+    private StaffShiftRepository staffShiftRepository;
+
+    @Autowired(required = false)
+    private AppointmentRepository appointmentRepository;
+
+    @Autowired(required = false)
+    private VisitRepository visitRepository;
+
+    @Autowired
     public StaffProfileService(
             StaffProfileRepository staffRepository,
             BranchRepository branchRepository,
@@ -527,11 +546,22 @@ public class StaffProfileService {
             }
         }
 
+        RoleView currentRole = resolveCurrentStaffRole(staff, activeAssignments);
+        boolean wasDoctor = currentRole != null && (ROLE_DOCTOR.equalsIgnoreCase(currentRole.getRoleName())
+                || "DOCTOR".equalsIgnoreCase(currentRole.getRoleName()));
+
         RoleView fixedRole = selectedRoleDef != null
                 ? RbacCatalog.toSyntheticRole(selectedRoleDef)
-                : resolveCurrentStaffRole(staff, activeAssignments);
+                : currentRole;
         boolean isDoctor = fixedRole != null && (ROLE_DOCTOR.equalsIgnoreCase(fixedRole.getRoleName())
                 || "DOCTOR".equalsIgnoreCase(fixedRole.getRoleName()));
+
+        if (wasDoctor && !isDoctor) {
+            validateNoUpcomingDoctorCommitments(staff, "đổi vai trò");
+        }
+        if (wasDoctor && dto.getStatus() == StaffStatus.INACTIVE) {
+            validateNoUpcomingDoctorCommitments(staff, "chuyển trạng thái nghỉ việc");
+        }
 
         if (isDoctor && trimToNull(dto.getPracticeLicenseNo()) == null) {
             throw new IllegalArgumentException("Bác sĩ bắt buộc phải có số chứng chỉ hành nghề (CCHN).");
@@ -542,12 +572,11 @@ public class StaffProfileService {
         if (selectedRoleDef != null) {
             final RbacCatalog.RoleDef targetRole = selectedRoleDef;
             allVos.stream()
-                    .filter(a -> a != null && a.getStatus() == AssignmentStatus.ACTIVE && Boolean.TRUE.equals(a.getIsPrimary()))
-                    .findFirst()
-                    .ifPresent(primary -> {
-                        primary.setRoleId(targetRole.getId());
-                        primary.setRoleCode(targetRole.getCode());
-                        primary.setRoleDisplayName(targetRole.getDisplayName());
+                    .filter(a -> a != null && a.getStatus() == AssignmentStatus.ACTIVE)
+                    .forEach(activeAssign -> {
+                        activeAssign.setRoleId(targetRole.getId());
+                        activeAssign.setRoleCode(targetRole.getCode());
+                        activeAssign.setRoleDisplayName(targetRole.getDisplayName());
                     });
         }
 
@@ -580,12 +609,73 @@ public class StaffProfileService {
             throw new IllegalArgumentException("Trạng thái không hợp lệ.");
         }
         StaffProfile staff = getStaffById(staffId);
+        if (status == StaffStatus.INACTIVE) {
+            List<StaffBranchAssignmentView> activeAssignments = buildAssignments(staff, null, true);
+            RoleView currentRole = resolveCurrentStaffRole(staff, activeAssignments);
+            boolean isDoc = currentRole != null && (ROLE_DOCTOR.equalsIgnoreCase(currentRole.getRoleName())
+                    || "DOCTOR".equalsIgnoreCase(currentRole.getRoleName()));
+            if (isDoc) {
+                validateNoUpcomingDoctorCommitments(staff, "chuyển trạng thái nghỉ việc");
+            }
+        }
         staff.setStatus(status);
         staffRepository.save(staff);
 
         if (staff.getUser() != null) {
             syncUserStatusWithStaff(staff.getUser(), status);
             userRepository.save(staff.getUser());
+        }
+    }
+
+    private void validateNoUpcomingDoctorCommitments(StaffProfile staff, String actionLabel) {
+        LocalDate today = LocalDate.now();
+        LocalTime now = LocalTime.now();
+
+        if (staffShiftRepository != null) {
+            long upcomingRoomShifts = staffShiftRepository
+                    .findByStaffAndDateRangeWithDetails(staff.getStaffId(), today, today.plusYears(2)).stream()
+                    .filter(s -> s != null && "ACTIVE".equalsIgnoreCase(s.getStatus()) && s.getRoomResourceId() != null)
+                    .filter(s -> s.getShiftDate() != null && (s.getShiftDate().isAfter(today)
+                            || (s.getShiftDate().equals(today) && (s.getEndTime() == null || s.getEndTime().isAfter(now)))))
+                    .count();
+            if (upcomingRoomShifts > 0) {
+                throw new IllegalArgumentException(
+                        "Không thể " + actionLabel + " của bác sĩ " + staff.getFullName() + " vì đang có "
+                                + upcomingRoomShifts
+                                + " ca trực phòng khám sắp tới. Vui lòng gỡ hoặc thay thế bác sĩ trên Bảng phân ca trước.");
+            }
+        }
+
+        if (appointmentRepository != null) {
+            List<Appointment> activeAppts = appointmentRepository.findAffectedAppointments(
+                    staff.getStaffId(),
+                    today,
+                    today.plusYears(2),
+                    List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED, AppointmentStatus.CHECKED_IN));
+            if (!activeAppts.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "Không thể " + actionLabel + " của bác sĩ " + staff.getFullName() + " vì đang có "
+                                + activeAppts.size()
+                                + " lịch hẹn khám chưa hoàn tất. Vui lòng điều chuyển bác sĩ phụ trách các lịch hẹn này trước.");
+            }
+        }
+
+        if (visitRepository != null) {
+            long activeVisits = visitRepository.countByPrimaryDoctor_StaffIdAndStatusIn(
+                    staff.getStaffId(),
+                    List.of(
+                            VisitStatus.WAITING,
+                            VisitStatus.IN_EXAM,
+                            VisitStatus.WAITING_PARACLINICAL,
+                            VisitStatus.WAITING_RESULT,
+                            VisitStatus.IN_TREATMENT
+                    ));
+            if (activeVisits > 0) {
+                throw new IllegalArgumentException(
+                        "Không thể " + actionLabel + " của bác sĩ " + staff.getFullName() + " vì đang phụ trách "
+                                + activeVisits
+                                + " lượt khám đang chờ/đang điều trị chưa hoàn tất. Vui lòng hoàn tất hoặc bàn giao sang bác sĩ khác trước.");
+            }
         }
     }
 
@@ -692,6 +782,8 @@ public class StaffProfileService {
             throw new IllegalArgumentException("Phân công này đã kết thúc.");
         }
 
+        validateNoUpcomingBranchCommitments(staff, vo.getBranchId(), vo.getBranchName());
+
         boolean wasPrimary = Boolean.TRUE.equals(vo.getIsPrimary());
         vo.setStatus(AssignmentStatus.ENDED);
         vo.setIsPrimary(false);
@@ -705,6 +797,67 @@ public class StaffProfileService {
         }
         staffRepository.save(staff);
         syncUserManagedBranchesFromStaff(staff);
+    }
+
+    private void validateNoUpcomingBranchCommitments(StaffProfile staff, Long branchId, String branchName) {
+        if (staff == null || staff.getStaffId() == null || branchId == null) {
+            return;
+        }
+        String label = (branchName != null && !branchName.isBlank()) ? branchName : ("chi nhánh #" + branchId);
+        LocalDate today = LocalDate.now();
+        LocalTime now = LocalTime.now();
+
+        if (staffShiftRepository != null) {
+            long upcomingShifts = staffShiftRepository
+                    .findByBranchAndDateRangeWithDetails(branchId, today, today.plusYears(2)).stream()
+                    .filter(s -> s != null && "ACTIVE".equalsIgnoreCase(s.getStatus()))
+                    .filter(s -> s.getStaff() != null && Objects.equals(staff.getStaffId(), s.getStaff().getStaffId()))
+                    .filter(s -> s.getShiftDate() != null && (s.getShiftDate().isAfter(today)
+                            || (s.getShiftDate().equals(today) && (s.getEndTime() == null || s.getEndTime().isAfter(now)))))
+                    .count();
+            if (upcomingShifts > 0) {
+                throw new IllegalArgumentException(
+                        "Không thể kết thúc phân công tại " + label + " vì nhân sự đang có "
+                                + upcomingShifts
+                                + " ca trực sắp tới tại cơ sở này. Vui lòng gỡ hoặc thay thế trên Bảng phân ca trước.");
+            }
+        }
+
+        if (appointmentRepository != null) {
+            long activeAppts = appointmentRepository.findAffectedAppointments(
+                            staff.getStaffId(),
+                            today,
+                            today.plusYears(2),
+                            List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED, AppointmentStatus.CHECKED_IN))
+                    .stream()
+                    .filter(a -> a.getBranch() != null && Objects.equals(branchId, a.getBranch().getBranchId()))
+                    .count();
+            if (activeAppts > 0) {
+                throw new IllegalArgumentException(
+                        "Không thể kết thúc phân công tại " + label + " vì bác sĩ đang có "
+                                + activeAppts
+                                + " lịch hẹn khám chưa hoàn tất tại cơ sở này. Vui lòng điều chuyển bác sĩ trước.");
+            }
+        }
+
+        if (visitRepository != null) {
+            int activeVisits = visitRepository.findActiveExamsForDoctorAtBranch(
+                    branchId,
+                    staff.getStaffId(),
+                    List.of(
+                            VisitStatus.WAITING,
+                            VisitStatus.IN_EXAM,
+                            VisitStatus.WAITING_PARACLINICAL,
+                            VisitStatus.WAITING_RESULT,
+                            VisitStatus.IN_TREATMENT
+                    )).size();
+            if (activeVisits > 0) {
+                throw new IllegalArgumentException(
+                        "Không thể kết thúc phân công tại " + label + " vì bác sĩ đang phụ trách "
+                                + activeVisits
+                                + " lượt khám đang mở tại cơ sở này. Vui lòng hoàn tất hoặc bàn giao trước.");
+            }
+        }
     }
 
     @Transactional

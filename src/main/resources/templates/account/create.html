@@ -55,6 +55,7 @@
                         </div>
                     </div>
 
+                    <!-- [ROLE:ADMIN | account/create.html] [ACC-CRT-01] [Form] create | [Nối BE: POST /accounts/create] -->
                     <form th:action="@{/accounts/create}" th:object="${accountCreateDTO}" method="post">
                         <input type="hidden" name="staffId" th:value="${linkedStaff != null ? linkedStaff.staffId : null}">
                         <div class="row g-4">
@@ -237,6 +238,7 @@
                                 <a th:href="@{/accounts}" class="btn btn-outline-secondary">
                                     <i class="bi bi-x-circle me-1"></i> Hủy bỏ
                                 </a>
+                                <!-- [ROLE:ADMIN | account/create.html] [ACC-CRT-02] [Button] Tạo tài khoản | [Nối BE: Submit form] -->
                                 <button type="submit" class="btn btn-primary px-4">
                                     <i class="bi bi-check-lg me-1"></i> Tạo tài khoản
                                 </button>

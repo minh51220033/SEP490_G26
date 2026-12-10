@@ -33,6 +33,7 @@
                     </p>
                 </div>
 
+                <!-- [ROLE:ADMIN | admin/services/form] [SVF-1] [Link] Danh sách dịch vụ | [Nối BE: GET /admin/services -> AdminServiceCatalogController#listServices() -> ServiceCatalogServiceImpl#getAllServices() | Service] -->
                 <a th:href="@{/admin/services}"
                    class="btn btn-outline-secondary">
                     <i class="bi bi-arrow-left" aria-hidden="true"></i>
@@ -45,12 +46,14 @@
                  role="alert"
                  th:if="${#lists.isEmpty(categories)}">
                 Chưa có nhóm dịch vụ đang hoạt động.
+                <!-- [ROLE:ADMIN | admin/services/form] [SVF-2] [Link] Tạo hoặc kích hoạt nhóm dịch vụ | [Nối BE: GET /admin/services -> AdminServiceCatalogController#listServices() -> ServiceCatalogServiceImpl#getAllServices() | ServiceCategoryDTO] -->
                 <a th:href="@{/admin/services}" class="alert-link">
                     Tạo hoặc kích hoạt nhóm dịch vụ
                 </a>
                 trước khi thêm dịch vụ.
             </div>
 
+            <!-- [ROLE:ADMIN | admin/services/form] [SVF-3] [Form] Thêm / Sửa dịch vụ | [Nối BE: POST /admin/services (hoặc POST /admin/services/{serviceId}/update) -> AdminServiceCatalogController#createService() / #updateService() -> ServiceCatalogServiceImpl#createService() / #updateService() | ServiceCreateDTO, ServiceUpdateDTO, Service] -->
             <form id="serviceFormElement"
                   th:object="${serviceForm}"
                   th:action="@{${isEdit ? '/admin/services/' + serviceId + '/update' : '/admin/services'}}"
@@ -294,6 +297,7 @@
                                                 Hỗ trợ định dạng JPG, JPEG, PNG, WEBP (tối đa 5MB). Nhấn hoặc kéo thả ảnh vào đây.
                                             </div>
                                         </div>
+                                        <!-- [ROLE:ADMIN | admin/services/form] [SVF-4] [Nút] Chọn ảnh từ máy tính | [Nối BE: POST /admin/services/upload/image -> AdminServiceCatalogController#uploadServiceImage() | Service (qua service-editor.js)] -->
                                         <button type="button"
                                                 id="selectServiceImageBtn"
                                                 class="btn btn-sm btn-outline-primary">
@@ -317,12 +321,14 @@
                                                 Ảnh này sẽ hiển thị trên danh mục quản trị và trang bảng giá dịch vụ của khách hàng.
                                             </div>
                                             <div class="d-flex flex-wrap gap-2">
+                                                <!-- [ROLE:ADMIN | admin/services/form] [SVF-5] [Nút] Thay đổi ảnh | [Nối BE: POST /admin/services/upload/image -> AdminServiceCatalogController#uploadServiceImage() | Service (qua service-editor.js)] -->
                                                 <button type="button"
                                                         id="changeServiceImageBtn"
                                                         class="btn btn-sm btn-outline-primary">
                                                     <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>
                                                     Thay đổi ảnh
                                                 </button>
+                                                <!-- [ROLE:ADMIN | admin/services/form] [SVF-6] [Nút] Xóa ảnh | [Thuần FE: xóa ảnh xem trước và reset #imageUrl qua service-editor.js] -->
                                                 <button type="button"
                                                         id="removeServiceImageBtn"
                                                         class="btn btn-sm btn-outline-danger">
@@ -568,6 +574,7 @@
                 <!-- THAO TÁC -->
                 <div class="d-flex flex-wrap gap-2 mb-4">
 
+                    <!-- [ROLE:ADMIN | admin/services/form] [SVF-7] [Nút] Lưu thay đổi / Thêm dịch vụ | [Nối BE: POST /admin/services (hoặc POST /admin/services/{serviceId}/update) -> AdminServiceCatalogController#createService() / #updateService() -> ServiceCatalogServiceImpl#createService() / #updateService() | ServiceCreateDTO, ServiceUpdateDTO, Service] -->
                     <button type="submit"
                             class="btn btn-primary"
                             th:disabled="${#lists.isEmpty(categories)}">
@@ -579,11 +586,13 @@
                         </span>
                     </button>
 
+                    <!-- [ROLE:ADMIN | admin/services/form] [SVF-8] [Nút] Hủy | [Nối BE: GET /admin/services -> AdminServiceCatalogController#listServices() -> ServiceCatalogServiceImpl#getAllServices() | Service] -->
                     <a th:href="@{/admin/services}"
                        class="btn btn-outline-secondary">
                         Hủy
                     </a>
 
+                    <!-- [ROLE:ADMIN | admin/services/form] [SVF-9] [Nút] Cấu hình kỹ thuật | [Nối BE: GET /admin/services/{serviceId}/config -> AdminServiceCatalogController#showTechnicalConfigForm() -> ServiceCatalogServiceImpl#getServiceTechnicalConfig() | Service, ServiceTechnicalConfigDTO] -->
                     <a th:if="${isEdit}"
                        th:href="@{/admin/services/{id}/config(id=${serviceId})}"
                        class="btn btn-outline-primary">
@@ -632,6 +641,7 @@
                             </select>
                         </div>
                         <div class="col-md-3">
+                            <!-- [ROLE:ADMIN | admin/services/form] [SVF-10] [Nút] Thêm yêu cầu | [Nối BE: POST /admin/api/resources/services/{serviceId}/requirements -> AdminResourceMasterRestController#addServiceRequirement() -> ResourceAssignmentAdminService#addServiceRequirement() | ServiceResourceRequirementView] -->
                             <button type="button" id="btnAddServiceReq" class="btn btn-sm btn-primary w-100">Thêm yêu cầu</button>
                         </div>
                     </div>

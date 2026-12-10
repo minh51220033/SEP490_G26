@@ -253,7 +253,7 @@ public class AdminResourceMasterRestController {
             @RequestParam(required = false) DoctorAssignmentStatus status,
             HttpSession session,
             Authentication auth) {
-        requireAdminRole(session, auth);
+        requireStaffManagePermission(session, auth);
         requireBranchAccess(branchId, session, auth);
         var saved = assignmentAdminService.assignDoctorRoom(
                 branchId, staffId, roomId, isPrimary, effectiveFrom, effectiveTo, status);
@@ -266,7 +266,13 @@ public class AdminResourceMasterRestController {
     @DeleteMapping("/doctors/room-assignments/{assignmentId}")
     public Map<String, Object> revokeRoomAssignment(
             @PathVariable Long assignmentId, HttpSession session, Authentication auth) {
-        requireAdminRole(session, auth);
+        requireStaffManagePermission(session, auth);
+        Long targetBranchId = assignmentAdminService.findRoomAssignmentBranchId(assignmentId);
+        if (targetBranchId != null) {
+            requireBranchAccess(targetBranchId, session, auth);
+        } else {
+            requireSystemAdmin(session, auth);
+        }
         var revoked = assignmentAdminService.revokeRoomAssignment(assignmentId);
         return Map.of("assignmentId", revoked.getAssignmentId(), "status", revoked.getStatus().name());
     }
@@ -278,7 +284,7 @@ public class AdminResourceMasterRestController {
             @RequestBody(required = false) RoomSyncPayload payload,
             HttpSession session,
             Authentication auth) {
-        requireAdminRole(session, auth);
+        requireStaffManagePermission(session, auth);
         requireBranchAccess(branchId, session, auth);
         List<Long> roomIds = payload != null && payload.roomIds() != null ? payload.roomIds() : List.of();
         var active = assignmentAdminService.syncDoctorRooms(branchId, staffId, roomIds);
@@ -290,9 +296,15 @@ public class AdminResourceMasterRestController {
 
     @GetMapping("/doctors/{staffId}/services")
     public List<Map<String, Object>> listDoctorServices(
-            @PathVariable Long staffId, HttpSession session, Authentication auth) {
+            @PathVariable Long staffId,
+            @RequestParam(required = false) Long branchId,
+            HttpSession session,
+            Authentication auth) {
         requireAdminOrSelfDoctor(staffId, session, auth);
-        return assignmentAdminService.getAllServicePermissionsByStaff(staffId).stream()
+        if (branchId != null) {
+            requireBranchAccess(branchId, session, auth);
+        }
+        return assignmentAdminService.getAllServicePermissionsByStaff(staffId, branchId).stream()
                 .map(p -> Map.<String, Object>of(
                         "permissionId", p.getPermissionId(),
                         "serviceId", p.getService().getServiceId(),
@@ -314,9 +326,11 @@ public class AdminResourceMasterRestController {
             @RequestParam(required = false) String note,
             HttpSession session,
             Authentication auth) {
-        requireAdminRole(session, auth);
+        requireStaffManagePermission(session, auth);
         if (branchId != null) {
             requireBranchAccess(branchId, session, auth);
+        } else {
+            requireSystemAdmin(session, auth);
         }
         var saved = assignmentAdminService.grantDoctorServicePermission(
                 staffId, serviceId, branchId, effectiveFrom, effectiveTo, status, note);
@@ -329,9 +343,33 @@ public class AdminResourceMasterRestController {
     @DeleteMapping("/doctors/service-permissions/{permissionId}")
     public Map<String, Object> revokeServicePermission(
             @PathVariable Long permissionId, HttpSession session, Authentication auth) {
-        requireAdminRole(session, auth);
+        requireStaffManagePermission(session, auth);
+        Long targetBranchId = assignmentAdminService.findServicePermissionBranchId(permissionId);
+        if (targetBranchId != null) {
+            requireBranchAccess(targetBranchId, session, auth);
+        } else {
+            requireSystemAdmin(session, auth);
+        }
         var revoked = assignmentAdminService.revokeServicePermission(permissionId);
         return Map.of("permissionId", revoked.getPermissionId(), "status", revoked.getStatus().name());
+    }
+
+    @PutMapping("/branches/{branchId}/doctors/{staffId}/services/sync")
+    public Map<String, Object> syncDoctorServicesByBranch(
+            @PathVariable Long branchId,
+            @PathVariable Long staffId,
+            @RequestBody(required = false) ServiceSyncPayload payload,
+            HttpSession session,
+            Authentication auth) {
+        requireStaffManagePermission(session, auth);
+        requireBranchAccess(branchId, session, auth);
+        List<Long> serviceIds = payload != null && payload.serviceIds() != null ? payload.serviceIds() : List.of();
+        var active = assignmentAdminService.syncDoctorServices(staffId, branchId, serviceIds);
+        return Map.of(
+                "branchId", branchId,
+                "activeCount", active.size(),
+                "serviceIds", active.stream().map(p -> p.getService().getServiceId()).toList()
+        );
     }
 
     @PutMapping("/doctors/{staffId}/services/sync")
@@ -340,9 +378,15 @@ public class AdminResourceMasterRestController {
             @RequestBody(required = false) ServiceSyncPayload payload,
             HttpSession session,
             Authentication auth) {
-        requireAdminRole(session, auth);
+        requireStaffManagePermission(session, auth);
+        Long targetBranchId = payload != null ? payload.branchId() : null;
+        if (targetBranchId != null) {
+            requireBranchAccess(targetBranchId, session, auth);
+        } else {
+            requireSystemAdmin(session, auth);
+        }
         List<Long> serviceIds = payload != null && payload.serviceIds() != null ? payload.serviceIds() : List.of();
-        var active = assignmentAdminService.syncDoctorServices(staffId, null, serviceIds);
+        var active = assignmentAdminService.syncDoctorServices(staffId, targetBranchId, serviceIds);
         return Map.of(
                 "activeCount", active.size(),
                 "serviceIds", active.stream().map(p -> p.getService().getServiceId()).toList()
@@ -351,7 +395,7 @@ public class AdminResourceMasterRestController {
 
     public record RoomSyncPayload(List<Long> roomIds) {}
 
-    public record ServiceSyncPayload(List<Long> serviceIds) {}
+    public record ServiceSyncPayload(Long branchId, List<Long> serviceIds) {}
 
     @GetMapping("/services/{serviceId}/requirements")
     public List<Map<String, Object>> listServiceRequirements(
@@ -382,7 +426,7 @@ public class AdminResourceMasterRestController {
             @RequestParam(defaultValue = "true") boolean isRequired,
             HttpSession session,
             Authentication auth) {
-        requireAdminRole(session, auth);
+        requireSystemAdmin(session, auth);
         com.cvdcms.DTO.ServiceResourceRequirementView req = assignmentAdminService.addServiceRequirement(
                 serviceId, kind, roomType, roomId, equipmentType, equipmentId, usagePhase, isRequired);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
@@ -394,6 +438,12 @@ public class AdminResourceMasterRestController {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleBadRequest(IllegalArgumentException ex) {
         return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> handleStatusException(ResponseStatusException ex) {
+        String msg = ex.getReason() != null && !ex.getReason().isBlank() ? ex.getReason() : ex.getMessage();
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("message", msg != null ? msg : "Thao tác không hợp lệ."));
     }
 
     // -------------------------------------------------------------------------
@@ -415,6 +465,22 @@ public class AdminResourceMasterRestController {
         User user = requireAdminOrBranchUser(session, auth);
         if (!userRepository.hasActiveAdminRole(user.getUserId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Chỉ Quản trị viên hệ thống (ADMIN) mới có quyền thực hiện.");
+        }
+    }
+
+    private void requireStaffManagePermission(HttpSession session, Authentication auth) {
+        User user = requireAdminOrBranchUser(session, auth);
+        if (!userRepository.hasActivePermission(user.getUserId(), "STAFF_MANAGE")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Tài khoản của bạn không có quyền Quản lý nhân sự (STAFF_MANAGE) để phân quyền phòng/dịch vụ.");
+        }
+    }
+
+    private void requireSystemAdmin(HttpSession session, Authentication auth) {
+        User user = requireAdminOrBranchUser(session, auth);
+        if (!userRepository.isSystemAdmin(user.getUserId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Chỉ Quản trị viên toàn hệ thống mới được thao tác cấu hình toàn cục.");
         }
     }
 

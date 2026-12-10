@@ -117,6 +117,7 @@
 
                 <!-- TOOLBAR / BỘ LỌC ĐỒNG BỘ CHUẨN DOCTOR/DAILY-VISITS -->
                 <div class="dv-toolbar-card">
+                    <!-- [ROLE:ADMIN | admin/comments/list.html] [CMT-01] [Filter] Tìm kiếm / Lọc (commentFilterForm) | [Nối BE: GET /admin/comments] -->
                     <form th:action="@{/admin/comments}" method="get" id="commentFilterForm" class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                         <div class="d-flex flex-wrap align-items-center gap-3 flex-grow-1">
                             <div class="dv-search-box">
@@ -126,6 +127,7 @@
                             </div>
 
                             <!-- Nút bấm Tìm kiếm -->
+                            <!-- [ROLE:ADMIN | admin/comments/list.html] [CMT-02] [Button] Tìm kiếm | [Nối BE: Submit form] -->
                             <button type="submit" class="btn btn-primary fw-bold px-3 d-inline-flex align-items-center gap-2 rounded-3 shadow-xs" style="height: 44px; font-size: 14px;">
                                 <i class="bi bi-search"></i>
                                 <span>Tìm kiếm</span>
@@ -137,6 +139,7 @@
                             <input type="hidden" id="statusInput" name="status" th:value="${status}">
 
                             <!-- Nút Lọc nâng cao -->
+                            <!-- [ROLE:ADMIN | admin/comments/list.html] [CMT-03] [Button] Lọc nâng cao 1 | [Thuần FE (mở modal #advancedFilterModal)] -->
                             <button type="button" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#advancedFilterModal" style="height: 44px;">
                                 <i class="bi bi-funnel"></i> Lọc nâng cao
                                 <span th:if="${(newsId != null) or (status != null and status != '')}"
@@ -237,6 +240,7 @@
                                         </button>
                                         <div class="d-flex gap-2">
                                             <button type="button" class="btn btn-secondary-custom btn-vua" id="btnCancelCols">Hủy</button>
+                                            <!-- [ROLE:ADMIN | admin/comments/list.html] [CMT-04] [Button] Lưu | [Nối BE: Submit form] -->
                                             <button type="button" id="btnSaveCols" class="btn btn-primary btn-vua">Lưu</button>
                                         </div>
                                     </div>
@@ -246,6 +250,7 @@
                     </div>
 
                     <div class="dv-table-scroll-container">
+                        <!-- [ROLE:ADMIN | admin/comments/list.html] [CMT-05] [Table] Bảng: #, Bài viết, Người gửi, Nội dung | [Nối BE: dữ liệu từ Model Thymeleaf] -->
                         <table class="dv-data-table" id="commentTable">
                             <thead>
                             <tr>
@@ -341,6 +346,7 @@
                                 <td data-col="actions" class="text-center" style="min-width: 360px;">
                                     <div class="dv-actions-cell-always" onclick="event.stopPropagation()">
                                         <!-- Nút 1: Xem trên bài viết (dv-equal-btn-primary) -->
+                                        <!-- [ROLE:ADMIN | admin/comments/list.html] [CMT-06] [Button] Xem bài | [Nối BE: GET '/news/' + ${comment.news.slug}] -->
                                         <a th:if="${comment.news != null}"
                                            th:href="@{'/news/' + ${comment.news.slug}}" target="_blank" rel="noopener"
                                            class="dv-equal-btn-primary" title="Xem trên bài viết">
@@ -349,6 +355,7 @@
                                         </a>
 
                                         <!-- Nút 2: Ẩn/Xóa hoặc Khôi phục (dv-equal-btn-secondary) -->
+                                        <!-- [ROLE:ADMIN | admin/comments/list.html] [CMT-07] [Form] Ẩn/Xóa | [Nối BE: POST '/admin/comments/' + ${comment.commentId} + '/delete'] -->
                                         <form th:if="${comment.status == 'ACTIVE'}"
                                               th:action="@{'/admin/comments/' + ${comment.commentId} + '/delete'}" method="post" class="d-inline"
                                               onsubmit="return confirm('Bạn có chắc muốn ẩn/xóa bình luận này không?');">
@@ -359,6 +366,7 @@
                                             </button>
                                         </form>
 
+                                        <!-- [ROLE:ADMIN | admin/comments/list.html] [CMT-08] [Form] Khôi phục | [Nối BE: POST '/admin/comments/' + ${comment.commentId} + '/restore'] -->
                                         <form th:if="${comment.status == 'DELETED'}"
                                               th:action="@{'/admin/comments/' + ${comment.commentId} + '/restore'}" method="post" class="d-inline"
                                               onsubmit="return confirm('Khôi phục lại bình luận này?');">
@@ -370,6 +378,7 @@
                                         </form>
 
                                         <!-- Nút 3: Cấm tài khoản (dv-equal-btn-danger) -->
+                                        <!-- [ROLE:ADMIN | admin/comments/list.html] [CMT-09] [Button] Cấm tài khoản bình luận | [Thuần FE (JS: openBanModal)] -->
                                         <button th:if="${comment.user != null and (session.loggedInUser == null or comment.user.userId != session.loggedInUser.userId)}"
                                                 type="button" class="dv-equal-btn-danger"
                                                 th:data-comment-id="${comment.commentId}"
@@ -503,9 +512,11 @@
     </div>
 
     <!-- Modal Cấm tài khoản -->
+    <!-- [ROLE:ADMIN | admin/comments/list.html] [CMT-10] [Modal] Cấm tài khoản bình luận | [Thuần FE] -->
     <div class="modal fade" id="banModal" tabindex="-1" aria-labelledby="banModalLabel" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
+                <!-- [ROLE:ADMIN | admin/comments/list.html] [CMT-11] [Form] Xác nhận cấm | [Thuần FE (JS submit)] -->
                 <form id="banForm" method="post" action="">
                     <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                     <input type="hidden" name="returnUrl" value="/admin/comments">
@@ -539,6 +550,7 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary-custom btn-vua" data-bs-dismiss="modal">Hủy</button>
+                        <!-- [ROLE:ADMIN | admin/comments/list.html] [CMT-12] [Button] Xác nhận cấm | [Nối BE: Submit form] -->
                         <button type="submit" class="btn btn-danger btn-vua">
                             <i class="bi bi-slash-circle me-1"></i> Xác nhận cấm
                         </button>
@@ -549,6 +561,7 @@
     </div>
 
     <!-- MODAL LỌC NÂNG CAO BÌNH LUẬN -->
+    <!-- [ROLE:ADMIN | admin/comments/list.html] [CMT-13] [Modal] Bộ lọc nâng cao | [Thuần FE] -->
     <div class="modal fade" id="advancedFilterModal" tabindex="-1" aria-labelledby="advancedFilterModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
             <div class="modal-content shadow border-0" style="border-radius: 12px; overflow: hidden;">
@@ -585,6 +598,7 @@
                     </button>
                     <div class="d-flex gap-2">
                         <button type="button" class="btn btn-secondary-custom btn-vua" data-bs-dismiss="modal">Đóng</button>
+                        <!-- [ROLE:ADMIN | admin/comments/list.html] [CMT-14] [Button] Áp dụng | [Nối BE: Submit form] -->
                         <button type="button" id="btnApplyAdvancedFilter" class="btn btn-primary btn-vua">Áp dụng</button>
                     </div>
                 </div>

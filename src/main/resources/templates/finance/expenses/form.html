@@ -224,10 +224,12 @@
         <main class="app-content finance-page">
             <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-3" role="alert">
                 <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}"></span>
+                <!-- [ROLE:KE_TOAN | finance/expenses/form] [EXF-1] [Nút] Đóng thông báo thành công (Close) | [Thuần FE: đóng alert Bootstrap data-bs-dismiss="alert"] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}"></span>
+                <!-- [ROLE:KE_TOAN | finance/expenses/form] [EXF-2] [Nút] Đóng thông báo lỗi (Close) | [Thuần FE: đóng alert Bootstrap data-bs-dismiss="alert"] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
 
@@ -237,11 +239,13 @@
                         <h1 class="exp-voucher-title">Phiếu chi</h1>
                         <p class="exp-voucher-sub">Chi tiết phiếu chi vận hành phòng khám</p>
                     </div>
+                    <!-- [ROLE:KE_TOAN | finance/expenses/form] [EXF-3] [Link] Danh sách phiếu chi (Quay lại danh sách phiếu chi) | [Nối BE: GET /expenses -> ExpensePageController#listExpenses() -> OperatingExpenseServiceImpl#getExpenses() | FinancialTransaction] -->
                     <a th:href="@{/expenses}" class="btn btn-sm btn-light border text-secondary rounded-pill px-3 d-inline-flex align-items-center gap-1" title="Quay lại danh sách phiếu chi">
                         <i class="bi bi-arrow-left"></i><span>Danh sách phiếu chi</span>
                     </a>
                 </div>
 
+                <!-- [ROLE:KE_TOAN | finance/expenses/form] [EXF-4] [Form] Biểu mẫu lập phiếu chi vận hành mới (#expenseVoucherForm) | [Nối BE: POST /expenses/create -> ExpensePageController#createExpense() -> OperatingExpenseServiceImpl#createManualExpense() | OperatingExpenseRequestDTO, FinancialTransaction] -->
                 <form id="expenseVoucherForm" th:action="@{/expenses/create}" th:object="${expenseDTO}" method="post" novalidate>
                     <input type="hidden" id="category" th:field="*{category}">
 
@@ -382,10 +386,13 @@
 
                     <!-- Thanh nút hành động: Secondary trái -> Tonal -> Primary phải -->
                     <div class="exp-footer-actions">
+                        <!-- [ROLE:KE_TOAN | finance/expenses/form] [EXF-5] [Link] Đóng | [Nối BE: GET /expenses -> ExpensePageController#listExpenses() -> OperatingExpenseServiceImpl#getExpenses() | FinancialTransaction] -->
                         <a th:href="@{/expenses}" class="exp-btn-close">Đóng</a>
+                        <!-- [ROLE:KE_TOAN | finance/expenses/form] [EXF-6] [Nút] Lưu và tiếp tục | [Nối BE: POST /expenses/create?saveAndContinue=true -> ExpensePageController#createExpense() -> OperatingExpenseServiceImpl#createManualExpense() | OperatingExpenseRequestDTO, FinancialTransaction] -->
                         <button type="submit" name="saveAndContinue" value="true" class="exp-btn-tonal">
                             Lưu và tiếp tục
                         </button>
+                        <!-- [ROLE:KE_TOAN | finance/expenses/form] [EXF-7] [Nút] Lưu | [Nối BE: POST /expenses/create -> ExpensePageController#createExpense() -> OperatingExpenseServiceImpl#createManualExpense() | OperatingExpenseRequestDTO, FinancialTransaction] -->
                         <button type="submit" class="exp-btn-primary">
                             Lưu
                         </button>

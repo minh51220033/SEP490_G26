@@ -2787,6 +2787,11 @@
                 .then(result => {
                     showToast('Đã hủy dịch vụ thực hiện thành công (và hoàn tác KHDT nếu có)!');
                     const row = document.getElementById(`ps-row-${performedId}`);
+                    const isParaclinicalRow = row && (row.textContent.includes('Cận lâm sàng') || row.textContent.includes('CLS'));
+                    if (isParaclinicalRow) {
+                        window.location.reload();
+                        return;
+                    }
                     if (row) {
                         row.remove();
                     }

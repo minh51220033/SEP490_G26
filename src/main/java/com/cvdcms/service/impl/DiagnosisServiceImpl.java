@@ -345,9 +345,14 @@ public class DiagnosisServiceImpl implements DiagnosisService {
             missingRequirements.add("Ca khám này đã hoàn tất toàn bộ quy trình và xuất hóa đơn.");
         }
 
-        // Bắt buộc lập phác đồ / kế hoạch điều trị nếu ca khám chưa có dịch vụ/đơn thuốc/CLS tính tiền
-        if (treatmentPlanCount <= 0 && !hasBillableForCompletion) {
-            missingRequirements.add("Bắt buộc phải lập phác đồ / kế hoạch điều trị trước khi kết thúc khám.");
+        boolean hasGeneralExam = (visit.getClinicalExam() != null
+                && (Boolean.TRUE.equals(visit.getClinicalExam().getExamInitialized())
+                        || !visit.getClinicalExam().getExamHistory().isEmpty()))
+                || (visit.getInitialSymptoms() != null && !visit.getInitialSymptoms().trim().isEmpty());
+
+        // Bắt buộc có ít nhất 1 dữ liệu khám (khám tổng quát, chẩn đoán, dịch vụ, đơn thuốc, CLS hoặc KHDT) trước khi kết thúc khám
+        if (!hasDiagnosis && !hasGeneralExam && treatmentPlanCount <= 0 && !hasBillableForCompletion) {
+            missingRequirements.add("Ca khám chưa có thông tin khám tổng quát, chẩn đoán, dịch vụ thực hiện, đơn thuốc, cận lâm sàng hoặc kế hoạch điều trị. Vui lòng ghi nhận ít nhất một mục trước khi hoàn tất khám.");
         }
 
         // Kiểm tra điều kiện 1: Chẩn đoán ICD-10 (tùy chọn, chỉ cảnh báo nếu chưa có)
@@ -898,6 +903,7 @@ public class DiagnosisServiceImpl implements DiagnosisService {
                 .gingivaStatus(
                         exam != null && exam.getPeriodontalStatus() != null ? exam.getPeriodontalStatus() : "HEALTHY")
                 .summaryAssessment(exam != null ? exam.getSummaryAssessment() : null)
+                .examHistory(exam != null ? new ArrayList<>(exam.getExamHistory()) : new ArrayList<>())
                 .build();
     }
 
@@ -981,6 +987,34 @@ public class DiagnosisServiceImpl implements DiagnosisService {
             String trimmedSummary = request.getSummaryAssessment().trim();
             exam.setSummaryAssessment(trimmedSummary.isEmpty() ? null : trimmedSummary);
         }
+
+        // Ghi nhận hoặc cập nhật bản ghi trong danh sách lịch sử khám sơ bộ khi bác sĩ chủ động bấm Lưu
+        if (Boolean.TRUE.equals(request.getRecordHistory())) {
+            com.cvdcms.entity.vo.VisitClinicalExamVO.GeneralExamLogVO targetLog = null;
+            if (request.getLogId() != null) {
+                targetLog = exam.getExamHistory().stream()
+                        .filter(item -> request.getLogId().equals(item.getLogId()))
+                        .findFirst()
+                        .orElse(null);
+            }
+            if (targetLog == null) {
+                targetLog = new com.cvdcms.entity.vo.VisitClinicalExamVO.GeneralExamLogVO();
+                targetLog.setLogId(System.currentTimeMillis());
+                targetLog.setRecordedAt(LocalDateTime.now(com.cvdcms.service.AppointmentPolicyService.CLINIC_ZONE)
+                        .format(DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")));
+                exam.getExamHistory().add(0, targetLog);
+            }
+            targetLog.setDoctorName(visit.getPrimaryDoctor() != null ? visit.getPrimaryDoctor().getFullName() : "Bác sĩ khám");
+            targetLog.setInitialSymptoms(visit.getInitialSymptoms() != null ? visit.getInitialSymptoms() : exam.getChiefComplaint());
+            targetLog.setHasAllergies(patient != null && Boolean.TRUE.equals(patient.getHasAllergies()));
+            targetLog.setAllergyDetails(patient != null ? patient.getAllergyDetails() : null);
+            targetLog.setUnderlyingSummary(patient != null ? patient.getUnderlyingDiseaseDetails() : null);
+            targetLog.setTmjStatus(exam.getExtraoralExam() != null ? exam.getExtraoralExam() : "NORMAL");
+            targetLog.setHygieneStatus(exam.getIntraoralExam() != null ? exam.getIntraoralExam() : "MEDIUM");
+            targetLog.setGingivaStatus(exam.getPeriodontalStatus() != null ? exam.getPeriodontalStatus() : "HEALTHY");
+            targetLog.setSummaryAssessment(exam.getSummaryAssessment());
+        }
+
         visitRepository.save(visit);
         log.info("Đã lưu kết quả khám tổng quát cho ca khám visitId={}", visit.getVisitId());
     }

@@ -19,10 +19,12 @@
             <!-- Alert Messages -->
             <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-4" role="alert">
                 <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}"></span>
+                <!-- [ROLE:ADMIN | admin/memberships/list] [MEM-1] [Nút] Đóng thông báo thành công (btn-close) | [Thuần FE: đóng khung thông báo Bootstrap (data-bs-dismiss="alert")] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}"></span>
+                <!-- [ROLE:ADMIN | admin/memberships/list] [MEM-2] [Nút] Đóng thông báo lỗi (btn-close) | [Thuần FE: đóng khung thông báo Bootstrap (data-bs-dismiss="alert")] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
 
@@ -33,9 +35,11 @@
                     <p class="text-muted">Cấu hình các hạng thành viên, quyền lợi chiết khấu, quy tắc quy đổi điểm chi tiêu và điều kiện thăng hạng.</p>
                 </div>
                 <div class="d-flex gap-2">
+                    <!-- [ROLE:ADMIN | admin/memberships/list] [MEM-3] [Nút] Thêm hạng thành viên mới | [Thuần FE: gọi openCreateModal() đặt lại biểu mẫu và mở modal #tierModal] -->
                     <button type="button" class="fin-btn fin-btn-primary" onclick="openCreateModal()">
                         <i class="bi bi-plus-lg"></i> Thêm hạng thành viên mới
                     </button>
+                    <!-- [ROLE:ADMIN | admin/memberships/list] [MEM-4] [Link] Tra cứu thẻ bệnh nhân | [Nối BE: GET /reception/memberships -> ReceptionMembershipController#searchMemberships() -> LoyaltyServiceImpl#searchMemberCards() | MemberCardDTO] -->
                     <a th:href="@{/reception/memberships}" class="fin-btn fin-btn-outline">
                         <i class="bi bi-person-badge"></i> Tra cứu thẻ bệnh nhân
                     </a>
@@ -134,6 +138,7 @@
                             </td>
                             <td data-column-key="actions" data-column-action="true" class="text-end">
                                 <div class="d-flex justify-content-end gap-1">
+                                    <!-- [ROLE:ADMIN | admin/memberships/list] [MEM-5] [Nút] Chỉnh sửa hạng (icon bút chì) | [Thuần FE: gọi openEditModal(this) nạp dữ liệu hạng vào biểu mẫu và mở modal #tierModal] -->
                                     <button type="button" class="fin-btn fin-btn-outline py-1 px-2 btn-sm"
                                             th:data-id="${tier.tierId}"
                                             th:data-code="${tier.tierCode}"
@@ -148,8 +153,10 @@
                                             title="Chỉnh sửa hạng">
                                         <i class="bi bi-pencil-square"></i>
                                     </button>
+                                    <!-- [ROLE:ADMIN | admin/memberships/list] [MEM-6] [Form] Chuyển trạng thái hạng thành viên | [Nối BE: POST /admin/membership-tiers/{id}/toggle-status -> AdminMembershipTierController#toggleStatus() -> MembershipTierServiceImpl#toggleTierStatus() | Promotion] -->
                                     <form th:action="@{/admin/membership-tiers/{id}/toggle-status(id=${tier.tierId})}" method="post" style="display:inline;"
                                           onsubmit="return confirm('Bạn có chắc chắn muốn thay đổi trạng thái hạng thành viên này?');">
+                                        <!-- [ROLE:ADMIN | admin/memberships/list] [MEM-7] [Nút] Vô hiệu hóa / Kích hoạt (icon trạng thái) | [Nối BE: POST /admin/membership-tiers/{id}/toggle-status -> AdminMembershipTierController#toggleStatus() -> MembershipTierServiceImpl#toggleTierStatus() | Promotion] -->
                                         <button type="submit" class="fin-btn py-1 px-2 btn-sm"
                                                 th:classappend="${tier.isActive} ? 'fin-btn-outline text-danger' : 'fin-btn-outline text-success'"
                                                 th:title="${tier.isActive} ? 'Vô hiệu hóa' : 'Kích hoạt'">
@@ -165,6 +172,7 @@
                                     <i class="bi bi-award empty-icon"></i>
                                     <h6>Ch&#432;a c&#243; h&#7841;ng th&#224;nh vi&#234;n n&#224;o</h6>
                                     <p>Thi&#7871;t l&#7853;p ch&#237;nh s&#225;ch h&#7841;ng th&#7867; &#273;&#7875; t&#237;ch &#273;i&#7875;m v&#224; &#432;u &#273;&#227;i ch&#259;m s&#243;c kh&#225;ch h&#224;ng.</p>
+                                    <!-- [ROLE:ADMIN | admin/memberships/list] [MEM-8] [Nút] Thêm hạng thành viên mới (trạng thái trống) | [Thuần FE: gọi openCreateModal() mở modal #tierModal tạo hạng mới] -->
                                     <button type="button" class="btn btn-sm btn-primary" onclick="openCreateModal()">
                                         <i class="bi bi-plus-lg me-1"></i>Th&#234;m h&#7841;ng th&#224;nh vi&#234;n m&#7899;i
                                     </button>
@@ -184,6 +192,7 @@
 <div class="modal fade" id="tierModal" tabindex="-1" aria-labelledby="tierModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
+            <!-- [ROLE:ADMIN | admin/memberships/list] [MEM-9] [Form] Thêm / Chỉnh sửa hạng thành viên | [Nối BE: POST /admin/membership-tiers/save -> AdminMembershipTierController#saveTier() -> MembershipTierServiceImpl#createTier() / updateTier() | MembershipTierDTO, Promotion] -->
             <form th:action="@{/admin/membership-tiers/save}" method="post" id="tierForm">
                 <input type="hidden" id="modalTierId" name="tierId">
 
@@ -191,6 +200,7 @@
                     <h5 class="modal-title fw-bold" id="tierModalLabel">
                         <i class="bi bi-award text-warning me-2"></i>Thêm hạng thành viên
                     </h5>
+                    <!-- [ROLE:ADMIN | admin/memberships/list] [MEM-10] [Nút] Đóng modal hạng thành viên (btn-close) | [Thuần FE: đóng modal #tierModal (data-bs-dismiss="modal")] -->
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
 
@@ -243,7 +253,9 @@
                 </div>
 
                 <div class="modal-footer bg-light">
+                    <!-- [ROLE:ADMIN | admin/memberships/list] [MEM-11] [Nút] Hủy | [Thuần FE: đóng modal #tierModal (data-bs-dismiss="modal")] -->
                     <button type="button" class="fin-btn fin-btn-outline" data-bs-dismiss="modal">Hủy</button>
+                    <!-- [ROLE:ADMIN | admin/memberships/list] [MEM-12] [Nút] Lưu cấu hình | [Nối BE: POST /admin/membership-tiers/save -> AdminMembershipTierController#saveTier() -> MembershipTierServiceImpl#createTier() / updateTier() | MembershipTierDTO, Promotion] -->
                     <button type="submit" class="fin-btn fin-btn-primary">
                         <i class="bi bi-save me-1"></i> Lưu cấu hình
                     </button>
