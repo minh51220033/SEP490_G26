@@ -55,17 +55,17 @@
                 <div class="queue-lane-body" th:if="${!isEmptyLane}">
                     <article class="queue-card" th:each="t : ${laneItems}"
                              th:attr="data-doctor=${db.doctorId},
-                                      data-priority=${t.isEmergency or (t.priorityScore != null and t.priorityScore >= 50) ? 'true' : 'false'},
+                                      data-priority=${t.isEmergency or t.isPriority ? 'true' : 'false'},
                                       data-search=|${t.displayNumber} ${t.visit?.patientProfile?.fullName} ${t.visit?.patientProfile?.patientCode}|"
                              th:classappend="${t.isEmergency ? ' is-emergency-card' : ''}">
                         <div class="queue-card-main">
                             <!-- Card Top: Chip vé + Đồng hồ chờ SLA -->
                             <div class="queue-card-top d-flex align-items-center justify-content-between gap-2 mb-2">
                                 <span class="rc-ticket-chip"
-                                      th:classappend="${t.isEmergency ? 'is-emergency' : ((t.priorityScore != null and t.priorityScore >= 50) ? 'is-priority' : 'is-normal')}">
+                                      th:classappend="${t.isEmergency ? 'is-emergency' : (t.isPriority ? 'is-priority' : 'is-normal')}">
                                     <span class="rc-ticket-no" th:text="${t.displayNumber}">P-01</span>
                                     <span class="rc-ticket-kind" th:if="${t.isEmergency}">Cấp cứu</span>
-                                    <span class="rc-ticket-kind" th:if="${!t.isEmergency and t.priorityScore != null and t.priorityScore >= 50}">Ưu tiên</span>
+                                    <span class="rc-ticket-kind" th:if="${!t.isEmergency and t.isPriority}">Ưu tiên</span>
                                 </span>
 
                                 <!-- SLA Wait Timer cho WAITING / CALLED -->
@@ -92,7 +92,7 @@
                                 <strong class="text-dark">Tạm dừng:</strong> <span th:text="${t.pauseReason}"></span>
                             </div>
                             <div class="queue-state-note p-2 rounded-2 small mb-2 bg-warning-subtle text-warning-emphasis border border-warning-subtle"
-                                 th:if="${t.priorityScore != null and t.priorityScore >= 50 and t.priorityReason != null}">
+                                 th:if="${(t.isEmergency or t.isPriority) and t.priorityReason != null}">
                                 <i class="bi bi-star-fill text-warning me-1" aria-hidden="true"></i>
                                 <strong class="text-dark">Ưu tiên:</strong>
                                 <span th:attr="data-priority-reason-raw=${t.priorityReason}"

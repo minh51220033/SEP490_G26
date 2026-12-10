@@ -93,7 +93,8 @@ public class CrmTask {
     @PrePersist
     public void prePersist() {
         if (this.taskCode == null || this.taskCode.isEmpty()) {
-            this.taskCode = "CRM" + System.currentTimeMillis();
+            this.taskCode = "CRM" + System.currentTimeMillis()
+                    + String.format("%04d", java.util.concurrent.ThreadLocalRandom.current().nextInt(10000));
         }
         if (this.priority == null || this.priority.isEmpty()) {
             this.priority = "NORMAL";

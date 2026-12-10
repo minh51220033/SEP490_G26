@@ -76,6 +76,7 @@ class ReceptionAppointmentRegressionTest {
         user = new User();
         user.setUserId(99L);
         user.setUsername("letan");
+        user.setPrimaryRole(com.cvdcms.entity.enums.PrimaryRole.RECEPTIONIST);
 
         profile = new PatientProfile();
         profile.setProfileId(10L);

@@ -426,6 +426,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
         prescription.setChoiceNote(cleanReason);
         prescription.setHandledAt(LocalDateTime.now());
         PrescriptionEntryVO saved = visitPrescriptionStore.save(prescription);
+        cancelOpenLinkedCareTasks(saved, cleanReason);
         log.info("Đã hủy đơn thuốc {} (ID={}) và hoàn kho hợp lệ.", saved.getPrescriptionCode(), saved.getPrescriptionId());
         return mapToPrescriptionResponseDTO(saved);
     }
@@ -454,6 +455,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
     /**
      * Xuất kho FEFO theo đơn thuốc (được dùng bởi luồng sửa tăng số lượng đơn đã trừ kho và kiểm thử FEFO).
      */
+    @Transactional(rollbackFor = Exception.class)
     public List<StockMovement> deductInventoryFefoForPrescription(
             PrescriptionEntryVO prescription,
             Branch branch,
@@ -853,6 +855,31 @@ public class PrescriptionServiceImpl implements PrescriptionService {
                         throw new IllegalStateException("Đơn thuốc đã được lập hóa đơn, không thể xóa.");
                     }
                 }
+            }
+        }
+    }
+
+    private void cancelOpenLinkedCareTasks(PrescriptionEntryVO prescription, String reason) {
+        Long prescriptionId = prescription != null ? prescription.getPrescriptionId() : null;
+        if (prescriptionId == null || crmTaskRepository == null || prescription.getPatientProfile() == null) {
+            return;
+        }
+        List<CrmTask> patientTasks = crmTaskRepository.findByPatientProfileIdAndTypesWithDetails(
+                prescription.getPatientProfile().getProfileId(), CrmTaskRepository.CUSTOMER_CARE_TYPES);
+        if (patientTasks == null || patientTasks.isEmpty()) {
+            return;
+        }
+        String sysNote = "[Hệ thống] Đơn thuốc " + prescription.getPrescriptionCode() + " đã hủy"
+                + (reason != null && !reason.isBlank() ? " (" + reason.trim() + ")" : "") + ".";
+        for (CrmTask t : patientTasks) {
+            if (prescriptionId.equals(t.getPrescriptionId())
+                    && t.getCareTaskType() == CustomerCareTaskType.MEDICATION_REMINDER
+                    && t.getCareStatus() != CustomerCareTaskStatus.COMPLETED
+                    && t.getCareStatus() != CustomerCareTaskStatus.CANCELLED) {
+                t.setCareStatus(CustomerCareTaskStatus.CANCELLED);
+                String existing = t.getNotes();
+                t.setNotes(existing == null || existing.isBlank() ? sysNote : existing + "\n" + sysNote);
+                crmTaskRepository.save(t);
             }
         }
     }

@@ -14,6 +14,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -56,7 +57,7 @@ public class StockIssueServiceImpl implements StockIssueService {
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public StockIssueResponseDTO create(StockIssueCreateDTO dto, Long userId) {
         if (dto == null || dto.getBranchId() == null || dto.getBranchId() <= 0) {
             bad("Chi nhánh xuất không hợp lệ.");
@@ -69,6 +70,9 @@ public class StockIssueServiceImpl implements StockIssueService {
         }
 
         StockIssueType type = parseIssueType(dto.getIssueType());
+        if (type == StockIssueType.PRESCRIPTION_OUT || type == StockIssueType.PRESCRIPTION_RETURN) {
+            bad("Loại phiếu xuất theo đơn thuốc chỉ được tạo tự động từ luồng kê đơn/hóa đơn (chỉ chấp nhận INTERNAL_USE, TRANSFER, DISCARD_EXPIRED, OTHER).");
+        }
         LocalDate today = LocalDate.now();
         LocalDate issueDate = dto.getIssueDate() == null ? today : dto.getIssueDate();
         if (issueDate.isAfter(today)) {
@@ -113,7 +117,7 @@ public class StockIssueServiceImpl implements StockIssueService {
             }
         }
 
-        StaffProfile issuer = resolveOrCreateStaffProfile(userId);
+        StaffProfile issuer = resolveOrCreateStaffProfile(userId, sourceBranch);
         User performedBy = issuer.getUser() != null
                 ? issuer.getUser()
                 : (userId != null ? userRepository.findById(userId).orElse(null) : null);
@@ -130,7 +134,13 @@ public class StockIssueServiceImpl implements StockIssueService {
         Set<Long> anyMaterialIdsInVoucher = new HashSet<>();
         Set<String> explicitMaterialBatchesInVoucher = new HashSet<>();
 
-        for (StockIssueCreateDTO.Item input : dto.getItems()) {
+        // Sắp xếp thứ tự khóa xác định theo (materialId, batchId) nhằm ngăn deadlock AB-BA khi nhiều phiếu xuất đồng thời
+        List<StockIssueCreateDTO.Item> orderedItems = new ArrayList<>(dto.getItems());
+        orderedItems.sort(Comparator
+                .comparing((StockIssueCreateDTO.Item it) -> it != null && it.getMaterialId() != null ? it.getMaterialId() : Long.MAX_VALUE)
+                .thenComparing(it -> it != null && it.getBatchId() != null ? it.getBatchId() : Long.MAX_VALUE));
+
+        for (StockIssueCreateDTO.Item input : orderedItems) {
             if (input == null || input.getMaterialId() == null || input.getMaterialId() <= 0) {
                 bad("Vật tư không hợp lệ.");
             }
@@ -185,6 +195,11 @@ public class StockIssueServiceImpl implements StockIssueService {
                 if (!batch.getBranch().getBranchId().equals(sourceBranch.getBranchId())
                         || !batch.getItem().getItemId().equals(item.getItemId())) {
                     bad("Lô " + batch.getBatchNumber() + " không thuộc vật tư hoặc chi nhánh đã chọn.");
+                }
+
+                if (batch.getStatus() == BatchStatus.LOCKED || batch.getStatus() == BatchStatus.RECALLED) {
+                    bad("Lô " + batch.getBatchNumber() + " đang ở trạng thái " + batch.getStatus().name()
+                            + ", không thể xuất kho hoặc điều chuyển.");
                 }
 
                 if ((type == StockIssueType.INTERNAL_USE
@@ -375,6 +390,13 @@ public class StockIssueServiceImpl implements StockIssueService {
             destBatch.setImportUnitCost(sourceBatch.getImportUnitCost() != null ? sourceBatch.getImportUnitCost() : BigDecimal.ZERO);
             destBatch.setSupplier(sourceBatch.getSupplier());
         } else {
+            if (destBatch.getExpiryDate() != null
+                    && sourceBatch.getExpiryDate() != null
+                    && !destBatch.getExpiryDate().equals(sourceBatch.getExpiryDate())) {
+                bad("Lô " + sourceBatch.getBatchNumber() + " của vật tư " + item.getItemCode()
+                        + " tại chi nhánh đích đã tồn tại với hạn sử dụng " + destBatch.getExpiryDate()
+                        + " (không khớp hạn " + sourceBatch.getExpiryDate() + " của chi nhánh nguồn).");
+            }
             destBatch.setQtyImported((destBatch.getQtyImported() != null ? destBatch.getQtyImported() : BigDecimal.ZERO).add(qty));
             destBatch.setQtyOnHand((destBatch.getQtyOnHand() != null ? destBatch.getQtyOnHand() : BigDecimal.ZERO).add(qty));
             if (destBatch.getImportUnitCost() == null || destBatch.getImportUnitCost().compareTo(BigDecimal.ZERO) == 0) {
@@ -577,7 +599,7 @@ public class StockIssueServiceImpl implements StockIssueService {
         return StockIssueType.INTERNAL_USE;
     }
 
-    private StaffProfile resolveOrCreateStaffProfile(Long userId) {
+    private StaffProfile resolveOrCreateStaffProfile(Long userId, Branch fallbackBranch) {
         return staffRepository.findByUser_UserId(userId).orElseGet(() -> {
             if (!accessService.isAdmin(userId)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -587,6 +609,7 @@ public class StockIssueServiceImpl implements StockIssueService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Không tìm thấy tài khoản."));
             StaffProfile adminStaff = new StaffProfile();
             adminStaff.setUser(user);
+            adminStaff.setPrimaryBranch(user.getBranch() != null ? user.getBranch() : fallbackBranch);
             adminStaff.setStaffCode("NV-ADM-" + user.getUserId());
             adminStaff.setFullName("Quản trị viên (" + user.getUsername() + ")");
             adminStaff.setPhoneNumber(user.getPhoneNumber());

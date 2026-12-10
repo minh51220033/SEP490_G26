@@ -286,9 +286,10 @@ public class Service {
 
     @Transient
     public Integer getProcedureDurationMinutes() {
-        return this.schedulingConfig != null && this.schedulingConfig.getProcedureDurationMinutes() != null
-                ? this.schedulingConfig.getProcedureDurationMinutes()
-                : 30;
+        if (this.schedulingConfig != null && this.schedulingConfig.getProcedureDurationMinutes() != null) {
+            return this.schedulingConfig.getProcedureDurationMinutes();
+        }
+        return getEstimatedDurationMinutes();
     }
 
     public void setProcedureDurationMinutes(Integer procedureDurationMinutes) {

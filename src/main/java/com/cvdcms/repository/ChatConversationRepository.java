@@ -1,7 +1,9 @@
 package com.cvdcms.repository;
 
 import com.cvdcms.entity.ChatConversation;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -28,6 +30,14 @@ public interface ChatConversationRepository extends JpaRepository<ChatConversati
         WHERE c.conversationId = :conversationId
     """)
     Optional<ChatConversation> findByIdWithDetails(@Param("conversationId") Long conversationId);
+
+    /**
+     * Khóa bi quan (FOR UPDATE) đúng dòng chat_conversations trước khi ghi tin nhắn hoặc cập nhật JSON state
+     * để tránh deadlock FK S->X upgrade trên InnoDB và chống lost update trên user_states_json/read_by_json.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM ChatConversation c WHERE c.conversationId = :conversationId")
+    Optional<ChatConversation> findByIdForUpdate(@Param("conversationId") Long conversationId);
 
     /**
      * Tìm các cuộc hội thoại hộp thư chung đang mở (recipientUser IS NULL, khác CLOSED) của một người dùng tại một cơ sở cụ thể,

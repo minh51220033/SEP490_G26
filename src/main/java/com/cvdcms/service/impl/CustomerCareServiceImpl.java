@@ -210,8 +210,38 @@ public class CustomerCareServiceImpl implements CustomerCareService {
     }
 
     /**
-     * Trả về danh sách chi nhánh người dùng được phép truy cập ({@code ADMIN} thấy tất cả chi nhánh đang hoạt động;
-     * {@code LE_TAN}/{@code BAC_SI} chỉ thấy chi nhánh được phân công chính thức).
+     * Xác định người dùng có phải Quản trị viên toàn hệ thống (không bị giới hạn theo chi nhánh cụ thể) hay không.
+     * Admin phạm vi chi nhánh (có {@code primary_branch_id} hoặc {@code managedBranchIds} và không phải root {@code admin})
+     * sẽ trả về {@code false} và phải tuân thủ phạm vi chi nhánh được phân công.
+     */
+    private boolean isSystemWideAdmin(Long userId, String careRole) {
+        if (!"ADMIN".equals(careRole) || userId == null) {
+            return false;
+        }
+        User user = userRepository.findById(userId).orElse(null);
+        if (user == null) {
+            return true;
+        }
+        if (com.cvdcms.security.RbacCatalog.isRootAdmin(user)) {
+            return true;
+        }
+        if (user.getBranch() != null && user.getBranch().getBranchId() != null) {
+            return false;
+        }
+        com.cvdcms.entity.vo.UserAccessControlVO ac = user.getAccessControl();
+        if (ac != null && ac.getManagedBranchIds() != null) {
+            for (Long bId : ac.getManagedBranchIds()) {
+                if (bId != null && bId > 0) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Trả về danh sách chi nhánh người dùng được phép truy cập ({@code ADMIN} toàn hệ thống thấy tất cả chi nhánh đang hoạt động;
+     * Admin phạm vi chi nhánh, {@code LE_TAN} và {@code BAC_SI} chỉ thấy chi nhánh được phân công chính thức).
      */
     private List<Branch> resolveAllowedBranches(Long userId, String careRole) {
         List<Branch> allActive = branchRepository.findByIsActiveTrueOrderByBranchNameAsc();
@@ -219,11 +249,28 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             allActive = branchRepository.findAll();
         }
 
-        if ("ADMIN".equals(careRole) && userRepository.isSystemAdmin(userId)) {
+        if (isSystemWideAdmin(userId, careRole)) {
             return allActive;
         }
 
-        Set<Long> allowedSet = new LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
+        Set<Long> allowedSet = new LinkedHashSet<>();
+        Set<Long> repoManaged = userRepository.findManagedBranchIds(userId);
+        if (repoManaged != null) {
+            allowedSet.addAll(repoManaged);
+        }
+        userRepository.findById(userId).ifPresent(u -> {
+            if (u.getBranch() != null && u.getBranch().getBranchId() != null) {
+                allowedSet.add(u.getBranch().getBranchId());
+            }
+            com.cvdcms.entity.vo.UserAccessControlVO ac = u.getAccessControl();
+            if (ac != null && ac.getManagedBranchIds() != null) {
+                for (Long bId : ac.getManagedBranchIds()) {
+                    if (bId != null && bId > 0) {
+                        allowedSet.add(bId);
+                    }
+                }
+            }
+        });
         List<Long> explicitIds = taskRepository.findExplicitBranchIdsByUserId(userId);
         if (explicitIds != null) {
             allowedSet.addAll(explicitIds);
@@ -247,7 +294,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         String careRole = requireCareRole(userId);
         validateBranchIdIfPresent(requestedBranchId);
 
-        if ("ADMIN".equals(careRole)) {
+        if (isSystemWideAdmin(userId, careRole)) {
             if (requireSpecificBranch && requestedBranchId == null) {
                 bad("Vui lòng chọn một cơ sở / chi nhánh cụ thể để thực hiện thao tác này.");
             }
@@ -281,11 +328,11 @@ public class CustomerCareServiceImpl implements CustomerCareService {
     }
 
     /**
-     * Kiểm tra người dùng hiện tại có quyền truy cập vào công việc {@code task} hay không (đối chiếu chi nhánh đối với non-ADMIN).
+     * Kiểm tra người dùng hiện tại có quyền truy cập vào công việc {@code task} hay không (đối chiếu chi nhánh đối với non-system-ADMIN).
      */
     private String assertCanAccessTask(CrmTask task, Long userId) {
         String careRole = requireCareRole(userId);
-        if ("ADMIN".equals(careRole)) {
+        if (isSystemWideAdmin(userId, careRole)) {
             return careRole;
         }
         Long taskBranchId = task.getBranch() != null ? task.getBranch().getBranchId() : null;
@@ -330,7 +377,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("careRole", careRole);
         res.put("isAdmin", "ADMIN".equals(careRole));
-        res.put("branchSelectionAllowed", "ADMIN".equals(careRole) || options.size() > 1);
+        res.put("branchSelectionAllowed", isSystemWideAdmin(userId, careRole) || options.size() > 1);
         res.put("currentStaffId", currentStaff != null ? currentStaff.getStaffId() : null);
         res.put("currentStaffName", currentStaff != null ? currentStaff.getFullName() : null);
         res.put("branches", options);
@@ -1518,7 +1565,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
                     .toList();
         }
 
-        if (!"ADMIN".equals(careRole)) {
+        if (!isSystemWideAdmin(userId, careRole)) {
             Set<Long> allowedBranchIds = resolveAllowedBranches(userId, careRole).stream()
                     .map(Branch::getBranchId)
                     .collect(Collectors.toSet());
@@ -1705,7 +1752,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             patientTasks = List.of();
         }
 
-        if (!"ADMIN".equals(careRole)) {
+        if (!isSystemWideAdmin(userId, careRole)) {
             Set<Long> allowedBranchIds = resolveAllowedBranches(userId, careRole).stream()
                     .map(Branch::getBranchId)
                     .collect(Collectors.toSet());
@@ -1781,7 +1828,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         Visit visit = visitRepository.findWithDetailsById(visitId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lượt khám phù hợp."));
 
-        if (!"ADMIN".equals(careRole)) {
+        if (!isSystemWideAdmin(userId, careRole)) {
             Set<Long> allowedBranchIds = resolveAllowedBranches(userId, careRole).stream()
                     .map(Branch::getBranchId)
                     .collect(Collectors.toSet());
@@ -1940,7 +1987,7 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         Visit visit = visitRepository.findWithDetailsById(visitId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy ca khám phù hợp."));
 
-        if (!"ADMIN".equals(careRole)) {
+        if (!isSystemWideAdmin(userId, careRole)) {
             Set<Long> allowedBranchIds = resolveAllowedBranches(userId, careRole).stream()
                     .map(Branch::getBranchId)
                     .collect(Collectors.toSet());

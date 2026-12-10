@@ -40,7 +40,7 @@ public final class RbacCatalog {
             "INVENTORY_VIEW", "INVENTORY_MANAGE", "SUPPLIER_MANAGE",
             "INVENTORY_STOCK", "INVENTORY_BATCHES", "INVENTORY_RECEIPT",
             "INVENTORY_ISSUE", "INVENTORY_TRANSFER", "INVENTORY_MATERIALS",
-            "INVENTORY_CATEGORIES", "LABO_SUPPLIERS"
+            "INVENTORY_CATEGORIES"
     );
 
     public record PermissionDef(long id, String code, String module, String description) {}

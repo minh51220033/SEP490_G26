@@ -253,11 +253,9 @@ public class ResourceAssignmentAdminService {
         }
 
         List<StaffEmploymentProfileVO.RoomAssignmentVO> list = staff.getOrCreateEmploymentProfile().getOrCreateRoomAssignments();
-        long nextId = list.stream()
-                .map(StaffEmploymentProfileVO.RoomAssignmentVO::getAssignmentId)
-                .filter(Objects::nonNull)
-                .mapToLong(Long::longValue)
-                .max().orElse(0L) + 1L;
+        long nextId = nextUniqueStaffScopedId(
+                staff.getStaffId(),
+                list.stream().map(StaffEmploymentProfileVO.RoomAssignmentVO::getAssignmentId).toList());
         StaffEmploymentProfileVO.RoomAssignmentVO vo = StaffEmploymentProfileVO.RoomAssignmentVO.builder()
                 .assignmentId(nextId)
                 .branchId(branchId)
@@ -346,7 +344,9 @@ public class ResourceAssignmentAdminService {
         }
 
         StaffEmploymentProfileVO.ServicePermissionVO vo = StaffEmploymentProfileVO.ServicePermissionVO.builder()
-                .permissionId(servicePermissionIdSeq.getAndIncrement())
+                .permissionId(nextUniqueStaffScopedId(
+                        staff.getStaffId(),
+                        perms.stream().map(StaffEmploymentProfileVO.ServicePermissionVO::getPermissionId).toList()))
                 .serviceId(service.getServiceId())
                 .serviceCode(service.getServiceCode())
                 .serviceName(service.getServiceName())
@@ -419,11 +419,9 @@ public class ResourceAssignmentAdminService {
             }
         }
 
-        long nextId = allRooms.stream()
-                .map(StaffEmploymentProfileVO.RoomAssignmentVO::getAssignmentId)
-                .filter(Objects::nonNull)
-                .mapToLong(Long::longValue)
-                .max().orElse(0L) + 1L;
+        long nextId = nextUniqueStaffScopedId(
+                staff.getStaffId(),
+                allRooms.stream().map(StaffEmploymentProfileVO.RoomAssignmentVO::getAssignmentId).toList());
         LocalDate today = LocalDate.now();
         for (Long rId : targetIds) {
             if (activeByRoom.containsKey(rId)) {
@@ -515,7 +513,9 @@ public class ResourceAssignmentAdminService {
                 reusable.setEffectiveTo(null);
             } else {
                 perms.add(StaffEmploymentProfileVO.ServicePermissionVO.builder()
-                        .permissionId(servicePermissionIdSeq.getAndIncrement())
+                        .permissionId(nextUniqueStaffScopedId(
+                                staff.getStaffId(),
+                                perms.stream().map(StaffEmploymentProfileVO.ServicePermissionVO::getPermissionId).toList()))
                         .serviceId(service.getServiceId())
                         .serviceCode(service.getServiceCode())
                         .serviceName(service.getServiceName())
@@ -547,6 +547,22 @@ public class ResourceAssignmentAdminService {
         view.setStatus(vo.getStatus() != null ? vo.getStatus() : DoctorServicePermissionStatus.ACTIVE);
         view.setNote(vo.getNote());
         return view;
+    }
+
+    private static long nextUniqueStaffScopedId(Long staffId, Collection<Long> existingIds) {
+        long base = (staffId != null ? staffId : 0L) * 1_000_000L;
+        long maxSeq = 0L;
+        if (existingIds != null) {
+            for (Long id : existingIds) {
+                if (id == null) continue;
+                if (id >= base && id < base + 1_000_000L) {
+                    maxSeq = Math.max(maxSeq, id - base);
+                } else {
+                    maxSeq = Math.max(maxSeq, id % 1_000_000L);
+                }
+            }
+        }
+        return base + maxSeq + 1L;
     }
 
     private static ClinicResource toRoomView(ClinicResource res) {

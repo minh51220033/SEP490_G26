@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -426,7 +427,7 @@ public class ClinicQueueCoordinatorService {
      * Tuyệt đối idempotent: gọi lại nhiều lần không sinh thêm số.
      * Nếu bàn bác sĩ đang trống (0 CALLED, 0 IN_SERVICE), tự động gọi ngay lượt đầu hàng.
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public QueueTicket issueTicketForVisitIfEligible(Long visitId, Long actorUserId) {
         if (visitId == null) {
             return null;
@@ -486,7 +487,7 @@ public class ClinicQueueCoordinatorService {
         } else if (earlyWaiting) {
             priorityReason = "EARLY_WAITING: Bệnh nhân đặt lịch đến sớm chờ tới giờ hẹn";
         } else if (bookedVisit) {
-            priorityReason = "LATE_BOOKING: Chờ lấp chỗ trống (Standby / Walk-in - trễ 16-45 phút)";
+            priorityReason = "LATE_BOOKING: Chờ lấp chỗ trống (Standby / Walk-in - trễ 16-30 phút)";
         }
 
         QueueTicket reusableCancelled = tickets.findByVisitIdAndTypeOrderByDesc(visitId, QueueType.EXAM).stream()
@@ -515,7 +516,7 @@ public class ClinicQueueCoordinatorService {
                 : (bookedOnTime || returningParaclinical ? 75
                 : (walkInPriority ? 60
                 : (walkIn || earlyWaiting || flexibleBooked ? 50 : 25))));
-        ticket.setPriorityReason(trimTo255(priorityReason));
+        ticket.setPriorityReason(trimTo150(priorityReason));
         ticket.setIssuedAt(now);
         ticket.setPausedAt(null);
         ticket.setResumedAt(null);
@@ -541,7 +542,7 @@ public class ClinicQueueCoordinatorService {
         return saved;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public int autoCallNextForAnyIdleDoctor(Long branchId, Long actorUserId) {
         if (branchId == null) {
             return 0;
@@ -660,7 +661,7 @@ public class ClinicQueueCoordinatorService {
         return doctorIds.stream().sorted().toList();
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Optional<QueueTicket> autoCallNextForDoctorIfIdle(Long branchId, Long doctorId, Long actorUserId) {
         if (branchId == null || doctorId == null) {
             return Optional.empty();
@@ -769,7 +770,7 @@ public class ClinicQueueCoordinatorService {
     // Receptionist: Emergency Reporting (without overriding busy desk)
     // -------------------------------------------------------------------------
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public QueueTicket reportEmergency(Long branchId, Long ticketId, User actor, String reason) {
         if (reason == null || reason.trim().length() < 10 || reason.trim().length() > 255) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cần ghi lý do cấp cứu từ 10 đến 255 ký tự.");
@@ -799,8 +800,8 @@ public class ClinicQueueCoordinatorService {
         ticket.setIsPriority(true);
         ticket.setPriorityScore(100);
         String emergencyReason = isHandoverTicket(ticket)
-                ? trimTo255("HANDOVER: [CẤP CỨU] " + cleanReason)
-                : cleanReason;
+                ? trimTo150("HANDOVER: [CẤP CỨU] " + cleanReason)
+                : trimTo150(cleanReason);
         ticket.setPriorityReason(emergencyReason);
         if (before == QueueStatus.PAUSED) {
             ticket.setStatus(QueueStatus.WAITING);
@@ -983,7 +984,7 @@ public class ClinicQueueCoordinatorService {
         return doctorTickets;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public EnterExamResult enterExaminationForDoctor(User actor, Long requestedBranchId) {
         LocalDate today = LocalDate.now(CLINIC_ZONE);
         DeskTarget target = resolveDeskTargetForActor(actor, requestedBranchId, today, true);
@@ -1121,7 +1122,7 @@ public class ClinicQueueCoordinatorService {
         return new EnterExamResult(visit, ticket, urlIdCodec.encodeVisit(visit.getVisitId()), false);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public AbsentResult markCalledPatientAbsent(User actor, Long requestedBranchId, Long expectedTicketId, String reason) {
         LocalDate today = LocalDate.now(CLINIC_ZONE);
         DeskTarget target = resolveDeskTargetForActor(actor, requestedBranchId, today, true);
@@ -1203,7 +1204,7 @@ public class ClinicQueueCoordinatorService {
      * Hoàn tất phiếu hàng đợi hiện tại của lượt khám và tự động gọi ĐÚNG 1 người tiếp theo nếu bàn đang trống.
      * Nếu đã có lượt Đang gọi khác (ví dụ khi hoàn tất lại ca cũ được mở trước thanh toán), KHÔNG gọi trùng hay làm mất lượt đang gọi.
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Optional<QueueTicket> completeVisitAndAutoCallNext(Visit visit, User actor) {
         if (visit == null || visit.getVisitId() == null || visit.getBranch() == null) {
             return Optional.empty();
@@ -1308,7 +1309,7 @@ public class ClinicQueueCoordinatorService {
      * Ưu tiên tự động khi bệnh nhân quay lại từ Cận lâm sàng (X-quang / CT ConeBeam):
      * Đưa bệnh nhân vào vị trí kế tiếp ngay sau ca đang khám trên ghế của bác sĩ chỉ định.
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void promoteReturningParaclinicalPatient(Long visitId, StaffProfile orderingDoctor) {
         if (visitId == null) return;
         Visit initial = visits.findById(visitId).orElse(null);
@@ -1382,7 +1383,7 @@ public class ClinicQueueCoordinatorService {
      * Kích hoạt các phiếu EARLY_WAITING đã bước vào cửa sổ giờ hẹn [expectedTime - 15 phút, ...]
      * sang hàng đợi đủ điều kiện gọi lượt (ON_TIME) và tự gọi nếu bàn bác sĩ đang rảnh.
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public int promoteEligibleEarlyWaitingTickets(LocalDateTime now) {
         LocalDateTime effectiveNow = now != null ? now : LocalDateTime.now(clock);
         LocalDate today = effectiveNow.toLocalDate();
@@ -1404,6 +1405,7 @@ public class ClinicQueueCoordinatorService {
             if (branch == null || branch.getBranchId() == null) {
                 continue;
             }
+            branches.findByIdForUpdate(branch.getBranchId());
             QueueTicket lockedTicket = tickets.lockById(t.getTicketId()).orElse(null);
             if (lockedTicket == null || lockedTicket.getStatus() != QueueStatus.WAITING || lockedTicket.getVisit() == null) {
                 continue;
@@ -2341,6 +2343,12 @@ public class ClinicQueueCoordinatorService {
         return t.length() > 255 ? t.substring(0, 255) : t;
     }
 
+    private String trimTo150(String s) {
+        if (s == null) return null;
+        String t = s.trim();
+        return t.length() > 150 ? t.substring(0, 150) : t;
+    }
+
     private void saveAudit(User actor, Branch branch, String table, Long entityId, String action,
                            Map<String, Object> oldVals, Map<String, Object> newVals) {
         try {
@@ -2746,7 +2754,7 @@ public class ClinicQueueCoordinatorService {
         ticket.setPriorityScore(85);
         String reasonSummary = "HANDOVER: BS " + fromName + " chuyển → BS " + toName
                 + (safeService.isEmpty() ? "" : " (" + safeService + ")");
-        ticket.setPriorityReason(trimTo255(reasonSummary));
+        ticket.setPriorityReason(trimTo150(reasonSummary));
         tickets.saveAndFlush(ticket);
 
         saveAudit(actor, branch, "visits", visitId, "VISIT_DOCTOR_HANDOVER",

@@ -7,8 +7,10 @@ import com.cvdcms.event.CustomerCareDomainEvents.*;
 import com.cvdcms.repository.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
@@ -46,8 +48,11 @@ public class CustomerCareAutomationService {
     private final LeaveRequestRepository leaveRequestRepository;
     private final TreatmentPlanStore treatmentPlanStore;
 
+    @Autowired(required = false)
+    private TreatmentPlanRepository treatmentPlanRepository;
+
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     public void onVisitCompleted(VisitCompletedCareEvent event) {
         if (event == null || event.visitId() == null) return;
         try {
@@ -58,7 +63,7 @@ public class CustomerCareAutomationService {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     public void onPrescriptionCreated(PrescriptionCreatedCareEvent event) {
         if (event == null || event.prescriptionId() == null) return;
         try {
@@ -69,7 +74,7 @@ public class CustomerCareAutomationService {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     public void onAppointmentUpserted(AppointmentUpsertedCareEvent event) {
         if (event == null || event.appointmentId() == null) return;
         try {
@@ -80,7 +85,7 @@ public class CustomerCareAutomationService {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     public void onAppointmentNoShow(AppointmentNoShowCareEvent event) {
         if (event == null || event.appointmentId() == null) return;
         try {
@@ -91,7 +96,7 @@ public class CustomerCareAutomationService {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     public void onClinicQueueDomainEvent(com.cvdcms.event.ClinicQueueDomainEvent event) {
         if (event == null || !"LEAVE_APPROVED".equals(event.status())) return;
         try {
@@ -103,7 +108,7 @@ public class CustomerCareAutomationService {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
     public void onInstallmentPaymentRecorded(InstallmentPaymentRecordedCareEvent event) {
         if (event == null || event.planId() == null) return;
         try {
@@ -115,7 +120,7 @@ public class CustomerCareAutomationService {
     }
 
     @Scheduled(fixedDelay = 300000, initialDelay = 60000)
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void catchUpMissedTasks() {
         List<Branch> activeBranches = branchRepository.findByIsActiveTrueOrderByBranchNameAsc();
         if (activeBranches == null || activeBranches.isEmpty()) {
@@ -155,8 +160,11 @@ public class CustomerCareAutomationService {
         }
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean createPostTreatmentTaskIfMissing(Long visitId) {
+        if (visitId != null) {
+            visitRepository.lockById(visitId);
+        }
         Visit v = visitRepository.findWithDetailsById(visitId).orElse(null);
         if (v == null
                 || (v.getStatus() != VisitStatus.COMPLETED && v.getStatus() != VisitStatus.WAITING_PAYMENT)
@@ -196,11 +204,14 @@ public class CustomerCareAutomationService {
         return true;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean createMedicationReminderIfMissing(Long prescriptionId) {
         PrescriptionEntryVO pr = visitPrescriptionStore.findById(prescriptionId).orElse(null);
         if (pr == null || pr.getPatientProfile() == null || pr.getBranch() == null) {
             return false;
+        }
+        if (pr.getVisit() != null && pr.getVisit().getVisitId() != null) {
+            visitRepository.lockById(pr.getVisit().getVisitId());
         }
         if (pr.getStatus() == PrescriptionStatus.CANCELLED) {
             return false;
@@ -238,8 +249,11 @@ public class CustomerCareAutomationService {
         return true;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean createAppointmentReminderIfMissing(Long appointmentId) {
+        if (appointmentId != null) {
+            appointmentRepository.lockById(appointmentId);
+        }
         Appointment a = appointmentRepository.findById(appointmentId).orElse(null);
         if (a == null || a.getPatientProfile() == null || a.getBranch() == null || a.getStatus() == null) {
             return false;
@@ -273,8 +287,11 @@ public class CustomerCareAutomationService {
         return true;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public boolean createNoShowRecallIfMissing(Long appointmentId) {
+        if (appointmentId != null) {
+            appointmentRepository.lockById(appointmentId);
+        }
         Appointment a = appointmentRepository.findById(appointmentId).orElse(null);
         if (a == null || a.getPatientProfile() == null || a.getBranch() == null
                 || a.getStatus() != AppointmentStatus.NO_SHOW) {
@@ -361,7 +378,7 @@ public class CustomerCareAutomationService {
     // FT01 — BÁC SĨ NGHỈ PHÉP (TẠO TASK & ĐỐI SOÁT THU HỒI)
     // =========================================================================
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public int processDoctorLeaveForBranch(Long branchId, Long doctorId) {
         if (leaveRequestRepository == null || branchId == null || doctorId == null) {
             return 0;
@@ -378,7 +395,7 @@ public class CustomerCareAutomationService {
         return created;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public int reconcileAllDoctorLeaves() {
         if (leaveRequestRepository == null) return 0;
         LocalDate today = LocalDate.now(CLINIC_ZONE);
@@ -410,6 +427,9 @@ public class CustomerCareAutomationService {
         int created = 0;
         for (Appointment appt : branchAppts) {
             if (!isAppointmentAffectedByLeave(appt, leave)) continue;
+            if (appt.getAppointmentId() != null) {
+                appointmentRepository.lockById(appt.getAppointmentId());
+            }
             if (existsByLeaveAndAppointment(leave.getLeaveId(), appt.getAppointmentId())) {
                 continue;
             }
@@ -432,15 +452,12 @@ public class CustomerCareAutomationService {
                     + " ngày " + appt.getAppointmentDate()
                     + (appt.getExpectedTime() != null ? " lúc " + appt.getExpectedTime() : "") + ".");
 
-            try {
-                CrmTask saved = taskRepository.save(task);
-                log.info("[CSKH-FT01] Tạo task DOCTOR_LEAVE_RESCHEDULE {} cho leaveId={}, appt={}",
-                        saved.getTaskCode(), leave.getLeaveId(), appt.getAppointmentCode());
-                notificationService.notifyTaskCreated(saved, null, "Hệ thống (BS nghỉ)", true);
-                created++;
-            } catch (org.springframework.dao.DataIntegrityViolationException dup) {
-                log.debug("[CSKH-FT01] Bỏ qua trùng task cho leaveId={}, apptId={}", leave.getLeaveId(), appt.getAppointmentId());
-            }
+            CrmTask saved = taskRepository.save(task);
+            taskRepository.flush();
+            log.info("[CSKH-FT01] Tạo task DOCTOR_LEAVE_RESCHEDULE {} cho leaveId={}, appt={}",
+                    saved.getTaskCode(), leave.getLeaveId(), appt.getAppointmentCode());
+            notificationService.notifyTaskCreated(saved, null, "Hệ thống (BS nghỉ)", true);
+            created++;
         }
         return created;
     }
@@ -519,7 +536,7 @@ public class CustomerCareAutomationService {
     // FT02 — NHẮC THANH TOÁN THEO TỪNG ĐỢT (T-3, T-0, OVERDUE)
     // =========================================================================
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public int reconcileDueInstallments() {
         if (treatmentPlanStore == null) return 0;
         LocalDate today = LocalDate.now(CLINIC_ZONE);
@@ -538,9 +555,12 @@ public class CustomerCareAutomationService {
         return affected;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void reconcileInstallmentsForPlan(Long planId) {
         if (treatmentPlanStore == null || planId == null) return;
+        if (treatmentPlanRepository != null) {
+            treatmentPlanRepository.findByIdForUpdate(planId);
+        }
         LocalDate today = LocalDate.now(CLINIC_ZONE);
         List<com.cvdcms.entity.vo.TreatmentPlanInstallmentVO> list = treatmentPlanStore.findInstallmentsByPlanId(planId);
         if (list == null) return;
@@ -553,6 +573,9 @@ public class CustomerCareAutomationService {
         if (inst == null || inst.getInstallmentId() == null || inst.getPlan() == null) return false;
         TreatmentPlan plan = inst.getPlan();
         if (plan.getPatientProfile() == null || plan.getBranch() == null) return false;
+        if (treatmentPlanRepository != null && plan.getPlanId() != null) {
+            treatmentPlanRepository.findByIdForUpdate(plan.getPlanId());
+        }
 
         java.math.BigDecimal expected = inst.getExpectedAmount() != null ? inst.getExpectedAmount() : java.math.BigDecimal.ZERO;
         java.math.BigDecimal paid = inst.getPaidAmount() != null ? inst.getPaidAmount() : java.math.BigDecimal.ZERO;
@@ -578,6 +601,7 @@ public class CustomerCareAutomationService {
                     existing.setNotes(existing.getNotes() != null && !existing.getNotes().isBlank()
                             ? existing.getNotes() + "\n" + sysMsg : sysMsg);
                     taskRepository.save(existing);
+                    taskRepository.flush();
                     notificationService.notifyTaskUpdated(existing, null, "Hệ thống (Thanh toán)");
                     return true;
                 }
@@ -603,6 +627,11 @@ public class CustomerCareAutomationService {
                 return false;
             }
             if (stage.equals(existing.getReminderStage())) {
+                if (!Objects.equals(summaryMsg, existing.getNotes())) {
+                    existing.setNotes(summaryMsg);
+                    taskRepository.save(existing);
+                    taskRepository.flush();
+                }
                 return false;
             }
             existing.getOrCreatePayload().setReminderStage(stage);
@@ -610,6 +639,7 @@ public class CustomerCareAutomationService {
             existing.setDueDate(inst.getExpectedDate());
             existing.setNotes(summaryMsg);
             CrmTask updated = taskRepository.save(existing);
+            taskRepository.flush();
             notificationService.notifyInstallmentStageUpdated(updated, stage, summaryMsg);
             return true;
         }
@@ -627,16 +657,12 @@ public class CustomerCareAutomationService {
         t.setCareStatus(CustomerCareTaskStatus.PENDING);
         t.setNotes(summaryMsg);
 
-        try {
-            CrmTask saved = taskRepository.save(t);
-            log.info("[CSKH-FT02] Tạo task PAYMENT_REMINDER {} ({}) cho installmentId={}",
-                    saved.getTaskCode(), stage, inst.getInstallmentId());
-            notificationService.notifyTaskCreated(saved, null, "Hệ thống (Nhắc thanh toán)", true);
-            return true;
-        } catch (org.springframework.dao.DataIntegrityViolationException dup) {
-            log.debug("[CSKH-FT02] Bỏ qua trùng task cho installmentId={}", inst.getInstallmentId());
-            return false;
-        }
+        CrmTask saved = taskRepository.save(t);
+        taskRepository.flush();
+        log.info("[CSKH-FT02] Tạo task PAYMENT_REMINDER {} ({}) cho installmentId={}",
+                saved.getTaskCode(), stage, inst.getInstallmentId());
+        notificationService.notifyTaskCreated(saved, null, "Hệ thống (Nhắc thanh toán)", true);
+        return true;
     }
 
     private void closePaidOrCancelledInstallmentTasks(LocalDate today) {

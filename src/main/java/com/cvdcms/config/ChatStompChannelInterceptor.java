@@ -1,7 +1,9 @@
 package com.cvdcms.config;
 
+import com.cvdcms.DTO.BranchOptionDTO;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.repository.StaffProfileRepository;
+import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.ChatService;
 import com.cvdcms.service.CustomerCareService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,6 +52,7 @@ public class ChatStompChannelInterceptor implements ChannelInterceptor {
     private final ChatService chatService;
     private CustomerCareService customerCareService;
     private StaffProfileRepository staffProfileRepository;
+    private UserRepository userRepository;
 
     public ChatStompChannelInterceptor(ChatService chatService) {
         this.chatService = chatService;
@@ -63,6 +66,11 @@ public class ChatStompChannelInterceptor implements ChannelInterceptor {
     @Autowired(required = false)
     public void setStaffProfileRepository(@Lazy StaffProfileRepository staffProfileRepository) {
         this.staffProfileRepository = staffProfileRepository;
+    }
+
+    @Autowired(required = false)
+    public void setUserRepository(@Lazy UserRepository userRepository) {
+        this.userRepository = userRepository;
     }
 
     /**
@@ -163,9 +171,18 @@ public class ChatStompChannelInterceptor implements ChannelInterceptor {
                 || "/user/queue/doctor/notifications".equals(destination) || "/queue/doctor/notifications".equals(destination)) {
             return;
         }
-        if (ADMIN_TOPIC.equals(destination) || CC_ADMIN_TOPIC.equals(destination)) {
+        if (ADMIN_TOPIC.equals(destination)) {
             if (!chatService.isAdminUser(userId)) {
                 throw new AccessDeniedException("Chỉ Admin mới có quyền theo dõi kênh tổng hợp toàn hệ thống.");
+            }
+            return;
+        }
+        if (CC_ADMIN_TOPIC.equals(destination)) {
+            boolean allowedSystemAdmin = userRepository != null
+                    ? userRepository.isSystemAdmin(userId)
+                    : chatService.isAdminUser(userId);
+            if (!allowedSystemAdmin) {
+                throw new AccessDeniedException("Chỉ Admin hệ thống mới có quyền theo dõi kênh CSKH toàn hệ thống.");
             }
             return;
         }
@@ -179,7 +196,19 @@ public class ChatStompChannelInterceptor implements ChannelInterceptor {
             }
             if (customerCareService != null) {
                 try {
-                    customerCareService.getAccessibleBranches(userId);
+                    Map<String, Object> access = customerCareService.getAccessibleBranches(userId);
+                    if (access != null && access.get("branches") instanceof java.util.Collection<?> branchOptions) {
+                        boolean allowedInCareBranches = false;
+                        for (Object item : branchOptions) {
+                            if (item instanceof BranchOptionDTO opt && branchId.equals(opt.getBranchId())) {
+                                allowedInCareBranches = true;
+                                break;
+                            }
+                        }
+                        if (!allowedInCareBranches) {
+                            throw new AccessDeniedException("Bạn không có quyền theo dõi kênh CSKH của cơ sở #" + branchId + ".");
+                        }
+                    }
                     if (!chatService.canAccessBranchTopic(userId, branchId)) {
                         throw new AccessDeniedException("Bạn không có quyền theo dõi kênh CSKH của cơ sở #" + branchId + ".");
                     }

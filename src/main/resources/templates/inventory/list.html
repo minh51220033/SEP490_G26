@@ -31,6 +31,7 @@
 
         <main class="inventory-app-view">
 
+            <!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-01] [Header/Action] Thanh tiêu đề, chọn chi nhánh & nút thao tác nhanh kho | [Nối BE: GET /inventory -> InventoryPageController; GET /api/branches/accessible, GET /api/branches/active] -->
             <!-- 1. TIÊU ĐỀ TRANG ĐỒNG BỘ CHUẨN ENTERPRISE (NHƯ ADMIN/BRANCHES & ADMIN/NEWS) -->
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
                 <div class="d-flex align-items-center gap-3">
@@ -71,6 +72,7 @@
                 </div>
             </div>
 
+            <!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-02] [KPI] 4 thẻ chỉ số tổng quan kho (Mặt hàng, Sắp hết, Lô sắp hết hạn, Công nợ NCC) | [Nối BE: GET /api/inventory/summary -> BranchInventoryController] -->
             <!-- 2. 4 THẺ KPI TỔNG QUAN (ĐỒNG BỘ CHUẨN ENTERPRISE THEO ẢNH 2) -->
             <div class="row g-3 mb-3" id="summaryStats" aria-label="Chỉ số tổng quan kho chi nhánh">
                 <div class="col-xl-3 col-sm-6">
@@ -123,6 +125,7 @@
                 </div>
             </div>
 
+            <!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-03] [Toolbar] Thanh tìm kiếm chung vật tư / lô / mã phiếu | [Nối BE: GET /api/inventory, /api/inventory/batches, /api/inventory/receipts, /api/inventory/issues, /api/inventory/transfers, /api/materials] -->
             <!-- 3. TOOLBAR TÌM KIẾM ĐỒNG BỘ CHUẨN (NHƯ ẢNH 2) -->
             <div class="dv-toolbar-card mb-3">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
@@ -143,6 +146,7 @@
 
             <div id="message" class="notice" role="status" aria-live="polite" hidden></div>
 
+            <!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-04] [Tab Nav] Thanh 8 tab chức năng quản lý kho phân quyền | [Thuần FE] -->
             <!-- 3. THANH 8 TABS CHỨC NĂNG QUẢN LÝ KHO (SEGMENTED PILLS) -->
             <nav class="tabs" aria-label="Chức năng quản lý kho">
                 <button class="tab active" type="button" data-tab="inventory"
@@ -176,6 +180,7 @@
                 });
             </script>
 
+            <!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-05] [Tab/Table] Tab 1: Danh sách tồn kho tổng hợp chi nhánh & lọc sắp hết | [Nối BE: GET /api/inventory -> BranchInventoryController] -->
             <!-- ==========================================
                  TAB 1: TỒN KHO CHI NHÁNH
                  ========================================== -->
@@ -250,6 +255,7 @@
                 </div>
             </section>
 
+            <!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-06] [Tab/Table] Tab 2: Quản lý lô vật tư & cảnh báo hạn sử dụng (lọc theo hạn dùng) | [Nối BE: GET /api/inventory/batches -> MaterialBatchController] -->
             <!-- ==========================================
                  TAB 2: LÔ VẬT TƯ & HẠN SỬ DỤNG
                  ========================================== -->
@@ -328,6 +334,7 @@
                 </div>
             </section>
 
+            <!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-07] [Tab/Form] Tab 3.1: Lập phiếu nhập kho từ Nhà cung cấp & tải chứng từ hóa đơn | [Nối BE: POST /api/inventory/receipts, POST /api/inventory/receipts/upload-invoice -> StockReceiptController] -->
             <!-- ==========================================
                  TAB 3: PHIẾU NHẬP KHO
                  ========================================== -->
@@ -453,6 +460,7 @@
                         </div>
                     </div>
 
+                    <!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-08] [Tab/Table] Tab 3.2: Lịch sử phiếu nhập kho & lọc theo NCC / ngày | [Nối BE: GET /api/inventory/receipts, GET .../receipts/{id}/pdf -> StockReceiptController] -->
                     <div class="history-box-card df-foldable-card">
                         <div class="df-foldable-bar is-expanded d-flex align-items-center justify-content-between" id="bar-receipt-history" onclick="toggleInventorySection('receipt-history')">
                             <div class="d-flex align-items-center flex-grow-1">
@@ -544,6 +552,7 @@
                 </div>
             </section>
 
+            <!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-09] [Tab/Form] Tab 4.1: Lập phiếu xuất kho nội bộ (FEFO) / xuất hủy hết hạn | [Nối BE: GET /api/inventory/batches/available -> MaterialBatchController; POST /api/inventory/issues -> StockIssueController] -->
             <!-- ==========================================
                  TAB 4: PHIẾU XUẤT KHO
                  ========================================== -->
@@ -628,6 +637,7 @@
                         </div>
                     </div>
 
+                    <!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-10] [Tab/Table] Tab 4.2: Lịch sử phiếu xuất kho & lọc theo loại xuất / ngày | [Nối BE: GET /api/inventory/issues, GET .../issues/{id}/pdf -> StockIssueController] -->
                     <div class="history-box-card df-foldable-card">
                         <div class="df-foldable-bar is-expanded d-flex align-items-center justify-content-between" id="bar-issue-history" onclick="toggleInventorySection('issue-history')">
                             <div class="d-flex align-items-center flex-grow-1">
@@ -723,6 +733,7 @@
                 </div>
             </section>
 
+            <!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-11] [Tab/Form] Tab 5.1: Lập phiếu điều chuyển vật tư liên chi nhánh | [Nối BE: POST /api/inventory/transfers -> StockIssueController; GET /api/inventory/batches/available -> MaterialBatchController] -->
             <!-- ==========================================
                  TAB 5: ĐIỀU CHUYỂN GIỮA CHI NHÁNH
                  ========================================== -->
@@ -800,6 +811,7 @@
                         </div>
                     </div>
 
+                    <!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-12] [Tab/Table] Tab 5.2: Lịch sử phiếu điều chuyển kho (Chuyển đi & Nhận về) | [Nối BE: GET /api/inventory/transfers, GET .../transfers/{id}/pdf -> StockIssueController] -->
                     <div class="history-box-card df-foldable-card">
                         <div class="df-foldable-bar is-expanded d-flex align-items-center justify-content-between" id="bar-transfer-history" onclick="toggleInventorySection('transfer-history')">
                             <div class="d-flex align-items-center flex-grow-1">
@@ -886,6 +898,7 @@
                 </div>
             </section>
 
+            <!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-13] [Tab/Table] Tab 6: Danh mục vật tư nha khoa (lọc nhóm, trạng thái, thêm/sửa) | [Nối BE: GET /api/materials, GET /api/materials/categories -> MaterialController] -->
             <!-- ==========================================
                  TAB 6: DANH MỤC VẬT TƯ
                  ========================================== -->
@@ -967,6 +980,7 @@
                 </div>
             </section>
 
+            <!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-14] [Tab/Table] Tab 7: Danh mục nhóm vật tư & thống kê số lượng | [Nối BE: GET /api/materials/categories -> MaterialController] -->
             <!-- ==========================================
                  TAB 7: NHÓM VẬT TƯ
                  ========================================== -->
@@ -996,6 +1010,7 @@
                 </div>
             </section>
 
+            <!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-15] [Tab/Table] Tab 8: Công nợ & Lịch sử thanh toán Nhà cung cấp | [Nối BE: GET /api/inventory/supplier-payments/debts, GET /api/inventory/supplier-payments -> SupplierPaymentController] -->
             <!-- ==========================================
                  TAB 8: NHÀ CUNG CẤP & THANH TOÁN CÔNG NỢ
                  ========================================== -->
@@ -1136,6 +1151,7 @@
     </div>
 </div>
 
+<!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-16] [Drawer] Drawer tùy chỉnh cột hiển thị bảng Tồn kho | [Thuần FE] -->
 <!-- 4. RIGHT OFFCANVAS DRAWER: TÙY CHỈNH CỘT KHO -->
 <div class="column-drawer-overlay" id="invDrawerOverlay" onclick="closeInvColumnDrawer()"></div>
 <div class="column-drawer" id="invColumnDrawer">
@@ -1159,6 +1175,7 @@
     </div>
 </div>
 
+<!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-17] [Modal/Form] Modal thêm / chỉnh sửa vật tư nha khoa | [Nối BE: POST /api/materials, PUT /api/materials/{id} -> MaterialController] -->
 <!-- ==========================================
      MODAL 1: THÊM / SỬA VẬT TƯ
      ========================================== -->
@@ -1211,6 +1228,7 @@
     </div>
 </div>
 
+<!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-18] [Modal/Form] Modal lập phiếu thanh toán công nợ Nhà cung cấp | [Nối BE: GET /api/inventory/receipts -> StockReceiptController; POST /api/inventory/supplier-payments -> SupplierPaymentController] -->
 <!-- ==========================================
      MODAL 2: LẬP PHIẾU THANH TOÁN NHÀ CUNG CẤP
      ========================================== -->
@@ -1280,6 +1298,7 @@
     </div>
 </div>
 
+<!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-19] [Modal/Form] Modal thêm / sửa nhanh Nhà cung cấp | [Nối BE: POST /api/suppliers, PUT /api/suppliers/{id} -> SupplierController] -->
 <!-- ==========================================
      MODAL 3: THÊM / SỬA NHÀ CUNG CẤP
      ========================================== -->
@@ -1321,6 +1340,7 @@
     </div>
 </div>
 
+<!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-20] [Modal] Modal xem chi tiết phiếu nhập / xuất / điều chuyển | [Nối BE: GET /api/inventory/receipts/{id} -> StockReceiptController; GET /api/inventory/issues/{id} -> StockIssueController] -->
 <!-- ==========================================
      MODAL 4: XEM CHI TIẾT PHIẾU NHẬP / XUẤT / ĐIỀU CHUYỂN
      ========================================== -->
@@ -1337,6 +1357,7 @@
     </div>
 </div>
 
+<!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-21] [Modal] Modal Lightbox phóng to ảnh chứng từ / hóa đơn | [Thuần FE] -->
 <!-- ==========================================
      MODAL 5: XEM ẢNH LỚN / PHÓNG TO HÓA ĐƠN
      ========================================== -->
@@ -1357,6 +1378,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+<!-- [ROLE:QUAN_LY_KHO | inventory/list.html] [INV-22] [Modal] Modal tìm kiếm & chọn nhiều vật tư vào phiếu kho | [Nối BE: GET /api/inventory/picker-materials -> BranchInventoryController; GET /api/materials/active -> MaterialController] -->
 <!-- ==========================================
      MODAL 7: TÌM KIẾM & CHỌN NHIỀU VẬT TƯ KHO (NHẬP / XUẤT / ĐIỀU CHUYỂN)
      ========================================== -->

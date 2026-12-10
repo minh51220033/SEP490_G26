@@ -29,8 +29,7 @@ public class ServiceSchedulingConfigVO implements Serializable {
     @Builder.Default
     private Integer preparationDurationMinutes = 0;
 
-    @Builder.Default
-    private Integer procedureDurationMinutes = 30;
+    private Integer procedureDurationMinutes;
 
     @Builder.Default
     private Integer turnoverDurationMinutes = 0;

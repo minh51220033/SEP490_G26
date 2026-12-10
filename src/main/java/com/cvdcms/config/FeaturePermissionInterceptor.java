@@ -327,10 +327,38 @@ public class FeaturePermissionInterceptor implements HandlerInterceptor {
             }
             return List.of("SUPPLIER_MANAGE", "LABO_SUPPLIERS");
         }
+        if (uri.startsWith("/api/materials")) {
+            if (isWriteMethod) {
+                if (uri.startsWith("/api/materials/categories")) {
+                    return List.of("INVENTORY_CATEGORIES", "INVENTORY_MATERIALS");
+                }
+                return List.of("INVENTORY_MATERIALS");
+            }
+            return List.of("INVENTORY_MATERIALS", "INVENTORY_CATEGORIES", "INVENTORY_STOCK",
+                    "INVENTORY_BATCHES", "INVENTORY_RECEIPT", "INVENTORY_ISSUE", "INVENTORY_TRANSFER");
+        }
         if (uri.startsWith("/suppliers")
                 || uri.startsWith("/inventory/suppliers")
                 || uri.startsWith("/api/inventory/supplier-payments")) {
             return List.of("SUPPLIER_MANAGE");
+        }
+        if (uri.startsWith("/api/inventory/receipts")) {
+            if (isWriteMethod) {
+                return List.of("INVENTORY_RECEIPT");
+            }
+            return List.of("INVENTORY_RECEIPT", "INVENTORY_STOCK", "INVENTORY_BATCHES", "SUPPLIER_MANAGE");
+        }
+        if (uri.startsWith("/api/inventory/issues")) {
+            if (isWriteMethod) {
+                return List.of("INVENTORY_ISSUE");
+            }
+            return List.of("INVENTORY_ISSUE", "INVENTORY_STOCK", "INVENTORY_BATCHES");
+        }
+        if (uri.startsWith("/api/inventory/transfers")) {
+            if (isWriteMethod) {
+                return List.of("INVENTORY_TRANSFER");
+            }
+            return List.of("INVENTORY_TRANSFER", "INVENTORY_STOCK", "INVENTORY_BATCHES");
         }
         if (uri.startsWith("/inventory") || uri.startsWith("/api/inventory")) {
             return List.of("INVENTORY_STOCK", "INVENTORY_BATCHES", "INVENTORY_RECEIPT", "INVENTORY_ISSUE",

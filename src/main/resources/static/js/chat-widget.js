@@ -198,7 +198,8 @@
             : '';
 
         const recipientPanelHtml = state.canSearchRecipients
-            ? `<div id="cvdcmsWidgetRecipientPanel" class="cvdcms-widget-recipient-panel" hidden>
+            ? `<!-- [ROLE:ALL_STAFF | static/js/chat-widget.js] [CHAT-09] [Widget/Filter] Bảng chọn người nhận cùng cơ sở ngay trong Chatbox nổi | [Nối BE: GET /api/chat/recipients, POST /api/chat/conversations/start -> ChatRestController] -->
+               <div id="cvdcmsWidgetRecipientPanel" class="cvdcms-widget-recipient-panel" hidden>
                    <div class="d-flex align-items-center justify-content-between">
                        <span class="fw-bold text-dark" style="font-size:12px;">
                            <i class="bi bi-people-fill text-primary me-1"></i>Chọn người nhận cùng cơ sở
@@ -225,6 +226,7 @@
             : '';
 
         wrapper.innerHTML = `
+            <!-- [ROLE:ALL_USERS | static/js/chat-widget.js] [CHAT-08] [Widget/Popup] Khung popup Chatbox nổi realtime (Header, nút Tìm người nhận, Hộp thư, Xóa hội thoại) | [Nối BE: GET /api/chat/context, GET /api/chat/my-conversation, DELETE /api/chat/conversations/{id}/self -> ChatRestController] -->
             <div id="cvdcmsChatWidgetPopup" class="cvdcms-chat-popup" hidden aria-label="Khung chat trực tuyến">
                 <div class="cvdcms-chat-popup__header">
                     <div class="overflow-hidden">
@@ -248,6 +250,7 @@
 
                 ${recipientPanelHtml}
 
+                <!-- [ROLE:ALL_USERS | static/js/chat-widget.js] [CHAT-10] [Widget/Chat] Vùng hiển thị tin nhắn & khung soạn gửi tin trong Chatbox nổi | [Nối BE: POST /api/chat/messages, PUT .../messages/{id}, POST .../recall, DELETE .../self, POST .../read + WS /ws-chat -> ChatRestController, ChatWebSocketController] -->
                 <div id="cvdcmsChatWidgetMessages" class="cvdcms-chat-popup__body"></div>
 
                 <div class="cvdcms-chat-popup__footer">
@@ -259,6 +262,7 @@
                 </div>
             </div>
 
+            <!-- [ROLE:ALL_USERS | static/js/chat-widget.js] [CHAT-11] [Widget/FAB] Nút nổi mở Chatbox, badge chưa đọc & nút tạm ẩn hộp chat | [Nối BE: GET /api/chat/unread-count + WS /ws-chat (/user/queue/chat/messages, /topic/chat/admin, /topic/chat/branch/{id}) -> ChatRestController, ChatWebSocketController] -->
             <div id="cvdcmsChatFabWrapper" class="cvdcms-chat-fab-wrapper">
                 <button type="button" id="cvdcmsChatWidgetFab" class="cvdcms-chat-fab" title="Chat trực tiếp theo cơ sở">
                     <i class="bi bi-chat-dots-fill" id="cvdcmsChatWidgetFabIcon"></i>
@@ -269,6 +273,7 @@
                 </button>
             </div>
 
+            <!-- [ROLE:ALL_USERS | static/js/chat-widget.js] [CHAT-12] [Widget/Action] Toast hoàn tác ẩn Chatbox & nút pill mở lại hộp chat | [Thuần FE] -->
             <div id="cvdcmsChatUndoToast" class="cvdcms-chat-undo-toast" hidden>
                 <div class="cvdcms-chat-undo-toast__content">
                     <i class="bi bi-info-circle me-1 text-primary"></i>

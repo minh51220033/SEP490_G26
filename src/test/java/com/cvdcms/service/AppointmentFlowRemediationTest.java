@@ -537,7 +537,7 @@ class AppointmentFlowRemediationTest {
         a.setStatus(AppointmentStatus.CONFIRMED);
         a.setInitialSymptoms("Đau răng");
 
-        when(access.require(session)).thenReturn(new ReceptionAccess.Scope(actor, false, List.of(1L)));
+        when(access.require(session)).thenReturn(new ReceptionAccess.Scope(actor, false, true, List.of(1L)));
         when(branchRepo.findById(1L)).thenReturn(Optional.of(branch));
         when(lockRepo.findByIdForBooking(1L)).thenReturn(Optional.of(branch));
         when(profiles.lockById(7L)).thenReturn(Optional.of(p));

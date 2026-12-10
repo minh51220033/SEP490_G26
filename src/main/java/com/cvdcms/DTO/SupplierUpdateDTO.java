@@ -28,9 +28,9 @@ public class SupplierUpdateDTO {
     )
     private String supplierCode;
 
-    /** Tên nhà cung cấp (bắt buộc, tối đa 200 ký tự). */
+    /** Tên nhà cung cấp (bắt buộc, tối đa 150 ký tự). */
     @NotBlank(message = "Tên nhà cung cấp không được để trống.")
-    @Size(max = 200, message = "Tên nhà cung cấp tối đa 200 ký tự.")
+    @Size(max = 150, message = "Tên nhà cung cấp tối đa 150 ký tự.")
     private String supplierName;
 
     /** Mã số thuế (tùy chọn ở tầng DTO, tối đa 20 ký tự; định dạng 10 số hoặc {@code 10số-3số}; không trùng NCC khác). */

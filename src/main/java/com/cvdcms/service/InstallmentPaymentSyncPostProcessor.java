@@ -46,19 +46,27 @@ public class InstallmentPaymentSyncPostProcessor implements BeanPostProcessor, O
         proxyFactory.setProxyTargetClass(false);
         proxyFactory.addAdvice((MethodInterceptor) invocation -> {
             Object result = invocation.proceed();
-            if ("recordInstallmentPayment".equals(invocation.getMethod().getName())) {
-                Object[] args = invocation.getArguments();
-                Long planId = (args != null && args.length > 0 && args[0] instanceof Long id) ? id : null;
-                if (planId != null) {
-                    try {
-                        ApplicationEventPublisher publisher = eventPublisherProvider.getIfAvailable();
-                        if (publisher != null) {
-                            publisher.publishEvent(new InstallmentPaymentRecordedCareEvent(planId));
-                        }
-                    } catch (Throwable ex) {
-                        log.warn("Lỗi phát sự kiện đồng bộ CSKH trả góp cho planId={} (không ảnh hưởng giao dịch thu tiền): {}",
-                                planId, ex.getMessage());
+            String methodName = invocation.getMethod().getName();
+            Object[] args = invocation.getArguments();
+            Long planIdToSync = null;
+            if ("recordInstallmentPayment".equals(methodName)) {
+                planIdToSync = (args != null && args.length > 0 && args[0] instanceof Long id) ? id : null;
+            } else if ("updatePlanStatus".equals(methodName)
+                    && args != null && args.length >= 2
+                    && args[0] instanceof Long id
+                    && args[1] instanceof String statusStr
+                    && "CANCELLED".equalsIgnoreCase(statusStr.trim())) {
+                planIdToSync = id;
+            }
+            if (planIdToSync != null) {
+                try {
+                    ApplicationEventPublisher publisher = eventPublisherProvider.getIfAvailable();
+                    if (publisher != null) {
+                        publisher.publishEvent(new InstallmentPaymentRecordedCareEvent(planIdToSync));
                     }
+                } catch (Throwable ex) {
+                    log.warn("Lỗi phát sự kiện đồng bộ CSKH trả góp cho planId={} (không ảnh hưởng giao dịch): {}",
+                            planIdToSync, ex.getMessage());
                 }
             }
             return result;

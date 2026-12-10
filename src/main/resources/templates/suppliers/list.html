@@ -21,6 +21,7 @@
 
         <main class="app-content page supplier-page">
 
+            <!-- [ROLE:QUAN_LY_KHO | suppliers/list.html] [SUP-01] [Header/Action] Tiêu đề trang Quản lý Nhà cung cấp & nút thêm mới | [Nối BE: GET /suppliers -> SupplierPageController] -->
             <!-- Tiêu đề trang -->
             <header class="page-header">
                 <div>
@@ -41,6 +42,7 @@
                 </div>
             </header>
 
+            <!-- [ROLE:QUAN_LY_KHO | suppliers/list.html] [SUP-02] [Toolbar] Thanh chọn chi nhánh, tìm kiếm & lọc trạng thái NCC | [Nối BE: GET /api/branches/accessible, GET /api/suppliers -> SupplierController] -->
             <!-- ==================== THANH TÌM KIẾM & BỘ LỌC ==================== -->
             <!-- Gồm: chọn chi nhánh tính công nợ (#branchSelect), ô tìm kiếm debounce (#keyword), lọc trạng thái (#active), nút #searchBtn & #clearBtn -->
             <section class="toolbar">
@@ -73,6 +75,7 @@
             <!-- Thông báo -->
             <p id="message" class="message" role="status" aria-live="polite" hidden></p>
 
+            <!-- [ROLE:QUAN_LY_KHO | suppliers/list.html] [SUP-03] [Table] Bảng danh sách Nhà cung cấp, công nợ & phân trang | [Nối BE: GET /api/suppliers, POST /api/suppliers/{id}/activate|deactivate -> SupplierController; GET /api/inventory/supplier-payments/debts -> SupplierPaymentController] -->
             <!-- ==================== BẢNG DANH SÁCH NHÀ CUNG CẤP & CÔNG NỢ ==================== -->
             <!-- Dữ liệu được nạp động qua suppliers.js (GET /api/suppliers + GET /api/inventory/supplier-payments/debts) vào #supplierTable -->
             <section class="table-card">
@@ -153,6 +156,7 @@
     </div>
 </div>
 
+<!-- [ROLE:QUAN_LY_KHO | suppliers/list.html] [SUP-04] [Modal/Form] Modal thêm / chỉnh sửa thông tin Nhà cung cấp | [Nối BE: GET /api/suppliers/{id}, POST /api/suppliers, PUT /api/suppliers/{id} -> SupplierController] -->
 <!-- ==================== MODAL THÊM / SỬA NHÀ CUNG CẤP ==================== -->
 <!-- Mở bởi nút #addBtn (thêm mới) hoặc nút Sửa trong bảng (#supplierTable); submit gọi POST/PUT /api/suppliers qua #supplierForm -->
 <div id="modal" class="modal" hidden>
@@ -231,6 +235,7 @@
     </div>
 </div>
 
+<!-- [ROLE:QUAN_LY_KHO | suppliers/list.html] [SUP-05] [Modal/Form] Modal thanh toán công nợ Nhà cung cấp | [Nối BE: GET /api/inventory/receipts -> StockReceiptController; POST /api/inventory/supplier-payments -> SupplierPaymentController] -->
 <!-- ==================== MODAL THANH TOÁN CÔNG NỢ NHÀ CUNG CẤP ==================== -->
 <!-- Mở bởi nút Thanh toán trên dòng NCC còn nợ; hỗ trợ trả công nợ chung hoặc đối ứng theo phiếu nhập (#payReceiptSelect), submit gọi POST /api/inventory/supplier-payments qua #supplierPayForm -->
 <div id="supplierPayModal" class="modal" hidden>

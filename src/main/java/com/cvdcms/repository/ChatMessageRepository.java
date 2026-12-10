@@ -56,6 +56,12 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
     Optional<ChatMessage> findByIdWithConversation(@Param("messageId") Long messageId);
 
     /**
+     * Tra cứu conversationId dạng scalar theo messageId (không nạp ChatMessage vào L1 cache trước khi khóa hội thoại).
+     */
+    @Query("SELECT m.conversation.conversationId FROM ChatMessage m WHERE m.messageId = :messageId")
+    Optional<Long> findConversationIdByMessageId(@Param("messageId") Long messageId);
+
+    /**
      * Đếm tổng số tin nhắn trong một cuộc hội thoại.
      */
     long countByConversation_ConversationId(Long conversationId);

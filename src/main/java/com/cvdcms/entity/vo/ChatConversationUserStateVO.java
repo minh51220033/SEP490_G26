@@ -16,7 +16,9 @@ import java.time.LocalDateTime;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class ChatConversationUserStateVO {
     private LocalDateTime lastReadAt;
+    private Long lastReadMessageId;
     private LocalDateTime clearedAt;
+    private Long clearedMessageId;
     private Boolean pinned;
     private Boolean muted;
 }

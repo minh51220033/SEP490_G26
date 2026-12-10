@@ -565,8 +565,8 @@
                 const docLabel = escapeHtml(row.doctorStatusLabel || 'Chưa chỉ định');
                 const tagCls = doctorTagClass(row.doctorAssignmentType);
                 const isActive = row.isCallingOrExam === true || row.status === 'CALLED' || row.status === 'IN_SERVICE';
-                const roomText = (row.roomName && row.roomName !== UNASSIGNED) ? row.roomName : UNASSIGNED;
-                const chairText = (row.chairName && row.chairName !== UNASSIGNED) ? row.chairName : UNASSIGNED;
+                const roomText = (isActive && row.roomName && row.roomName !== UNASSIGNED) ? row.roomName : UNASSIGNED;
+                const chairText = (isActive && row.chairName && row.chairName !== UNASSIGNED) ? row.chairName : UNASSIGNED;
                 const roomCls = roomText !== UNASSIGNED ? 'fw-bold text-dark' : 'cell-dash';
                 const chairCls = chairText !== UNASSIGNED ? 'fw-bold text-dark' : 'cell-dash';
 

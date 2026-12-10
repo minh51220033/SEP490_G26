@@ -41,6 +41,7 @@
                 }
             </style>
 
+            <!-- [ROLE:ALL_STAFF | chat/inbox.html] [CHAT-01] [Header/Action] Tiêu đề Hộp thư tin nhắn, chọn cơ sở, Làm mới & Nhắn tin mới | [Nối BE: GET /chat, /chat/inbox -> ChatPageController] -->
             <!-- 1. TIÊU ĐỀ TRANG ĐỒNG BỘ CHUẨN ENTERPRISE (NHƯ ADMIN/BRANCHES & ADMIN/NEWS) -->
             <div class="d-flex flex-wrap flex-lg-nowrap align-items-center justify-content-between gap-3 mb-3">
                 <div class="d-flex align-items-center gap-3">
@@ -66,6 +67,7 @@
 
             <div class="chat-inbox-shell">
 
+                <!-- [ROLE:ALL_STAFF | chat/inbox.html] [CHAT-02] [Filter] Cột trái: Trạng thái WebSocket, tìm kiếm từ khóa, lọc vai trò, cơ sở & chưa đọc | [Nối BE: WS /ws-chat (/user/queue/chat/messages, /topic/chat/admin, /topic/chat/branch/{id}) + GET /api/chat/conversations -> ChatRestController, ChatWebSocketController] -->
                 <!-- ======================================================= -->
                 <!-- CỘT TRÁI: BỘ LỌC, TÌM KIẾM & DANH SÁCH CUỘC HỘI THOẠI   -->
                 <!-- ======================================================= -->
@@ -149,6 +151,7 @@
                         </div>
                     </div>
 
+                    <!-- [ROLE:ALL_STAFF | chat/inbox.html] [CHAT-03] [List] Danh sách cuộc hội thoại realtime & phân trang | [Nối BE: GET /api/chat/conversations, GET /api/chat/unread-count -> ChatRestController] -->
                     <!-- Danh sách cuộc hội thoại -->
                     <div id="chatConversationList" class="chat-conversation-list">
                         <div class="p-4 text-center text-muted small">
@@ -172,6 +175,7 @@
                 <!-- ======================================================= -->
                 <section class="chat-inbox-main" aria-label="Chi tiết cuộc hội thoại">
 
+                    <!-- [ROLE:ALL_STAFF | chat/inbox.html] [CHAT-04] [Header/Action] Cột phải: Thông tin cuộc hội thoại đang chọn & nút Xóa ở phía tôi | [Nối BE: DELETE /api/chat/conversations/{id}/self -> ChatRestController] -->
                     <!-- Header cuộc hội thoại đang chọn -->
                     <div id="chatActiveHeader" class="chat-main-header" hidden>
                         <div class="d-flex align-items-center gap-3">
@@ -212,6 +216,7 @@
                         </div>
                     </div>
 
+                    <!-- [ROLE:ALL_STAFF | chat/inbox.html] [CHAT-05] [Chat View] Vùng hiển thị lịch sử tin nhắn realtime | [Nối BE: GET /api/chat/conversations/{id}/messages, POST .../read, PUT /api/chat/messages/{id}, POST .../recall, DELETE .../self -> ChatRestController] -->
                     <!-- Vùng hiển thị lịch sử tin nhắn -->
                     <div id="chatMainMessages" class="chat-main-messages">
                         <div class="chat-empty-state">
@@ -229,6 +234,7 @@
                         </div>
                     </div>
 
+                    <!-- [ROLE:ALL_STAFF | chat/inbox.html] [CHAT-06] [Composer] Khung nhập và gửi tin nhắn realtime (STOMP/REST) | [Nối BE: POST /api/chat/messages + WS /ws-chat -> ChatRestController, ChatWebSocketController] -->
                     <!-- Khung nhập và gửi tin nhắn -->
                     <div id="chatMainComposer" class="chat-main-composer" hidden>
                         <textarea id="chatReplyInput" class="chat-composer-input" rows="1"
@@ -242,6 +248,7 @@
 
             </div>
 
+            <!-- [ROLE:ALL_STAFF | chat/inbox.html] [CHAT-07] [Modal] Modal tìm kiếm tài khoản cùng cơ sở để bắt đầu nhắn tin mới | [Nối BE: GET /api/chat/recipients, POST /api/chat/conversations/start -> ChatRestController] -->
             <!-- =========================================================== -->
             <!-- MODAL TÌM KIẾM TẤT CẢ TÀI KHOẢN TRONG CÙNG CƠ SỞ ĐỂ NHẮN TIN -->
             <!-- =========================================================== -->

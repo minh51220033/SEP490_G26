@@ -178,22 +178,32 @@ public class ChatRestController {
         Long branchId = null;
 
         if (body != null) {
-            Object targetObj = body.get("targetUserId");
-            if (targetObj instanceof Number num) {
-                targetUserId = num.longValue();
-            } else if (targetObj instanceof String str && !str.isBlank()) {
-                targetUserId = Long.parseLong(str.trim());
-            }
-
-            Object branchObj = body.get("branchId");
-            if (branchObj instanceof Number num) {
-                branchId = num.longValue();
-            } else if (branchObj instanceof String str && !str.isBlank()) {
-                branchId = Long.parseLong(str.trim());
-            }
+            targetUserId = parseOptionalLong(body.get("targetUserId"), "Mã tài khoản người nhận không hợp lệ.");
+            branchId = parseOptionalLong(body.get("branchId"), "Mã cơ sở không hợp lệ.");
         }
 
         return ResponseEntity.ok(chatService.startOrGetConversationWithRecipient(userId, targetUserId, branchId));
+    }
+
+    private Long parseOptionalLong(Object raw, String errorMessage) {
+        if (raw == null) {
+            return null;
+        }
+        if (raw instanceof Number num) {
+            return num.longValue();
+        }
+        if (raw instanceof String str) {
+            String trimmed = str.trim();
+            if (trimmed.isEmpty()) {
+                return null;
+            }
+            try {
+                return Long.parseLong(trimmed);
+            } catch (NumberFormatException ex) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, errorMessage);
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, errorMessage);
     }
 
     /**

@@ -533,15 +533,30 @@ public class LeaveRequestService {
             return false;
         }
         ShiftCode leaveShiftCode = leave.getShiftCode();
-        if (leaveShiftCode != null && app.getExpectedTime() != null) {
-            LocalTime shiftStart = leaveShiftCode.getDefaultStartTime();
-            LocalTime shiftEnd = leaveShiftCode.getDefaultEndTime();
-            LocalTime apptTime = app.getExpectedTime();
-            if (shiftStart != null && shiftEnd != null) {
-                return !apptTime.isBefore(shiftStart) && apptTime.isBefore(shiftEnd);
-            }
+        if (leaveShiftCode == null || leaveShiftCode.getDefaultStartTime() == null || leaveShiftCode.getDefaultEndTime() == null) {
+            return true;
         }
-        return true;
+        LocalTime shiftStart = leaveShiftCode.getDefaultStartTime();
+        LocalTime shiftEnd = leaveShiftCode.getDefaultEndTime();
+        if (app.getExpectedTime() != null) {
+            LocalTime apptStart = app.getExpectedTime();
+            LocalTime apptEnd = app.getExpectedEndTime() != null
+                    ? app.getExpectedEndTime()
+                    : apptStart.plusMinutes(app.getDurationMinutes() != null ? app.getDurationMinutes() : 30);
+            return apptStart.isBefore(shiftEnd) && apptEnd.isAfter(shiftStart);
+        }
+        com.cvdcms.entity.enums.PreferredSession session = app.getPreferredSession();
+        if (session == null || session == com.cvdcms.entity.enums.PreferredSession.ANY) {
+            return true;
+        }
+        LocalTime noon = LocalTime.of(12, 0);
+        LocalTime evening = LocalTime.of(17, 30);
+        return switch (session) {
+            case MORNING -> shiftStart.isBefore(noon);
+            case AFTERNOON -> shiftStart.isBefore(evening) && shiftEnd.isAfter(noon);
+            case EVENING -> shiftEnd.isAfter(evening);
+            case ANY -> true;
+        };
     }
 
     // =========================================================================

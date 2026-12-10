@@ -420,6 +420,7 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
           AND t.supplier.supplierId = :supplierId
           AND t.amount = :amount
           AND t.transactedAt >= :since
+          AND t.status <> com.cvdcms.entity.enums.FinancialTxStatus.CANCELLED
         """)
     List<FinancialTransaction> findRecentDuplicateSupplierPayments(
             @Param("branchId") Long branchId,

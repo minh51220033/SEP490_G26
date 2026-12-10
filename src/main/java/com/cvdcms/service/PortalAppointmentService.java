@@ -285,7 +285,7 @@ public class PortalAppointmentService {
                     || !Objects.equals(a.getBranch().getBranchId(), request.branchId())
                     || !Objects.equals(a.getAppointmentDate(), request.date())
                     || a.getPreferredSession() != request.session()
-                    || !Objects.equals(id(a.getDoctor()), request.doctorId())
+                    || (request.doctorId() != null && !Objects.equals(id(a.getDoctor()), request.doctorId()))
                     || !Objects.equals(serviceId(a.getService()), request.serviceId())
                     || !Objects.equals(a.getInitialSymptoms(), clean(request.symptoms()))
                     || request.expectedTime() != null && !Objects.equals(a.getExpectedTime(), request.expectedTime()))
@@ -563,16 +563,31 @@ public class PortalAppointmentService {
         return view(a);
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public AppointmentView cancel(HttpSession httpSession, Long appointmentId, CancelRequest request) {
         User user = access.requireUser(httpSession);
-        Appointment beforeLock = owned(user, appointmentId);
-        if (patientProfiles != null && beforeLock.getPatientProfile() != null) {
-            patientProfiles.findByIdForUpdate(beforeLock.getPatientProfile().getProfileId());
+        AppointmentLockSnapshot snap = readLockSnapshot(appointmentId);
+        if (snap == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        lockedBranches.findByIdForBooking(beforeLock.getBranch().getBranchId())
-                .orElseThrow(() -> bad("Chi nhánh không tồn tại."));
+        if (snap.patientProfileId() != null) {
+            access.requireProfile(user, snap.patientProfileId());
+        }
+        if (patientProfiles != null && snap.patientProfileId() != null) {
+            PatientProfile lockedProfile = patientProfiles.findByIdForUpdate(snap.patientProfileId()).orElse(null);
+            refreshIfManaged(lockedProfile);
+        }
+        if (snap.branchId() != null) {
+            Branch lockedBranch = lockedBranches.findByIdForBooking(snap.branchId())
+                    .orElseThrow(() -> bad("Chi nhánh không tồn tại."));
+            refreshIfManaged(lockedBranch);
+        }
         Appointment a = appointments.findByIdForUpdate(appointmentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        refreshIfManaged(a);
+        if (!snap.matchesLockedState(a)) {
+            throw conflict("Lịch hẹn vừa được cập nhật bởi thao tác khác. Vui lòng tải lại trang và thử lại.");
+        }
         access.requireProfile(user, a.getPatientProfile().getProfileId());
         requireMutable(a);
         policy.ensureModificationCutoff(a, AppointmentActorType.PATIENT);
@@ -610,6 +625,8 @@ public class PortalAppointmentService {
         if (id == null) return null;
         return services.findById(id).filter(s -> s.getStatus() == ServiceStatus.ACTIVE
                 && Boolean.TRUE.equals(s.getIsBookableOnline())
+                && s.getServiceType() != com.cvdcms.entity.enums.ServiceType.PRODUCT
+                && s.getCategory() != null
                 && Boolean.TRUE.equals(s.getCategory().getIsActive()))
                 .orElseThrow(() -> bad("Dịch vụ không nhận đặt trực tuyến."));
     }

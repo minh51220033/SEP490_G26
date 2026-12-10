@@ -9,6 +9,9 @@ import com.cvdcms.entity.enums.*;
 import com.cvdcms.entity.vo.AppointmentSchedulingSnapshotVO;
 import com.cvdcms.entity.vo.ServiceSchedulingConfigVO;
 import com.cvdcms.repository.*;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
@@ -22,6 +25,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -68,6 +73,17 @@ public class ResourceBookingTransactionService {
 
     @Autowired(required = false)
     private AppointmentPolicyService appointmentPolicyService;
+
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    private Clock clock = Clock.system(AppointmentPolicyService.CLINIC_ZONE);
+
+    public void setClock(Clock clock) {
+        if (clock != null) {
+            this.clock = clock;
+        }
+    }
 
     public ResourceBookingTransactionService(
             PlatformTransactionManager transactionManager,
@@ -245,11 +261,13 @@ public class ResourceBookingTransactionService {
             AppointmentPolicyService.PatientSessionConflict dup = appointmentPolicyService.findSameSessionConflict(
                     effectiveProfileId, request.appointmentDate(),
                     request.preferredSession() != null ? request.preferredSession() : PreferredSession.ANY,
-                    null);
+                    request.existingAppointmentId());
             if (dup != null && dup.hasConflict()) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, dup.message());
             }
         }
+
+        validateBranchOperatingWindow(branch, workDate, preWindow);
 
         if (candidateDoctorIds.isEmpty() || candidateRoomIds.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -311,20 +329,23 @@ public class ResourceBookingTransactionService {
                 .max()
                 .orElse(0);
 
-        List<Appointment> doctorAppointments = appointmentRepository
-                .findActiveByDoctorIdsAndDateWithDetails(candidateDoctorIds, workDate, ACTIVE_APPOINTMENT_STATUSES);
+        List<Appointment> doctorAppointments = loadLockedActiveDoctorAppointments(candidateDoctorIds, workDate);
         List<ApptReservation> doctorReservations = extractReservations(
                 doctorAppointments,
                 EnumSet.of(ReservationResourceType.DOCTOR),
                 window.doctorStart().minusMinutes(maxBranchBuffer),
                 window.doctorEnd().plusMinutes(maxBranchBuffer));
-        List<Appointment> branchAppointments = appointmentRepository
-                .findActiveByBranchIdAndDateWithDetails(branch.getBranchId(), workDate, ACTIVE_APPOINTMENT_STATUSES);
+        List<Appointment> branchAppointments = loadLockedActiveBranchAppointments(branch.getBranchId(), workDate);
         List<ApptReservation> branchOverlapReservations = extractReservations(
                 branchAppointments,
                 EnumSet.of(ReservationResourceType.ROOM, ReservationResourceType.CHAIR, ReservationResourceType.EQUIPMENT),
                 window.t0(),
                 window.t3());
+
+        PreferredSession effectiveSession = request.preferredSession() != null && request.preferredSession() != PreferredSession.ANY
+                ? request.preferredSession()
+                : resolveSession(startTime);
+        enforceBranchSessionCapacityUnderLock(branch, workDate, effectiveSession, branchAppointments, request.existingAppointmentId());
 
         SelectedAllocation allocation = selectValidAllocationUnderLocks(
                 request,
@@ -340,6 +361,9 @@ public class ResourceBookingTransactionService {
                 doctorReservations,
                 doctorAppointments,
                 branchOverlapReservations);
+
+        enforceDoctorSessionCapacityUnderLock(branch, workDate, effectiveSession, allocation.doctor().getStaffId(),
+                branchAppointments, request.existingAppointmentId());
 
         // ==================== PERSIST APPOINTMENT + RESERVATIONS ATOMICALLY ====================
         if (targetAppointment == null) {
@@ -434,8 +458,9 @@ public class ResourceBookingTransactionService {
                 .toList();
 
         String lastRejectReason = "Không có tổ hợp bác sĩ, phòng, ghế và thiết bị khả dụng sau khi khóa.";
+        LocalDateTime nowClinic = LocalDateTime.now(clock);
         boolean immediateStart = request.immediateDispatch()
-                || (workDate.equals(LocalDate.now()) && !window.t0().isAfter(LocalDateTime.now().plusMinutes(5)));
+                || (workDate.equals(nowClinic.toLocalDate()) && !window.t0().isAfter(nowClinic.plusMinutes(5)));
 
         for (StaffShift ss : eligibleShiftCandidates) {
             StaffProfile doctor = lockedDoctors.get(ss.getStaff().getStaffId());
@@ -924,6 +949,7 @@ public class ResourceBookingTransactionService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Không có bác sĩ nào được phân công phòng trực khả dụng trong khung giờ mới.");
         }
+        validateBranchOperatingWindow(branch, newDate, preWindow);
 
         Map<Long, StaffProfile> lockedDoctors = new LinkedHashMap<>();
         for (StaffProfile sp : staffProfileRepository.findByIdInForUpdateOrderByStaffIdAsc(candidateDoctorIds)) {
@@ -972,20 +998,23 @@ public class ResourceBookingTransactionService {
                 .max()
                 .orElse(0);
 
-        List<Appointment> doctorAppointments = appointmentRepository
-                .findActiveByDoctorIdsAndDateWithDetails(candidateDoctorIds, newDate, ACTIVE_APPOINTMENT_STATUSES);
+        List<Appointment> doctorAppointments = loadLockedActiveDoctorAppointments(candidateDoctorIds, newDate);
         List<ApptReservation> doctorReservations = extractReservations(
                 doctorAppointments,
                 EnumSet.of(ReservationResourceType.DOCTOR),
                 window.doctorStart().minusMinutes(maxBranchBuffer),
                 window.doctorEnd().plusMinutes(maxBranchBuffer));
-        List<Appointment> branchAppointments = appointmentRepository
-                .findActiveByBranchIdAndDateWithDetails(branch.getBranchId(), newDate, ACTIVE_APPOINTMENT_STATUSES);
+        List<Appointment> branchAppointments = loadLockedActiveBranchAppointments(branch.getBranchId(), newDate);
         List<ApptReservation> branchOverlapReservations = extractReservations(
                 branchAppointments,
                 EnumSet.of(ReservationResourceType.ROOM, ReservationResourceType.CHAIR, ReservationResourceType.EQUIPMENT),
                 window.t0(),
                 window.t3());
+
+        PreferredSession effectiveRescheduleSession = request.newSession() != null && request.newSession() != PreferredSession.ANY
+                ? request.newSession()
+                : resolveSession(newStart);
+        enforceBranchSessionCapacityUnderLock(branch, newDate, effectiveRescheduleSession, branchAppointments, appt.getAppointmentId());
 
         ResourceBookingRequest probeReq = new ResourceBookingRequest(
                 branchId, profileId, effectiveServiceId, newDate, newStart,
@@ -996,6 +1025,9 @@ public class ResourceBookingTransactionService {
                 probeReq, branch, service, window,
                 lockedShiftAssignments, lockedDoctors, lockedRooms, lockedChairs, lockedEquipments,
                 serviceReqs, doctorReservations, doctorAppointments, branchOverlapReservations);
+
+        enforceDoctorSessionCapacityUnderLock(branch, newDate, effectiveRescheduleSession, allocation.doctor().getStaffId(),
+                branchAppointments, appt.getAppointmentId());
 
         // Chỉ chuyển reservation cũ sang CANCELLED sau khi đã xác nhận đủ tài nguyên mới
         LocalDateTime now = LocalDateTime.now();
@@ -1258,6 +1290,144 @@ public class ResourceBookingTransactionService {
             }
         }
         return result;
+    }
+
+    private List<Appointment> loadLockedActiveDoctorAppointments(Collection<Long> doctorIds, LocalDate workDate) {
+        if (doctorIds == null || doctorIds.isEmpty()) {
+            return List.of();
+        }
+        if (entityManager != null) {
+            return entityManager.createQuery(
+                            "SELECT a FROM Appointment a "
+                                    + "WHERE a.doctor.staffId IN :doctorIds "
+                                    + "AND a.appointmentDate = :workDate "
+                                    + "AND a.status IN :statuses "
+                                    + "ORDER BY a.appointmentId ASC",
+                            Appointment.class)
+                    .setParameter("doctorIds", doctorIds)
+                    .setParameter("workDate", workDate)
+                    .setParameter("statuses", ACTIVE_APPOINTMENT_STATUSES)
+                    .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                    .setHint("jakarta.persistence.lock.timeout", 5000)
+                    .getResultList();
+        }
+        return appointmentRepository.findActiveByDoctorIdsAndDateWithDetails(doctorIds, workDate, ACTIVE_APPOINTMENT_STATUSES);
+    }
+
+    private List<Appointment> loadLockedActiveBranchAppointments(Long branchId, LocalDate workDate) {
+        if (branchId == null) {
+            return List.of();
+        }
+        if (entityManager != null) {
+            return entityManager.createQuery(
+                            "SELECT a FROM Appointment a "
+                                    + "WHERE a.branch.branchId = :branchId "
+                                    + "AND a.appointmentDate = :workDate "
+                                    + "AND a.status IN :statuses "
+                                    + "ORDER BY a.appointmentId ASC",
+                            Appointment.class)
+                    .setParameter("branchId", branchId)
+                    .setParameter("workDate", workDate)
+                    .setParameter("statuses", ACTIVE_APPOINTMENT_STATUSES)
+                    .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                    .setHint("jakarta.persistence.lock.timeout", 5000)
+                    .getResultList();
+        }
+        return appointmentRepository.findActiveByBranchIdAndDateWithDetails(branchId, workDate, ACTIVE_APPOINTMENT_STATUSES);
+    }
+
+    private void validateBranchOperatingWindow(Branch branch, LocalDate workDate, ServiceTimeWindow window) {
+        if (branch == null || workDate == null || window == null) {
+            return;
+        }
+        LocalDate today = LocalDate.now(clock);
+        if (workDate.isBefore(today)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Không thể đặt lịch cho ngày trong quá khứ.");
+        }
+        String dayToken = workDate.getDayOfWeek() == DayOfWeek.SUNDAY
+                ? "CN"
+                : String.valueOf(workDate.getDayOfWeek().getValue() + 1);
+        if (branch.getWorkingDays() == null || Arrays.stream(branch.getWorkingDays().split(","))
+                .map(String::trim)
+                .noneMatch(dayToken::equalsIgnoreCase)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Chi nhánh không làm việc vào ngày đã chọn.");
+        }
+        if (!window.t0().toLocalDate().equals(window.t3().toLocalDate())
+                || (branch.getOpeningTime() != null && window.t0().toLocalTime().isBefore(branch.getOpeningTime()))
+                || (branch.getClosingTime() != null && window.t3().toLocalTime().isAfter(branch.getClosingTime()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Khung giờ khám nằm ngoài giờ mở cửa của chi nhánh.");
+        }
+        var configuredWindows = branch.getSessionPoliciesSafe().getWindowsSafe();
+        if (!configuredWindows.isEmpty()) {
+            LocalTime wStart = window.t0().toLocalTime();
+            LocalTime wEnd = window.t3().toLocalTime();
+            boolean insideActiveWindow = configuredWindows.stream()
+                    .filter(w -> w != null && Boolean.TRUE.equals(w.getIsActive())
+                            && w.getStartTime() != null && w.getEndTime() != null)
+                    .anyMatch(w -> !wStart.isBefore(w.getStartTime()) && !wEnd.isAfter(w.getEndTime()));
+            if (!insideActiveWindow) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Khung giờ khám không nằm trong ca khám đang hoạt động của chi nhánh.");
+            }
+        }
+    }
+
+    private void enforceBranchSessionCapacityUnderLock(
+            Branch branch,
+            LocalDate workDate,
+            PreferredSession session,
+            List<Appointment> branchAppointments,
+            Long excludeAppointmentId) {
+        if (branch == null || workDate == null || session == null || session == PreferredSession.ANY) {
+            return;
+        }
+        var datePolicy = branch.getSessionPoliciesSafe().getDatePoliciesSafe().stream()
+                .filter(p -> p != null && workDate.equals(p.getAppointmentDate()) && p.getPreferredSession() == session)
+                .findFirst()
+                .orElse(null);
+        if (datePolicy == null || datePolicy.getBranchCapacity() == null) {
+            return;
+        }
+        long bookedCount = branchAppointments.stream()
+                .filter(a -> excludeAppointmentId == null || !Objects.equals(excludeAppointmentId, a.getAppointmentId()))
+                .filter(a -> a.getPreferredSession() == session
+                        || (a.getPreferredSession() == PreferredSession.ANY
+                        && a.getExpectedTime() != null && resolveSession(a.getExpectedTime()) == session))
+                .count();
+        if (bookedCount >= datePolicy.getBranchCapacity()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Buổi khám đã đủ định mức tiếp nhận chi nhánh (" + bookedCount + "/" + datePolicy.getBranchCapacity() + " ca).");
+        }
+    }
+
+    private void enforceDoctorSessionCapacityUnderLock(
+            Branch branch,
+            LocalDate workDate,
+            PreferredSession session,
+            Long doctorId,
+            List<Appointment> branchAppointments,
+            Long excludeAppointmentId) {
+        if (branch == null || workDate == null || session == null || session == PreferredSession.ANY || doctorId == null) {
+            return;
+        }
+        var datePolicy = branch.getSessionPoliciesSafe().getDatePoliciesSafe().stream()
+                .filter(p -> p != null && workDate.equals(p.getAppointmentDate()) && p.getPreferredSession() == session)
+                .findFirst()
+                .orElse(null);
+        if (datePolicy == null || datePolicy.getDoctorCapacity() == null) {
+            return;
+        }
+        long doctorBooked = branchAppointments.stream()
+                .filter(a -> excludeAppointmentId == null || !Objects.equals(excludeAppointmentId, a.getAppointmentId()))
+                .filter(a -> a.getDoctor() != null && Objects.equals(doctorId, a.getDoctor().getStaffId()))
+                .filter(a -> a.getPreferredSession() == session
+                        || (a.getPreferredSession() == PreferredSession.ANY
+                        && a.getExpectedTime() != null && resolveSession(a.getExpectedTime()) == session))
+                .count();
+        if (doctorBooked >= datePolicy.getDoctorCapacity()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Bác sĩ đã hết khả năng nhận lịch trong buổi (" + doctorBooked + "/" + datePolicy.getDoctorCapacity() + " ca).");
+        }
     }
 
     private static String generateUniqueCode() {

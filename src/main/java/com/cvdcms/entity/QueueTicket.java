@@ -61,7 +61,7 @@ public class QueueTicket {
     @Column(name = "priority_score", nullable = false)
     private Integer priorityScore = 0;
 
-    @Column(name = "priority_reason", length = 255)
+    @Column(name = "priority_reason", length = 150)
     private String priorityReason;
 
     @Enumerated(EnumType.STRING)

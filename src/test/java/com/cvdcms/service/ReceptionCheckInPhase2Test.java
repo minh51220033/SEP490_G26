@@ -72,7 +72,7 @@ class ReceptionCheckInPhase2Test {
     }
 
     private void permitUser() {
-        when(access.require(session)).thenReturn(new ReceptionAccess.Scope(user, false, List.of(1L)));
+        when(access.require(session)).thenReturn(new ReceptionAccess.Scope(user, false, true, List.of(1L)));
         when(branches.findById(1L)).thenReturn(Optional.of(branch));
         lenient().when(lockedBranches.findByIdForBooking(1L)).thenReturn(Optional.of(branch));
     }
@@ -187,9 +187,11 @@ class ReceptionCheckInPhase2Test {
     void repeatedCheckInReturnsExistingVisitIdempotently() {
         permitUser();
         Appointment a = createAppointment(AppointmentStatus.CHECKED_IN);
+        String key = UUID.randomUUID().toString();
         Visit existing = new Visit();
         existing.setVisitId(777L);
         existing.setVisitCode("V-ALREADY-CHECKED-IN");
+        existing.setCheckinKeyToken(key);
         existing.setPatientProfile(patient);
         existing.setBranch(branch);
         existing.setVisitType(VisitType.APPOINTMENT);
@@ -200,8 +202,9 @@ class ReceptionCheckInPhase2Test {
         when(profiles.lockById(10L)).thenReturn(Optional.of(patient));
         when(visits.findByAppointmentId(200L)).thenReturn(Optional.of(existing));
 
-        ReceptionService.VisitResult res = service.checkInAppointment(session, 200L, "Khám", UUID.randomUUID().toString());
+        ReceptionService.VisitResult res = service.checkInAppointment(session, 200L, "Khám", key);
         assertEquals(777L, res.id());
+        assertThrows(ResponseStatusException.class, () -> service.checkInAppointment(session, 200L, "Khám", UUID.randomUUID().toString()));
         verify(visits, never()).saveAndFlush(any());
         verify(audits, never()).save(any());
     }

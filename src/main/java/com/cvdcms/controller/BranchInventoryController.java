@@ -166,9 +166,14 @@ public class BranchInventoryController {
                 if (rem.compareTo(BigDecimal.ZERO) <= 0) {
                     continue;
                 }
-                if (b.getExpiryDate() != null && b.getExpiryDate().isBefore(today)) {
+                if ((b.getExpiryDate() != null && b.getExpiryDate().isBefore(today))
+                        || b.getStatus() == com.cvdcms.entity.enums.BatchStatus.EXPIRED) {
                     expiredStockByMatId.merge(mid, rem, BigDecimal::add);
                     expiredBatchCountByMatId.merge(mid, 1, Integer::sum);
+                } else if (b.getStatus() == com.cvdcms.entity.enums.BatchStatus.LOCKED
+                        || b.getStatus() == com.cvdcms.entity.enums.BatchStatus.RECALLED) {
+                    // Lô bị khóa / thu hồi không tính vào tồn khả dụng để xuất
+                    continue;
                 } else {
                     availableStockByMatId.merge(mid, rem, BigDecimal::add);
                     activeBatchCountByMatId.merge(mid, 1, Integer::sum);

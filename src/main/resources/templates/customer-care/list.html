@@ -509,6 +509,7 @@
                 }
             </style>
 
+            <!-- [ROLE:CSKH_LE_TAN_BAC_SI | customer-care/list.html] [CSKH-01] [Header/Action] Tiêu đề CSKH, trạng thái WebSocket, chọn chi nhánh, chuông thông báo & nút Lập lịch | [Nối BE: GET /customer-care -> CustomerCarePageController; GET /api/customer-care/branches, GET /api/customer-care/notifications, POST .../read, POST .../read-all + WS /ws-chat -> CustomerCareRestController] -->
             <!-- 1. TIÊU ĐỀ TRANG, TRẠNG THÁI WEBSOCKET, CHỌN CHI NHÁNH, NOTIFICATION CENTER & NÚT TẠO MỚI -->
             <div class="d-flex flex-wrap flex-xl-nowrap align-items-center justify-content-between gap-3 mb-4">
                 <div>
@@ -562,6 +563,7 @@
                 </div>
             </div>
 
+            <!-- [ROLE:CSKH_LE_TAN_BAC_SI | customer-care/list.html] [CSKH-02] [KPI] 4 thẻ KPI tổng quan CSKH (Đang mở, Quá hạn, Hôm nay, Chờ Bác sĩ) | [Nối BE: GET /api/customer-care/summary -> CustomerCareRestController] -->
             <!-- 2. 4 THẺ KPI SUMMARY CARDS (Tổng mở, Quá hạn, Hôm nay, Chờ Bác sĩ - click chuyển nhanh tab tương ứng) -->
             <div class="row g-3 mb-4" aria-label="Chỉ số tổng quan chăm sóc khách hàng">
                 <div class="col-xl-3 col-sm-6">
@@ -624,6 +626,7 @@
             <!-- THÔNG BÁO HỆ THỐNG -->
             <p id="message" class="notice" role="status" aria-live="polite" hidden></p>
 
+            <!-- [ROLE:CSKH_LE_TAN_BAC_SI | customer-care/list.html] [CSKH-03] [Toolbar] Thanh tìm kiếm, chuyển chế độ Danh sách / Ô lịch, Việc của tôi & Lọc nâng cao | [Nối BE: GET /api/customer-care/lookups, GET /api/customer-care/tasks -> CustomerCareRestController] -->
             <!-- 3. THANH CÔNG CỤ TÌM KIẾM, CHUYỂN CHẾ ĐỘ XEM (DANH SÁCH/Ô LỊCH), BỘ LỌC NÂNG CAO & TABS TRẠNG THÁI -->
             <div class="dv-toolbar-card" id="filterToolbarSection">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
@@ -753,6 +756,7 @@
                 </div>
             </div>
 
+            <!-- [ROLE:CSKH_LE_TAN_BAC_SI | customer-care/list.html] [CSKH-04] [Table] Bảng danh sách công việc CSKH & phân trang | [Nối BE: GET /api/customer-care/tasks -> CustomerCareRestController] -->
             <!-- 4. BẢNG DỮ LIỆU CÔNG VIỆC CSKH (Cột cố định Mã CV/Bệnh nhân/Thao tác, tùy biến cột & phân trang CV-DCMS) -->
             <div class="dv-grid-card" id="tasksPanel">
                 <!-- Thanh công cụ phía trên bảng -->
@@ -820,6 +824,7 @@
                 </div>
             </div>
 
+            <!-- [ROLE:CSKH_LE_TAN_BAC_SI | customer-care/list.html] [CSKH-05] [Calendar] Chế độ xem Ô lịch CSKH theo Ngày / Tuần / Tháng | [Nối BE: GET /api/customer-care/calendar -> CustomerCareRestController] -->
             <!-- 4B. CHẾ ĐỘ Ô LỊCH NGÀY / TUẦN / THÁNG (THAM CHIẾU /RECEPTION/APPOINTMENTS) -->
             <div class="dv-grid-card p-3" id="calendarPanel" hidden>
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
@@ -883,6 +888,7 @@
                 <div id="ccCalendarGrid" class="cc-calendar-grid" aria-live="polite"></div>
             </div>
 
+            <!-- [ROLE:CSKH_LE_TAN_BAC_SI | customer-care/list.html] [CSKH-06] [Timeline] Panel lịch sử tương tác Chăm sóc Khách hàng toàn diện (SCR-44.6) | [Nối BE: GET /api/customer-care/interactions -> CustomerCareRestController] -->
             <!-- 5. PANEL 2: LỊCH SỬ CHĂM SÓC KHÁCH HÀNG TOÀN DIỆN (SCR-44.6) -->
             <div id="historyPanel" class="dv-grid-card p-3" hidden>
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3 pb-2 border-bottom">
@@ -1042,6 +1048,7 @@
     </div>
 </div>
 
+<!-- [ROLE:CSKH_LE_TAN_BAC_SI | customer-care/list.html] [CSKH-07] [Drawer] Drawer lịch sử tương tác riêng từng bệnh nhân | [Nối BE: GET /api/customer-care/patients/{profileId}/history -> CustomerCareRestController] -->
 <!-- ========================================================================= -->
 <!-- 6. OFFCANVAS RIGHT DRAWER: LỊCH SỬ TƯƠNG TÁC RIÊNG BỆNH NHÂN (SCR-44.6)   -->
 <!-- ========================================================================= -->
@@ -1105,6 +1112,7 @@
     </div>
 </div>
 
+<!-- [ROLE:CSKH_LE_TAN_BAC_SI | customer-care/list.html] [CSKH-08] [Drawer] Drawer tùy chỉnh cột hiển thị bảng CSKH | [Thuần FE] -->
 <!-- 7. OFFCANVAS RIGHT DRAWER: TÙY CHỈNH CỘT CHO BẢNG CSKH -->
 <div class="column-drawer-overlay" id="ccDrawerOverlay" onclick="closeCcColumnDrawer()"></div>
 <div class="column-drawer" id="ccColumnDrawer">
@@ -1128,6 +1136,7 @@
     </div>
 </div>
 
+<!-- [ROLE:CSKH_LE_TAN_BAC_SI | customer-care/list.html] [CSKH-09] [Modal/Form] Modal lập lịch / phân công chăm sóc khách hàng (SCR-44.3) | [Nối BE: GET /api/customer-care/lookups, GET .../visits/{id}/examination-summary, POST /api/customer-care/tasks, PUT /api/customer-care/tasks/{id} -> CustomerCareRestController] -->
 <!-- ========================================================================= -->
 <!-- MODAL 1: LẬP LỊCH / PHÂN CÔNG CHĂM SÓC KHÁCH HÀNG (SCR-44.3)              -->
 <!-- ========================================================================= -->
@@ -1216,6 +1225,7 @@
     </div>
 </div>
 
+<!-- [ROLE:CSKH_LE_TAN_BAC_SI | customer-care/list.html] [CSKH-10] [Modal/Form] Modal chi tiết công việc & ghi kết quả liên hệ (SCR-44.4) | [Nối BE: GET /api/customer-care/tasks/{id}, POST /api/customer-care/tasks/{id}/interactions -> CustomerCareRestController] -->
 <!-- ========================================================================= -->
 <!-- MODAL 2: CHI TIẾT CÔNG VIỆC & GHI KẾT QUẢ LIÊN HỆ (SCR-44.4)              -->
 <!-- ========================================================================= -->
@@ -1316,6 +1326,7 @@
     </div>
 </div>
 
+<!-- [ROLE:CSKH_LE_TAN_BAC_SI | customer-care/list.html] [CSKH-11] [Modal/Form] Modal chuyển Bác sĩ hỗ trợ chuyên môn (SCR-44.5) | [Nối BE: POST /api/customer-care/tasks/{id}/escalate -> CustomerCareRestController] -->
 <!-- ========================================================================= -->
 <!-- MODAL 3: CHUYỂN BÁC SĨ HỖ TRỢ CHUYÊN MÔN (SCR-44.5)                       -->
 <!-- ========================================================================= -->
@@ -1358,6 +1369,7 @@
     </div>
 </div>
 
+<!-- [ROLE:ADMIN | customer-care/list.html] [CSKH-12] [Modal/Form] Modal mở lại công việc CSKH đã hoàn thành (Audit Log) | [Nối BE: POST /api/customer-care/tasks/{id}/reopen -> CustomerCareRestController] -->
 <!-- ========================================================================= -->
 <!-- MODAL 4: MỞ LẠI CÔNG VIỆC ĐÃ HOÀN THÀNH (CHỈ ADMIN - LƯU AUDIT LOG)       -->
 <!-- ========================================================================= -->
@@ -1391,6 +1403,7 @@
     </div>
 </div>
 
+<!-- [ROLE:BAC_SI | customer-care/list.html] [CSKH-13] [Modal/Form] Modal Bác sĩ nhập phản hồi chuyên môn (SCR-44.5) | [Nối BE: POST /api/customer-care/tasks/{id}/doctor-response -> CustomerCareRestController] -->
 <!-- ========================================================================= -->
 <!-- MODAL 5: BÁC SĨ NHẬP PHẢN HỒI CHUYÊN MÔN (SCR-44.5 - nextStatus)          -->
 <!-- ========================================================================= -->
@@ -1435,6 +1448,7 @@
     </div>
 </div>
 
+<!-- [ROLE:CSKH_LE_TAN_BAC_SI | customer-care/list.html] [CSKH-14] [Modal] Modal xem đầy đủ nội dung Chẩn đoán, Lời dặn & Ghi chú CSKH | [Thuần FE] -->
 <!-- ========================================================================= -->
 <!-- MODAL 6: XEM ĐẦY ĐỦ NỘI DUNG CHẨN ĐOÁN, LỜI DẶN & GHI CHÚ CSKH            -->
 <!-- ========================================================================= -->
@@ -1458,6 +1472,7 @@
     </div>
 </div>
 
+<!-- [ROLE:CSKH_LE_TAN_BAC_SI | customer-care/list.html] [CSKH-15] [Modal] Modal xem thêm & lọc danh sách công việc trong ngày trên lịch | [Thuần FE] -->
 <!-- ========================================================================= -->
 <!-- MODAL 7: XEM THÊM & LỌC DANH SÁCH CÔNG VIỆC TRONG NGÀY TRÊN LỊCH          -->
 <!-- ========================================================================= -->

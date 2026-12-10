@@ -188,13 +188,17 @@ public class VisitPrescriptionStore {
         if (entry.getCreatedAt() == null) {
             entry.setCreatedAt(LocalDateTime.now());
         }
-        if (entry.getDoctor() != null) {
+        if (entry.getDoctor() != null && org.hibernate.Hibernate.isInitialized(entry.getDoctor())) {
             entry.setDoctorId(entry.getDoctor().getStaffId());
             entry.setDoctorName(entry.getDoctor().getFullName());
+        } else if (entry.getDoctorId() != null && (entry.getDoctorName() == null || entry.getDoctorName().isBlank()) && staffProfiles != null) {
+            staffProfiles.findById(entry.getDoctorId()).ifPresent(d -> entry.setDoctorName(d.getFullName()));
         }
-        if (entry.getHandledBy() != null) {
+        if (entry.getHandledBy() != null && org.hibernate.Hibernate.isInitialized(entry.getHandledBy())) {
             entry.setHandledByStaffId(entry.getHandledBy().getStaffId());
             entry.setHandledByName(entry.getHandledBy().getFullName());
+        } else if (entry.getHandledByStaffId() != null && (entry.getHandledByName() == null || entry.getHandledByName().isBlank()) && staffProfiles != null) {
+            staffProfiles.findById(entry.getHandledByStaffId()).ifPresent(h -> entry.setHandledByName(h.getFullName()));
         }
         for (PrescriptionItemVO item : entry.getItems()) {
             if (item.getItemId() == null) {

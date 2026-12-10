@@ -150,7 +150,8 @@ public class AppointmentOverlapService {
         AppointmentPolicyService.Availability availability = policy.availability(
                 branch, date, session, excludeAppointmentId, AppointmentActorType.PATIENT);
         boolean softSessionCapReached = availability != null && !availability.available()
-                && "Buổi khám đã đầy.".equals(availability.reason());
+                && (AppointmentSlotService.SLOT_TAKEN_CONCURRENT_MESSAGE.equals(availability.reason())
+                        || "Buổi khám đã đầy.".equals(availability.reason()));
         if (availability == null || (!availability.available() && !softSessionCapReached)) {
             String reason = availability != null && availability.reason() != null
                     ? availability.reason()

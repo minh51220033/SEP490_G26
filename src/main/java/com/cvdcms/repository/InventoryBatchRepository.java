@@ -90,7 +90,7 @@ public interface InventoryBatchRepository extends JpaRepository<InventoryBatch, 
           AND b.qtyOnHand > 0
           AND (b.expiryDate IS NULL OR b.expiryDate >= :today)
           AND b.status IN (com.cvdcms.entity.enums.BatchStatus.AVAILABLE, com.cvdcms.entity.enums.BatchStatus.ACTIVE)
-        ORDER BY b.expiryDate ASC, b.batchId ASC
+        ORDER BY CASE WHEN b.expiryDate IS NULL THEN 1 ELSE 0 END, b.expiryDate ASC, b.batchId ASC
         """)
     List<InventoryBatch> findAvailableBatchesFefoForUpdate(
             @Param("branchId") Long branchId,
@@ -107,7 +107,7 @@ public interface InventoryBatchRepository extends JpaRepository<InventoryBatch, 
           AND b.qtyOnHand > 0
           AND (b.expiryDate IS NULL OR b.expiryDate >= :today)
           AND b.status IN (com.cvdcms.entity.enums.BatchStatus.AVAILABLE, com.cvdcms.entity.enums.BatchStatus.ACTIVE)
-        ORDER BY b.expiryDate ASC, b.batchId ASC
+        ORDER BY CASE WHEN b.expiryDate IS NULL THEN 1 ELSE 0 END, b.expiryDate ASC, b.batchId ASC
         """)
     List<InventoryBatch> findActiveAvailableBatchesByBranchAndItemIds(
             @Param("branchId") Long branchId,
@@ -176,8 +176,8 @@ public interface InventoryBatchRepository extends JpaRepository<InventoryBatch, 
     );
 
     /**
-     * Tổng hợp tồn kho theo từng mặt hàng tại chi nhánh (thay thế bảng branch_inventory cũ).
-     * Trả về: [minBatchId, branchId, branchName, itemId, itemCode, itemName, categoryName, baseUnit, sumQtyOnHand, minStockThreshold, maxCreatedAt]
+     * Tổng hợp tồn kho khả dụng (loại trừ lô hết hạn, LOCKED, RECALLED) theo từng mặt hàng tại chi nhánh.
+     * Trả về: [minBatchId, branchId, branchName, itemId, itemCode, itemName, categoryName, baseUnit, sumUsableQtyOnHand, minStockThreshold, maxCreatedAt]
      */
     @Query("""
         SELECT MIN(b.batchId),
@@ -188,7 +188,12 @@ public interface InventoryBatchRepository extends JpaRepository<InventoryBatch, 
                m.itemName,
                m.categoryName,
                m.baseUnit,
-               COALESCE(SUM(b.qtyOnHand), 0),
+               COALESCE(SUM(CASE
+                   WHEN (b.expiryDate IS NULL OR b.expiryDate >= CURRENT_DATE)
+                    AND b.status IN (com.cvdcms.entity.enums.BatchStatus.AVAILABLE, com.cvdcms.entity.enums.BatchStatus.ACTIVE)
+                   THEN b.qtyOnHand
+                   ELSE 0
+               END), 0),
                m.minStockThreshold,
                MAX(b.createdAt)
         FROM InventoryBatch b

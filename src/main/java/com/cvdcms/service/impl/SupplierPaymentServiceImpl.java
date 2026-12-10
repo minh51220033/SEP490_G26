@@ -18,7 +18,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -39,6 +42,7 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
     private static final AtomicLong CODE_SEQ = new AtomicLong(System.currentTimeMillis());
 
     private final Map<String, Long> recentRequestIds = new ConcurrentHashMap<>();
+    private final Map<String, Long> recentPaymentFingerprints = new ConcurrentHashMap<>();
 
     private final SupplierRepository supplierRepository;
     private final BranchRepository branchRepository;
@@ -263,7 +267,7 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public SupplierPaymentResponseDTO createPayment(SupplierPaymentCreateDTO dto, Long userId) {
         if (dto == null || dto.getBranchId() == null || dto.getBranchId() <= 0) bad("Chi nhánh không hợp lệ.");
         if (!accessService.canAccessBranch(userId, dto.getBranchId())) {
@@ -273,7 +277,7 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public SupplierPaymentResponseDTO createPaymentForFinance(SupplierPaymentCreateDTO dto, Long userId) {
         if (dto == null || dto.getBranchId() == null || dto.getBranchId() <= 0) bad("Chi nhánh không hợp lệ.");
         if (!canAccessBranchForFinance(userId, dto.getBranchId())) {
@@ -303,23 +307,62 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
 
         Map<String, BigDecimal> paidByCode = new HashMap<>();
         Map<Long, BigDecimal> paidById = new HashMap<>();
+        BigDecimal totalPaidAll = BigDecimal.ZERO;
         List<FinancialTransaction> txs = financialTransactionRepository.findSupplierPayments(branchId, supplierId, null, null);
         if (txs != null) {
             for (FinancialTransaction tx : txs) {
                 if (tx.getStatus() == FinancialTxStatus.CANCELLED || tx.getAmount() == null) continue;
+                totalPaidAll = totalPaidAll.add(tx.getAmount());
                 if (tx.getReceiptCode() != null) paidByCode.merge(tx.getReceiptCode(), tx.getAmount(), BigDecimal::add);
                 if (tx.getReceiptMovementId() != null) paidById.merge(tx.getReceiptMovementId(), tx.getAmount(), BigDecimal::add);
             }
         }
 
-        List<StockReceiptResponseDTO> result = new ArrayList<>();
-        for (List<StockMovement> lines : grouped.values()) {
+        // Xây dựng danh sách phiếu theo thứ tự cũ nhất -> mới nhất để phân bổ FIFO phần tiền trả chung / dư
+        List<List<StockMovement>> orderedReceipts = new ArrayList<>(grouped.values());
+        for (List<StockMovement> lines : orderedReceipts) {
             lines.sort(Comparator.comparing(StockMovement::getMovementId, Comparator.nullsLast(Comparator.naturalOrder())));
+        }
+        orderedReceipts.sort(Comparator
+                .comparing((List<StockMovement> lines) -> lines.get(0).getMovementAt(), Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(lines -> lines.get(0).getMovementId(), Comparator.nullsLast(Comparator.naturalOrder())));
+
+        BigDecimal totalImportAll = BigDecimal.ZERO;
+        BigDecimal totalDirectApplied = BigDecimal.ZERO;
+        List<BigDecimal> receiptTotals = new ArrayList<>(orderedReceipts.size());
+        List<BigDecimal> receiptDirectPaids = new ArrayList<>(orderedReceipts.size());
+        for (List<StockMovement> lines : orderedReceipts) {
             StockMovement head = lines.get(0);
             BigDecimal total = computeReceiptTotal(lines);
-            BigDecimal paid = paidByCode.getOrDefault(head.getMovementCode(),
+            BigDecimal directPaid = paidByCode.getOrDefault(head.getMovementCode(),
                     paidById.getOrDefault(head.getMovementId(), BigDecimal.ZERO));
-            BigDecimal remaining = total.subtract(paid);
+            BigDecimal cappedDirect = directPaid.min(total);
+            receiptTotals.add(total);
+            receiptDirectPaids.add(cappedDirect);
+            totalImportAll = totalImportAll.add(total);
+            totalDirectApplied = totalDirectApplied.add(cappedDirect);
+        }
+
+        if (totalImportAll.subtract(totalPaidAll).compareTo(BigDecimal.ZERO) <= 0) {
+            return List.of();
+        }
+
+        BigDecimal unallocatedCredit = totalPaidAll.subtract(totalDirectApplied).max(BigDecimal.ZERO);
+
+        List<StockReceiptResponseDTO> result = new ArrayList<>();
+        for (int i = 0; i < orderedReceipts.size(); i++) {
+            List<StockMovement> lines = orderedReceipts.get(i);
+            StockMovement head = lines.get(0);
+            BigDecimal total = receiptTotals.get(i);
+            BigDecimal directPaid = receiptDirectPaids.get(i);
+            BigDecimal rawRemaining = total.subtract(directPaid);
+            if (rawRemaining.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            BigDecimal creditApplied = rawRemaining.min(unallocatedCredit);
+            unallocatedCredit = unallocatedCredit.subtract(creditApplied);
+            BigDecimal effectivePaid = directPaid.add(creditApplied);
+            BigDecimal remaining = total.subtract(effectivePaid);
             if (remaining.compareTo(BigDecimal.ZERO) > 0) {
                 Map<String, String> meta = StockMovementNoteCodec.decode(head.getNotes());
                 StockReceiptResponseDTO dto = new StockReceiptResponseDTO(
@@ -331,11 +374,12 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
                         total
                 );
                 dto.setSupplierInvoiceNo(meta.get("inv"));
-                dto.setPaidAmount(paid);
+                dto.setPaidAmount(effectivePaid);
                 dto.setRemainingDebt(remaining);
                 result.add(dto);
             }
         }
+        Collections.reverse(result);
         return result;
     }
 
@@ -504,123 +548,168 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
         String clientReqId = trimToNull(dto.getClientRequestId());
         long nowMs = System.currentTimeMillis();
         recentRequestIds.entrySet().removeIf(e -> nowMs - e.getValue() > 30_000L);
-        if (clientReqId != null) {
-            Long prevTime = recentRequestIds.putIfAbsent(userId + "::" + clientReqId, nowMs);
+        recentPaymentFingerprints.entrySet().removeIf(e -> nowMs - e.getValue() > 5_000L);
+        final String reqKey = clientReqId != null ? (userId + "::" + clientReqId) : null;
+        if (reqKey != null) {
+            Long prevTime = recentRequestIds.putIfAbsent(reqKey, nowMs);
             if (prevTime != null && (nowMs - prevTime) <= 30_000L) {
                 bad("Yêu cầu thanh toán đang được xử lý hoặc vừa được gửi. Vui lòng không bấm thanh toán nhiều lần.");
             }
         }
 
-        Branch branch = branchRepository.findById(dto.getBranchId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chi nhánh."));
+        String fpKeyAcquired = null;
+        long fpTimestamp = nowMs;
+        try {
+            Branch branch = branchRepository.findById(dto.getBranchId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy chi nhánh."));
 
-        Supplier supplier = supplierRepository.findByIdForUpdate(dto.getSupplierId())
-                .orElseGet(() -> supplierRepository.findById(dto.getSupplierId())
-                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy nhà cung cấp.")));
+            Supplier supplier = supplierRepository.findByIdForUpdate(dto.getSupplierId())
+                    .orElseGet(() -> supplierRepository.findById(dto.getSupplierId())
+                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy nhà cung cấp.")));
 
-        BigDecimal amount = dto.getAmount().setScale(2, RoundingMode.HALF_UP);
+            BigDecimal amount = dto.getAmount().setScale(2, RoundingMode.HALF_UP);
 
-        Long targetReceiptId = (dto.getReceiptId() != null && dto.getReceiptId() > 0) ? dto.getReceiptId() : null;
-        List<FinancialTransaction> recentDups = financialTransactionRepository.findRecentDuplicateSupplierPayments(
-                branch.getBranchId(), supplier.getSupplierId(), amount, LocalDateTime.now().minusSeconds(5));
-        if (recentDups != null) {
-            for (FinancialTransaction dup : recentDups) {
-                if (Objects.equals(targetReceiptId, dup.getReceiptMovementId())) {
-                    bad("Giao dịch thanh toán cùng số tiền vừa được ghi nhận cách đây vài giây. Vui lòng kiểm tra lại lịch sử thanh toán.");
-                }
-            }
-        }
-
-        StockMovement linkedReceiptHead = null;
-        if (targetReceiptId != null) {
-            linkedReceiptHead = stockMovementRepository.findByIdForUpdate(targetReceiptId)
-                    .orElseGet(() -> stockMovementRepository.findById(targetReceiptId)
-                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiếu nhập kho.")));
-
-            if (!linkedReceiptHead.getBranch().getBranchId().equals(branch.getBranchId())
-                    || linkedReceiptHead.getSupplier() == null
-                    || !linkedReceiptHead.getSupplier().getSupplierId().equals(supplier.getSupplierId())) {
-                bad("Phiếu nhập được chọn không thuộc nhà cung cấp hoặc chi nhánh này.");
-            }
-            BigDecimal receiptTotal = stockMovementRepository.sumReceiptTotalByMovementCode(linkedReceiptHead.getMovementCode());
-            if (receiptTotal == null || receiptTotal.compareTo(BigDecimal.ZERO) == 0) {
-                BigDecimal q = linkedReceiptHead.getQtyChange() != null ? linkedReceiptHead.getQtyChange().abs() : BigDecimal.ZERO;
-                BigDecimal u = linkedReceiptHead.getUnitCost() != null ? linkedReceiptHead.getUnitCost() : BigDecimal.ZERO;
-                receiptTotal = q.multiply(u).setScale(2, RoundingMode.HALF_UP);
-            }
-
-            BigDecimal paidForReceipt = BigDecimal.ZERO;
-            List<FinancialTransaction> existingTxs = financialTransactionRepository.findSupplierPayments(
-                    branch.getBranchId(), supplier.getSupplierId(), null, null);
-            if (existingTxs != null) {
-                for (FinancialTransaction tx : existingTxs) {
-                    if (tx.getStatus() == FinancialTxStatus.CANCELLED || tx.getAmount() == null) continue;
-                    if (Objects.equals(linkedReceiptHead.getMovementCode(), tx.getReceiptCode())
-                            || Objects.equals(targetReceiptId, tx.getReceiptMovementId())) {
-                        paidForReceipt = paidForReceipt.add(tx.getAmount());
+            Long targetReceiptId = (dto.getReceiptId() != null && dto.getReceiptId() > 0) ? dto.getReceiptId() : null;
+            List<FinancialTransaction> recentDups = financialTransactionRepository.findRecentDuplicateSupplierPayments(
+                    branch.getBranchId(), supplier.getSupplierId(), amount, LocalDateTime.now().minusSeconds(5));
+            if (recentDups != null) {
+                for (FinancialTransaction dup : recentDups) {
+                    if (Objects.equals(targetReceiptId, dup.getReceiptMovementId())) {
+                        bad("Giao dịch thanh toán cùng số tiền vừa được ghi nhận cách đây vài giây. Vui lòng kiểm tra lại lịch sử thanh toán.");
                     }
                 }
             }
-            BigDecimal receiptRemaining = receiptTotal.subtract(paidForReceipt);
-            if (receiptRemaining.compareTo(BigDecimal.ZERO) <= 0) {
-                bad("Phiếu nhập " + linkedReceiptHead.getMovementCode() + " đã được thanh toán đủ, không còn công nợ.");
+
+            // Chống lặp giao dịch trong cửa sổ 5 giây kể cả khi paymentDate < today (transactedAt nằm trong quá khứ)
+            long fpNow = System.currentTimeMillis();
+            recentPaymentFingerprints.entrySet().removeIf(e -> fpNow - e.getValue() > 5_000L);
+            String candidateFpKey = branch.getBranchId() + "::" + supplier.getSupplierId() + "::"
+                    + (targetReceiptId != null ? targetReceiptId : "GEN") + "::" + paymentDate + "::" + amount.toPlainString();
+            Long prevFp = recentPaymentFingerprints.putIfAbsent(candidateFpKey, fpNow);
+            if (prevFp != null && (fpNow - prevFp) <= 5_000L) {
+                bad("Giao dịch thanh toán cùng số tiền vừa được ghi nhận cách đây vài giây. Vui lòng kiểm tra lại lịch sử thanh toán.");
             }
-            if (amount.compareTo(receiptRemaining) > 0) {
-                bad("Số tiền thanh toán (" + amount + ") vượt quá công nợ còn lại của phiếu nhập "
-                        + linkedReceiptHead.getMovementCode() + " (Còn nợ: " + receiptRemaining + ").");
+            fpKeyAcquired = candidateFpKey;
+            fpTimestamp = fpNow;
+
+            StockMovement linkedReceiptHead = null;
+            if (targetReceiptId != null) {
+                linkedReceiptHead = stockMovementRepository.findByIdForUpdate(targetReceiptId)
+                        .orElseGet(() -> stockMovementRepository.findById(targetReceiptId)
+                                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiếu nhập kho.")));
+
+                if ((linkedReceiptHead.getMovementType() != null && linkedReceiptHead.getMovementType() != StockMovementType.RECEIPT)
+                        || !linkedReceiptHead.getBranch().getBranchId().equals(branch.getBranchId())
+                        || linkedReceiptHead.getSupplier() == null
+                        || !linkedReceiptHead.getSupplier().getSupplierId().equals(supplier.getSupplierId())) {
+                    bad("Phiếu nhập được chọn không thuộc nhà cung cấp hoặc chi nhánh này.");
+                }
+                BigDecimal receiptTotal = stockMovementRepository.sumReceiptTotalByMovementCode(linkedReceiptHead.getMovementCode());
+                if (receiptTotal == null || receiptTotal.compareTo(BigDecimal.ZERO) == 0) {
+                    BigDecimal q = linkedReceiptHead.getQtyChange() != null ? linkedReceiptHead.getQtyChange().abs() : BigDecimal.ZERO;
+                    BigDecimal u = linkedReceiptHead.getUnitCost() != null ? linkedReceiptHead.getUnitCost() : BigDecimal.ZERO;
+                    receiptTotal = q.multiply(u).setScale(2, RoundingMode.HALF_UP);
+                }
+
+                BigDecimal paidForReceipt = BigDecimal.ZERO;
+                List<FinancialTransaction> existingTxs = financialTransactionRepository.findSupplierPayments(
+                        branch.getBranchId(), supplier.getSupplierId(), null, null);
+                if (existingTxs != null) {
+                    for (FinancialTransaction tx : existingTxs) {
+                        if (tx.getStatus() == FinancialTxStatus.CANCELLED || tx.getAmount() == null) continue;
+                        if (Objects.equals(linkedReceiptHead.getMovementCode(), tx.getReceiptCode())
+                                || Objects.equals(targetReceiptId, tx.getReceiptMovementId())) {
+                            paidForReceipt = paidForReceipt.add(tx.getAmount());
+                        }
+                    }
+                }
+                BigDecimal receiptRemaining = receiptTotal.subtract(paidForReceipt);
+                if (receiptRemaining.compareTo(BigDecimal.ZERO) <= 0) {
+                    bad("Phiếu nhập " + linkedReceiptHead.getMovementCode() + " đã được thanh toán đủ, không còn công nợ.");
+                }
+                if (amount.compareTo(receiptRemaining) > 0) {
+                    bad("Số tiền thanh toán (" + amount + ") vượt quá công nợ còn lại của phiếu nhập "
+                            + linkedReceiptHead.getMovementCode() + " (Còn nợ: " + receiptRemaining + ").");
+                }
             }
-        }
 
-        BigDecimal totalImport = stockMovementRepository.sumReceiptAmountByBranchAndSupplier(
-                branch.getBranchId(), supplier.getSupplierId());
-        if (totalImport == null) totalImport = BigDecimal.ZERO;
-        BigDecimal totalPaid = financialTransactionRepository.sumSupplierPaidByBranchAndSupplier(
-                branch.getBranchId(), supplier.getSupplierId());
-        if (totalPaid == null) totalPaid = BigDecimal.ZERO;
-        BigDecimal totalRemaining = totalImport.subtract(totalPaid);
+            BigDecimal totalImport = stockMovementRepository.sumReceiptAmountByBranchAndSupplier(
+                    branch.getBranchId(), supplier.getSupplierId());
+            if (totalImport == null) totalImport = BigDecimal.ZERO;
+            BigDecimal totalPaid = financialTransactionRepository.sumSupplierPaidByBranchAndSupplier(
+                    branch.getBranchId(), supplier.getSupplierId());
+            if (totalPaid == null) totalPaid = BigDecimal.ZERO;
+            BigDecimal totalRemaining = totalImport.subtract(totalPaid);
 
-        if (linkedReceiptHead == null || totalImport.compareTo(BigDecimal.ZERO) > 0) {
-            if (totalRemaining.compareTo(BigDecimal.ZERO) <= 0) {
-                bad("Nhà cung cấp " + supplier.getSupplierName() + " không còn công nợ tại chi nhánh này.");
+            if (linkedReceiptHead == null || totalImport.compareTo(BigDecimal.ZERO) > 0) {
+                if (totalRemaining.compareTo(BigDecimal.ZERO) <= 0) {
+                    bad("Nhà cung cấp " + supplier.getSupplierName() + " không còn công nợ tại chi nhánh này.");
+                }
+                if (amount.compareTo(totalRemaining) > 0) {
+                    bad("Số tiền thanh toán (" + amount + ") vượt quá tổng công nợ hiện tại của nhà cung cấp "
+                            + supplier.getSupplierName() + " tại chi nhánh (Còn nợ: " + totalRemaining + ").");
+                }
             }
-            if (amount.compareTo(totalRemaining) > 0) {
-                bad("Số tiền thanh toán (" + amount + ") vượt quá tổng công nợ hiện tại của nhà cung cấp "
-                        + supplier.getSupplierName() + " tại chi nhánh (Còn nợ: " + totalRemaining + ").");
+
+            StaffProfile paidBy = resolveOrCreateStaffProfile(userId, branch);
+            User actorUser = paidBy.getUser() != null
+                    ? paidBy.getUser()
+                    : (userId != null ? userRepository.findById(userId).orElse(null) : null);
+
+            FinancialTransaction payment = new FinancialTransaction();
+            payment.setTxCode(generateUniquePaymentCode());
+            payment.setDirection(FinancialDirection.OUT);
+            payment.setTxCategory(FinancialTxCategory.SUPPLIER_PAYMENT);
+            payment.setTxPaymentMethod("CASH".equals(method) ? FinancialPaymentMethod.CASH : FinancialPaymentMethod.BANK_TRANSFER);
+            payment.setBranch(branch);
+            payment.setSupplier(supplier);
+            payment.setStaff(paidBy);
+            payment.setCreatedBy(actorUser);
+            payment.setAmount(amount);
+            payment.setStatus(FinancialTxStatus.COMPLETED);
+            payment.setTransactedAt(paymentDate.equals(today) ? LocalDateTime.now() : paymentDate.atTime(LocalTime.NOON));
+            if (linkedReceiptHead != null) {
+                payment.setReceiptMovementId(linkedReceiptHead.getMovementId());
+                payment.setReceiptCode(linkedReceiptHead.getMovementCode());
             }
-        }
+            payment.setPaymentDate(paymentDate);
+            payment.setReferenceNo(refNo);
+            payment.setNotes(notes);
+            String rawSig = trimToNull(dto.getSignatureData());
+            if (rawSig != null) {
+                payment.setSignatureUrl(com.cvdcms.util.InventoryFileStorageUtil.saveSignatureDataUrl(
+                        rawSig, "supplier-payment"));
+            }
 
-        StaffProfile paidBy = resolveOrCreateStaffProfile(userId);
-        User actorUser = paidBy.getUser() != null
-                ? paidBy.getUser()
-                : (userId != null ? userRepository.findById(userId).orElse(null) : null);
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                final String finalFpKey = fpKeyAcquired;
+                final long finalFpTs = fpTimestamp;
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        if (status != STATUS_COMMITTED) {
+                            if (reqKey != null) {
+                                recentRequestIds.remove(reqKey, nowMs);
+                            }
+                            if (finalFpKey != null) {
+                                recentPaymentFingerprints.remove(finalFpKey, finalFpTs);
+                            }
+                        }
+                    }
+                });
+            }
 
-        FinancialTransaction payment = new FinancialTransaction();
-        payment.setTxCode(generateUniquePaymentCode());
-        payment.setDirection(FinancialDirection.OUT);
-        payment.setTxCategory(FinancialTxCategory.SUPPLIER_PAYMENT);
-        payment.setTxPaymentMethod("CASH".equals(method) ? FinancialPaymentMethod.CASH : FinancialPaymentMethod.BANK_TRANSFER);
-        payment.setBranch(branch);
-        payment.setSupplier(supplier);
-        payment.setStaff(paidBy);
-        payment.setCreatedBy(actorUser);
-        payment.setAmount(amount);
-        payment.setStatus(FinancialTxStatus.COMPLETED);
-        payment.setTransactedAt(paymentDate.equals(today) ? LocalDateTime.now() : paymentDate.atTime(LocalTime.NOON));
-        if (linkedReceiptHead != null) {
-            payment.setReceiptMovementId(linkedReceiptHead.getMovementId());
-            payment.setReceiptCode(linkedReceiptHead.getMovementCode());
+            FinancialTransaction saved = financialTransactionRepository.save(payment);
+            return toDTO(saved != null ? saved : payment);
+        } catch (RuntimeException | Error ex) {
+            if (reqKey != null) {
+                recentRequestIds.remove(reqKey, nowMs);
+            }
+            if (fpKeyAcquired != null) {
+                recentPaymentFingerprints.remove(fpKeyAcquired, fpTimestamp);
+            }
+            throw ex;
         }
-        payment.setPaymentDate(paymentDate);
-        payment.setReferenceNo(refNo);
-        payment.setNotes(notes);
-        String rawSig = trimToNull(dto.getSignatureData());
-        if (rawSig != null) {
-            payment.setSignatureUrl(com.cvdcms.util.InventoryFileStorageUtil.saveSignatureDataUrl(
-                    rawSig, "supplier-payment"));
-        }
-
-        FinancialTransaction saved = financialTransactionRepository.save(payment);
-        return toDTO(saved != null ? saved : payment);
     }
 
     private String generateUniquePaymentCode() {
@@ -632,7 +721,7 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
         return code;
     }
 
-    private StaffProfile resolveOrCreateStaffProfile(Long userId) {
+    private StaffProfile resolveOrCreateStaffProfile(Long userId, Branch fallbackBranch) {
         return staffRepository.findByUser_UserId(userId).orElseGet(() -> {
             if (!accessService.isAdmin(userId)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -642,6 +731,7 @@ public class SupplierPaymentServiceImpl implements SupplierPaymentService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Không tìm thấy tài khoản."));
             StaffProfile adminStaff = new StaffProfile();
             adminStaff.setUser(user);
+            adminStaff.setPrimaryBranch(user.getBranch() != null ? user.getBranch() : fallbackBranch);
             adminStaff.setStaffCode("NV-ADM-" + user.getUserId());
             adminStaff.setFullName("Quản trị viên (" + user.getUsername() + ")");
             adminStaff.setPhoneNumber(user.getPhoneNumber());

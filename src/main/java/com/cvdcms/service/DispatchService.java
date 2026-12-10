@@ -19,6 +19,7 @@ import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.*;
@@ -253,9 +254,10 @@ public class DispatchService {
                 queueInfo, ticketIds, visitRoomNames, visitChairNames);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public QueueTicket completeDispatchAndIssueTicket(HttpSession session, Long branchId, Long visitId,
             Long doctorId, Long roomId, Long chairId, boolean priority, String reason, String note) {
+        branch(session, branchId); // Lock Branch first before reading Visit/QueueTickets
         Visit existing = visits.findById(visitId).orElse(null);
         StaffProfile prevDoctor = existing != null ? existing.getPrimaryDoctor() : null;
         Long prevRoom = existing != null ? existing.getRoomId() : null;
@@ -287,7 +289,7 @@ public class DispatchService {
         }
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public QueueTicket completeDispatchAndIssueTicket(HttpSession session, Long branchId, Long visitId,
             Long doctorId, Long roomId, Long chairId, boolean priority, String reason) {
         return completeDispatchAndIssueTicket(session, branchId, visitId, doctorId, roomId, chairId, priority, reason, null);
@@ -299,7 +301,7 @@ public class DispatchService {
         return scope.admin() || access.canAssignDoctor(scope);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void assign(HttpSession session, Long branchId, Long visitId, Long doctorId, Long roomId, Long chairId,
             String reason) {
         ReceptionAccess.Scope scope = access.require(session);
@@ -431,7 +433,7 @@ public class DispatchService {
         }
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void assign(HttpSession session, Long branchId, Long visitId, Long doctorId, Long roomId, Long chairId,
             String reason, String note) {
         assign(session, branchId, visitId, doctorId, roomId, chairId, reason);
@@ -466,7 +468,7 @@ public class DispatchService {
         return visits.doctorLoad(doctorId, branchId, day.atStartOfDay(), day.plusDays(1).atStartOfDay(), excludeVisitId);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public QueueTicket issue(HttpSession session, Long branchId, Long visitId, boolean priority, String reason) {
         Branch branch = branch(session, branchId); // Branch row serializes number generation at this branch.
         Visit visit = visit(branchId, visitId);
@@ -544,7 +546,11 @@ public class DispatchService {
         ticket.setIsPriority(priority);
         ticket.setIsEmergency(emergency);
         ticket.setPriorityScore(emergency ? 100 : (bookedOnTime ? 75 : (isWalkIn ? 50 : 25)));
-        ticket.setPriorityReason(emergency ? emergencyReason : priority ? priorityReason : null);
+        String resolvedReason = emergency ? emergencyReason : priority ? priorityReason : null;
+        if (resolvedReason != null && resolvedReason.length() > 150) {
+            resolvedReason = resolvedReason.substring(0, 150);
+        }
+        ticket.setPriorityReason(resolvedReason);
         ticket.setIssuedAt(LocalDateTime.now(ZONE));
         ticket.setPausedAt(null);
         ticket.setResumedAt(null);

@@ -63,7 +63,7 @@ class ReceptionServiceTest {
     }
 
     private void permitted() {
-        when(access.require(session)).thenReturn(new ReceptionAccess.Scope(user, false, List.of(1L)));
+        when(access.require(session)).thenReturn(new ReceptionAccess.Scope(user, false, true, List.of(1L)));
         when(branches.findById(1L)).thenReturn(Optional.of(branch));
         lenient().when(lockedBranches.findByIdForBooking(1L)).thenReturn(Optional.of(branch));
     }
@@ -128,9 +128,11 @@ class ReceptionServiceTest {
     @Test
     void repeatedAppointmentReturnsExistingVisit() {
         permitted(); Appointment a = appointment(AppointmentStatus.CHECKED_IN, today);
-        Visit existing = new Visit(); existing.setVisitId(101L); existing.setVisitCode("VEXIST"); existing.setPatientProfile(patient); existing.setBranch(branch); existing.setVisitType(VisitType.APPOINTMENT); existing.setStatus(VisitStatus.WAITING);
+        String key = UUID.randomUUID().toString();
+        Visit existing = new Visit(); existing.setVisitId(101L); existing.setVisitCode("VEXIST"); existing.setCheckinKeyToken(key); existing.setPatientProfile(patient); existing.setBranch(branch); existing.setVisitType(VisitType.APPOINTMENT); existing.setStatus(VisitStatus.WAITING);
         when(appointments.findById(20L)).thenReturn(Optional.of(a)); when(appointments.lockById(20L)).thenReturn(Optional.of(a)); when(profiles.lockById(7L)).thenReturn(Optional.of(patient)); when(visits.findByAppointmentId(20L)).thenReturn(Optional.of(existing));
-        assertEquals(101L, service.checkInAppointment(session, 20L, null, UUID.randomUUID().toString()).id());
+        assertEquals(101L, service.checkInAppointment(session, 20L, null, key).id());
+        assertThrows(ResponseStatusException.class, () -> service.checkInAppointment(session, 20L, null, UUID.randomUUID().toString()));
         verify(visits, never()).saveAndFlush(any()); verify(audits, never()).save(any());
     }
 

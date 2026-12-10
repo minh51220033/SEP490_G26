@@ -19,12 +19,15 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
@@ -50,8 +53,15 @@ public class ChatServiceImpl implements ChatService {
     private final StaffProfileRepository staffProfileRepository;
     private final PatientProfileRepository patientProfileRepository;
 
-    // Bộ nhớ đệm ngắn hạn chống gửi trùng tin nhắn khi người dùng bấm nút Gửi liên tiếp (clientMessageId)
-    private final Map<String, ChatMessageDTO> recentClientMessages = new ConcurrentHashMap<>();
+    // Bộ nhớ đệm LRU giới hạn kích thước chống gửi trùng tin nhắn (clientMessageId)
+    private final Map<String, ChatMessageDTO> recentClientMessages = Collections.synchronizedMap(
+            new LinkedHashMap<>(256, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, ChatMessageDTO> eldest) {
+                    return size() > 1000;
+                }
+            }
+    );
 
     @org.springframework.beans.factory.annotation.Autowired
     public ChatServiceImpl(
@@ -154,7 +164,8 @@ public class ChatServiceImpl implements ChatService {
         if (normalized.contains("LE_TAN") || normalized.contains("RECEPTIONIST") || normalized.contains("CSKH")) {
             return "LE_TAN";
         }
-        if (normalized.contains("QUAN_LY_KHO") || normalized.contains("WAREHOUSE")) {
+        if (normalized.contains("QUAN_LY_KHO") || normalized.contains("WAREHOUSE")
+                || normalized.contains("INVENTORY_MANAGER")) {
             return "QUAN_LY_KHO";
         }
         if (normalized.contains("KE_TOAN") || normalized.contains("ACCOUNTANT") || normalized.contains("THU_NGAN")) {
@@ -421,9 +432,15 @@ public class ChatServiceImpl implements ChatService {
         if (msgState != null && Boolean.TRUE.equals(msgState.getIsDeleted())) {
             return true;
         }
-        if (convState != null && convState.getClearedAt() != null && m.getSentAt() != null) {
-            if (!m.getSentAt().isAfter(convState.getClearedAt())) {
-                return true;
+        if (convState != null) {
+            if (convState.getClearedMessageId() != null && m.getMessageId() != null) {
+                if (m.getMessageId() <= convState.getClearedMessageId()) {
+                    return true;
+                }
+            } else if (convState.getClearedAt() != null && m.getSentAt() != null) {
+                if (!m.getSentAt().isAfter(convState.getClearedAt())) {
+                    return true;
+                }
             }
         }
         return false;
@@ -487,9 +504,15 @@ public class ChatServiceImpl implements ChatService {
         if (msgState != null && Boolean.TRUE.equals(msgState.getIsRead())) {
             return false;
         }
-        if (convState != null && convState.getLastReadAt() != null && m.getSentAt() != null) {
-            if (!m.getSentAt().isAfter(convState.getLastReadAt())) {
-                return false;
+        if (convState != null) {
+            if (convState.getLastReadMessageId() != null && m.getMessageId() != null) {
+                if (m.getMessageId() <= convState.getLastReadMessageId()) {
+                    return false;
+                }
+            } else if (convState.getLastReadAt() != null && m.getSentAt() != null) {
+                if (!m.getSentAt().isAfter(convState.getLastReadAt())) {
+                    return false;
+                }
             }
         }
         // Tương thích dữ liệu cũ trước khi nâng cấp: nếu chưa có bản ghi state nào nhưng cột is_read cũ đã = true
@@ -746,7 +769,7 @@ public class ChatServiceImpl implements ChatService {
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Map<String, Object> startOrGetConversationWithRecipient(
             Long currentUserId,
             Long targetUserId,
@@ -838,12 +861,31 @@ public class ChatServiceImpl implements ChatService {
         return getOrCreateDirectConversation(sender, targetUser, sharedBranch);
     }
 
+    private void lockUserForUpdate(Long userId) {
+        if (userId != null && userId > 0) {
+            userRepository.findByIdForUpdate(userId);
+        }
+    }
+
     private ChatConversation getOrCreateDirectConversation(User userA, User userB, Branch sharedBranch) {
+        Long idA = userA.getUserId();
+        Long idB = userB.getUserId();
+        if (idA != null && idB != null) {
+            long firstLock = Math.min(idA, idB);
+            long secondLock = Math.max(idA, idB);
+            lockUserForUpdate(firstLock);
+            if (secondLock != firstLock) {
+                lockUserForUpdate(secondLock);
+            }
+        }
         List<ChatConversation> existingList = conversationRepository.findActiveDirectConversationsBetweenUsers(
                 userA.getUserId(), userB.getUserId()
         );
         if (existingList != null && !existingList.isEmpty()) {
             ChatConversation existing = existingList.get(0);
+            if (existing.getConversationId() != null) {
+                existing = conversationRepository.findByIdForUpdate(existing.getConversationId()).orElse(existing);
+            }
             if (existing.getBranch() == null) {
                 existing.setBranch(sharedBranch);
             }
@@ -860,7 +902,7 @@ public class ChatServiceImpl implements ChatService {
         created.setChannel(ChatChannel.WEB_WIDGET);
         created.setStatus(ChatStatus.STAFF_HANDLING);
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
         created.setCreatedAt(now);
         created.setLastMessageAt(now);
         return conversationRepository.save(created);
@@ -1093,8 +1135,12 @@ public class ChatServiceImpl implements ChatService {
     }
 
     private ChatConversation getOrCreateConversationForInitiator(User user, Branch branch) {
+        lockUserForUpdate(user.getUserId());
         ChatConversation existing = findActiveConversationForUserAndBranch(user, branch);
         if (existing != null) {
+            if (existing.getConversationId() != null) {
+                existing = conversationRepository.findByIdForUpdate(existing.getConversationId()).orElse(existing);
+            }
             if (existing.getStatus() == ChatStatus.BOT_HANDLING) {
                 existing.setStatus(ChatStatus.STAFF_HANDLING);
                 existing = conversationRepository.save(existing);
@@ -1114,7 +1160,7 @@ public class ChatServiceImpl implements ChatService {
             created.setPatientProfile(profiles.get(0));
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
         created.setCreatedAt(now);
         created.setLastMessageAt(now);
         return conversationRepository.save(created);
@@ -1427,7 +1473,19 @@ public class ChatServiceImpl implements ChatService {
         User currentUser = requireActiveUser(currentUserId);
         ChatConversation conversation = conversationRepository.findByIdWithDetails(conversationId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cuộc hội thoại #" + conversationId));
+        return authorizeConversationAccess(currentUser, conversation);
+    }
 
+    private ChatConversation requireConversationAccessForUpdate(Long currentUserId, Long conversationId) {
+        User currentUser = requireActiveUser(currentUserId);
+        ChatConversation conversation = conversationRepository.findByIdForUpdate(conversationId)
+                .or(() -> conversationRepository.findByIdWithDetails(conversationId))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy cuộc hội thoại #" + conversationId));
+        return authorizeConversationAccess(currentUser, conversation);
+    }
+
+    private ChatConversation authorizeConversationAccess(User currentUser, ChatConversation conversation) {
+        Long currentUserId = currentUser.getUserId();
         String currentRole = resolvePrimaryRoleCode(currentUserId);
         User initiator = conversation.getUser();
         User recipient = conversation.getRecipientUser();
@@ -1550,7 +1608,7 @@ public class ChatServiceImpl implements ChatService {
      * {@link ChatMessageDTO} với {@code eventType = "NEW"} để phát realtime qua STOMP.
      */
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ChatMessageDTO sendMessage(Long currentUserId, ChatSendRequestDTO request) {
         User sender = requireActiveUser(currentUserId);
         if (request == null || request.getMessageText() == null || request.getMessageText().trim().isEmpty()) {
@@ -1566,8 +1624,10 @@ public class ChatServiceImpl implements ChatService {
         }
 
         String clientMessageId = request.getClientMessageId() != null ? request.getClientMessageId().trim() : null;
-        if (clientMessageId != null && !clientMessageId.isEmpty()) {
-            String dedupKey = currentUserId + ":" + clientMessageId;
+        String dedupKey = (clientMessageId != null && !clientMessageId.isEmpty())
+                ? (currentUserId + ":" + clientMessageId)
+                : null;
+        if (dedupKey != null) {
             ChatMessageDTO cached = recentClientMessages.get(dedupKey);
             if (cached != null) {
                 return cached;
@@ -1580,7 +1640,7 @@ public class ChatServiceImpl implements ChatService {
 
         ChatConversation conversation;
         if (request.getConversationId() != null && request.getConversationId() > 0) {
-            conversation = requireConversationAccess(currentUserId, request.getConversationId());
+            conversation = requireConversationAccessForUpdate(currentUserId, request.getConversationId());
             if (conversation.getStatus() == ChatStatus.CLOSED || conversation.getStatus() == ChatStatus.BOT_HANDLING) {
                 conversation.setStatus(ChatStatus.STAFF_HANDLING);
             }
@@ -1617,6 +1677,14 @@ public class ChatServiceImpl implements ChatService {
             conversation = getOrCreateConversationForInitiator(sender, homeBranch);
         }
 
+        // Double-check sau khi đã giữ khóa PESSIMISTIC_WRITE trên hội thoại/người dùng để chống gửi trùng đồng thời
+        if (dedupKey != null) {
+            ChatMessageDTO cachedAfterLock = recentClientMessages.get(dedupKey);
+            if (cachedAfterLock != null) {
+                return cachedAfterLock;
+            }
+        }
+
         long existingMessageCount = messageRepository.countByConversation_ConversationId(conversation.getConversationId());
         User initiator = conversation.getUser() != null ? conversation.getUser() : sender;
         User recipient = conversation.getRecipientUser();
@@ -1631,7 +1699,7 @@ public class ChatServiceImpl implements ChatService {
                     .ifPresent(conversation::setAssignedStaff);
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
         conversation.setLastMessageAt(now);
         conversation.setStatus(ChatStatus.STAFF_HANDLING);
         conversationRepository.save(conversation);
@@ -1691,32 +1759,59 @@ public class ChatServiceImpl implements ChatService {
                 .systemNotice(isFirstMessage ? FIRST_MESSAGE_SYSTEM_NOTICE : null)
                 .build();
 
-        if (clientMessageId != null && !clientMessageId.isEmpty()) {
-            if (recentClientMessages.size() > 1000) {
-                recentClientMessages.clear();
+        if (dedupKey != null) {
+            recentClientMessages.put(dedupKey, dto);
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                final String keyToClean = dedupKey;
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        if (status != STATUS_COMMITTED) {
+                            recentClientMessages.remove(keyToClean);
+                        }
+                    }
+                });
             }
-            recentClientMessages.put(currentUserId + ":" + clientMessageId, dto);
         }
 
         return dto;
     }
 
+    private void updateRecentClientMessageCache(ChatMessageDTO updatedDto) {
+        if (updatedDto == null || updatedDto.getMessageId() == null) {
+            return;
+        }
+        synchronized (recentClientMessages) {
+            for (Map.Entry<String, ChatMessageDTO> entry : recentClientMessages.entrySet()) {
+                ChatMessageDTO existing = entry.getValue();
+                if (existing != null && Objects.equals(existing.getMessageId(), updatedDto.getMessageId())) {
+                    updatedDto.setClientMessageId(existing.getClientMessageId());
+                    entry.setValue(updatedDto);
+                }
+            }
+        }
+    }
+
     /**
      * Đánh dấu cuộc hội thoại là đã đọc chỉ riêng cho tài khoản {@code currentUserId} bằng cách cập nhật
-     * {@code read_by_json} trên tin nhắn và mốc {@code lastReadAt} trong {@code user_states_json} của cuộc hội thoại
+     * {@code read_by_json} trên tin nhắn và mốc {@code lastReadAt}/{@code lastReadMessageId} trong {@code user_states_json} của cuộc hội thoại
      * (không thay đổi {@code ChatMessage.isRead} để không ảnh hưởng tới trạng thái chưa đọc của nhân viên khác).
      */
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Map<String, Object> markConversationAsRead(Long currentUserId, Long conversationId) {
-        ChatConversation conversation = requireConversationAccess(currentUserId, conversationId);
+        ChatConversation conversation = requireConversationAccessForUpdate(currentUserId, conversationId);
         List<ChatMessage> rawMessages = messageRepository.findByConversationIdOrderBySentAtAsc(conversationId);
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
         LocalDateTime maxReadAt = now;
+        long maxMessageId = 0L;
         for (ChatMessage m : rawMessages) {
             if (m.getSentAt() != null && m.getSentAt().isAfter(maxReadAt)) {
                 maxReadAt = m.getSentAt();
+            }
+            if (m.getMessageId() != null && m.getMessageId() > maxMessageId) {
+                maxMessageId = m.getMessageId();
             }
         }
 
@@ -1747,6 +1842,7 @@ public class ChatServiceImpl implements ChatService {
         }
 
         convState.setLastReadAt(maxReadAt);
+        convState.setLastReadMessageId(maxMessageId);
         conversation.putUserState(currentUserId, convState);
         conversationRepository.save(conversation);
 
@@ -1765,7 +1861,7 @@ public class ChatServiceImpl implements ChatService {
      * để controller phát cập nhật realtime tới các bên liên quan.
      */
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ChatMessageDTO editMessage(Long currentUserId, Long messageId, String newMessageText) {
         requireActiveUser(currentUserId);
         if (messageId == null || messageId <= 0) {
@@ -1782,9 +1878,16 @@ public class ChatServiceImpl implements ChatService {
             );
         }
 
+        Optional<Long> lockedConvIdOpt = messageRepository.findConversationIdByMessageId(messageId);
+        ChatConversation conversation = null;
+        if (lockedConvIdOpt.isPresent()) {
+            conversation = requireConversationAccessForUpdate(currentUserId, lockedConvIdOpt.get());
+        }
         ChatMessage message = messageRepository.findByIdWithConversation(messageId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tin nhắn #" + messageId));
-        ChatConversation conversation = requireConversationAccess(currentUserId, message.getConversation().getConversationId());
+        if (conversation == null) {
+            conversation = requireConversationAccessForUpdate(currentUserId, message.getConversation().getConversationId());
+        }
 
         if (!Objects.equals(message.getSenderId(), currentUserId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn chỉ được phép chỉnh sửa tin nhắn do chính mình gửi.");
@@ -1801,11 +1904,12 @@ public class ChatServiceImpl implements ChatService {
 
         message.setMessageText(trimmed);
         message.setIsEdited(true);
-        message.setEditedAt(LocalDateTime.now());
+        message.setEditedAt(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
         ChatMessage saved = messageRepository.save(message);
 
         ChatMessageDTO dto = toSingleMessageDTO(conversation, saved, currentUserId);
         dto.setEventType("EDIT");
+        updateRecentClientMessageCache(dto);
         return dto;
     }
 
@@ -1814,16 +1918,23 @@ public class ChatServiceImpl implements ChatService {
      * trả về DTO mang {@code eventType = "RECALL"} và nội dung thay thế {@link #RECALLED_MESSAGE_PLACEHOLDER}.
      */
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ChatMessageDTO recallMessage(Long currentUserId, Long messageId) {
         requireActiveUser(currentUserId);
         if (messageId == null || messageId <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mã tin nhắn không hợp lệ.");
         }
 
+        Optional<Long> lockedConvIdOpt = messageRepository.findConversationIdByMessageId(messageId);
+        ChatConversation conversation = null;
+        if (lockedConvIdOpt.isPresent()) {
+            conversation = requireConversationAccessForUpdate(currentUserId, lockedConvIdOpt.get());
+        }
         ChatMessage message = messageRepository.findByIdWithConversation(messageId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tin nhắn #" + messageId));
-        ChatConversation conversation = requireConversationAccess(currentUserId, message.getConversation().getConversationId());
+        if (conversation == null) {
+            conversation = requireConversationAccessForUpdate(currentUserId, message.getConversation().getConversationId());
+        }
 
         if (!Objects.equals(message.getSenderId(), currentUserId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn chỉ được phép thu hồi tin nhắn do chính mình gửi.");
@@ -1839,11 +1950,12 @@ public class ChatServiceImpl implements ChatService {
         }
 
         message.setIsRecalled(true);
-        message.setRecalledAt(LocalDateTime.now());
+        message.setRecalledAt(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
         ChatMessage saved = messageRepository.save(message);
 
         ChatMessageDTO dto = toSingleMessageDTO(conversation, saved, currentUserId);
         dto.setEventType("RECALL");
+        updateRecentClientMessageCache(dto);
         return dto;
     }
 
@@ -1852,19 +1964,25 @@ public class ChatServiceImpl implements ChatService {
      * trong {@code read_by_json}, không ảnh hưởng tới dữ liệu hiển thị của các tài khoản khác.
      */
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Map<String, Object> deleteMessageForUser(Long currentUserId, Long messageId) {
         requireActiveUser(currentUserId);
         if (messageId == null || messageId <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mã tin nhắn không hợp lệ.");
         }
 
+        Optional<Long> lockedConvIdOpt = messageRepository.findConversationIdByMessageId(messageId);
+        if (lockedConvIdOpt.isPresent()) {
+            requireConversationAccessForUpdate(currentUserId, lockedConvIdOpt.get());
+        }
         ChatMessage message = messageRepository.findByIdWithConversation(messageId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tin nhắn #" + messageId));
         Long conversationId = message.getConversation().getConversationId();
-        requireConversationAccess(currentUserId, conversationId);
+        if (lockedConvIdOpt.isEmpty()) {
+            requireConversationAccessForUpdate(currentUserId, conversationId);
+        }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
         ChatMessageUserStateVO state = message.getUserState(currentUserId);
         if (state == null) {
             state = new ChatMessageUserStateVO();
@@ -1889,22 +2007,26 @@ public class ChatServiceImpl implements ChatService {
 
     /**
      * Xóa (ẩn) toàn bộ cuộc hội thoại đến thời điểm hiện tại chỉ ở phía tài khoản {@code currentUserId}
-     * bằng cách cập nhật mốc {@code clearedAt} và {@code lastReadAt} trong {@code user_states_json}.
+     * bằng cách cập nhật mốc {@code clearedAt}/{@code clearedMessageId} và {@code lastReadAt}/{@code lastReadMessageId} trong {@code user_states_json}.
      */
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Map<String, Object> deleteConversationForUser(Long currentUserId, Long conversationId) {
         requireActiveUser(currentUserId);
         if (conversationId == null || conversationId <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mã cuộc hội thoại không hợp lệ.");
         }
-        ChatConversation conversation = requireConversationAccess(currentUserId, conversationId);
+        ChatConversation conversation = requireConversationAccessForUpdate(currentUserId, conversationId);
 
         List<ChatMessage> rawMessages = messageRepository.findByConversationIdOrderBySentAtAsc(conversationId);
-        LocalDateTime clearMark = LocalDateTime.now();
+        LocalDateTime clearMark = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        long maxMessageId = 0L;
         for (ChatMessage m : rawMessages) {
             if (m.getSentAt() != null && m.getSentAt().isAfter(clearMark)) {
                 clearMark = m.getSentAt();
+            }
+            if (m.getMessageId() != null && m.getMessageId() > maxMessageId) {
+                maxMessageId = m.getMessageId();
             }
         }
 
@@ -1913,7 +2035,9 @@ public class ChatServiceImpl implements ChatService {
             convState = new ChatConversationUserStateVO();
         }
         convState.setClearedAt(clearMark);
+        convState.setClearedMessageId(maxMessageId);
         convState.setLastReadAt(clearMark);
+        convState.setLastReadMessageId(maxMessageId);
         conversation.putUserState(currentUserId, convState);
         conversationRepository.save(conversation);
 

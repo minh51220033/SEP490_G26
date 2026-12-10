@@ -2,6 +2,7 @@ package com.cvdcms.entity.vo;
 
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -18,6 +19,7 @@ import java.util.List;
 @Getter
 @Setter
 @NoArgsConstructor
+@EqualsAndHashCode
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class VisitClinicalExamVO implements Serializable {
 
@@ -55,6 +57,7 @@ public class VisitClinicalExamVO implements Serializable {
     @Getter
     @Setter
     @NoArgsConstructor
+    @EqualsAndHashCode
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class CoverGrantVO implements Serializable {
         private Long id;

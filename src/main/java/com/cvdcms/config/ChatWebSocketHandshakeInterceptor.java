@@ -1,7 +1,9 @@
 package com.cvdcms.config;
 
 import com.cvdcms.entity.User;
+import com.cvdcms.repository.UserRepository;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.http.server.ServletServerHttpRequest;
@@ -10,6 +12,7 @@ import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Interceptor bắt tay HTTP sang WebSocket tại endpoint dùng chung {@code /ws-chat}
@@ -30,9 +33,19 @@ public class ChatWebSocketHandshakeInterceptor implements HandshakeInterceptor {
     /** Khóa lưu {@code username} trong thuộc tính phiên WebSocket. */
     public static final String ATTR_USERNAME = "chatUsername";
 
+    private UserRepository userRepository;
+
+    public ChatWebSocketHandshakeInterceptor() {
+    }
+
+    @Autowired(required = false)
+    public void setUserRepository(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
+
     /**
      * Thực thi trước khi hoàn tất bắt tay WebSocket: chỉ cho phép kết nối nếu phiên HTTP
-     * đã đăng nhập hợp lệ và tài khoản đang ở trạng thái hoạt động.
+     * đã đăng nhập hợp lệ và tài khoản đang ở trạng thái hoạt động (xác minh lại DB nếu có UserRepository).
      *
      * @return {@code true} để cho phép nâng cấp kết nối, {@code false} để từ chối.
      */
@@ -52,8 +65,21 @@ public class ChatWebSocketHandshakeInterceptor implements HandshakeInterceptor {
                             || (user.getStatus() != null && !"ACTIVE".equalsIgnoreCase(user.getStatus()))) {
                         return false;
                     }
-                    attributes.put(ATTR_USER_ID, user.getUserId());
-                    attributes.put(ATTR_USERNAME, user.getUsername());
+                    User effectiveUser = user;
+                    if (userRepository != null) {
+                        Optional<User> dbUserOpt = userRepository.findById(user.getUserId());
+                        if (dbUserOpt.isEmpty()) {
+                            return false;
+                        }
+                        User dbUser = dbUserOpt.get();
+                        if (Boolean.FALSE.equals(dbUser.getIsActive())
+                                || (dbUser.getStatus() != null && !"ACTIVE".equalsIgnoreCase(dbUser.getStatus()))) {
+                            return false;
+                        }
+                        effectiveUser = dbUser;
+                    }
+                    attributes.put(ATTR_USER_ID, effectiveUser.getUserId());
+                    attributes.put(ATTR_USERNAME, effectiveUser.getUsername());
                     return true;
                 }
             }

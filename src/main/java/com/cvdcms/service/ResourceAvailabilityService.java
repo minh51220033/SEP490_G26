@@ -12,6 +12,8 @@ import com.cvdcms.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -40,6 +42,13 @@ public class ResourceAvailabilityService {
     private final ClinicResourceRepository clinicResourceRepository;
     private final AppointmentRepository appointmentRepository;
     private final BranchTransitionRuleService transitionRuleService;
+    private Clock clock = Clock.system(AppointmentPolicyService.CLINIC_ZONE);
+
+    public void setClock(Clock clock) {
+        if (clock != null) {
+            this.clock = clock;
+        }
+    }
 
     public ResourceAvailabilityService(
             BranchRepository branchRepository,
@@ -88,8 +97,55 @@ public class ResourceAvailabilityService {
         }
 
         com.cvdcms.entity.Service service = serviceOpt.get();
+        Branch branch = branchOpt.get();
         LocalDate date = request.appointmentDate();
+        LocalDate today = LocalDate.now(clock);
+        if (date.isBefore(today)) {
+            return ResourceAvailabilityResult.unavailable(
+                    "PAST_DATE",
+                    "Không thể đặt lịch hoặc kiểm tra khả dụng cho ngày trong quá khứ.",
+                    null,
+                    List.of());
+        }
+        String dayToken = date.getDayOfWeek() == DayOfWeek.SUNDAY
+                ? "CN"
+                : String.valueOf(date.getDayOfWeek().getValue() + 1);
+        if (branch.getWorkingDays() == null || Arrays.stream(branch.getWorkingDays().split(","))
+                .map(String::trim)
+                .noneMatch(dayToken::equalsIgnoreCase)) {
+            return ResourceAvailabilityResult.unavailable(
+                    "BRANCH_CLOSED_DAY",
+                    "Chi nhánh không làm việc vào ngày đã chọn.",
+                    null,
+                    List.of());
+        }
+
         ServiceTimeWindow window = ResourceTimeIntervalHelper.buildWindow(service, date, request.startTime());
+        if (!window.t0().toLocalDate().equals(window.t3().toLocalDate())
+                || (branch.getOpeningTime() != null && window.t0().toLocalTime().isBefore(branch.getOpeningTime()))
+                || (branch.getClosingTime() != null && window.t3().toLocalTime().isAfter(branch.getClosingTime()))) {
+            return ResourceAvailabilityResult.unavailable(
+                    "OUTSIDE_BRANCH_HOURS",
+                    "Khung giờ khám nằm ngoài giờ mở cửa của chi nhánh.",
+                    window,
+                    List.of());
+        }
+        var configuredWindows = branch.getSessionPoliciesSafe().getWindowsSafe();
+        if (!configuredWindows.isEmpty()) {
+            LocalTime wStart = window.t0().toLocalTime();
+            LocalTime wEnd = window.t3().toLocalTime();
+            boolean insideActiveWindow = configuredWindows.stream()
+                    .filter(w -> w != null && Boolean.TRUE.equals(w.getIsActive())
+                            && w.getStartTime() != null && w.getEndTime() != null)
+                    .anyMatch(w -> !wStart.isBefore(w.getStartTime()) && !wEnd.isAfter(w.getEndTime()));
+            if (!insideActiveWindow) {
+                return ResourceAvailabilityResult.unavailable(
+                        "SESSION_INACTIVE",
+                        "Khung giờ khám không nằm trong ca khám đang hoạt động của chi nhánh.",
+                        window,
+                        List.of());
+            }
+        }
 
         List<StaffShift> allShiftAssignments = staffShiftRepository
                 .findByBranchAndDateAndStatus(request.branchId(), date, "ACTIVE").stream()
@@ -428,8 +484,8 @@ public class ResourceAvailabilityService {
         if (request.immediateDispatch()) {
             return true;
         }
-        LocalDateTime now = LocalDateTime.now();
-        return request.appointmentDate().equals(LocalDate.now())
+        LocalDateTime now = LocalDateTime.now(clock);
+        return request.appointmentDate().equals(now.toLocalDate())
                 && !window.t0().isAfter(now.plusMinutes(5));
     }
 

@@ -56,7 +56,7 @@ import java.util.TreeSet;
 @Service
 public class AppointmentSlotService {
     public static final int GRACE_PERIOD_MINUTES = 15;
-    public static final int NO_SHOW_CUTOFF_MINUTES = 45;
+    public static final int NO_SHOW_CUTOFF_MINUTES = 30;
     public static final int SUGGESTED_STEP_MINUTES = 5;
     public static final int DEFAULT_CONCURRENT_ARRIVALS_PER_DOCTOR = 1;
     public static final String SLOT_TAKEN_CONCURRENT_MESSAGE =
@@ -845,6 +845,18 @@ public class AppointmentSlotService {
                         .thenComparingLong((AppointmentPolicyService.DoctorOption d) -> sessionLoadByDoctor.getOrDefault(d.id(), 0L))
                         .thenComparingLong(AppointmentPolicyService.DoctorOption::id))
                 .toList();
+
+        if (candidates.size() > 1) {
+            List<Long> sortedIds = candidates.stream()
+                    .map(AppointmentPolicyService.DoctorOption::id)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .sorted()
+                    .toList();
+            if (!sortedIds.isEmpty()) {
+                staffProfiles.findByIdInForUpdateOrderByStaffIdAsc(sortedIds);
+            }
+        }
 
         for (AppointmentPolicyService.DoctorOption candidate : candidates) {
             try {

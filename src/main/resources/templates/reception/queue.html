@@ -121,7 +121,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg rounded-4">
             <form id="queueActionForm" method="post" action="">
-                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                 <input type="hidden" name="branchId" th:value="${board.branchId}">
 
                 <div class="modal-header bg-light border-0 py-3 px-4 rounded-top-4">
@@ -153,9 +153,9 @@
                     <!-- Custom Reason Textarea -->
                     <div class="mb-2">
                         <label for="queueActionReasonInput" class="form-label small fw-bold text-dark mb-1">
-                            Nội dung chi tiết (10 - 255 ký tự) *
+                            Nội dung chi tiết (10 - 150 ký tự) *
                         </label>
-                        <textarea id="queueActionReasonInput" name="reason" class="form-control rounded-3" rows="2" minlength="10" maxlength="255" required placeholder="Ghi nhận lý do cụ thể..."></textarea>
+                        <textarea id="queueActionReasonInput" name="reason" class="form-control rounded-3" rows="2" minlength="10" maxlength="150" required placeholder="Ghi nhận lý do cụ thể..."></textarea>
                     </div>
                 </div>
 

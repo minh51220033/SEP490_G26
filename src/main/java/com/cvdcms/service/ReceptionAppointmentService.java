@@ -459,6 +459,7 @@ public class ReceptionAppointmentService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AppointmentView create(HttpSession session, CreateRequest request) {
         PatientAccess.Scope scope = access.require(session);
+        requireManageAppointments(scope);
         if (request.doctorId() != null && !access.canAssignDoctor(scope)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Lễ tân không được tự ý gán bác sĩ thủ công. Hệ thống sẽ tự động phân bổ bác sĩ.");
@@ -597,6 +598,14 @@ public class ReceptionAppointmentService {
                     request.date(), targetSession, null);
         }
         if (expectedTime != null) {
+            if (a.getDoctor() == null) {
+                Long svcId = a.getService() != null ? a.getService().getServiceId() : null;
+                StaffProfile autoAssigned = slots.autoAssignDoctorForSlot(
+                        branch, request.date(), targetSession, expectedTime, a.getDurationMinutes(), null, svcId);
+                if (autoAssigned != null) {
+                    a.setDoctor(autoAssigned);
+                }
+            }
             slots.validateBranchResourceCapacity(branch, a.getService(), request.date(),
                     expectedTime, expectedTime.plusMinutes(a.getDurationMinutes()), null);
         }
@@ -622,6 +631,7 @@ public class ReceptionAppointmentService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AppointmentView quickStatus(HttpSession session, Long id, QuickStatusRequest request) {
         PatientAccess.Scope scope = access.require(session);
+        requireManageAppointments(scope);
         String rawStatus = request.status() != null ? request.status().trim() : "";
         AppointmentStatus targetStatus;
         try {
@@ -677,7 +687,7 @@ public class ReceptionAppointmentService {
             }
             LocalDateTime now = LocalDateTime.now(ReceptionAppointmentRules.ZONE);
             if (!isNoShowCutoffPassed(a, now))
-                throw conflict("Chỉ đánh dấu không đến sau khi quá 45 phút kể từ giờ hẹn hoặc buổi khám đã kết thúc.");
+                throw conflict("Chỉ đánh dấu không đến sau khi quá 30 phút kể từ giờ hẹn hoặc buổi khám đã kết thúc.");
             applyNoShow(a, now, scope.user().getUserId(), !note.isEmpty() ? note : "Đánh dấu khách không đến");
             return view(a);
         }
@@ -699,6 +709,7 @@ public class ReceptionAppointmentService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AppointmentView update(HttpSession session, Long id, UpdateRequest request) {
         PatientAccess.Scope scope = access.require(session);
+        requireManageAppointments(scope);
         AppointmentLockSnapshot snap = readAndAuthorizeSnapshot(scope, id);
         if (snap.status() != AppointmentStatus.PENDING && snap.status() != AppointmentStatus.CONFIRMED) {
             throw conflict("Lịch đã check-in, hoàn thành, hủy hoặc không đến không thể sửa.");
@@ -832,6 +843,7 @@ public class ReceptionAppointmentService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public AppointmentView confirm(HttpSession session, Long id, ConfirmRequest request) {
         PatientAccess.Scope scope = access.require(session);
+        requireManageAppointments(scope);
         AppointmentLockSnapshot snap = readAndAuthorizeSnapshot(scope, id);
         if (snap.status() != AppointmentStatus.PENDING) {
             throw conflict("Chỉ có thể xác nhận lịch đang chờ lễ tân.");
@@ -903,8 +915,10 @@ public class ReceptionAppointmentService {
         return view(a);
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public AppointmentView cancel(HttpSession session, Long id, CancelRequest request) {
         PatientAccess.Scope scope = access.require(session);
+        requireManageAppointments(scope);
         Appointment a = lockAppointment(scope, id);
         mutable(a);
         String code = clean(request.reasonCode());
@@ -966,9 +980,9 @@ public class ReceptionAppointmentService {
             String pendingSnap = snapshot(a);
             lifecycle.transition(a, AppointmentStatus.CONFIRMED, AppointmentLifecycleAction.CONFIRM);
             history(a, null, "CONFIRM", pendingSnap, snapshot(a),
-                    "Hệ thống tự động xác nhận trước khi chuyển NO_SHOW do quá 45 phút");
+                    "Hệ thống tự động xác nhận trước khi chuyển NO_SHOW do quá 30 phút");
         }
-        applyNoShow(a, now, null, "Tự động đánh dấu không đến và giải phóng ghế sau quá 45 phút kể từ giờ hẹn");
+        applyNoShow(a, now, null, "Tự động đánh dấu không đến và giải phóng ghế sau quá 30 phút kể từ giờ hẹn");
     }
 
     private boolean isNoShowCutoffPassed(Appointment a, LocalDateTime now) {
@@ -1006,7 +1020,7 @@ public class ReceptionAppointmentService {
                     a.getBranch() != null ? a.getBranch().getBranchId() : null,
                     a.getDoctor() != null ? a.getDoctor().getStaffId() : null,
                     null, id, AppointmentStatus.NO_SHOW.name(),
-                    "Lịch hẹn #" + a.getAppointmentCode() + " chuyển NO_SHOW và giải phóng ghế (trễ quá 45 phút)",
+                    "Lịch hẹn #" + a.getAppointmentCode() + " chuyển NO_SHOW và giải phóng ghế (trễ quá 30 phút)",
                     now));
         } else if (linkedTasks.stream().noneMatch(t -> t.getCareTaskType() == CustomerCareTaskType.NO_SHOW_RECALL)) {
             CrmTask task = new CrmTask();
@@ -1190,10 +1204,23 @@ public class ReceptionAppointmentService {
         return id == null ? null : staff.findById(id).orElseThrow(() -> bad("Bác sĩ không tồn tại."));
     }
 
+    private void requireManageAppointments(PatientAccess.Scope scope) {
+        if (scope == null || scope.user() == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập.");
+        }
+        if (scope.admin() || com.cvdcms.security.RbacCatalog.hasPermission(scope.user(), "APPOINTMENT_MANAGE")) {
+            return;
+        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Tài khoản không có quyền tạo, chỉnh sửa hoặc hủy lịch hẹn (yêu cầu quyền APPOINTMENT_MANAGE).");
+    }
+
     private com.cvdcms.entity.Service service(Long id) {
         return id == null ? null
                 : services.findById(id)
                         .filter(s -> s.getStatus() == ServiceStatus.ACTIVE
+                                && s.getServiceType() != com.cvdcms.entity.enums.ServiceType.PRODUCT
+                                && s.getCategory() != null
                                 && Boolean.TRUE.equals(s.getCategory().getIsActive()))
                         .orElseThrow(() -> bad("Dịch vụ không còn hoạt động."));
     }

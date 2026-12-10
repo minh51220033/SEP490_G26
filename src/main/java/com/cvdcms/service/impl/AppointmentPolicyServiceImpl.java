@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.*;
@@ -65,6 +66,7 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Availability availability(Branch branch, LocalDate date, PreferredSession session,
                                      Long excludeAppointmentId, AppointmentActorType actorType) {
         String invalid = invalidSession(branch, date, session, actorType);
@@ -89,6 +91,7 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<SessionLoadSummary> dayLoadOverview(Branch branch, LocalDate date,
                                                     AppointmentActorType actorType) {
         if (branch == null || date == null) return List.of();
@@ -295,6 +298,7 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<DoctorOption> doctorsForDate(Branch branch, LocalDate date,
                                              AppointmentActorType actorType) {
         if (branch == null || date == null) return List.of();
@@ -312,6 +316,7 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public boolean doctorAvailable(Branch branch, LocalDate date, PreferredSession session,
                                    Long doctorId) {
         return doctorId == null || invalidSession(branch, date, session,

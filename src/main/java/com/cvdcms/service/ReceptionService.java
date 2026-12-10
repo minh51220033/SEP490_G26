@@ -157,12 +157,15 @@ public class ReceptionService {
         this.tickets = tickets;
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public VisitResult checkInAppointment(HttpSession session, Long appointmentId, String symptoms, String requestKey) {
         return checkInAppointment(session, appointmentId, symptoms, requestKey, false, false);
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public VisitResult checkInAppointment(HttpSession session, Long appointmentId, String symptoms, String requestKey,
                                          boolean priority, boolean emergency) {
+        requireCheckInPermission(session);
         requireKey(requestKey);
         LockedCheckInContext ctx = lockAppointmentForCheckIn(session, appointmentId);
         Branch branch = ctx.branch();
@@ -170,12 +173,19 @@ public class ReceptionService {
         Appointment appointment = ctx.appointment();
 
         Visit existing = visits.findByAppointmentId(appointmentId).orElse(null);
-        if (existing != null && existing.getStatus() != VisitStatus.CANCELLED) return result(existing);
+        if (existing != null && existing.getStatus() != VisitStatus.CANCELLED) {
+            if (appointment.getStatus() == AppointmentStatus.CHECKED_IN
+                    && requestKey != null && requestKey.equals(existing.getCheckinKeyToken())) {
+                return result(existing);
+            }
+            throw error(HttpStatus.CONFLICT, "Lịch hẹn đã được tiếp đón hoặc đã hoàn thành, không thể check-in lại.");
+        }
 
         var prior = visits.findByCheckinKeyToken(requestKey);
         if (prior.isPresent()) {
             Visit priorVisit = prior.get();
             if (priorVisit != null && appointmentId.equals(priorVisit.getAppointmentId())
+                    && appointment.getStatus() == AppointmentStatus.CHECKED_IN
                     && priorVisit.getStatus() != VisitStatus.CANCELLED) {
                 return result(priorVisit);
             }
@@ -259,12 +269,15 @@ public class ReceptionService {
         return result(visit);
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public VisitResult confirmAndCheckIn(HttpSession session, Long appointmentId, String symptoms, String requestKey) {
         return confirmAndCheckIn(session, appointmentId, symptoms, requestKey, false, false);
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public VisitResult confirmAndCheckIn(HttpSession session, Long appointmentId, String symptoms, String requestKey,
                                         boolean priority, boolean emergency) {
+        requireCheckInPermission(session);
         requireKey(requestKey);
         LockedCheckInContext ctx = lockAppointmentForCheckIn(session, appointmentId);
         Branch branch = ctx.branch();
@@ -272,11 +285,19 @@ public class ReceptionService {
         Appointment appointment = ctx.appointment();
 
         Visit existing = visits.findByAppointmentId(appointmentId).orElse(null);
-        if (existing != null && existing.getStatus() != VisitStatus.CANCELLED) return result(existing);
+        if (existing != null && existing.getStatus() != VisitStatus.CANCELLED) {
+            if (appointment.getStatus() == AppointmentStatus.CHECKED_IN
+                    && requestKey != null && requestKey.equals(existing.getCheckinKeyToken())) {
+                return result(existing);
+            }
+            throw error(HttpStatus.CONFLICT, "Lịch hẹn đã được tiếp đón hoặc đã hoàn thành, không thể check-in lại.");
+        }
 
         Visit priorVisit = visits.findByCheckinKeyToken(requestKey).orElse(null);
         if (priorVisit != null) {
-            if (appointmentId.equals(priorVisit.getAppointmentId()) && priorVisit.getStatus() != VisitStatus.CANCELLED) {
+            if (appointmentId.equals(priorVisit.getAppointmentId())
+                    && appointment.getStatus() == AppointmentStatus.CHECKED_IN
+                    && priorVisit.getStatus() != VisitStatus.CANCELLED) {
                 return result(priorVisit);
             }
             throw error(HttpStatus.CONFLICT, "Mã yêu cầu check-in đã dùng cho lượt khám khác.");
@@ -375,8 +396,9 @@ public class ReceptionService {
         return result(visit);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public VisitResult revertCheckIn(HttpSession session, Long appointmentId) {
+        requireCheckInPermission(session);
         Appointment reference = appointments.findById(appointmentId)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy lịch hẹn."));
         Branch branch = allowedBranch(session, reference.getBranch().getBranchId());
@@ -438,8 +460,9 @@ public class ReceptionService {
         return visit != null ? result(visit) : new VisitResult(appointment.getAppointmentId(), appointment.getAppointmentCode(), patient.getFullName(), branch.getBranchName(), VisitType.APPOINTMENT, VisitStatus.CANCELLED, appointment.getCreatedAt());
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void updateAppointmentNote(HttpSession session, Long appointmentId, String note) {
+        requireCheckInPermission(session);
         Appointment reference = appointments.findById(appointmentId)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy lịch hẹn."));
         allowedBranch(session, reference.getBranch().getBranchId());
@@ -459,13 +482,16 @@ public class ReceptionService {
         appointments.save(appointment);
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public VisitResult checkInWalkIn(HttpSession session, Long branchId, Long profileId,
                                     String symptoms, boolean emergency, String requestKey) {
         return checkInWalkIn(session, branchId, profileId, symptoms, emergency, false, requestKey);
     }
 
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public VisitResult checkInWalkIn(HttpSession session, Long branchId, Long profileId,
                                     String symptoms, boolean emergency, boolean priority, String requestKey) {
+        requireCheckInPermission(session);
         requireKey(requestKey);
         Branch branch = allowedBranch(session, branchId);
         PatientProfile patient = lockedActiveProfile(profileId);
@@ -889,6 +915,16 @@ public class ReceptionService {
         }
     }
 
+    private ReceptionAccess.Scope requireCheckInPermission(HttpSession session) {
+        ReceptionAccess.Scope scope = access.require(session);
+        if (scope.admin() || scope.canManage()
+                || com.cvdcms.security.RbacCatalog.hasPermission(scope.user(), "RECEPTION_CHECKIN")
+                || com.cvdcms.security.RbacCatalog.hasPermission(scope.user(), "APPOINTMENT_MANAGE")) {
+            return scope;
+        }
+        throw error(HttpStatus.FORBIDDEN, "Tài khoản không có quyền thực hiện thao tác tiếp đón / check-in.");
+    }
+
     private Branch allowedBranch(HttpSession session, Long branchId) {
         var scope = access.require(session);
         Branch branch = branches.findById(branchId)
@@ -946,8 +982,8 @@ public class ReceptionService {
      * Đối chiếu thời gian check-in của server với expected_time theo cơ chế Grace Period:
      * - [expected_time - 15 phút, expected_time + 15 phút] -> đúng giờ (giữ nguyên slot khám, Priority 2).
      * - Đến sớm hơn 15 phút (< expected_time - 15 phút) -> chờ tới giờ hẹn (EARLY_WAITING).
-     * - Trễ 16..45 phút sau expected_time -> tự động hạ trạng thái "Chờ lấp chỗ trống" (Standby / Walk-in, is_booked_and_on_time = false).
-     * - Trễ > 45 phút sau expected_time -> quá hạn NO_SHOW, không cho check-in bằng lịch hẹn cũ (giải phóng ghế).
+     * - Trễ 16..30 phút sau expected_time -> tự động hạ trạng thái "Chờ lấp chỗ trống" (Standby / Walk-in, is_booked_and_on_time = false).
+     * - Trễ > 30 phút sau expected_time -> quá hạn NO_SHOW, không cho check-in bằng lịch hẹn cũ (giải phóng ghế).
      */
     private boolean evaluateGracePeriodAndRejectExpired(Appointment appointment, LocalDateTime checkInTime) {
         if (appointment.getExpectedTime() == null || appointment.getAppointmentDate() == null) {
@@ -956,7 +992,7 @@ public class ReceptionService {
         LocalDateTime expectedDateTime = LocalDateTime.of(appointment.getAppointmentDate(), appointment.getExpectedTime());
         if (checkInTime.isAfter(expectedDateTime.plusMinutes(com.cvdcms.service.AppointmentSlotService.NO_SHOW_CUTOFF_MINUTES))) {
             throw error(HttpStatus.CONFLICT,
-                    "Lịch hẹn đã trễ quá 45 phút so với giờ hẹn dự kiến (NO_SHOW – đã giải phóng ghế). Vui lòng chuyển ca tiếp theo hoặc tiếp nhận theo luồng Khám sơ bộ / Walk-in mới.");
+                    "Lịch hẹn đã trễ quá 30 phút so với giờ hẹn dự kiến (NO_SHOW – đã giải phóng ghế). Vui lòng chuyển ca tiếp theo hoặc tiếp nhận theo luồng Khám sơ bộ / Walk-in mới.");
         }
         LocalDateTime earliestOnTime = expectedDateTime.minusMinutes(com.cvdcms.service.AppointmentSlotService.GRACE_PERIOD_MINUTES);
         LocalDateTime latestOnTime = expectedDateTime.plusMinutes(com.cvdcms.service.AppointmentSlotService.GRACE_PERIOD_MINUTES);
@@ -1209,9 +1245,9 @@ public class ReceptionService {
      * TC-EDGE-02 Phương án 1: Chuyển lịch hẹn sang ca tiếp theo (Sáng -> Chiều, Chiều -> Tối, Tối -> Sáng hôm sau)
      * khi khách đến trễ gần hết ca trực và không đủ thời lượng làm thủ thuật chính.
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public String rescheduleToNextSession(HttpSession session, Long appointmentId) {
-        ReceptionAccess.Scope scope = access.require(session);
+        ReceptionAccess.Scope scope = requireCheckInPermission(session);
         Appointment appointment = appointments.findById(appointmentId)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy lịch hẹn."));
         Long branchId = appointment.getBranch().getBranchId();
@@ -1272,20 +1308,50 @@ public class ReceptionService {
      * TC-EDGE-02 Phương án 2: Chỉ khám tổng quát / tư vấn sơ bộ (~20 phút) trong thời gian còn lại của ca
      * và ghi chú hẹn thủ thuật chính (mài răng / bọc sứ...) vào hôm sau.
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public VisitResult checkInQuickConsultation(HttpSession session, Long appointmentId, String symptoms, String requestKey) {
-        ReceptionAccess.Scope scope = access.require(session);
-        Appointment appointment = appointments.findById(appointmentId)
-                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy lịch hẹn."));
-        Long branchId = appointment.getBranch().getBranchId();
-        if (!scope.permits(branchId)) {
-            throw error(HttpStatus.FORBIDDEN, "Không có quyền thao tác tại chi nhánh này.");
-        }
-        Branch branch = lockedBranches != null
-                ? lockedBranches.findByIdForBooking(branchId).orElse(appointment.getBranch())
-                : appointment.getBranch();
+        ReceptionAccess.Scope scope = requireCheckInPermission(session);
+        requireKey(requestKey);
+        LockedCheckInContext ctx = lockAppointmentForCheckIn(session, appointmentId);
+        Branch branch = ctx.branch();
+        PatientProfile patient = ctx.patient();
+        Appointment appointment = ctx.appointment();
 
-        LocalDateTime nowDateTime = LocalDateTime.now(CLINIC_ZONE);
+        Visit existing = visits.findByAppointmentId(appointmentId).orElse(null);
+        if (existing != null && existing.getStatus() != VisitStatus.CANCELLED) {
+            if (appointment.getStatus() == AppointmentStatus.CHECKED_IN
+                    && requestKey.equals(existing.getCheckinKeyToken())) {
+                return result(existing);
+            }
+            throw error(HttpStatus.CONFLICT, "Lịch hẹn đã được tiếp đón hoặc đã hoàn thành, không thể check-in lại.");
+        }
+
+        Visit priorVisit = visits.findByCheckinKeyToken(requestKey).orElse(null);
+        if (priorVisit != null) {
+            if (appointmentId.equals(priorVisit.getAppointmentId())
+                    && appointment.getStatus() == AppointmentStatus.CHECKED_IN
+                    && priorVisit.getStatus() != VisitStatus.CANCELLED) {
+                return result(priorVisit);
+            }
+            throw error(HttpStatus.CONFLICT, "Mã yêu cầu check-in đã dùng cho lượt khám khác.");
+        }
+
+        verifyPostLockCheckInState(ctx);
+
+        if (!appointment.getAppointmentDate().equals(today())) {
+            throw error(HttpStatus.CONFLICT, "Chỉ check-in lịch hẹn trong ngày tại chi nhánh đã đặt. Hãy đổi lịch trước.");
+        }
+
+        if (appointment.getStatus() == AppointmentStatus.PENDING) {
+            ReceptionTransitionPolicy.appointment(appointment.getStatus(), AppointmentStatus.CONFIRMED);
+            lifecycle.transition(appointment, AppointmentStatus.CONFIRMED, AppointmentLifecycleAction.CONFIRM);
+        } else if (appointment.getStatus() != AppointmentStatus.CONFIRMED) {
+            throw error(HttpStatus.CONFLICT, "Trạng thái lịch hẹn (" + appointment.getStatus() + ") không cho phép tiếp đón khám nhanh.");
+        }
+        ReceptionTransitionPolicy.appointment(appointment.getStatus(), AppointmentStatus.CHECKED_IN);
+        rejectActiveVisit(patient);
+
+        LocalDateTime nowDateTime = LocalDateTime.now(clock);
         String baseSymptoms = symptoms != null && !symptoms.isBlank()
                 ? symptoms.trim()
                 : (appointment.getInitialSymptoms() != null ? appointment.getInitialSymptoms().trim() : "Khám tổng quát / tư vấn sơ bộ");
@@ -1294,17 +1360,20 @@ public class ReceptionService {
             resolvedSymptoms = resolvedSymptoms.substring(0, 500);
         }
 
-        Visit visit = newVisit(appointment.getPatientProfile(), branch, VisitType.WALK_IN,
+        String oldSnapshot = snapshot(appointment);
+        lifecycle.transition(appointment, AppointmentStatus.CHECKED_IN, AppointmentLifecycleAction.CHECK_IN);
+
+        Visit visit = newVisit(patient, branch, VisitType.WALK_IN,
                 appointment.getAppointmentId(), resolvedSymptoms, nowDateTime, false, false);
         visit.setPrimaryDoctor(appointment.getDoctor());
         visit.setNotes("[TC-EDGE-02] Bệnh nhân đến gần hết ca trực – chỉ khám tổng quát/tư vấn sơ bộ ~20 phút, hẹn thực hiện thủ thuật chính vào hôm sau.");
         autoAssignDoctorOnCheckIn(branch, visit, nowDateTime);
         visits.saveAndFlush(visit);
+        storeKey(requestKey, visit);
 
-        if (appointment.getStatus() == AppointmentStatus.PENDING || appointment.getStatus() == AppointmentStatus.CONFIRMED) {
-            appointment.setStatus(AppointmentStatus.CHECKED_IN);
-            appointments.saveAndFlush(appointment);
-        }
+        appointments.saveAndFlush(appointment);
+        recordHistory(appointment, scope.user().getUserId(), "CHECK_IN", oldSnapshot, snapshot(appointment),
+                "Tiếp đón khám tổng quát / tư vấn sơ bộ ~20 phút");
         if (queueCoordinator != null) {
             queueCoordinator.issueTicketForVisitIfEligible(visit.getVisitId(), scope.user().getUserId());
         }

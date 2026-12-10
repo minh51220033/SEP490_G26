@@ -114,7 +114,7 @@ public class StockReceiptServiceImpl implements StockReceiptService {
             bad("Nhà cung cấp đã ngừng hoạt động.");
         }
 
-        StaffProfile receiver = resolveOrCreateStaffProfile(userId);
+        StaffProfile receiver = resolveOrCreateStaffProfile(userId, branch);
         User performedBy = receiver.getUser() != null
                 ? receiver.getUser()
                 : (userId != null ? userRepository.findById(userId).orElse(null) : null);
@@ -445,7 +445,7 @@ public class StockReceiptServiceImpl implements StockReceiptService {
         return fromId != null ? fromId : BigDecimal.ZERO;
     }
 
-    private StaffProfile resolveOrCreateStaffProfile(Long userId) {
+    private StaffProfile resolveOrCreateStaffProfile(Long userId, Branch fallbackBranch) {
         return staffRepository.findByUser_UserId(userId).orElseGet(() -> {
             if (!accessService.isAdmin(userId)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -455,6 +455,7 @@ public class StockReceiptServiceImpl implements StockReceiptService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Không tìm thấy tài khoản."));
             StaffProfile adminStaff = new StaffProfile();
             adminStaff.setUser(user);
+            adminStaff.setPrimaryBranch(user.getBranch() != null ? user.getBranch() : fallbackBranch);
             adminStaff.setStaffCode("NV-ADM-" + user.getUserId());
             adminStaff.setFullName("Quản trị viên (" + user.getUsername() + ")");
             adminStaff.setPhoneNumber(user.getPhoneNumber());
