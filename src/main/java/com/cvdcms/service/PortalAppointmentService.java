@@ -28,20 +28,19 @@ public class PortalAppointmentService {
 
     private final PortalAccess access;
     private final PortalAppointmentRepository appointments;
-    private final AppointmentHistoryRepository histories;
+    private final SystemAuditLogRepository histories;
     private final BranchRepository branches;
     private final AppointmentBookingLockRepository lockedBranches;
-    private final PortalBookingRequestRepository bookingRequests;
     private final ServiceRepository services;
     private final StaffProfileRepository staff;
-    private final CustomerCareTaskRepository careTasks;
+    private final CrmTaskRepository careTasks;
     private final AppointmentPolicyService policy;
     private final AppointmentLifecycleService lifecycle;
     private final AppointmentSlotService slots;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private PatientProfileRepository patientProfiles;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private StaffScheduleRepository staffSchedules;
+    private StaffShiftRepository staffShifts;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.context.ApplicationEventPublisher careEventPublisher;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -56,14 +55,14 @@ public class PortalAppointmentService {
     private EntityManager entityManager;
 
     public PortalAppointmentService(PortalAccess access, PortalAppointmentRepository appointments,
-            AppointmentHistoryRepository histories, BranchRepository branches,
+            SystemAuditLogRepository histories, BranchRepository branches,
             AppointmentBookingLockRepository lockedBranches,
-            PortalBookingRequestRepository bookingRequests, ServiceRepository services, StaffProfileRepository staff,
-            CustomerCareTaskRepository careTasks, AppointmentPolicyService policy,
+            ServiceRepository services, StaffProfileRepository staff,
+            CrmTaskRepository careTasks, AppointmentPolicyService policy,
             AppointmentLifecycleService lifecycle, AppointmentSlotService slots) {
         this.access = access; this.appointments = appointments; this.histories = histories;
         this.branches = branches; this.lockedBranches = lockedBranches;
-        this.bookingRequests = bookingRequests; this.services = services; this.staff = staff;
+        this.services = services; this.staff = staff;
         this.careTasks = careTasks; this.policy = policy; this.lifecycle = lifecycle; this.slots = slots;
     }
 
@@ -124,7 +123,6 @@ public class PortalAppointmentService {
         return services.findByStatusOrderByCategory_DisplayOrderAscServiceNameAsc(ServiceStatus.ACTIVE)
                 .stream().filter(s -> Boolean.TRUE.equals(s.getIsBookableOnline())
                         && s.getServiceType() != com.cvdcms.entity.enums.ServiceType.PRODUCT
-                        && s.getCategory() != null
                         && Boolean.TRUE.equals(s.getCategory().getIsActive())).toList();
     }
 
@@ -269,7 +267,7 @@ public class PortalAppointmentService {
         requireActiveProfile(verifiedProfile);
         if (request.requestKey() == null || !validKey(request.requestKey()))
             throw bad("Mã yêu cầu không hợp lệ.");
-        // Global lock hierarchy: 1. PatientProfile -> 2. Branch -> 3. StaffProfile -> 4. StaffSchedule -> 5. Appointment
+        // Global lock hierarchy: 1. PatientProfile -> 2. Branch -> 3. StaffProfile -> 4. StaffShift -> 5. Appointment
         PatientProfile profile = patientProfiles != null
                 ? patientProfiles.findByIdForUpdate(verifiedProfile.getProfileId()).orElse(verifiedProfile)
                 : verifiedProfile;
@@ -280,16 +278,15 @@ public class PortalAppointmentService {
         if (!Boolean.TRUE.equals(branch.getIsActive())) {
             throw bad("Chi nhánh không hoạt động.");
         }
-        Optional<Appointment> existing = bookingRequests.findById(request.requestKey()).map(PortalBookingRequest::getAppointment);
+        Optional<Appointment> existing = appointments.findByRequestKey(request.requestKey());
         if (existing.isPresent()) {
             Appointment a = existing.get();
             if (!Objects.equals(a.getPatientProfile().getProfileId(), request.profileId())
                     || !Objects.equals(a.getBranch().getBranchId(), request.branchId())
                     || !Objects.equals(a.getAppointmentDate(), request.date())
                     || a.getPreferredSession() != request.session()
-                    || (request.doctorId() != null
-                        ? !Objects.equals(id(a.getDoctor()), request.doctorId())
-                        : Boolean.TRUE.equals(a.getIsDoctorRequested()))
+                    || (request.doctorId() != null && !Objects.equals(id(a.getDoctor()), request.doctorId()))
+                    || (request.doctorId() == null && Boolean.TRUE.equals(a.getIsDoctorRequested()))
                     || !Objects.equals(serviceId(a.getService()), request.serviceId())
                     || !Objects.equals(a.getInitialSymptoms(), clean(request.symptoms()))
                     || request.expectedTime() != null && !Objects.equals(a.getExpectedTime(), request.expectedTime()))
@@ -325,10 +322,8 @@ public class PortalAppointmentService {
             Appointment appointment = appointments.findById(result.appointmentId())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR));
             if (!result.idempotentReplay()) {
-                PortalBookingRequest bookingRequest = new PortalBookingRequest();
-                bookingRequest.setRequestKey(request.requestKey());
-                bookingRequest.setAppointment(appointment);
-                bookingRequests.save(bookingRequest);
+                appointment.setRequestKey(request.requestKey());
+                appointments.save(appointment);
                 history(appointment, user.getUserId(), "CREATE", null, snapshot(appointment), null);
                 if (careEventPublisher != null) {
                     careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.AppointmentUpsertedCareEvent(appointment.getAppointmentId()));
@@ -397,11 +392,8 @@ public class PortalAppointmentService {
         appointment.setInitialSymptoms(clean(request.symptoms()));
         appointment.setSource(AppointmentSource.ONLINE);
         appointment.setStatus(AppointmentStatus.PENDING);
+        appointment.setRequestKey(request.requestKey());
         appointments.saveAndFlush(appointment);
-        PortalBookingRequest bookingRequest = new PortalBookingRequest();
-        bookingRequest.setRequestKey(request.requestKey());
-        bookingRequest.setAppointment(appointment);
-        bookingRequests.save(bookingRequest);
         history(appointment, user.getUserId(), "CREATE", null, snapshot(appointment), null);
         if (careEventPublisher != null && appointment.getAppointmentId() != null) {
             careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.AppointmentUpsertedCareEvent(appointment.getAppointmentId()));
@@ -425,9 +417,13 @@ public class PortalAppointmentService {
     public Detail detail(HttpSession httpSession, Long appointmentId) {
         User user = access.requireUser(httpSession);
         Appointment a = owned(user, appointmentId);
-        List<HistoryView> events = histories.findByAppointment_AppointmentIdOrderByCreatedAtAscHistoryIdAsc(appointmentId)
-                .stream().map(h -> new HistoryView(h.getAction(), h.getOldValue(), h.getNewValue(),
-                        h.getReason(), h.getCreatedAt())).toList();
+        List<HistoryView> events = histories
+                .findByEntityTableAndEntityIdOrderByCreatedAtAscLogIdAsc("APPOINTMENT", appointmentId)
+                .stream().map(h -> {
+                    AuditService.AppointmentHistoryMeta hm = AuditService.parseAppointmentHistory(h);
+                    return new HistoryView(h.getAction(), hm.getOldValue(), hm.getNewValue(),
+                            hm.getReason(), h.getCreatedAt());
+                }).toList();
         return new Detail(view(a), events);
     }
 
@@ -448,7 +444,7 @@ public class PortalAppointmentService {
             throw conflict("Lịch hẹn chưa có buổi khám cụ thể. Vui lòng liên hệ lễ tân.");
         }
 
-        // Global lock hierarchy: 1. PatientProfile -> 2. Branch -> 3. StaffProfile (staffId ASC) -> 4. StaffSchedule -> 5. Appointment
+        // Global lock hierarchy: 1. PatientProfile -> 2. Branch -> 3. StaffProfile (staffId ASC) -> 4. StaffShift -> 5. Appointment
         if (patientProfiles != null && snap.patientProfileId() != null) {
             PatientProfile lockedProfile = patientProfiles.findByIdForUpdate(snap.patientProfileId()).orElse(null);
             refreshIfManaged(lockedProfile);
@@ -504,12 +500,12 @@ public class PortalAppointmentService {
             Appointment updated = appointments.findById(appointmentId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
             history(updated, user.getUserId(), "RESCHEDULE", oldValue, snapshot(updated), clean(request.reason()));
-            for (CustomerCareTask task : careTasks.findByAppointment_AppointmentId(appointmentId)) {
-                if (task.getTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER
-                        && task.getStatus() != CustomerCareTaskStatus.CANCELLED) {
+            for (CrmTask task : careTasks.findByAppointment_AppointmentIdAndTaskTypeIn(appointmentId, CrmTaskRepository.CUSTOMER_CARE_TYPES)) {
+                if (task.getCareTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER
+                        && task.getCareStatus() != CustomerCareTaskStatus.CANCELLED) {
                     task.setDueDate(request.date().minusDays(1).isBefore(LocalDate.now(CLINIC_ZONE))
                             ? LocalDate.now(CLINIC_ZONE) : request.date().minusDays(1));
-                    task.setStatus(CustomerCareTaskStatus.PENDING);
+                    task.setCareStatus(CustomerCareTaskStatus.PENDING);
                 }
             }
             return view(updated);
@@ -557,43 +553,27 @@ public class PortalAppointmentService {
         a.setRescheduleCount(a.getRescheduleCount() + 1);
         appointments.saveAndFlush(a);
         history(a, user.getUserId(), "RESCHEDULE", oldValue, snapshot(a), clean(request.reason()));
-        for (CustomerCareTask task : careTasks.findByAppointment_AppointmentId(appointmentId)) {
-            if (task.getTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER
-                    && task.getStatus() != CustomerCareTaskStatus.CANCELLED) {
+        for (CrmTask task : careTasks.findByAppointment_AppointmentIdAndTaskTypeIn(appointmentId, CrmTaskRepository.CUSTOMER_CARE_TYPES)) {
+            if (task.getCareTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER
+                    && task.getCareStatus() != CustomerCareTaskStatus.CANCELLED) {
                 task.setDueDate(request.date().minusDays(1).isBefore(LocalDate.now(CLINIC_ZONE))
                         ? LocalDate.now(CLINIC_ZONE) : request.date().minusDays(1));
-                task.setStatus(CustomerCareTaskStatus.PENDING);
+                task.setCareStatus(CustomerCareTaskStatus.PENDING);
             }
         }
         return view(a);
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     public AppointmentView cancel(HttpSession httpSession, Long appointmentId, CancelRequest request) {
         User user = access.requireUser(httpSession);
-        AppointmentLockSnapshot snap = readLockSnapshot(appointmentId);
-        if (snap == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        Appointment beforeLock = owned(user, appointmentId);
+        if (patientProfiles != null && beforeLock.getPatientProfile() != null) {
+            patientProfiles.findByIdForUpdate(beforeLock.getPatientProfile().getProfileId());
         }
-        if (snap.patientProfileId() != null) {
-            access.requireProfile(user, snap.patientProfileId());
-        }
-        if (snap.status() != AppointmentStatus.PENDING && snap.status() != AppointmentStatus.CONFIRMED) {
-            throw conflict("Lịch hẹn không còn ở trạng thái có thể đổi hoặc hủy.");
-        }
-        if (snap.preferredSession() == PreferredSession.ANY) {
-            throw conflict("Lịch hẹn chưa có buổi khám cụ thể. Vui lòng liên hệ lễ tân.");
-        }
-        if (patientProfiles != null && snap.patientProfileId() != null) {
-            PatientProfile lockedProfile = patientProfiles.findByIdForUpdate(snap.patientProfileId()).orElse(null);
-            refreshIfManaged(lockedProfile);
-        }
-        Branch lockedBranch = lockedBranches.findByIdForBooking(snap.branchId())
+        lockedBranches.findByIdForBooking(beforeLock.getBranch().getBranchId())
                 .orElseThrow(() -> bad("Chi nhánh không tồn tại."));
-        refreshIfManaged(lockedBranch);
         Appointment a = appointments.findByIdForUpdate(appointmentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        refreshIfManaged(a);
         access.requireProfile(user, a.getPatientProfile().getProfileId());
         requireMutable(a);
         policy.ensureModificationCutoff(a, AppointmentActorType.PATIENT);
@@ -610,10 +590,10 @@ public class PortalAppointmentService {
         a.setCancelledAt(LocalDateTime.now(CLINIC_ZONE));
         appointments.saveAndFlush(a);
         history(a, user.getUserId(), "CANCEL", oldValue, snapshot(a), reason);
-        for (CustomerCareTask task : careTasks.findByAppointment_AppointmentId(appointmentId)) {
-            if (task.getTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER
-                    && task.getStatus() != CustomerCareTaskStatus.COMPLETED)
-                task.setStatus(CustomerCareTaskStatus.CANCELLED);
+        for (CrmTask task : careTasks.findByAppointment_AppointmentIdAndTaskTypeIn(appointmentId, CrmTaskRepository.CUSTOMER_CARE_TYPES)) {
+            if (task.getCareTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER
+                    && task.getCareStatus() != CustomerCareTaskStatus.COMPLETED)
+                task.setCareStatus(CustomerCareTaskStatus.CANCELLED);
         }
         return view(a);
     }
@@ -665,7 +645,7 @@ public class PortalAppointmentService {
                 staff.lockById(docId).ifPresent(this::refreshIfManaged);
             }
         }
-        if (staffSchedules == null) {
+        if (staffShifts == null) {
             return;
         }
         TreeSet<LocalDate> sortedDates = new TreeSet<>();
@@ -676,7 +656,7 @@ public class PortalAppointmentService {
         }
         for (Long docId : sortedDoctorIds) {
             for (LocalDate d : sortedDates) {
-                staffSchedules.lockDoctorSchedulesForDate(docId, d, ScheduleStatus.SCHEDULED);
+                staffShifts.lockByStaffAndDateAndStatusOrderByIdAsc(docId, d, "ACTIVE");
             }
         }
     }
@@ -707,9 +687,8 @@ public class PortalAppointmentService {
         if (request.requestKey() == null || !validKey(request.requestKey())) {
             throw bad("Mã yêu cầu không hợp lệ.");
         }
-        PortalBookingRequest existingReq = bookingRequests.findById(request.requestKey()).orElse(null);
-        if (existingReq != null && existingReq.getAppointment() != null) {
-            Appointment first = existingReq.getAppointment();
+        Appointment first = appointments.findByRequestKey(request.requestKey()).orElse(null);
+        if (first != null) {
             if (!Objects.equals(first.getPatientProfile().getProfileId(), verifiedProfile.getProfileId())) {
                 throw conflict("Mã yêu cầu đã được sử dụng cho hồ sơ khác.");
             }
@@ -805,13 +784,10 @@ public class PortalAppointmentService {
             appointment.setInitialSymptoms(clean(request.symptoms()));
             appointment.setSource(AppointmentSource.ONLINE);
             appointment.setStatus(AppointmentStatus.PENDING);
-            appointments.saveAndFlush(appointment);
             if (i == 0) {
-                PortalBookingRequest bookingRequest = new PortalBookingRequest();
-                bookingRequest.setRequestKey(request.requestKey());
-                bookingRequest.setAppointment(appointment);
-                bookingRequests.save(bookingRequest);
+                appointment.setRequestKey(request.requestKey());
             }
+            appointments.saveAndFlush(appointment);
             history(appointment, user.getUserId(), "CREATE", null, snapshot(appointment), "GROUP:" + groupCode);
             if (careEventPublisher != null && appointment.getAppointmentId() != null) {
                 careEventPublisher.publishEvent(new com.cvdcms.event.CustomerCareDomainEvents.AppointmentUpsertedCareEvent(appointment.getAppointmentId()));
@@ -838,25 +814,11 @@ public class PortalAppointmentService {
             throw conflict("Lịch hẹn chưa có buổi khám cụ thể. Vui lòng liên hệ lễ tân.");
     }
     private void history(Appointment a, Long actor, String action, String oldValue, String newValue, String reason) {
-        AppointmentHistory h = new AppointmentHistory();
-        h.setAppointment(a); h.setActorUserId(actor); h.setAction(action);
-        h.setOldValue(oldValue); h.setNewValue(newValue); h.setReason(reason);
-        histories.save(h);
+        histories.save(AuditService.buildAppointmentHistory(a, actor, action, oldValue, newValue, reason));
     }
     private String snapshot(Appointment a) {
         return a.getAppointmentDate() + "|" + a.getPreferredSession() + "|doctor=" + id(a.getDoctor())
                 + "|time=" + a.getExpectedTime() + "|status=" + a.getStatus();
-    }
-    private static String sanitizePatientSymptoms(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        String cleaned = raw
-                .replaceAll("(?is)\\[\\s*(?:Ghi\\s*chú(?:\\s*nội\\s*bộ)?|ƯU\\s*TIÊN)\\s*:[^\\]]*\\]", " ")
-                .replaceAll("[ \\t\\r\\n]*\\|[ \\t\\r\\n]*", " ")
-                .replaceAll("\\s{2,}", " ")
-                .trim();
-        return cleaned.isEmpty() ? null : cleaned;
     }
     private AppointmentView view(Appointment a) {
         return new AppointmentView(a.getAppointmentId(), a.getAppointmentCode(), a.getPatientProfile().getProfileId(),
@@ -865,6 +827,11 @@ public class PortalAppointmentService {
                 a.getService() == null ? null : a.getService().getServiceName(), a.getAppointmentDate(),
                 a.getPreferredSession(), sanitizePatientSymptoms(a.getInitialSymptoms()), a.getStatus(), a.getRescheduleCount(),
                 a.getCancelReason(), a.getCreatedAt(), a.getExpectedTime(), a.getDurationMinutes());
+    }
+    private static String sanitizePatientSymptoms(String raw) {
+        if (raw == null) return null;
+        String cleaned = raw.replaceAll("\\s*\\[(?:Ghi chú(?: nội bộ)?|ƯU TIÊN):[^\\]]*\\]", "").trim();
+        return cleaned.isEmpty() ? null : cleaned;
     }
     private static ResponseStatusException bad(String message) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);

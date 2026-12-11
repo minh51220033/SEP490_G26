@@ -2,6 +2,7 @@ package com.cvdcms.service.impl;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.BranchSessionPoliciesVO;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.AppointmentPolicyService;
 import com.cvdcms.service.WorkShiftService;
@@ -9,7 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.*;
@@ -25,13 +25,10 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
             AppointmentStatus.CHECKED_IN);
 
     private final AppointmentPolicyRepository appointments;
-    private final AppointmentSessionWindowRepository windows;
-    private final AppointmentSessionPolicyRepository policies;
-    private final StaffBranchAssignmentRepository assignments;
-    private final StaffScheduleRepository schedules;
+    private final BranchRepository branchRepository;
+    private final StaffShiftRepository staffShifts;
     private final LeaveRequestRepository leaves;
     private final StaffProfileRepository staffProfiles;
-    private final WorkShiftRepository workShifts;
     private final int defaultBranchCapacity;
     private final int defaultDoctorCapacity;
 
@@ -42,48 +39,33 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
 
     @Autowired
     public AppointmentPolicyServiceImpl(AppointmentPolicyRepository appointments,
-            AppointmentSessionWindowRepository windows, AppointmentSessionPolicyRepository policies,
-            StaffBranchAssignmentRepository assignments, StaffScheduleRepository schedules,
+            BranchRepository branchRepository,
+            StaffShiftRepository staffShifts,
             LeaveRequestRepository leaves,
             @Autowired(required = false) StaffProfileRepository staffProfiles,
-            @Autowired(required = false) WorkShiftRepository workShifts,
             @Value("${appointments.branch-capacity:24}") int defaultBranchCapacity,
             @Value("${appointments.doctor-capacity:10}") int defaultDoctorCapacity) {
         this.appointments = appointments;
-        this.windows = windows;
-        this.policies = policies;
-        this.assignments = assignments;
-        this.schedules = schedules;
+        this.branchRepository = branchRepository;
+        this.staffShifts = staffShifts;
         this.leaves = leaves;
         this.staffProfiles = staffProfiles;
-        this.workShifts = workShifts;
         this.defaultBranchCapacity = defaultBranchCapacity;
         this.defaultDoctorCapacity = defaultDoctorCapacity;
     }
 
     public AppointmentPolicyServiceImpl(AppointmentPolicyRepository appointments,
-            AppointmentSessionWindowRepository windows, AppointmentSessionPolicyRepository policies,
-            StaffBranchAssignmentRepository assignments, StaffScheduleRepository schedules,
-            LeaveRequestRepository leaves,
-            StaffProfileRepository staffProfiles,
-            int defaultBranchCapacity,
-            int defaultDoctorCapacity) {
-        this(appointments, windows, policies, assignments, schedules, leaves, staffProfiles, null,
-                defaultBranchCapacity, defaultDoctorCapacity);
-    }
-
-    public AppointmentPolicyServiceImpl(AppointmentPolicyRepository appointments,
-            AppointmentSessionWindowRepository windows, AppointmentSessionPolicyRepository policies,
-            StaffBranchAssignmentRepository assignments, StaffScheduleRepository schedules,
+            BranchRepository branchRepository,
+            StaffShiftRepository staffShifts,
             LeaveRequestRepository leaves,
             int defaultBranchCapacity,
             int defaultDoctorCapacity) {
-        this(appointments, windows, policies, assignments, schedules, leaves, null, null,
+        this(appointments, branchRepository, staffShifts, leaves, null,
                 defaultBranchCapacity, defaultDoctorCapacity);
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public Availability availability(Branch branch, LocalDate date, PreferredSession session,
                                      Long excludeAppointmentId, AppointmentActorType actorType) {
         String invalid = invalidSession(branch, date, session, actorType);
@@ -93,7 +75,7 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
         if (doctors.isEmpty()) {
             return new Availability(false, "Không có bác sĩ trực khả dụng trong buổi đã chọn.", 0, List.of());
         }
-        AppointmentSessionPolicy policy = policy(branch.getBranchId(), date, session);
+        BranchSessionPoliciesVO.SessionPolicyVO policy = policy(branch, date, session);
         int doctorCap = doctorCapacity(policy);
         int capacity = Math.min(branchCapacity(policy), doctors.size() * doctorCap);
         int remaining = Math.max(0, capacity - booked.size());
@@ -108,7 +90,6 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
     }
 
     @Override
-    @Transactional(readOnly = true)
     public List<SessionLoadSummary> dayLoadOverview(Branch branch, LocalDate date,
                                                     AppointmentActorType actorType) {
         if (branch == null || date == null) return List.of();
@@ -132,7 +113,7 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
                 rawList.add(new RawLoad(session, name, 0, 0, 0, "OFF", false));
                 continue;
             }
-            AppointmentSessionPolicy policy = policy(branch.getBranchId(), date, session);
+            BranchSessionPoliciesVO.SessionPolicyVO policy = policy(branch, date, session);
             int capacity = Math.min(branchCapacity(policy), doctors.size() * doctorCapacity(policy));
             int booked = booked(branch.getBranchId(), date, session, null).size();
             int remaining = Math.max(0, capacity - booked);
@@ -201,7 +182,7 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
             return;
         }
         List<Appointment> booked = booked(branch.getBranchId(), date, session, excludeAppointmentId);
-        AppointmentSessionPolicy policy = policy(branch.getBranchId(), date, session);
+        BranchSessionPoliciesVO.SessionPolicyVO policy = policy(branch, date, session);
         int maxCapacity = Math.min(branchCapacity(policy), doctors.size() * doctorCapacity(policy));
         if (booked.size() >= maxCapacity) {
             throw conflict("Buổi khám đã đủ định mức tiếp nhận (" + booked.size() + "/" + maxCapacity + " ca).");
@@ -315,7 +296,6 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
     }
 
     @Override
-    @Transactional(readOnly = true)
     public List<DoctorOption> doctorsForDate(Branch branch, LocalDate date,
                                              AppointmentActorType actorType) {
         if (branch == null || date == null) return List.of();
@@ -333,7 +313,6 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
     }
 
     @Override
-    @Transactional(readOnly = true)
     public boolean doctorAvailable(Branch branch, LocalDate date, PreferredSession session,
                                    Long doctorId) {
         return doctorId == null || invalidSession(branch, date, session,
@@ -411,16 +390,14 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
         Map<Long, StaffProfile> activeBranchDoctors = new LinkedHashMap<>();
 
         // 1. Chỉ lấy các bác sĩ thuộc biên chế phân công chính thức tại ĐÚNG CHI NHÁNH NÀY
-        for (StaffBranchAssignment assignment : assignments.findByBranchAndStatus(
-                branch.getBranchId(), AssignmentStatus.ACTIVE)) {
-            if (assignment.getStartDate() != null && assignment.getStartDate().isAfter(date)) continue;
-            if (assignment.getEndDate() != null && assignment.getEndDate().isBefore(date)) continue;
-            StaffProfile staff = assignment.getStaff();
-            if (staff == null || staff.getStatus() != StaffStatus.ACTIVE) continue;
-
-            if (isDoctorAssignment(assignment, staff)) {
-                assigned.add(staff.getStaffId());
-                activeBranchDoctors.put(staff.getStaffId(), staff);
+        if (staffProfiles != null) {
+            for (StaffProfile staff : staffProfiles.findByStatus(StaffStatus.ACTIVE)) {
+                if (staff == null || staff.getStaffId() == null) continue;
+                if (!staff.getActiveBranchIds(date).contains(branch.getBranchId())) continue;
+                if (isDoctorProfile(staff)) {
+                    assigned.add(staff.getStaffId());
+                    activeBranchDoctors.put(staff.getStaffId(), staff);
+                }
             }
         }
 
@@ -432,65 +409,37 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
         LocalDate today = LocalDate.now(CLINIC_ZONE);
         LocalTime now = LocalTime.now(CLINIC_ZONE);
 
-        List<StaffSchedule> branchSchedules = schedules.findForBooking(branch.getBranchId(), date, ScheduleStatus.SCHEDULED);
-        for (StaffSchedule schedule : branchSchedules) {
+        List<StaffShift> branchSchedules = staffShifts.findByBranchAndDateAndStatus(branch.getBranchId(), date, "ACTIVE");
+        for (StaffShift schedule : branchSchedules) {
             StaffProfile doctor = schedule.getStaff();
-            WorkShift shift = schedule.getShift();
-            if (doctor == null || !assigned.contains(doctor.getStaffId()) || shift == null || !Boolean.TRUE.equals(shift.getIsActive())) continue;
-            if (isInternalDutyShift(shift)) continue;
-            if (!shift.getStartTime().isBefore(range.end()) || !shift.getEndTime().isAfter(range.start())) continue;
+            if (doctor == null || !assigned.contains(doctor.getStaffId())) continue;
+            if (isInternalDutyShift(schedule)) continue;
+            if (schedule.getStartTime() == null || schedule.getEndTime() == null) continue;
+            if (!schedule.getStartTime().isBefore(range.end()) || !schedule.getEndTime().isAfter(range.start())) continue;
 
             // Nếu ngày khám là hôm nay và ca làm việc của bác sĩ (hoặc phiên khám) đã qua thời gian kết ca hiệu lực
-            LocalTime effectiveEnd = shift.getEndTime().isBefore(range.end()) ? shift.getEndTime() : range.end();
+            LocalTime effectiveEnd = schedule.getEndTime().isBefore(range.end()) ? schedule.getEndTime() : range.end();
             if (date.equals(today) && !now.isBefore(effectiveEnd)) {
                 continue;
             }
 
             boolean absent = approved.stream().anyMatch(leave ->
                     leave.getStaff().getStaffId().equals(doctor.getStaffId())
-                            && (leave.getShift() == null || leave.getShift().getShiftId().equals(shift.getShiftId())));
+                            && (leave.getShiftCode() == null || leave.getShiftCode() == schedule.getShiftCode()));
             if (!absent) result.put(doctor.getStaffId(), doctor);
         }
 
-        // Không âm thầm fallback sang toàn bộ bác sĩ biên chế khi ngày đó chưa có lịch phân ca (StaffSchedule).
-        // Nếu branchSchedules rỗng hoặc không có bác sĩ nào có ca trực hợp lệ trong buổi, trả về danh sách rỗng.
         return result.values().stream().sorted(Comparator.comparing(StaffProfile::getFullName)).toList();
     }
 
     /** Xác định nhân sự được phân công tại chi nhánh có phải là bác sĩ lâm sàng hay không. */
-    private boolean isDoctorAssignment(StaffBranchAssignment assignment, StaffProfile staff) {
-        String assignmentRole = null;
-        if (assignment.getRole() != null && Boolean.TRUE.equals(assignment.getRole().getIsActive())
-                && assignment.getRole().getRoleName() != null) {
-            assignmentRole = assignment.getRole().getRoleName().trim().toUpperCase(Locale.ROOT);
+    private boolean isDoctorProfile(StaffProfile staff) {
+        if (staff == null) return false;
+        if (com.cvdcms.security.RbacCatalog.hasRole(staff.getUser(), "DOCTOR", "BAC_SI")) {
+            return true;
         }
-        if (assignmentRole != null) {
-            if (assignmentRole.contains("LE_TAN") || assignmentRole.contains("KE_TOAN")
-                    || assignmentRole.contains("QUAN_LY_KHO") || assignmentRole.contains("THU_KHO")
-                    || "KHO".equals(assignmentRole) || assignmentRole.contains("ADMIN")
-                    || assignmentRole.contains("PHU_TA") || assignmentRole.contains("BAO_VE")
-                    || assignmentRole.contains("THU_NGAN")) {
-                return false;
-            }
-            if (assignmentRole.contains("BAC_SI") || assignmentRole.contains("DOCTOR")
-                    || assignmentRole.contains("BÁC SĨ")) {
-                return true;
-            }
-        }
-
         boolean isDoctor = false;
-        if (staff.getUser() != null && staff.getUser().getRoles() != null) {
-            for (Role r : staff.getUser().getRoles()) {
-                if (Boolean.TRUE.equals(r.getIsActive()) && r.getRoleName() != null) {
-                    String rUpper = r.getRoleName().trim().toUpperCase(Locale.ROOT);
-                    if (rUpper.contains("BAC_SI") || rUpper.contains("DOCTOR") || rUpper.contains("BÁC SĨ")) {
-                        isDoctor = true;
-                        break;
-                    }
-                }
-            }
-        }
-        if (!isDoctor && staff.getPositionTitle() != null) {
+        if (staff.getPositionTitle() != null) {
             String pos = staff.getPositionTitle().toLowerCase(Locale.ROOT);
             if (pos.contains("bác sĩ") || pos.contains("doctor") || pos.contains("nha sĩ")) {
                 isDoctor = true;
@@ -504,7 +453,6 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
                 isDoctor = true;
             }
         }
-        // Chỉ loại trừ từ "kho" đứng riêng (thủ kho, quản lý kho), không loại nhầm "nha khoa" / "chuyên khoa" / "trưởng khoa".
         String titleLower = ((staff.getPositionTitle() != null ? staff.getPositionTitle() : "")
                 + " " + (staff.getSpecialty() != null ? staff.getSpecialty() : "")).toLowerCase(Locale.ROOT);
         if (titleLower.contains("lễ tân") || titleLower.contains("phụ tá")
@@ -525,51 +473,24 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
         boolean active = true;
         boolean decidedByWindow = false;
 
-        // 1. Ưu tiên 1: Cấu hình Ca khám chuyên biệt (appointment_session_windows) của chi nhánh
-        if (windows != null && branch.getBranchId() != null) {
-            var winOpt = windows.findByBranch_BranchIdAndPreferredSession(branch.getBranchId(), session);
-            if (winOpt.isPresent()) {
-                var w = winOpt.get();
-                start = w.getStartTime();
-                end = w.getEndTime();
-                active = Boolean.TRUE.equals(w.getIsActive());
-                decidedByWindow = true;
-                if (!active) {
-                    return new SessionRange(start != null ? start : LocalTime.MIN,
-                            end != null ? end : LocalTime.MIN, false);
-                }
+        // 1. Ưu tiên 1: Cấu hình Ca khám chuyên biệt (session_policies_json.windows) của chi nhánh
+        Optional<BranchSessionPoliciesVO.SessionWindowVO> winOpt = branch.getSessionPoliciesSafe()
+                .getWindowsSafe().stream()
+                .filter(w -> w.getPreferredSession() == session)
+                .findFirst();
+        if (winOpt.isPresent()) {
+            var w = winOpt.get();
+            start = w.getStartTime();
+            end = w.getEndTime();
+            active = Boolean.TRUE.equals(w.getIsActive());
+            decidedByWindow = true;
+            if (!active) {
+                return new SessionRange(start != null ? start : LocalTime.MIN,
+                        end != null ? end : LocalTime.MIN, false);
             }
         }
 
-        // 2. Ưu tiên 2 (Fallback): Kiểm tra cấu hình ca làm việc (work_shifts) thực tế của chi nhánh
-        if (!decidedByWindow && workShifts != null && branch.getBranchId() != null) {
-            try {
-                List<WorkShift> branchActiveShifts = workShifts.findByBranchBranchIdAndIsActiveTrueOrderByStartTimeAsc(branch.getBranchId());
-                long totalBranchShifts = workShifts.countByBranchBranchId(branch.getBranchId());
-                boolean hasBranchShiftConfig = !branchActiveShifts.isEmpty() || totalBranchShifts > 0;
-                List<WorkShift> shifts = !branchActiveShifts.isEmpty()
-                        ? branchActiveShifts
-                        : (!hasBranchShiftConfig ? workShifts.findByBranchIsNullAndIsActiveTrueOrderByStartTimeAsc() : List.of());
-
-                boolean matched = false;
-                for (WorkShift ws : shifts) {
-                    if (Boolean.TRUE.equals(ws.getIsActive()) && !isInternalDutyShift(ws)
-                            && mapShiftToSession(ws) == session
-                            && ws.getStartTime() != null && ws.getEndTime() != null) {
-                        start = ws.getStartTime();
-                        end = ws.getEndTime();
-                        active = true;
-                        matched = true;
-                        break;
-                    }
-                }
-                if (!matched && hasBranchShiftConfig) {
-                    active = false;
-                }
-            } catch (Exception ignored) {}
-        }
-
-        // 3. Fallback theo khung giờ mặc định nếu chưa cấu hình
+        // 2. Fallback theo khung giờ mặc định nếu chưa cấu hình
         if (start == null || end == null) {
             switch (session) {
                 case MORNING -> { start = LocalTime.of(8, 0); end = LocalTime.NOON; }
@@ -595,7 +516,7 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
         return new SessionRange(start, end, valid);
     }
 
-    private boolean isInternalDutyShift(WorkShift shift) {
+    private boolean isInternalDutyShift(StaffShift shift) {
         if (shift == null || shift.getStartTime() == null || shift.getEndTime() == null
                 || !shift.getEndTime().isAfter(shift.getStartTime())) {
             return true;
@@ -604,39 +525,7 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
         if (mins > WorkShiftService.MAX_SHIFT_MINUTES) {
             return true;
         }
-        String code = shift.getShiftCode() != null ? shift.getShiftCode().toUpperCase(Locale.ROOT) : "";
-        return code.contains("ALL") || code.contains("FULL") || code.contains("DEMO") || code.contains("SEED");
-    }
-
-    private PreferredSession mapShiftToSession(WorkShift shift) {
-        if (isInternalDutyShift(shift)) return null;
-        long mins = Duration.between(shift.getStartTime(), shift.getEndTime()).toMinutes();
-        if (mins <= 0 || mins > WorkShiftService.MAX_BOOKING_WINDOW_MINUTES) {
-            return null;
-        }
-        String name = (shift.getShiftName() != null ? shift.getShiftName() : "").toUpperCase(Locale.ROOT);
-        String code = (shift.getShiftCode() != null ? shift.getShiftCode() : "").toUpperCase(Locale.ROOT);
-        if (code.contains("HC") || code.contains("HANH_CHINH")
-                || name.contains("CẢ NGÀY") || name.contains("CA NGAY")
-                || name.contains("HÀNH CHÍNH") || name.contains("HANH CHINH")) {
-            return null;
-        }
-        if (code.contains("AM") || code.contains("SANG") || name.contains("SÁNG") || name.contains("SANG") || name.contains("MORNING")) {
-            return PreferredSession.MORNING;
-        }
-        if (code.contains("PM") || code.contains("CHIEU") || name.contains("CHIỀU") || name.contains("CHIEU") || name.contains("AFTERNOON")) {
-            return PreferredSession.AFTERNOON;
-        }
-        if (code.contains("EV") || code.contains("TOI") || name.contains("TỐI") || name.contains("TOI") || name.contains("EVENING") || name.contains("NIGHT")) {
-            return PreferredSession.EVENING;
-        }
-        LocalTime s = shift.getStartTime();
-        if (s != null) {
-            if (s.isBefore(LocalTime.NOON)) return PreferredSession.MORNING;
-            if (s.isBefore(LocalTime.of(17, 30))) return PreferredSession.AFTERNOON;
-            return PreferredSession.EVENING;
-        }
-        return null;
+        return shift.getShiftCode() == ShiftCode.FULL_DAY;
     }
 
     @Override
@@ -659,17 +548,31 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
         return list;
     }
 
-    private AppointmentSessionPolicy policy(Long branchId, LocalDate date, PreferredSession session) {
-        return policies.findByBranch_BranchIdAndAppointmentDateAndPreferredSession(branchId, date, session)
+    private BranchSessionPoliciesVO.SessionPolicyVO policy(Branch branch, LocalDate date, PreferredSession session) {
+        if (branch == null || date == null || session == null) {
+            return null;
+        }
+        return branch.getSessionPoliciesSafe().getDatePoliciesSafe().stream()
+                .filter(p -> date.equals(p.getAppointmentDate()) && p.getPreferredSession() == session)
+                .findFirst()
                 .orElse(null);
     }
 
-    private int branchCapacity(AppointmentSessionPolicy policy) {
-        return policy == null ? defaultBranchCapacity : policy.getBranchCapacity();
+    private BranchSessionPoliciesVO.SessionPolicyVO policy(Long branchId, LocalDate date, PreferredSession session) {
+        if (branchId == null || branchRepository == null) {
+            return null;
+        }
+        return branchRepository.findById(branchId)
+                .map(b -> policy(b, date, session))
+                .orElse(null);
     }
 
-    private int doctorCapacity(AppointmentSessionPolicy policy) {
-        return policy == null ? defaultDoctorCapacity : policy.getDoctorCapacity();
+    private int branchCapacity(BranchSessionPoliciesVO.SessionPolicyVO policy) {
+        return policy == null || policy.getBranchCapacity() == null ? defaultBranchCapacity : policy.getBranchCapacity();
+    }
+
+    private int doctorCapacity(BranchSessionPoliciesVO.SessionPolicyVO policy) {
+        return policy == null || policy.getDoctorCapacity() == null ? defaultDoctorCapacity : policy.getDoctorCapacity();
     }
 
     @Override

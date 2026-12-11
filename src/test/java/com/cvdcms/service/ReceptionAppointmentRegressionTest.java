@@ -6,7 +6,6 @@ import com.cvdcms.security.PatientAccess;
 import com.cvdcms.DTO.PatientProfileForm;
 import com.cvdcms.service.PatientService;
 import com.cvdcms.DTO.PatientView;
-import com.cvdcms.entity.ReceptionPatientRecord;
 import com.cvdcms.repository.ReceptionPatientRepository;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.AppointmentConflictDetectionService;
@@ -46,8 +45,8 @@ class ReceptionAppointmentRegressionTest {
     @Mock ServiceRepository services;
     @Mock StaffProfileRepository staff;
     @Mock ReceptionAppointmentRules rules;
-    @Mock AppointmentHistoryRepository histories;
-    @Mock CustomerCareTaskRepository careTasks;
+    @Mock SystemAuditLogRepository histories;
+    @Mock CrmTaskRepository careTasks;
     @Mock AppointmentLifecycleService lifecycle;
     @Mock AppointmentConflictDetectionService conflictDetection;
     @Mock AppointmentSlotService slots;
@@ -141,7 +140,7 @@ class ReceptionAppointmentRegressionTest {
                 false, null, dob, "Nữ", null, null, null, null, false
         );
 
-        ReceptionPatientRecord record = new ReceptionPatientRecord();
+        PatientProfile record = new PatientProfile();
         record.setProfileId(55L);
         record.setPatientCode("BN1234567890ABCDEF");
         record.setFullName("Lê Thị B");
@@ -361,7 +360,7 @@ class ReceptionAppointmentRegressionTest {
                 false, null, dob, "Nam", null, null, null, null, true
         );
 
-        ReceptionPatientRecord record = new ReceptionPatientRecord();
+        PatientProfile record = new PatientProfile();
         record.setProfileId(88L);
         record.setPatientCode("BNTRUNG01");
         record.setFullName("Trần Văn Trùng");
@@ -435,20 +434,20 @@ class ReceptionAppointmentRegressionTest {
         a.setAppointmentId(304L); a.setAppointmentCode("LH304"); a.setBranch(branch); a.setPatientProfile(profile);
         a.setStatus(AppointmentStatus.CONFIRMED); a.setAppointmentDate(LocalDate.now().minusDays(1));
         a.setPreferredSession(PreferredSession.MORNING);
-        CustomerCareTask reminder = new CustomerCareTask();
-        reminder.setTaskType(CustomerCareTaskType.APPOINTMENT_REMINDER);
-        reminder.setStatus(CustomerCareTaskStatus.PENDING);
+        CrmTask reminder = new CrmTask();
+        reminder.setCareTaskType(CustomerCareTaskType.APPOINTMENT_REMINDER);
+        reminder.setCareStatus(CustomerCareTaskStatus.PENDING);
         when(appointments.findById(304L)).thenReturn(Optional.of(a));
         when(appointments.lockById(304L)).thenReturn(Optional.of(a));
         when(lifecycle.canTransition(AppointmentStatus.CONFIRMED, AppointmentStatus.NO_SHOW,
                 AppointmentLifecycleAction.MARK_NO_SHOW)).thenReturn(true);
         lenient().when(rules.sessionEnded(any(), any(), any(), any())).thenReturn(true);
-        when(careTasks.findByAppointment_AppointmentId(304L)).thenReturn(List.of(reminder));
+        when(careTasks.findByAppointment_AppointmentIdAndTaskTypeIn(eq(304L), any())).thenReturn(List.of(reminder));
         doAnswer(inv -> { a.setStatus(AppointmentStatus.NO_SHOW); return null; })
                 .when(lifecycle).transition(a, AppointmentStatus.NO_SHOW, AppointmentLifecycleAction.MARK_NO_SHOW);
         service.quickStatus(session, 304L, new ReceptionAppointmentService.QuickStatusRequest("NO_SHOW", "Không đến"));
-        assertEquals(CustomerCareTaskStatus.CANCELLED, reminder.getStatus());
-        verify(careTasks).save(argThat(t -> t.getTaskType() == CustomerCareTaskType.NO_SHOW_RECALL));
+        assertEquals(CustomerCareTaskStatus.CANCELLED, reminder.getCareStatus());
+        verify(careTasks).save(argThat(t -> t.getCareTaskType() == CustomerCareTaskType.NO_SHOW_RECALL));
         verify(histories).save(any());
     }
 
@@ -473,7 +472,7 @@ class ReceptionAppointmentRegressionTest {
                 false, null, dob, "Nam", null, null, null, null, false
         );
 
-        ReceptionPatientRecord record = new ReceptionPatientRecord();
+        PatientProfile record = new PatientProfile();
         record.setProfileId(77L);
         record.setPatientCode("BNNEW77");
         record.setFullName("Nguyễn Bệnh Nhân Mới");

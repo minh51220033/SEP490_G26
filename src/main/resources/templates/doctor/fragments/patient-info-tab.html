@@ -73,7 +73,7 @@
                             <div class="d-flex flex-column gap-2 small">
                                 <div>
                                     <span class="text-muted">Dị ứng thuốc:</span>
-                                    <span class="badge ms-1"
+                                    <span id="patientInfoAllergyBadge" class="badge ms-1"
                                         th:classappend="${patient != null and patient.hasAllergies == true} ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-success-subtle text-success border border-success-subtle'"
                                         th:text="${patient != null and patient.hasAllergies == true and patient.allergyDetails != null ? patient.allergyDetails : (patient != null and patient.hasAllergies == false ? 'Không có dị ứng' : 'Chưa ghi nhận')}">
                                         Không có ghi nhận dị ứng
@@ -81,14 +81,16 @@
                                 </div>
                                 <div>
                                     <span class="text-muted">Bệnh tim mạch:</span>
-                                    <span
-                                        th:text="${patient != null and patient.hasCardiovascularDisease == true and patient.cardiovascularDetails != null ? patient.cardiovascularDetails : 'Bình thường'}">
+                                    <span id="patientInfoCardioText"
+                                        th:classappend="${patient != null and patient.hasCardiovascularDisease == true} ? 'text-danger fw-semibold' : ''"
+                                        th:text="${patient != null and patient.hasCardiovascularDisease == true ? (patient.cardiovascularDetails != null and !#strings.isEmpty(patient.cardiovascularDetails) ? patient.cardiovascularDetails : 'Có bệnh tim mạch') : 'Bình thường'}">
                                         Bình thường
                                     </span>
                                 </div>
                                 <div>
                                     <span class="text-muted">Bệnh toàn thân:</span>
-                                    <span
+                                    <span id="patientInfoUnderlyingText"
+                                        th:classappend="${patient != null and patient.hasUnderlyingDisease == true} ? 'text-warning-emphasis fw-semibold' : ''"
                                         th:text="${patient != null and patient.hasUnderlyingDisease == true and patient.underlyingDiseaseDetails != null ? patient.underlyingDiseaseDetails : 'Sức khỏe bình thường'}">
                                         Bình thường
                                     </span>

@@ -2,6 +2,7 @@ package com.cvdcms.service.impl;
 
 import com.cvdcms.entity.*;
 import com.cvdcms.entity.enums.*;
+import com.cvdcms.entity.vo.BranchSessionPoliciesVO;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.AppointmentConflictDetectionService;
 import com.cvdcms.service.AppointmentPolicyService;
@@ -23,10 +24,8 @@ public class AppointmentConflictDetectionServiceImpl implements AppointmentConfl
             AppointmentStatus.CHECKED_IN);
 
     private final AppointmentPolicyRepository appointments;
-    private final AppointmentSessionWindowRepository windows;
-    private final AppointmentSessionPolicyRepository policies;
-    private final StaffBranchAssignmentRepository assignments;
-    private final StaffScheduleRepository schedules;
+    private final StaffProfileRepository staffProfiles;
+    private final StaffShiftRepository staffShifts;
     private final LeaveRequestRepository leaves;
     private final int defaultBranchCapacity;
     private final int defaultDoctorCapacity;
@@ -34,19 +33,15 @@ public class AppointmentConflictDetectionServiceImpl implements AppointmentConfl
 
     @Autowired
     public AppointmentConflictDetectionServiceImpl(AppointmentPolicyRepository appointments,
-                                                   AppointmentSessionWindowRepository windows,
-                                                   AppointmentSessionPolicyRepository policies,
-                                                   StaffBranchAssignmentRepository assignments,
-                                                   StaffScheduleRepository schedules,
+                                                   StaffProfileRepository staffProfiles,
+                                                   StaffShiftRepository staffShifts,
                                                    LeaveRequestRepository leaves,
                                                    @Value("${appointments.branch-capacity:24}") int defaultBranchCapacity,
                                                    @Value("${appointments.doctor-capacity:10}") int defaultDoctorCapacity,
                                                    AppointmentPolicyService policyService) {
         this.appointments = appointments;
-        this.windows = windows;
-        this.policies = policies;
-        this.assignments = assignments;
-        this.schedules = schedules;
+        this.staffProfiles = staffProfiles;
+        this.staffShifts = staffShifts;
         this.leaves = leaves;
         this.defaultBranchCapacity = defaultBranchCapacity;
         this.defaultDoctorCapacity = defaultDoctorCapacity;
@@ -54,14 +49,12 @@ public class AppointmentConflictDetectionServiceImpl implements AppointmentConfl
     }
 
     public AppointmentConflictDetectionServiceImpl(AppointmentPolicyRepository appointments,
-                                                   AppointmentSessionWindowRepository windows,
-                                                   AppointmentSessionPolicyRepository policies,
-                                                   StaffBranchAssignmentRepository assignments,
-                                                   StaffScheduleRepository schedules,
+                                                   StaffProfileRepository staffProfiles,
+                                                   StaffShiftRepository staffShifts,
                                                    LeaveRequestRepository leaves,
                                                    int defaultBranchCapacity,
                                                    int defaultDoctorCapacity) {
-        this(appointments, windows, policies, assignments, schedules, leaves, defaultBranchCapacity, defaultDoctorCapacity, null);
+        this(appointments, staffProfiles, staffShifts, leaves, defaultBranchCapacity, defaultDoctorCapacity, null);
     }
 
     @Override
@@ -135,11 +128,10 @@ public class AppointmentConflictDetectionServiceImpl implements AppointmentConfl
 
             if (session != null && session != PreferredSession.ANY) {
                 SessionRange range = sessionRange(branch, session);
-                List<StaffSchedule> scheduledShifts = schedules.findForBooking(branch.getBranchId(), date, ScheduleStatus.SCHEDULED).stream()
+                List<StaffShift> scheduledShifts = staffShifts.findByBranchAndDateAndStatus(branch.getBranchId(), date, "ACTIVE").stream()
                         .filter(s -> s.getStaff() != null && s.getStaff().getStaffId().equals(doctorId))
-                        .filter(s -> s.getShift() != null && Boolean.TRUE.equals(s.getShift().getIsActive()))
-                        .filter(s -> s.getShift().getStartTime() != null && s.getShift().getEndTime() != null)
-                        .filter(s -> s.getShift().getStartTime().isBefore(range.end()) && s.getShift().getEndTime().isAfter(range.start()))
+                        .filter(s -> s.getStartTime() != null && s.getEndTime() != null)
+                        .filter(s -> s.getStartTime().isBefore(range.end()) && s.getEndTime().isAfter(range.start()))
                         .toList();
 
                 if (scheduledShifts.isEmpty()) {
@@ -148,7 +140,7 @@ public class AppointmentConflictDetectionServiceImpl implements AppointmentConfl
 
                 List<LeaveRequest> approvedLeaves = leaves.findApprovedOn(branch.getBranchId(), date, LeaveStatus.APPROVED).stream()
                         .filter(l -> l.getStaff().getStaffId().equals(doctorId))
-                        .filter(l -> l.getShift() == null || scheduledShifts.stream().anyMatch(s -> s.getShift().getShiftId().equals(l.getShift().getShiftId())))
+                        .filter(l -> l.getShiftCode() == null || scheduledShifts.stream().anyMatch(s -> s.getShiftCode() == l.getShiftCode()))
                         .toList();
 
                 if (!approvedLeaves.isEmpty()) {
@@ -187,10 +179,10 @@ public class AppointmentConflictDetectionServiceImpl implements AppointmentConfl
             if (appointment.getStatus() == AppointmentStatus.CHECKED_IN) {
                 if (doctor != null) {
                     LocalTime nowTime = LocalTime.now(AppointmentPolicyService.CLINIC_ZONE);
-                    boolean workingNow = schedules.findForBooking(branch.getBranchId(), date, ScheduleStatus.SCHEDULED).stream()
-                            .filter(s -> s.getStaff().getStaffId().equals(doctor.getStaffId()))
-                            .filter(s -> Boolean.TRUE.equals(s.getShift().getIsActive()))
-                            .anyMatch(s -> !nowTime.isBefore(s.getShift().getStartTime()) && !nowTime.isAfter(s.getShift().getEndTime()));
+                    boolean workingNow = staffShifts.findByBranchAndDateAndStatus(branch.getBranchId(), date, "ACTIVE").stream()
+                            .filter(s -> s.getStaff() != null && s.getStaff().getStaffId().equals(doctor.getStaffId()))
+                            .filter(s -> s.getStartTime() != null && s.getEndTime() != null)
+                            .anyMatch(s -> !nowTime.isBefore(s.getStartTime()) && !nowTime.isAfter(s.getEndTime()));
                     if (!workingNow) {
                         conflicts.add(new Conflict("DOCTOR_SHIFT_ENDED",
                                 "Đã tiếp đón; BS. " + doctor.getFullName() + " hiện không có ca trực. Vui lòng chuyển sang Điều phối FT08 để gán bác sĩ ca hiện tại.", false));
@@ -205,9 +197,13 @@ public class AppointmentConflictDetectionServiceImpl implements AppointmentConfl
                     conflicts.add(new Conflict("DOCTOR_CAPACITY_FULL", "Bác sĩ " + doctor.getFullName() + " đã hết khả năng nhận thêm lịch trong buổi.", false));
                 }
             } else {
-                AppointmentSessionPolicy policy = policies.findByBranch_BranchIdAndAppointmentDateAndPreferredSession(branch.getBranchId(), date, session).orElse(null);
-                int branchCap = policy == null ? defaultBranchCapacity : policy.getBranchCapacity();
-                int docCap = policy == null ? defaultDoctorCapacity : policy.getDoctorCapacity();
+                BranchSessionPoliciesVO.SessionPolicyVO policy = branch.getSessionPoliciesSafe()
+                        .getDatePoliciesSafe().stream()
+                        .filter(p -> date.equals(p.getAppointmentDate()) && p.getPreferredSession() == session)
+                        .findFirst()
+                        .orElse(null);
+                int branchCap = policy == null || policy.getBranchCapacity() == null ? defaultBranchCapacity : policy.getBranchCapacity();
+                int docCap = policy == null || policy.getDoctorCapacity() == null ? defaultDoctorCapacity : policy.getDoctorCapacity();
 
                 List<Appointment> booked = appointments.findOccupyingForSession(branch.getBranchId(), date, session, OCCUPYING).stream()
                         .filter(a -> !Objects.equals(a.getAppointmentId(), appointment.getAppointmentId()))
@@ -240,22 +236,18 @@ public class AppointmentConflictDetectionServiceImpl implements AppointmentConfl
     }
 
     private boolean isDoctorAssigned(Long branchId, Long doctorId, LocalDate date) {
-        return assignments.findByBranchAndStatus(branchId, AssignmentStatus.ACTIVE).stream()
-                .filter(a -> a.getStaff().getStaffId().equals(doctorId))
-                .filter(a -> !a.getStartDate().isAfter(date) && (a.getEndDate() == null || !a.getEndDate().isBefore(date)))
-                .anyMatch(a -> {
-                    if (a.getRole() == null || !Boolean.TRUE.equals(a.getRole().getIsActive())
-                            || a.getRole().getRoleName() == null || a.getStaff() == null
-                            || a.getStaff().getStatus() != StaffStatus.ACTIVE) {
-                        return false;
-                    }
-                    String rUpper = a.getRole().getRoleName().trim().toUpperCase(Locale.ROOT);
-                    return rUpper.contains("BAC_SI") || rUpper.contains("DOCTOR") || rUpper.contains("BÁC SĨ");
-                });
+        if (staffProfiles == null || doctorId == null) return false;
+        StaffProfile staff = staffProfiles.findById(doctorId).orElse(null);
+        if (staff == null || staff.getStatus() != StaffStatus.ACTIVE) return false;
+        if (!staff.getActiveBranchIds(date).contains(branchId)) return false;
+        return com.cvdcms.security.RbacCatalog.hasRole(staff.getUser(), "DOCTOR", "BAC_SI")
+                || (staff.getStaffCode() != null && staff.getStaffCode().toUpperCase(Locale.ROOT).startsWith("BS"));
     }
 
     private SessionRange sessionRange(Branch branch, PreferredSession session) {
-        return windows.findByBranch_BranchIdAndPreferredSession(branch.getBranchId(), session)
+        return branch.getSessionPoliciesSafe().getWindowsSafe().stream()
+                .filter(w -> w.getPreferredSession() == session)
+                .findFirst()
                 .map(window -> new SessionRange(window.getStartTime(), window.getEndTime(), Boolean.TRUE.equals(window.getIsActive())))
                 .orElseGet(() -> switch (session) {
                     case MORNING -> new SessionRange(LocalTime.of(8, 0), LocalTime.NOON, true);
