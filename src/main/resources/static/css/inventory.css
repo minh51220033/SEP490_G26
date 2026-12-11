@@ -179,15 +179,19 @@ body {
 /* Ô TÌM KIẾM ĐỒNG BỘ DOCTOR/DAILY-VISITS (.dv-search-box) */
 .dv-search-box {
     flex: 1 1 260px;
-    max-width: 390px;
+    max-width: 520px;
     position: relative;
     display: flex;
     align-items: center;
-    background: #f8fafc;
+    background: #ffffff;
     border: 1.5px solid #cbd5e1;
     border-radius: 10px;
-    height: 38px;
+    height: 42px;
     transition: all 0.2s ease;
+}
+
+.dv-search-box:hover {
+    border-color: #94a3b8;
 }
 
 .dv-search-box:focus-within {
@@ -197,25 +201,40 @@ body {
 }
 
 .dv-search-box .dv-search-lead {
-    padding-left: 12px;
-    padding-right: 8px;
+    position: static !important;
+    transform: none !important;
+    flex-shrink: 0;
+    padding-left: 14px;
+    padding-right: 10px;
     color: #64748b;
-    font-size: 14px;
+    font-size: 15px;
     display: inline-flex;
     align-items: center;
+    pointer-events: none;
 }
 
 .dv-search-box input {
     flex: 1;
+    min-width: 0;
     border: none !important;
     background: transparent !important;
     height: 100%;
-    font-size: 13px;
+    font-size: 13.5px;
     font-weight: 500;
     color: #0f172a;
     padding: 0 8px 0 0 !important;
     outline: none !important;
     box-shadow: none !important;
+}
+
+.dv-search-box input::placeholder {
+    color: #94a3b8;
+    font-weight: 400;
+}
+
+.dv-search-box input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
 }
 
 .dv-search-box .dv-search-clear {
@@ -1249,13 +1268,123 @@ textarea:focus {
 
 .receipt-payment-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+    grid-template-columns: minmax(220px, 1.15fr) minmax(200px, 1fr) minmax(210px, 1fr);
+    gap: 12px 14px;
+    max-width: 960px;
     background: #f8fafc;
     border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    padding: 12px;
+    border-radius: 10px;
+    padding: 12px 14px;
     margin-top: 12px;
+}
+
+/* Compact Voucher Header Grids (Phiếu nhập / xuất / điều chuyển) */
+.voucher-meta-grid {
+    display: grid;
+    gap: 12px 14px;
+    margin-bottom: 14px;
+    align-items: start;
+}
+
+.voucher-meta-grid--receipt {
+    grid-template-columns: minmax(220px, 1.35fr) minmax(170px, 0.95fr) minmax(155px, 0.8fr) minmax(240px, 1.35fr);
+    max-width: 1180px;
+}
+
+.voucher-meta-grid--compact {
+    grid-template-columns: minmax(240px, 1.15fr) minmax(165px, 0.72fr) minmax(280px, 1.5fr);
+    max-width: 1080px;
+}
+
+.voucher-meta-grid .field input,
+.voucher-meta-grid .field select,
+.voucher-meta-grid .field textarea {
+    width: 100%;
+}
+
+.voucher-meta-grid .voucher-note-field {
+    grid-column: 1 / -1;
+    max-width: 780px;
+}
+
+.voucher-meta-grid .voucher-reason-field {
+    grid-column: 1 / -1;
+    max-width: 680px;
+}
+
+.voucher-meta-grid .invoice-upload-box input[type="file"] {
+    padding: 5px 8px;
+    font-size: 12.5px;
+    height: 36px;
+}
+
+/* Modal Đổi tên nhóm vật tư */
+.modal-card--compact {
+    max-width: 480px;
+    width: 94%;
+}
+
+.rename-cat-current-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    margin-bottom: 14px;
+}
+
+.rename-cat-current-label {
+    font-size: 12px;
+    color: #64748b;
+    display: block;
+    margin-bottom: 2px;
+}
+
+.rename-cat-current-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.rename-cat-count-pill {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+    white-space: nowrap;
+}
+
+.rename-cat-error {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+@media (max-width: 1180px) {
+    .voucher-meta-grid--receipt {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .voucher-meta-grid--compact {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 768px) {
+    .voucher-meta-grid--receipt,
+    .voucher-meta-grid--compact {
+        grid-template-columns: 1fr;
+    }
 }
 
 .detail-attachment-card {

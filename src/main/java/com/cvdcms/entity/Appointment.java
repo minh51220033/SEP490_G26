@@ -275,6 +275,15 @@ public class Appointment {
     }
 
     @Transient
+    public String getInternalNote() {
+        return this.schedulingSnapshot != null ? this.schedulingSnapshot.getInternalNote() : null;
+    }
+
+    public void setInternalNote(String internalNote) {
+        getOrCreateSchedulingSnapshot().setInternalNote(internalNote);
+    }
+
+    @Transient
     public String getGuestName() {
         return this.schedulingSnapshot != null ? this.schedulingSnapshot.getGuestName() : null;
     }

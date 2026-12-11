@@ -117,12 +117,12 @@ public class PatientAccess {
     }
 
     /**
-     * Chỉ Admin hoặc nhân sự được cấp quyền điều phối lâm sàng (CLINICAL_DISPATCH)
+     * Chỉ Admin toàn quyền (không bị thu hồi quyền) hoặc nhân sự được cấp quyền điều phối lâm sàng (CLINICAL_DISPATCH)
      * mới được phép chỉ định/thay đổi bác sĩ thủ công thay cho cơ chế tự động.
      */
     public boolean canAssignDoctor(Scope scope) {
         if (scope == null || scope.user() == null) return false;
-        if (scope.admin()) return true;
-        return RbacCatalog.hasPermission(scope.user(), "CLINICAL_DISPATCH");
+        return RbacCatalog.isUnrestrictedAdmin(scope.user())
+                || RbacCatalog.hasPermission(scope.user(), "CLINICAL_DISPATCH");
     }
 }

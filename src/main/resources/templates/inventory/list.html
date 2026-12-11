@@ -54,10 +54,6 @@
                         <strong id="fixedBranchName"></strong>
                     </div>
 
-                    <a th:if="${isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'SUPPLIER_MANAGE'))}"
-                       th:href="@{/suppliers}" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2" style="height: 38px;">
-                        <i class="bi bi-truck"></i> Danh mục NCC
-                    </a>
                     <button type="button" class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2" id="refreshBtn" title="Làm mới dữ liệu kho" style="height: 38px;">
                         <i class="bi bi-arrow-clockwise"></i> Làm mới
                     </button>
@@ -127,13 +123,13 @@
             <div class="dv-toolbar-card mb-3">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                     <div class="d-flex flex-wrap align-items-center gap-3 flex-grow-1">
-                        <div class="dv-search-box flex-grow-1" style="max-width: 550px;">
-                            <i class="bi bi-search search-lead-icon"></i>
+                        <div class="dv-search-box flex-grow-1" style="max-width: 520px;">
+                            <i class="bi bi-search dv-search-lead" aria-hidden="true"></i>
                             <input id="keyword" type="search" placeholder="Tìm kiếm vật tư theo mã VT, tên VT, số lô, mã phiếu...">
                             <button type="button" class="dv-search-clear" id="clearSearchBtn" title="Xóa từ khóa">×</button>
                         </div>
                         <button type="button" id="searchBtn"
-                                class="btn btn-primary fw-bold px-4 d-inline-flex align-items-center gap-2 rounded-3 shadow-xs" style="height: 44px; font-size: 14px; background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
+                                class="btn btn-primary fw-bold px-4 d-inline-flex align-items-center gap-2 shadow-xs" style="height: 42px; border-radius: 10px; font-size: 13.5px; background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
                             <i class="bi bi-search"></i>
                             <span>Tìm kiếm</span>
                         </button>
@@ -348,7 +344,7 @@
                             <!-- Biểu mẫu lập mới phiếu nhập kho (POST /api/inventory/receipts) -->
                             <div class="df-foldable-body">
                                 <form id="receiptForm">
-                            <div class="form-grid">
+                            <div class="voucher-meta-grid voucher-meta-grid--receipt">
                                 <div class="field">
                                     <label for="supplierId">Nhà cung cấp <span class="required">*</span></label>
                                     <select id="supplierId" required>
@@ -379,9 +375,9 @@
                                         </div>
                                     </div>
                                 </div>
-                                <div class="field full-width">
+                                <div class="field voucher-note-field">
                                     <label for="receiptNotes">Ghi chú phiếu nhập</label>
-                                    <textarea id="receiptNotes" rows="2" maxlength="255" placeholder="Thông tin giao nhận, chiết khấu hoặc ghi chú kiểm hàng..."></textarea>
+                                    <textarea id="receiptNotes" rows="1" maxlength="255" placeholder="Thông tin giao nhận, chiết khấu hoặc ghi chú kiểm hàng..."></textarea>
                                 </div>
                             </div>
                             <div class="receipt-items-heading">
@@ -564,7 +560,7 @@
                             <!-- Biểu mẫu lập mới phiếu xuất kho nội bộ / hủy hết hạn / mục đích khác (POST /api/inventory/issues) -->
                             <div class="df-foldable-body">
                                 <form id="issueForm">
-                            <div class="form-grid">
+                            <div class="voucher-meta-grid voucher-meta-grid--compact">
                                 <div class="field">
                                     <label for="issueType">Mục đích xuất kho <span class="required">*</span></label>
                                     <select id="issueType" required>
@@ -577,14 +573,14 @@
                                     <label for="issueDate">Ngày xuất kho <span class="required">*</span></label>
                                     <input id="issueDate" type="date" required>
                                 </div>
-                                <div class="field full-width" id="issueReasonFieldWrap" hidden>
+                                <div class="field">
+                                    <label for="issueNotes">Ghi chú phiếu xuất</label>
+                                    <textarea id="issueNotes" rows="1" maxlength="255" placeholder="VD: Xuất vật tư cho phòng điều trị 1, hoặc biên bản hủy hàng hết hạn..."></textarea>
+                                </div>
+                                <div class="field voucher-reason-field" id="issueReasonFieldWrap" hidden>
                                     <label for="issueReason">Lý do xuất kho <span class="required">*</span></label>
                                     <input id="issueReason" type="text" maxlength="255" placeholder="Nhập lý do xuất kho cụ thể (bắt buộc khi chọn Mục đích khác)...">
                                     <small id="issueReasonError" class="text-danger fw-semibold mt-1" hidden>Vui lòng nhập lý do xuất kho khi chọn Mục đích khác.</small>
-                                </div>
-                                <div class="field full-width">
-                                    <label for="issueNotes">Ghi chú phiếu xuất</label>
-                                    <textarea id="issueNotes" rows="2" maxlength="255" placeholder="VD: Xuất vật tư cho phòng điều trị 1, hoặc biên bản hủy hàng hết hạn..."></textarea>
                                 </div>
                             </div>
                             <div class="receipt-items-heading">
@@ -743,7 +739,7 @@
                             <!-- Biểu mẫu lập phiếu điều chuyển vật tư liên chi nhánh (POST /api/inventory/transfers) -->
                             <div class="df-foldable-body">
                                 <form id="transferForm">
-                            <div class="form-grid">
+                            <div class="voucher-meta-grid voucher-meta-grid--compact">
                                 <div class="field">
                                     <label for="destinationBranchId">Chi nhánh đích nhận hàng <span class="required">*</span></label>
                                     <select id="destinationBranchId" required>
@@ -754,9 +750,9 @@
                                     <label for="transferDate">Ngày điều chuyển <span class="required">*</span></label>
                                     <input id="transferDate" type="date" required>
                                 </div>
-                                <div class="field full-width">
+                                <div class="field">
                                     <label for="transferNotes">Lý do / Ghi chú điều chuyển</label>
-                                    <textarea id="transferNotes" rows="2" maxlength="255" placeholder="VD: Hỗ trợ vật tư chỉnh nha cho cơ sở 2..."></textarea>
+                                    <textarea id="transferNotes" rows="1" maxlength="255" placeholder="VD: Hỗ trợ vật tư chỉnh nha cho cơ sở 2..."></textarea>
                                 </div>
                             </div>
                             <div class="receipt-items-heading">
@@ -1206,6 +1202,37 @@
             <div class="modal-actions">
                 <button type="button" class="btn-secondary-custom" id="cancelMaterialModalBtn">Hủy</button>
                 <button type="submit" class="btn-primary-custom" id="saveMaterialBtn">Lưu vật tư</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ==========================================
+     MODAL 1B: ĐỔI TÊN NHÓM VẬT TƯ
+     ========================================== -->
+<div id="renameCategoryModal" class="modal-backdrop" hidden>
+    <div class="modal-card modal-card--compact" role="dialog" aria-modal="true" aria-labelledby="renameCategoryModalTitle">
+        <div class="modal-header">
+            <h3 id="renameCategoryModalTitle"><i class="bi bi-pencil-square text-primary me-2"></i>Đổi tên nhóm vật tư</h3>
+            <button type="button" class="close-btn" id="closeRenameCategoryModalBtn">×</button>
+        </div>
+        <form id="renameCategoryForm" novalidate>
+            <input type="hidden" id="renameCategoryOldInput">
+            <div class="rename-cat-current-box">
+                <div>
+                    <span class="rename-cat-current-label">Tên nhóm hiện tại</span>
+                    <div id="renameCategoryCurrentDisplay" class="rename-cat-current-name">—</div>
+                </div>
+                <span id="renameCategoryCountPill" class="rename-cat-count-pill">0 vật tư</span>
+            </div>
+            <div class="field">
+                <label for="renameCategoryNewInput">Tên nhóm vật tư mới <span class="required">*</span></label>
+                <input id="renameCategoryNewInput" type="text" maxlength="100" required placeholder="Nhập tên nhóm vật tư mới...">
+                <div id="renameCategoryError" class="rename-cat-error" hidden></div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary-custom" id="cancelRenameCategoryModalBtn">Hủy</button>
+                <button type="submit" class="btn-primary-custom" id="saveRenameCategoryBtn">Lưu tên mới</button>
             </div>
         </form>
     </div>

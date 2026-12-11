@@ -26,7 +26,7 @@ public class TestDatabaseIsolationInitializer implements ApplicationContextIniti
 
     private static final Logger log = LoggerFactory.getLogger(TestDatabaseIsolationInitializer.class);
 
-    public static final Set<String> ALLOWED_MYSQL_TEST_SCHEMAS = Set.of("cv_dcms_v118_verify");
+    public static final Set<String> ALLOWED_MYSQL_TEST_SCHEMAS = Set.of("cv_dcms_v118_verify", "cv_dcms_booking_e2e_test");
     public static final Set<String> FORBIDDEN_SCHEMAS = Set.of(
             "cv_dcms_db", "cv_dcms", "cv_dcms_1", "mysql", "information_schema", "performance_schema", "sys"
     );

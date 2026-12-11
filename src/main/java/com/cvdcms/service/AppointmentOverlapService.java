@@ -2,11 +2,10 @@ package com.cvdcms.service;
 
 import com.cvdcms.entity.Appointment;
 import com.cvdcms.entity.Branch;
-import com.cvdcms.entity.ClinicResource;
+import com.cvdcms.entity.DentalChair;
 import com.cvdcms.entity.LeaveRequest;
 import com.cvdcms.entity.StaffProfile;
-import com.cvdcms.entity.StaffShift;
-import com.cvdcms.entity.enums.ClinicResourceType;
+import com.cvdcms.entity.StaffSchedule;
 import com.cvdcms.entity.enums.AppointmentActorType;
 import com.cvdcms.entity.enums.AppointmentStatus;
 import com.cvdcms.entity.enums.ChairStatus;
@@ -16,11 +15,11 @@ import com.cvdcms.entity.enums.ScheduleStatus;
 import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.repository.AppointmentPolicyRepository;
 import com.cvdcms.repository.BranchRepository;
-import com.cvdcms.repository.ClinicResourceRepository;
+import com.cvdcms.repository.DentalChairRepository;
 import com.cvdcms.repository.LeaveRequestRepository;
 import com.cvdcms.repository.ServiceRepository;
 import com.cvdcms.repository.StaffProfileRepository;
-import com.cvdcms.repository.StaffShiftRepository;
+import com.cvdcms.repository.StaffScheduleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -62,10 +61,10 @@ public class AppointmentOverlapService {
     private final BranchRepository branches;
     private final ServiceRepository services;
     private final StaffProfileRepository staffProfiles;
-    private final StaffShiftRepository staffShifts;
+    private final StaffScheduleRepository staffSchedules;
     private final LeaveRequestRepository leaveRequests;
     private final AppointmentPolicyRepository appointments;
-    private final ClinicResourceRepository clinicResources;
+    private final DentalChairRepository dentalChairs;
     private final AppointmentPolicyService policy;
 
     private Clock clock = Clock.system(CLINIC_ZONE);
@@ -150,7 +149,8 @@ public class AppointmentOverlapService {
         AppointmentPolicyService.Availability availability = policy.availability(
                 branch, date, session, excludeAppointmentId, AppointmentActorType.PATIENT);
         boolean softSessionCapReached = availability != null && !availability.available()
-                && "Buổi khám đã đầy.".equals(availability.reason());
+                && ("Buổi khám đã đầy.".equals(availability.reason())
+                        || AppointmentSlotService.SLOT_TAKEN_CONCURRENT_MESSAGE.equals(availability.reason()));
         if (availability == null || (!availability.available() && !softSessionCapReached)) {
             String reason = availability != null && availability.reason() != null
                     ? availability.reason()
@@ -212,9 +212,8 @@ public class AppointmentOverlapService {
                 .toList();
 
         int workingDoctorCount = Math.max(1, availability.doctors().size());
-        int operationalChairs = (int) clinicResources
-                .findByBranchBranchIdAndResourceTypeOrderByResourceCodeAsc(branchId, ClinicResourceType.DENTAL_CHAIR).stream()
-                .filter(c -> c.getChairStatus() != ChairStatus.MAINTENANCE && c.getChairStatus() != ChairStatus.INACTIVE)
+        int operationalChairs = (int) dentalChairs.findByBranchBranchIdOrderByChairCodeAsc(branchId).stream()
+                .filter(c -> c.getStatus() != ChairStatus.MAINTENANCE && c.getStatus() != ChairStatus.INACTIVE)
                 .count();
         int branchCapacity = operationalChairs > 0
                 ? Math.min(workingDoctorCount, operationalChairs)
@@ -429,21 +428,22 @@ public class AppointmentOverlapService {
 
     private List<TimeWindow> loadDoctorNetWindows(Long branchId, Long doctorId, LocalDate date,
                                                   AppointmentPolicyService.SessionRange sessionRange) {
-        List<StaffShift> schedules = staffShifts.findByStaffAndDateAndStatus(doctorId, date, "ACTIVE")
+        List<StaffSchedule> schedules = staffSchedules.findDoctorSchedulesForDate(doctorId, date, ScheduleStatus.SCHEDULED)
                 .stream()
                 .filter(s -> s.getBranch() != null && branchId.equals(s.getBranch().getBranchId()))
+                .filter(s -> s.getShift() != null && Boolean.TRUE.equals(s.getShift().getIsActive()))
                 .toList();
         List<LeaveRequest> leaves = leaveRequests.findApprovedForStaffOnDate(doctorId, date, LeaveStatus.APPROVED);
         List<TimeWindow> windows = new ArrayList<>();
-        for (StaffShift sched : schedules) {
+        for (StaffSchedule sched : schedules) {
             boolean onLeave = leaves.stream().anyMatch(l ->
                     (l.getBranch() == null || Objects.equals(branchId, l.getBranch().getBranchId()))
-                            && (l.getShiftCode() == null || l.getShiftCode() == sched.getShiftCode()));
+                            && (l.getShift() == null || l.getShift().getShiftId().equals(sched.getShift().getShiftId())));
             if (onLeave) {
                 continue;
             }
-            LocalTime sStart = sched.getStartTime();
-            LocalTime sEnd = sched.getEndTime();
+            LocalTime sStart = sched.getShift().getStartTime();
+            LocalTime sEnd = sched.getShift().getEndTime();
             if (sStart == null || sEnd == null || !sStart.isBefore(sEnd)) {
                 continue;
             }
