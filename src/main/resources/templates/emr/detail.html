@@ -122,13 +122,23 @@
                             </div>
                         </div>
 
-                        <!-- Cụm nút tác vụ Sub-header: Chốt & Khóa HSBA, In, Lịch sử -->
+                        <!-- Cụm nút tác vụ Sub-header: Kiểm tra hợp lệ, Chốt & Khóa HSBA, In, Lịch sử -->
                         <div class="emr-sub-header__actions">
+                            <!-- Nút Kiểm tra & Chuyển trạng thái Sẵn sàng khóa (DRAFT -> READY_TO_LOCK) -->
+                            <form th:if="${detail.canValidate and !detail.canLock}" method="post"
+                                th:action="@{/emr/records/{id}/validate(id=${idCodec.encodeEmr(detail.record.id)})}" class="m-0">
+                                <button
+                                    class="btn btn-outline-primary d-inline-flex align-items-center gap-2 shadow-sm rounded-3 fw-bold"
+                                    type="submit">
+                                    <i class="bi bi-shield-check"></i> Kiểm tra &amp; Sẵn sàng khóa
+                                </button>
+                            </form>
+
                             <!-- Nút Chốt & Khóa HSBA trực tiếp -->
                             <form th:if="${detail.canLock}" method="post"
                                 th:action="@{/emr/records/{id}/lock(id=${idCodec.encodeEmr(detail.record.id)})}" class="m-0">
                                 <button
-                                    class="btn btn-outline-danger d-inline-flex align-items-center gap-1.5 shadow-sm rounded-3 fw-bold"
+                                    class="btn btn-outline-danger d-inline-flex align-items-center gap-2 shadow-sm rounded-3 fw-bold"
                                     type="submit">
                                     <i class="bi bi-lock-fill"></i> Chốt &amp; Khóa HSBA
                                 </button>
@@ -282,16 +292,25 @@
                                                     <i class="bi bi-chevron-right tree-arrow"></i>
                                                 </button>
                                             </li>
-                                            <li>
+                                            <li th:with="missingDischarge=${summary == null or summary['dischargeCondition'] == null or #strings.isEmpty(#strings.trim(summary['dischargeCondition']))},
+                                                         missingFollowup=${summary == null or summary['followupInstructions'] == null or #strings.isEmpty(#strings.trim(summary['followupInstructions']))},
+                                                         summaryHasMissing=${detail.canValidate and (missingDischarge or missingFollowup)}">
                                                 <button type="button" class="emr-tree-item"
+                                                    th:classappend="${summaryHasMissing} ? ' border-danger bg-danger-subtle text-danger' : ''"
                                                     data-doc-target="TREATMENT_SUMMARY"
                                                     data-doc-title="Tổng kết bệnh án ngoại trú Răng hàm mặt">
-                                                    <i class="bi bi-journal-text tree-icon"></i>
+                                                    <i class="bi bi-journal-text tree-icon"
+                                                       th:classappend="${summaryHasMissing} ? ' text-danger' : ''"></i>
                                                     <div class="tree-text">
-                                                        <span class="tree-name">Tổng kết bệnh án</span>
-                                                        <span class="tree-sub">Tờ 3 • Tổng kết điều trị</span>
+                                                        <span class="tree-name d-inline-flex align-items-center gap-2">
+                                                            <span th:classappend="${summaryHasMissing} ? 'text-danger' : ''">Tổng kết bệnh án</span>
+                                                            <span th:if="${summaryHasMissing}" class="badge bg-danger text-white" style="font-size: 10px;">Thiếu</span>
+                                                        </span>
+                                                        <span class="tree-sub"
+                                                              th:classappend="${summaryHasMissing} ? ' text-danger' : ''">Tờ 3 • Tổng kết điều trị</span>
                                                     </div>
-                                                    <i class="bi bi-chevron-right tree-arrow"></i>
+                                                    <i class="bi bi-chevron-right tree-arrow"
+                                                       th:classappend="${summaryHasMissing} ? ' text-danger' : ''"></i>
                                                 </button>
                                             </li>
                                             <li>
@@ -349,7 +368,8 @@
                                             <input type="radio" name="emrDisplayMode" value="view" checked>
                                             <span>Xem</span>
                                         </label>
-                                        <label class="emr-mode-radio-label" id="lblModeEdit">
+                                        <label class="emr-mode-radio-label" id="lblModeEdit"
+                                            th:if="${detail.canRefresh}">
                                             <input type="radio" name="emrDisplayMode" value="edit">
                                             <span>Chỉnh sửa</span>
                                         </label>
@@ -1362,41 +1382,49 @@
                                     <ol class="list-group list-group-numbered mb-4">
                                         <li class="list-group-item">
                                             <strong>Quá trình bệnh lý và diễn biến lâm sàng:</strong>
-                                            <textarea name="clinicalProgressSummary" class="emr-inline-textarea mt-1"
+                                            <textarea name="clinicalProgressSummary" class="emr-inline-textarea w-100 d-block mt-1"
                                                 rows="2"
                                                 th:text="${summary != null and summary['clinicalProgressSummary'] != null and !summary['clinicalProgressSummary'].isBlank() ? summary['clinicalProgressSummary'] : (clinical['historyIllness'] ?: '')}"></textarea>
                                         </li>
                                         <li class="list-group-item">
                                             <strong>Tóm tắt kết quả cận lâm sàng có giá trị chẩn đoán:</strong>
-                                            <textarea name="paraclinicalSummary" class="emr-inline-textarea mt-1"
+                                            <textarea name="paraclinicalSummary" class="emr-inline-textarea w-100 d-block mt-1"
                                                 rows="2"
                                                 th:text="${summary != null and summary['paraclinicalSummary'] != null and !summary['paraclinicalSummary'].isBlank() ? summary['paraclinicalSummary'] : ''}"></textarea>
                                         </li>
                                         <li class="list-group-item">
                                             <strong>Dấu hiệu lâm sàng chính:</strong>
-                                            <textarea name="mainClinicalSigns" class="emr-inline-textarea mt-1" rows="2"
+                                            <textarea name="mainClinicalSigns" class="emr-inline-textarea w-100 d-block mt-1" rows="2"
                                                 th:text="${summary != null and summary['mainClinicalSigns'] != null and !summary['mainClinicalSigns'].isBlank() ? summary['mainClinicalSigns'] : (clinical['summaryAssessment'] ?: '')}"></textarea>
                                         </li>
                                         <li class="list-group-item">
                                             <strong>Chẩn đoán ra viện:</strong>
                                             <input type="text" name="dischargeDiagnosis"
-                                                class="emr-inline-input w-100 mt-1"
+                                                class="emr-inline-input w-100 d-block mt-1"
                                                 th:value="${summary != null and summary['dischargeDiagnosis'] != null and !summary['dischargeDiagnosis'].isBlank() ? summary['dischargeDiagnosis'] : 'Theo chẩn đoán chính'}">
                                         </li>
                                         <li class="list-group-item">
                                             <strong>Phương pháp điều trị:</strong>
-                                            <textarea name="treatmentMethod" class="emr-inline-textarea mt-1" rows="2"
+                                            <textarea name="treatmentMethod" class="emr-inline-textarea w-100 d-block mt-1" rows="2"
                                                 th:text="${summary != null and summary['treatmentMethod'] != null and !summary['treatmentMethod'].isBlank() ? summary['treatmentMethod'] : 'Theo kế hoạch điều trị'}"></textarea>
                                         </li>
-                                        <li class="list-group-item">
+                                        <li class="list-group-item"
+                                            th:with="isMissingDischarge=${detail.canValidate and (summary == null or summary['dischargeCondition'] == null or #strings.isEmpty(#strings.trim(summary['dischargeCondition'])))}"
+                                            th:classappend="${isMissingDischarge} ? ' border border-danger rounded-2 my-1' : ''">
                                             <strong>Tình trạng người bệnh khi kết thúc:</strong>
+                                            <span th:if="${isMissingDischarge}" class="badge bg-danger text-white float-end">Chưa lưu • Bắt buộc</span>
                                             <input type="text" name="dischargeCondition"
-                                                class="emr-inline-input w-100 mt-1"
+                                                class="emr-inline-input w-100 d-block mt-1"
+                                                th:classappend="${isMissingDischarge} ? ' border-danger' : ''"
                                                 th:value="${summary != null and summary['dischargeCondition'] != null and !summary['dischargeCondition'].isBlank() ? summary['dischargeCondition'] : 'Ổn định, không biến chứng'}">
                                         </li>
-                                        <li class="list-group-item">
+                                        <li class="list-group-item"
+                                            th:with="isMissingFollowup=${detail.canValidate and (summary == null or summary['followupInstructions'] == null or #strings.isEmpty(#strings.trim(summary['followupInstructions'])))}"
+                                            th:classappend="${isMissingFollowup} ? ' border border-danger rounded-2 my-1' : ''">
                                             <strong>Hướng điều trị và chế độ tiếp theo:</strong>
-                                            <textarea name="followupInstructions" class="emr-inline-textarea mt-1"
+                                            <span th:if="${isMissingFollowup}" class="badge bg-danger text-white float-end">Chưa lưu • Bắt buộc</span>
+                                            <textarea name="followupInstructions" class="emr-inline-textarea w-100 d-block mt-1"
+                                                th:classappend="${isMissingFollowup} ? ' border-danger' : ''"
                                                 rows="2"
                                                 th:text="${summary != null and summary['followupInstructions'] != null and !summary['followupInstructions'].isBlank() ? summary['followupInstructions'] : 'Tái khám định kỳ 6 tháng một lần.'}"></textarea>
                                         </li>
@@ -2156,15 +2184,23 @@
                                         <textarea class="form-control" rows="2" name="treatmentMethod"
                                             th:text="${summary != null ? summary['treatmentMethod'] : ''}"></textarea>
                                     </div>
-                                    <div>
-                                        <label>Tình trạng khi kết thúc</label>
+                                    <div th:with="isMissingDischarge=${detail.canValidate and (summary == null or summary['dischargeCondition'] == null or #strings.isEmpty(#strings.trim(summary['dischargeCondition'])))}">
+                                        <label th:classappend="${isMissingDischarge} ? 'text-danger fw-semibold' : ''">
+                                            Tình trạng khi kết thúc <span th:if="${isMissingDischarge}" class="text-danger">* (Chưa lưu)</span>
+                                        </label>
                                         <input type="text" class="form-control" name="dischargeCondition"
-                                            th:value="${summary != null ? summary['dischargeCondition'] : 'Ổn định'}">
+                                            th:classappend="${isMissingDischarge} ? ' is-invalid' : ''"
+                                            oninput="this.classList.remove('is-invalid')"
+                                            th:value="${summary != null and summary['dischargeCondition'] != null and !summary['dischargeCondition'].isBlank() ? summary['dischargeCondition'] : 'Ổn định'}">
                                     </div>
-                                    <div>
-                                        <label>Hướng điều trị tiếp theo</label>
+                                    <div th:with="isMissingFollowup=${detail.canValidate and (summary == null or summary['followupInstructions'] == null or #strings.isEmpty(#strings.trim(summary['followupInstructions'])))}">
+                                        <label th:classappend="${isMissingFollowup} ? 'text-danger fw-semibold' : ''">
+                                            Hướng điều trị tiếp theo <span th:if="${isMissingFollowup}" class="text-danger">* (Chưa lưu)</span>
+                                        </label>
                                         <input type="text" class="form-control" name="followupInstructions"
-                                            th:value="${summary != null ? summary['followupInstructions'] : 'Tái khám định kỳ'}">
+                                            th:classappend="${isMissingFollowup} ? ' is-invalid' : ''"
+                                            oninput="this.classList.remove('is-invalid')"
+                                            th:value="${summary != null and summary['followupInstructions'] != null and !summary['followupInstructions'].isBlank() ? summary['followupInstructions'] : 'Tái khám định kỳ'}">
                                     </div>
                                 </div>
                             </div>

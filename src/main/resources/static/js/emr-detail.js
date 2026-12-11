@@ -27,7 +27,6 @@
             const url = new URL(window.location.href);
             url.searchParams.set('document', target);
             window.history.replaceState({}, '', url);
-            window.scrollTo(0, 0);
         }
     }
 

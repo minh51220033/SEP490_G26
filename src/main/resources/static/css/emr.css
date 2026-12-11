@@ -672,11 +672,12 @@ body,
     align-items: center;
     justify-content: space-between;
     background: #ffffff;
-    border: 1.5px solid var(--emr-border-soft);
-    border-radius: 14px;
-    padding: 10px 18px;
-    margin-bottom: 20px;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    border: none;
+    border-bottom: 1px solid #e2e8f0;
+    border-radius: 0;
+    padding: 12px 24px;
+    margin-bottom: 0;
+    box-shadow: none;
 }
 
 .emr-mode-selector {
@@ -853,21 +854,22 @@ body,
 .emr-canvas-right {
     flex: 1;
     min-width: 0;
-    background: #f1f5f9;
-    border-radius: 20px;
-    padding: 30px;
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 0;
     border: 1px solid var(--emr-border-soft);
+    overflow: hidden;
 }
 
 /* Bản giấy in A4 */
 .emr-paper {
     background: #ffffff;
-    border-radius: 12px;
-    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
-    border: 1px solid #cbd5e1;
-    max-width: 860px;
+    border-radius: 0;
+    box-shadow: none;
+    border: none;
+    max-width: 900px;
     margin: 0 auto;
-    padding: 50px 60px 60px 60px;
+    padding: 32px 48px 56px 48px;
     position: relative;
     min-height: 1120px;
     display: none;
@@ -881,22 +883,14 @@ body,
 .emr-paper-topbar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding-bottom: 20px;
-    margin-bottom: 24px;
-    border-bottom: 1.5px solid #f1f5f9;
+    justify-content: flex-end;
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid #f1f5f9;
 }
 
 .emr-paper-topbar .doc-title-badge {
-    font-size: 13px;
-    font-weight: 800;
-    color: var(--emr-primary);
-    background: var(--emr-primary-light);
-    padding: 6px 14px;
-    border-radius: 8px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
+    display: none;
 }
 
 /* =========================================================================

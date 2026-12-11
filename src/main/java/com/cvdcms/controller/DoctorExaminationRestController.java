@@ -64,7 +64,7 @@ public class DoctorExaminationRestController {
             body.put("visitId", res.visit().getVisitId());
             body.put("visitToken", res.visitToken());
             body.put("visitCode", res.visit().getVisitCode());
-            body.put("displayNumber", res.ticket().getDisplayNumber());
+            body.put("displayNumber", res.ticket() != null ? res.ticket().getDisplayNumber() : "");
             body.put("patientName", res.visit().getPatientProfile() != null ? res.visit().getPatientProfile().getFullName() : "");
             body.put("reopenedActiveSession", res.reopenedActiveSession());
             body.put("redirectUrl", "/doctor/examination/" + res.visitToken() + "/diagnoses");

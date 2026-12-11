@@ -1559,8 +1559,8 @@
                                                                 for="instDownPayment">Đợt 1 đóng ban đầu</label>
                                                             <div class="input-group input-group-sm">
                                                                 <input type="number" class="form-control"
-                                                                    id="instDownPayment" placeholder="VD: 5000000"
-                                                                    value="5000000" min="0" step="500000">
+                                                                    id="instDownPayment" placeholder="0 = chia đều hết"
+                                                                    value="0" min="0" step="500000">
                                                                 <span class="input-group-text">đ</span>
                                                             </div>
                                                         </div>
@@ -1569,7 +1569,7 @@
                                                                 class="form-label small fw-medium text-secondary mb-1"
                                                                 for="instRemainingCount">Số đợt còn lại</label>
                                                             <input type="number" class="form-control form-control-sm"
-                                                                id="instRemainingCount" value="9" min="1" max="36">
+                                                                id="instRemainingCount" value="3" min="1" max="36">
                                                         </div>
                                                         <div class="col-md-3">
                                                             <label
@@ -5456,9 +5456,9 @@
             let count = countInput ? Math.max(1, parseInt(countInput.value || 9, 10)) : 9;
             let intervalMonths = intervalInput ? parseFloat(intervalInput.value || 1) : 1;
 
-            if (grandTotal > 0 && downPayment > grandTotal) {
-                downPayment = grandTotal;
-                if (downPaymentInput) downPaymentInput.value = downPayment;
+            if (grandTotal > 0 && downPayment >= grandTotal) {
+                downPayment = 0;
+                if (downPaymentInput) downPaymentInput.value = 0;
             }
 
             let remainingTotal = 0;

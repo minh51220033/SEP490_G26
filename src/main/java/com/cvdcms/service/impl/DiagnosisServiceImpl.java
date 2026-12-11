@@ -345,10 +345,19 @@ public class DiagnosisServiceImpl implements DiagnosisService {
             missingRequirements.add("Ca khám này đã hoàn tất toàn bộ quy trình và xuất hóa đơn.");
         }
 
-        boolean hasGeneralExam = (visit.getClinicalExam() != null
-                && (Boolean.TRUE.equals(visit.getClinicalExam().getExamInitialized())
-                        || !visit.getClinicalExam().getExamHistory().isEmpty()))
-                || (visit.getInitialSymptoms() != null && !visit.getInitialSymptoms().trim().isEmpty());
+        String defaultComplaint = "Đến khám nha khoa theo phân công";
+        com.cvdcms.entity.vo.VisitClinicalExamVO ce = visit.getClinicalExam();
+        boolean hasExamHistory = ce != null && ce.getExamHistory() != null && !ce.getExamHistory().isEmpty();
+        boolean hasRealChiefComplaint = ce != null && ce.getChiefComplaint() != null
+                && !ce.getChiefComplaint().trim().isEmpty()
+                && !defaultComplaint.equalsIgnoreCase(ce.getChiefComplaint().trim());
+        boolean hasRealClinicalSummary = ce != null && ce.getSummaryAssessment() != null
+                && !ce.getSummaryAssessment().trim().isEmpty()
+                && !defaultComplaint.equalsIgnoreCase(ce.getSummaryAssessment().trim());
+        boolean hasRealInitialSymptoms = visit.getInitialSymptoms() != null
+                && !visit.getInitialSymptoms().trim().isEmpty()
+                && !defaultComplaint.equalsIgnoreCase(visit.getInitialSymptoms().trim());
+        boolean hasGeneralExam = hasExamHistory || hasRealChiefComplaint || hasRealClinicalSummary || hasRealInitialSymptoms;
 
         // Bắt buộc có ít nhất 1 dữ liệu khám (khám tổng quát, chẩn đoán, dịch vụ, đơn thuốc, CLS hoặc KHDT) trước khi kết thúc khám
         if (!hasDiagnosis && !hasGeneralExam && treatmentPlanCount <= 0 && !hasBillableForCompletion) {
