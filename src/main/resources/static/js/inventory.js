@@ -1927,13 +1927,87 @@
                     <td>
                         <div class="row-actions">
                             <button type="button" class="button button-secondary button-sm" data-filter-cat="${escapeHtml(c.categoryName)}">Xem vật tư</button>
-                            <button type="button" class="button button-secondary button-sm" data-rename-cat="${escapeHtml(c.categoryName)}">Đổi tên nhóm</button>
+                            <button type="button" class="button button-secondary button-sm" data-rename-cat="${escapeHtml(c.categoryName)}" data-cat-count="${escapeHtml(c.totalMaterials)}">Đổi tên nhóm</button>
                         </div>
                     </td>
                 </tr>
             `).join("") : '<tr><td colspan="5" class="empty">Chưa có nhóm vật tư.</td></tr>';
         } catch (error) {
             $("categoriesTable").innerHTML = `<tr><td colspan="5" class="empty">${escapeHtml(error.message)}</td></tr>`;
+        }
+    }
+
+    function openRenameCategoryModal(oldCategory, totalMaterials) {
+        const modal = $("renameCategoryModal");
+        if (!modal) return;
+        $("renameCategoryOldInput").value = oldCategory || "";
+        $("renameCategoryCurrentDisplay").textContent = oldCategory || "—";
+        const count = Number(totalMaterials || 0);
+        $("renameCategoryCountPill").textContent = `${count} vật tư`;
+        const input = $("renameCategoryNewInput");
+        input.value = oldCategory || "";
+        const errBox = $("renameCategoryError");
+        if (errBox) {
+            errBox.textContent = "";
+            errBox.hidden = true;
+        }
+        modal.hidden = false;
+        setTimeout(() => {
+            input.focus();
+            input.select();
+        }, 0);
+    }
+
+    function closeRenameCategoryModal() {
+        const modal = $("renameCategoryModal");
+        if (modal) modal.hidden = true;
+    }
+
+    async function submitRenameCategoryForm(event) {
+        event.preventDefault();
+        const oldCat = ($("renameCategoryOldInput")?.value || "").trim();
+        const newCat = ($("renameCategoryNewInput")?.value || "").trim().replace(/\s+/g, " ");
+        const errBox = $("renameCategoryError");
+        const showInlineErr = (msg) => {
+            if (errBox) {
+                errBox.textContent = msg;
+                errBox.hidden = false;
+            }
+            $("renameCategoryNewInput")?.focus();
+        };
+
+        if (!newCat) {
+            showInlineErr("Vui lòng nhập tên nhóm vật tư mới.");
+            return;
+        }
+        if (newCat.length > 100) {
+            showInlineErr("Tên nhóm vật tư mới không được vượt quá 100 ký tự.");
+            return;
+        }
+        if (newCat === oldCat) {
+            showInlineErr("Tên nhóm vật tư mới phải khác tên hiện tại.");
+            return;
+        }
+
+        const btn = $("saveRenameCategoryBtn");
+        if (btn) btn.disabled = true;
+        try {
+            const res = await request("/api/materials/categories/rename", {
+                method: "PUT",
+                body: JSON.stringify({ oldCategory: oldCat, newCategory: newCat })
+            });
+            closeRenameCategoryModal();
+            showMessage(`Đã đổi tên nhóm "${oldCat}" thành "${newCat}" (${res.updatedMaterials} vật tư).`, "success");
+            await Promise.all([
+                loadCategoriesTable(),
+                loadActiveMaterialsCatalog(),
+                loadMaterialsTable(0),
+                loadInventory()
+            ]);
+        } catch (err) {
+            showInlineErr(err.message || "Không thể đổi tên nhóm vật tư.");
+        } finally {
+            if (btn) btn.disabled = false;
         }
     }
 
@@ -2983,6 +3057,7 @@
         safeOn("issueForm", "submit", submitIssue);
         safeOn("transferForm", "submit", submitTransfer);
         safeOn("materialForm", "submit", submitMaterialForm);
+        safeOn("renameCategoryForm", "submit", submitRenameCategoryForm);
         safeOn("paymentForm", "submit", submitPaymentForm);
         safeOn("quickSupplierForm", "submit", submitQuickSupplierForm);
 
@@ -2991,6 +3066,15 @@
         safeOn("addMaterialFromCategoryBtn", "click", () => openMaterialModal());
         safeOn("closeMaterialModalBtn", "click", () => { $("materialModal").hidden = true; });
         safeOn("cancelMaterialModalBtn", "click", () => { $("materialModal").hidden = true; });
+        safeOn("closeRenameCategoryModalBtn", "click", closeRenameCategoryModal);
+        safeOn("cancelRenameCategoryModalBtn", "click", closeRenameCategoryModal);
+        safeOn("renameCategoryModal", "click", (e) => {
+            if (e.target === $("renameCategoryModal")) closeRenameCategoryModal();
+        });
+        safeOn("renameCategoryNewInput", "input", () => {
+            const errBox = $("renameCategoryError");
+            if (errBox && !errBox.hidden) errBox.hidden = true;
+        });
 
         safeOn("openPaymentModalBtn", "click", () => openPaymentModal());
         safeOn("closePaymentModalBtn", "click", () => { $("paymentModal").hidden = true; });
@@ -3099,19 +3183,7 @@
 
             const renameCatBtn = e.target.closest("[data-rename-cat]");
             if (renameCatBtn) {
-                const oldCat = renameCatBtn.dataset.renameCat;
-                const newCat = window.prompt(`Nhập tên mới cho nhóm vật tư "${oldCat}":`, oldCat);
-                if (!newCat || newCat.trim() === oldCat) return;
-                try {
-                    const res = await request("/api/materials/categories/rename", {
-                        method: "PUT",
-                        body: JSON.stringify({ oldCategory: oldCat, newCategory: newCat.trim() })
-                    });
-                    showMessage(`Đã đổi tên nhóm "${oldCat}" thành "${newCat.trim()}" (${res.updatedMaterials} vật tư).`, "success");
-                    await Promise.all([loadCategoriesTable(), loadActiveMaterialsCatalog()]);
-                } catch (err) {
-                    showMessage(err.message, "error");
-                }
+                openRenameCategoryModal(renameCatBtn.dataset.renameCat, renameCatBtn.dataset.catCount);
                 return;
             }
 

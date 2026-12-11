@@ -1,11 +1,12 @@
 package com.cvdcms.controller;
 
 import com.cvdcms.entity.Appointment;
+import com.cvdcms.entity.AppointmentHistory;
 import com.cvdcms.entity.Branch;
 import com.cvdcms.entity.PatientProfile;
+import com.cvdcms.entity.Role;
 import com.cvdcms.entity.Service;
 import com.cvdcms.entity.StaffProfile;
-import com.cvdcms.entity.SystemAuditLog;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.AppointmentActorType;
 import com.cvdcms.entity.enums.AppointmentSource;
@@ -14,16 +15,16 @@ import com.cvdcms.entity.enums.PreferredSession;
 import com.cvdcms.entity.enums.ServiceStatus;
 import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.entity.enums.UserType;
+import com.cvdcms.repository.AppointmentHistoryRepository;
 import com.cvdcms.repository.AppointmentRepository;
 import com.cvdcms.repository.BranchRepository;
 import com.cvdcms.repository.PatientProfileRepository;
+import com.cvdcms.repository.RoleRepository;
 import com.cvdcms.repository.ServiceRepository;
 import com.cvdcms.repository.StaffProfileRepository;
-import com.cvdcms.repository.SystemAuditLogRepository;
 import com.cvdcms.repository.UserRepository;
 import com.cvdcms.service.AppointmentPolicyService;
 import com.cvdcms.service.AppointmentSlotService;
-import com.cvdcms.service.AuditService;
 import com.cvdcms.service.PublicBookingRateLimiter;
 import com.cvdcms.service.PublicConsultationService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -69,7 +70,8 @@ public class PublicBookingRestController {
     private final UserRepository userRepository;
     private final PatientProfileRepository patientProfileRepository;
     private final AppointmentRepository appointmentRepository;
-    private final SystemAuditLogRepository appointmentHistoryRepository;
+    private final AppointmentHistoryRepository appointmentHistoryRepository;
+    private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final AppointmentPolicyService appointmentPolicyService;
     private final AppointmentSlotService appointmentSlotService;
@@ -105,7 +107,8 @@ public class PublicBookingRestController {
             UserRepository userRepository,
             PatientProfileRepository patientProfileRepository,
             AppointmentRepository appointmentRepository,
-            SystemAuditLogRepository appointmentHistoryRepository,
+            AppointmentHistoryRepository appointmentHistoryRepository,
+            RoleRepository roleRepository,
             PasswordEncoder passwordEncoder,
             AppointmentPolicyService appointmentPolicyService,
             AppointmentSlotService appointmentSlotService
@@ -117,6 +120,7 @@ public class PublicBookingRestController {
         this.patientProfileRepository = patientProfileRepository;
         this.appointmentRepository = appointmentRepository;
         this.appointmentHistoryRepository = appointmentHistoryRepository;
+        this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.appointmentPolicyService = appointmentPolicyService;
         this.appointmentSlotService = appointmentSlotService;
@@ -141,6 +145,9 @@ public class PublicBookingRestController {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.AppointmentOverlapService appointmentOverlapService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.service.DoctorClinicalCapabilityService doctorClinicalCapabilityService;
     /**
      * Trả ngữ cảnh đặt lịch cho tài khoản đang đăng nhập (danh sách hồ sơ bệnh nhân gia đình thuộc tài khoản).
      * Nếu chưa đăng nhập hoặc là tài khoản nhân sự -> không trả danh sách hồ sơ bệnh nhân.
@@ -437,9 +444,6 @@ public class PublicBookingRestController {
             item.put("label", s.label());
             item.put("active", s.active());
             boolean endedToday = s.endTime() != null && !now.isBefore(s.endTime());
-            if (!branch.isWorkingOn(java.time.LocalDate.now(AppointmentPolicyService.CLINIC_ZONE))) {
-                endedToday = true;
-            }
             if (branch.getClosingTime() != null && !now.isBefore(branch.getClosingTime())) {
                 endedToday = true;
             }
@@ -453,7 +457,7 @@ public class PublicBookingRestController {
      * Tiếp nhận đăng ký đặt lịch từ Drawer trang chủ.
      * - Bệnh nhân đã đăng nhập: đặt lịch Appointment chính thức qua AppointmentPolicyService &amp; AppointmentSlotService.
      * - Khách chưa đăng nhập (Guest): kiểm tra SĐT đã tồn tại (không tạo Appointment/không gắn hồ sơ/không lộ thông tin)
-     *   hoặc lưu yêu cầu tư vấn riêng vào crm_tasks (BOOKING_CONSULTATION) cho khách mới.
+     *   hoặc lưu yêu cầu tư vấn riêng vào booking_consultation_requests cho khách mới.
      */
     public ResponseEntity<Map<String, Object>> submitBooking(HttpSession session, QuickBookingForm form) {
         return submitBooking(session, null, form);
@@ -755,15 +759,12 @@ public class PublicBookingRestController {
 
         if (!result.idempotentReplay()) {
             appointmentRepository.findById(result.appointmentId()).ifPresent(appt -> {
-                SystemAuditLog history = AuditService.buildAppointmentHistory(
-                        appt,
-                        sessionAccount.getUserId(),
-                        "CREATE",
-                        null,
-                        bookDate + "|" + sessionPeriod + "|doctor=" + result.doctorId()
-                                + "|room=" + result.roomId() + "|time=" + requestedSlot,
-                        null
-                );
+                AppointmentHistory history = new AppointmentHistory();
+                history.setAppointment(appt);
+                history.setActorUserId(sessionAccount.getUserId());
+                history.setAction("CREATE");
+                history.setNewValue(bookDate + "|" + sessionPeriod + "|doctor=" + result.doctorId()
+                        + "|room=" + result.roomId() + "|time=" + requestedSlot);
                 appointmentHistoryRepository.save(history);
             });
         }
@@ -875,6 +876,14 @@ public class PublicBookingRestController {
             return errorResponse(HttpStatus.BAD_REQUEST, "Lỗi kiểm tra tính khả dụng.");
         }
 
+        if (doctor != null && service != null && doctorClinicalCapabilityService != null) {
+            var cap = doctorClinicalCapabilityService.checkDoctorServicePermission(
+                    branch.getBranchId(), doctor.getStaffId(), service.getServiceId());
+            if (!cap.allowed()) {
+                return errorResponse(HttpStatus.CONFLICT, cap.message());
+            }
+        }
+
         int durationMinutes = AppointmentSlotService.duration(service);
         LocalTime resolvedExpectedTime;
         try {
@@ -897,7 +906,8 @@ public class PublicBookingRestController {
         if (doctor == null && resolvedExpectedTime != null) {
             try {
                 doctor = appointmentSlotService.autoAssignDoctorForSlot(
-                        branch, bookDate, sessionPeriod, resolvedExpectedTime, durationMinutes, null);
+                        branch, bookDate, sessionPeriod, resolvedExpectedTime, durationMinutes, null,
+                        service != null ? service.getServiceId() : null);
             } catch (ResponseStatusException ex) {
                 if (!allowOverlap) {
                     return errorResponse(HttpStatus.valueOf(ex.getStatusCode().value()),
@@ -958,15 +968,13 @@ public class PublicBookingRestController {
         appointment = appointmentRepository.saveAndFlush(appointment);
 
         try {
-            SystemAuditLog history = AuditService.buildAppointmentHistory(
-                    appointment,
-                    sessionAccount.getUserId(),
-                    "CREATE",
-                    null,
-                    bookDate + "|" + sessionPeriod + "|doctor=" + (doctor != null ? doctor.getStaffId() : "null")
-                            + "|time=" + resolvedExpectedTime + "|status=PENDING",
-                    "Bệnh nhân đặt lịch trực tuyến nhanh qua Drawer trang chủ"
-            );
+            AppointmentHistory history = new AppointmentHistory();
+            history.setAppointment(appointment);
+            history.setActorUserId(sessionAccount.getUserId());
+            history.setAction("CREATE");
+            history.setNewValue(bookDate + "|" + sessionPeriod + "|doctor=" + (doctor != null ? doctor.getStaffId() : "null")
+                    + "|time=" + resolvedExpectedTime + "|status=PENDING");
+            history.setReason("Bệnh nhân đặt lịch trực tuyến nhanh qua Drawer trang chủ");
             appointmentHistoryRepository.save(history);
         } catch (Exception ignored) {}
 

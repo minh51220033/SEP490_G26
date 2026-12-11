@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 @Service
 public class MaterialServiceImpl implements MaterialService {
@@ -34,6 +35,7 @@ public class MaterialServiceImpl implements MaterialService {
             "Vật tư vô trùng"
     );
 
+    private final List<String> managedCategories = new CopyOnWriteArrayList<>(DEFAULT_CATEGORIES);
     private final InventoryItemRepository inventoryItemRepository;
 
     public MaterialServiceImpl(InventoryItemRepository inventoryItemRepository) {
@@ -77,7 +79,7 @@ public class MaterialServiceImpl implements MaterialService {
             map.put(catName.toLowerCase(Locale.ROOT), new MaterialCategoryDTO(catName, total, active));
         }
 
-        for (String defaultCat : DEFAULT_CATEGORIES) {
+        for (String defaultCat : managedCategories) {
             map.putIfAbsent(
                     defaultCat.toLowerCase(Locale.ROOT),
                     new MaterialCategoryDTO(defaultCat, 0L, 0L)
@@ -92,17 +94,52 @@ public class MaterialServiceImpl implements MaterialService {
     public int renameCategory(String oldCategory, String newCategory) {
         String oldCat = normalizeRequired(oldCategory, "Tên nhóm vật tư hiện tại");
         String newCat = normalizeRequired(newCategory, "Tên nhóm vật tư mới");
+        if (newCat.length() > 100) {
+            throw new IllegalArgumentException("Tên nhóm vật tư mới không được vượt quá 100 ký tự.");
+        }
+        if (oldCat.equals(newCat)) {
+            throw new IllegalArgumentException("Tên nhóm vật tư mới phải khác tên hiện tại.");
+        }
 
         List<InventoryItem> all = inventoryItemRepository.findAll();
-        int updated = 0;
+        List<InventoryItem> toSave = new ArrayList<>();
         for (InventoryItem m : all) {
             if (m.getCategoryName() != null && m.getCategoryName().trim().equalsIgnoreCase(oldCat)) {
                 m.setCategoryName(newCat);
-                inventoryItemRepository.save(m);
-                updated++;
+                toSave.add(m);
             }
         }
-        return updated;
+        if (!toSave.isEmpty()) {
+            inventoryItemRepository.saveAllAndFlush(toSave);
+        }
+
+        boolean updatedDefault = false;
+        synchronized (managedCategories) {
+            int oldIdx = -1;
+            int newIdx = -1;
+            for (int i = 0; i < managedCategories.size(); i++) {
+                String current = managedCategories.get(i);
+                if (oldIdx < 0 && current.equalsIgnoreCase(oldCat)) {
+                    oldIdx = i;
+                }
+                if (newIdx < 0 && current.equalsIgnoreCase(newCat)) {
+                    newIdx = i;
+                }
+            }
+            if (oldIdx >= 0) {
+                if (newIdx >= 0 && newIdx != oldIdx) {
+                    managedCategories.remove(oldIdx);
+                } else {
+                    managedCategories.set(oldIdx, newCat);
+                }
+                updatedDefault = true;
+            }
+        }
+
+        if (toSave.isEmpty() && !updatedDefault) {
+            throw new IllegalArgumentException("Không tìm thấy nhóm vật tư \"" + oldCat + "\" cần đổi tên.");
+        }
+        return toSave.size();
     }
 
     @Override

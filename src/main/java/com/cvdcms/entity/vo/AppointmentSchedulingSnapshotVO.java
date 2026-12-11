@@ -61,6 +61,7 @@ public class AppointmentSchedulingSnapshotVO {
     private String resourceConflictNote;
 
     private String requestKey;
+    private String internalNote;
     private String guestName;
     private String guestPhone;
 
