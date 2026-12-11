@@ -332,14 +332,6 @@
                                               placeholder="Ghi rõ lý do chi, nội dung chi phí hoặc số hóa đơn/chứng từ đính kèm..."></textarea>
                                     <div class="text-danger small mt-1" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></div>
                                 </div>
-
-                                <!-- Hàng 6: Chữ ký xác nhận (bên trái) -->
-                                <div class="col-12 d-flex justify-content-end mt-2">
-                                    <div class="text-center">
-                                        <div class="exp-field-label mb-1">Xác nhận</div>
-                                        <th:block th:replace="~{fragments/finance-signature :: sigField('expense', null)}"></th:block>
-                                    </div>
-                                </div>
                             </div>
                         </div>
 
@@ -373,8 +365,6 @@
                                 </div>
 
                                 <div class="exp-preview-divider"></div>
-
-                                <th:block th:replace="~{fragments/finance-signature :: sigMirror('expense', null, 'Người lập phiếu', '(Chữ Ký, Họ Và Tên)', ${displayName != null and !displayName.isBlank() ? displayName : (loggedInUser != null ? loggedInUser.username : 'Nhân viên')})}"></th:block>
 
                                 <div class="exp-preview-notes">
                                     <strong class="text-dark">Ghi chú:</strong>

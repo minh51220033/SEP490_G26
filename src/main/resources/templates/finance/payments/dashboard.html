@@ -53,15 +53,6 @@
                                         title="Tìm kiếm nhanh bệnh nhân khi chỉ nhớ 1 phần thông tin">
                                 </div>
 
-                                <!-- Ô tìm kiếm keyword -->
-                                <div class="fin-form-group fin-search-group" style="flex: 1 1 260px; min-width: 220px;">
-                                    <i class="bi bi-search search-lead-icon"></i>
-                                    <input type="text" id="cashierSearchKeyword" name="keyword"
-                                        th:value="${pendingKeyword}" class="fin-input"
-                                        placeholder="Mã BN, Tên BN, SĐT, Mã ca khám, Mã HĐ..." autocomplete="off"
-                                        title="Tìm kiếm nhanh bệnh nhân khi chỉ nhớ 1 phần thông tin">
-                                </div>
-
                                 <!-- Lọc theo Cơ sở chi nhánh -->
                                 <div class="fin-form-group" style="flex: 0 1 170px; min-width: 140px;">
                                     <select id="pendingBranchSelect" name="pendingBranchId" class="fin-select"
@@ -1904,23 +1895,11 @@
                                                         class="form-control"
                                                         placeholder="Mã giao dịch ngân hàng / hóa đơn đối soát...">
                                                 </div>
-                                                <div class="mb-3">
+                                                <div class="mb-3 mb-lg-0">
                                                     <label for="modalPayNotes" class="form-label">Ghi chú thanh
                                                         toán:</label>
                                                     <textarea id="modalPayNotes" name="notes" class="form-control"
                                                         rows="2" placeholder="Ghi chú đợt thanh toán..."></textarea>
-                                                </div>
-                                                <div
-                                                    class="d-flex justify-content-between align-items-end flex-wrap gap-3 p-3 bg-light rounded border mb-3 mb-lg-0">
-                                                    <div>
-                                                        <div class="form-label fw-bold mb-1">Xác nhận</div>
-                                                        <th:block
-                                                            th:replace="~{fragments/finance-signature :: sigField('dashQuickPay', null)}">
-                                                        </th:block>
-                                                    </div>
-                                                    <th:block
-                                                        th:replace="~{fragments/finance-signature :: sigMirror('dashQuickPay', null, 'Người lập phiếu', '(Chữ Ký, Họ Và Tên)', ${displayName != null and !displayName.isBlank() ? displayName : (loggedInUser != null ? loggedInUser.username : 'Thu ngân')})}">
-                                                    </th:block>
                                                 </div>
                                             </div>
                                             <div id="dashboardQuickPayQrCol" class="col-12 col-lg-5"
@@ -2036,18 +2015,6 @@
                                                     <textarea id="depositNotes" name="notes" class="form-control"
                                                         rows="2"
                                                         placeholder="Tạm ứng điều trị chỉnh nha, cấy ghép implant..."></textarea>
-                                                </div>
-                                                <div
-                                                    class="d-flex justify-content-between align-items-end flex-wrap gap-3 p-3 bg-light rounded border mb-3 mb-lg-0">
-                                                    <div>
-                                                        <div class="form-label fw-bold mb-1">Xác nhận</div>
-                                                        <th:block
-                                                            th:replace="~{fragments/finance-signature :: sigField('dashDeposit', null)}">
-                                                        </th:block>
-                                                    </div>
-                                                    <th:block
-                                                        th:replace="~{fragments/finance-signature :: sigMirror('dashDeposit', null, 'Người lập phiếu', '(Chữ Ký, Họ Và Tên)', ${displayName != null and !displayName.isBlank() ? displayName : (loggedInUser != null ? loggedInUser.username : 'Thu ngân')})}">
-                                                    </th:block>
                                                 </div>
                                             </div>
                                             <div id="dashboardDepositQrCol" class="col-12 col-lg-5"
@@ -2171,18 +2138,6 @@
                                             </label>
                                             <textarea id="dashboardRefundReason" name="reason" class="form-control"
                                                 rows="3" maxlength="400" required></textarea>
-                                        </div>
-                                        <div
-                                            class="d-flex justify-content-between align-items-end flex-wrap gap-3 p-3 bg-light rounded border">
-                                            <div>
-                                                <div class="form-label fw-bold mb-1">Xác nhận</div>
-                                                <th:block
-                                                    th:replace="~{fragments/finance-signature :: sigField('dashRefund', null)}">
-                                                </th:block>
-                                            </div>
-                                            <th:block
-                                                th:replace="~{fragments/finance-signature :: sigMirror('dashRefund', null, 'Người lập phiếu', '(Chữ Ký, Họ Và Tên)', ${displayName != null and !displayName.isBlank() ? displayName : (loggedInUser != null ? loggedInUser.username : 'Kế toán')})}">
-                                            </th:block>
                                         </div>
                                     </div>
                                     <div class="modal-footer bg-light">

@@ -277,11 +277,6 @@
                                 <td data-column-key="reference_no" th:text="${p.referenceNo != null and !p.referenceNo.isBlank() ? p.referenceNo : '—'}">—</td>
                                 <td data-column-key="paid_by">
                                     <span th:text="${p.paidByName != null ? p.paidByName : '—'}">—</span>
-                                    <span th:if="${p.signatureUrl != null and !p.signatureUrl.isBlank()}"
-                                          class="badge bg-success-subtle text-success border border-success-subtle ms-1"
-                                          title="Kế toán đã ký xác nhận">
-                                        <i class="bi bi-patch-check-fill"></i> Đã ký
-                                    </span>
                                 </td>
                                 <td data-column-key="actions" data-column-action="true" class="text-center">
                                     <div class="fin-table-actions">
@@ -297,7 +292,6 @@
                                                 th:data-amount="${#numbers.formatDecimal(p.amount, 0, 'COMMA', 0, 'POINT')} + ' đ'"
                                                 th:data-ref="${p.referenceNo != null ? p.referenceNo : '—'}"
                                                 th:data-paid-by="${p.paidByName != null ? p.paidByName : '—'}"
-                                                th:data-signature-url="${p.signatureUrl != null ? p.signatureUrl : ''}"
                                                 th:data-notes="${p.notes != null ? p.notes : ''}"
                                                 onclick="openPaymentDetailModal(this)"
                                                 title="Xem chi tiết phiếu thanh toán">
@@ -456,14 +450,6 @@
                             <textarea id="spNotes" class="form-control" rows="2" maxlength="255"
                                       placeholder="Nội dung chi trả công nợ cho nhà cung cấp..."></textarea>
                         </div>
-
-                        <div class="col-12 d-flex justify-content-between align-items-end flex-wrap gap-3 p-3 bg-light rounded border">
-                            <div>
-                                <div class="form-label fw-semibold mb-1">Xác nhận</div>
-                                <th:block th:replace="~{fragments/finance-signature :: sigField('spList', null)}"></th:block>
-                            </div>
-                            <th:block th:replace="~{fragments/finance-signature :: sigMirror('spList', null, 'Người lập phiếu', '(Chữ Ký, Họ Và Tên)', ${displayName != null and !displayName.isBlank() ? displayName : (loggedInUser != null ? loggedInUser.username : 'Kế toán')})}"></th:block>
-                        </div>
                     </div>
                 </div>
                 <div class="modal-footer bg-light">
@@ -500,10 +486,6 @@
                     <div class="col-6"><span class="text-muted d-block">Số tiền chi</span><strong id="spdAmount" class="text-success fs-6"></strong></div>
                     <div class="col-6"><span class="text-muted d-block">Số chứng từ / UNC</span><strong id="spdRef"></strong></div>
                     <div class="col-6"><span class="text-muted d-block">Người lập phiếu</span><strong id="spdPaidBy"></strong></div>
-                    <div class="col-6" id="spdSignatureWrap" style="display: none;">
-                        <span class="text-muted d-block">Chữ ký xác nhận</span>
-                        <img id="spdSignatureImg" src="" alt="Chữ ký xác nhận" class="mt-1 border rounded p-1 bg-white" style="max-height: 54px; max-width: 170px; object-fit: contain;">
-                    </div>
                     <div class="col-12 pt-2 border-top">
                         <span class="text-muted d-block">Ghi chú</span>
                         <div id="spdNotes" class="p-2 bg-light rounded border mt-1" style="white-space: pre-wrap;">—</div>
@@ -617,9 +599,6 @@
         clearSpError();
         const form = document.getElementById('spCreateForm');
         if (form) form.reset();
-        if (typeof window.resetFinanceSignature === 'function') {
-            window.resetFinanceSignature('spList', '');
-        }
         const dateEl = document.getElementById('spPaymentDate');
         if (dateEl) {
             const today = new Date().toISOString().slice(0, 10);
@@ -638,9 +617,6 @@
         }
         if (typeof window.initCashierMoneyInputs === 'function') {
             window.initCashierMoneyInputs(modalEl);
-        }
-        if (typeof window.initFinanceSignatures === 'function') {
-            window.initFinanceSignatures(modalEl);
         }
     }
 
@@ -663,17 +639,6 @@
         document.getElementById('spdAmount').textContent = d.amount || '0 đ';
         document.getElementById('spdRef').textContent = d.ref || '—';
         document.getElementById('spdPaidBy').textContent = d.paidBy || '—';
-        const sigWrap = document.getElementById('spdSignatureWrap');
-        const sigImg = document.getElementById('spdSignatureImg');
-        if (sigWrap && sigImg) {
-            if (d.signatureUrl && d.signatureUrl.trim() !== '') {
-                sigImg.src = d.signatureUrl.trim();
-                sigWrap.style.display = 'block';
-            } else {
-                sigImg.src = '';
-                sigWrap.style.display = 'none';
-            }
-        }
         document.getElementById('spdNotes').textContent = d.notes && d.notes.trim() ? d.notes : 'Không có ghi chú';
 
         const modalEl = document.getElementById('spDetailModal');
@@ -739,7 +704,6 @@
                     : Number(String(rawAmount || '').replace(/,/g, ''));
                 const referenceNo = document.getElementById('spReferenceNo')?.value?.trim() || null;
                 const notes = document.getElementById('spNotes')?.value?.trim() || null;
-                const signatureData = spForm.querySelector('[data-fin-sig-field="spList"] input[name="signatureData"]')?.value?.trim() || null;
 
                 if (!supplierId) {
                     showSpError('Vui lòng chọn nhà cung cấp cần thanh toán.');
@@ -791,8 +755,7 @@
                             paymentMethod,
                             referenceNo,
                             notes,
-                            clientRequestId,
-                            signatureData
+                            clientRequestId
                         })
                     });
 

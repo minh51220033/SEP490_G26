@@ -240,11 +240,6 @@
                                             <span th:if="${exp.isCancelled}" class="fin-badge fin-badge-cancelled"
                                                 th:title="${exp.cancelledReason}"><i class="bi bi-x-circle"></i> Đã
                                                 hủy</span>
-                                            <span th:if="${exp.signatureUrl != null and !exp.signatureUrl.isBlank()}"
-                                                  class="badge bg-success-subtle text-success border border-success-subtle ms-1"
-                                                  title="Kế toán đã ký xác nhận">
-                                                <i class="bi bi-pen-fill"></i> Đã ký
-                                            </span>
                                         </td>
                                         <td data-column-key="actions" data-column-action="true" class="text-center">
                                             <div class="fin-table-actions">

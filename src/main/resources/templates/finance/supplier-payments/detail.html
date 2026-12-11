@@ -465,11 +465,6 @@
                                     <td th:text="${p.referenceNo != null and !p.referenceNo.isBlank() ? p.referenceNo : '—'}">—</td>
                                     <td>
                                         <span th:text="${p.paidByName != null ? p.paidByName : '—'}">—</span>
-                                        <span th:if="${p.signatureUrl != null and !p.signatureUrl.isBlank()}"
-                                              class="badge bg-success-subtle text-success border border-success-subtle ms-1"
-                                              title="Kế toán đã ký xác nhận">
-                                            <i class="bi bi-patch-check-fill"></i> Đã ký
-                                        </span>
                                     </td>
                                     <td class="small text-muted" th:text="${p.notes != null and !p.notes.isBlank() ? p.notes : '—'}">—</td>
                                     <td class="text-center">
@@ -485,7 +480,6 @@
                                                 th:data-amount="${#numbers.formatDecimal(p.amount, 0, 'COMMA', 0, 'POINT')} + ' đ'"
                                                 th:data-ref="${p.referenceNo != null ? p.referenceNo : '—'}"
                                                 th:data-paid-by="${p.paidByName != null ? p.paidByName : '—'}"
-                                                th:data-signature-url="${p.signatureUrl != null ? p.signatureUrl : ''}"
                                                 th:data-notes="${p.notes != null ? p.notes : ''}"
                                                 onclick="openDetailVoucherModal(this)"
                                                 title="Xem chi tiết phiếu thanh toán">
@@ -713,14 +707,6 @@
                             <label for="dpNotesInput" class="form-label fw-semibold">Ghi chú thanh toán</label>
                             <textarea id="dpNotesInput" class="form-control" rows="2" maxlength="255" placeholder="Nội dung thanh toán công nợ..."></textarea>
                         </div>
-
-                        <div class="col-12 d-flex justify-content-between align-items-end flex-wrap gap-3 p-3 bg-light rounded border">
-                            <div>
-                                <div class="form-label fw-semibold mb-1">Xác nhận</div>
-                                <th:block th:replace="~{fragments/finance-signature :: sigField('spDetail', null)}"></th:block>
-                            </div>
-                            <th:block th:replace="~{fragments/finance-signature :: sigMirror('spDetail', null, 'Người lập phiếu', '(Chữ Ký, Họ Và Tên)', ${displayName != null and !displayName.isBlank() ? displayName : (loggedInUser != null ? loggedInUser.username : 'Kế toán')})}"></th:block>
-                        </div>
                     </div>
                 </div>
                 <div class="modal-footer bg-light">
@@ -757,10 +743,6 @@
                     <div class="col-6"><span class="text-muted d-block">Số tiền chi</span><strong id="dvAmount" class="text-success fs-6"></strong></div>
                     <div class="col-6"><span class="text-muted d-block">Số chứng từ / UNC</span><strong id="dvRef"></strong></div>
                     <div class="col-6"><span class="text-muted d-block">Người lập phiếu</span><strong id="dvPaidBy"></strong></div>
-                    <div class="col-6" id="dvSignatureWrap" style="display: none;">
-                        <span class="text-muted d-block">Chữ ký xác nhận</span>
-                        <img id="dvSignatureImg" src="" alt="Chữ ký xác nhận" class="mt-1 border rounded p-1 bg-white" style="max-height: 54px; max-width: 170px; object-fit: contain;">
-                    </div>
                     <div class="col-12 pt-2 border-top">
                         <span class="text-muted d-block">Ghi chú</span>
                         <div id="dvNotes" class="p-2 bg-light rounded border mt-1" style="white-space: pre-wrap;">—</div>
@@ -822,9 +804,6 @@
         clearDpError();
         const form = document.getElementById('detailPayForm');
         if (form) form.reset();
-        if (typeof window.resetFinanceSignature === 'function') {
-            window.resetFinanceSignature('spDetail', '');
-        }
 
         const dateEl = document.getElementById('dpPaymentDate');
         if (dateEl) {
@@ -852,9 +831,6 @@
         if (typeof window.initCashierMoneyInputs === 'function') {
             window.initCashierMoneyInputs(modalEl);
         }
-        if (typeof window.initFinanceSignatures === 'function') {
-            window.initFinanceSignatures(modalEl);
-        }
     }
 
     function openDetailPayModalForReceipt(btn) {
@@ -876,17 +852,6 @@
         document.getElementById('dvAmount').textContent = d.amount || '0 đ';
         document.getElementById('dvRef').textContent = d.ref || '—';
         document.getElementById('dvPaidBy').textContent = d.paidBy || '—';
-        const sigWrap = document.getElementById('dvSignatureWrap');
-        const sigImg = document.getElementById('dvSignatureImg');
-        if (sigWrap && sigImg) {
-            if (d.signatureUrl && d.signatureUrl.trim() !== '') {
-                sigImg.src = d.signatureUrl.trim();
-                sigWrap.style.display = 'block';
-            } else {
-                sigImg.src = '';
-                sigWrap.style.display = 'none';
-            }
-        }
         document.getElementById('dvNotes').textContent = d.notes && d.notes.trim() ? d.notes : 'Không có ghi chú';
 
         const modalEl = document.getElementById('detailVoucherModal');
@@ -939,7 +904,6 @@
                     : Number(String(rawAmount || '').replace(/,/g, ''));
                 const referenceNo = document.getElementById('dpRefInput')?.value?.trim() || null;
                 const notes = document.getElementById('dpNotesInput')?.value?.trim() || null;
-                const signatureData = dpForm.querySelector('[data-fin-sig-field="spDetail"] input[name="signatureData"]')?.value?.trim() || null;
 
                 if (!paymentDate) {
                     showDpError('Vui lòng chọn ngày thanh toán.');
@@ -986,8 +950,7 @@
                             paymentMethod,
                             referenceNo,
                             notes,
-                            clientRequestId,
-                            signatureData
+                            clientRequestId
                         })
                     });
 
