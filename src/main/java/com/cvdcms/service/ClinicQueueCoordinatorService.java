@@ -927,10 +927,13 @@ public class ClinicQueueCoordinatorService {
             bannerText = calledSummary != null
                     ? baseReopen + " (Giữ lượt " + calledSummary.displayNumber() + " – " + calledSummary.patientName() + ")"
                     : baseReopen + " (Chờ hoàn tất lại)";
+        } else if (inServiceSummary != null) {
+            String baseInService = "Đang khám " + inServiceSummary.displayNumber() + " – " + inServiceSummary.patientName();
+            bannerText = calledSummary != null
+                    ? baseInService + " (Hoàn tất ca này để gọi tiếp lượt " + calledSummary.displayNumber() + " – " + calledSummary.patientName() + ")"
+                    : baseInService;
         } else if (calledSummary != null) {
             bannerText = "Đang gọi " + calledSummary.displayNumber() + " – " + calledSummary.patientName();
-        } else if (inServiceSummary != null) {
-            bannerText = "Đang khám " + inServiceSummary.displayNumber() + " – " + inServiceSummary.patientName();
         } else if (waitingList.isEmpty()) {
             if (earlyWaitingCount > 0) {
                 bannerText = "Chưa có lượt đủ điều kiện gọi (" + earlyWaitingCount + " bệnh nhân đến sớm đang chờ tới giờ hẹn)";

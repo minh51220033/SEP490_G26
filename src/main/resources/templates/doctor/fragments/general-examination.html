@@ -751,18 +751,62 @@
             document.getElementById('generalExamEditActions')?.classList.add('d-none');
         };
 
-        const ALLERGY_PRESETS = [
-            'Penicillin',
-            'Amoxicillin',
-            'Lidocain (Thuốc tê nha khoa)',
-            'Aspirin',
-            'Ibuprofen (NSAIDs)',
-            'Paracetamol',
-            'Metronidazol',
-            'Cephalosporin',
-            'Clindamycin',
-            'Latex (Găng tay cao su)'
-        ];
+        // Danh sách gợi ý dị ứng thuốc lấy trực tiếp từ danh mục thuốc trong kho (BE: activeMedications)
+        const RAW_ACTIVE_MEDICATIONS = /*[[${activeMedications}]]*/ [];
+        const ALLERGY_PRESETS = (function buildMedicationAllergyPresets(meds) {
+            const seen = new Set();
+            const out = [];
+            const pushUnique = (val) => {
+                const s = String(val || '').trim();
+                if (!s) return;
+                const key = s.toLowerCase();
+                if (seen.has(key)) return;
+                seen.add(key);
+                out.push(s);
+            };
+            if (Array.isArray(meds)) {
+                meds.forEach(m => {
+                    if (!m) return;
+                    pushUnique(m.drugName);
+                    pushUnique(m.activeIngredient);
+                });
+            }
+            return out;
+        })(RAW_ACTIVE_MEDICATIONS);
+
+        // Fallback gọi API kho thuốc nếu fragment được nhúng ở màn chưa truyền activeMedications
+        (async function ensureAllergyPresetsFromApi() {
+            if (ALLERGY_PRESETS.length > 0) return;
+            try {
+                const visitId = /*[[${visit != null ? visit.visitId : null}]]*/ null;
+                const url = visitId
+                    ? `/api/doctor/medications/catalog?visitId=${encodeURIComponent(visitId)}`
+                    : '/api/doctor/medications/catalog';
+                const res = await fetch(url);
+                if (!res.ok) return;
+                const meds = await res.json();
+                if (!Array.isArray(meds)) return;
+                const seen = new Set(ALLERGY_PRESETS.map(x => x.toLowerCase()));
+                meds.forEach(m => {
+                    if (!m) return;
+                    [m.drugName, m.activeIngredient].forEach(val => {
+                        const s = String(val || '').trim();
+                        if (s && !seen.has(s.toLowerCase())) {
+                            seen.add(s.toLowerCase());
+                            ALLERGY_PRESETS.push(s);
+                        }
+                    });
+                });
+            } catch (_) { }
+        })();
+
+        function escapeAllergyHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
 
         function renderAllergyDropdownItems(query) {
             const menu = document.getElementById('allergyDropdownMenu');
@@ -772,14 +816,14 @@
                 ? ALLERGY_PRESETS.filter(item => item.toLowerCase().includes(q))
                 : ALLERGY_PRESETS;
             if (matched.length === 0) {
-                menu.innerHTML = '<div class="px-3 py-2 text-muted small">Không có trong gợi ý — bạn có thể nhập trực tiếp nội dung này.</div>';
+                menu.innerHTML = '<div class="px-3 py-2 text-muted small">Không có trong danh mục thuốc — bạn có thể nhập trực tiếp nội dung này.</div>';
                 return;
             }
             menu.innerHTML = matched.map(item => `
                 <button type="button"
                         class="dropdown-item py-2 px-3 small text-dark text-wrap"
-                        onmousedown="selectAllergyPreset('${item.replace(/'/g, "\\'")}', event)">
-                    ${item}
+                        onmousedown="selectAllergyPreset('${item.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}', event)">
+                    ${escapeAllergyHtml(item)}
                 </button>
             `).join('');
         }
@@ -1011,6 +1055,43 @@
             const editBtn = document.getElementById('btnOpenGeneralExamEdit');
             if (editBtn && (symVal || assVal)) {
                 editBtn.innerHTML = '<i class="bi bi-pencil-square"></i><span>Chỉnh sửa</span>';
+            }
+
+            // Đồng bộ tức thì sang tab Thông tin bệnh nhân (#tab-patient-info) không cần F5
+            const allergyTxtSync = (document.getElementById('allergyDetailsInput')?.value || '').trim();
+            const allergyBadge = document.getElementById('patientInfoAllergyBadge');
+            if (allergyBadge) {
+                if (allergyTxtSync) {
+                    allergyBadge.className = 'badge ms-1 bg-danger-subtle text-danger border border-danger-subtle';
+                    allergyBadge.textContent = allergyTxtSync;
+                } else {
+                    allergyBadge.className = 'badge ms-1 bg-success-subtle text-success border border-success-subtle';
+                    allergyBadge.textContent = 'Không có dị ứng';
+                }
+            }
+            const cardioOn = !!document.getElementById('cardioCheck')?.checked;
+            const cardioEl = document.getElementById('patientInfoCardioText');
+            if (cardioEl) {
+                cardioEl.className = cardioOn ? 'text-danger fw-semibold' : '';
+                cardioEl.textContent = cardioOn ? 'Có bệnh tim mạch' : 'Bình thường';
+            }
+            const underlyingParts = [];
+            if (document.getElementById('diabetesCheck')?.checked) underlyingParts.push('Đái tháo đường');
+            if (document.getElementById('bleedingCheck')?.checked) underlyingParts.push('Rối loạn đông máu');
+            if (document.getElementById('pregnantCheck')?.checked) underlyingParts.push('Mang thai / Cho con bú');
+            const extraUnderlying = (document.getElementById('underlyingDetailsInput')?.value || '').trim();
+            if (extraUnderlying && !/^không(\s+có)?$/i.test(extraUnderlying)) {
+                underlyingParts.push(extraUnderlying);
+            }
+            const underlyingEl = document.getElementById('patientInfoUnderlyingText');
+            if (underlyingEl) {
+                if (underlyingParts.length > 0) {
+                    underlyingEl.className = 'text-warning-emphasis fw-semibold';
+                    underlyingEl.textContent = underlyingParts.join('; ');
+                } else {
+                    underlyingEl.className = '';
+                    underlyingEl.textContent = 'Sức khỏe bình thường';
+                }
             }
         };
     </script>
