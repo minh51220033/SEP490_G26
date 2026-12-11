@@ -1,6 +1,8 @@
 package com.cvdcms.entity;
 
 import com.cvdcms.entity.enums.TreatmentPlanInstallmentStatus;
+import com.cvdcms.entity.enums.TreatmentPlanItemStatus;
+import com.cvdcms.entity.enums.TreatmentPlanStageStatus;
 import com.cvdcms.entity.enums.TreatmentPlanStatus;
 import com.cvdcms.entity.vo.TreatmentPlanInstallmentVO;
 import com.cvdcms.entity.vo.TreatmentPlanStageVO;
@@ -185,6 +187,36 @@ public class TreatmentPlan {
     }
 
     public void hydrateStagesAndInstallments() {
+        // Fallback cho dữ liệu cũ/seed nếu stages_meta_json bị rỗng nhưng treatment_plan_items có dữ liệu
+        if ((this.stagesMeta == null || this.stagesMeta.isEmpty()) && this.items != null && !this.items.isEmpty()) {
+            java.util.Map<Integer, List<TreatmentPlanItem>> grouped = new java.util.TreeMap<>();
+            for (TreatmentPlanItem it : this.items) {
+                if (it == null) continue;
+                Integer order = it.getStageOrder() != null ? it.getStageOrder() : 1;
+                grouped.computeIfAbsent(order, k -> new ArrayList<>()).add(it);
+            }
+            List<TreatmentPlanStageVO> rebuilt = new ArrayList<>();
+            for (java.util.Map.Entry<Integer, List<TreatmentPlanItem>> entry : grouped.entrySet()) {
+                List<TreatmentPlanItem> stageItems = entry.getValue();
+                stageItems.sort(Comparator.comparing(TreatmentPlanItem::getPlanItemId, Comparator.nullsLast(Comparator.naturalOrder())));
+                TreatmentPlanItem first = stageItems.get(0);
+                TreatmentPlanStageVO vo = new TreatmentPlanStageVO();
+                vo.setStageOrder(entry.getKey());
+                vo.setStageName(first.getStageName() != null && !first.getStageName().isBlank()
+                        ? first.getStageName()
+                        : ("Giai đoạn " + entry.getKey()));
+                vo.setExpectedEndDate(first.getStageExpectedDate());
+                boolean allDone = stageItems.stream().allMatch(i -> i.getStatus() == TreatmentPlanItemStatus.COMPLETED);
+                boolean anyStarted = stageItems.stream().anyMatch(i ->
+                        i.getStatus() == TreatmentPlanItemStatus.IN_PROGRESS || i.getStatus() == TreatmentPlanItemStatus.COMPLETED);
+                vo.setStatus(allDone ? TreatmentPlanStageStatus.COMPLETED
+                        : (anyStarted ? TreatmentPlanStageStatus.IN_PROGRESS : TreatmentPlanStageStatus.PENDING));
+                vo.setPlan(this);
+                vo.setItems(stageItems);
+                rebuilt.add(vo);
+            }
+            this.stagesMeta = rebuilt;
+        }
         if (this.stagesMeta != null) {
             for (TreatmentPlanStageVO st : this.stagesMeta) {
                 if (st == null) continue;

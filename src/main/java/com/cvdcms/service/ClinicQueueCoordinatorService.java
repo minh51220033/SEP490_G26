@@ -961,7 +961,7 @@ public class ClinicQueueCoordinatorService {
                 inServiceSummary,
                 calledSummary,
                 waitingList.size(),
-                reopenedActiveVisit == null && (calledSummary != null || inServiceSummary != null || hasCallableWaiting),
+                reopenedActiveVisit != null || calledSummary != null || inServiceSummary != null || hasCallableWaiting,
                 calledSummary != null && inServiceSummary == null && reopenedActiveVisit == null,
                 bannerText,
                 emergencyAlerts);
@@ -1038,14 +1038,16 @@ public class ClinicQueueCoordinatorService {
             return new EnterExamResult(activeVisit, activeTicket, urlIdCodec.encodeVisit(activeVisit.getVisitId()), true);
         }
 
-        // 1b. Bảo đảm cùng bàn khám chỉ có duy nhất 1 ca IN_EXAM/IN_TREATMENT trong ngày (kể cả ca mở lại trước thanh toán)
+        // 1b. Nếu đang có ca IN_EXAM/IN_TREATMENT mở lại trong ngày, bấm Vào khám sẽ mở thẳng lại ca đó để hoàn tất
         List<Visit> activeDoctorVisits = findActiveExamsForDoctorToday(branchId, doctorId, today);
         if (!activeDoctorVisits.isEmpty()) {
             Visit reopenedActive = activeDoctorVisits.get(0);
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Bàn khám hiện đang mở lại ca " + reopenedActive.getVisitCode()
-                            + " (" + patientName(reopenedActive)
-                            + "). Vui lòng hoàn tất lại ca này trước khi bấm Vào khám lượt tiếp theo.");
+            QueueTicket reopenedTicket = doctorTickets.stream()
+                    .filter(t -> t.getVisit() != null && reopenedActive.getVisitId().equals(t.getVisit().getVisitId()))
+                    .findFirst()
+                    .orElse(null);
+            examinations.ensureForAssignedVisit(reopenedActive.getVisitId());
+            return new EnterExamResult(reopenedActive, reopenedTicket, urlIdCodec.encodeVisit(reopenedActive.getVisitId()), true);
         }
 
         // 1c. Chặn vào ca khám mới nếu bác sĩ chưa chấm công vào ca trực (hoặc ca trực chưa mở/đã kết thúc)
