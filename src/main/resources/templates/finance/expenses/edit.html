@@ -324,14 +324,6 @@
                                         <small class="text-muted d-block mt-1">Thông tin sửa đổi, người sửa và lý do sẽ được lưu vĩnh viễn trong vết kiểm toán.</small>
                                     </div>
                                 </div>
-
-                                <!-- Chữ ký xác nhận (bên trái) -->
-                                <div class="col-12 d-flex justify-content-end mt-2">
-                                    <div class="text-center">
-                                        <div class="exp-field-label mb-1">Xác nhận</div>
-                                        <th:block th:replace="~{fragments/finance-signature :: sigField('expense', ${expense.signatureUrl})}"></th:block>
-                                    </div>
-                                </div>
                             </div>
                         </div>
 
@@ -369,8 +361,6 @@
                                 </div>
 
                                 <div class="exp-preview-divider"></div>
-
-                                <th:block th:replace="~{fragments/finance-signature :: sigMirror('expense', ${expense.signatureUrl}, 'Người lập phiếu', '(Chữ Ký, Họ Và Tên)', ${displayName != null and !displayName.isBlank() ? displayName : (loggedInUser != null ? loggedInUser.username : 'Nhân viên')})}"></th:block>
 
                                 <div class="exp-preview-notes">
                                     <strong class="text-dark">Ghi chú:</strong>

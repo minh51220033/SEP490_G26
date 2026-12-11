@@ -267,7 +267,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-    function openCreateModal() {
+    window.openCreateModal = function () {
         document.getElementById('tierForm').reset();
         document.getElementById('tierModalLabel').innerHTML = '<i class="bi bi-award text-warning me-2"></i>Thêm hạng thành viên mới';
         document.getElementById('modalTierId').value = '';
@@ -282,12 +282,12 @@
         document.getElementById('modalIsActive').checked = true;
 
         const modalEl = document.getElementById('tierModal');
-        if (window.bootstrap && bootstrap.Modal) {
+        if (modalEl && window.bootstrap && bootstrap.Modal) {
             bootstrap.Modal.getOrCreateInstance(modalEl).show();
         }
-    }
+    };
 
-    function openEditModal(btn) {
+    window.openEditModal = function (btn) {
         document.getElementById('tierModalLabel').innerHTML = '<i class="bi bi-pencil-square text-primary me-2"></i>Chỉnh sửa hạng thành viên';
         document.getElementById('modalTierId').value = btn.getAttribute('data-id') || '';
         document.getElementById('modalTierCode').value = btn.getAttribute('data-code') || '';
@@ -301,10 +301,10 @@
         document.getElementById('modalIsActive').checked = btn.getAttribute('data-active') === 'true';
 
         const modalEl = document.getElementById('tierModal');
-        if (window.bootstrap && bootstrap.Modal) {
+        if (modalEl && window.bootstrap && bootstrap.Modal) {
             bootstrap.Modal.getOrCreateInstance(modalEl).show();
         }
-    }
+    };
 </script>
 
 <script th:if="${formTier != null}" th:inline="javascript">
