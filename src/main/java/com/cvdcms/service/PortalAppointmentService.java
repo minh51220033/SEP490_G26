@@ -106,7 +106,15 @@ public class PortalAppointmentService {
             Long branchId, String branchName, Long requestedDoctorId, String requestedDoctorName,
             String serviceName, LocalDate date, PreferredSession session, String symptoms,
             AppointmentStatus status, int rescheduleCount, String cancelReason, LocalDateTime createdAt,
-            LocalTime expectedTime, Integer durationMinutes) {}
+            LocalTime expectedTime, Integer durationMinutes) {
+        public String getAppointmentToken() {
+            return com.cvdcms.security.UrlIdCodec.shared().encodeAppointment(id);
+        }
+
+        public String getPatientToken() {
+            return com.cvdcms.security.UrlIdCodec.shared().encodePatient(profileId);
+        }
+    }
     public record HistoryView(String action, String oldValue, String newValue, String reason,
                               LocalDateTime createdAt) {}
     public record Detail(AppointmentView appointment, List<HistoryView> history) {}

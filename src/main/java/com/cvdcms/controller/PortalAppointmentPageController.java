@@ -1,6 +1,7 @@
 package com.cvdcms.controller;
 
 import com.cvdcms.security.PortalAccess;
+import com.cvdcms.security.UrlIdCodec;
 import com.cvdcms.service.PortalAppointmentService;
 
 import jakarta.servlet.http.HttpSession;
@@ -26,6 +27,13 @@ public class PortalAppointmentPageController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.repository.UserRepository userRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private UrlIdCodec urlIdCodec = UrlIdCodec.shared();
+
+    private UrlIdCodec codec() {
+        return urlIdCodec != null ? urlIdCodec : UrlIdCodec.shared();
+    }
+
     public PortalAppointmentPageController(PortalAccess access, PortalAppointmentService appointments) {
         this.access = access; this.appointments = appointments;
     }
@@ -41,9 +49,11 @@ public class PortalAppointmentPageController {
 
     @GetMapping("/new")
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
-    public String newAppointment(HttpSession session, Model model, @RequestParam(required = false) Long profileId) {
+    public String newAppointment(HttpSession session, Model model,
+            @RequestParam(name = "profileId", required = false) String profileRef) {
         access.requireUser(session);
-        model.addAttribute("selectedProfileId", profileId);
+        Long profileId = (profileRef == null || profileRef.isBlank()) ? null : codec().decodePatientOrThrow(profileRef);
+        model.addAttribute("selectedProfileId", profileId != null ? codec().encodePatient(profileId) : null);
         model.addAttribute("defaultBranchId", resolveDefaultBranchId(session, profileId));
         return "portal/appointments/form";
     }
@@ -91,17 +101,19 @@ public class PortalAppointmentPageController {
         return branchAttr instanceof Long id ? id : null;
     }
 
-    @GetMapping("/{id}")
-    public String detail(HttpSession session, @PathVariable Long id, Model model) {
+    @GetMapping("/{appointmentRef}")
+    public String detail(HttpSession session, @PathVariable String appointmentRef, Model model) {
+        Long id = codec().decodeAppointmentOrThrow(appointmentRef);
         appointments.detail(session, id);
-        model.addAttribute("appointmentId", id);
+        model.addAttribute("appointmentId", codec().encodeAppointment(id));
         return "portal/appointments/detail";
     }
 
-    @GetMapping("/{id}/change")
-    public String change(HttpSession session, @PathVariable Long id, Model model) {
+    @GetMapping("/{appointmentRef}/change")
+    public String change(HttpSession session, @PathVariable String appointmentRef, Model model) {
+        Long id = codec().decodeAppointmentOrThrow(appointmentRef);
         appointments.detail(session, id);
-        model.addAttribute("appointmentId", id);
+        model.addAttribute("appointmentId", codec().encodeAppointment(id));
         return "portal/appointments/form";
     }
 }

@@ -263,7 +263,23 @@ public class StaffController {
         model.addAttribute("fromItem", all.isEmpty() ? 0 : (from + 1));
         model.addAttribute("toItem", to);
 
-        model.addAttribute("assignmentsByStaff", staffService.getActiveAssignmentsByStaff());
+        java.util.Map<Long, java.util.List<StaffBranchAssignmentView>> assignmentsByStaff = staffService.getActiveAssignmentsByStaff();
+        java.util.Map<Long, String> extraBranchTitles = new java.util.HashMap<>();
+        if (assignmentsByStaff != null) {
+            assignmentsByStaff.forEach((sId, list) -> {
+                if (list != null && list.size() > 1) {
+                    String joined = list.subList(1, list.size()).stream()
+                            .map(a -> a.getBranch() != null ? a.getBranch().getBranchName() : null)
+                            .filter(n -> n != null && !n.isBlank())
+                            .collect(java.util.stream.Collectors.joining(", "));
+                    if (!joined.isBlank()) {
+                        extraBranchTitles.put(sId, "Kiêm nhiệm: " + joined);
+                    }
+                }
+            });
+        }
+        model.addAttribute("assignmentsByStaff", assignmentsByStaff);
+        model.addAttribute("extraBranchTitles", extraBranchTitles);
         model.addAttribute("keyword", keyword);
         model.addAttribute("selectedSpecialty", specialty);
         model.addAttribute("selectedStatus", status);

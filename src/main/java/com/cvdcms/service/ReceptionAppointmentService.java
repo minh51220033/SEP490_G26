@@ -403,6 +403,38 @@ public class ReceptionAppointmentService {
     }
 
     @Transactional(readOnly = true)
+    public List<ReceptionAppointmentRules.DoctorOption> branchDoctors(HttpSession session, Long branchId) {
+        PatientAccess.Scope scope = access.require(session);
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        Set<Long> targetBranchIds = new LinkedHashSet<>();
+        if (branchId != null) {
+            targetBranchIds.add(requireBranch(scope, branchId).getBranchId());
+        } else if (scope.admin()) {
+            branches.findByIsActiveTrueOrderByBranchNameAsc()
+                    .forEach(b -> targetBranchIds.add(b.getBranchId()));
+        } else if (scope.branchIds() != null && !scope.branchIds().isEmpty()) {
+            targetBranchIds.addAll(scope.branchIds());
+        } else if (scope.branchId() != null) {
+            targetBranchIds.add(scope.branchId());
+        }
+
+        return staff.findByStatus(StaffStatus.ACTIVE).stream()
+                .filter(s -> s != null && s.getStaffId() != null && isDoctorProfile(s))
+                .filter(s -> s.getActiveBranchIds(today).stream().anyMatch(targetBranchIds::contains))
+                .sorted(Comparator.comparing(StaffProfile::getFullName, String.CASE_INSENSITIVE_ORDER))
+                .map(s -> new ReceptionAppointmentRules.DoctorOption(s.getStaffId(), s.getFullName(), s.getSpecialty(), 0))
+                .toList();
+    }
+
+    private boolean isDoctorProfile(StaffProfile s) {
+        if (com.cvdcms.security.RbacCatalog.hasRole(s.getUser(), "DOCTOR", "BAC_SI")) {
+            return true;
+        }
+        String pos = s.getPositionTitle() != null ? s.getPositionTitle().toLowerCase(Locale.ROOT) : "";
+        return pos.contains("bác sĩ") || pos.contains("doctor") || pos.contains("nha sĩ");
+    }
+
+    @Transactional(readOnly = true)
     public List<SlotOption> slots(HttpSession session, Long branchId, LocalDate date,
             PreferredSession period, Long doctorId, Long serviceId, Long excludeId) {
         PatientAccess.Scope scope = access.require(session);

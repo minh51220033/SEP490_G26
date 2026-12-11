@@ -660,7 +660,7 @@ public class PortalPatientService {
                 d.name(),
                 d.fileType(),
                 d.uploadedAt(),
-                "/portal/patients/" + profileId + "/documents/" + d.id()
+                "/portal/patients/" + com.cvdcms.security.UrlIdCodec.shared().encodePatient(profileId) + "/documents/" + d.id()
         );
     }
 

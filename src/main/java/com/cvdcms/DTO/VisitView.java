@@ -25,6 +25,10 @@ public record VisitView(Long id, String code, LocalDateTime checkInAt,
         return "IN_EXAM".equalsIgnoreCase(status) || "IN_TREATMENT".equalsIgnoreCase(status);
     }
 
+    public String getVisitToken() {
+        return com.cvdcms.security.UrlIdCodec.shared().encodeVisit(id);
+    }
+
     public record VitalSignsView(Integer pulse, String bloodPressure, Double temperature,
                                  Integer respiratoryRate, Double weight) {}
 

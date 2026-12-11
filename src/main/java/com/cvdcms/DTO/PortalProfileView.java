@@ -18,4 +18,8 @@ public record PortalProfileView(Long id, String code, String avatarUrl, String f
                 p.getGuardianPhone(), p.getGuardianRelationship(), p.getIdCardNumber(),
                 p.getHealthInsuranceNumber(), self, Boolean.TRUE.equals(p.getIsDefault()), p.getStatus());
     }
+
+    public String getPatientToken() {
+        return com.cvdcms.security.UrlIdCodec.shared().encodePatient(id);
+    }
 }

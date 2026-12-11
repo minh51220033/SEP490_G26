@@ -56,15 +56,11 @@ public class ReceptionAppointmentPageController {
         }
         return "reception/appointments/dashboard";
     }
-    @GetMapping("/calendar")
-    public String calendar() { return "reception/appointments/calendar"; }
     @GetMapping("/new")
     public String create(Model model) {
         model.addAttribute("appointmentId", null);
         return "reception/appointments/form";
     }
-    @GetMapping("/no-shows")
-    public String noShows() { return "reception/appointments/no-shows"; }
     @GetMapping("/{id}")
     public String detail(HttpSession session, @PathVariable Long id, Model model) {
         appointments.detail(session, id);

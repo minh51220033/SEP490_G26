@@ -60,9 +60,13 @@ public class ReceptionAppointmentRestController {
         return appointments.slots(session, branchId, date, sessionPeriod, doctorId, serviceId, excludeAppointmentId);
     }
     @GetMapping("/doctors")
-    public List<ReceptionAppointmentRules.DoctorOption> doctors(HttpSession session, @RequestParam Long branchId,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return appointments.doctors(session, branchId, date);
+    public List<ReceptionAppointmentRules.DoctorOption> doctors(HttpSession session,
+            @RequestParam(required = false) Long branchId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        if (date != null && branchId != null) {
+            return appointments.doctors(session, branchId, date);
+        }
+        return appointments.branchDoctors(session, branchId);
     }
     @GetMapping("/dashboard")
     public ReceptionAppointmentService.Dashboard dashboard(HttpSession session,

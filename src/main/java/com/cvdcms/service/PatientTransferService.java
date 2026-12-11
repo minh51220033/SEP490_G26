@@ -235,6 +235,10 @@ public class PatientTransferService {
         audit.save(log);
     }
 
-    public record TransferStarted(Long requestId, String targetEmail, boolean existingAccount) {}
+    public record TransferStarted(Long requestId, String targetEmail, boolean existingAccount) {
+        public String getRequestToken() {
+            return com.cvdcms.security.UrlIdCodec.shared().encodeTransfer(requestId);
+        }
+    }
     public record TransferCompleted(Long profileId, Long targetAccountId, String targetEmail) {}
 }

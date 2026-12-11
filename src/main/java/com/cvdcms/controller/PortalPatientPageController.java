@@ -4,6 +4,7 @@ import com.cvdcms.DTO.PortalProfileView;
 import com.cvdcms.DTO.TransferConfirmForm;
 import com.cvdcms.DTO.TransferStartForm;
 import com.cvdcms.security.PortalAccess;
+import com.cvdcms.security.UrlIdCodec;
 import com.cvdcms.service.PatientTransferService;
 import com.cvdcms.service.PortalPatientService;
 
@@ -26,6 +27,13 @@ public class PortalPatientPageController {
     private final PatientTransferService transfers;
     private final PortalAccess access;
     private final InvoiceRepository invoiceRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private UrlIdCodec urlIdCodec = UrlIdCodec.shared();
+
+    private UrlIdCodec codec() {
+        return urlIdCodec != null ? urlIdCodec : UrlIdCodec.shared();
+    }
 
     public PortalPatientPageController(PortalPatientService patients, PatientTransferService transfers,
                                        PortalAccess access, InvoiceRepository invoiceRepository) {
@@ -54,16 +62,18 @@ public class PortalPatientPageController {
         return "portal/records/form";
     }
 
-    @GetMapping("/{id}/edit")
-    public String edit(HttpSession session, @PathVariable Long id, Model model) {
+    @GetMapping("/{patientRef}/edit")
+    public String edit(HttpSession session, @PathVariable String patientRef, Model model) {
+        Long id = codec().decodePatientOrThrow(patientRef);
         PortalProfileView record = patients.get(session, id);
         model.addAttribute("record", record);
         model.addAttribute("branches", patients.branches(session));
         return "portal/records/form";
     }
 
-    @GetMapping("/{id}")
-    public String detail(HttpSession session, @PathVariable Long id, Model model) {
+    @GetMapping("/{patientRef}")
+    public String detail(HttpSession session, @PathVariable String patientRef, Model model) {
+        Long id = codec().decodePatientOrThrow(patientRef);
         var overview = patients.overview(session, id);
         model.addAttribute("overview", overview);
         model.addAttribute("record", patients.get(session, id));
@@ -74,28 +84,33 @@ public class PortalPatientPageController {
         return "portal/records/detail";
     }
 
-    @GetMapping("/{id}/visits/{visitId}")
-    public String visit(HttpSession session, @PathVariable Long id, @PathVariable Long visitId, Model model) {
+    @GetMapping("/{patientRef}/visits/{visitRef}")
+    public String visit(HttpSession session, @PathVariable String patientRef, @PathVariable String visitRef, Model model) {
+        Long id = codec().decodePatientOrThrow(patientRef);
+        Long visitId = codec().decodeVisitOrThrow(visitRef);
         model.addAttribute("record", patients.get(session, id));
         model.addAttribute("detail", patients.visit(session, id, visitId));
         return "portal/records/visit";
     }
 
-    @GetMapping("/{id}/transfer")
-    public String transfer(HttpSession session, @PathVariable Long id, Model model) {
+    @GetMapping("/{patientRef}/transfer")
+    public String transfer(HttpSession session, @PathVariable String patientRef, Model model) {
+        Long id = codec().decodePatientOrThrow(patientRef);
         PortalProfileView record = patients.get(session, id);
         if (record.self()) throw new ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT);
         model.addAttribute("record", record);
         return "portal/records/transfer";
     }
 
-    @PostMapping("/{id}/transfer")
-    public String startTransfer(HttpSession session, @PathVariable Long id,
+    @PostMapping("/{patientRef}/transfer")
+    public String startTransfer(HttpSession session, @PathVariable String patientRef,
             @Valid @ModelAttribute TransferStartForm form, BindingResult errors, Model model) {
+        Long id = codec().decodePatientOrThrow(patientRef);
         if (!errors.hasErrors()) {
             try {
                 var started = transfers.start(session, id, form);
-                return "redirect:/portal/records/" + id + "/transfer/" + started.requestId();
+                return "redirect:/portal/records/" + codec().encodePatient(id)
+                        + "/transfer/" + codec().encodeTransfer(started.requestId());
             } catch (ResponseStatusException ex) {
                 model.addAttribute("error", ex.getReason());
             }
@@ -104,18 +119,22 @@ public class PortalPatientPageController {
         return "portal/records/transfer";
     }
 
-    @GetMapping("/{id}/transfer/{requestId}")
-    public String verifyTransfer(HttpSession session, @PathVariable Long id,
-            @PathVariable Long requestId, Model model) {
+    @GetMapping("/{patientRef}/transfer/{requestRef}")
+    public String verifyTransfer(HttpSession session, @PathVariable String patientRef,
+            @PathVariable String requestRef, Model model) {
+        Long id = codec().decodePatientOrThrow(patientRef);
+        Long requestId = codec().decodeTransferOrThrow(requestRef);
         model.addAttribute("record", patients.get(session, id));
         model.addAttribute("request", transfers.inspect(session, id, requestId));
         return "portal/records/transfer-confirm";
     }
 
-    @PostMapping("/{id}/transfer/{requestId}")
-    public String confirmTransfer(HttpSession session, @PathVariable Long id,
-            @PathVariable Long requestId, @Valid @ModelAttribute TransferConfirmForm form,
+    @PostMapping("/{patientRef}/transfer/{requestRef}")
+    public String confirmTransfer(HttpSession session, @PathVariable String patientRef,
+            @PathVariable String requestRef, @Valid @ModelAttribute TransferConfirmForm form,
             BindingResult errors, Model model, RedirectAttributes redirect) {
+        Long id = codec().decodePatientOrThrow(patientRef);
+        Long requestId = codec().decodeTransferOrThrow(requestRef);
         if (!errors.hasErrors()) {
             try {
                 PortalProfileView record = patients.get(session, id);

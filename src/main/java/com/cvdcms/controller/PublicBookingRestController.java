@@ -173,6 +173,7 @@ public class PublicBookingRestController {
                 if (!"ACTIVE".equalsIgnoreCase(p.status())) continue;
                 Map<String, Object> item = new HashMap<>();
                 item.put("id", p.id());
+                item.put("patientToken", com.cvdcms.security.UrlIdCodec.shared().encodePatient(p.id()));
                 item.put("code", p.code());
                 item.put("fullName", p.fullName());
                 item.put("phoneNumber", p.phoneNumber());
@@ -190,6 +191,7 @@ public class PublicBookingRestController {
                 if (!"ACTIVE".equalsIgnoreCase(p.getStatus())) continue;
                 Map<String, Object> item = new HashMap<>();
                 item.put("id", p.getProfileId());
+                item.put("patientToken", com.cvdcms.security.UrlIdCodec.shared().encodePatient(p.getProfileId()));
                 item.put("code", p.getPatientCode());
                 item.put("fullName", p.getFullName());
                 item.put("phoneNumber", p.getPhoneNumber());
@@ -771,6 +773,7 @@ public class PublicBookingRestController {
         Map<String, Object> resp = new HashMap<>();
         resp.put("success", true);
         resp.put("appointmentId", result.appointmentId());
+        resp.put("appointmentToken", com.cvdcms.security.UrlIdCodec.shared().encodeAppointment(result.appointmentId()));
         resp.put("appointmentCode", result.appointmentCode());
         resp.put("consultationMode", false);
         resp.put("idempotentReplay", result.idempotentReplay());
@@ -846,6 +849,7 @@ public class PublicBookingRestController {
                 Map<String, Object> replayResp = new HashMap<>();
                 replayResp.put("success", true);
                 replayResp.put("appointmentId", existing.getAppointmentId());
+                replayResp.put("appointmentToken", com.cvdcms.security.UrlIdCodec.shared().encodeAppointment(existing.getAppointmentId()));
                 replayResp.put("appointmentCode", existing.getAppointmentCode());
                 replayResp.put("branchId", branch.getBranchId());
                 replayResp.put("branchName", branch.getBranchName());
@@ -983,6 +987,7 @@ public class PublicBookingRestController {
         Map<String, Object> resp = new HashMap<>();
         resp.put("success", true);
         resp.put("appointmentId", appointment.getAppointmentId());
+        resp.put("appointmentToken", com.cvdcms.security.UrlIdCodec.shared().encodeAppointment(appointment.getAppointmentId()));
         resp.put("appointmentCode", appointmentCode);
         resp.put("branchId", branch.getBranchId());
         resp.put("branchName", branch.getBranchName());
