@@ -19,14 +19,17 @@
         <main class="app-content finance-page expense-income-page">
             <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-3" role="alert">
                 <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}"></span>
+                <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-1] [Nút] Đóng thông báo thành công | [Thuần FE: Bootstrap đóng alert thông báo thành công (data-bs-dismiss="alert")] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}"></span>
+                <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-2] [Nút] Đóng thông báo lỗi | [Thuần FE: Bootstrap đóng alert thông báo lỗi (data-bs-dismiss="alert")] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             <div id="spPageToast" class="alert alert-success alert-dismissible fade show mb-3" role="alert" style="display: none;">
                 <i class="bi bi-check-circle-fill me-2"></i><span id="spPageToastText"></span>
+                <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-3] [Nút] Đóng thông báo nhanh (Toast) | [Thuần FE: ẩn khối #spPageToast] -->
                 <button type="button" class="btn-close" onclick="document.getElementById('spPageToast').style.display='none'" aria-label="Close"></button>
             </div>
 
@@ -63,6 +66,7 @@
 
                 <!-- Bộ lọc chuẩn CV-DCMS -->
                 <div class="fin-card fin-filter-container">
+                    <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-4] [Bộ lọc] Bộ lọc công nợ & lịch sử thanh toán NCC | [Nối BE: GET /supplier-payments -> SupplierPaymentPageController#listSupplierPayments() -> SupplierPaymentServiceImpl#getDebtSummariesForFinance(), searchPaymentsForFinance() | SupplierDebtSummaryDTO, SupplierPaymentResponseDTO] -->
                     <form th:action="@{/supplier-payments}" method="get" id="spFilterForm" class="fin-filter-bar">
                         <input type="hidden" name="size" th:value="${pageSize}">
                         <input type="hidden" name="page" value="0">
@@ -74,6 +78,7 @@
                         </div>
 
                         <div class="fin-form-group">
+                            <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-5] [Bộ lọc] Chọn chi nhánh tính công nợ (tự động submit) | [Nối BE: GET /supplier-payments -> SupplierPaymentPageController#listSupplierPayments() -> SupplierPaymentServiceImpl#getDebtSummariesForFinance(), searchPaymentsForFinance() | SupplierDebtSummaryDTO, SupplierPaymentResponseDTO] -->
                             <select id="branchSelect" name="branchId" class="fin-select" title="Chi nhánh tính công nợ"
                                     onchange="this.form.submit()">
                                 <option th:each="b : ${branches}" th:value="${b.branchId}" th:text="${b.branchName}"
@@ -109,9 +114,11 @@
                         </div>
 
                         <div class="d-flex gap-2 align-items-center ms-auto">
+                            <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-6] [Nút] Lọc dữ liệu | [Nối BE: GET /supplier-payments -> SupplierPaymentPageController#listSupplierPayments() -> SupplierPaymentServiceImpl#getDebtSummariesForFinance(), searchPaymentsForFinance() | SupplierDebtSummaryDTO, SupplierPaymentResponseDTO] -->
                             <button type="submit" class="fin-btn fin-btn-primary">
                                 <i class="bi bi-search"></i> Lọc dữ liệu
                             </button>
+                            <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-7] [Link] Đặt lại | [Nối BE: GET /supplier-payments -> SupplierPaymentPageController#listSupplierPayments() -> SupplierPaymentServiceImpl#getDebtSummariesForFinance(), searchPaymentsForFinance() | SupplierDebtSummaryDTO, SupplierPaymentResponseDTO] -->
                             <a th:href="@{/supplier-payments(branchId=${selectedBranchId})}" class="fin-btn fin-btn-outline" title="Đặt lại bộ lọc">
                                 <i class="bi bi-arrow-clockwise"></i> Đặt lại
                             </a>
@@ -126,6 +133,7 @@
                             Công nợ nhà cung cấp (<span class="text-primary fw-bolder" th:text="${supplierDebts != null ? supplierDebts.size() : 0}">0</span> đối tác)
                         </div>
                         <div class="fin-topbar-right">
+                            <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-8] [Link] Lập phiếu thanh toán NCC | [Nối BE: GET /supplier-payments/create -> SupplierPaymentPageController#createSupplierPaymentPage() -> SupplierPaymentServiceImpl#getDebtSummariesForFinance() | SupplierDebtSummaryDTO] -->
                             <a th:href="@{/supplier-payments/create(branchId=${selectedBranchId})}"
                                class="fin-btn fin-btn-primary fin-btn-sm">
                                 <i class="bi bi-plus-lg"></i> Lập phiếu thanh toán NCC
@@ -160,12 +168,14 @@
                             </tr>
                             <tr th:each="s : ${supplierDebts}">
                                 <td data-column-key="supplier_code" class="fw-bold font-monospace">
+                                    <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-9] [Link] Mã NCC (Xem chi tiết công nợ NCC) | [Nối BE: GET /supplier-payments/{supplierId} -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#getSupplierDebtDetailForFinance(), searchPaymentsForFinance(), getReceiptsForFinance() | SupplierDebtSummaryDTO, SupplierPaymentResponseDTO, StockReceiptResponseDTO] -->
                                     <a th:href="@{/supplier-payments/{id}(id=${s.supplierId}, branchId=${selectedBranchId})}"
                                        class="text-primary text-decoration-none"
                                        th:text="${s.supplierCode}"
                                        title="Xem chi tiết công nợ &amp; phiếu nhập của NCC">NCC01</a>
                                 </td>
                                 <td data-column-key="supplier_name">
+                                    <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-10] [Link] Tên nhà cung cấp (Xem chi tiết công nợ NCC) | [Nối BE: GET /supplier-payments/{supplierId} -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#getSupplierDebtDetailForFinance(), searchPaymentsForFinance(), getReceiptsForFinance() | SupplierDebtSummaryDTO] -->
                                     <a th:href="@{/supplier-payments/{id}(id=${s.supplierId}, branchId=${selectedBranchId})}"
                                        class="fw-semibold text-dark text-decoration-none"
                                        th:text="${s.supplierName}">Công ty 3M</a>
@@ -191,11 +201,13 @@
                                 </td>
                                 <td data-column-key="actions" data-column-action="true" class="text-center">
                                     <div class="fin-table-actions">
+                                        <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-11] [Link] Xem chi tiết công nợ NCC (Icon mắt) | [Nối BE: GET /supplier-payments/{supplierId} -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#getSupplierDebtDetailForFinance(), searchPaymentsForFinance(), getReceiptsForFinance() | SupplierDebtSummaryDTO] -->
                                         <a th:href="@{/supplier-payments/{id}(id=${s.supplierId}, branchId=${selectedBranchId})}"
                                            class="fin-table-btn fin-table-btn-view fin-table-btn-icon"
                                            title="Xem chi tiết công nợ &amp; phiếu nhập NCC">
                                             <i class="bi bi-eye"></i>
                                         </a>
+                                        <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-12] [Link] Thanh toán | [Nối BE: GET /supplier-payments/create -> SupplierPaymentPageController#createSupplierPaymentPage() -> SupplierPaymentServiceImpl#getDebtSummariesForFinance(), getUnpaidReceiptsForFinance() | SupplierDebtSummaryDTO, StockReceiptResponseDTO] -->
                                         <a th:if="${s.remainingDebt > 0}"
                                            th:href="@{/supplier-payments/create(branchId=${selectedBranchId}, supplierId=${s.supplierId})}"
                                            class="fin-table-btn fin-table-btn-pay">
@@ -265,14 +277,10 @@
                                 <td data-column-key="reference_no" th:text="${p.referenceNo != null and !p.referenceNo.isBlank() ? p.referenceNo : '—'}">—</td>
                                 <td data-column-key="paid_by">
                                     <span th:text="${p.paidByName != null ? p.paidByName : '—'}">—</span>
-                                    <span th:if="${p.signatureUrl != null and !p.signatureUrl.isBlank()}"
-                                          class="badge bg-success-subtle text-success border border-success-subtle ms-1"
-                                          title="Kế toán đã ký xác nhận">
-                                        <i class="bi bi-patch-check-fill"></i> Đã ký
-                                    </span>
                                 </td>
                                 <td data-column-key="actions" data-column-action="true" class="text-center">
                                     <div class="fin-table-actions">
+                                        <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-13] [Nút] Xem chi tiết phiếu thanh toán (Icon mắt) | [Thuần FE: gọi openPaymentDetailModal(this) mở modal #spDetailModal] -->
                                         <button type="button"
                                                 class="fin-table-btn fin-table-btn-view fin-table-btn-icon"
                                                 th:data-code="${p.paymentCode}"
@@ -284,7 +292,6 @@
                                                 th:data-amount="${#numbers.formatDecimal(p.amount, 0, 'COMMA', 0, 'POINT')} + ' đ'"
                                                 th:data-ref="${p.referenceNo != null ? p.referenceNo : '—'}"
                                                 th:data-paid-by="${p.paidByName != null ? p.paidByName : '—'}"
-                                                th:data-signature-url="${p.signatureUrl != null ? p.signatureUrl : ''}"
                                                 th:data-notes="${p.notes != null ? p.notes : ''}"
                                                 onclick="openPaymentDetailModal(this)"
                                                 title="Xem chi tiết phiếu thanh toán">
@@ -305,6 +312,7 @@
                         <div class="cv-pagination-right">
                             <div class="cv-page-size-wrapper">
                                 <span>Số dòng/trang</span>
+                                <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-14] [Bộ lọc] Số dòng/trang | [Nối BE: GET /supplier-payments?size=...&page=0 (qua changeSpPageSize()) -> SupplierPaymentPageController#listSupplierPayments() -> SupplierPaymentServiceImpl#searchPaymentsForFinance() | SupplierPaymentResponseDTO] -->
                                 <select class="form-select form-select-sm cv-page-size-select"
                                         onchange="changeSpPageSize(this.value)" aria-label="Số dòng trên mỗi trang">
                                     <option value="10" th:selected="${pageSize == 10}">10</option>
@@ -318,18 +326,22 @@
                                 <span th:text="${(paymentPage.number + 1) * paymentPage.size > paymentPage.totalElements ? paymentPage.totalElements : (paymentPage.number + 1) * paymentPage.size}">10</span>
                             </div>
                             <div class="d-flex align-items-center gap-1" th:if="${paymentPage.totalPages > 1}">
+                                <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-15] [Link] Trang đầu | [Nối BE: GET /supplier-payments?page=0 -> SupplierPaymentPageController#listSupplierPayments() -> SupplierPaymentServiceImpl#searchPaymentsForFinance() | SupplierPaymentResponseDTO] -->
                                 <a th:href="@{/supplier-payments(branchId=${selectedBranchId}, supplierId=${selectedSupplierId}, debtStatus=${selectedDebtStatus}, keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=0)}"
                                    class="cv-nav-btn" th:classappend="${paymentPage.first} ? 'disabled'" title="Trang đầu">
                                     <i class="bi bi-chevron-bar-left"></i>
                                 </a>
+                                <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-16] [Link] Trang trước | [Nối BE: GET /supplier-payments?page=... -> SupplierPaymentPageController#listSupplierPayments() -> SupplierPaymentServiceImpl#searchPaymentsForFinance() | SupplierPaymentResponseDTO] -->
                                 <a th:href="@{/supplier-payments(branchId=${selectedBranchId}, supplierId=${selectedSupplierId}, debtStatus=${selectedDebtStatus}, keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${paymentPage.number - 1})}"
                                    class="cv-nav-btn" th:classappend="${paymentPage.first} ? 'disabled'" title="Trang trước">
                                     <i class="bi bi-chevron-left"></i>
                                 </a>
+                                <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-17] [Link] Trang sau | [Nối BE: GET /supplier-payments?page=... -> SupplierPaymentPageController#listSupplierPayments() -> SupplierPaymentServiceImpl#searchPaymentsForFinance() | SupplierPaymentResponseDTO] -->
                                 <a th:href="@{/supplier-payments(branchId=${selectedBranchId}, supplierId=${selectedSupplierId}, debtStatus=${selectedDebtStatus}, keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${paymentPage.number + 1})}"
                                    class="cv-nav-btn" th:classappend="${paymentPage.last} ? 'disabled'" title="Trang sau">
                                     <i class="bi bi-chevron-right"></i>
                                 </a>
+                                <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-18] [Link] Trang cuối | [Nối BE: GET /supplier-payments?page=... -> SupplierPaymentPageController#listSupplierPayments() -> SupplierPaymentServiceImpl#searchPaymentsForFinance() | SupplierPaymentResponseDTO] -->
                                 <a th:href="@{/supplier-payments(branchId=${selectedBranchId}, supplierId=${selectedSupplierId}, debtStatus=${selectedDebtStatus}, keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${paymentPage.totalPages - 1})}"
                                    class="cv-nav-btn" th:classappend="${paymentPage.last} ? 'disabled'" title="Trang cuối">
                                     <i class="bi bi-chevron-bar-right"></i>
@@ -351,8 +363,10 @@
                 <h5 class="modal-title fw-bold" id="supplierPaymentModalLabel">
                     <i class="bi bi-truck me-2"></i>Lập phiếu thanh toán Nhà cung cấp
                 </h5>
+                <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-19] [Nút] Đóng modal Lập phiếu thanh toán NCC | [Thuần FE: Bootstrap đóng modal #supplierPaymentModal] -->
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
+            <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-20] [Form] Lập phiếu thanh toán Nhà cung cấp (Modal AJAX) | [Nối BE: POST /supplier-payments/pay -> SupplierPaymentPageController#createSupplierPayment() -> SupplierPaymentServiceImpl#createPaymentForFinance() | SupplierPaymentCreateDTO, SupplierPaymentResponseDTO, FinancialTransaction] -->
             <form id="spCreateForm" novalidate>
                 <div class="modal-body p-4">
                     <input type="hidden" id="spBranchId" th:value="${selectedBranchId}">
@@ -381,6 +395,7 @@
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label for="spSupplierSelect" class="form-label fw-semibold">Nhà cung cấp <span class="text-danger">*</span></label>
+                            <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-21] [Bộ lọc] Chọn nhà cung cấp (nạp phiếu nhập chưa tất toán) | [Nối BE: GET /supplier-payments/api/unpaid-receipts -> SupplierPaymentPageController#getUnpaidReceipts() -> SupplierPaymentServiceImpl#getUnpaidReceiptsForFinance() | StockReceiptResponseDTO] -->
                             <select id="spSupplierSelect" class="form-select" required>
                                 <option value="">-- Chọn nhà cung cấp đang có nợ --</option>
                                 <option th:each="s : ${payableSuppliers}"
@@ -416,6 +431,7 @@
                         <div class="col-md-6">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <label for="spAmountInput" class="form-label fw-semibold m-0">Số tiền thanh toán (VNĐ) <span class="text-danger">*</span></label>
+                                <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-22] [Nút] Trả hết nợ | [Thuần FE: gọi fillMaxSupplierDebt() điền toàn bộ số nợ tối đa vào ô số tiền] -->
                                 <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none fw-semibold"
                                         onclick="fillMaxSupplierDebt()">Trả hết nợ</button>
                             </div>
@@ -434,18 +450,12 @@
                             <textarea id="spNotes" class="form-control" rows="2" maxlength="255"
                                       placeholder="Nội dung chi trả công nợ cho nhà cung cấp..."></textarea>
                         </div>
-
-                        <div class="col-12 d-flex justify-content-between align-items-end flex-wrap gap-3 p-3 bg-light rounded border">
-                            <div>
-                                <div class="form-label fw-semibold mb-1">Xác nhận</div>
-                                <th:block th:replace="~{fragments/finance-signature :: sigField('spList', null)}"></th:block>
-                            </div>
-                            <th:block th:replace="~{fragments/finance-signature :: sigMirror('spList', null, 'Người lập phiếu', '(Chữ Ký, Họ Và Tên)', ${displayName != null and !displayName.isBlank() ? displayName : (loggedInUser != null ? loggedInUser.username : 'Kế toán')})}"></th:block>
-                        </div>
                     </div>
                 </div>
                 <div class="modal-footer bg-light">
+                    <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-23] [Nút] Đóng | [Thuần FE: Bootstrap đóng modal #supplierPaymentModal] -->
                     <button type="button" class="fin-btn fin-btn-outline" data-bs-dismiss="modal">Đóng</button>
+                    <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-24] [Nút] Xác nhận thanh toán | [Nối BE: POST /supplier-payments/pay -> SupplierPaymentPageController#createSupplierPayment() -> SupplierPaymentServiceImpl#createPaymentForFinance() | SupplierPaymentCreateDTO, SupplierPaymentResponseDTO, FinancialTransaction] -->
                     <button type="submit" id="spSubmitBtn" class="fin-btn fin-btn-primary">
                         <i class="bi bi-check2-circle"></i> Xác nhận thanh toán
                     </button>
@@ -463,6 +473,7 @@
                 <h5 class="modal-title fw-bold">
                     <i class="bi bi-receipt text-primary me-2"></i>Phiếu thanh toán <span id="spdCode" class="text-primary"></span>
                 </h5>
+                <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-25] [Nút] Đóng modal Chi tiết phiếu thanh toán | [Thuần FE: Bootstrap đóng modal #spDetailModal] -->
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
@@ -475,10 +486,6 @@
                     <div class="col-6"><span class="text-muted d-block">Số tiền chi</span><strong id="spdAmount" class="text-success fs-6"></strong></div>
                     <div class="col-6"><span class="text-muted d-block">Số chứng từ / UNC</span><strong id="spdRef"></strong></div>
                     <div class="col-6"><span class="text-muted d-block">Người lập phiếu</span><strong id="spdPaidBy"></strong></div>
-                    <div class="col-6" id="spdSignatureWrap" style="display: none;">
-                        <span class="text-muted d-block">Chữ ký xác nhận</span>
-                        <img id="spdSignatureImg" src="" alt="Chữ ký xác nhận" class="mt-1 border rounded p-1 bg-white" style="max-height: 54px; max-width: 170px; object-fit: contain;">
-                    </div>
                     <div class="col-12 pt-2 border-top">
                         <span class="text-muted d-block">Ghi chú</span>
                         <div id="spdNotes" class="p-2 bg-light rounded border mt-1" style="white-space: pre-wrap;">—</div>
@@ -486,6 +493,7 @@
                 </div>
             </div>
             <div class="modal-footer bg-light">
+                <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-26] [Nút] Đóng | [Thuần FE: Bootstrap đóng modal #spDetailModal] -->
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
             </div>
         </div>
@@ -591,9 +599,6 @@
         clearSpError();
         const form = document.getElementById('spCreateForm');
         if (form) form.reset();
-        if (typeof window.resetFinanceSignature === 'function') {
-            window.resetFinanceSignature('spList', '');
-        }
         const dateEl = document.getElementById('spPaymentDate');
         if (dateEl) {
             const today = new Date().toISOString().slice(0, 10);
@@ -612,9 +617,6 @@
         }
         if (typeof window.initCashierMoneyInputs === 'function') {
             window.initCashierMoneyInputs(modalEl);
-        }
-        if (typeof window.initFinanceSignatures === 'function') {
-            window.initFinanceSignatures(modalEl);
         }
     }
 
@@ -637,17 +639,6 @@
         document.getElementById('spdAmount').textContent = d.amount || '0 đ';
         document.getElementById('spdRef').textContent = d.ref || '—';
         document.getElementById('spdPaidBy').textContent = d.paidBy || '—';
-        const sigWrap = document.getElementById('spdSignatureWrap');
-        const sigImg = document.getElementById('spdSignatureImg');
-        if (sigWrap && sigImg) {
-            if (d.signatureUrl && d.signatureUrl.trim() !== '') {
-                sigImg.src = d.signatureUrl.trim();
-                sigWrap.style.display = 'block';
-            } else {
-                sigImg.src = '';
-                sigWrap.style.display = 'none';
-            }
-        }
         document.getElementById('spdNotes').textContent = d.notes && d.notes.trim() ? d.notes : 'Không có ghi chú';
 
         const modalEl = document.getElementById('spDetailModal');
@@ -713,7 +704,6 @@
                     : Number(String(rawAmount || '').replace(/,/g, ''));
                 const referenceNo = document.getElementById('spReferenceNo')?.value?.trim() || null;
                 const notes = document.getElementById('spNotes')?.value?.trim() || null;
-                const signatureData = spForm.querySelector('[data-fin-sig-field="spList"] input[name="signatureData"]')?.value?.trim() || null;
 
                 if (!supplierId) {
                     showSpError('Vui lòng chọn nhà cung cấp cần thanh toán.');
@@ -765,8 +755,7 @@
                             paymentMethod,
                             referenceNo,
                             notes,
-                            clientRequestId,
-                            signatureData
+                            clientRequestId
                         })
                     });
 

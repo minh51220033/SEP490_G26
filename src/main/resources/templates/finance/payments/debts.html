@@ -27,6 +27,7 @@
             <div id="cashierTabContent" class="cashier-tab-content">
             <!-- Filter Bar chuẩn CV-DCMS / Daily-Visits -->
             <div class="fin-card fin-filter-container">
+                <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-1] [Form] Bộ lọc công nợ bệnh nhân (từ khóa, cơ sở, trạng thái nợ, khoảng ngày) | [Nối BE: GET /payments/debts -> PaymentPageController#listDebts() -> DebtServiceImpl#getPatientDebts() | PatientDebtSummaryDTO] -->
                 <form th:action="@{/payments/debts}" method="get" class="fin-filter-bar">
                     <input type="hidden" name="size" th:value="${pageSize}">
                     <input type="hidden" name="page" value="0">
@@ -65,7 +66,9 @@
 
                     <!-- Nút thao tác lọc -->
                     <div class="d-flex gap-2 align-items-center ms-auto">
+                        <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-2] [Nút] Tìm kiếm | [Nối BE: GET /payments/debts -> PaymentPageController#listDebts() -> DebtServiceImpl#getPatientDebts() | PatientDebtSummaryDTO] -->
                         <button type="submit" class="fin-btn fin-btn-primary"><i class="bi bi-search"></i> Tìm kiếm</button>
+                        <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-3] [Nút] Đặt lại | [Nối BE: GET /payments/debts -> PaymentPageController#listDebts() -> DebtServiceImpl#getPatientDebts() | PatientDebtSummaryDTO] -->
                         <a th:href="@{/payments/debts}" class="fin-btn fin-btn-outline" title="Đặt lại bộ lọc"><i class="bi bi-arrow-clockwise"></i> Đặt lại</a>
                     </div>
                 </form>
@@ -107,6 +110,7 @@
                                     <i class="bi bi-shield-check text-success empty-icon"></i>
                                     <h6>Kh&#244;ng c&#243; c&#244;ng n&#7907; t&#7891;n &#273;&#7885;ng</h6>
                                     <p>Hi&#7879;n kh&#244;ng c&#243; b&#7879;nh nh&#226;n n&#224;o c&#243; c&#244;ng n&#7907; vi&#7879;n ph&#237; c&#7847;n thu trong ph&#7841;m vi l&#7885;c.</p>
+                                    <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-4] [Nút] Thu tiền viện phí (trạng thái trống) | [Nối BE: GET /payments/dashboard -> PaymentPageController#patientFinancialDashboard() -> CashierOverviewServiceImpl#getPendingCashierPatients() | CashierPendingPatientDTO] -->
                                     <a th:href="@{/payments/dashboard}" class="btn btn-sm btn-outline-success">
                                         <i class="bi bi-plus-lg me-1"></i>Thu tiền viện phí
                                     </a>
@@ -118,6 +122,7 @@
                                 <strong class="text-primary" th:text="${d.patientCode}">BN000101</strong>
                             </td>
                             <td data-column-key="patient_name">
+                                <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-5] [Link] Họ và tên bệnh nhân (Xem Dashboard tài chính bệnh nhân) | [Nối BE: GET /payments/patient/{id} -> PaymentPageController#patientFinancialDashboard() -> DebtServiceImpl#getPatientDebtDetail() | PatientDebtSummaryDTO, Invoice] -->
                                 <a th:href="@{/payments/patient/{id}(id=${d.profileId})}" class="fw-bold text-dark text-decoration-none patient-name" th:text="${d.fullName}" title="Xem Chi tiết công nợ &amp; Dashboard tài chính (SCR-24.2)">Nguyễn Văn An</a>
                             </td>
                             <td data-column-key="phone" th:text="${d.phoneNumber}">0987654321</td>
@@ -136,11 +141,13 @@
                             </td>
                             <td data-column-key="actions" data-column-action="true" class="text-center">
                                 <div class="fin-table-actions">
+                                    <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-6] [Nút] Xem chi tiết công nợ (icon mắt) | [Nối BE: GET /payments/debts/{id} -> PaymentPageController#viewDebtDetail() -> CashierOverviewServiceImpl#findDebtDetail() | CashierPendingPatientDTO] -->
                                     <a class="fin-table-btn fin-table-btn-view fin-table-btn-icon"
                                        th:href="@{/payments/debts/{id}(id=${d.profileId},branchId=${selectedBranchId})}"
                                        title="Xem chi tiết công nợ">
                                         <i class="bi bi-eye"></i>
                                     </a>
+                                    <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-7] [Nút] Thu nợ (Mở modal chọn hóa đơn & thu nợ nhanh) | [Nối BE: GET /payments/api/patients/{id}/unpaid-invoices -> PaymentPageController#getPatientUnpaidInvoices() -> DebtServiceImpl#getUnpaidInvoicesForPatient() | Invoice] -->
                                     <button type="button"
                                             class="fin-table-btn fin-table-btn-pay"
                                             th:data-profile-id="${d.profileId}"
@@ -168,6 +175,7 @@
                     <div class="cv-pagination-right">
                         <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
+                            <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-8] [Bộ lọc] Số dòng/trang | [Thuần FE: JS changePageSize(this.value) đổi kích thước trang và tải lại GET /payments/debts] -->
                             <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" onchange="changePageSize(this.value)" aria-label="Số dòng trên mỗi trang">
                                 <option value="10" th:selected="${pageSize == 10}">10</option>
                                 <option value="25" th:selected="${pageSize == 25}">25</option>
@@ -179,18 +187,22 @@
                             <span th:text="${fromItem != null ? fromItem : 0}">0</span> - <span th:text="${toItem != null ? toItem : 0}">0</span>
                         </div>
                         <div class="d-flex align-items-center gap-1">
+                            <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-9] [Link] Trang đầu | [Nối BE: GET /payments/debts?page=0 -> PaymentPageController#listDebts() -> DebtServiceImpl#getPatientDebts() | PatientDebtSummaryDTO] -->
                             <a class="cv-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                th:href="@{/payments/debts(page=0, size=${pageSize}, branchId=${selectedBranchId}, paymentStatus=${selectedPaymentStatus}, startDate=${startDate}, endDate=${endDate}, keyword=${keyword})}" title="Trang đầu">
                                 <i class="bi bi-chevron-bar-left"></i>
                             </a>
+                            <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-10] [Link] Trang trước | [Nối BE: GET /payments/debts?page={currentPage-1} -> PaymentPageController#listDebts() -> DebtServiceImpl#getPatientDebts() | PatientDebtSummaryDTO] -->
                             <a class="cv-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                th:href="@{/payments/debts(page=${currentPage - 1}, size=${pageSize}, branchId=${selectedBranchId}, paymentStatus=${selectedPaymentStatus}, startDate=${startDate}, endDate=${endDate}, keyword=${keyword})}" title="Trang trước">
                                 <i class="bi bi-chevron-left"></i>
                             </a>
+                            <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-11] [Link] Trang sau | [Nối BE: GET /payments/debts?page={currentPage+1} -> PaymentPageController#listDebts() -> DebtServiceImpl#getPatientDebts() | PatientDebtSummaryDTO] -->
                             <a class="cv-nav-btn" th:classappend="${currentPage >= (totalPages != null and totalPages > 0 ? totalPages - 1 : 0)} ? 'disabled' : ''"
                                th:href="@{/payments/debts(page=${currentPage + 1}, size=${pageSize}, branchId=${selectedBranchId}, paymentStatus=${selectedPaymentStatus}, startDate=${startDate}, endDate=${endDate}, keyword=${keyword})}" title="Trang sau">
                                 <i class="bi bi-chevron-right"></i>
                             </a>
+                            <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-12] [Link] Trang cuối | [Nối BE: GET /payments/debts?page={lastPage} -> PaymentPageController#listDebts() -> DebtServiceImpl#getPatientDebts() | PatientDebtSummaryDTO] -->
                             <a class="cv-nav-btn" th:classappend="${currentPage >= (totalPages != null and totalPages > 0 ? totalPages - 1 : 0)} ? 'disabled' : ''"
                                th:href="@{/payments/debts(page=${totalPages != null and totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, branchId=${selectedBranchId}, paymentStatus=${selectedPaymentStatus}, startDate=${startDate}, endDate=${endDate}, keyword=${keyword})}" title="Trang cuối">
                                 <i class="bi bi-chevron-bar-right"></i>
@@ -218,8 +230,12 @@
                                         </table>
                                     </div>
                                 </div>
-                                <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button></div>
+                                <div class="modal-footer">
+                                    <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-13] [Nút] Đóng (Modal chọn hóa đơn cần thu tiền) | [Thuần FE: đóng Bootstrap Modal chọn hóa đơn nợ] -->
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                                </div>
                             </section>
+            <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-14] [Form] Ghi nhận Thanh toán Viện phí (kèm preview phân bổ FIFO & VietQR) | [Nối BE: POST /payments/create -> PaymentPageController#processPayment() -> PaymentServiceImpl#processPayment(); GET /api/payments/allocation-preview -> PaymentRestController#previewAllocation() -> PaymentAllocationServiceImpl#previewPaymentAllocation(); GET /api/finance/qr-info -> PaymentQrRestController#getQrInfo() | PaymentRequestDTO, FinancialTransaction] -->
             <form hidden th:data-preview-url="@{/api/payments/allocation-preview}" th:action="@{/payments/create}" method="post">
                 <input type="hidden" name="returnUrl" value="/payments/debts">
                 <input type="hidden" id="debtPayIdempotencyKey" name="idempotencyKey">
@@ -287,16 +303,9 @@
                         <label for="debtModalTransRef" class="form-label fw-bold">Mã giao dịch / Tham chiếu:</label>
                         <input type="text" id="debtModalTransRef" name="transactionRef" class="form-control" placeholder="Mã giao dịch ngân hàng / hóa đơn đối soát...">
                     </div>
-                    <div class="mb-3">
+                    <div class="mb-3 mb-lg-0">
                         <label for="debtModalPayNotes" class="form-label">Ghi chú thanh toán:</label>
                         <textarea id="debtModalPayNotes" name="notes" class="form-control" rows="2" placeholder="Ghi chú đợt thanh toán..."></textarea>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 p-3 bg-light rounded border mb-3 mb-lg-0">
-                        <div>
-                            <div class="form-label fw-bold mb-1">Xác nhận</div>
-                            <th:block th:replace="~{fragments/finance-signature :: sigField('debtPay', null)}"></th:block>
-                        </div>
-                        <th:block th:replace="~{fragments/finance-signature :: sigMirror('debtPay', null, 'Người lập phiếu', '(Chữ Ký, Họ Và Tên)', ${displayName != null and !displayName.isBlank() ? displayName : (loggedInUser != null ? loggedInUser.username : 'Thu ngân')})}"></th:block>
                     </div>
                         </div>
                         <div data-debt-qr-col class="col-12 col-lg-5" style="display: none;">
@@ -305,7 +314,9 @@
                     </div>
                 </div>
                 <div class="modal-footer bg-light">
+                    <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-15] [Nút] Đóng (Modal ghi nhận thanh toán) | [Thuần FE: đóng Bootstrap Modal thu nợ] -->
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                    <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-16] [Nút] Xác nhận Thu tiền | [Nối BE: POST /payments/create -> PaymentPageController#processPayment() -> PaymentServiceImpl#processPayment() | PaymentRequestDTO, FinancialTransaction] -->
                     <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Xác nhận Thu tiền</button>
                 </div>
             </form>

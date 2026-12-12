@@ -54,7 +54,11 @@ public record PortalRecordOverviewDTO(
             boolean medicalHistoryCompleted,
             LocalDateTime createdAt,
             LocalDateTime updatedAt
-    ) {}
+    ) {
+        public String getPatientToken() {
+            return com.cvdcms.security.UrlIdCodec.shared().encodePatient(id);
+        }
+    }
 
     public record FinanceSummary(
             BigDecimal totalIncurred,
@@ -98,7 +102,11 @@ public record PortalRecordOverviewDTO(
             List<DiagnosisItem> diagnoses,
             List<PerformedItem> services,
             List<String> prescriptionCodes
-    ) {}
+    ) {
+        public String getVisitToken() {
+            return com.cvdcms.security.UrlIdCodec.shared().encodeVisit(id);
+        }
+    }
 
     public record ToothSummary(
             String toothNumber,
@@ -188,7 +196,11 @@ public record PortalRecordOverviewDTO(
             String initialSymptoms,
             String status,
             String statusLabel
-    ) {}
+    ) {
+        public String getAppointmentToken() {
+            return com.cvdcms.security.UrlIdCodec.shared().encodeAppointment(appointmentId);
+        }
+    }
 
     public record DocumentItem(
             Long id,

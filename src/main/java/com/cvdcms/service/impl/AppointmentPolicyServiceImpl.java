@@ -65,6 +65,7 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public Availability availability(Branch branch, LocalDate date, PreferredSession session,
                                      Long excludeAppointmentId, AppointmentActorType actorType) {
         String invalid = invalidSession(branch, date, session, actorType);

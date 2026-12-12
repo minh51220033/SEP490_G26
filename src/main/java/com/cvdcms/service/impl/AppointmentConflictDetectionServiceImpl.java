@@ -21,7 +21,7 @@ import java.util.*;
 public class AppointmentConflictDetectionServiceImpl implements AppointmentConflictDetectionService {
     private static final List<AppointmentStatus> OCCUPYING = List.of(
             AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED,
-            AppointmentStatus.CHECKED_IN, AppointmentStatus.COMPLETED);
+            AppointmentStatus.CHECKED_IN);
 
     private final AppointmentPolicyRepository appointments;
     private final StaffProfileRepository staffProfiles;

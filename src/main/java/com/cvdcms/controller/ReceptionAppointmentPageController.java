@@ -20,6 +20,9 @@ public class ReceptionAppointmentPageController {
     private final ReceptionAppointmentService appointments;
     private final ReceptionService receptionService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.repository.BranchRepository branches;
+
     public ReceptionAppointmentPageController(PatientAccess access,
                                               ReceptionAppointmentService appointments,
                                               ReceptionService receptionService) {
@@ -38,7 +41,14 @@ public class ReceptionAppointmentPageController {
                             HttpSession session) {
         if (session != null) {
             if (branchId != null) {
-                session.setAttribute("currentBranchId", branchId);
+                PatientAccess.Scope scope = access.require(session);
+                boolean validActiveBranch = scope.permits(branchId)
+                        && (branches == null || branches.findById(branchId)
+                                .filter(b -> Boolean.TRUE.equals(b.getIsActive()))
+                                .isPresent());
+                if (validActiveBranch) {
+                    session.setAttribute("currentBranchId", branchId);
+                }
             }
             if (date != null) {
                 session.setAttribute("currentWorkflowDay", date);
@@ -46,15 +56,11 @@ public class ReceptionAppointmentPageController {
         }
         return "reception/appointments/dashboard";
     }
-    @GetMapping("/calendar")
-    public String calendar() { return "reception/appointments/calendar"; }
     @GetMapping("/new")
     public String create(Model model) {
         model.addAttribute("appointmentId", null);
         return "reception/appointments/form";
     }
-    @GetMapping("/no-shows")
-    public String noShows() { return "reception/appointments/no-shows"; }
     @GetMapping("/{id}")
     public String detail(HttpSession session, @PathVariable Long id, Model model) {
         appointments.detail(session, id);

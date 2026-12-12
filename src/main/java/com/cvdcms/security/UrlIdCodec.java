@@ -28,6 +28,8 @@ public class UrlIdCodec {
     private static final String DOMAIN_BRANCH = "CV_BRNCH";
     private static final String DOMAIN_NEWS = "CV_NEWS_";
     private static final String DOMAIN_LEAVE = "CV_LEAVE";
+    private static final String DOMAIN_APPOINTMENT = "CV_APPT_";
+    private static final String DOMAIN_TRANSFER = "CV_TRFRQ";
 
     private static final String PREFIX_VISIT = "vid_";
     private static final String PREFIX_PATIENT = "pid_";
@@ -37,6 +39,8 @@ public class UrlIdCodec {
     private static final String PREFIX_BRANCH = "bid_";
     private static final String PREFIX_NEWS = "nid_";
     private static final String PREFIX_LEAVE = "lid_";
+    private static final String PREFIX_APPOINTMENT = "apt_";
+    private static final String PREFIX_TRANSFER = "trf_";
 
     private static final int TOKEN_BODY_LENGTH = 22;
     private static final Base64.Encoder URL_ENCODER = Base64.getUrlEncoder().withoutPadding();
@@ -160,6 +164,30 @@ public class UrlIdCodec {
 
     public Long decodeLeaveOrNull(String ref) {
         return decodeOrNull(PREFIX_LEAVE, DOMAIN_LEAVE, ref);
+    }
+
+    public String encodeAppointment(Long appointmentId) {
+        return encode(PREFIX_APPOINTMENT, DOMAIN_APPOINTMENT, appointmentId);
+    }
+
+    public Long decodeAppointmentOrThrow(String ref) {
+        return decodeOrThrow(PREFIX_APPOINTMENT, DOMAIN_APPOINTMENT, ref);
+    }
+
+    public Long decodeAppointmentOrNull(String ref) {
+        return decodeOrNull(PREFIX_APPOINTMENT, DOMAIN_APPOINTMENT, ref);
+    }
+
+    public String encodeTransfer(Long requestId) {
+        return encode(PREFIX_TRANSFER, DOMAIN_TRANSFER, requestId);
+    }
+
+    public Long decodeTransferOrThrow(String ref) {
+        return decodeOrThrow(PREFIX_TRANSFER, DOMAIN_TRANSFER, ref);
+    }
+
+    public Long decodeTransferOrNull(String ref) {
+        return decodeOrNull(PREFIX_TRANSFER, DOMAIN_TRANSFER, ref);
     }
 
     private String encode(String prefix, String domainTag8Bytes, Long id) {

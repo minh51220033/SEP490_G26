@@ -849,11 +849,11 @@
     display: flex;
     flex-direction: column;
     width: 100%;
-    max-width: 460px;
+    max-width: 720px;
     max-height: calc(100vh - 32px);
     max-height: calc(100dvh - 32px);
     border: 1px solid #e6eaf2;
-    border-radius: 12px;
+    border-radius: 14px;
     background: #fff;
     box-shadow: 0 24px 70px rgb(15 23 42 / 24%);
     overflow: hidden;
@@ -863,7 +863,7 @@
 #refundModal .fin-modal-card>.p-3 {
     flex-shrink: 0;
     gap: 12px;
-    padding: 15px 18px !important;
+    padding: 18px 24px !important;
     background: #f4f6fd !important;
     border-bottom: 1px solid #e9edf6 !important;
 }
@@ -872,7 +872,7 @@
     display: flex;
     align-items: center;
     color: #26334b !important;
-    font-size: 15px;
+    font-size: 17px;
     font-weight: 700;
     line-height: 1.5;
 }
@@ -905,20 +905,20 @@
 #refundModal form.p-4 {
     min-height: 0;
     margin: 0;
-    padding: 18px !important;
+    padding: 22px 24px !important;
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: #cbd3e2 transparent;
 }
 
 #refundModal .mb-3 {
-    margin-bottom: 15px !important;
+    margin-bottom: 16px !important;
 }
 
 #refundModal .form-label {
     margin-bottom: 6px;
     color: #46536b !important;
-    font-size: 12px;
+    font-size: 13.5px;
     font-weight: 600 !important;
 }
 
@@ -930,14 +930,14 @@
 #refundModal .form-select,
 #refundModal .fin-select {
     width: 100%;
-    min-height: 39px;
-    padding: 9px 12px;
+    min-height: 42px;
+    padding: 10px 14px;
     border: 1px solid #e1e6ef;
-    border-radius: 6px;
+    border-radius: 8px;
     background-color: #fff;
     color: #29364c !important;
     font-family: inherit;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
     box-shadow: none;
     transition: border-color .15s, box-shadow .15s;
@@ -3212,7 +3212,7 @@ table[data-enhanced-table] thead th .enhanced-th-content {
     gap: 4px !important;
 }
 
-/* Thanh cuộn ngang & cuộn dọc an toàn trong khung để ghim cố định thanh tiêu đề cột khi lướt xuống */
+/* Thanh cuộn ngang an toàn trong khung; không tạo thanh cuộn dọc nội bộ trong bảng */
 .finance-page .fin-table-wrapper,
 .cashier-page .fin-table-wrapper,
 .finance-page .enhanced-table-wrapper,
@@ -3221,20 +3221,15 @@ table[data-enhanced-table] thead th .enhanced-th-content {
 .cashier-page .table-responsive {
     overflow-x: auto !important;
     overflow-y: visible !important;
+    max-height: none !important;
     -webkit-overflow-scrolling: touch !important;
     border: none !important;
     border-radius: 0 !important;
 }
 
-.finance-page .fin-table-card .fin-table-wrapper,
-.cashier-page .fin-table-card .fin-table-wrapper,
-.finance-page .fin-table-card .enhanced-table-wrapper,
-.cashier-page .fin-table-card .enhanced-table-wrapper,
-.finance-page .staff-table-card .dv-table-scroll-container,
-.cashier-page .staff-table-card .dv-table-scroll-container {
-    max-height: clamp(340px, calc(100vh - 300px), 680px) !important;
-    overflow-y: auto !important;
-    overflow-x: auto !important;
+.finance-page .fin-table-wrapper:has(.enhanced-table-wrapper),
+.cashier-page .fin-table-wrapper:has(.enhanced-table-wrapper) {
+    overflow: visible !important;
 }
 
 /* Thanh phân trang CV-DCMS đồng bộ */

@@ -18,10 +18,12 @@
                 <div class="inv-workspace">
                     <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-0" role="alert">
                         <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}"></span>
+                        <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-1] [Nút] Đóng thông báo lỗi (Close) | [Thuần FE: đóng alert Bootstrap data-bs-dismiss="alert"] -->
                         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                     </div>
                     <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-0" role="alert">
                         <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}"></span>
+                        <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-2] [Nút] Đóng thông báo thành công (Close) | [Thuần FE: đóng alert Bootstrap data-bs-dismiss="alert"] -->
                         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                     </div>
 
@@ -34,6 +36,7 @@
                             </div>
                         </div>
                         <div class="inv-header-actions">
+                            <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-3] [Link] Quay lại / Danh sách hóa đơn | [Nối BE: GET /invoices (hoặc returnUrl nội bộ) -> InvoicePageController#listInvoices() -> InvoiceServiceImpl#getInvoices() | Invoice] -->
                             <a th:href="${returnUrl != null and !returnUrl.isBlank() ? returnUrl : '/invoices'}" class="inv-btn inv-btn-outline">
                                 <i class="bi bi-arrow-left"></i>
                                 <span th:text="${returnUrl != null and !returnUrl.isBlank() ? 'Quay lại' : 'Danh sách hóa đơn'}">Quay lại</span>
@@ -52,6 +55,7 @@
                         </div>
                         <div class="row g-2 align-items-center">
                             <div class="col-md-9 col-lg-10">
+                                <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-4] [Bộ lọc] Chọn lượt khám chờ thanh toán | [Nối BE: GET /invoices/create?visitId=... (qua JS onSelectWaitingVisit()) -> InvoicePageController#createInvoiceForm() -> InvoiceServiceImpl#getUnbilledPerformedServices() & getHandedOverPrescriptions() | Visit, PerformedService, PrescriptionResponseDTO] -->
                                 <select id="selectWaitingVisit" class="form-select"
                                         th:attr="autofocus=${selectedVisit == null and selectedPatient == null ? 'autofocus' : null}"
                                         onchange="onSelectWaitingVisit(this.value)">
@@ -63,6 +67,7 @@
                                 </select>
                             </div>
                             <div class="col-md-3 col-lg-2 d-grid">
+                                <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-5] [Nút] Làm mới | [Thuần FE: gọi window.location.reload() tải lại danh sách ca khám chờ thanh toán] -->
                                 <button type="button" class="inv-btn inv-btn-outline" onclick="window.location.reload()">
                                     <i class="bi bi-arrow-clockwise"></i> Làm mới
                                 </button>
@@ -71,6 +76,7 @@
                     </div>
 
                     <!-- Form Lập Hóa Đơn -->
+                    <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-6] [Form] Biểu mẫu lập hóa đơn mới (#invoiceForm) | [Nối BE: POST /invoices/create -> InvoicePageController#saveInvoice() -> InvoiceServiceImpl#createInvoice() / createMedicineInvoice() | InvoiceCreateRequestDTO, MedicineInvoiceCreateRequestDTO, Invoice] -->
                     <form th:action="@{/invoices/create}" method="post" id="invoiceForm">
                         <input type="hidden" name="returnUrl" th:value="${returnUrl}" id="hiddenReturnUrl">
                         <input type="hidden" name="visitId" th:value="${selectedVisit != null ? selectedVisit.visitId : ''}" id="hiddenVisitId">
@@ -268,11 +274,13 @@
                                             </div>
 
                                             <div class="d-flex align-items-center flex-wrap gap-2">
+                                                <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-7] [Link] Lập HĐ thuốc riêng | [Nối BE: GET /invoices/create-medicine?prescriptionId=... -> InvoicePageController#createMedicineInvoiceForm() -> VisitPrescriptionStore#findById() | VisitPrescriptionVO.PrescriptionEntryVO] -->
                                                 <a th:if="${pr.status != 'EXTERNAL_PURCHASE' and pr.status != 'CLINIC_PURCHASE_COMPLETED'}"
                                                    th:href="@{/invoices/create-medicine(prescriptionId=${pr.prescriptionId}, returnUrl=${returnUrl})}"
                                                    class="inv-btn inv-btn-sm inv-btn-tonal">
                                                     <i class="bi bi-receipt"></i> Lập HĐ thuốc riêng
                                                 </a>
+                                                <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-8] [Nút] Tự mua ngoài | [Thuần FE: gọi openChoiceExternalModal(this) mở modal #modalChoiceExternal và gán action POST /invoices/prescriptions/{id}/choice] -->
                                                 <button th:if="${pr.status != 'EXTERNAL_PURCHASE' and pr.status != 'CLINIC_PURCHASE_COMPLETED'}"
                                                         type="button" class="inv-btn inv-btn-sm inv-btn-outline"
                                                         th:data-presc-id="${pr.prescriptionId}"
@@ -280,6 +288,7 @@
                                                         onclick="openChoiceExternalModal(this)">
                                                     <i class="bi bi-shop"></i> Tự mua ngoài
                                                 </button>
+                                                <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-9] [Nút] Đổi sang mua tại PK (Chuyển sang mua tại phòng khám) | [Nối BE: POST /invoices/prescriptions/{id}/choice (qua JS submitSwitchToClinic() submit #formSwitchToClinic) -> InvoicePageController#updatePrescriptionChoice() -> InvoiceServiceImpl#recordPrescriptionChoice() | VisitPrescriptionVO.PrescriptionEntryVO] -->
                                                 <button th:if="${pr.status == 'EXTERNAL_PURCHASE'}" type="button"
                                                         class="inv-btn inv-btn-sm inv-btn-tonal"
                                                         th:data-presc-id="${pr.prescriptionId}"
@@ -397,6 +406,7 @@
 
                                     <div class="mb-3">
                                         <label for="promotionId" class="inv-field-label">Chương trình khuyến mãi</label>
+                                        <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-10] [Bộ lọc] Chương trình khuyến mãi (tính tạm tính realtime) | [Nối BE: POST /api/invoices/preview (qua JS triggerRecalculate()) -> InvoiceRestController#calculatePreview() -> InvoiceServiceImpl#calculatePreview() | InvoiceCreateRequestDTO, InvoiceCalculationPreviewDTO] -->
                                         <select id="promotionId" name="promotionId" class="form-select" onchange="triggerRecalculate()">
                                             <option value="">-- Không áp dụng khuyến mãi --</option>
                                             <option th:each="p : ${availablePromotions}" th:value="${p.promotionId}" th:text="${p.displayLabel}"></option>
@@ -405,6 +415,7 @@
 
                                     <div class="mb-3">
                                         <label for="voucherId" class="inv-field-label">Voucher của bệnh nhân</label>
+                                        <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-11] [Bộ lọc] Voucher của bệnh nhân (tính tạm tính realtime) | [Nối BE: POST /api/invoices/preview (qua JS triggerRecalculate()) -> InvoiceRestController#calculatePreview() -> InvoiceServiceImpl#calculatePreview() | InvoiceCreateRequestDTO, InvoiceCalculationPreviewDTO] -->
                                         <select id="voucherId" name="voucherId" class="form-select" onchange="triggerRecalculate()">
                                             <option value="">-- Không dùng voucher --</option>
                                             <option th:each="v : ${availableVouchers}" th:value="${v.voucherId}" th:text="${v.displayLabel}"></option>
@@ -482,8 +493,10 @@
 
                                     <!-- Secondary trái - Primary phải -->
                                     <div class="d-flex align-items-center gap-2 mt-3">
+                                        <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-12] [Link] Hủy bỏ | [Nối BE: GET /invoices (hoặc returnUrl nội bộ) -> InvoicePageController#listInvoices() -> InvoiceServiceImpl#getInvoices() | Invoice] -->
                                         <a th:href="${returnUrl != null and !returnUrl.isBlank() ? returnUrl : '/invoices'}"
                                            class="inv-btn inv-btn-outline">Hủy bỏ</a>
+                                        <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-13] [Nút] Phát hành hóa đơn | [Nối BE: POST /invoices/create -> InvoicePageController#saveInvoice() -> InvoiceServiceImpl#createInvoice() / createMedicineInvoice() | InvoiceCreateRequestDTO, Invoice] -->
                                         <button type="submit" id="btnSubmitInvoice" class="inv-btn inv-btn-primary flex-grow-1">
                                             <i class="bi bi-check2-circle"></i>
                                             <span id="btnSubmitInvoiceText">Phát hành hóa đơn</span>
@@ -500,6 +513,7 @@
                             <h4 class="inv-card-title text-secondary">
                                 <i class="bi bi-diagram-3 text-secondary"></i> Kế hoạch điều trị tham khảo (dự kiến)
                             </h4>
+                            <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-14] [Nút] Mở/Thu gọn Kế hoạch điều trị tham khảo | [Thuần FE: bật/tắt collapse Bootstrap #referencePlansCollapse] -->
                             <button type="button" class="inv-btn inv-btn-sm inv-btn-outline"
                                     data-bs-toggle="collapse" data-bs-target="#referencePlansCollapse" aria-expanded="false">
                                 <span th:text="${referenceTreatmentPlans.size()} + ' kế hoạch'">0</span>
@@ -545,6 +559,7 @@
                                                 <span class="inv-pill inv-pill-neutral" th:text="${plan.status != null ? plan.status : 'DRAFT'}">ACTIVE</span>
                                             </td>
                                             <td class="text-center">
+                                                <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-15] [Nút] Bước (Xem chi tiết các bước kế hoạch điều trị) | [Thuần FE: bật/tắt collapse Bootstrap #plan-detail-{planId}] -->
                                                 <button type="button" class="inv-btn inv-btn-sm inv-btn-outline"
                                                         data-bs-toggle="collapse"
                                                         th:data-bs-target="'#plan-detail-' + ${plan.planId}"
@@ -613,6 +628,7 @@
                 </div>
 
                 <!-- Form ẩn để đổi sang mua tại PK (Hoàn toàn nằm NGOÀI invoiceForm, ngăn chặn nested form) -->
+                <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-16] [Form] Form ẩn chuyển đơn thuốc sang mua tại phòng khám (#formSwitchToClinic) | [Nối BE: POST /invoices/prescriptions/{id}/choice -> InvoicePageController#updatePrescriptionChoice() -> InvoiceServiceImpl#recordPrescriptionChoice() | VisitPrescriptionVO.PrescriptionEntryVO] -->
                 <form id="formSwitchToClinic" method="post" action="" style="display: none;">
                     <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                     <input type="hidden" name="choice" value="CLINIC">
@@ -627,6 +643,7 @@
                 <div class="modal fade" id="modalChoiceExternal" tabindex="-1"
                     aria-labelledby="modalChoiceExternalLabel" aria-hidden="true">
                     <div class="modal-dialog">
+                        <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-17] [Form] Form xác nhận bệnh nhân tự mua thuốc ngoài (#formChoiceExternal) | [Nối BE: POST /invoices/prescriptions/{id}/choice -> InvoicePageController#updatePrescriptionChoice() -> InvoiceServiceImpl#recordPrescriptionChoice() | VisitPrescriptionVO.PrescriptionEntryVO] -->
                         <form id="formChoiceExternal" method="post" action="">
                             <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                             <input type="hidden" name="choice" value="EXTERNAL">
@@ -640,6 +657,7 @@
                                     <h5 class="modal-title" id="modalChoiceExternalLabel">
                                         <i class="bi bi-shop me-2"></i> Xác nhận Bệnh nhân tự mua thuốc ngoài
                                     </h5>
+                                    <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-18] [Nút] Đóng modal Xác nhận tự mua thuốc ngoài (X) | [Thuần FE: đóng modal Bootstrap #modalChoiceExternal] -->
                                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
                                         aria-label="Close"></button>
                                 </div>
@@ -660,8 +678,10 @@
                                     </div>
                                 </div>
                                 <div class="modal-footer">
+                                    <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-19] [Nút] Đóng (Modal tự mua ngoài) | [Thuần FE: đóng modal Bootstrap #modalChoiceExternal] -->
                                     <button type="button" class="btn btn-secondary"
                                         data-bs-dismiss="modal">Đóng</button>
+                                    <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-20] [Nút] Xác nhận lưu lựa chọn | [Nối BE: POST /invoices/prescriptions/{id}/choice -> InvoicePageController#updatePrescriptionChoice() -> InvoiceServiceImpl#recordPrescriptionChoice() | VisitPrescriptionVO.PrescriptionEntryVO] -->
                                     <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Xác nhận
                                         lưu lựa chọn</button>
                                 </div>

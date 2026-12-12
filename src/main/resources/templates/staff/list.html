@@ -338,8 +338,8 @@
                             th:data-specialty="${staff.specialty}"
                             th:data-position="${staff.positionTitle}"
                             th:data-cchn="${staff.practiceLicenseNo}"
-                            th:data-status="${staff.status.name()}"
-                            th:data-status-label="${staff.status.name() == 'ACTIVE' ? 'Đang làm việc' : 'Đã nghỉ việc'}">
+                            th:data-status="${staff.status != null ? staff.status.name() : ''}"
+                            th:data-status-label="${staff.status != null and staff.status.name() == 'ACTIVE' ? 'Đang làm việc' : 'Đã nghỉ việc'}">
 
                             <!-- Mã nhân viên -->
                             <td data-col="code" style="min-width: 140px;">
@@ -395,7 +395,7 @@
                                               class="staff-branch-more-badge"
                                               data-bs-toggle="tooltip"
                                               data-bs-placement="top"
-                                              th:title="${'Kiêm nhiệm: ' + #strings.listJoin(assignList.subList(1, #lists.size(assignList)).![branch.branchName], ', ')}"
+                                              th:title="${extraBranchTitles[staff.staffId]}"
                                               th:text="'+' + (${#lists.size(assignList)} - 1)">
                                             +1
                                         </span>
@@ -406,10 +406,10 @@
 
                             <!-- Trạng thái -->
                             <td data-col="status" style="min-width: 160px;">
-                                <span th:if="${staff.status.name() == 'ACTIVE'}" class="badge rounded-pill px-3 py-1 fw-bold" style="background:#ecfdf5; color:#059669; font-size:12.5px; border:1px solid #a7f3d0;">
+                                <span th:if="${staff.status != null and staff.status.name() == 'ACTIVE'}" class="badge rounded-pill px-3 py-1 fw-bold" style="background:#ecfdf5; color:#059669; font-size:12.5px; border:1px solid #a7f3d0;">
                                     <i class="bi bi-check-circle-fill me-1"></i>Đang làm việc
                                 </span>
-                                <span th:unless="${staff.status.name() == 'ACTIVE'}" class="badge rounded-pill px-3 py-1 fw-bold" style="background:#fef2f2; color:#dc2626; font-size:12.5px; border:1px solid #fecaca;">
+                                <span th:unless="${staff.status != null and staff.status.name() == 'ACTIVE'}" class="badge rounded-pill px-3 py-1 fw-bold" style="background:#fef2f2; color:#dc2626; font-size:12.5px; border:1px solid #fecaca;">
                                     <i class="bi bi-dash-circle-fill me-1"></i>Đã nghỉ việc
                                 </span>
                             </td>

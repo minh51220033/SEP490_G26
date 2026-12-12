@@ -403,7 +403,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         LocalDate startDate = parseLocalDateSafe(request.getStartDate(), LocalDate.now());
         plan.setStartDate(startDate);
 
-        LocalDate expectedEndDate = parseLocalDateSafe(request.getExpectedEndDate(), startDate.plusDays(90));
+        LocalDate expectedEndDate = parseLocalDateSafe(request.getExpectedEndDate(), startDate.plusDays(7));
         plan.setExpectedEndDate(expectedEndDate);
 
         plan.setNotes(buildPlanNotesWithDiagnosis(request.getNotes(), request.getDiagnosisText()));
@@ -497,6 +497,14 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         if (plan.getStatus() == TreatmentPlanStatus.CANCELLED) {
             throw new IllegalStateException("Không thể chỉnh sửa kế hoạch điều trị đã hủy!");
         }
+        if (plan.getStatus() == TreatmentPlanStatus.COMPLETED) {
+            throw new IllegalStateException("Không thể chỉnh sửa kế hoạch điều trị đã hoàn thành!");
+        }
+
+        if (request.getPatientId() != null && plan.getPatientProfile() != null
+                && !request.getPatientId().equals(plan.getPatientProfile().getProfileId())) {
+            throw new IllegalArgumentException("Kế hoạch điều trị không thuộc về hồ sơ bệnh nhân đang chọn!");
+        }
 
         if (request.getVisitId() != null && visitRepository != null) {
             Visit visit = visitRepository.findById(request.getVisitId())
@@ -549,6 +557,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         }
         plan.setNotes(buildPlanNotesWithDiagnosis(request.getNotes(), request.getDiagnosisText()));
 
+        BigDecimal previousFinalCost = plan.getEstimatedCost();
         BigDecimal totalEstimated = request.getStages() != null
                 ? reconcilePlanStagesForUpdate(plan, request.getStages(), startDate)
                 : computePlanStagesTotal(plan);
@@ -569,6 +578,11 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
             throw new IllegalArgumentException("Tổng chi phí phác đồ sau chỉnh sửa không được nhỏ hơn số tiền bệnh nhân đã thanh toán!");
         }
 
+        if (scheduleLocked && wasInstallment && finalCost.compareTo(previousFinalCost) != 0) {
+            throw new IllegalStateException(
+                    "Phác đồ trả góp đã phát sinh thanh toán hoặc đã tất toán, không thể thay đổi tổng chi phí phác đồ! Vui lòng lập phác đồ bổ sung nếu phát sinh dịch vụ mới.");
+        }
+
         plan.setTotalEstimatedCost(totalEstimated);
         plan.setFinalEstimatedCost(finalCost);
 
@@ -580,6 +594,15 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
             if (request.getInstallments() != null && !scheduleLocked) {
                 applyInstallmentSchedule(plan, request.getInstallments(), false);
             } else {
+                if (!scheduleLocked && !plan.getInstallments().isEmpty() && finalCost.compareTo(BigDecimal.ZERO) > 0) {
+                    BigDecimal existingScheduled = plan.getInstallments().stream()
+                            .map(i -> i.getExpectedAmount() != null ? i.getExpectedAmount() : BigDecimal.ZERO)
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    if (existingScheduled.compareTo(finalCost) != 0) {
+                        throw new IllegalArgumentException(
+                                "Tổng chi phí phác đồ đã thay đổi, vui lòng cập nhật lại số tiền các đợt trả góp cho khớp tổng chi phí phác đồ!");
+                    }
+                }
                 recalculateInstallmentsInternal(plan);
             }
         } else {
@@ -2179,9 +2202,20 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         if (item.getStatus() == TreatmentPlanItemStatus.COMPLETED || item.getStatus() == TreatmentPlanItemStatus.IN_PROGRESS) {
             return true;
         }
-        return item.getPlanItemId() != null
-                && performedServiceRepository != null
-                && performedServiceRepository.existsByPlanItem_PlanItemIdAndStatusNot(item.getPlanItemId(), PerformedServiceStatus.CANCELLED);
+        if (item.getPlanItemId() != null && performedServiceRepository != null) {
+            if (performedServiceRepository.existsByPlanItem_PlanItemIdAndStatusNot(item.getPlanItemId(), PerformedServiceStatus.CANCELLED)) {
+                return true;
+            }
+            if (invoiceItemRepository != null) {
+                for (PerformedService ps : performedServiceRepository.findByPlanItem_PlanItemId(item.getPlanItemId())) {
+                    if (ps.getPerformedId() != null
+                            && invoiceItemRepository.existsByPerformedIdAndInvoiceNotCancelled(ps.getPerformedId())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -2354,6 +2388,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         treatmentPlanRepository.flush();
 
         Set<Long> keptStageIds = new HashSet<>();
+        Set<Long> seenLockedItemIds = new HashSet<>();
         List<TreatmentPlanStageVO> rebuiltStages = new ArrayList<>();
         BigDecimal totalEstimated = BigDecimal.ZERO;
 
@@ -2385,7 +2420,16 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                         TreatmentPlanItem existingItem = itemReq.getPlanItemId() != null ? existingItemsById.get(itemReq.getPlanItemId()) : null;
                         TreatmentPlanItem item;
                         if (existingItem != null && lockedItemIds.contains(existingItem.getPlanItemId())) {
-                            // Keep executed/completed item immutable while allowing stage assignment to persist cleanly
+                            seenLockedItemIds.add(existingItem.getPlanItemId());
+                            BigDecimal oldPrice = existingItem.getEstimatedPrice() != null ? existingItem.getEstimatedPrice() : BigDecimal.ZERO;
+                            BigDecimal oldQty = existingItem.getQuantity() != null ? existingItem.getQuantity() : BigDecimal.ONE;
+                            if ((itemReq.getEstimatedPrice() != null && itemReq.getEstimatedPrice().compareTo(oldPrice) != 0)
+                                    || (itemReq.getQuantity() != null && itemReq.getQuantity().compareTo(oldQty) != 0)) {
+                                throw new IllegalStateException(
+                                        "Không thể thay đổi đơn giá hoặc số lượng của bước thủ thuật '"
+                                                + (existingItem.getStepName() != null ? existingItem.getStepName() : ("#" + existingItem.getPlanItemId()))
+                                                + "' đã thực hiện hoặc đã xuất hóa đơn!");
+                            }
                             item = existingItem;
                             item.setStage(stage);
                         } else {
@@ -2425,6 +2469,11 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                 }
                 rebuiltStages.add(stage);
             }
+        }
+
+        if (!seenLockedItemIds.containsAll(lockedItemIds)) {
+            throw new IllegalStateException(
+                    "Không thể xóa bước thủ thuật đã thực hiện hoặc đã xuất hóa đơn khỏi kế hoạch điều trị!");
         }
 
         existingStages.removeIf(es -> es.getStageId() != null && !keptStageIds.contains(es.getStageId()));
@@ -2494,8 +2543,13 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         }
 
         BigDecimal effectiveCost = plan.getEstimatedCost();
-        if (effectiveCost.compareTo(BigDecimal.ZERO) > 0 && totalScheduled.compareTo(effectiveCost) > 0) {
-            throw new IllegalArgumentException("Tổng tiền các đợt thanh toán không được vượt quá tổng chi phí phác đồ!");
+        if (effectiveCost.compareTo(BigDecimal.ZERO) > 0 && !newList.isEmpty()) {
+            if (totalScheduled.compareTo(effectiveCost) > 0) {
+                throw new IllegalArgumentException("Tổng tiền các đợt thanh toán không được vượt quá tổng chi phí phác đồ!");
+            }
+            if (totalScheduled.compareTo(effectiveCost) < 0) {
+                throw new IllegalArgumentException("Tổng tiền các đợt thanh toán phải bằng đúng tổng chi phí phác đồ!");
+            }
         }
 
         plan.getInstallments().clear();

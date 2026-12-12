@@ -64,7 +64,7 @@ public class DoctorExaminationRestController {
             body.put("visitId", res.visit().getVisitId());
             body.put("visitToken", res.visitToken());
             body.put("visitCode", res.visit().getVisitCode());
-            body.put("displayNumber", res.ticket().getDisplayNumber());
+            body.put("displayNumber", res.ticket() != null ? res.ticket().getDisplayNumber() : "");
             body.put("patientName", res.visit().getPatientProfile() != null ? res.visit().getPatientProfile().getFullName() : "");
             body.put("reopenedActiveSession", res.reopenedActiveSession());
             body.put("redirectUrl", "/doctor/examination/" + res.visitToken() + "/diagnoses");
@@ -316,6 +316,7 @@ public class DoctorExaminationRestController {
 
             response.put("success", true);
             response.put("message", "Đã lưu thông tin khám tổng quát thành công!");
+            response.put("examHistory", diagnosisService.getGeneralExamination(visitId).getExamHistory());
             return ResponseEntity.ok(response);
         } catch (IllegalStateException | IllegalArgumentException ex) {
             response.put("success", false);

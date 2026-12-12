@@ -370,7 +370,7 @@
                             <tbody>
                                 <tr class="dv-data-row" th:each="account, iter : ${accounts}"
                                     th:data-account-id="${account.userId}" th:data-username="${account.username}"
-                                    th:data-status="${account.isActive ? 'ACTIVE' : 'LOCKED'}">
+                                    th:data-status="${account.isActive == true ? 'ACTIVE' : 'LOCKED'}">
 
                                     <!-- 1. STT -->
                                     <td data-col="stt" class="text-center text-muted fw-semibold"
@@ -476,10 +476,10 @@
                                     <!-- 8. Trạng thái -->
                                     <td data-col="status" style="min-width: 160px;">
                                         <span class="badge rounded-pill px-3 py-1 fw-bold"
-                                            th:style="${account.isActive} ? 'background:#ecfdf5;color:#059669;font-size:12.5px;border:1px solid #a7f3d0;' : 'background:#fef2f2;color:#dc2626;font-size:12.5px;border:1px solid #fecaca;'">
+                                            th:style="${account.isActive == true} ? 'background:#ecfdf5;color:#059669;font-size:12.5px;border:1px solid #a7f3d0;' : 'background:#fef2f2;color:#dc2626;font-size:12.5px;border:1px solid #fecaca;'">
                                             <i class="bi"
-                                                th:classappend="${account.isActive} ? 'bi-check-circle-fill me-1' : 'bi-dash-circle-fill me-1'"></i>
-                                            <span th:text="${account.isActive} ? 'Hoạt động' : 'Đã khóa'">Hoạt
+                                                th:classappend="${account.isActive == true} ? 'bi-check-circle-fill me-1' : 'bi-dash-circle-fill me-1'"></i>
+                                            <span th:text="${account.isActive == true} ? 'Hoạt động' : 'Đã khóa'">Hoạt
                                                 động</span>
                                         </span>
                                     </td>
@@ -511,11 +511,11 @@
                                                 class="d-inline"
                                                 onsubmit="return confirm('Bạn có chắc muốn đổi trạng thái tài khoản này?');">
                                                 <button type="submit"
-                                                    th:class="${account.isActive} ? 'dv-equal-btn-danger' : 'dv-equal-btn-secondary'"
-                                                    th:title="${account.isActive} ? 'Khóa tài khoản' : 'Mở khóa tài khoản'">
+                                                    th:class="${account.isActive == true} ? 'dv-equal-btn-danger' : 'dv-equal-btn-secondary'"
+                                                    th:title="${account.isActive == true} ? 'Khóa tài khoản' : 'Mở khóa tài khoản'">
                                                     <i class="bi"
-                                                        th:classappend="${account.isActive} ? 'bi-lock' : 'bi-unlock'"></i>
-                                                    <span th:text="${account.isActive} ? 'Khóa' : 'Mở khóa'">Khóa</span>
+                                                        th:classappend="${account.isActive == true} ? 'bi-lock' : 'bi-unlock'"></i>
+                                                    <span th:text="${account.isActive == true} ? 'Khóa' : 'Mở khóa'">Khóa</span>
                                                 </button>
                                             </form>
                                             <button
@@ -555,11 +555,11 @@
                                                 class="d-inline"
                                                 onsubmit="return confirm('Bạn có chắc muốn đổi trạng thái tài khoản này?');">
                                                 <button type="submit"
-                                                    th:class="${account.isActive} ? 'dv-equal-btn-danger' : 'dv-equal-btn-secondary'"
-                                                    th:title="${account.isActive} ? 'Khóa tài khoản' : 'Mở khóa tài khoản'">
+                                                    th:class="${account.isActive == true} ? 'dv-equal-btn-danger' : 'dv-equal-btn-secondary'"
+                                                    th:title="${account.isActive == true} ? 'Khóa tài khoản' : 'Mở khóa tài khoản'">
                                                     <i class="bi"
-                                                        th:classappend="${account.isActive} ? 'bi-lock' : 'bi-unlock'"></i>
-                                                    <span th:text="${account.isActive} ? 'Khóa' : 'Mở khóa'">Khóa</span>
+                                                        th:classappend="${account.isActive == true} ? 'bi-lock' : 'bi-unlock'"></i>
+                                                    <span th:text="${account.isActive == true} ? 'Khóa' : 'Mở khóa'">Khóa</span>
                                                 </button>
                                             </form>
                                             <button

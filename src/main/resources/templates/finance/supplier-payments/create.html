@@ -273,6 +273,7 @@
         <main class="app-content finance-page">
             <div id="spvToast" class="alert alert-success alert-dismissible fade show mb-3" role="alert" style="display: none;">
                 <i class="bi bi-check-circle-fill me-2"></i><span id="spvToastText"></span>
+                <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-1] [Nút] Đóng thông báo nhanh (Toast) | [Thuần FE: ẩn khối #spvToast] -->
                 <button type="button" class="btn-close" onclick="document.getElementById('spvToast').style.display='none'"></button>
             </div>
 
@@ -280,13 +281,15 @@
                 <div class="spv-head">
                     <div>
                         <h1 class="spv-title">Phiếu thanh toán Nhà cung cấp</h1>
-                        <p class="spv-sub">Đối soát công nợ nhập kho vật tư theo chi nhánh và xác nhận chữ ký kế toán</p>
+                        <p class="spv-sub">Đối soát công nợ nhập kho vật tư theo chi nhánh</p>
                     </div>
+                    <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-2] [Link] Quay lại | [Nối BE: GET /supplier-payments (hoặc returnUrl nội bộ) -> SupplierPaymentPageController#listSupplierPayments() / supplierPaymentDetail() | SupplierDebtSummaryDTO] -->
                     <a th:href="${returnUrl}" class="btn btn-sm btn-light border text-secondary rounded-pill px-3 d-inline-flex align-items-center gap-1">
                         <i class="bi bi-arrow-left"></i><span>Quay lại</span>
                     </a>
                 </div>
 
+                <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-3] [Form] Lập phiếu thanh toán Nhà cung cấp | [Nối BE: POST /supplier-payments/pay -> SupplierPaymentPageController#createSupplierPayment() -> SupplierPaymentServiceImpl#createPaymentForFinance() | SupplierPaymentCreateDTO, SupplierPaymentResponseDTO, FinancialTransaction] -->
                 <form id="spVoucherForm" novalidate>
                     <div id="spvInlineError" class="alert alert-danger py-2 px-3 small mb-3" style="display: none;">
                         <i class="bi bi-exclamation-circle me-1"></i><span id="spvInlineErrorText"></span>
@@ -321,6 +324,7 @@
 
                                 <div class="col-md-6">
                                     <label for="spvBranchId" class="spv-field-label">Chi nhánh chi trả <span class="text-danger">*</span></label>
+                                    <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-4] [Bộ lọc] Chi nhánh chi trả (tải lại NCC theo chi nhánh) | [Nối BE: GET /supplier-payments/create -> SupplierPaymentPageController#createSupplierPaymentPage() -> SupplierPaymentServiceImpl#getDebtSummariesForFinance() | SupplierDebtSummaryDTO] -->
                                     <select id="spvBranchId" class="form-select spv-control" required>
                                         <option th:each="b : ${branches}"
                                                 th:value="${b.branchId}"
@@ -332,6 +336,7 @@
                                 <!-- Hàng 2: Nhà cung cấp & Phiếu nhập đối ứng -->
                                 <div class="col-md-6">
                                     <label for="spvSupplierId" class="spv-field-label">Nhà cung cấp <span class="text-danger">*</span></label>
+                                    <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-5] [Bộ lọc] Nhà cung cấp (nạp phiếu nhập chưa tất toán) | [Nối BE: GET /supplier-payments/api/unpaid-receipts -> SupplierPaymentPageController#getUnpaidReceipts() -> SupplierPaymentServiceImpl#getUnpaidReceiptsForFinance() | StockReceiptResponseDTO] -->
                                     <select id="spvSupplierId" class="form-select spv-control" required autofocus>
                                         <option value="">-- Chọn nhà cung cấp đang có công nợ --</option>
                                         <option th:each="s : ${payableSuppliers}"
@@ -365,6 +370,7 @@
                                 <div class="col-md-6">
                                     <div class="d-flex justify-content-between align-items-center mb-1">
                                         <label for="spvAmount" class="spv-field-label m-0">Số tiền thanh toán (VNĐ) <span class="text-danger">*</span></label>
+                                        <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-6] [Nút] Trả hết nợ | [Thuần FE: gọi fillSpvMaxDebt() điền công nợ tối đa vào ô số tiền và cập nhật bản xem trước] -->
                                         <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none fw-semibold" onclick="fillSpvMaxDebt()">
                                             Trả hết nợ
                                         </button>
@@ -420,17 +426,6 @@
                                     <textarea id="spvNotes" class="form-control spv-control" rows="3" maxlength="255"
                                               placeholder="Ghi rõ nội dung chi trả công nợ cho nhà cung cấp, số hóa đơn VAT đính kèm..."></textarea>
                                 </div>
-
-                                <!-- Hàng 6: Chữ ký xác nhận kế toán (bên trái) -->
-                                <div class="col-12 d-flex justify-content-end mt-2">
-                                    <div class="text-center">
-                                        <div class="spv-field-label mb-1">
-                                            Xác nhận kế toán
-                                            <span id="spvSignStatusBadge" class="badge bg-secondary-subtle text-secondary border ms-1">Chưa ký</span>
-                                        </div>
-                                        <th:block th:replace="~{fragments/finance-signature :: sigField('spVoucher', null)}"></th:block>
-                                    </div>
-                                </div>
                             </div>
                         </div>
 
@@ -440,11 +435,6 @@
                                 <div class="spv-preview-header">
                                     <h3>Phiếu thanh toán NCC</h3>
                                     <div class="spv-preview-date" id="spvPreviewDate">Ngày --</div>
-                                    <div class="mt-2">
-                                        <span id="spvPreviewSignBadge" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
-                                            <i class="bi bi-pen me-1"></i>Chờ kế toán ký xác nhận
-                                        </span>
-                                    </div>
                                 </div>
 
                                 <div class="spv-preview-row">
@@ -474,8 +464,6 @@
 
                                 <div class="spv-preview-divider"></div>
 
-                                <th:block th:replace="~{fragments/finance-signature :: sigMirror('spVoucher', null, 'Kế toán lập phiếu', '(Chữ Ký, Họ Và Tên)', ${displayName != null and !displayName.isBlank() ? displayName : (loggedInUser != null ? loggedInUser.username : 'Kế toán')})}"></th:block>
-
                                 <div class="spv-preview-notes">
                                     <strong class="text-dark">Ghi chú:</strong>
                                     <div class="spv-preview-notes-text" id="spvPreviewNotes">--</div>
@@ -486,10 +474,13 @@
 
                     <!-- Footer buttons: Secondary trái -> Tonal -> Primary phải -->
                     <div class="spv-footer-actions">
+                        <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-7] [Link] Đóng | [Nối BE: GET /supplier-payments (hoặc returnUrl nội bộ) -> SupplierPaymentPageController#listSupplierPayments() / supplierPaymentDetail() | SupplierDebtSummaryDTO] -->
                         <a th:href="${returnUrl}" class="spv-btn-close">Đóng</a>
+                        <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-8] [Nút] Lưu và tiếp tục | [Nối BE: POST /supplier-payments/pay -> SupplierPaymentPageController#createSupplierPayment() -> SupplierPaymentServiceImpl#createPaymentForFinance() | SupplierPaymentCreateDTO, SupplierPaymentResponseDTO] -->
                         <button type="button" id="spvSaveAndContinueBtn" class="spv-btn-tonal">
                             Lưu và tiếp tục
                         </button>
+                        <!-- [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-9] [Nút] Lưu phiếu thanh toán | [Nối BE: POST /supplier-payments/pay -> SupplierPaymentPageController#createSupplierPayment() -> SupplierPaymentServiceImpl#createPaymentForFinance() | SupplierPaymentCreateDTO, SupplierPaymentResponseDTO, FinancialTransaction] -->
                         <button type="submit" id="spvSaveBtn" class="spv-btn-primary">
                             <i class="bi bi-check2-circle"></i> Lưu phiếu thanh toán
                         </button>
@@ -551,27 +542,6 @@
             if (errBox) errBox.style.display = 'block';
         }
 
-        function syncSignStatusBadge() {
-            const sigVal = form?.querySelector('[data-fin-sig-field="spVoucher"] input[name="signatureData"]')?.value?.trim();
-            const signed = Boolean(sigVal);
-            const leftBadge = document.getElementById('spvSignStatusBadge');
-            const rightBadge = document.getElementById('spvPreviewSignBadge');
-            if (leftBadge) {
-                leftBadge.className = signed
-                    ? 'badge bg-success-subtle text-success border border-success-subtle ms-1'
-                    : 'badge bg-secondary-subtle text-secondary border ms-1';
-                leftBadge.textContent = signed ? 'Kế toán đã ký ✓' : 'Chưa ký';
-            }
-            if (rightBadge) {
-                rightBadge.className = signed
-                    ? 'badge bg-success-subtle text-success border border-success-subtle'
-                    : 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle';
-                rightBadge.innerHTML = signed
-                    ? '<i class="bi bi-patch-check-fill me-1"></i>Kế toán đã ký xác nhận'
-                    : '<i class="bi bi-pen me-1"></i>Chờ kế toán ký xác nhận';
-            }
-        }
-
         function updatePreview() {
             document.getElementById('spvPreviewDate').textContent = fmtVnDate(dateEl?.value);
             const supOpt = supplierEl?.options[supplierEl.selectedIndex];
@@ -631,6 +601,7 @@
                 if (selectedRecId && String(r.receiptId) === selectedRecId) {
                     tr.className = 'is-active';
                 }
+                // [ROLE:KE_TOAN | finance/supplier-payments/create] [SPC-10] [Nút] Chọn phiếu nhập đối ứng | [Thuần FE: nút tạo động trong renderReceiptsTable() chọn phiếu nhập vào #spvReceiptId và gọi onReceiptChanged(true)]
                 tr.innerHTML = `
                     <td class="fw-bold text-primary font-monospace">${r.receiptCode || ''}</td>
                     <td>${fmtVnDateShort(r.receiptDate)}</td>
@@ -748,9 +719,6 @@
             el?.addEventListener('change', () => { clearErr(); updatePreview(); });
         });
 
-        // Đồng bộ badge trạng thái ký khi chữ ký thay đổi
-        document.addEventListener('click', () => setTimeout(syncSignStatusBadge, 40));
-
         document.getElementById('spvSaveAndContinueBtn')?.addEventListener('click', () => {
             saveAndContinueMode = true;
             form?.requestSubmit();
@@ -774,7 +742,6 @@
                 : Number(String(rawAmount || '').replace(/,/g, ''));
             const referenceNo = refEl?.value?.trim() || null;
             const notes = notesEl?.value?.trim() || null;
-            const signatureData = form.querySelector('[data-fin-sig-field="spVoucher"] input[name="signatureData"]')?.value?.trim() || null;
 
             if (!supplierId) {
                 showErr('Vui lòng chọn nhà cung cấp cần thanh toán.');
@@ -794,11 +761,6 @@
             if (currentMaxDebt > 0 && amount > currentMaxDebt) {
                 showErr(`Số tiền thanh toán không được vượt quá công nợ tối đa (${fmtMoney(currentMaxDebt)}).`);
                 amountEl?.focus();
-                return;
-            }
-            if (!signatureData) {
-                showErr('Vui lòng ký điện tử xác nhận ở ô "Xác nhận kế toán" trước khi lưu phiếu.');
-                form.querySelector('[data-fin-sig-open="spVoucher"]')?.focus();
                 return;
             }
 
@@ -829,8 +791,7 @@
                         paymentMethod,
                         referenceNo,
                         notes,
-                        clientRequestId,
-                        signatureData
+                        clientRequestId
                     })
                 });
                 const data = await resp.json().catch(() => ({}));
@@ -842,7 +803,7 @@
                     const toast = document.getElementById('spvToast');
                     const toastTxt = document.getElementById('spvToastText');
                     if (toast && toastTxt) {
-                        toastTxt.textContent = `Đã lưu phiếu thanh toán ${data.paymentCode || ''} (${fmtMoney(data.amount || amount)}) có chữ ký kế toán!`;
+                        toastTxt.textContent = `Đã lưu phiếu thanh toán ${data.paymentCode || ''} (${fmtMoney(data.amount || amount)})!`;
                         toast.style.display = 'block';
                     }
                     setTimeout(() => {

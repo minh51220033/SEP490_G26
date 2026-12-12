@@ -16,10 +16,12 @@
         <main class="app-content finance-page expense-income-page">
             <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-4" role="alert">
                 <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}"></span>
+                <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-1] [Nút] Đóng thông báo thành công | [Thuần FE: Bootstrap đóng alert thông báo thành công (data-bs-dismiss="alert")] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}"></span>
+                <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-2] [Nút] Đóng thông báo lỗi | [Thuần FE: Bootstrap đóng alert thông báo lỗi (data-bs-dismiss="alert")] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
 
@@ -30,6 +32,7 @@
             <div class="expense-income-tab-content" id="expenseIncomeTabContent">
                 <!-- Bộ lọc đồng bộ Form Khách hàng -->
                 <div class="fin-card fin-filter-container">
+                    <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-3] [Bộ lọc] Bộ lọc danh sách tạm ứng lương (Từ khóa, Chi nhánh, Trạng thái, Nhân viên) | [Nối BE: GET /payroll/advances -> PayrollPageController#listAdvances() -> SalaryAdvanceServiceImpl#getAdvances() | FinancialTransaction] -->
                     <form th:action="@{/payroll/advances}" method="get" class="fin-filter-bar">
                         <div class="fin-form-group fin-search-group">
                             <i class="bi bi-search search-lead-icon"></i>
@@ -63,7 +66,9 @@
                         </div>
 
                         <div class="d-flex gap-2 align-items-center ms-auto">
+                            <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-4] [Nút] Lọc dữ liệu | [Nối BE: GET /payroll/advances -> PayrollPageController#listAdvances() -> SalaryAdvanceServiceImpl#getAdvances() | FinancialTransaction] -->
                             <button type="submit" class="fin-btn fin-btn-primary"><i class="bi bi-search"></i> Lọc dữ liệu</button>
+                            <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-5] [Link] Đặt lại | [Nối BE: GET /payroll/advances -> PayrollPageController#listAdvances() -> SalaryAdvanceServiceImpl#getAdvances() | FinancialTransaction] -->
                             <a th:href="@{/payroll/advances}" class="fin-btn fin-btn-outline" title="Đặt lại bộ lọc"><i class="bi bi-arrow-clockwise"></i> Đặt lại</a>
                         </div>
                     </form>
@@ -78,6 +83,7 @@
                             <span class="text-secondary fw-semibold" th:if="${keyword != null and !keyword.isEmpty()}" th:text="'Từ khóa: ' + ${keyword}"></span>
                         </div>
                         <div class="fin-topbar-right">
+                            <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-6] [Nút] Tạo yêu cầu tạm ứng | [Thuần FE: mở modal #createAdvanceModal và tải danh sách nhân viên chi nhánh qua GET /payroll/advances/staff] -->
                             <button type="button" class="fin-btn fin-btn-primary fin-btn-sm" data-bs-toggle="modal" data-bs-target="#createAdvanceModal">
                                 <i class="bi bi-plus-lg"></i> Tạo yêu cầu tạm ứng
                             </button>
@@ -106,6 +112,7 @@
                                         <i class="bi bi-cash-coin empty-icon"></i>
                                         <h6>Chưa có phiếu tạm ứng nào</h6>
                                         <p>Tạo và quản lý các yêu cầu tạm ứng lương trước kỳ chi trả của nhân viên.</p>
+                                        <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-7] [Nút] Tạo yêu cầu tạm ứng (trạng thái trống) | [Thuần FE: mở modal #createAdvanceModal khi chưa có phiếu tạm ứng] -->
                                         <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#createAdvanceModal">
                                             <i class="bi bi-plus-lg me-1"></i>Tạo yêu cầu tạm ứng
                                         </button>
@@ -139,11 +146,14 @@
                                         <!-- Approve / Reject if PENDING (Chỉ Admin) -->
                                         <th:block th:if="${a.status.name() == 'PENDING'}">
                                             <th:block th:if="${isAdmin}">
+                                                <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-8] [Form] Duyệt đơn tạm ứng | [Nối BE: POST /payroll/advances/{id}/approve -> PayrollPageController#approveAdvance() -> SalaryAdvanceServiceImpl#approveAdvance() | FinancialTransaction] -->
                                                 <form th:action="@{/payroll/advances/{id}/approve(id=${a.advanceId})}" method="post" class="d-inline">
+                                                    <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-9] [Nút] Duyệt | [Nối BE: POST /payroll/advances/{id}/approve -> PayrollPageController#approveAdvance() -> SalaryAdvanceServiceImpl#approveAdvance() | FinancialTransaction] -->
                                                     <button type="submit" class="fin-table-btn fin-table-btn-pay" title="Duyệt đơn tạm ứng">
                                                         <i class="bi bi-check-lg"></i> <span>Duyệt</span>
                                                     </button>
                                                 </form>
+                                                <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-10] [Nút] Từ chối (Icon X) | [Thuần FE: gọi openRejectModalFromButton(this) mở modal #rejectAdvanceModal nhập lý do từ chối] -->
                                                 <button type="button" class="fin-table-btn fin-table-btn-danger fin-table-btn-icon"
                                                         th:data-advance-id="${a.advanceId}"
                                                         th:data-advance-code="${a.advanceCode}"
@@ -158,6 +168,7 @@
 
                                         <!-- Pay if APPROVED -->
                                         <th:block th:if="${a.status.name() == 'APPROVED'}">
+                                            <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-11] [Nút] Chi tiền | [Thuần FE: gọi openPayModalFromButton(this) mở modal #payAdvanceModal xác nhận giải ngân] -->
                                             <button type="button" class="fin-table-btn fin-table-btn-pay"
                                                     th:data-advance-id="${a.advanceId}"
                                                     th:data-advance-code="${a.advanceCode}"
@@ -194,18 +205,22 @@
                                 <span th:text="${(advances.number + 1) * advances.size > advances.totalElements ? advances.totalElements : (advances.number + 1) * advances.size}">10</span>
                             </div>
                             <div class="d-flex align-items-center gap-1" th:if="${advances.totalPages > 1}">
+                                <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-12] [Link] Trang đầu | [Nối BE: GET /payroll/advances?page=0 -> PayrollPageController#listAdvances() -> SalaryAdvanceServiceImpl#getAdvances() | FinancialTransaction] -->
                                 <a th:href="@{/payroll/advances(branchId=${selectedBranchId}, status=${selectedStatus}, staffId=${selectedStaffId}, keyword=${keyword}, page=0)}"
                                    class="cv-nav-btn" th:classappend="${advances.first} ? 'disabled'" title="Trang đầu">
                                     <i class="bi bi-chevron-bar-left"></i>
                                 </a>
+                                <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-13] [Link] Trang trước | [Nối BE: GET /payroll/advances?page=... -> PayrollPageController#listAdvances() -> SalaryAdvanceServiceImpl#getAdvances() | FinancialTransaction] -->
                                 <a th:href="@{/payroll/advances(branchId=${selectedBranchId}, status=${selectedStatus}, staffId=${selectedStaffId}, keyword=${keyword}, page=${advances.number - 1})}"
                                    class="cv-nav-btn" th:classappend="${advances.first} ? 'disabled'" title="Trang trước">
                                     <i class="bi bi-chevron-left"></i>
                                 </a>
+                                <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-14] [Link] Trang sau | [Nối BE: GET /payroll/advances?page=... -> PayrollPageController#listAdvances() -> SalaryAdvanceServiceImpl#getAdvances() | FinancialTransaction] -->
                                 <a th:href="@{/payroll/advances(branchId=${selectedBranchId}, status=${selectedStatus}, staffId=${selectedStaffId}, keyword=${keyword}, page=${advances.number + 1})}"
                                    class="cv-nav-btn" th:classappend="${advances.last} ? 'disabled'" title="Trang sau">
                                     <i class="bi bi-chevron-right"></i>
                                 </a>
+                                <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-15] [Link] Trang cuối | [Nối BE: GET /payroll/advances?page=... -> PayrollPageController#listAdvances() -> SalaryAdvanceServiceImpl#getAdvances() | FinancialTransaction] -->
                                 <a th:href="@{/payroll/advances(branchId=${selectedBranchId}, status=${selectedStatus}, staffId=${selectedStaffId}, keyword=${keyword}, page=${advances.totalPages - 1})}"
                                    class="cv-nav-btn" th:classappend="${advances.last} ? 'disabled'" title="Trang cuối">
                                     <i class="bi bi-chevron-bar-right"></i>
@@ -218,10 +233,12 @@
                 <!-- Modal Tạo Đơn Tạm Ứng -->
                 <div class="modal fade" id="createAdvanceModal" tabindex="-1" aria-hidden="true">
                     <div class="modal-dialog modal-dialog-centered">
+                        <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-16] [Form] Tạo yêu cầu tạm ứng lương | [Nối BE: POST /payroll/advances/request -> PayrollPageController#requestAdvance() -> SalaryAdvanceServiceImpl#createAdvanceRequest() | SalaryAdvanceRequestDTO, FinancialTransaction] -->
                         <form id="createAdvanceForm" th:action="@{/payroll/advances/request}" method="post" novalidate>
                             <div class="modal-content">
                                 <div class="modal-header">
                                     <h5 class="modal-title"><i class="bi bi-cash-coin text-primary me-2"></i>Tạo yêu cầu tạm ứng lương</h5>
+                                    <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-17] [Nút] Đóng modal Tạo yêu cầu tạm ứng | [Thuần FE: Bootstrap đóng modal #createAdvanceModal] -->
                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                 </div>
                                 <div class="modal-body">
@@ -230,6 +247,7 @@
                                     </div>
                                     <div class="mb-3">
                                         <label for="advBranchId" class="form-label fw-bold">Chi nhánh chi tạm ứng <span class="text-danger">*</span></label>
+                                        <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-18] [Bộ lọc] Chi nhánh chi tạm ứng (nạp nhân viên động) | [Nối BE: GET /payroll/advances/staff -> PayrollPageController#getActiveStaffByBranch() | StaffOptionDTO, StaffProfile] -->
                                         <select id="advBranchId" name="branchId" class="form-select" required>
                                             <option value="" th:if="${branches != null and branches.size() > 1}">-- Chọn chi nhánh --</option>
                                             <option th:each="b : ${branches}" th:value="${b.branchId}" th:text="${b.branchName}"
@@ -271,7 +289,9 @@
                                     </div>
                                 </div>
                                 <div class="modal-footer">
+                                    <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-19] [Nút] Hủy | [Thuần FE: Bootstrap đóng modal #createAdvanceModal] -->
                                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                                    <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-20] [Nút] Gửi yêu cầu | [Nối BE: POST /payroll/advances/request -> PayrollPageController#requestAdvance() -> SalaryAdvanceServiceImpl#createAdvanceRequest() | SalaryAdvanceRequestDTO, FinancialTransaction] -->
                                     <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i> Gửi yêu cầu</button>
                                 </div>
                             </div>
@@ -282,11 +302,13 @@
                 <!-- Modal Chi Tiền Tạm Ứng -->
                 <div class="modal fade" id="payAdvanceModal" tabindex="-1" aria-hidden="true">
                     <div class="modal-dialog modal-dialog-centered">
+                        <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-21] [Form] Chi tiền tạm ứng lương | [Nối BE: POST /payroll/advances/{id}/pay -> PayrollPageController#payAdvance() -> SalaryAdvanceServiceImpl#payAdvance() | FinancialTransaction, RefundMethod] -->
                         <form id="payAdvanceForm" method="post">
                             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                             <div class="modal-content">
                                 <div class="modal-header bg-success text-white">
                                     <h5 class="modal-title"><i class="bi bi-cash-stack me-2"></i>Chi tiền tạm ứng lương</h5>
+                                    <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-22] [Nút] Đóng modal Chi tiền tạm ứng | [Thuần FE: Bootstrap đóng modal #payAdvanceModal] -->
                                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                                 </div>
                                 <div class="modal-body">
@@ -307,7 +329,9 @@
                                     </div>
                                 </div>
                                 <div class="modal-footer">
+                                    <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-23] [Nút] Hủy | [Thuần FE: Bootstrap đóng modal #payAdvanceModal] -->
                                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                                    <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-24] [Nút] Xác nhận giải ngân | [Nối BE: POST /payroll/advances/{id}/pay -> PayrollPageController#payAdvance() -> SalaryAdvanceServiceImpl#payAdvance() | FinancialTransaction, RefundMethod] -->
                                     <button type="submit" class="btn btn-success"><i class="bi bi-check-circle me-1"></i> Xác nhận giải ngân</button>
                                 </div>
                             </div>
@@ -318,11 +342,13 @@
                 <!-- Modal Từ Chối Tạm Ứng -->
                 <div class="modal fade" id="rejectAdvanceModal" tabindex="-1" aria-hidden="true">
                     <div class="modal-dialog modal-dialog-centered">
+                        <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-25] [Form] Từ chối đơn tạm ứng | [Nối BE: POST /payroll/advances/{id}/reject -> PayrollPageController#rejectAdvance() -> SalaryAdvanceServiceImpl#rejectAdvance() | FinancialTransaction] -->
                         <form id="rejectAdvanceForm" method="post" novalidate>
                             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                             <div class="modal-content">
                                 <div class="modal-header bg-danger text-white">
                                     <h5 class="modal-title"><i class="bi bi-x-circle me-2"></i>Từ chối đơn tạm ứng</h5>
+                                    <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-26] [Nút] Đóng modal Từ chối tạm ứng | [Thuần FE: Bootstrap đóng modal #rejectAdvanceModal] -->
                                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                                 </div>
                                 <div class="modal-body">
@@ -334,7 +360,9 @@
                                     </div>
                                 </div>
                                 <div class="modal-footer">
+                                    <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-27] [Nút] Hủy | [Thuần FE: Bootstrap đóng modal #rejectAdvanceModal] -->
                                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                                    <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-28] [Nút] Xác nhận | [Nối BE: POST /payroll/advances/{id}/reject -> PayrollPageController#rejectAdvance() -> SalaryAdvanceServiceImpl#rejectAdvance() | FinancialTransaction] -->
                                     <button type="submit" class="btn btn-danger"><i class="bi bi-x-circle me-1"></i> Xác nhận</button>
                                 </div>
                             </div>

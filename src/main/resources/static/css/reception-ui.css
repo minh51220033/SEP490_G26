@@ -1019,6 +1019,149 @@
 }
 .rc-cal-card.st-muted .rc-cal-name { text-decoration: line-through; }
 
+/* Day Grid (3 Shift Columns) synchronized with .rc-cal-card */
+.cal-shift-column {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 220px;
+}
+
+.cal-shift-column-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.cal-shift-icon-wrap {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    flex-shrink: 0;
+}
+.cal-shift-icon-wrap.morning { background: #fef3c7; color: #d97706; }
+.cal-shift-icon-wrap.afternoon { background: #e0f2fe; color: #0284c7; }
+.cal-shift-icon-wrap.evening { background: #ede9fe; color: #6d28d9; }
+
+.cal-quick-add {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0284c7;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.cal-quick-add:hover {
+    background: #0284c7;
+    border-color: #0284c7;
+    color: #ffffff;
+}
+
+.cal-shift-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 28px 12px;
+    border: 1px dashed #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+.rc-cal-card.is-day-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 9px 11px !important;
+    border-radius: 10px !important;
+    margin-bottom: 0;
+}
+
+.rc-cal-card.is-day-card .rc-day-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.rc-cal-card.is-day-card .rc-day-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11.5px;
+    opacity: 0.85;
+}
+
+/* Compact Edit History Timeline inside Detail Modal */
+.rc-history-scroll {
+    max-height: 390px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.rc-history-timeline {
+    position: relative;
+    padding-left: 20px;
+}
+
+.rc-history-timeline::before {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 6px;
+    bottom: 6px;
+    width: 2px;
+    background: #e2e8f0;
+}
+
+.rc-history-item {
+    position: relative;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    font-size: 12.5px;
+}
+
+.rc-history-item::before {
+    content: "";
+    position: absolute;
+    left: -18px;
+    top: 13px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #0284c7;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1.5px #bae6fd;
+}
+
+.rc-history-item.is-danger::before { background: #dc2626; box-shadow: 0 0 0 1.5px #fecaca; }
+.rc-history-item.is-warning::before { background: #d97706; box-shadow: 0 0 0 1.5px #fde68a; }
+.rc-history-item.is-success::before { background: #16a34a; box-shadow: 0 0 0 1.5px #bbf7d0; }
+
 .rc-cal-time {
     font-family: 'JetBrains Mono', 'Consolas', monospace;
     font-weight: 700;

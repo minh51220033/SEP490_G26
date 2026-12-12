@@ -29,6 +29,7 @@
                     <p>Ghi nhận khoản tiền đặt cọc trước vào ví tạm ứng của bệnh nhân và in phiếu thu ngay tại quầy.</p>
                 </div>
                 <div class="d-flex gap-2 align-items-center">
+                    <!-- [ROLE:KE_TOAN | finance/payments/deposit-create] [DPC-1] [Nút] Danh sách tạm ứng | [Nối BE: GET /payments/deposits -> PaymentPageController#listDeposits() -> PaymentServiceImpl#getPayments() | FinancialTransaction] -->
                     <a th:href="@{/payments/deposits}" class="fin-btn fin-btn-outline">
                         <i class="bi bi-arrow-left"></i> Danh sách tạm ứng
                     </a>
@@ -45,6 +46,7 @@
                                placeholder="Nhập Mã BN (BN000101), Tên bệnh nhân hoặc Số điện thoại..." autofocus>
                     </div>
                     <div class="col-md-3">
+                        <!-- [ROLE:KE_TOAN | finance/payments/deposit-create] [DPC-2] [Nút] Tìm bệnh nhân | [Nối BE: GET /api/doctor/patients/search -> DoctorPatientRestController#searchPatients() -> PatientProfileRepository#searchPatients() | PatientSearchResponseDTO] -->
                         <button type="button" class="fin-btn fin-btn-primary w-100 py-2 fs-6" onclick="searchPatientOnCreatePage()">
                             <i class="bi bi-search"></i> Tìm bệnh nhân
                         </button>
@@ -60,6 +62,7 @@
                     <div class="fin-card mb-0">
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <h4 class="fw-bold m-0 text-primary"><i class="bi bi-plus-circle me-2"></i>Thu Tiền Tạm ứng / Đặt cọc Mới</h4>
+                            <!-- [ROLE:KE_TOAN | finance/payments/deposit-create] [DPC-3] [Nút] Đổi bệnh nhân | [Nối BE: GET /payments/deposits -> PaymentPageController#listDeposits() -> PaymentServiceImpl#getPayments() | FinancialTransaction] -->
                             <a th:href="@{/payments/deposits}" class="btn btn-sm btn-outline-secondary">
                                 <i class="bi bi-arrow-repeat"></i> Đổi bệnh nhân
                             </a>
@@ -79,6 +82,7 @@
                             </div>
                         </div>
 
+                        <!-- [ROLE:KE_TOAN | finance/payments/deposit-create] [DPC-4] [Form] Nạp tiền tạm ứng / Đặt cọc (kèm VietQR chi nhánh) | [Nối BE: POST /payments/deposits -> PaymentPageController#saveAdvanceDeposit() -> PaymentServiceImpl#processAdvanceDeposit(); GET /api/finance/qr-info -> PaymentQrRestController#getQrInfo() -> BranchBankAccountServiceImpl#getQrInfo() | PaymentRequestDTO, FinancialTransaction] -->
                         <form id="depositCreateForm" th:action="@{/payments/deposits}" method="post" novalidate>
                             <input type="hidden" name="profileId" th:value="${selectedPatient.profileId}">
                             <input type="hidden" name="paymentType" value="ADVANCE_DEPOSIT">
@@ -124,22 +128,17 @@
                                 <div class="invalid-feedback">Mã giao dịch tối đa 100 ký tự.</div>
                             </div>
 
-                            <div class="mb-3">
+                            <div class="mb-4">
                                 <label for="depositNotes" class="form-label">Ghi chú mục đích đặt cọc</label>
                                 <textarea id="depositNotes" name="notes" class="form-control" rows="2" maxlength="500"
                                           placeholder="VD: Đặt cọc làm 4 răng sứ Cercon, Đặt cọc chỉnh nha gói mắc cài..."></textarea>
                                 <div class="invalid-feedback">Ghi chú tối đa 500 ký tự.</div>
                             </div>
 
-                            <div class="d-flex justify-content-end mb-4">
-                                <div class="text-center">
-                                    <div class="form-label fw-bold mb-1">Xác nhận</div>
-                                    <th:block th:replace="~{fragments/finance-signature :: sigField('deposit', null)}"></th:block>
-                                </div>
-                            </div>
-
                             <div class="d-flex gap-2 justify-content-end">
+                                <!-- [ROLE:KE_TOAN | finance/payments/deposit-create] [DPC-5] [Nút] Quay lại | [Nối BE: GET /payments/deposits -> PaymentPageController#listDeposits() -> PaymentServiceImpl#getPayments() | FinancialTransaction] -->
                                 <a th:href="@{/payments/deposits}" class="fin-btn fin-btn-outline">Quay lại</a>
+                                <!-- [ROLE:KE_TOAN | finance/payments/deposit-create] [DPC-6] [Nút] Xác nhận Nạp tiền tạm ứng & In phiếu | [Nối BE: POST /payments/deposits -> PaymentPageController#saveAdvanceDeposit() -> PaymentServiceImpl#processAdvanceDeposit() | PaymentRequestDTO, FinancialTransaction] -->
                                 <button type="submit" class="fin-btn fin-btn-primary">
                                     <i class="bi bi-wallet-fill me-1"></i> Xác nhận Nạp tiền tạm ứng &amp; In phiếu
                                 </button>
@@ -148,7 +147,7 @@
                     </div>
                 </div>
 
-                <!-- Cột phải: Xem trước chữ ký người lập phiếu & Lịch sử nộp tạm ứng -->
+                <!-- Cột phải: Tóm tắt phiếu thu tạm ứng & Lịch sử nộp tạm ứng -->
                 <div>
                     <div class="fin-card mb-3">
                         <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
@@ -156,14 +155,11 @@
                             <span class="badge bg-primary-subtle text-primary border border-primary-subtle"
                                   th:text="${selectedPatient.patientCode}">BN001</span>
                         </div>
-                        <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 pt-1">
-                            <div class="small text-muted">
-                                <div>Bệnh nhân: <strong class="text-dark" th:text="${selectedPatient.fullName}">Nguyễn Văn An</strong></div>
-                                <div>Số dư hiện tại: <strong class="text-success" th:text="${#numbers.formatDecimal(selectedPatient.depositBalance ?: 0, 1, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</strong></div>
-                                <div>Hình thức: <strong id="depositPreviewMethod" class="text-dark">Tiền mặt tại quầy</strong></div>
-                                <div>Số tiền nộp: <strong id="depositPreviewAmount" class="text-primary">0 đ</strong></div>
-                            </div>
-                            <th:block th:replace="~{fragments/finance-signature :: sigMirror('deposit', null, 'Người lập phiếu', '(Chữ Ký, Họ Và Tên)', ${displayName != null and !displayName.isBlank() ? displayName : (loggedInUser != null ? loggedInUser.username : 'Thu ngân')})}"></th:block>
+                        <div class="small text-muted pt-1">
+                            <div>Bệnh nhân: <strong class="text-dark" th:text="${selectedPatient.fullName}">Nguyễn Văn An</strong></div>
+                            <div>Số dư hiện tại: <strong class="text-success" th:text="${#numbers.formatDecimal(selectedPatient.depositBalance ?: 0, 1, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</strong></div>
+                            <div>Hình thức: <strong id="depositPreviewMethod" class="text-dark">Tiền mặt tại quầy</strong></div>
+                            <div>Số tiền nộp: <strong id="depositPreviewAmount" class="text-primary">0 đ</strong></div>
                         </div>
                     </div>
 
@@ -183,6 +179,7 @@
                             <div class="small text-muted" th:text="${#temporals.format(dh.paidAt, 'dd/MM/yyyy HH:mm')} + ' qua ' + ${dh.paymentMethod}"></div>
                             <div class="small text-dark mt-1" th:if="${dh.notes != null and !dh.notes.isEmpty()}" th:text="${dh.notes}">Mục đích cọc</div>
                             <div class="text-end mt-2">
+                                <!-- [ROLE:KE_TOAN | finance/payments/deposit-create] [DPC-7] [Nút] In phiếu thu (Lịch sử nộp tạm ứng) | [Nối BE: GET /payments/{id}/receipt -> PaymentPageController#printReceipt() -> PaymentServiceImpl#getPaymentById() | FinancialTransaction] -->
                                 <a th:href="@{/payments/{id}/receipt(id=${dh.paymentId})}" target="_blank" class="btn btn-sm btn-outline-secondary">
                                     <i class="bi bi-printer"></i> In phiếu thu
                                 </a>
@@ -211,6 +208,7 @@
             const resp = await fetch(`/api/doctor/patients/search?q=${encodeURIComponent(query)}`);
             const data = await resp.json();
             if (data && data.length > 0) {
+                // [ROLE:KE_TOAN | finance/payments/deposit-create] [DPC-8] [Link] Chọn bệnh nhân (render động từ kết quả tìm kiếm) | [Nối BE: GET /payments/deposits/create?profileId={profileId} -> PaymentPageController#createDepositForm() -> PaymentServiceImpl#getPatientDepositHistory() | PatientProfile, FinancialTransaction]
                 resultsEl.innerHTML = data.map(p => `
                     <a href="/payments/deposits/create?profileId=${p.profileId}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
                         <div>
@@ -335,6 +333,7 @@
         }
 
         if (document.getElementById('advanceDepositQrContainer')) {
+            // [ROLE:KE_TOAN | finance/payments/deposit-create] [DPC-9] [Bộ lọc] Sinh mã VietQR động theo cơ sở & phương thức chuyển khoản | [Nối BE: GET /api/finance/branches/{branchId}/bank-accounts, GET /api/finance/qr-info -> PaymentQrRestController#getBranchBankAccounts(), getQrInfo() -> BranchBankAccountServiceImpl#getQrInfo() | PaymentQrInfoDTO]
             const depositQr = new VietQrPaymentBox({
                 container: 'advanceDepositQrContainer',
                 methodSelect: 'depositMethod',

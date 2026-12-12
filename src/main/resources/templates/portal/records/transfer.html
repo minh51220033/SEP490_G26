@@ -24,7 +24,7 @@
                     </div>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <a class="rc-toolbar-btn" th:href="@{/portal/records/{id}(id=${record.id})}">
+                    <a class="rc-toolbar-btn" th:href="@{/portal/records/{id}(id=${record.patientToken})}">
                         <i class="bi bi-arrow-left"></i>
                         <span>Chi tiết hồ sơ</span>
                     </a>
@@ -84,7 +84,7 @@
                         </div>
                     </div>
 
-                    <form method="post" th:action="@{/portal/records/{id}/transfer(id=${record.id})}">
+                    <form method="post" th:action="@{/portal/records/{id}/transfer(id=${record.patientToken})}">
                         <div class="mb-4">
                             <label for="targetEmail" class="form-label fw-bold small text-dark mb-1">
                                 Địa chỉ Email của người nhận hồ sơ <span class="text-danger">*</span>
@@ -100,7 +100,7 @@
                         </div>
 
                         <div class="d-flex align-items-center justify-content-end gap-2 pt-3 border-top">
-                            <a class="rc-toolbar-btn px-4" th:href="@{/portal/records/{id}(id=${record.id})}">
+                            <a class="rc-toolbar-btn px-4" th:href="@{/portal/records/{id}(id=${record.patientToken})}">
                                 <i class="bi bi-x-lg"></i>
                                 <span>Hủy bỏ</span>
                             </a>

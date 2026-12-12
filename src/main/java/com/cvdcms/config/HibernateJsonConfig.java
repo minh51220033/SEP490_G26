@@ -1,15 +1,21 @@
 package com.cvdcms.config;
 
+import com.cvdcms.entity.vo.BranchRoomTransitionRuleVO;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.BeanDescription;
+import com.fasterxml.jackson.databind.DeserializationConfig;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonDeserializer;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.JsonSerializer;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.deser.BeanDeserializerModifier;
 import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.type.CollectionType;
 import org.hibernate.cfg.AvailableSettings;
 import org.hibernate.type.format.jackson.JacksonJsonFormatMapper;
 import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
@@ -20,6 +26,8 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Configuration
 public class HibernateJsonConfig {
@@ -68,6 +76,55 @@ public class HibernateJsonConfig {
             public LocalTime deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
                 String text = p.getValueAsString();
                 return (text == null || text.isBlank()) ? null : LocalTime.parse(text.trim());
+            }
+        });
+
+        timeModule.setDeserializerModifier(new BeanDeserializerModifier() {
+            @Override
+            public JsonDeserializer<?> modifyCollectionDeserializer(
+                    DeserializationConfig config,
+                    CollectionType type,
+                    BeanDescription beanDesc,
+                    JsonDeserializer<?> deserializer) {
+                if (type.getContentType() != null
+                        && BranchRoomTransitionRuleVO.class.equals(type.getContentType().getRawClass())) {
+                    return new JsonDeserializer<List<BranchRoomTransitionRuleVO>>() {
+                        @Override
+                        public List<BranchRoomTransitionRuleVO> deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
+                            JsonNode node = p.getCodec().readTree(p);
+                            List<BranchRoomTransitionRuleVO> result = new ArrayList<>();
+                            if (node == null || node.isNull()) {
+                                return result;
+                            }
+                            if (node.isArray()) {
+                                for (JsonNode item : node) {
+                                    if (item != null && !item.isNull()) {
+                                        result.add(p.getCodec().treeToValue(item, BranchRoomTransitionRuleVO.class));
+                                    }
+                                }
+                                return result;
+                            }
+                            if (node.isObject()) {
+                                if (node.isEmpty()) {
+                                    return result;
+                                }
+                                JsonNode rulesNode = node.get("rules");
+                                if (rulesNode != null && rulesNode.isArray()) {
+                                    for (JsonNode item : rulesNode) {
+                                        if (item != null && !item.isNull()) {
+                                            result.add(p.getCodec().treeToValue(item, BranchRoomTransitionRuleVO.class));
+                                        }
+                                    }
+                                    return result;
+                                }
+                                result.add(p.getCodec().treeToValue(node, BranchRoomTransitionRuleVO.class));
+                                return result;
+                            }
+                            return result;
+                        }
+                    };
+                }
+                return deserializer;
             }
         });
 

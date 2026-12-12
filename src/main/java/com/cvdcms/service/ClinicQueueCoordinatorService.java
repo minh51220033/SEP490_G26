@@ -927,10 +927,13 @@ public class ClinicQueueCoordinatorService {
             bannerText = calledSummary != null
                     ? baseReopen + " (Giữ lượt " + calledSummary.displayNumber() + " – " + calledSummary.patientName() + ")"
                     : baseReopen + " (Chờ hoàn tất lại)";
+        } else if (inServiceSummary != null) {
+            String baseInService = "Đang khám " + inServiceSummary.displayNumber() + " – " + inServiceSummary.patientName();
+            bannerText = calledSummary != null
+                    ? baseInService + " (Hoàn tất ca này để gọi tiếp lượt " + calledSummary.displayNumber() + " – " + calledSummary.patientName() + ")"
+                    : baseInService;
         } else if (calledSummary != null) {
             bannerText = "Đang gọi " + calledSummary.displayNumber() + " – " + calledSummary.patientName();
-        } else if (inServiceSummary != null) {
-            bannerText = "Đang khám " + inServiceSummary.displayNumber() + " – " + inServiceSummary.patientName();
         } else if (waitingList.isEmpty()) {
             if (earlyWaitingCount > 0) {
                 bannerText = "Chưa có lượt đủ điều kiện gọi (" + earlyWaitingCount + " bệnh nhân đến sớm đang chờ tới giờ hẹn)";
@@ -941,7 +944,7 @@ public class ClinicQueueCoordinatorService {
             }
         } else {
             if (!eligibleNow) {
-                bannerText = "Chưa tới ca trực hoặc ca đã kết thúc (" + waitingList.size() + " lượt chờ)";
+                bannerText = "Vui lòng chấm công vào ca trực (hoặc ca đã kết thúc) — " + waitingList.size() + " lượt chờ";
             } else if (waitingBlockReason != null) {
                 bannerText = waitingBlockReason + " (" + waitingList.size() + " lượt chờ)";
             } else if (hasCallableWaiting) {
@@ -958,7 +961,7 @@ public class ClinicQueueCoordinatorService {
                 inServiceSummary,
                 calledSummary,
                 waitingList.size(),
-                reopenedActiveVisit == null && (calledSummary != null || inServiceSummary != null || hasCallableWaiting),
+                reopenedActiveVisit != null || calledSummary != null || inServiceSummary != null || hasCallableWaiting,
                 calledSummary != null && inServiceSummary == null && reopenedActiveVisit == null,
                 bannerText,
                 emergencyAlerts);
@@ -1035,14 +1038,22 @@ public class ClinicQueueCoordinatorService {
             return new EnterExamResult(activeVisit, activeTicket, urlIdCodec.encodeVisit(activeVisit.getVisitId()), true);
         }
 
-        // 1b. Bảo đảm cùng bàn khám chỉ có duy nhất 1 ca IN_EXAM/IN_TREATMENT trong ngày (kể cả ca mở lại trước thanh toán)
+        // 1b. Nếu đang có ca IN_EXAM/IN_TREATMENT mở lại trong ngày, bấm Vào khám sẽ mở thẳng lại ca đó để hoàn tất
         List<Visit> activeDoctorVisits = findActiveExamsForDoctorToday(branchId, doctorId, today);
         if (!activeDoctorVisits.isEmpty()) {
             Visit reopenedActive = activeDoctorVisits.get(0);
+            QueueTicket reopenedTicket = doctorTickets.stream()
+                    .filter(t -> t.getVisit() != null && reopenedActive.getVisitId().equals(t.getVisit().getVisitId()))
+                    .findFirst()
+                    .orElse(null);
+            examinations.ensureForAssignedVisit(reopenedActive.getVisitId());
+            return new EnterExamResult(reopenedActive, reopenedTicket, urlIdCodec.encodeVisit(reopenedActive.getVisitId()), true);
+        }
+
+        // 1c. Chặn vào ca khám mới nếu bác sĩ chưa chấm công vào ca trực (hoặc ca trực chưa mở/đã kết thúc)
+        if (!isDoctorEligibleToCallToday(branchId, doctor, today)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Bàn khám hiện đang mở lại ca " + reopenedActive.getVisitCode()
-                            + " (" + patientName(reopenedActive)
-                            + "). Vui lòng hoàn tất lại ca này trước khi bấm Vào khám lượt tiếp theo.");
+                    "Vui lòng chấm công vào ca trực trước khi bắt đầu khám.");
         }
 
         // 2. Xác định đúng lượt đang ở trạng thái Đang gọi (CALLED) của bàn này; nếu bàn rảnh và còn WAITING thì tự gọi ngay

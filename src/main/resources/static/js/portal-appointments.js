@@ -286,13 +286,17 @@
         // Populate Family Member Dropdowns (both quick dropdown and advanced filter select)
         if (options.profiles && options.profiles.length > 0) {
             options.profiles.forEach(p => {
+                const tokenVal = p.patientToken || String(p.id);
                 profileMap.set(String(p.id), p);
+                profileMap.set(tokenVal, p);
                 const roleLabel = p.relation || (p.self ? 'Chủ hộ' : 'Người phụ thuộc');
                 const text = `${p.name} (${p.code || 'BN'} · ${roleLabel})`;
-                if (quickProfileSelect) quickProfileSelect.appendChild(option(String(p.id), text));
-                if (advProfileSelect) advProfileSelect.appendChild(option(String(p.id), text));
+                if (quickProfileSelect) quickProfileSelect.appendChild(option(tokenVal, text));
+                if (advProfileSelect) advProfileSelect.appendChild(option(tokenVal, text));
             });
             if (currentProfileFilter) {
+                const matched = profileMap.get(currentProfileFilter);
+                if (matched) currentProfileFilter = matched.patientToken || String(matched.id);
                 if (quickProfileSelect) quickProfileSelect.value = currentProfileFilter;
                 if (advProfileSelect) advProfileSelect.value = currentProfileFilter;
             }
@@ -450,7 +454,7 @@
             let scoped = allAppointmentsCache.filter(a => matchPeriod(a.date));
 
             if (currentProfileFilter) {
-                scoped = scoped.filter(a => String(a.profileId) === currentProfileFilter);
+                scoped = scoped.filter(a => a.patientToken === currentProfileFilter || String(a.profileId) === currentProfileFilter);
             }
             if (advBranchSelect?.value) {
                 scoped = scoped.filter(a => String(a.branchId) === advBranchSelect.value);
@@ -579,13 +583,14 @@
                 const prof = profileMap.get(String(a.profileId));
                 const relationText = prof ? (prof.relation || (prof.self ? 'Bản thân' : 'Người phụ thuộc')) : 'Gia đình';
                 const isReExam = a.code && a.code.startsWith('TK');
+                const apptRef = a.appointmentToken || a.id;
                 tdPatient.innerHTML = `
                     <div class="rc-patient-cell">
-                        <a href="/portal/appointments/${a.id}" class="rc-patient-name" title="${escapeHtml(a.patientName || '')}">
+                        <a href="/portal/appointments/${apptRef}" class="rc-patient-name" title="${escapeHtml(a.patientName || '')}">
                             ${escapeHtml(a.patientName || 'Thành viên')}
                         </a>
                         <div class="rc-patient-meta">
-                            <a href="/portal/appointments/${a.id}" class="dv-code-pill">${escapeHtml(a.code)}</a>
+                            <a href="/portal/appointments/${apptRef}" class="dv-code-pill">${escapeHtml(a.code)}</a>
                             <span>·</span>
                             <span>${escapeHtml(relationText)}</span>
                             ${isReExam ? `<span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 10.5px;">Tái khám</span>` : ''}
@@ -639,7 +644,7 @@
                 if (!isMutable) {
                     tdAction.innerHTML = `
                         <div class="rc-row-actions">
-                            <a href="/portal/appointments/${a.id}" class="rc-action-btn" title="Xem chi tiết lịch hẹn">
+                            <a href="/portal/appointments/${apptRef}" class="rc-action-btn" title="Xem chi tiết lịch hẹn">
                                 <i class="bi bi-eye text-primary"></i><span>Chi tiết</span>
                             </a>
                         </div>
@@ -647,7 +652,7 @@
                 } else {
                     tdAction.innerHTML = `
                         <div class="rc-row-actions">
-                            <a href="/portal/appointments/${a.id}" class="rc-action-btn is-tonal" title="Xem chi tiết lịch hẹn">
+                            <a href="/portal/appointments/${apptRef}" class="rc-action-btn is-tonal" title="Xem chi tiết lịch hẹn">
                                 <i class="bi bi-eye"></i><span>Chi tiết</span>
                             </a>
                             <div class="dropdown">
@@ -656,13 +661,13 @@
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm border rounded-3 py-1" style="min-width: 155px;">
                                     <li>
-                                        <a class="dropdown-item small fw-semibold d-flex align-items-center gap-2" href="/portal/appointments/${a.id}/change">
+                                        <a class="dropdown-item small fw-semibold d-flex align-items-center gap-2" href="/portal/appointments/${apptRef}/change">
                                             <i class="bi bi-pencil text-primary"></i><span>Sửa / Đổi lịch</span>
                                         </a>
                                     </li>
                                     <li><hr class="dropdown-divider my-1"></li>
                                     <li>
-                                        <a class="dropdown-item small fw-semibold text-danger d-flex align-items-center gap-2" href="/portal/appointments/${a.id}">
+                                        <a class="dropdown-item small fw-semibold text-danger d-flex align-items-center gap-2" href="/portal/appointments/${apptRef}">
                                             <i class="bi bi-trash"></i><span>Hủy lịch hẹn</span>
                                         </a>
                                     </li>
@@ -757,8 +762,11 @@
                 `;
                 $('submitAppointment').disabled = true;
             } else {
-                let targetId = preSelectedProfileId;
-                if (!targetId || !options.profiles.some(p => String(p.id) === String(targetId))) {
+                const matchedPreselect = preSelectedProfileId
+                    ? options.profiles.find(p => p.patientToken === preSelectedProfileId || String(p.id) === String(preSelectedProfileId))
+                    : null;
+                let targetId = matchedPreselect ? String(matchedPreselect.id) : '';
+                if (!targetId) {
                     const selfOrFirst = options.profiles.find(p => p.self) || options.profiles[0];
                     targetId = String(selfOrFirst.id);
                 }
@@ -939,8 +947,10 @@
             }
             message.innerHTML = '<div class="spinner-border spinner-border-sm text-primary me-2"></div><span>Đang kiểm tra khả năng tiếp nhận…</span>';
             const exclude = editing ? `&excludeAppointmentId=${encodeURIComponent(id)}` : '';
-            const activeProfileId = editing ? (current?.patientProfileId || $('profileId').value) : $('profileId').value;
-            const profParam = activeProfileId ? `&profileId=${encodeURIComponent(activeProfileId)}` : '';
+            const activeProfileId = editing ? (current?.profileId || $('profileId').value) : $('profileId').value;
+            const activeProf = (options.profiles || []).find(p => String(p.id) === String(activeProfileId));
+            const activeProfileRef = editing ? (current?.patientToken || activeProf?.patientToken || '') : (activeProf?.patientToken || '');
+            const profParam = activeProfileRef ? `&profileId=${encodeURIComponent(activeProfileRef)}` : '';
             const result = await request(`/availability?branchId=${encodeURIComponent(branchId)}&date=${encodeURIComponent(date)}&sessionPeriod=${encodeURIComponent(session)}${exclude}${profParam}`);
             if (token !== sequence) return;
 
@@ -1328,7 +1338,7 @@
                     });
                     sessionStorage.removeItem('ft06-booking-key');
                 }
-                location.href = `/portal/appointments/${saved.id}?saved=${editing ? 'changed' : 'created'}`;
+                location.href = `/portal/appointments/${saved.appointmentToken || saved.id}?saved=${editing ? 'changed' : 'created'}`;
             } catch (e) {
                 error(e.message);
                 button.disabled = !available;

@@ -28,7 +28,7 @@
                     </div>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <a class="rc-toolbar-btn" th:href="@{/portal/records/{id}/transfer(id=${record.id})}">
+                    <a class="rc-toolbar-btn" th:href="@{/portal/records/{id}/transfer(id=${record.patientToken})}">
                         <i class="bi bi-arrow-left"></i>
                         <span>Quay lại bước 1</span>
                     </a>
@@ -70,7 +70,7 @@
                     </div>
                 </div>
 
-                <form method="post" th:action="@{/portal/records/{id}/transfer/{requestId}(id=${record.id},requestId=${request.requestId})}" class="patient-form">
+                <form method="post" th:action="@{/portal/records/{id}/transfer/{requestId}(id=${record.patientToken},requestId=${request.requestToken})}" class="patient-form">
                     <div class="row g-3 mb-4">
                         <div class="col-md-6">
                             <div class="p-3 rounded-4 border bg-light">
@@ -146,7 +146,7 @@
                     </div>
 
                     <div class="d-flex align-items-center justify-content-end gap-2 pt-3 border-top">
-                        <a class="rc-toolbar-btn px-4" th:href="@{/portal/records/{id}/transfer(id=${record.id})}">
+                        <a class="rc-toolbar-btn px-4" th:href="@{/portal/records/{id}/transfer(id=${record.patientToken})}">
                             <i class="bi bi-x-lg"></i>
                             <span>Quay lại</span>
                         </a>

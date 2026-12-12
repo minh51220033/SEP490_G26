@@ -19,10 +19,12 @@
                 <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-4"
                     role="alert">
                     <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}"></span>
+                    <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-1] [Nút] Đóng thông báo thành công (Close) | [Thuần FE: đóng alert Bootstrap data-bs-dismiss="alert"] -->
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
                 <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
                     <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}"></span>
+                    <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-2] [Nút] Đóng thông báo lỗi (Close) | [Thuần FE: đóng alert Bootstrap data-bs-dismiss="alert"] -->
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
 
@@ -68,6 +70,7 @@
                                 <small class="text-muted d-block mt-1" style="font-size: 11.5px;">
                                     <span th:text="${filterBranchLabel ?: 'Tất cả cơ sở'}">Tất cả cơ sở</span>
                                     <span>•</span>
+                                    <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-3] [Link] Chi tiết NCC | [Nối BE: GET /supplier-payments -> SupplierPaymentPageController#listSupplierPayments() -> SupplierPaymentServiceImpl#getDebtSummariesForFinance() | SupplierDebtSummaryDTO] -->
                                     <a th:href="@{/supplier-payments}" class="text-decoration-none fw-semibold">Chi tiết
                                         NCC</a>
                                 </small>
@@ -83,6 +86,7 @@
                                 <small class="text-muted d-block mt-1" style="font-size: 11.5px;">
                                     <span th:text="${filterPeriodLabel ?: 'Toàn thời gian'}">Toàn thời gian</span>
                                     <span>•</span>
+                                    <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-4] [Link] Chi tiết hoàn | [Nối BE: GET /payments/refunds -> PaymentPageController#listRefunds() -> RefundServiceImpl#getRefunds() | FinancialTransaction] -->
                                     <a th:href="@{/payments/refunds}" class="text-decoration-none fw-semibold">Chi tiết
                                         hoàn</a>
                                 </small>
@@ -92,6 +96,7 @@
 
                     <!-- Bộ lọc đồng bộ Form Khách hàng -->
                     <div class="fin-card fin-filter-container">
+                        <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-5] [Bộ lọc] Bộ lọc danh sách phiếu chi vận hành (từ khóa, danh mục, nguồn chi, trạng thái, khoảng ngày) | [Nối BE: GET /expenses -> ExpensePageController#listExpenses() -> OperatingExpenseServiceImpl#getExpenses() & getTotalActiveExpenses() | FinancialTransaction] -->
                         <form th:action="@{/expenses}" method="get" class="fin-filter-bar">
                             <input type="hidden" name="branchId" id="branchSelect" th:value="${selectedBranchId}">
 
@@ -139,8 +144,10 @@
                             </div>
 
                             <div class="d-flex gap-2 align-items-center ms-auto">
+                                <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-6] [Nút] Lọc dữ liệu | [Nối BE: GET /expenses -> ExpensePageController#listExpenses() -> OperatingExpenseServiceImpl#getExpenses() & getTotalActiveExpenses() | FinancialTransaction] -->
                                 <button type="submit" class="fin-btn fin-btn-primary"><i class="bi bi-search"></i> Lọc
                                     dữ liệu</button>
+                                <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-7] [Link] Đặt lại (Đặt lại bộ lọc) | [Nối BE: GET /expenses -> ExpensePageController#listExpenses() -> OperatingExpenseServiceImpl#getExpenses() & getTotalActiveExpenses() | FinancialTransaction] -->
                                 <a th:href="@{/expenses}" class="fin-btn fin-btn-outline" title="Đặt lại bộ lọc"><i
                                         class="bi bi-arrow-clockwise"></i> Đặt lại</a>
                             </div>
@@ -160,6 +167,7 @@
                                     th:text="'Từ khóa: ' + ${keyword}"></span>
                             </div>
                             <div class="fin-topbar-right">
+                                <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-8] [Link] Lập phiếu chi mới | [Nối BE: GET /expenses/create -> ExpensePageController#showCreateForm() -> OperatingExpenseServiceImpl#getCommonExpenseCategories() | OperatingExpenseRequestDTO, Branch] -->
                                 <a th:href="@{/expenses/create}" class="fin-btn fin-btn-primary fin-btn-sm">
                                     <i class="bi bi-plus-lg"></i> Lập phiếu chi mới
                                 </a>
@@ -192,6 +200,7 @@
                                                 <h6>Chưa có phiếu chi nào</h6>
                                                 <p>Không tìm thấy khoản chi phí vận hành nào phù hợp với điều kiện lọc.
                                                 </p>
+                                                <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-9] [Link] Lập phiếu chi mới (trạng thái rỗng) | [Nối BE: GET /expenses/create -> ExpensePageController#showCreateForm() -> OperatingExpenseServiceImpl#getCommonExpenseCategories() | OperatingExpenseRequestDTO, Branch] -->
                                                 <a th:href="@{/expenses/create}" class="btn btn-sm btn-primary">
                                                     <i class="bi bi-plus-lg me-1"></i>Lập phiếu chi mới
                                                 </a>
@@ -231,14 +240,10 @@
                                             <span th:if="${exp.isCancelled}" class="fin-badge fin-badge-cancelled"
                                                 th:title="${exp.cancelledReason}"><i class="bi bi-x-circle"></i> Đã
                                                 hủy</span>
-                                            <span th:if="${exp.signatureUrl != null and !exp.signatureUrl.isBlank()}"
-                                                  class="badge bg-success-subtle text-success border border-success-subtle ms-1"
-                                                  title="Kế toán đã ký xác nhận">
-                                                <i class="bi bi-pen-fill"></i> Đã ký
-                                            </span>
                                         </td>
                                         <td data-column-key="actions" data-column-action="true" class="text-center">
                                             <div class="fin-table-actions">
+                                                <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-10] [Nút] Icon mắt (Xem chi tiết phiếu chi) | [Nối BE: mở modal #expenseDetailModal qua JS handleViewExpenseDetail(this); nếu là phiếu chi bảng lương gọi GET /payroll/{id}/items-json -> PayrollPageController#getPeriodItemsJson() -> PayrollServiceImpl#getPeriodItems() | PayrollItemSummaryDTO] -->
                                                 <button type="button"
                                                     class="fin-table-btn fin-table-btn-view fin-table-btn-icon"
                                                     th:data-expense-id="${exp.expenseId}"
@@ -259,12 +264,14 @@
                                                     title="Xem chi tiết phiếu chi">
                                                     <i class="bi bi-eye"></i>
                                                 </button>
+                                                <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-11] [Link] Icon bút chì (Chỉnh sửa chi phí thủ công) | [Nối BE: GET /expenses/{id}/edit -> ExpensePageController#showEditForm() -> OperatingExpenseServiceImpl#getExpenseDetail() | FinancialTransaction, OperatingExpenseRequestDTO] -->
                                                 <a th:if="${!exp.isCancelled and exp.sourceType.name() == 'MANUAL'}"
                                                     th:href="@{/expenses/{id}/edit(id=${exp.expenseId})}"
                                                     class="fin-table-btn fin-table-btn-print fin-table-btn-icon"
                                                     title="Chỉnh sửa chi phí thủ công">
                                                     <i class="bi bi-pencil"></i>
                                                 </a>
+                                                <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-12] [Nút] Hủy (Hủy phiếu chi) | [Thuần FE: gọi handleOpenCancelModal(this) mở modal #cancelExpenseModal và gán action POST /expenses/{id}/cancel] -->
                                                 <button
                                                     th:if="${!exp.isCancelled and exp.sourceType.name() == 'MANUAL'}"
                                                     type="button" class="fin-table-btn fin-table-btn-danger"
@@ -301,21 +308,25 @@
                                         th:text="${(expenses.number + 1) * expenses.size > expenses.totalElements ? expenses.totalElements : (expenses.number + 1) * expenses.size}">10</span>
                                 </div>
                                 <div class="d-flex align-items-center gap-1" th:if="${expenses.totalPages > 1}">
+                                    <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-13] [Link] Trang đầu | [Nối BE: GET /expenses -> ExpensePageController#listExpenses() -> OperatingExpenseServiceImpl#getExpenses() | FinancialTransaction] -->
                                     <a th:href="@{/expenses(branchId=${selectedBranchId}, category=${selectedCategory}, sourceType=${selectedSourceType}, paymentMethod=${selectedPaymentMethod}, startDate=${startDate}, endDate=${endDate}, isCancelled=${isCancelled}, keyword=${keyword}, page=0)}"
                                         class="cv-nav-btn" th:classappend="${expenses.first} ? 'disabled'"
                                         title="Trang đầu">
                                         <i class="bi bi-chevron-bar-left"></i>
                                     </a>
+                                    <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-14] [Link] Trang trước | [Nối BE: GET /expenses -> ExpensePageController#listExpenses() -> OperatingExpenseServiceImpl#getExpenses() | FinancialTransaction] -->
                                     <a th:href="@{/expenses(branchId=${selectedBranchId}, category=${selectedCategory}, sourceType=${selectedSourceType}, paymentMethod=${selectedPaymentMethod}, startDate=${startDate}, endDate=${endDate}, isCancelled=${isCancelled}, keyword=${keyword}, page=${expenses.number - 1})}"
                                         class="cv-nav-btn" th:classappend="${expenses.first} ? 'disabled'"
                                         title="Trang trước">
                                         <i class="bi bi-chevron-left"></i>
                                     </a>
+                                    <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-15] [Link] Trang sau | [Nối BE: GET /expenses -> ExpensePageController#listExpenses() -> OperatingExpenseServiceImpl#getExpenses() | FinancialTransaction] -->
                                     <a th:href="@{/expenses(branchId=${selectedBranchId}, category=${selectedCategory}, sourceType=${selectedSourceType}, paymentMethod=${selectedPaymentMethod}, startDate=${startDate}, endDate=${endDate}, isCancelled=${isCancelled}, keyword=${keyword}, page=${expenses.number + 1})}"
                                         class="cv-nav-btn" th:classappend="${expenses.last} ? 'disabled'"
                                         title="Trang sau">
                                         <i class="bi bi-chevron-right"></i>
                                     </a>
+                                    <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-16] [Link] Trang cuối | [Nối BE: GET /expenses -> ExpensePageController#listExpenses() -> OperatingExpenseServiceImpl#getExpenses() | FinancialTransaction] -->
                                     <a th:href="@{/expenses(branchId=${selectedBranchId}, category=${selectedCategory}, sourceType=${selectedSourceType}, paymentMethod=${selectedPaymentMethod}, startDate=${startDate}, endDate=${endDate}, isCancelled=${isCancelled}, keyword=${keyword}, page=${expenses.totalPages - 1})}"
                                         class="cv-nav-btn" th:classappend="${expenses.last} ? 'disabled'"
                                         title="Trang cuối">
@@ -333,6 +344,7 @@
                                 <div class="modal-header">
                                     <h5 class="modal-title"><i class="bi bi-info-circle text-primary me-2"></i>Chi tiết
                                         phiếu chi <span id="mExpenseCode" class="text-primary"></span></h5>
+                                    <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-17] [Nút] Đóng modal Chi tiết phiếu chi (X) | [Thuần FE: đóng modal Bootstrap #expenseDetailModal] -->
                                     <button type="button" class="btn-close" data-bs-dismiss="modal"
                                         aria-label="Close"></button>
                                 </div>
@@ -363,10 +375,12 @@
                                                 <i class="bi bi-people-fill me-1"></i>Chi tiết tiền lương từng nhân sự:
                                             </label>
                                             <div class="d-flex gap-2">
+                                                <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-18] [Link] Xem bảng lương | [Nối BE: GET /payroll/{id} -> PayrollPageController#periodDetail() -> PayrollServiceImpl#getPeriodDetail() & getPeriodItems() | PayrollPeriodView, PayrollItemView] -->
                                                 <a id="mPayrollViewBtn" href="#" class="btn btn-sm btn-outline-primary"
                                                     target="_blank">
                                                     <i class="bi bi-box-arrow-up-right me-1"></i>Xem bảng lương
                                                 </a>
+                                                <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-19] [Link] Xuất file Excel | [Nối BE: GET /payroll/{id}/export -> PayrollPageController#exportPayrollPeriodExcel() -> PayrollServiceImpl#getPeriodDetail() & getPeriodItems() | PayrollPeriodView, PayrollItemView] -->
                                                 <a id="mPayrollExcelBtn" href="#" class="btn btn-sm btn-success">
                                                     <i class="bi bi-file-earmark-excel me-1"></i>Xuất file Excel
                                                 </a>
@@ -400,6 +414,7 @@
                                     </div>
                                 </div>
                                 <div class="modal-footer">
+                                    <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-20] [Nút] Đóng (Modal chi tiết phiếu chi) | [Thuần FE: đóng modal Bootstrap #expenseDetailModal] -->
                                     <button type="button" class="btn btn-secondary"
                                         data-bs-dismiss="modal">Đóng</button>
                                 </div>
@@ -410,6 +425,7 @@
                     <!-- Modal Hủy Phiếu Chi -->
                     <div class="modal fade" id="cancelExpenseModal" tabindex="-1" aria-hidden="true">
                         <div class="modal-dialog modal-dialog-centered">
+                            <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-21] [Form] Biểu mẫu hủy phiếu chi thủ công (#cancelExpenseForm) | [Nối BE: POST /expenses/{id}/cancel -> ExpensePageController#cancelExpense() -> OperatingExpenseServiceImpl#cancelExpense() | FinancialTransaction] -->
                             <form id="cancelExpenseForm" method="post">
                                 <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}"
                                     th:value="${_csrf.token}" />
@@ -417,6 +433,7 @@
                                     <div class="modal-header bg-danger text-white">
                                         <h5 class="modal-title"><i class="bi bi-exclamation-triangle-fill me-2"></i>Xác
                                             nhận hủy phiếu chi</h5>
+                                        <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-22] [Nút] Đóng modal Xác nhận hủy phiếu chi (X) | [Thuần FE: đóng modal Bootstrap #cancelExpenseModal] -->
                                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
                                             aria-label="Close"></button>
                                     </div>
@@ -435,8 +452,10 @@
                                         </div>
                                     </div>
                                     <div class="modal-footer">
+                                        <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-23] [Nút] Bỏ qua (Modal hủy phiếu chi) | [Thuần FE: đóng modal Bootstrap #cancelExpenseModal] -->
                                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bỏ
                                             qua</button>
+                                        <!-- [ROLE:KE_TOAN | finance/expenses/list] [EXP-24] [Nút] Xác nhận hủy | [Nối BE: POST /expenses/{id}/cancel -> ExpensePageController#cancelExpense() -> OperatingExpenseServiceImpl#cancelExpense() | FinancialTransaction] -->
                                         <button type="submit" class="btn btn-danger"><i class="bi bi-x-circle me-1"></i>
                                             Xác nhận hủy</button>
                                     </div>

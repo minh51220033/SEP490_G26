@@ -106,7 +106,15 @@ public class PortalAppointmentService {
             Long branchId, String branchName, Long requestedDoctorId, String requestedDoctorName,
             String serviceName, LocalDate date, PreferredSession session, String symptoms,
             AppointmentStatus status, int rescheduleCount, String cancelReason, LocalDateTime createdAt,
-            LocalTime expectedTime, Integer durationMinutes) {}
+            LocalTime expectedTime, Integer durationMinutes) {
+        public String getAppointmentToken() {
+            return com.cvdcms.security.UrlIdCodec.shared().encodeAppointment(id);
+        }
+
+        public String getPatientToken() {
+            return com.cvdcms.security.UrlIdCodec.shared().encodePatient(profileId);
+        }
+    }
     public record HistoryView(String action, String oldValue, String newValue, String reason,
                               LocalDateTime createdAt) {}
     public record Detail(AppointmentView appointment, List<HistoryView> history) {}
@@ -285,7 +293,8 @@ public class PortalAppointmentService {
                     || !Objects.equals(a.getBranch().getBranchId(), request.branchId())
                     || !Objects.equals(a.getAppointmentDate(), request.date())
                     || a.getPreferredSession() != request.session()
-                    || !Objects.equals(id(a.getDoctor()), request.doctorId())
+                    || (request.doctorId() != null && !Objects.equals(id(a.getDoctor()), request.doctorId()))
+                    || (request.doctorId() == null && Boolean.TRUE.equals(a.getIsDoctorRequested()))
                     || !Objects.equals(serviceId(a.getService()), request.serviceId())
                     || !Objects.equals(a.getInitialSymptoms(), clean(request.symptoms()))
                     || request.expectedTime() != null && !Objects.equals(a.getExpectedTime(), request.expectedTime()))
@@ -610,6 +619,8 @@ public class PortalAppointmentService {
         if (id == null) return null;
         return services.findById(id).filter(s -> s.getStatus() == ServiceStatus.ACTIVE
                 && Boolean.TRUE.equals(s.getIsBookableOnline())
+                && s.getServiceType() != com.cvdcms.entity.enums.ServiceType.PRODUCT
+                && s.getCategory() != null
                 && Boolean.TRUE.equals(s.getCategory().getIsActive()))
                 .orElseThrow(() -> bad("Dịch vụ không nhận đặt trực tuyến."));
     }
@@ -822,8 +833,13 @@ public class PortalAppointmentService {
                 a.getPatientProfile().getFullName(), a.getBranch().getBranchId(), a.getBranch().getBranchName(),
                 id(a.getDoctor()), a.getDoctor() == null ? null : a.getDoctor().getFullName(),
                 a.getService() == null ? null : a.getService().getServiceName(), a.getAppointmentDate(),
-                a.getPreferredSession(), a.getInitialSymptoms(), a.getStatus(), a.getRescheduleCount(),
+                a.getPreferredSession(), sanitizePatientSymptoms(a.getInitialSymptoms()), a.getStatus(), a.getRescheduleCount(),
                 a.getCancelReason(), a.getCreatedAt(), a.getExpectedTime(), a.getDurationMinutes());
+    }
+    private static String sanitizePatientSymptoms(String raw) {
+        if (raw == null) return null;
+        String cleaned = raw.replaceAll("\\s*\\[(?:Ghi chú(?: nội bộ)?|ƯU TIÊN):[^\\]]*\\]", "").trim();
+        return cleaned.isEmpty() ? null : cleaned;
     }
     private static ResponseStatusException bad(String message) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);

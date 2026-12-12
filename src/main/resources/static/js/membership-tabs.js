@@ -21,8 +21,16 @@
     const prefetchCache = new Map();
     const CACHE_TTL_MS = 15000;
 
-    const GLOBAL_SCRIPT_RE = /bootstrap\.bundle|\/js\/(layout|chat-widget|sidebar|header|enhanced-table|cashier-money-input|finance-signature|membership-tabs)\.js/i;
+    const GLOBAL_SCRIPT_RE = /\/js\/(layout|chat-widget|sidebar|header|enhanced-table|cashier-money-input|finance-signature|membership-tabs)\.js/i;
+    const BOOTSTRAP_BUNDLE_RE = /bootstrap\.bundle/i;
     const EXTRA_OUTSIDE_SELECTOR = '.modal:not(#changePasswordModal), template';
+
+    function isSkippableGlobalScript(srcOrPath) {
+        if (!srcOrPath) return false;
+        if (GLOBAL_SCRIPT_RE.test(srcOrPath)) return true;
+        if (BOOTSTRAP_BUNDLE_RE.test(srcOrPath) && window.bootstrap && window.bootstrap.Modal) return true;
+        return false;
+    }
 
     function normalizePath(urlStr) {
         try {
@@ -132,7 +140,7 @@
 
     function loadExternalScript(src) {
         const norm = normalizePath(src);
-        if (!norm || loadedScripts.has(norm) || GLOBAL_SCRIPT_RE.test(norm)) {
+        if (!norm || loadedScripts.has(norm) || isSkippableGlobalScript(norm)) {
             return Promise.resolve();
         }
         return new Promise(resolve => {
@@ -368,7 +376,7 @@
                 newMain.querySelectorAll('script').forEach(sc => {
                     if (!newContent.contains(sc) && !newWrapper.contains(sc)) {
                         const src = sc.getAttribute('src');
-                        if (!src || !GLOBAL_SCRIPT_RE.test(src)) {
+                        if (!src || !isSkippableGlobalScript(src)) {
                             collectedScripts.push(sc);
                         }
                     }
@@ -389,7 +397,7 @@
             doc.body.querySelectorAll('script').forEach(sc => {
                 if ((!newAppShell || !newAppShell.contains(sc)) && !newContent.contains(sc)) {
                     const src = sc.getAttribute('src');
-                    if (!src || !GLOBAL_SCRIPT_RE.test(src)) {
+                    if (!src || !isSkippableGlobalScript(src)) {
                         collectedScripts.push(sc);
                     }
                 }

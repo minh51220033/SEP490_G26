@@ -31,6 +31,7 @@
             <div id="cashierTabContent" class="cashier-tab-content">
             <!-- Filter Bar chuẩn CV-DCMS / Daily-Visits -->
             <div class="fin-card fin-filter-container">
+                <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-1] [Form] Bộ lọc danh sách phiếu hoàn tiền (từ khóa, cơ sở, phương thức hoàn, khoảng ngày) | [Nối BE: GET /payments/refunds -> PaymentPageController#listRefunds() -> RefundServiceImpl#getRefunds() | FinancialTransaction] -->
                 <form th:action="@{/payments/refunds}" method="get" class="fin-filter-bar">
                     <input type="hidden" name="size" th:value="${pageSize}">
                     <input type="hidden" name="page" value="0">
@@ -69,7 +70,9 @@
 
                     <!-- Nút thao tác lọc -->
                     <div class="d-flex gap-2 align-items-center ms-auto">
+                        <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-2] [Nút] Tìm kiếm | [Nối BE: GET /payments/refunds -> PaymentPageController#listRefunds() -> RefundServiceImpl#getRefunds() | FinancialTransaction] -->
                         <button type="submit" class="fin-btn fin-btn-primary"><i class="bi bi-search"></i> Tìm kiếm</button>
+                        <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-3] [Nút] Đặt lại | [Nối BE: GET /payments/refunds -> PaymentPageController#listRefunds() -> RefundServiceImpl#getRefunds() | FinancialTransaction] -->
                         <a th:href="@{/payments/refunds}" class="fin-btn fin-btn-outline" title="Đặt lại bộ lọc"><i class="bi bi-arrow-clockwise"></i> Đặt lại</a>
                     </div>
                 </form>
@@ -80,6 +83,7 @@
                 <div class="fin-sum-card">
                     <div class="fin-sum-head">
                         <span class="fin-sum-label">Tổng chi hoàn theo bộ lọc</span>
+                        <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-4] [Nút] + (Lập phiếu hoàn tiền) | [Thuần FE: gọi toggleRefundModal() mở modal lập phiếu hoàn tiền] -->
                         <button type="button" class="fin-sum-quick-btn is-expense border-0" onclick="toggleRefundModal()" title="Lập phiếu hoàn tiền">+</button>
                     </div>
                     <p class="fin-sum-value is-danger"
@@ -124,6 +128,7 @@
                               th:text="'Từ ' + (${startDate != null} ? ${#temporals.format(startDate, 'dd/MM/yyyy')} : 'đầu') + ' đến ' + (${endDate != null} ? ${#temporals.format(endDate, 'dd/MM/yyyy')} : 'nay')"></span>
                     </div>
                     <div class="fin-topbar-right">
+                        <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-5] [Nút] Lập phiếu hoàn tiền | [Thuần FE: gọi toggleRefundModal() mở modal lập phiếu hoàn tiền] -->
                         <button type="button" class="fin-btn fin-btn-primary fin-btn-sm" onclick="toggleRefundModal()">
                             <i class="bi bi-plus-lg"></i> Lập phiếu hoàn tiền
                         </button>
@@ -153,6 +158,7 @@
                                     <i class="bi bi-arrow-counterclockwise empty-icon"></i>
                                     <h6>Ch&#432;a c&#243; giao d&#7883;ch ho&#224;n ti&#7873;n n&#224;o</h6>
                                     <p>L&#7853;p phi&#7871;u ho&#224;n tr&#7843; ti&#7873;n cho b&#7879;nh nh&#226;n khi h&#7911;y d&#7883;ch v&#7903; ho&#7863;c thay &#273;&#7893;i k&#7871; ho&#7841;ch &#273;i&#7873;u tr&#7883;.</p>
+                                    <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-6] [Nút] Lập phiếu hoàn tiền (trạng thái trống) | [Thuần FE: gọi toggleRefundModal() mở modal lập phiếu hoàn tiền] -->
                                     <button type="button" class="btn btn-sm btn-primary" onclick="toggleRefundModal()">
                                         <i class="bi bi-plus-lg me-1"></i>L&#7853;p phi&#7871;u ho&#224;n ti&#7873;n
                                     </button>
@@ -172,6 +178,7 @@
                                 <small class="text-muted" th:text="${rf.patientProfile.patientCode}">BN001</small>
                             </td>
                             <td data-column-key="invoice">
+                                <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-7] [Link] Mã hóa đơn liên quan (Xem chi tiết hóa đơn) | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice] -->
                                 <a th:if="${rf.invoice != null}" th:href="@{/invoices/{id}(id=${rf.invoice.invoiceId})}"
                                    class="text-primary fw-bold text-decoration-none" th:text="${rf.invoice.invoiceCode}">HD123456</a>
                                 <span th:if="${rf.invoice == null}" class="badge bg-warning text-dark"><i class="bi bi-wallet2"></i> Ví tạm ứng</span>
@@ -185,6 +192,7 @@
                             <td data-column-key="reason" th:text="${rf.reason}">Bệnh nhân hủy ca phẫu thuật</td>
                             <td data-column-key="creator" th:text="${rf.refundedBy.fullName}">Thu ngân A</td>
                             <td data-column-key="actions" class="text-end">
+                                <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-8] [Nút] Xem HĐ (Xem hóa đơn liên quan) | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice] -->
                                 <a th:if="${rf.invoice != null}" th:href="@{/invoices/{id}(id=${rf.invoice.invoiceId})}"
                                    class="fin-btn fin-btn-sm fin-btn-outline" title="Xem hóa đơn liên quan">
                                     <i class="bi bi-receipt"></i> Xem HĐ
@@ -204,6 +212,7 @@
                     <div class="cv-pagination-right">
                         <div class="cv-page-size-wrapper">
                             <span>Số dòng/trang</span>
+                            <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-9] [Bộ lọc] Số dòng/trang | [Thuần FE: JS changePageSize(this.value) đổi kích thước trang và tải lại GET /payments/refunds] -->
                             <select id="pageSizeSelect" class="form-select form-select-sm cv-page-size-select" onchange="changePageSize(this.value)" aria-label="Số dòng trên mỗi trang">
                                 <option value="10" th:selected="${pageSize == 10}">10</option>
                                 <option value="25" th:selected="${pageSize == 25}">25</option>
@@ -215,18 +224,22 @@
                             <span th:text="${fromItem != null ? fromItem : 0}">0</span> - <span th:text="${toItem != null ? toItem : 0}">0</span>
                         </div>
                         <div class="d-flex align-items-center gap-1">
+                            <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-10] [Link] Trang đầu | [Nối BE: GET /payments/refunds?page=0 -> PaymentPageController#listRefunds() -> RefundServiceImpl#getRefunds() | FinancialTransaction] -->
                             <a class="cv-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                th:href="@{/payments/refunds(page=0, size=${pageSize}, branchId=${selectedBranchId}, refundMethod=${selectedRefundMethod}, startDate=${startDate}, endDate=${endDate}, keyword=${keyword})}" title="Trang đầu">
                                 <i class="bi bi-chevron-bar-left"></i>
                             </a>
+                            <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-11] [Link] Trang trước | [Nối BE: GET /payments/refunds?page={currentPage-1} -> PaymentPageController#listRefunds() -> RefundServiceImpl#getRefunds() | FinancialTransaction] -->
                             <a class="cv-nav-btn" th:classappend="${currentPage == 0} ? 'disabled' : ''"
                                th:href="@{/payments/refunds(page=${currentPage - 1}, size=${pageSize}, branchId=${selectedBranchId}, refundMethod=${selectedRefundMethod}, startDate=${startDate}, endDate=${endDate}, keyword=${keyword})}" title="Trang trước">
                                 <i class="bi bi-chevron-left"></i>
                             </a>
+                            <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-12] [Link] Trang sau | [Nối BE: GET /payments/refunds?page={currentPage+1} -> PaymentPageController#listRefunds() -> RefundServiceImpl#getRefunds() | FinancialTransaction] -->
                             <a class="cv-nav-btn" th:classappend="${currentPage >= (totalPages != null and totalPages > 0 ? totalPages - 1 : 0)} ? 'disabled' : ''"
                                th:href="@{/payments/refunds(page=${currentPage + 1}, size=${pageSize}, branchId=${selectedBranchId}, refundMethod=${selectedRefundMethod}, startDate=${startDate}, endDate=${endDate}, keyword=${keyword})}" title="Trang sau">
                                 <i class="bi bi-chevron-right"></i>
                             </a>
+                            <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-13] [Link] Trang cuối | [Nối BE: GET /payments/refunds?page={lastPage} -> PaymentPageController#listRefunds() -> RefundServiceImpl#getRefunds() | FinancialTransaction] -->
                             <a class="cv-nav-btn" th:classappend="${currentPage >= (totalPages != null and totalPages > 0 ? totalPages - 1 : 0)} ? 'disabled' : ''"
                                th:href="@{/payments/refunds(page=${totalPages != null and totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, branchId=${selectedBranchId}, refundMethod=${selectedRefundMethod}, startDate=${startDate}, endDate=${endDate}, keyword=${keyword})}" title="Trang cuối">
                                 <i class="bi bi-chevron-bar-right"></i>
@@ -241,12 +254,15 @@
     <div class="fin-modal-card">
         <div class="p-3 border-bottom d-flex justify-content-between align-items-center bg-light">
             <h5 class="m-0 fw-bold text-danger"><i class="bi bi-arrow-counterclockwise me-2"></i>Lập Phiếu Hoàn Tiền (SCR-24.3)</h5>
+            <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-14] [Nút] Đóng (icon × Modal Lập Phiếu Hoàn Tiền) | [Thuần FE: gọi toggleRefundModal() đóng modal lập phiếu hoàn tiền] -->
             <button type="button" class="btn-close" onclick="toggleRefundModal()"></button>
         </div>
+        <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-15] [Form] Lập Phiếu Hoàn Tiền (SCR-24.3) | [Nối BE: POST /payments/refunds -> PaymentPageController#saveRefund() -> RefundServiceImpl#processRefund() | RefundRequestDTO, FinancialTransaction] -->
         <form th:action="@{/payments/refunds}" method="post" class="p-4" onsubmit="return validateRefundModalSubmit()">
             <input type="hidden" id="refundIdempotencyKey" name="idempotencyKey">
             <div class="mb-3">
                 <label for="refundPatientSearch" class="form-label fw-bold">Tìm Bệnh nhân nhận tiền hoàn <span class="text-danger">*</span></label>
+                <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-16] [Bộ lọc] Tìm Bệnh nhân nhận tiền hoàn (debounce 300ms) | [Nối BE: GET /api/doctor/patients/search -> DoctorPatientRestController#searchPatients() -> PatientProfileRepository#searchPatients() | PatientSearchResponseDTO] -->
                 <input type="text"
                        id="refundPatientSearch"
                        class="form-control"
@@ -262,6 +278,7 @@
 
             <div class="mb-3">
                 <label for="refundInvoiceSelect" class="form-label fw-bold">Nguồn tiền hoàn (Ví tạm ứng / Hóa đơn đã thu)</label>
+                <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-17] [Bộ lọc] Nguồn tiền hoàn (Ví tạm ứng / Hóa đơn đã thu) | [Thuần FE: gọi onModalRefundSourceChange(this) đồng bộ chi nhánh hóa đơn và bật/tắt tùy chọn giảm giá trị hóa đơn] -->
                 <select id="refundInvoiceSelect" name="invoiceId" class="form-select" onchange="onModalRefundSourceChange(this)">
                     <option value="">-- Hoàn từ Ví tạm ứng (chọn bệnh nhân để tải hóa đơn) --</option>
                 </select>
@@ -307,16 +324,10 @@
                           placeholder="VD: Khách hàng hủy điều trị trám răng, hoàn trả số tiền tạm ứng thừa..." required></textarea>
             </div>
 
-            <div class="mb-3 d-flex justify-content-between align-items-end flex-wrap gap-3 p-3 bg-light rounded border">
-                <div>
-                    <div class="form-label fw-bold mb-1">Xác nhận</div>
-                    <th:block th:replace="~{fragments/finance-signature :: sigField('refund', null)}"></th:block>
-                </div>
-                <th:block th:replace="~{fragments/finance-signature :: sigMirror('refund', null, 'Người lập phiếu', '(Chữ Ký, Họ Và Tên)', ${displayName != null and !displayName.isBlank() ? displayName : (loggedInUser != null ? loggedInUser.username : 'Kế toán')})}"></th:block>
-            </div>
-
             <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+                <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-18] [Nút] Đóng (Modal Lập Phiếu Hoàn Tiền) | [Thuần FE: gọi toggleRefundModal() đóng modal lập phiếu hoàn tiền] -->
                 <button type="button" class="fin-btn fin-btn-outline" onclick="toggleRefundModal()">Đóng</button>
+                <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-19] [Nút] Xác nhận hoàn tiền | [Nối BE: POST /payments/refunds -> PaymentPageController#saveRefund() -> RefundServiceImpl#processRefund() | RefundRequestDTO, FinancialTransaction] -->
                 <button type="submit" class="fin-btn fin-btn-danger">
                     <i class="bi bi-check2-circle"></i> Xác nhận hoàn tiền
                 </button>
@@ -359,15 +370,9 @@
             ensureRefundKey();
             const searchEl = document.getElementById('refundPatientSearch');
             if (searchEl) searchEl.focus();
-            if (typeof window.initFinanceSignatures === 'function') {
-                window.initFinanceSignatures(m);
-            }
         } else {
             const keyInput = document.getElementById('refundIdempotencyKey');
             if (keyInput) keyInput.value = '';
-            if (typeof window.resetFinanceSignature === 'function') {
-                window.resetFinanceSignature('refund', '');
-            }
         }
     }
 
@@ -429,6 +434,7 @@
                 if (data && data.length > 0) {
                     listEl.innerHTML = '';
                     data.forEach(p => {
+                        // [ROLE:KE_TOAN | finance/payments/refunds] [RFD-20] [Nút] Chọn bệnh nhân trong danh sách gợi ý (render động) | [Nối BE: GET /payments/api/patients/{profileId}/refund-sources -> PaymentPageController#getPatientRefundSources() -> InvoiceRepository#findInvoicesByPatientAndBranches() | PatientProfile, Invoice]
                         const btn = document.createElement('button');
                         btn.type = 'button';
                         btn.className = 'list-group-item list-group-item-action refund-patient-item';

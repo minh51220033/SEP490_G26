@@ -60,19 +60,28 @@ public class ReceptionAppointmentRestController {
         return appointments.slots(session, branchId, date, sessionPeriod, doctorId, serviceId, excludeAppointmentId);
     }
     @GetMapping("/doctors")
-    public List<ReceptionAppointmentRules.DoctorOption> doctors(HttpSession session, @RequestParam Long branchId,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return appointments.doctors(session, branchId, date);
+    public List<ReceptionAppointmentRules.DoctorOption> doctors(HttpSession session,
+            @RequestParam(required = false) Long branchId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        if (date != null && branchId != null) {
+            return appointments.doctors(session, branchId, date);
+        }
+        return appointments.branchDoctors(session, branchId);
     }
     @GetMapping("/dashboard")
     public ReceptionAppointmentService.Dashboard dashboard(HttpSession session,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) Long branchId, @RequestParam(required = false) Long doctorId) {
+        ReceptionAppointmentService.Dashboard result = appointments.dashboard(session, date, branchId, doctorId);
         if (session != null) {
-            if (branchId != null) session.setAttribute("currentBranchId", branchId);
-            if (date != null) session.setAttribute("currentWorkflowDay", date);
+            if (branchId != null) {
+                session.setAttribute("currentBranchId", branchId);
+            }
+            if (date != null) {
+                session.setAttribute("currentWorkflowDay", date);
+            }
         }
-        return appointments.dashboard(session, date, branchId, doctorId);
+        return result;
     }
     @GetMapping("/calendar")
     public List<ReceptionAppointmentService.AppointmentView> calendar(HttpSession session,

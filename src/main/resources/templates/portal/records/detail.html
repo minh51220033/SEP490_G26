@@ -527,17 +527,17 @@
 
                     <!-- Secondary trái — 1 Primary CTA phải -->
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                        <a class="rc-toolbar-btn" th:href="@{/portal/records/{id}/edit(id=${p.id})}">
+                        <a class="rc-toolbar-btn" th:href="@{/portal/records/{id}/edit(id=${p.patientToken})}">
                             <i class="bi bi-pencil-square text-primary"></i>
                             <span>Chỉnh sửa hồ sơ</span>
                         </a>
                         <a th:unless="${p.self}" class="rc-toolbar-btn"
-                           th:href="@{/portal/records/{id}/transfer(id=${p.id})}"
+                           th:href="@{/portal/records/{id}/transfer(id=${p.patientToken})}"
                            title="Chuyển hồ sơ này sang một tài khoản độc lập">
                             <i class="bi bi-arrow-left-right text-secondary"></i>
                             <span>Tách tài khoản</span>
                         </a>
-                        <a class="rc-btn-primary" th:href="@{/portal/appointments/new(profileId=${p.id})}">
+                        <a class="rc-btn-primary" th:href="@{/portal/appointments/new(profileId=${p.patientToken})}">
                             <i class="bi bi-calendar-plus-fill"></i>
                             <span>Đặt lịch khám</span>
                         </a>
@@ -743,7 +743,7 @@
                         <div class="pt-detail-card">
                             <div class="pt-card-head">
                                 <h2 class="pt-card-title"><i class="bi bi-person-badge-fill"></i>Định danh hồ sơ</h2>
-                                <a th:href="@{/portal/records/{id}/edit(id=${p.id})}" class="df-btn-tonal-primary">
+                                <a th:href="@{/portal/records/{id}/edit(id=${p.patientToken})}" class="df-btn-tonal-primary">
                                     <i class="bi bi-pencil"></i> Sửa thông tin
                                 </a>
                             </div>
@@ -963,7 +963,7 @@
                                 <i class="bi bi-calendar2-week text-primary"></i>
                                 <span>Lịch hẹn khám của hồ sơ</span>
                             </h2>
-                            <a th:href="@{/portal/appointments/new(profileId=${p.id})}" class="df-btn-tonal-primary">
+                            <a th:href="@{/portal/appointments/new(profileId=${p.patientToken})}" class="df-btn-tonal-primary">
                                 <i class="bi bi-calendar-plus"></i> Đặt lịch mới
                             </a>
                         </div>
@@ -1121,7 +1121,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script th:inline="javascript">
-    window.__PORTAL_PROFILE_ID__ = /*[[${overview.profile.id}]]*/ null;
+    window.__PORTAL_PROFILE_ID__ = /*[[${overview.profile.patientToken}]]*/ null;
 </script>
 <script th:inline="none">
     (function () {
@@ -1366,7 +1366,7 @@
                             <strong class="text-dark">${fmtDateTime(v.checkInAt)}</strong>
                             <span class="rc-status-pill ${stClass}">${esc(v.statusLabel)}</span>
                         </div>
-                        <a href="/portal/records/${profileId}/visits/${v.id}" class="df-btn-tonal-primary">
+                        <a href="/portal/records/${profileId}/visits/${v.visitToken}" class="df-btn-tonal-primary">
                             <i class="bi bi-file-earmark-medical"></i> Chi tiết ca khám
                         </a>
                     </div>
@@ -1582,7 +1582,7 @@
                         <td>${esc(a.doctorName || 'Bác sĩ trực ca')}</td>
                         <td>${esc(a.serviceName || 'Khám & tư vấn')}</td>
                         <td class="text-center"><span class="rc-status-pill ${stCls}">${esc(a.statusLabel)}</span></td>
-                        <td class="text-end"><a href="/portal/appointments/${a.appointmentId}" class="rc-action-btn"><i class="bi bi-eye text-primary"></i> <span>Chi tiết</span></a></td>
+                        <td class="text-end"><a href="/portal/appointments/${a.appointmentToken}" class="rc-action-btn"><i class="bi bi-eye text-primary"></i> <span>Chi tiết</span></a></td>
                     </tr>`;
                 }).join('')}</tbody>
             </table></div>`;

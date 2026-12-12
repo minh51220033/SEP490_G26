@@ -213,6 +213,7 @@
         <main class="app-content finance-page">
             <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}"></span>
+                <!-- [ROLE:KE_TOAN | finance/expenses/edit] [EXE-1] [Nút] Đóng thông báo lỗi (Close) | [Thuần FE: đóng alert Bootstrap data-bs-dismiss="alert"] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
 
@@ -224,11 +225,13 @@
                             Người tạo: <span class="fw-semibold text-dark" th:text="${expense.createdBy != null ? (expense.createdBy.username != null ? expense.createdBy.username : 'Hệ thống') : 'Hệ thống'}">Hệ thống</span>
                         </p>
                     </div>
+                    <!-- [ROLE:KE_TOAN | finance/expenses/edit] [EXE-2] [Link] Danh sách phiếu chi | [Nối BE: GET /expenses -> ExpensePageController#listExpenses() -> OperatingExpenseServiceImpl#getExpenses() | FinancialTransaction] -->
                     <a th:href="@{/expenses}" class="btn btn-sm btn-light border text-secondary rounded-pill px-3 d-inline-flex align-items-center gap-1">
                         <i class="bi bi-arrow-left"></i><span>Danh sách phiếu chi</span>
                     </a>
                 </div>
 
+                <!-- [ROLE:KE_TOAN | finance/expenses/edit] [EXE-3] [Form] Biểu mẫu chỉnh sửa phiếu chi vận hành (#expenseVoucherForm) | [Nối BE: POST /expenses/{id}/edit -> ExpensePageController#updateExpense() -> OperatingExpenseServiceImpl#updateManualExpense() | OperatingExpenseRequestDTO, FinancialTransaction, SystemAuditLog] -->
                 <form id="expenseVoucherForm" th:action="@{/expenses/{id}/edit(id=${expense.expenseId})}" th:object="${expenseDTO}" method="post" novalidate>
                     <input type="hidden" id="category" th:field="*{category}">
 
@@ -321,14 +324,6 @@
                                         <small class="text-muted d-block mt-1">Thông tin sửa đổi, người sửa và lý do sẽ được lưu vĩnh viễn trong vết kiểm toán.</small>
                                     </div>
                                 </div>
-
-                                <!-- Chữ ký xác nhận (bên trái) -->
-                                <div class="col-12 d-flex justify-content-end mt-2">
-                                    <div class="text-center">
-                                        <div class="exp-field-label mb-1">Xác nhận</div>
-                                        <th:block th:replace="~{fragments/finance-signature :: sigField('expense', ${expense.signatureUrl})}"></th:block>
-                                    </div>
-                                </div>
                             </div>
                         </div>
 
@@ -367,8 +362,6 @@
 
                                 <div class="exp-preview-divider"></div>
 
-                                <th:block th:replace="~{fragments/finance-signature :: sigMirror('expense', ${expense.signatureUrl}, 'Người lập phiếu', '(Chữ Ký, Họ Và Tên)', ${displayName != null and !displayName.isBlank() ? displayName : (loggedInUser != null ? loggedInUser.username : 'Nhân viên')})}"></th:block>
-
                                 <div class="exp-preview-notes">
                                     <strong class="text-dark">Ghi chú:</strong>
                                     <div class="exp-preview-notes-text" id="previewDescription">--</div>
@@ -378,7 +371,9 @@
                     </div>
 
                     <div class="exp-footer-actions">
+                        <!-- [ROLE:KE_TOAN | finance/expenses/edit] [EXE-4] [Link] Đóng | [Nối BE: GET /expenses -> ExpensePageController#listExpenses() -> OperatingExpenseServiceImpl#getExpenses() | FinancialTransaction] -->
                         <a th:href="@{/expenses}" class="exp-btn-close">Đóng</a>
+                        <!-- [ROLE:KE_TOAN | finance/expenses/edit] [EXE-5] [Nút] Cập nhật | [Nối BE: POST /expenses/{id}/edit -> ExpensePageController#updateExpense() -> OperatingExpenseServiceImpl#updateManualExpense() | OperatingExpenseRequestDTO, FinancialTransaction, SystemAuditLog] -->
                         <button type="submit" class="exp-btn-primary">
                             Cập nhật
                         </button>

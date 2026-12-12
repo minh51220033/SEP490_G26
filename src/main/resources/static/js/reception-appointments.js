@@ -501,25 +501,28 @@
             applyFiltersAndRender();
         });
 
-        // Doctor list
+        // Doctor list (for filter dropdowns — all active doctors of selected branch, independent of date/session cutoff)
         async function loadDoctors() {
+            const prevDoc = doctor.value || $('advFilterDoctor')?.value || '';
             doctor.replaceChildren(option('', 'Tất cả bác sĩ'));
             const advDoctor = $('advFilterDoctor');
             if (advDoctor) advDoctor.replaceChildren(option('', '-- Tất cả Bác sĩ --'));
-            if (!branch.value) {
-                doctor.disabled = true;
-                if (advDoctor) advDoctor.disabled = true;
-                return;
-            }
             doctor.disabled = false;
             if (advDoctor) advDoctor.disabled = false;
             try {
-                const res = await request(`/doctors?branchId=${encodeURIComponent(branch.value)}&date=${dateInput.value}`);
+                const url = branch.value
+                    ? `/doctors?branchId=${encodeURIComponent(branch.value)}`
+                    : '/doctors';
+                const res = await request(url);
                 const list = Array.isArray(res) ? res : (Array.isArray(res?.doctors) ? res.doctors : []);
                 list.forEach(d => {
                     doctor.appendChild(option(d.id, d.name));
                     if (advDoctor) advDoctor.appendChild(option(d.id, d.name));
                 });
+                if (prevDoc && list.some(d => String(d.id) === String(prevDoc))) {
+                    doctor.value = prevDoc;
+                    if (advDoctor) advDoctor.value = prevDoc;
+                }
             } catch (err) {
                 console.warn('Không tải được danh sách bác sĩ:', err);
             }
@@ -2407,33 +2410,34 @@
 
             const buildRichCalendarCard = (a, showSessionBadge) => {
                 if (!isDay) return buildCompactCalendarCard(a);
-                const event = document.createElement('div');
-                event.className = 'calendar-event';
-                event.dataset.status = a.status;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const statusMeta = getStatusMeta(a.status);
+                btn.className = `rc-cal-card ${statusMeta.rcClass} is-day-card`;
+                btn.dataset.status = a.status;
                 const sessKey = resolveAppointmentSession(a);
                 const badgeInfo = sessBadgeMap[sessKey] || sessBadgeMap.MORNING;
-                const statusMeta = getStatusMeta(a.status);
                 const timeText = a.expectedTime ? a.expectedTime.slice(0, 5) : 'Linh động';
                 const doctorText = a.doctorName ? (a.doctorName.startsWith('BS') ? a.doctorName : `BS. ${a.doctorName}`) : 'Chưa chỉ định BS';
                 const serviceText = a.serviceName || a.symptoms || 'Khám tổng quát';
 
-                event.innerHTML = `
-                    <div class="cal-card-top">
+                btn.innerHTML = `
+                    <div class="rc-day-top">
                         <div class="d-flex align-items-center gap-1 min-w-0">
                             ${showSessionBadge ? `<span class="cal-session-badge ${badgeInfo.cls} m-0">${badgeInfo.text}</span>` : ''}
-                            <span class="fw-bold font-monospace" style="font-size: 12px;">${escapeHtml(timeText)}</span>
+                            <span class="rc-cal-time">${escapeHtml(timeText)}</span>
                         </div>
                         <span class="rc-status-pill ${statusMeta.rcClass}" style="padding: 1px 7px; font-size: 11px;">${escapeHtml(statusMeta.label)}</span>
                     </div>
-                    <div class="cal-card-patient text-truncate">${escapeHtml(a.patientName || a.patientCode)}</div>
-                    <div class="cal-card-meta">
-                        <span class="text-truncate" style="max-width: 100%;"><i class="bi bi-bandaid me-1 opacity-75"></i>${escapeHtml(serviceText)}</span>
-                        <span class="text-truncate" style="max-width: 100%;"><i class="bi bi-person-badge me-1 opacity-75"></i>${escapeHtml(doctorText)}</span>
+                    <div class="rc-cal-name text-truncate">${escapeHtml(a.patientName || a.patientCode)}</div>
+                    <div class="rc-day-meta">
+                        <span class="text-truncate"><i class="bi bi-bandaid me-1 opacity-75"></i>${escapeHtml(serviceText)}</span>
+                        <span class="text-truncate"><i class="bi bi-person-badge me-1 opacity-75"></i>${escapeHtml(doctorText)}</span>
                     </div>
                 `;
-                event.title = `${a.patientName || a.patientCode} · ${badgeInfo.full} (${timeText}) · ${doctorText} · ${serviceText}`;
-                event.addEventListener('click', () => openQuickStatusModal(a));
-                return event;
+                btn.title = `${a.patientName || a.patientCode} · ${badgeInfo.full} (${timeText}) · ${doctorText} · ${serviceText}`;
+                btn.addEventListener('click', () => openQuickStatusModal(a));
+                return btn;
             };
 
             // 1. CHẾ ĐỘ NGÀY: Chia 3 cột Ca Sáng / Ca Chiều / Ca Tối cân đối (kiểu bảng lịch trực)

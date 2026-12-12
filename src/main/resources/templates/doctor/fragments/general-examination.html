@@ -26,9 +26,26 @@
                   hasGeneralExamData=${generalExam != null or hasSymptoms}">
 
         <!-- ================================================================= -->
-        <!-- 1. PHIẾU TÓM TẮT 4 DÒNG DỄ ĐỌC (MẶC ĐỊNH HIỂN THỊ)                -->
+        <!-- 1. PHIẾU CHI TIẾT 4 DÒNG (CHỈ HIỆN KHI BẤM VÀO 1 DÒNG TRONG DS)   -->
         <!-- ================================================================= -->
-        <div id="generalExamSummaryCard" class="bg-white">
+        <div id="generalExamSummaryCard" class="d-none bg-white">
+            <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom" style="background: #f8fafc;">
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                            onclick="closeGeneralExamPanels()">
+                        <i class="bi bi-arrow-left"></i>
+                        <span>Danh sách</span>
+                    </button>
+                    <span class="fw-bold text-dark small" id="detailGeneralExamTitle">Chi tiết lần khám sơ bộ</span>
+                </div>
+                <button type="button" id="btnEditInsideGeneralExam"
+                        th:if="${isClinicalLocked != true and isReadOnlyView != true}"
+                        class="btn btn-sm df-btn-tonal-primary fw-semibold d-inline-flex align-items-center gap-1"
+                        onclick="editCurrentGeneralExam()">
+                    <i class="bi bi-pencil-square"></i>
+                    <span>Chỉnh sửa</span>
+                </button>
+            </div>
             <div>
                 <!-- Dòng 1: Triệu chứng -->
                 <div class="row g-0 border-bottom">
@@ -107,54 +124,6 @@
                         th:disabled="${isClinicalLocked}"
                         placeholder="Mô tả chi tiết triệu chứng, vị trí răng đau, thời gian khởi phát..."
                         th:text="${generalExam != null and generalExam.initialSymptoms != null ? generalExam.initialSymptoms : (visit != null and visit.initialSymptoms != null ? visit.initialSymptoms : '')}"></textarea>
-
-                    <div class="mt-2" th:unless="${isClinicalLocked}">
-                        <div class="d-flex flex-wrap align-items-center gap-2">
-                            <button type="button"
-                                    class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1"
-                                    style="font-size: 12px;"
-                                    onclick="document.getElementById('symptomsQuickChips')?.classList.toggle('d-none')">
-                                <i class="bi bi-lightning-charge text-warning"></i><span>Gợi ý nhanh</span>
-                            </button>
-                            <button type="button"
-                                    class="btn btn-sm btn-outline-primary rounded-pill py-0 px-2 fw-semibold d-inline-flex align-items-center gap-1"
-                                    style="font-size: 12px;" onclick="toggleCustomSymptomInput()">
-                                <i class="bi bi-plus-circle"></i><span>Thêm triệu chứng</span>
-                            </button>
-                        </div>
-
-                        <div id="customSymptomInputGroup" class="d-none mt-2" style="max-width: 460px;">
-                            <div class="input-group input-group-sm">
-                                <input type="text" id="customSymptomText" class="form-control"
-                                    placeholder="Nhập triệu chứng mới (VD: Đau nửa đầu, Khó há miệng...)"
-                                    onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomSymptom();}">
-                                <button class="btn btn-primary" type="button" onclick="addCustomSymptom()">
-                                    <i class="bi bi-check-lg"></i> Thêm
-                                </button>
-                                <button class="btn btn-outline-secondary" type="button"
-                                    onclick="toggleCustomSymptomInput(false)">
-                                    <i class="bi bi-x-lg"></i>
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="d-flex flex-wrap gap-1 d-none mt-2" id="symptomsQuickChips">
-                            <span class="badge bg-light text-secondary border cursor-pointer hover-primary"
-                                onclick="setQuickSymptom('Đau nhức khi ăn nhai')">+ Đau khi ăn nhai</span>
-                            <span class="badge bg-light text-secondary border cursor-pointer hover-primary"
-                                onclick="setQuickSymptom('Ê buốt nóng lạnh')">+ Ê buốt nóng lạnh</span>
-                            <span class="badge bg-light text-secondary border cursor-pointer hover-primary"
-                                onclick="setQuickSymptom('Chảy máu chân răng')">+ Chảy máu chân răng</span>
-                            <span class="badge bg-light text-secondary border cursor-pointer hover-primary"
-                                onclick="setQuickSymptom('Sưng đau nướu / Áp xe')">+ Sưng đau nướu</span>
-                            <span class="badge bg-light text-secondary border cursor-pointer hover-primary"
-                                onclick="setQuickSymptom('Khám định kỳ &amp; Lấy cao răng')">+ Khám định kỳ</span>
-                            <span class="badge bg-light text-secondary border cursor-pointer hover-primary"
-                                onclick="setQuickSymptom('Tư vấn cấy ghép Implant')">+ Tư vấn Implant</span>
-                            <span class="badge bg-light text-secondary border cursor-pointer hover-primary"
-                                onclick="setQuickSymptom('Mẻ răng / Vỡ thân răng')">+ Mẻ / Vỡ răng</span>
-                        </div>
-                    </div>
                 </div>
             </div>
 
@@ -164,64 +133,53 @@
                     Dị ứng &amp; Bệnh nền
                 </div>
                 <div class="col-md-9 col-lg-10 px-3 py-3">
-                    <div class="d-flex flex-wrap align-items-center gap-2 p-2 rounded border bg-white mb-2" id="allergyBox">
-                        <div class="form-check mb-0 cursor-pointer">
-                            <input class="form-check-input" type="checkbox" id="allergyCheck"
+                    <div class="position-relative mb-2" id="allergyComboWrapper">
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control"
+                                id="allergyDetailsInput"
+                                autocomplete="off"
                                 th:disabled="${isClinicalLocked}"
-                                onchange="handleAllergyCheckChange()"
-                                th:checked="${generalExam != null and generalExam.hasAllergies != null ? generalExam.hasAllergies : (patient != null and patient.hasAllergies != null ? patient.hasAllergies : false)}">
-                            <label class="form-check-label fw-bold text-danger small cursor-pointer text-nowrap"
-                                for="allergyCheck">
-                                <i class="bi bi-exclamation-triangle-fill me-1"></i>Dị ứng thuốc
-                            </label>
+                                onfocus="openAllergyDropdown(false)"
+                                oninput="filterAllergyDropdown()"
+                                placeholder="Dị ứng thuốc — gõ để tìm, nhập tự do hoặc chọn..."
+                                th:value="${generalExam != null ? generalExam.allergyDetails : (patient != null and patient.hasAllergies == true ? patient.allergyDetails : '')}">
+                            <button type="button" class="btn border" id="btnToggleAllergyDropdown"
+                                th:disabled="${isClinicalLocked}"
+                                style="background: #e2e8f0; border-color: #cbd5e1; color: #334155;"
+                                onclick="toggleAllergyDropdown(event)"
+                                title="Chọn nhanh thuốc dị ứng">
+                                <i class="bi bi-chevron-down"></i>
+                            </button>
                         </div>
-                        <input type="text" class="form-control form-control-sm flex-grow-1" style="min-width: 240px;"
-                            id="allergyDetailsInput"
-                            th:disabled="${isClinicalLocked}"
-                            placeholder="Ghi rõ tên thuốc dị ứng và biểu hiện (Penicillin, mày đay...)"
-                            th:value="${generalExam != null ? generalExam.allergyDetails : (patient != null and patient.hasAllergies == true ? patient.allergyDetails : '')}">
-                    </div>
-
-                    <div class="d-flex flex-wrap align-items-center gap-3 small mb-2">
-                        <div class="form-check mb-0 cursor-pointer">
-                            <input class="form-check-input" type="checkbox" id="cardioCheck"
-                                th:disabled="${isClinicalLocked}"
-                                th:checked="${generalExam != null and generalExam.hasCardiovascularDisease != null ? generalExam.hasCardiovascularDisease : (patient != null and patient.hasCardiovascularDisease != null ? patient.hasCardiovascularDisease : false)}">
-                            <label class="form-check-label text-dark fw-semibold cursor-pointer" for="cardioCheck">
-                                Tim mạch / Tăng HA
-                            </label>
-                        </div>
-                        <div class="form-check mb-0 cursor-pointer">
-                            <input class="form-check-input" type="checkbox" id="diabetesCheck"
-                                th:disabled="${isClinicalLocked}"
-                                th:checked="${generalExam != null and generalExam.hasDiabetes != null ? generalExam.hasDiabetes : false}">
-                            <label class="form-check-label text-dark fw-semibold cursor-pointer" for="diabetesCheck">
-                                Đái tháo đường
-                            </label>
-                        </div>
-                        <div class="form-check mb-0 cursor-pointer">
-                            <input class="form-check-input" type="checkbox" id="bleedingCheck"
-                                th:disabled="${isClinicalLocked}"
-                                th:checked="${generalExam != null and generalExam.hasBleedingDisorder != null ? generalExam.hasBleedingDisorder : false}">
-                            <label class="form-check-label text-dark fw-semibold cursor-pointer" for="bleedingCheck">
-                                Rối loạn đông máu
-                            </label>
-                        </div>
-                        <div class="form-check mb-0 cursor-pointer">
-                            <input class="form-check-input" type="checkbox" id="pregnantCheck"
-                                th:disabled="${isClinicalLocked}"
-                                th:checked="${generalExam != null and generalExam.isPregnant != null ? generalExam.isPregnant : false}">
-                            <label class="form-check-label text-dark fw-semibold cursor-pointer" for="pregnantCheck">
-                                Mang thai / Cho bú
-                            </label>
+                        <div id="allergyDropdownMenu"
+                             class="d-none position-absolute start-0 end-0 mt-1 bg-white border rounded-3 shadow-sm py-1"
+                             style="z-index: 1055; max-height: 220px; overflow-y: auto; font-size: 13px;">
                         </div>
                     </div>
 
-                    <input type="text" class="form-control form-control-sm"
-                        id="underlyingDetailsInput"
-                        th:disabled="${isClinicalLocked}"
-                        placeholder="Bệnh nền khác (Dạ dày, Hen suyễn, Viêm gan, Động kinh...)"
-                        th:value="${generalExam != null ? generalExam.underlyingDiseaseDetails : (patient != null ? patient.underlyingDiseaseDetails : '')}">
+                    <div class="position-relative" id="underlyingComboWrapper">
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control"
+                                id="underlyingDetailsInput"
+                                autocomplete="off"
+                                th:disabled="${isClinicalLocked}"
+                                onfocus="openUnderlyingDropdown(false)"
+                                oninput="filterUnderlyingDropdown()"
+                                placeholder="Gõ để tìm, nhập tự do hoặc chọn bệnh nền khác..."
+                                th:value="${generalExam != null ? generalExam.underlyingDiseaseDetails : (patient != null ? patient.underlyingDiseaseDetails : '')}">
+                            <button type="button" class="btn border" id="btnToggleUnderlyingDropdown"
+                                th:disabled="${isClinicalLocked}"
+                                style="background: #e2e8f0; border-color: #cbd5e1; color: #334155;"
+                                onclick="toggleUnderlyingDropdown(event)"
+                                title="Chọn nhanh bệnh nền khác">
+                                <i class="bi bi-chevron-down"></i>
+                            </button>
+                        </div>
+                        <div id="underlyingDropdownMenu"
+                             class="d-none position-absolute start-0 end-0 mt-1 bg-white border rounded-3 shadow-sm py-1"
+                             style="z-index: 1055; max-height: 220px; overflow-y: auto; font-size: 13px;">
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -294,13 +252,133 @@
                         placeholder="Tóm tắt tình trạng răng miệng, hướng xử trí chính (dùng đồng bộ sang Bệnh án điện tử EMR)..."></textarea>
                 </div>
             </div>
+
+            <!-- Thanh nút hành động cuối form: Đóng (trái) — Lưu (phải) -->
+            <div id="generalExamEditActions"
+                 th:if="${isClinicalLocked != true and isReadOnlyView != true}"
+                 class="d-none d-flex align-items-center justify-content-end gap-2 px-3 py-3 border-top bg-white">
+                <!-- [ROLE:BAC_SI | diagnoses] [DG-23] [Nút] Đóng | [Thuần FE (quay lại danh sách)] -->
+                <button type="button" class="df-tab-btn df-tab-btn-secondary"
+                        onclick="closeGeneralExamPanels()">
+                    <i class="bi bi-x-lg"></i>
+                    <span>Đóng</span>
+                </button>
+                <!-- [ROLE:BAC_SI | diagnoses] [DG-24] [Nút] Lưu | [Nối BE: DoctorExaminationRestController.saveGeneralExamination (POST /api/doctor/visits/{visitId}/general-examination)] -->
+                <button type="button" id="btnSaveGeneralExamBottom" class="df-tab-btn df-tab-btn-primary"
+                        onclick="saveGeneralExamination(false)">
+                    <i class="bi bi-check-lg" id="btnSaveGeneralExamIcon"></i>
+                    <span id="btnSaveGeneralExamText">Lưu</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- 3. DANH SÁCH LỊCH SỬ CÁC LẦN KHÁM SƠ BỘ (MẶC ĐỊNH HIỂN THỊ)      -->
+        <!-- ================================================================= -->
+        <div id="generalExamHistorySection">
+            <div class="table-responsive bg-white">
+                <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
+                    <thead style="background: #f8fafc;">
+                        <tr class="text-secondary" style="font-size: 12px;">
+                            <th class="py-2 px-3 text-nowrap" style="width: 60px;">Lần</th>
+                            <th class="py-2 px-3 text-nowrap" style="width: 155px;">Thời gian</th>
+                            <th class="py-2 px-3">Triệu chứng</th>
+                            <th class="py-2 px-3 text-nowrap" style="width: 240px;">TMJ / Vệ sinh / Nướu</th>
+                            <th class="py-2 px-3">Nhận định lâm sàng</th>
+                        </tr>
+                    </thead>
+                    <tbody id="generalExamHistoryTableBody">
+                        <tr th:if="${(generalExam == null or generalExam.examHistory == null or generalExam.examHistory.isEmpty()) and !hasGeneralExamData}"
+                            id="emptyGeneralExamHistoryRow">
+                            <td colspan="5" class="text-center py-4 text-muted small" style="background: #f8fafc;">
+                                Chưa có lần khám sơ bộ nào. Nhấn <strong>Tạo mới</strong> để ghi nhận lần khám đầu tiên.
+                            </td>
+                        </tr>
+                        <tr th:if="${(generalExam == null or generalExam.examHistory == null or generalExam.examHistory.isEmpty()) and hasGeneralExamData}"
+                            style="cursor: pointer;" onclick="openGeneralExamDetail(0)">
+                            <td class="py-2 px-3 fw-semibold text-primary text-nowrap">#1</td>
+                            <td class="py-2 px-3 text-nowrap">
+                                <div class="fw-semibold text-dark"
+                                     th:text="${visit != null and visit.checkInAt != null ? #temporals.format(visit.checkInAt, 'HH:mm dd/MM/yyyy') : 'Hôm nay'}">Hôm nay</div>
+                                <div class="text-muted" style="font-size: 11.5px;"
+                                     th:text="${visit != null and visit.primaryDoctor != null ? visit.primaryDoctor.fullName : 'Bác sĩ khám'}">BS</div>
+                            </td>
+                            <td class="py-2 px-3 text-dark" th:text="${hasSymptoms ? displaySymptoms : '—'}">—</td>
+                            <td class="py-2 px-3">
+                                <div class="d-flex flex-wrap gap-1" style="font-size: 11.5px;">
+                                    <span class="badge bg-light text-dark border" th:text="'TMJ: ' + ${generalExam != null and generalExam.tmjStatus == 'CLICKING' ? 'Lục cục' : (generalExam != null and generalExam.tmjStatus == 'LIMITED' ? 'Hạn chế' : (generalExam != null and generalExam.tmjStatus == 'PAIN' ? 'Đau khớp' : 'Bình thường'))}">TMJ</span>
+                                    <span class="badge bg-light text-dark border" th:text="'VS: ' + ${generalExam != null and generalExam.hygieneStatus == 'GOOD' ? 'Tốt' : (generalExam != null and generalExam.hygieneStatus == 'POOR' ? 'Kém' : 'Trung bình')}">VS</span>
+                                    <span class="badge bg-light text-dark border" th:text="'Nướu: ' + ${generalExam != null and generalExam.gingivaStatus == 'GINGIVITIS' ? 'Viêm nướu' : (generalExam != null and generalExam.gingivaStatus == 'PERIODONTITIS' ? 'Viêm nha chu' : 'Săn chắc')}">Nướu</span>
+                                </div>
+                            </td>
+                            <td class="py-2 px-3 text-dark" th:text="${!#strings.isEmpty(displayAssessment) ? displayAssessment : '—'}">—</td>
+                        </tr>
+                        <tr th:each="item, stat : ${generalExam != null and generalExam.examHistory != null ? generalExam.examHistory : {}}"
+                            style="cursor: pointer;" th:onclick="'openGeneralExamDetail(' + ${stat.index} + ')'">
+                            <td class="py-2 px-3 fw-semibold text-primary text-nowrap"
+                                th:text="'#' + ${generalExam.examHistory.size() - stat.index}">#1</td>
+                            <td class="py-2 px-3 text-nowrap">
+                                <div class="fw-semibold text-dark"
+                                     th:text="${item.recordedAt != null and !#strings.isEmpty(item.recordedAt) ? item.recordedAt : '—'}">17:00 09/12/2026</div>
+                                <div class="text-muted" style="font-size: 11.5px;"
+                                     th:text="${item.doctorName != null ? item.doctorName : 'Bác sĩ khám'}">BS</div>
+                            </td>
+                            <td class="py-2 px-3 text-dark">
+                                <span th:text="${item.initialSymptoms != null and !#strings.isEmpty(item.initialSymptoms) ? item.initialSymptoms : '—'}">—</span>
+                            </td>
+                            <td class="py-2 px-3">
+                                <div class="d-flex flex-wrap gap-1" style="font-size: 11.5px;">
+                                    <span class="badge bg-light text-dark border"
+                                          th:text="'TMJ: ' + ${item.tmjStatus == 'CLICKING' ? 'Lục cục' : (item.tmjStatus == 'LIMITED' ? 'Hạn chế' : (item.tmjStatus == 'PAIN' ? 'Đau khớp' : 'Bình thường'))}">TMJ</span>
+                                    <span class="badge bg-light text-dark border"
+                                          th:text="'VS: ' + ${item.hygieneStatus == 'GOOD' ? 'Tốt' : (item.hygieneStatus == 'POOR' ? 'Kém' : 'Trung bình')}">VS</span>
+                                    <span class="badge bg-light text-dark border"
+                                          th:text="'Nướu: ' + ${item.gingivaStatus == 'GINGIVITIS' ? 'Viêm nướu' : (item.gingivaStatus == 'PERIODONTITIS' ? 'Viêm nha chu' : 'Săn chắc')}">Nướu</span>
+                                </div>
+                            </td>
+                            <td class="py-2 px-3 text-dark">
+                                <span th:text="${item.summaryAssessment != null and !#strings.isEmpty(item.summaryAssessment) ? item.summaryAssessment : '—'}">—</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Thanh phân trang chuẩn -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3 border-top bg-white small text-secondary" id="generalExamPaginationFooter">
+                <div>
+                    Tổng số: <strong class="text-dark" id="geTotalCountText"
+                        th:text="${generalExam != null and generalExam.examHistory != null and !generalExam.examHistory.isEmpty() ? generalExam.examHistory.size() : (hasGeneralExamData ? 1 : 0)}">0</strong>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="text-muted">Số dòng/trang</span>
+                    <select id="gePageSizeSelect" class="form-select form-select-sm" style="width: auto;" onchange="changeGeneralExamPageSize(this.value)">
+                        <option value="5">5</option>
+                        <option value="10" selected>10</option>
+                        <option value="25">25</option>
+                    </select>
+                    <span id="gePageRangeText" class="text-muted text-nowrap">0 - 0</span>
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary" id="geBtnFirst" onclick="goToGeneralExamPage(1)" title="Trang đầu"><i class="bi bi-chevron-bar-left"></i></button>
+                        <button type="button" class="btn btn-outline-secondary" id="geBtnPrev" onclick="goToGeneralExamPage(window.generalExamPage - 1)" title="Trang trước"><i class="bi bi-chevron-left"></i></button>
+                        <button type="button" class="btn btn-outline-secondary" id="geBtnNext" onclick="goToGeneralExamPage(window.generalExamPage + 1)" title="Trang sau"><i class="bi bi-chevron-right"></i></button>
+                        <button type="button" class="btn btn-outline-secondary" id="geBtnLast" onclick="goToGeneralExamPage(window.generalExamTotalPages)" title="Trang cuối"><i class="bi bi-chevron-bar-right"></i></button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
     <!-- ========================================================================= -->
     <!-- JAVASCRIPT LOGIC CHO KHÁM TỔNG QUÁT (BAR 1)                              -->
     <!-- ========================================================================= -->
-    <script th:fragment="generalExamScript">
+    <script th:fragment="generalExamScript" th:inline="javascript">
+        window.generalExamHistoryData = /*[[${generalExam != null and generalExam.examHistory != null ? generalExam.examHistory : {}}]]*/ [];
+        window.currentGeneralExamIndex = null;
+        window.currentGeneralExamLogId = null;
+        window.generalExamPage = 1;
+        window.generalExamPageSize = 10;
+        window.generalExamTotalPages = 1;
         /**
          * Bật / tắt thanh nhập triệu chứng tùy chỉnh
          */
@@ -419,11 +497,12 @@
             const gingivaSelect = document.getElementById('gingivaSelect');
             const summaryInput = document.getElementById('examSummaryAssessmentInput');
 
+            const allergyTxtVal = allergyDetailsInput ? allergyDetailsInput.value.trim() : '';
             const payload = {
                 visitId: parseInt(visitId),
                 initialSymptoms: symptomsInput ? symptomsInput.value.trim() : '',
-                hasAllergies: allergyCheck ? allergyCheck.checked : false,
-                allergyDetails: allergyDetailsInput ? allergyDetailsInput.value.trim() : '',
+                hasAllergies: allergyTxtVal.length > 0,
+                allergyDetails: allergyTxtVal,
                 hasCardiovascularDisease: cardioCheck ? cardioCheck.checked : false,
                 hasDiabetes: diabetesCheck ? diabetesCheck.checked : false,
                 hasBleedingDisorder: bleedingCheck ? bleedingCheck.checked : false,
@@ -432,7 +511,9 @@
                 tmjStatus: tmjSelect ? tmjSelect.value : 'NORMAL',
                 hygieneStatus: hygieneSelect ? hygieneSelect.value : 'MEDIUM',
                 gingivaStatus: gingivaSelect ? gingivaSelect.value : 'HEALTHY',
-                summaryAssessment: summaryInput ? summaryInput.value.trim() : ''
+                summaryAssessment: summaryInput ? summaryInput.value.trim() : '',
+                recordHistory: !silent,
+                logId: window.currentGeneralExamLogId || null
             };
 
             // Cập nhật trạng thái loading cho nút Lưu
@@ -462,13 +543,17 @@
                     if (typeof window.syncGeneralExamSummaryFromForm === 'function') {
                         window.syncGeneralExamSummaryFromForm();
                     }
+                    if (!silent && Array.isArray(data.examHistory)) {
+                        window.generalExamHistoryData = data.examHistory;
+                        renderGeneralExamHistoryTable(data.examHistory);
+                    }
 
                     if (!silent) {
                         if (typeof showToast === 'function') {
-                            showToast('✓ Đã lưu thông tin khám tổng quát thành công!');
+                            showToast('✓ Đã lưu thông tin khám sơ bộ thành công!');
                         }
-                        if (typeof window.toggleGeneralExamEdit === 'function') {
-                            window.toggleGeneralExamEdit(false);
+                        if (typeof window.closeGeneralExamPanels === 'function') {
+                            window.closeGeneralExamPanels();
                         }
                     }
                 } else {
@@ -492,43 +577,418 @@
         }
 
         // Khởi tạo trạng thái ban đầu khi tải trang
-        document.addEventListener('DOMContentLoaded', function () {
-            handleAllergyCheckChange();
-            if (typeof isClinicalLockedVal !== 'undefined' && isClinicalLockedVal) {
+        function renderGeneralExamHistoryTable(historyList) {
+            const tbody = document.getElementById('generalExamHistoryTableBody');
+            if (!tbody) return;
+            const list = Array.isArray(historyList) ? historyList : [];
+            const total = list.length;
+            const pageSize = Math.max(1, parseInt(window.generalExamPageSize, 10) || 10);
+            const totalPages = Math.max(1, Math.ceil(total / pageSize));
+            window.generalExamTotalPages = totalPages;
+            if (!window.generalExamPage || window.generalExamPage < 1) window.generalExamPage = 1;
+            if (window.generalExamPage > totalPages) window.generalExamPage = totalPages;
+
+            const totalEl = document.getElementById('geTotalCountText');
+            if (totalEl) totalEl.textContent = String(total);
+            const rangeEl = document.getElementById('gePageRangeText');
+            const btnFirst = document.getElementById('geBtnFirst');
+            const btnPrev = document.getElementById('geBtnPrev');
+            const btnNext = document.getElementById('geBtnNext');
+            const btnLast = document.getElementById('geBtnLast');
+
+            if (total === 0) {
+                if (rangeEl) rangeEl.textContent = '0 - 0';
+                [btnFirst, btnPrev, btnNext, btnLast].forEach(b => { if (b) b.disabled = true; });
+                tbody.innerHTML = `<tr id="emptyGeneralExamHistoryRow">
+                    <td colspan="5" class="text-center py-4 text-muted small" style="background: #f8fafc;">
+                        Chưa có lần khám sơ bộ nào. Nhấn <strong>Tạo mới</strong> để ghi nhận lần khám đầu tiên.
+                    </td>
+                </tr>`;
                 return;
             }
-            const fields = ['examSymptomsInput', 'allergyCheck', 'allergyDetailsInput', 'cardioCheck',
-                'diabetesCheck', 'bleedingCheck', 'pregnantCheck', 'underlyingDetailsInput',
-                'tmjSelect', 'hygieneSelect', 'gingivaSelect', 'examSummaryAssessmentInput'];
-            let timer;
-            fields.forEach(id => {
-                const field = document.getElementById(id);
-                if (!field) return;
-                const schedule = () => {
-                    clearTimeout(timer);
-                    const notice = document.getElementById('generalExamSavedNotice');
-                    if (notice) notice.textContent = 'Đang chờ tự lưu…';
-                    timer = setTimeout(() => saveGeneralExamination(true), 3000);
-                };
-                field.addEventListener('input', schedule);
-                field.addEventListener('change', schedule);
-            });
+
+            const startIdx = (window.generalExamPage - 1) * pageSize;
+            const endIdx = Math.min(startIdx + pageSize, total);
+            const pageItems = list.slice(startIdx, endIdx);
+
+            if (rangeEl) rangeEl.textContent = `${startIdx + 1} - ${endIdx}`;
+            if (btnFirst) btnFirst.disabled = window.generalExamPage <= 1;
+            if (btnPrev) btnPrev.disabled = window.generalExamPage <= 1;
+            if (btnNext) btnNext.disabled = window.generalExamPage >= totalPages;
+            if (btnLast) btnLast.disabled = window.generalExamPage >= totalPages;
+
+            const escFn = (typeof escapeHtml === 'function')
+                ? escapeHtml
+                : (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const tmjMap = { NORMAL: 'Bình thường', CLICKING: 'Lục cục', LIMITED: 'Hạn chế', PAIN: 'Đau khớp' };
+            const hygMap = { GOOD: 'Tốt', MEDIUM: 'Trung bình', POOR: 'Kém' };
+            const ginMap = { HEALTHY: 'Săn chắc', GINGIVITIS: 'Viêm nướu', PERIODONTITIS: 'Viêm nha chu' };
+            const fmtTime = (raw) => {
+                if (!raw) return '—';
+                const str = String(raw).trim();
+                if (/^\d{4}-\d{2}-\d{2}T/.test(str)) {
+                    const d = new Date(str);
+                    if (!isNaN(d.getTime())) {
+                        const pad = (n) => String(n).padStart(2, '0');
+                        return `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+                    }
+                }
+                return str;
+            };
+            tbody.innerHTML = pageItems.map((item, offset) => {
+                const realIdx = startIdx + offset;
+                return `
+                <tr style="cursor: pointer;" onclick="openGeneralExamDetail(${realIdx})">
+                    <td class="py-2 px-3 fw-semibold text-primary text-nowrap">#${total - realIdx}</td>
+                    <td class="py-2 px-3 text-nowrap">
+                        <div class="fw-semibold text-dark">${escFn(fmtTime(item.recordedAt))}</div>
+                        <div class="text-muted" style="font-size: 11.5px;">${escFn(item.doctorName || 'Bác sĩ khám')}</div>
+                    </td>
+                    <td class="py-2 px-3 text-dark">${escFn(item.initialSymptoms || '—')}</td>
+                    <td class="py-2 px-3">
+                        <div class="d-flex flex-wrap gap-1" style="font-size: 11.5px;">
+                            <span class="badge bg-light text-dark border">TMJ: ${escFn(tmjMap[item.tmjStatus] || 'Bình thường')}</span>
+                            <span class="badge bg-light text-dark border">VS: ${escFn(hygMap[item.hygieneStatus] || 'Trung bình')}</span>
+                            <span class="badge bg-light text-dark border">Nướu: ${escFn(ginMap[item.gingivaStatus] || 'Săn chắc')}</span>
+                        </div>
+                    </td>
+                    <td class="py-2 px-3 text-dark">${escFn(item.summaryAssessment || '—')}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        window.goToGeneralExamPage = function(page) {
+            window.generalExamPage = Math.max(1, Math.min(page, window.generalExamTotalPages || 1));
+            renderGeneralExamHistoryTable(window.generalExamHistoryData);
+        };
+
+        window.changeGeneralExamPageSize = function(size) {
+            window.generalExamPageSize = parseInt(size, 10) || 10;
+            window.generalExamPage = 1;
+            renderGeneralExamHistoryTable(window.generalExamHistoryData);
+        };
+
+        function fillFormFromExamItem(item) {
+            if (!item) return;
+            const sym = document.getElementById('examSymptomsInput');
+            if (sym) sym.value = item.initialSymptoms || '';
+            const tmj = document.getElementById('tmjSelect');
+            if (tmj) tmj.value = item.tmjStatus || 'NORMAL';
+            const hyg = document.getElementById('hygieneSelect');
+            if (hyg) hyg.value = item.hygieneStatus || 'MEDIUM';
+            const gin = document.getElementById('gingivaSelect');
+            if (gin) gin.value = item.gingivaStatus || 'HEALTHY';
+            const sum = document.getElementById('examSummaryAssessmentInput');
+            if (sum) sum.value = item.summaryAssessment || '';
+        }
+
+        window.openGeneralExamDetail = function(index) {
+            const list = Array.isArray(window.generalExamHistoryData) ? window.generalExamHistoryData : [];
+            const item = list[index] || null;
+            window.currentGeneralExamIndex = index;
+            window.currentGeneralExamLogId = item ? (item.logId || null) : null;
+
+            if (item) {
+                fillFormFromExamItem(item);
+                if (typeof window.syncGeneralExamSummaryFromForm === 'function') {
+                    window.syncGeneralExamSummaryFromForm();
+                }
+                const titleEl = document.getElementById('detailGeneralExamTitle');
+                if (titleEl) {
+                    const no = list.length - index;
+                    titleEl.textContent = `Chi tiết lần khám sơ bộ #${no}`;
+                }
+            }
+            document.getElementById('generalExamHistorySection')?.classList.add('d-none');
+            document.getElementById('generalExamFormCard')?.classList.add('d-none');
+            document.getElementById('generalExamSummaryCard')?.classList.remove('d-none');
+            document.getElementById('btnOpenGeneralExamCreate')?.classList.add('d-none');
+            document.getElementById('generalExamEditActions')?.classList.add('d-none');
+        };
+
+        window.openGeneralExamCreate = function() {
+            window.currentGeneralExamIndex = null;
+            window.currentGeneralExamLogId = null;
+            const sym = document.getElementById('examSymptomsInput');
+            if (sym) sym.value = '';
+            const sum = document.getElementById('examSummaryAssessmentInput');
+            if (sum) sum.value = '';
+            const tmj = document.getElementById('tmjSelect');
+            if (tmj) tmj.value = 'NORMAL';
+            const hyg = document.getElementById('hygieneSelect');
+            if (hyg) hyg.value = 'MEDIUM';
+            const gin = document.getElementById('gingivaSelect');
+            if (gin) gin.value = 'HEALTHY';
+
+            document.getElementById('generalExamHistorySection')?.classList.add('d-none');
+            document.getElementById('generalExamSummaryCard')?.classList.add('d-none');
+            document.getElementById('generalExamFormCard')?.classList.remove('d-none');
+            document.getElementById('btnOpenGeneralExamCreate')?.classList.add('d-none');
+            document.getElementById('generalExamEditActions')?.classList.remove('d-none');
+            setTimeout(() => document.getElementById('examSymptomsInput')?.focus(), 80);
+        };
+
+        window.editCurrentGeneralExam = function() {
+            const list = Array.isArray(window.generalExamHistoryData) ? window.generalExamHistoryData : [];
+            const item = (window.currentGeneralExamIndex != null) ? list[window.currentGeneralExamIndex] : null;
+            if (item) {
+                window.currentGeneralExamLogId = item.logId || null;
+                fillFormFromExamItem(item);
+            }
+            document.getElementById('generalExamHistorySection')?.classList.add('d-none');
+            document.getElementById('generalExamSummaryCard')?.classList.add('d-none');
+            document.getElementById('generalExamFormCard')?.classList.remove('d-none');
+            document.getElementById('btnOpenGeneralExamCreate')?.classList.add('d-none');
+            document.getElementById('generalExamEditActions')?.classList.remove('d-none');
+            setTimeout(() => document.getElementById('examSymptomsInput')?.focus(), 80);
+        };
+
+        window.closeGeneralExamPanels = function() {
+            document.getElementById('generalExamSummaryCard')?.classList.add('d-none');
+            document.getElementById('generalExamFormCard')?.classList.add('d-none');
+            document.getElementById('generalExamHistorySection')?.classList.remove('d-none');
+            document.getElementById('btnOpenGeneralExamCreate')?.classList.remove('d-none');
+            document.getElementById('generalExamEditActions')?.classList.add('d-none');
+        };
+
+        // Danh sách gợi ý dị ứng thuốc lấy trực tiếp từ danh mục thuốc trong kho (BE: activeMedications)
+        const RAW_ACTIVE_MEDICATIONS = /*[[${activeMedications}]]*/ [];
+        const ALLERGY_PRESETS = (function buildMedicationAllergyPresets(meds) {
+            const seen = new Set();
+            const out = [];
+            const pushUnique = (val) => {
+                const s = String(val || '').trim();
+                if (!s) return;
+                const key = s.toLowerCase();
+                if (seen.has(key)) return;
+                seen.add(key);
+                out.push(s);
+            };
+            if (Array.isArray(meds)) {
+                meds.forEach(m => {
+                    if (!m) return;
+                    pushUnique(m.drugName);
+                    pushUnique(m.activeIngredient);
+                });
+            }
+            return out;
+        })(RAW_ACTIVE_MEDICATIONS);
+
+        // Fallback gọi API kho thuốc nếu fragment được nhúng ở màn chưa truyền activeMedications
+        (async function ensureAllergyPresetsFromApi() {
+            if (ALLERGY_PRESETS.length > 0) return;
+            try {
+                const visitId = /*[[${visit != null ? visit.visitId : null}]]*/ null;
+                const url = visitId
+                    ? `/api/doctor/medications/catalog?visitId=${encodeURIComponent(visitId)}`
+                    : '/api/doctor/medications/catalog';
+                const res = await fetch(url);
+                if (!res.ok) return;
+                const meds = await res.json();
+                if (!Array.isArray(meds)) return;
+                const seen = new Set(ALLERGY_PRESETS.map(x => x.toLowerCase()));
+                meds.forEach(m => {
+                    if (!m) return;
+                    [m.drugName, m.activeIngredient].forEach(val => {
+                        const s = String(val || '').trim();
+                        if (s && !seen.has(s.toLowerCase())) {
+                            seen.add(s.toLowerCase());
+                            ALLERGY_PRESETS.push(s);
+                        }
+                    });
+                });
+            } catch (_) { }
+        })();
+
+        function escapeAllergyHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function renderAllergyDropdownItems(query) {
+            const menu = document.getElementById('allergyDropdownMenu');
+            if (!menu) return;
+            const q = (query || '').trim().toLowerCase();
+            const matched = q
+                ? ALLERGY_PRESETS.filter(item => item.toLowerCase().includes(q))
+                : ALLERGY_PRESETS;
+            if (matched.length === 0) {
+                menu.innerHTML = '<div class="px-3 py-2 text-muted small">Không có trong danh mục thuốc — bạn có thể nhập trực tiếp nội dung này.</div>';
+                return;
+            }
+            menu.innerHTML = matched.map(item => `
+                <button type="button"
+                        class="dropdown-item py-2 px-3 small text-dark text-wrap"
+                        onmousedown="selectAllergyPreset('${item.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}', event)">
+                    ${escapeAllergyHtml(item)}
+                </button>
+            `).join('');
+        }
+
+        function openAllergyDropdown(showAll) {
+            const menu = document.getElementById('allergyDropdownMenu');
+            const input = document.getElementById('allergyDetailsInput');
+            if (!menu || !input || input.disabled) return;
+            const parts = input.value.split(',');
+            const lastToken = showAll ? '' : (parts[parts.length - 1] || '');
+            renderAllergyDropdownItems(lastToken);
+            menu.classList.remove('d-none');
+        }
+
+        function filterAllergyDropdown() {
+            openAllergyDropdown(false);
+        }
+
+        function toggleAllergyDropdown(event) {
+            if (event) event.stopPropagation();
+            const menu = document.getElementById('allergyDropdownMenu');
+            if (!menu) return;
+            if (menu.classList.contains('d-none')) {
+                openAllergyDropdown(true);
+                document.getElementById('allergyDetailsInput')?.focus();
+            } else {
+                menu.classList.add('d-none');
+            }
+        }
+
+        function selectAllergyPreset(value, event) {
+            if (event) event.preventDefault();
+            const input = document.getElementById('allergyDetailsInput');
+            const check = document.getElementById('allergyCheck');
+            const menu = document.getElementById('allergyDropdownMenu');
+            if (!input) return;
+            const existing = input.value.split(',').map(s => s.trim()).filter(Boolean);
+            const lastRaw = input.value.endsWith(',') ? '' : (existing.length > 0 ? existing[existing.length - 1] : '');
+            if (lastRaw && !ALLERGY_PRESETS.some(p => p.toLowerCase() === lastRaw.toLowerCase())) {
+                existing.pop();
+            }
+            if (!existing.some(p => p.toLowerCase() === value.toLowerCase())) {
+                existing.push(value);
+            }
+            input.value = existing.join(', ');
+            if (check && !check.checked) {
+                check.checked = true;
+                handleAllergyCheckChange();
+            }
+            if (menu) menu.classList.add('d-none');
+        }
+
+        const UNDERLYING_PRESETS = [
+            'Tim mạch / Tăng huyết áp',
+            'Đái tháo đường',
+            'Rối loạn đông máu',
+            'Mang thai / Cho con bú',
+            'Viêm loét dạ dày - tá tràng',
+            'Hen suyễn / Bệnh phổi tắc nghẽn',
+            'Viêm gan B / C',
+            'Động kinh',
+            'Suy thận mạn',
+            'Cường giáp / Suy giáp',
+            'Loãng xương (đang dùng Bisphosphonate)',
+            'Rối loạn lipid máu',
+            'Viêm khớp dạng thấp'
+        ];
+
+        function renderUnderlyingDropdownItems(query) {
+            const menu = document.getElementById('underlyingDropdownMenu');
+            if (!menu) return;
+            const q = (query || '').trim().toLowerCase();
+            const matched = q
+                ? UNDERLYING_PRESETS.filter(item => item.toLowerCase().includes(q))
+                : UNDERLYING_PRESETS;
+            if (matched.length === 0) {
+                menu.innerHTML = '<div class="px-3 py-2 text-muted small">Không có trong gợi ý — bạn có thể nhập trực tiếp nội dung này.</div>';
+                return;
+            }
+            menu.innerHTML = matched.map(item => `
+                <button type="button"
+                        class="dropdown-item py-2 px-3 small text-dark text-wrap"
+                        onmousedown="selectUnderlyingPreset('${item.replace(/'/g, "\\'")}', event)">
+                    ${item}
+                </button>
+            `).join('');
+        }
+
+        function openUnderlyingDropdown(showAll) {
+            const menu = document.getElementById('underlyingDropdownMenu');
+            const input = document.getElementById('underlyingDetailsInput');
+            if (!menu || !input || input.disabled) return;
+            const parts = input.value.split(';');
+            const lastToken = showAll ? '' : (parts[parts.length - 1] || '');
+            renderUnderlyingDropdownItems(lastToken);
+            menu.classList.remove('d-none');
+        }
+
+        function filterUnderlyingDropdown() {
+            openUnderlyingDropdown(false);
+        }
+
+        function toggleUnderlyingDropdown(event) {
+            if (event) event.stopPropagation();
+            const menu = document.getElementById('underlyingDropdownMenu');
+            if (!menu) return;
+            if (menu.classList.contains('d-none')) {
+                openUnderlyingDropdown(true);
+                document.getElementById('underlyingDetailsInput')?.focus();
+            } else {
+                menu.classList.add('d-none');
+            }
+        }
+
+        function selectUnderlyingPreset(value, event) {
+            if (event) event.preventDefault();
+            const input = document.getElementById('underlyingDetailsInput');
+            const menu = document.getElementById('underlyingDropdownMenu');
+            if (!input) return;
+            const existing = input.value.split(';').map(s => s.trim()).filter(Boolean);
+            const lastRaw = input.value.endsWith(';') ? '' : (existing.length > 0 ? existing[existing.length - 1] : '');
+            if (lastRaw && !UNDERLYING_PRESETS.some(p => p.toLowerCase() === lastRaw.toLowerCase())) {
+                existing.pop();
+            }
+            if (!existing.some(p => p.toLowerCase() === value.toLowerCase())) {
+                existing.push(value);
+            }
+            input.value = existing.join('; ');
+            if (menu) menu.classList.add('d-none');
+        }
+
+        document.addEventListener('click', function (e) {
+            const wrapper = document.getElementById('allergyComboWrapper');
+            const menu = document.getElementById('allergyDropdownMenu');
+            if (wrapper && menu && !wrapper.contains(e.target)) {
+                menu.classList.add('d-none');
+            }
+            const uWrapper = document.getElementById('underlyingComboWrapper');
+            const uMenu = document.getElementById('underlyingDropdownMenu');
+            if (uWrapper && uMenu && !uWrapper.contains(e.target)) {
+                uMenu.classList.add('d-none');
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', function () {
+            handleAllergyCheckChange();
+            if (Array.isArray(window.generalExamHistoryData) && window.generalExamHistoryData.length > 0) {
+                renderGeneralExamHistoryTable(window.generalExamHistoryData);
+            } else {
+                const totalEl = document.getElementById('geTotalCountText');
+                const rangeEl = document.getElementById('gePageRangeText');
+                const total = totalEl ? parseInt(totalEl.textContent, 10) || 0 : 0;
+                if (rangeEl) rangeEl.textContent = total > 0 ? `1 - ${total}` : '0 - 0';
+                ['geBtnFirst', 'geBtnPrev', 'geBtnNext', 'geBtnLast'].forEach(id => {
+                    const b = document.getElementById(id);
+                    if (b) b.disabled = true;
+                });
+            }
         });
 
         window.toggleGeneralExamEdit = function(showEdit) {
-            const summaryCard = document.getElementById('generalExamSummaryCard');
-            const formCard = document.getElementById('generalExamFormCard');
-            if (!summaryCard || !formCard) return;
-            const show = (typeof showEdit === 'boolean') ? showEdit : formCard.classList.contains('d-none');
-            if (!show && typeof window.syncGeneralExamSummaryFromForm === 'function') {
-                window.syncGeneralExamSummaryFromForm();
-            }
-            summaryCard.classList.toggle('d-none', show);
-            formCard.classList.toggle('d-none', !show);
-            document.getElementById('btnOpenGeneralExamEdit')?.classList.toggle('d-none', show);
-            document.getElementById('generalExamEditActions')?.classList.toggle('d-none', !show);
-            if (show) {
-                setTimeout(() => document.getElementById('examSymptomsInput')?.focus(), 80);
+            if (showEdit) {
+                window.editCurrentGeneralExam();
+            } else {
+                window.closeGeneralExamPanels();
             }
         };
 
@@ -548,8 +1008,8 @@
             const medEl = document.getElementById('summaryMedicalHistoryText');
             if (medEl) {
                 const items = [];
-                const allergyOn = !!document.getElementById('allergyCheck')?.checked;
                 const allergyTxt = (document.getElementById('allergyDetailsInput')?.value || '').trim();
+                const allergyOn = allergyTxt.length > 0;
                 if (allergyOn) {
                     const label = allergyTxt ? `Dị ứng: ${allergyTxt}` : 'Có tiền sử dị ứng thuốc';
                     items.push(`<span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>${escFn(label)}</span>`);
@@ -595,6 +1055,43 @@
             const editBtn = document.getElementById('btnOpenGeneralExamEdit');
             if (editBtn && (symVal || assVal)) {
                 editBtn.innerHTML = '<i class="bi bi-pencil-square"></i><span>Chỉnh sửa</span>';
+            }
+
+            // Đồng bộ tức thì sang tab Thông tin bệnh nhân (#tab-patient-info) không cần F5
+            const allergyTxtSync = (document.getElementById('allergyDetailsInput')?.value || '').trim();
+            const allergyBadge = document.getElementById('patientInfoAllergyBadge');
+            if (allergyBadge) {
+                if (allergyTxtSync) {
+                    allergyBadge.className = 'badge ms-1 bg-danger-subtle text-danger border border-danger-subtle';
+                    allergyBadge.textContent = allergyTxtSync;
+                } else {
+                    allergyBadge.className = 'badge ms-1 bg-success-subtle text-success border border-success-subtle';
+                    allergyBadge.textContent = 'Không có dị ứng';
+                }
+            }
+            const cardioOn = !!document.getElementById('cardioCheck')?.checked;
+            const cardioEl = document.getElementById('patientInfoCardioText');
+            if (cardioEl) {
+                cardioEl.className = cardioOn ? 'text-danger fw-semibold' : '';
+                cardioEl.textContent = cardioOn ? 'Có bệnh tim mạch' : 'Bình thường';
+            }
+            const underlyingParts = [];
+            if (document.getElementById('diabetesCheck')?.checked) underlyingParts.push('Đái tháo đường');
+            if (document.getElementById('bleedingCheck')?.checked) underlyingParts.push('Rối loạn đông máu');
+            if (document.getElementById('pregnantCheck')?.checked) underlyingParts.push('Mang thai / Cho con bú');
+            const extraUnderlying = (document.getElementById('underlyingDetailsInput')?.value || '').trim();
+            if (extraUnderlying && !/^không(\s+có)?$/i.test(extraUnderlying)) {
+                underlyingParts.push(extraUnderlying);
+            }
+            const underlyingEl = document.getElementById('patientInfoUnderlyingText');
+            if (underlyingEl) {
+                if (underlyingParts.length > 0) {
+                    underlyingEl.className = 'text-warning-emphasis fw-semibold';
+                    underlyingEl.textContent = underlyingParts.join('; ');
+                } else {
+                    underlyingEl.className = '';
+                    underlyingEl.textContent = 'Sức khỏe bình thường';
+                }
             }
         };
     </script>

@@ -9,11 +9,14 @@
 <section class="cp-page-banner">
     <div class="container-xl">
         <ol class="cp-page-banner__breadcrumb">
+            <!-- [ROLE:CONG_KHAI | services/detail] [PSD-1] [Link] Trang chủ | [Nối BE: GET / -> UserController#customerPortalLanding() | Branch, Service] -->
             <li><a th:href="@{/}">Trang chủ</a></li>
             <li><i class="bi bi-chevron-right small"></i></li>
+            <!-- [ROLE:CONG_KHAI | services/detail] [PSD-2] [Link] Dịch vụ & Bảng giá | [Nối BE: GET /services -> PublicServiceCatalogController#showPublicServiceCatalog() -> ServiceCatalogServiceImpl#getPublicServices() | Service] -->
             <li><a th:href="@{/services}">Dịch vụ &amp; Bảng giá</a></li>
             <li th:if="${service.category != null}"><i class="bi bi-chevron-right small"></i></li>
             <li th:if="${service.category != null}">
+                <!-- [ROLE:CONG_KHAI | services/detail] [PSD-3] [Link] Nhóm dịch vụ | [Nối BE: GET /services?categoryId={id} -> PublicServiceCatalogController#showPublicServiceCatalog() -> ServiceCatalogServiceImpl#getPublicServices() | Service, ServiceCategoryDTO] -->
                 <a th:href="@{/services(categoryId=${service.category.categoryId})}"
                    th:text="${service.category.categoryName}">Nhóm dịch vụ</a>
             </li>
@@ -111,14 +114,17 @@
                             </div>
 
                             <div class="d-flex flex-wrap gap-2">
+                                <!-- [ROLE:CONG_KHAI | services/detail] [PSD-4] [Nút] Đặt lịch khám dịch vụ này (chưa đăng nhập) | [Nối BE: GET /login -> UserController#showLoginForm() | User] -->
                                 <a th:if="${session.loggedInUser == null and service.isBookableOnline == true}"
                                    th:href="@{/login}" class="btn-brand">
                                     <i class="bi bi-calendar2-check"></i> Đặt lịch khám dịch vụ này
                                 </a>
+                                <!-- [ROLE:CONG_KHAI | services/detail] [PSD-5] [Nút] Đặt lịch khám dịch vụ này (bệnh nhân đã đăng nhập) | [Nối BE: GET /portal/appointments/new -> PortalAppointmentPageController#newAppointment() | Appointment, Service] -->
                                 <a th:if="${session.loggedInUser != null and isPatientUser and service.isBookableOnline == true}"
                                    th:href="@{/portal/appointments/new}" class="btn-brand">
                                     <i class="bi bi-calendar2-plus"></i> Đặt lịch khám dịch vụ này
                                 </a>
+                                <!-- [ROLE:CONG_KHAI | services/detail] [PSD-6] [Nút] Xem bảng giá khác | [Nối BE: GET /services -> PublicServiceCatalogController#showPublicServiceCatalog() -> ServiceCatalogServiceImpl#getPublicServices() | Service] -->
                                 <a th:href="@{/services}" class="btn-outline-brand">
                                     <i class="bi bi-arrow-left"></i> Xem bảng giá khác
                                 </a>
@@ -203,6 +209,7 @@
                         <div class="fw-bold text-dark mb-1" th:text="${primaryBranch.branchName}">Cơ sở chính</div>
                         <div class="text-muted mb-1" th:text="${primaryBranch.address}">Địa chỉ</div>
                         <div th:if="${primaryBranch.phone != null}">
+                            <!-- [ROLE:CONG_KHAI | services/detail] [PSD-7] [Link] Hotline cơ sở | [Thuần FE: mở ứng dụng gọi điện thoại tới số hotline cơ sở] -->
                             Hotline: <a th:href="'tel:' + ${primaryBranch.phone}" class="fw-bold text-primary" th:text="${primaryBranch.phone}">0900 000 000</a>
                         </div>
                     </div>
@@ -215,6 +222,7 @@
         <div class="mt-5" th:if="${relatedServices != null and !#lists.isEmpty(relatedServices)}">
             <div class="d-flex align-items-center justify-content-between mb-3">
                 <h3 class="h5 fw-bold text-dark mb-0">Dịch vụ nha khoa cùng nhóm / liên quan</h3>
+                <!-- [ROLE:CONG_KHAI | services/detail] [PSD-8] [Link] Xem tất cả | [Nối BE: GET /services -> PublicServiceCatalogController#showPublicServiceCatalog() -> ServiceCatalogServiceImpl#getPublicServices() | Service] -->
                 <a th:href="@{/services}" class="small fw-semibold text-primary">Xem tất cả <i class="bi bi-arrow-right"></i></a>
             </div>
 
@@ -227,6 +235,7 @@
                               th:if="${rel.category != null}"
                               th:text="${rel.category.categoryName}">Nhóm</span>
                         <h4 class="cp-service-card__title">
+                            <!-- [ROLE:CONG_KHAI | services/detail] [PSD-9] [Link] Tên dịch vụ liên quan | [Nối BE: GET /services/{id} -> PublicServiceCatalogController#showPublicServiceDetail() -> ServiceCatalogServiceImpl#getPublicServiceById() | Service, ServicePromotionViewDTO] -->
                             <a th:href="@{/services/{id}(id=${rel.serviceId})}" th:text="${rel.serviceName}">Tên dịch vụ</a>
                         </h4>
                         <div class="cp-service-card__price-box mt-auto">
@@ -234,6 +243,7 @@
                                   th:text="${#numbers.formatDecimal(relPromo != null ? relPromo.discountedPrice : relPrice, 0, 'COMMA', 0, 'POINT')} + ' đ'">500,000 đ</span>
                             <span class="cp-price-unit d-block" th:text="'Đơn vị: ' + ${rel.unit}">Đơn vị: Lần</span>
                         </div>
+                        <!-- [ROLE:CONG_KHAI | services/detail] [PSD-10] [Nút] Xem chi tiết (dịch vụ liên quan) | [Nối BE: GET /services/{id} -> PublicServiceCatalogController#showPublicServiceDetail() -> ServiceCatalogServiceImpl#getPublicServiceById() | Service, ServicePromotionViewDTO] -->
                         <a th:href="@{/services/{id}(id=${rel.serviceId})}" class="btn-outline-brand w-100">
                             Xem chi tiết
                         </a>

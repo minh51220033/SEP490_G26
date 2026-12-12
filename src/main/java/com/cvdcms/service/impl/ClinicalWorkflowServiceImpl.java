@@ -835,7 +835,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                     WorkflowExecutionStatus peStatus = wf(pe).getStatus();
                     if (peStatus == WorkflowExecutionStatus.IN_PROGRESS
                             || peStatus == WorkflowExecutionStatus.PAUSED
-                            || (peStatus == WorkflowExecutionStatus.COMPLETED && activeInCurrentVisit)) {
+                            || peStatus == WorkflowExecutionStatus.COMPLETED) {
                         executions.add(pe);
                         if (pe.getPerformedId() != null)
                             seenExecIds.add(pe.getPerformedId());

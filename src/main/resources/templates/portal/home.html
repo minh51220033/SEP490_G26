@@ -2840,7 +2840,10 @@
                 const params = new URLSearchParams();
                 if (branchSelect && branchSelect.value) params.set('branchId', branchSelect.value);
                 if (serviceSelect && serviceSelect.value) params.set('serviceId', serviceSelect.value);
-                if (bookingContext.isPatientUser && profileSelect && profileSelect.value) params.set('profileId', profileSelect.value);
+                if (bookingContext.isPatientUser && profileSelect && profileSelect.value) {
+                    const selOpt = profileSelect.options[profileSelect.selectedIndex];
+                    params.set('profileId', (selOpt && selOpt.getAttribute('data-token')) || profileSelect.value);
+                }
                 if (doctorSelect && doctorSelect.value) params.set('doctorId', doctorSelect.value);
                 if (dateInput && dateInput.value) params.set('date', dateInput.value);
                 if (sessionSelect && sessionSelect.value) params.set('session', sessionSelect.value);
@@ -2890,6 +2893,7 @@
                             opt.setAttribute('data-phone', p.phoneNumber || '');
                             opt.setAttribute('data-relation', relation);
                             opt.setAttribute('data-code', p.code || '');
+                            opt.setAttribute('data-token', p.patientToken || '');
                             opt.setAttribute('data-branch-id', p.branchId ? String(p.branchId) : '');
                             opt.textContent = (nameCounts.get(key) || 0) > 1
                                 ? `${fullName} (${relation})`
@@ -3660,7 +3664,8 @@
                                 if (successServiceEl) successServiceEl.textContent = serviceText;
 
                                 if (successViewLink) {
-                                    successViewLink.href = data.appointmentId ? `/portal/appointments/${data.appointmentId}` : '/portal/appointments';
+                                    const apptRef = data.appointmentToken || data.appointmentId;
+                                    successViewLink.href = apptRef ? `/portal/appointments/${apptRef}` : '/portal/appointments';
                                 }
 
                                 if (formFieldsEl) formFieldsEl.style.display = 'none';

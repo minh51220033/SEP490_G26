@@ -41,12 +41,12 @@ document.addEventListener('DOMContentLoaded', () => {
             if (avatar) {
                 const upload = new FormData();
                 upload.append('avatar', avatar);
-                const uploaded = await fetch(`/portal/patients/${encodeURIComponent(record.id)}/avatar`, {
+                const uploaded = await fetch(`/portal/patients/${encodeURIComponent(record.patientToken)}/avatar`, {
                     method: 'POST', credentials: 'same-origin', body: upload
                 });
                 if (!uploaded.ok) throw new Error('Đã lưu thông tin nhưng không thể tải ảnh đại diện. Vui lòng thử lại.');
             }
-            window.location.assign(`/portal/records/${encodeURIComponent(record.id)}?saved=1`);
+            window.location.assign(`/portal/records/${encodeURIComponent(record.patientToken)}?saved=1`);
         } catch (cause) { showError(cause.message); }
         finally { button.disabled = false; }
     }

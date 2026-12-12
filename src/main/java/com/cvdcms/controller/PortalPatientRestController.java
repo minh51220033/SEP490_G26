@@ -6,6 +6,7 @@ import com.cvdcms.DTO.PortalRecordOverviewDTO;
 import com.cvdcms.DTO.TransferConfirmForm;
 import com.cvdcms.DTO.TransferStartForm;
 import com.cvdcms.entity.enums.DocumentType;
+import com.cvdcms.security.UrlIdCodec;
 import com.cvdcms.service.PatientDocumentStorageService;
 import com.cvdcms.service.PatientTransferService;
 import com.cvdcms.service.PortalPatientService;
@@ -33,6 +34,13 @@ public class PortalPatientRestController {
     private final PortalPatientService patients;
     private final PatientTransferService transfers;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private UrlIdCodec urlIdCodec = UrlIdCodec.shared();
+
+    private UrlIdCodec codec() {
+        return urlIdCodec != null ? urlIdCodec : UrlIdCodec.shared();
+    }
+
     public PortalPatientRestController(PortalPatientService patients, PatientTransferService transfers) {
         this.patients = patients; this.transfers = transfers;
     }
@@ -45,7 +53,8 @@ public class PortalPatientRestController {
             @RequestParam(required = false) String fullName,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dob,
             @RequestParam(required = false) String phoneNumber,
-            @RequestParam(required = false) Long excludeId) {
+            @RequestParam(name = "excludeId", required = false) String excludeRef) {
+        Long excludeId = (excludeRef == null || excludeRef.isBlank()) ? null : codec().decodePatientOrThrow(excludeRef);
         return new DuplicateCheck(patients.hasDuplicateCandidates(session, fullName, dob, phoneNumber, excludeId));
     }
 
@@ -55,64 +64,67 @@ public class PortalPatientRestController {
         return patients.create(session, form);
     }
 
-    @GetMapping("/{id}")
-    public PortalProfileView get(HttpSession session, @PathVariable Long id) { return patients.get(session, id); }
-
-    @PostMapping("/{id}/default")
-    public PortalProfileView setDefault(HttpSession session, @PathVariable Long id) {
-        return patients.setDefault(session, id);
+    @GetMapping("/{patientRef}")
+    public PortalProfileView get(HttpSession session, @PathVariable String patientRef) {
+        return patients.get(session, codec().decodePatientOrThrow(patientRef));
     }
 
-    @PostMapping(value = "/{id}/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public PortalProfileView uploadAvatar(HttpSession session, @PathVariable Long id,
+    @PostMapping("/{patientRef}/default")
+    public PortalProfileView setDefault(HttpSession session, @PathVariable String patientRef) {
+        return patients.setDefault(session, codec().decodePatientOrThrow(patientRef));
+    }
+
+    @PostMapping(value = "/{patientRef}/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public PortalProfileView uploadAvatar(HttpSession session, @PathVariable String patientRef,
             @RequestParam("avatar") MultipartFile avatar) {
-        return patients.uploadAvatar(session, id, avatar);
+        return patients.uploadAvatar(session, codec().decodePatientOrThrow(patientRef), avatar);
     }
 
-    @PatchMapping("/{id}")
-    public PortalProfileView update(HttpSession session, @PathVariable Long id,
+    @PatchMapping("/{patientRef}")
+    public PortalProfileView update(HttpSession session, @PathVariable String patientRef,
                                     @Valid @RequestBody PortalProfileForm form) {
-        return patients.update(session, id, form);
+        return patients.update(session, codec().decodePatientOrThrow(patientRef), form);
     }
 
-    @GetMapping("/{id}/visits")
-    public List<VisitView> visits(HttpSession session, @PathVariable Long id) {
-        return patients.visits(session, id);
+    @GetMapping("/{patientRef}/visits")
+    public List<VisitView> visits(HttpSession session, @PathVariable String patientRef) {
+        return patients.visits(session, codec().decodePatientOrThrow(patientRef));
     }
 
-    @GetMapping("/{id}/visits/{visitId}")
-    public PortalPatientService.VisitDetails visit(HttpSession session, @PathVariable Long id,
-                                                   @PathVariable Long visitId) {
-        return patients.visit(session, id, visitId);
+    @GetMapping("/{patientRef}/visits/{visitRef}")
+    public PortalPatientService.VisitDetails visit(HttpSession session, @PathVariable String patientRef,
+                                                   @PathVariable String visitRef) {
+        return patients.visit(session, codec().decodePatientOrThrow(patientRef), codec().decodeVisitOrThrow(visitRef));
     }
 
-    @GetMapping("/{id}/overview")
-    public PortalRecordOverviewDTO overview(HttpSession session, @PathVariable Long id) {
-        return patients.overview(session, id);
+    @GetMapping("/{patientRef}/overview")
+    public PortalRecordOverviewDTO overview(HttpSession session, @PathVariable String patientRef) {
+        return patients.overview(session, codec().decodePatientOrThrow(patientRef));
     }
 
-    @PatchMapping("/{id}/health-notes")
+    @PatchMapping("/{patientRef}/health-notes")
     public PortalRecordOverviewDTO.ProfileSummary updateHealthNotes(
             HttpSession session,
-            @PathVariable Long id,
+            @PathVariable String patientRef,
             @RequestBody PortalRecordOverviewDTO.HealthNotesRequest form) {
-        return patients.updateHealthNotes(session, id, form);
+        return patients.updateHealthNotes(session, codec().decodePatientOrThrow(patientRef), form);
     }
 
-    @PostMapping(value = "/{id}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/{patientRef}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public PortalRecordOverviewDTO.DocumentItem uploadDocument(
             HttpSession session,
-            @PathVariable Long id,
+            @PathVariable String patientRef,
             @RequestParam("type") DocumentType type,
             @RequestParam("file") MultipartFile file) {
-        return patients.uploadDocument(session, id, type, file);
+        return patients.uploadDocument(session, codec().decodePatientOrThrow(patientRef), type, file);
     }
 
-    @GetMapping("/{id}/documents/{docId}")
+    @GetMapping("/{patientRef}/documents/{docId}")
     public ResponseEntity<Resource> downloadDocument(
             HttpSession session,
-            @PathVariable Long id,
+            @PathVariable String patientRef,
             @PathVariable Long docId) {
+        Long id = codec().decodePatientOrThrow(patientRef);
         PatientDocumentStorageService.PatientDocumentFile file = patients.downloadDocument(session, id, docId);
         MediaType mediaType = MediaType.APPLICATION_OCTET_STREAM;
         try {
@@ -128,18 +140,18 @@ public class PortalPatientRestController {
                 .body(file.resource());
     }
 
-    @PostMapping("/{id}/transfer-requests")
+    @PostMapping("/{patientRef}/transfer-requests")
     @ResponseStatus(HttpStatus.CREATED)
-    public PatientTransferService.TransferStarted startTransfer(HttpSession session, @PathVariable Long id,
+    public PatientTransferService.TransferStarted startTransfer(HttpSession session, @PathVariable String patientRef,
                                                                  @Valid @RequestBody TransferStartForm form) {
-        return transfers.start(session, id, form);
+        return transfers.start(session, codec().decodePatientOrThrow(patientRef), form);
     }
 
-    @PostMapping("/{id}/transfer-requests/{requestId}/confirm")
+    @PostMapping("/{patientRef}/transfer-requests/{requestRef}/confirm")
     public PatientTransferService.TransferCompleted confirmTransfer(HttpSession session,
-            @PathVariable Long id, @PathVariable Long requestId,
+            @PathVariable String patientRef, @PathVariable String requestRef,
             @Valid @RequestBody TransferConfirmForm form) {
-        return transfers.confirm(session, id, requestId, form);
+        return transfers.confirm(session, codec().decodePatientOrThrow(patientRef), codec().decodeTransferOrThrow(requestRef), form);
     }
 
     public record DuplicateCheck(boolean duplicate) {}

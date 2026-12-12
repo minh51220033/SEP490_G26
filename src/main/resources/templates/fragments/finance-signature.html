@@ -6,12 +6,14 @@
 <div th:fragment="sigField(sigKey, existingUrl)" class="fin-sig-field" th:attr="data-fin-sig-field=${sigKey}">
     <input type="hidden" name="signatureData" value="">
     <input type="hidden" data-fin-sig-existing="1" th:value="${existingUrl ?: ''}">
+    <!-- [ROLE:KE_TOAN | fragments/finance-signature] [FSG-1] [Nút] Ký xác nhận (Nhấp để ký tên xác nhận) | [Thuần FE: mở bảng vẽ chữ ký điện tử (data-fin-sig-open) và lưu dataURL vào input hidden signatureData] -->
     <button type="button" class="fin-sig-box" th:attr="data-fin-sig-open=${sigKey}" title="Nhấp để ký tên xác nhận">
         <img class="fin-sig-img" th:attr="data-fin-sig-preview=${sigKey}" src="" alt="Chữ ký xác nhận" hidden>
         <span class="fin-sig-placeholder" th:attr="data-fin-sig-placeholder=${sigKey}">
             <i class="bi bi-pen"></i> Ký xác nhận
         </span>
     </button>
+    <!-- [ROLE:KE_TOAN | fragments/finance-signature] [FSG-2] [Nút] Xóa chữ ký vừa vẽ (×) | [Thuần FE: xóa chữ ký tạm khỏi input hidden signatureData và khôi phục trạng thái chưa ký (data-fin-sig-clear)] -->
     <button type="button" class="fin-sig-clear" th:attr="data-fin-sig-clear=${sigKey}" title="Xóa chữ ký vừa vẽ" hidden>&times;</button>
 </div>
 

@@ -142,7 +142,7 @@
                                 <div class="family-card-meta">
                                     <div class="d-flex align-items-center justify-content-between gap-2">
                                         <h3 class="mb-1">
-                                            <a th:href="@{/portal/records/{id}(id=${record.id})}"
+                                            <a th:href="@{/portal/records/{id}(id=${record.patientToken})}"
                                                class="text-decoration-none text-dark"
                                                th:text="${record.fullName}">Nguyễn Văn A</a>
                                         </h3>
@@ -188,21 +188,21 @@
 
                         <!-- Thanh hành động đáy thẻ: Secondary trái - Tonal Primary phải + Nút phụ tinh tế -->
                         <div class="family-card-actions">
-                            <a class="rc-action-btn btn-action-main justify-content-center"
+                           <a class="rc-action-btn btn-action-main justify-content-center"
                                style="height: 36px; font-size: 13px;"
-                               th:href="@{/portal/records/{id}(id=${record.id})}">
+                               th:href="@{/portal/records/{id}(id=${record.patientToken})}">
                                 <i class="bi bi-folder2-open text-primary"></i>
                                 <span>Hồ sơ &amp; Bệnh án</span>
                             </a>
                             <a class="rc-btn-tonal btn-action-main"
-                               th:href="@{/portal/appointments/new(profileId=${record.id})}">
+                               th:href="@{/portal/appointments/new(profileId=${record.patientToken})}">
                                 <i class="bi bi-calendar-plus"></i>
                                 <span>Đặt lịch khám</span>
                             </a>
                             <a th:unless="${record.self}"
                                class="rc-action-btn is-icon-only"
                                style="width: 36px; height: 36px;"
-                               th:href="@{/portal/records/{id}/transfer(id=${record.id})}"
+                               th:href="@{/portal/records/{id}/transfer(id=${record.patientToken})}"
                                title="Tách thành tài khoản độc lập">
                                 <i class="bi bi-arrow-left-right text-secondary"></i>
                             </a>
@@ -261,7 +261,7 @@
                                                   th:text="${#strings.substring(record.fullName, 0, 1)}">A</span>
                                         </div>
                                         <div class="rc-patient-cell">
-                                            <a th:href="@{/portal/records/{id}(id=${record.id})}"
+                                            <a th:href="@{/portal/records/{id}(id=${record.patientToken})}"
                                                class="rc-patient-name"
                                                th:text="${record.fullName}">Nguyễn Văn A</a>
                                             <div class="rc-patient-meta text-truncate" style="max-width: 220px;"
@@ -294,18 +294,18 @@
                                 <td class="text-end" data-col="actions">
                                     <div class="rc-row-actions">
                                         <a class="rc-action-btn"
-                                           th:href="@{/portal/records/{id}(id=${record.id})}">
+                                           th:href="@{/portal/records/{id}(id=${record.patientToken})}">
                                             <i class="bi bi-folder2-open text-primary"></i>
                                             <span>Chi tiết</span>
                                         </a>
                                         <a class="rc-action-btn is-tonal"
-                                           th:href="@{/portal/appointments/new(profileId=${record.id})}">
+                                           th:href="@{/portal/appointments/new(profileId=${record.patientToken})}">
                                             <i class="bi bi-calendar-plus"></i>
                                             <span>Đặt lịch</span>
                                         </a>
                                         <a th:unless="${record.self}"
                                            class="rc-action-btn is-icon-only"
-                                           th:href="@{/portal/records/{id}/transfer(id=${record.id})}"
+                                           th:href="@{/portal/records/{id}/transfer(id=${record.patientToken})}"
                                            title="Tách tài khoản độc lập">
                                             <i class="bi bi-arrow-left-right"></i>
                                         </a>

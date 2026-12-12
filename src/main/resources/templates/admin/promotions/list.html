@@ -19,10 +19,12 @@
             <!-- Alert Messages -->
             <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-4" role="alert">
                 <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}"></span>
+                <!-- [ROLE:ADMIN | admin/promotions/list] [PRM-1] [Nút] Đóng thông báo thành công (icon X) | [Thuần FE: đóng alert Bootstrap] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}"></span>
+                <!-- [ROLE:ADMIN | admin/promotions/list] [PRM-2] [Nút] Đóng thông báo lỗi (icon X) | [Thuần FE: đóng alert Bootstrap] -->
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
 
@@ -33,9 +35,11 @@
                     <p class="text-muted">Cấu hình các chiến dịch ưu đãi, giảm giá phần trăm hoặc tiền cố định, giới hạn lượt dùng và phát hành voucher cho bệnh nhân.</p>
                 </div>
                 <div class="d-flex gap-2">
+                    <!-- [ROLE:ADMIN | admin/promotions/list] [PRM-3] [Nút] Tạo chương trình khuyến mãi | [Nối BE: GET /admin/promotions/create -> AdminPromotionController#createForm() | PromotionDTO, Branch, Service] -->
                     <a th:href="@{/admin/promotions/create}" class="fin-btn fin-btn-primary">
                         <i class="bi bi-plus-lg me-1"></i> Tạo chương trình khuyến mãi
                     </a>
+                    <!-- [ROLE:ADMIN | admin/promotions/list] [PRM-4] [Nút] Cấu hình hạng thành viên | [Nối BE: GET /admin/membership-tiers -> AdminMembershipTierController#listTiers() -> MembershipTierServiceImpl#getAllTiers() | Promotion, MembershipTierDTO] -->
                     <a th:href="@{/admin/membership-tiers}" class="fin-btn fin-btn-outline">
                         <i class="bi bi-award me-1"></i> Cấu hình hạng thành viên
                     </a>
@@ -44,6 +48,7 @@
 
             <!-- Bộ lọc tìm kiếm -->
             <div class="fin-card mb-4">
+                <!-- [ROLE:ADMIN | admin/promotions/list] [PRM-5] [Bộ lọc] Tìm kiếm & lọc chương trình khuyến mãi | [Nối BE: GET /admin/promotions -> AdminPromotionController#listPromotions() -> PromotionServiceImpl#getAllPromotions() | Promotion, Branch] -->
                 <form th:action="@{/admin/promotions}" method="get" class="row g-3 align-items-end">
                     <div class="col-md-4">
                         <label for="keyword" class="form-label small fw-bold text-muted">TÌM KIẾM MÃ / TÊN</label>
@@ -72,9 +77,11 @@
                         </select>
                     </div>
                     <div class="col-md-2 d-flex gap-2">
+                        <!-- [ROLE:ADMIN | admin/promotions/list] [PRM-6] [Nút] Lọc | [Nối BE: GET /admin/promotions -> AdminPromotionController#listPromotions() -> PromotionServiceImpl#getAllPromotions() | Promotion] -->
                         <button type="submit" class="fin-btn fin-btn-primary flex-grow-1">
                             <i class="bi bi-funnel me-1"></i> Lọc
                         </button>
+                        <!-- [ROLE:ADMIN | admin/promotions/list] [PRM-7] [Nút] Làm mới / Đặt lại bộ lọc (icon làm mới) | [Nối BE: GET /admin/promotions -> AdminPromotionController#listPromotions() -> PromotionServiceImpl#getAllPromotions() | Promotion] -->
                         <a th:href="@{/admin/promotions}" class="fin-btn fin-btn-outline">
                             <i class="bi bi-arrow-clockwise"></i>
                         </a>
@@ -165,14 +172,18 @@
                             </td>
                             <td data-column-key="actions" data-column-action="true" class="text-end">
                                 <div class="d-flex justify-content-end gap-1">
+                                    <!-- [ROLE:ADMIN | admin/promotions/list] [PRM-8] [Nút] Xem chi tiết & Cấp voucher (icon mắt) | [Nối BE: GET /admin/promotions/{id} -> AdminPromotionController#viewDetail() -> PromotionServiceImpl#getPromotionById(), #getVouchersByPromotion() | Promotion, PatientLoyaltyLedger, IssueVoucherDTO] -->
                                     <a th:href="@{/admin/promotions/{id}(id=${p.promotionId})}" class="fin-btn fin-btn-outline py-1 px-2 btn-sm" title="Xem chi tiết & Cấp voucher">
                                         <i class="bi bi-eye"></i>
                                     </a>
+                                    <!-- [ROLE:ADMIN | admin/promotions/list] [PRM-9] [Nút] Chỉnh sửa (icon bút) | [Nối BE: GET /admin/promotions/{id}/edit -> AdminPromotionController#editForm() -> PromotionServiceImpl#getPromotionById() | Promotion, PromotionDTO] -->
                                     <a th:href="@{/admin/promotions/{id}/edit(id=${p.promotionId})}" class="fin-btn fin-btn-outline py-1 px-2 btn-sm" title="Chỉnh sửa">
                                         <i class="bi bi-pencil-square"></i>
                                     </a>
+                                    <!-- [ROLE:ADMIN | admin/promotions/list] [PRM-10] [Form] Đổi trạng thái chương trình khuyến mãi | [Nối BE: POST /admin/promotions/{id}/toggle-status -> AdminPromotionController#toggleStatus() -> PromotionServiceImpl#togglePromotionStatus() | Promotion] -->
                                     <form th:action="@{/admin/promotions/{id}/toggle-status(id=${p.promotionId})}" method="post" style="display:inline;"
                                           onsubmit="return confirm('Bạn có chắc muốn đổi trạng thái chương trình này?');">
+                                        <!-- [ROLE:ADMIN | admin/promotions/list] [PRM-11] [Nút] Tạm dừng / Kích hoạt (icon tạm dừng/phát) | [Nối BE: POST /admin/promotions/{id}/toggle-status -> AdminPromotionController#toggleStatus() -> PromotionServiceImpl#togglePromotionStatus() | Promotion] -->
                                         <button type="submit" class="fin-btn py-1 px-2 btn-sm"
                                                 th:classappend="${p.isActive} ? 'fin-btn-outline text-danger' : 'fin-btn-outline text-success'"
                                                 th:title="${p.isActive} ? 'Tạm dừng' : 'Kích hoạt'">
@@ -188,6 +199,7 @@
                                     <i class="bi bi-ticket-detailed empty-icon"></i>
                                     <h6>Ch&#432;a c&#243; ch&#432;&#417;ng tr&#236;nh khuy&#7871;n m&#227;i n&#224;o</h6>
                                     <p>T&#7841;o c&#225;c ch&#432;&#417;ng tr&#236;nh &#432;u &#273;&#227;i, gi&#7843;m gi&#225; d&#7883;ch v&#7903; ho&#7863;c voucher cho b&#7879;nh nh&#226;n.</p>
+                                    <!-- [ROLE:ADMIN | admin/promotions/list] [PRM-12] [Nút] Tạo chương trình khuyến mãi (trạng thái trống) | [Nối BE: GET /admin/promotions/create -> AdminPromotionController#createForm() | PromotionDTO] -->
                                     <a th:href="@{/admin/promotions/create}" class="btn btn-sm btn-primary">
                                         <i class="bi bi-plus-lg me-1"></i>T&#7841;o ch&#432;&#417;ng tr&#236;nh khuy&#7871;n m&#227;i
                                     </a>

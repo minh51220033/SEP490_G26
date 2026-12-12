@@ -24,7 +24,7 @@
                     </div>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <a class="rc-toolbar-btn" th:href="${record == null ? '/portal/records' : '/portal/records/' + record.id}">
+                    <a class="rc-toolbar-btn" th:href="${record == null ? '/portal/records' : '/portal/records/' + record.patientToken}">
                         <i class="bi bi-arrow-left"></i>
                         <span th:text="${record == null ? 'Danh sách hồ sơ' : 'Chi tiết hồ sơ'}">Quay lại</span>
                     </a>
@@ -61,7 +61,7 @@
             <!-- 2. BỐ CỤC 2 CỘT CHUẨN ENTERPRISE (CỘT TRÁI FORM NHẬP - CỘT PHẢI LIVE CARD PREVIEW) -->
             <div class="portal-form-layout">
                 <!-- CỘT TRÁI: FORM THÔNG TIN HÀNH CHÍNH & GIÁM HỘ -->
-                <form id="portalRecordForm" th:attr="data-record-id=${record != null ? record.id : ''}" novalidate>
+                <form id="portalRecordForm" th:attr="data-record-id=${record != null ? record.patientToken : ''}" novalidate>
                     <!-- KHỐI 1: THÔNG TIN ĐỊNH DANH CÁ NHÂN -->
                     <div class="portal-section-card">
                         <div class="portal-section-head">
@@ -221,7 +221,7 @@
 
                         <!-- Cặp nút hành động chuẩn IBM Carbon: Secondary Trái — Primary Phải -->
                         <div class="d-flex align-items-center justify-content-end gap-2 mt-4 pt-3 border-top">
-                            <a class="rc-toolbar-btn px-4" th:href="${record == null ? '/portal/records' : '/portal/records/' + record.id}">
+                            <a class="rc-toolbar-btn px-4" th:href="${record == null ? '/portal/records' : '/portal/records/' + record.patientToken}">
                                 <i class="bi bi-x-lg"></i>
                                 <span>Hủy bỏ</span>
                             </a>

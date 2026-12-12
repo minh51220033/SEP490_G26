@@ -453,10 +453,12 @@
                 <!-- Alert Messages -->
                 <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show mb-4" role="alert">
                     <i class="bi bi-check-circle-fill me-2"></i><span th:text="${successMessage}"></span>
+                    <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-1] [Nút] Đóng thông báo thành công (btn-close) | [Thuần FE: đóng khung thông báo Bootstrap (data-bs-dismiss="alert")] -->
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
                 <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
                     <i class="bi bi-exclamation-triangle-fill me-2"></i><span th:text="${errorMessage}"></span>
+                    <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-2] [Nút] Đóng thông báo lỗi (btn-close) | [Thuần FE: đóng khung thông báo Bootstrap (data-bs-dismiss="alert")] -->
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
 
@@ -519,16 +521,19 @@
 
                 <!-- 2. TOOLBAR & BỘ LỌC CHUẨN GỌN (Chuẩn Rule 7 & /doctor/daily-visits) -->
                 <div class="dv-toolbar-card">
+                    <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-3] [Form] Bộ lọc & tìm kiếm thẻ thành viên | [Nối BE: GET /reception/memberships -> ReceptionMembershipController#searchMemberships() -> LoyaltyServiceImpl#searchMemberCards() | MemberCardDTO (lọc tức thời phía client qua applyCardFilters())] -->
                     <form id="cardFilterForm" th:action="@{/reception/memberships}" method="get" onsubmit="event.preventDefault(); applyCardFilters();">
                         <input type="hidden" name="branchId" id="formBranchId" th:value="${selectedBranchId}">
                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                             <!-- Ô tìm kiếm từ khóa bên trái -->
                             <div class="dv-search-box">
                                 <i class="bi bi-search search-lead-icon"></i>
+                                <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-4] [Bộ lọc] Ô tìm kiếm Mã BN, Họ tên, Số điện thoại | [Thuần FE: gọi handleCardSearchInput(val) debounce 180ms rồi gọi applyCardFilters()] -->
                                 <input type="text" id="cardSearchInput" name="keyword" th:value="${keyword}"
                                     placeholder="Tìm theo Mã BN, Họ tên, Số điện thoại..."
                                     autocomplete="off"
                                     oninput="handleCardSearchInput(this.value)">
+                                <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-5] [Nút] Xóa từ khóa (icon X) | [Thuần FE: gọi clearCardSearchInput() xóa từ khóa và lọc lại danh sách thẻ] -->
                                 <button type="button" class="search-clear-btn" id="cardClearSearchBtn"
                                     onclick="clearCardSearchInput()" title="Xóa từ khóa">
                                     <i class="bi bi-x-lg"></i>
@@ -537,21 +542,27 @@
 
                             <!-- Quick Segmented Controls (Lọc nhanh hạng thẻ) -->
                             <div class="dv-quick-segment" aria-label="Bộ lọc nhanh theo hạng">
+                                <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-6] [Bộ lọc] Tất cả | [Thuần FE: gọi setQuickTier('ALL') lọc hiển thị toàn bộ hạng thẻ] -->
                                 <button type="button" class="dv-seg-btn" th:classappend="${(selectedTierCode == null or selectedTierCode == '' or selectedTierCode == 'ALL') and (selectedPointRange == null or selectedPointRange != 'HAS_POINTS') ? 'active' : ''}" data-seg="ALL" onclick="setQuickTier('ALL')">
                                     Tất cả <span class="dv-seg-count" id="segCountAll" th:text="${#lists.size(memberCards)}">0</span>
                                 </button>
+                                <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-7] [Bộ lọc] Kim Cương | [Thuần FE: gọi setQuickTier('DIAMOND') lọc nhanh thẻ hạng DIAMOND] -->
                                 <button type="button" class="dv-seg-btn" th:classappend="${selectedTierCode == 'DIAMOND' ? 'active' : ''}" data-seg="DIAMOND" onclick="setQuickTier('DIAMOND')">
                                     <i class="bi bi-gem text-primary"></i> Kim Cương <span class="dv-seg-count" id="segCountDiamond" th:text="${#lists.size(memberCards.?[tierCode == 'DIAMOND'])}">0</span>
                                 </button>
+                                <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-8] [Bộ lọc] Vàng | [Thuần FE: gọi setQuickTier('GOLD') lọc nhanh thẻ hạng GOLD] -->
                                 <button type="button" class="dv-seg-btn" th:classappend="${selectedTierCode == 'GOLD' ? 'active' : ''}" data-seg="GOLD" onclick="setQuickTier('GOLD')">
                                     <i class="bi bi-award text-warning"></i> Vàng <span class="dv-seg-count" id="segCountGold" th:text="${#lists.size(memberCards.?[tierCode == 'GOLD'])}">0</span>
                                 </button>
+                                <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-9] [Bộ lọc] Bạc | [Thuần FE: gọi setQuickTier('SILVER') lọc nhanh thẻ hạng SILVER] -->
                                 <button type="button" class="dv-seg-btn" th:classappend="${selectedTierCode == 'SILVER' ? 'active' : ''}" data-seg="SILVER" onclick="setQuickTier('SILVER')">
                                     Bạc <span class="dv-seg-count" id="segCountSilver" th:text="${#lists.size(memberCards.?[tierCode == 'SILVER'])}">0</span>
                                 </button>
+                                <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-10] [Bộ lọc] Tiêu chuẩn | [Thuần FE: gọi setQuickTier('STANDARD') lọc nhanh thẻ hạng STANDARD] -->
                                 <button type="button" class="dv-seg-btn" th:classappend="${selectedTierCode == 'STANDARD' ? 'active' : ''}" data-seg="STANDARD" onclick="setQuickTier('STANDARD')">
                                     Tiêu chuẩn <span class="dv-seg-count" id="segCountStandard" th:text="${#lists.size(memberCards.?[tierCode == 'STANDARD'])}">0</span>
                                 </button>
+                                <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-11] [Bộ lọc] Có điểm | [Thuần FE: gọi setQuickTier('HAS_POINTS') lọc nhanh thẻ có điểm khả dụng > 0] -->
                                 <button type="button" class="dv-seg-btn" th:classappend="${selectedPointRange == 'HAS_POINTS' ? 'active' : ''}" data-seg="HAS_POINTS" onclick="setQuickTier('HAS_POINTS')">
                                     <i class="bi bi-coin text-success"></i> Có điểm <span class="dv-seg-count" id="segCountPoints" th:text="${#lists.size(memberCards.?[currentPoints > 0])}">0</span>
                                 </button>
@@ -561,15 +572,18 @@
                             <div class="d-flex align-items-center gap-2 ms-auto">
                                 <!-- Chuyển đổi chế độ xem Thẻ / Bảng -->
                                 <div class="dv-view-toggle-group">
+                                    <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-12] [Nút] Thẻ (Chế độ xem dạng Thẻ VIP) | [Thuần FE: gọi switchViewMode('grid') chuyển sang xem dạng thẻ VIP và lưu localStorage] -->
                                     <button type="button" class="dv-view-toggle-btn active" id="btnViewGrid" onclick="switchViewMode('grid')" title="Chế độ xem dạng Thẻ VIP">
                                         <i class="bi bi-grid-fill"></i> <span>Thẻ</span>
                                     </button>
+                                    <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-13] [Nút] Bảng (Chế độ xem dạng Bảng dữ liệu) | [Thuần FE: gọi switchViewMode('table') chuyển sang xem dạng bảng và lưu localStorage] -->
                                     <button type="button" class="dv-view-toggle-btn" id="btnViewTable" onclick="switchViewMode('table')" title="Chế độ xem dạng Bảng dữ liệu">
                                         <i class="bi bi-table"></i> <span>Bảng</span>
                                     </button>
                                 </div>
 
                                 <!-- Nút Lọc nâng cao có badge chớp đỏ -->
+                                <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-14] [Nút] Lọc nâng cao | [Thuần FE: gọi toggleCardAdvFilter() ẩn/hiện khung lọc nâng cao #advFilterPanel] -->
                                 <button type="button" class="dv-adv-filter-btn" id="btnToggleAdvFilter" onclick="toggleCardAdvFilter()">
                                     <i class="bi bi-funnel-fill"></i>
                                     <span>Lọc nâng cao</span>
@@ -586,6 +600,7 @@
                                     <i class="bi bi-sliders2-vertical text-primary"></i>
                                     <span>Bộ lọc chuyên sâu Thẻ thành viên &amp; Điểm tích lũy</span>
                                 </div>
+                                <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-15] [Nút] Đặt lại bộ lọc | [Thuần FE: gọi resetAllCardFilters() đặt lại toàn bộ bộ lọc nâng cao] -->
                                 <button type="button" class="btn btn-sm btn-link text-danger fw-bold text-decoration-none p-0" onclick="resetAllCardFilters()">
                                     <i class="bi bi-arrow-counterclockwise me-1"></i>Đặt lại bộ lọc
                                 </button>
@@ -597,6 +612,7 @@
                                     <label class="dv-adv-label" for="advTierSelect">
                                         <i class="bi bi-award text-primary"></i> Hạng thành viên
                                     </label>
+                                    <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-16] [Bộ lọc] Hạng thành viên | [Thuần FE: gọi applyCardFilters() lọc thẻ theo tierCode] -->
                                     <select class="form-select dv-adv-control" id="advTierSelect" name="tierCode" onchange="applyCardFilters()">
                                         <option value="ALL">-- Tất cả hạng thẻ --</option>
                                         <option th:each="t : ${tiers}"
@@ -617,6 +633,7 @@
                                     <label class="dv-adv-label" for="advBranchSelect">
                                         <i class="bi bi-geo-alt text-primary"></i> Cơ sở đăng ký
                                     </label>
+                                    <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-17] [Bộ lọc] Cơ sở đăng ký | [Thuần FE: gọi applyCardFilters() lọc thẻ theo branchId] -->
                                     <select class="form-select dv-adv-control" id="advBranchSelect" name="branchId" onchange="applyCardFilters()">
                                         <option value="">-- Tất cả cơ sở --</option>
                                         <option th:each="b : ${branches}"
@@ -633,6 +650,7 @@
                                     <label class="dv-adv-label" for="advPointSelect">
                                         <i class="bi bi-coin text-warning"></i> Điểm tích lũy
                                     </label>
+                                    <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-18] [Bộ lọc] Điểm tích lũy | [Thuần FE: gọi applyCardFilters() lọc thẻ theo khoảng điểm pointRange] -->
                                     <select class="form-select dv-adv-control" id="advPointSelect" name="pointRange" onchange="applyCardFilters()">
                                         <option value="ALL" th:selected="${selectedPointRange == null or selectedPointRange == 'ALL'}">Tất cả điểm</option>
                                         <option value="HAS_POINTS" th:selected="${selectedPointRange == 'HAS_POINTS'}">Có điểm (&gt; 0 điểm)</option>
@@ -646,6 +664,7 @@
                                     <label class="dv-adv-label" for="advSpentSelect">
                                         <i class="bi bi-cash-stack text-success"></i> Tổng chi tiêu
                                     </label>
+                                    <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-19] [Bộ lọc] Tổng chi tiêu | [Thuần FE: gọi applyCardFilters() lọc thẻ theo mức chi tiêu spentRange] -->
                                     <select class="form-select dv-adv-control" id="advSpentSelect" name="spentRange" onchange="applyCardFilters()">
                                         <option value="ALL" th:selected="${selectedSpentRange == null or selectedSpentRange == 'ALL'}">Tất cả chi tiêu</option>
                                         <option value="HAS_SPENT" th:selected="${selectedSpentRange == 'HAS_SPENT'}">Đã phát sinh (&gt; 0 đ)</option>
@@ -660,6 +679,7 @@
                                     <label class="dv-adv-label" for="advSortSelect">
                                         <i class="bi bi-sort-down text-primary"></i> Sắp xếp thứ tự
                                     </label>
+                                    <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-20] [Bộ lọc] Sắp xếp thứ tự | [Thuần FE: gọi applyCardFilters() sắp xếp danh sách thẻ theo điểm, chi tiêu hoặc tên] -->
                                     <select class="form-select dv-adv-control" id="advSortSelect" name="sortBy" onchange="applyCardFilters()">
                                         <option value="DEFAULT" th:selected="${selectedSortBy == null or selectedSortBy == 'DEFAULT'}">Mặc định</option>
                                         <option value="POINTS_DESC" th:selected="${selectedSortBy == 'POINTS_DESC'}">Điểm cao nhất &darr;</option>
@@ -744,6 +764,7 @@
 
                             <!-- Nút chi tiết thẻ -->
                             <div class="p-3 pt-0 border-top mt-2">
+                                <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-21] [Link] Xem lịch sử điểm & Quyền lợi | [Nối BE: GET /reception/memberships/{profileId} -> ReceptionMembershipController#viewMemberDetail() -> LoyaltyServiceImpl#getMemberCard(), getPointHistory() | MemberCardDTO, PatientLoyaltyLedger] -->
                                 <a th:href="@{/reception/memberships/{id}(id=${card.profileId})}"
                                     class="fin-btn fin-btn-primary w-100 text-center mt-2">
                                     <i class="bi bi-clock-history me-1"></i> Xem lịch sử điểm &amp; Quyền lợi
@@ -793,6 +814,7 @@
                                         <div class="d-flex align-items-center gap-2">
                                             <div class="dv-avatar-circle" th:text="${card.fullName != null and !card.fullName.isEmpty() ? #strings.substring(card.fullName, 0, 1) : 'BN'}">BN</div>
                                             <div>
+                                                <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-22] [Link] Họ tên bệnh nhân (xem chi tiết thẻ) | [Nối BE: GET /reception/memberships/{profileId} -> ReceptionMembershipController#viewMemberDetail() -> LoyaltyServiceImpl#getMemberCard(), getPointHistory() | MemberCardDTO, PatientLoyaltyLedger] -->
                                                 <a th:href="@{/reception/memberships/{id}(id=${card.profileId})}"
                                                    class="dv-patient-name"
                                                    th:text="${card.fullName}">Nguyễn Văn A</a>
@@ -834,6 +856,7 @@
                                         </div>
                                     </td>
                                     <td class="text-center">
+                                        <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-23] [Link] Chi tiết | [Nối BE: GET /reception/memberships/{profileId} -> ReceptionMembershipController#viewMemberDetail() -> LoyaltyServiceImpl#getMemberCard(), getPointHistory() | MemberCardDTO, PatientLoyaltyLedger] -->
                                         <a th:href="@{/reception/memberships/{id}(id=${card.profileId})}"
                                            class="fin-btn fin-btn-sm fin-btn-primary"
                                            title="Xem chi tiết lịch sử điểm & Quyền lợi">
@@ -851,6 +874,7 @@
                     <i class="bi bi-search fs-1 text-muted d-block mb-3"></i>
                     <h5 class="fw-bold text-dark">Không tìm thấy thẻ hội viên nào phù hợp</h5>
                     <p class="text-muted mb-3">Hãy thử thay đổi từ khóa tìm kiếm, mức hạng hoặc điều chỉnh các tiêu chí trong Bộ lọc nâng cao.</p>
+                    <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-24] [Nút] Đặt lại toàn bộ bộ lọc | [Thuần FE: gọi resetAllCardFilters() đặt lại toàn bộ bộ lọc khi danh sách trống] -->
                     <button type="button" class="fin-btn fin-btn-outline" onclick="resetAllCardFilters()">
                         <i class="bi bi-arrow-counterclockwise me-1"></i> Đặt lại toàn bộ bộ lọc
                     </button>
