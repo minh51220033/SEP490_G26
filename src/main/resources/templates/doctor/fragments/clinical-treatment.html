@@ -187,7 +187,7 @@
                             <h5 class="modal-title fs-6 fw-bold d-flex align-items-center gap-2 mb-0"
                                 id="addPrescriptionModalLabel">
                                 <i class="bi bi-capsule text-primary"></i>
-                                <span id="prescModalTitleText">Kê đơn thuốc (SCR-18.3 &amp; SCR-18.4)</span>
+                                <span id="prescModalTitleText">Kê đơn thuốc</span>
                             </h5>
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -196,6 +196,15 @@
                         <div class="modal-body px-3 py-3">
                             <input type="hidden" id="prescVisitId" th:value="${visit.visitId}">
                             <input type="hidden" id="prescEditId" value="">
+
+                            <div th:if="${patient != null and patient.hasAllergies == true}"
+                                 class="alert alert-danger d-flex align-items-start gap-2 py-2 px-3 mb-2 small" role="alert">
+                                <i class="bi bi-exclamation-triangle-fill fs-6 flex-shrink-0 mt-1"></i>
+                                <div>
+                                    <strong>Cảnh báo tiền sử dị ứng bệnh nhân:</strong>
+                                    <span th:text="${patient.allergyDetails != null and !#strings.isEmpty(patient.allergyDetails) ? patient.allergyDetails : 'Bệnh nhân có tiền sử dị ứng — cần kiểm tra kỹ thành phần thuốc trước khi kê.'}"></span>
+                                </div>
+                            </div>
 
                             <!-- 1. TÊN ĐƠN THUỐC -->
                             <div class="mb-2">
@@ -351,7 +360,7 @@
                         <h5 class="modal-title fs-6 fw-bold text-dark d-flex align-items-center gap-2"
                             id="printPrescriptionModalLabel">
                             <i class="bi bi-printer text-primary"></i>
-                            <span>Xem trước &amp; In đơn thuốc (SCR-18.5)</span>
+                            <span>Xem trước &amp; In đơn thuốc</span>
                         </h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
@@ -2496,7 +2505,7 @@
                 </select>
                 <input type="hidden" class="drug-custom-name" value="${_safeEscapeHtml(matchedMed ? matchedMed.drugName : (drugName || ''))}">
                 <input type="hidden" class="drug-code" value="${_safeEscapeHtml(matchedMed ? (matchedMed.drugCode || '') : '')}">
-                <input type="hidden" class="drug-usage" value="${_safeEscapeHtml(usage || '')}">
+                <input type="text" class="form-control form-control-sm mt-1 drug-usage" placeholder="Liều dùng / Cách dùng (VD: Sáng 1v, tối 1v sau ăn)" value="${_safeEscapeHtml(usage || '')}">
             </td>
             <td class="drug-stock-cell">
                 ${renderStockBadgeHtml(matchedMed, editAllowance)}
@@ -2505,7 +2514,7 @@
                 <input type="text" class="form-control form-control-sm text-center drug-unit bg-light" readonly value="${_safeEscapeHtml(unit || 'Viên')}">
             </td>
             <td>
-                <input type="number" class="form-control form-control-sm text-center fw-bold drug-qty" value="${Math.max(1, Math.round(Number(quantity) || 1))}" min="1" step="1" inputmode="numeric" onkeydown="if(['.', ',', 'e', 'E', '-', '+'].includes(event.key)) event.preventDefault();" oninput="calcPrescDrugRowTotal(${currentIdx})">
+                <input type="number" class="form-control form-control-sm text-center fw-bold drug-qty" value="${Math.max(1, Math.round(Number(quantity) || 1))}" min="1" step="1" inputmode="numeric" onkeydown="if(['.', ',', 'e', 'E', '+'].includes(event.key)) event.preventDefault();" oninput="calcPrescDrugRowTotal(${currentIdx})">
             </td>
             <td>
                 <input type="number" class="form-control form-control-sm text-end drug-price bg-light" readonly value="${price || 0}" min="0" step="500" oninput="calcPrescDrugRowTotal(${currentIdx})">
@@ -2536,7 +2545,7 @@
             if (!tr) return;
             const qty = parseFloat(tr.querySelector('.drug-qty')?.value) || 0;
             const price = parseFloat(tr.querySelector('.drug-price')?.value) || 0;
-            const subtotal = qty * price;
+            const subtotal = Math.max(0, qty) * price;
             const subtotalEl = tr.querySelector('.drug-subtotal');
             if (subtotalEl) {
                 subtotalEl.innerText = new Intl.NumberFormat('vi-VN').format(subtotal) + ' đ';
@@ -2551,7 +2560,7 @@
             rows.forEach(r => {
                 const qty = parseFloat(r.querySelector('.drug-qty')?.value) || 0;
                 const price = parseFloat(r.querySelector('.drug-price')?.value) || 0;
-                total += qty * price;
+                total += Math.max(0, qty) * price;
             });
             const totalEl = document.getElementById('prescModalEstimatedTotal');
             if (totalEl) {
@@ -2659,14 +2668,14 @@
                 const unit = r.querySelector('.drug-unit').value.trim() || 'Viên';
                 const qty = parseFloat(r.querySelector('.drug-qty').value);
                 const price = parseFloat(r.querySelector('.drug-price')?.value);
-                const usage = r.querySelector('.drug-usage').value.trim() || 'Uống theo chỉ dẫn';
+                const usage = r.querySelector('.drug-usage')?.value?.trim() || '';
 
                 if ((medId || customName) && qty > 0) {
                     items.push({
                         medicationId: medId,
                         drugName: customName,
-                        dosage: 'Theo chỉ dẫn',
-                        durationDays: 5,
+                        dosage: '',
+                        durationDays: null,
                         quantity: qty,
                         unit: unit,
                         unitPrice: !medId && !isNaN(price) && price >= 0 ? price : null,
@@ -2962,7 +2971,9 @@
                     const ageText = (pr.age !== null && pr.age !== undefined) ? (pr.age + ' tuổi') : '';
                     const dobText = pr.dob ? ` (${pr.dob})` : '';
                     document.getElementById('printPatientAge').innerText = (ageText + dobText) || '---';
-                    document.getElementById('printPatientGender').innerText = pr.gender || '---';
+                    const rawGender = (pr.gender || '').trim().toUpperCase();
+                    const genderMap = { MALE: 'Nam', NAM: 'Nam', FEMALE: 'Nữ', 'NỮ': 'Nữ', NU: 'Nữ', OTHER: 'Khác', 'KHÁC': 'Khác' };
+                    document.getElementById('printPatientGender').innerText = genderMap[rawGender] || pr.gender || '---';
                     document.getElementById('printPatientPhone').innerText = pr.phoneNumber || '---';
                     document.getElementById('printPatientAddress').innerText = pr.address || '---';
                     document.getElementById('printDiagnosisText').innerText = pr.diagnosisText || '---';

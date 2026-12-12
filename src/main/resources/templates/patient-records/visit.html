@@ -745,7 +745,8 @@
                                           th:text="${@emrViewText.label(visit.status)}">Hoàn thành</span>
                                 </div>
                                 <div class="vc-meta-line">
-                                    <span th:text="${patient.gender != null ? patient.gender : '—'}">Nữ</span>
+                                    <span th:with="gUpper=${patient.gender != null ? #strings.toUpperCase(#strings.trim(patient.gender)) : ''}"
+                                          th:text="${gUpper == 'MALE' or gUpper == 'NAM' ? 'Nam' : (gUpper == 'FEMALE' or gUpper == 'NỮ' or gUpper == 'NU' ? 'Nữ' : (gUpper == 'OTHER' or gUpper == 'KHÁC' ? 'Khác' : (patient.gender != null and !#strings.isEmpty(patient.gender) ? patient.gender : '—')))}">Nữ</span>
                                     <span th:if="${snap['patient']['age'] != null}">&middot; <span th:text="${snap['patient']['age'] + ' tuổi'}">34 tuổi</span></span>
                                     <span th:if="${patient.phoneNumber != null and !#strings.isEmpty(patient.phoneNumber)}">&middot; <span th:text="${patient.phoneNumber}">0901234567</span></span>
                                     <span th:if="${visit.checkInAt != null}">&middot; <span th:text="${#temporals.format(visit.checkInAt, 'dd/MM/yyyy HH:mm')}">14/11/2026 09:00</span></span>
@@ -911,7 +912,7 @@
                                 <!-- 1. CHẨN ĐOÁN & THỦ THUẬT -->
                                 <th:block th:with="diagCnt=${snap['diagnoses'] != null ? #lists.size(snap['diagnoses']) : 0},
                                                    svcCnt=${snap['performedServices'] != null ? #lists.size(snap['performedServices']) : 0},
-                                                   hasSummary=${snap['clinical']['summaryAssessment'] != null and !#strings.isEmpty(snap['clinical']['summaryAssessment'])},
+                                                   hasSummary=${snap['clinical'] != null and snap['clinical']['summaryAssessment'] != null and !#strings.isEmpty(snap['clinical']['summaryAssessment'])},
                                                    hasRightTop=${diagCnt > 0 or svcCnt > 0 or hasSummary}">
                                     <div th:if="${!hasRightTop}" class="vc-card-micro">
                                         <div class="d-flex align-items-center gap-2">
@@ -1034,7 +1035,7 @@
                                                         </div>
                                                         <div class="text-end flex-shrink-0">
                                                             <div class="fw-bold text-primary" style="font-size: 12.5px;"
-                                                                 th:text="${svc['finalPrice'] != null ? #numbers.formatDecimal(svc['finalPrice'], 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">350.000 đ</div>
+                                                                 th:text="${svc['finalPrice'] != null ? #numbers.formatDecimal(svc['finalPrice'], 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">350.000 đ</div>
                                                             <span class="vc-status-badge" style="font-size: 10px;"
                                                                   th:classappend="${svc['status'] == 'COMPLETED' ? 'vc-status-emerald' : (svc['status'] == 'CANCELLED' ? 'vc-status-rose' : 'vc-status-amber')}"
                                                                   th:text="${@emrViewText.label(svc['status'])}">Hoàn thành</span>
@@ -1104,9 +1105,9 @@
                                                      th:data-plan-idx="${pStat.index}"
                                                      th:data-plan-doctor="${p.doctor != null ? p.doctor.fullName : '---'}"
                                                      th:data-plan-status="${p.status != null ? p.status.name() : 'DRAFT'}"
-                                                     th:data-est="${p.estimatedCost != null ? #numbers.formatDecimal(p.estimatedCost, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}"
-                                                     th:data-paid="${p.totalPaidAmount != null ? #numbers.formatDecimal(p.totalPaidAmount, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}"
-                                                     th:data-rem="${p.remainingCost != null ? #numbers.formatDecimal(p.remainingCost, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">
+                                                     th:data-est="${p.estimatedCost != null ? #numbers.formatDecimal(p.estimatedCost, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}"
+                                                     th:data-paid="${p.totalPaidAmount != null ? #numbers.formatDecimal(p.totalPaidAmount, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}"
+                                                     th:data-rem="${p.remainingCost != null ? #numbers.formatDecimal(p.remainingCost, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">
 
                                                     <div class="d-flex align-items-center justify-content-between gap-2 mb-1 pb-2 border-bottom" style="font-size: 12px; border-color: #f1f5f9 !important;">
                                                         <div class="fw-semibold text-dark text-truncate">
@@ -1166,10 +1167,10 @@
                                                                 </div>
                                                                 <div class="text-end flex-shrink-0">
                                                                     <div class="fw-bold text-dark" style="font-size: 13px;"
-                                                                         th:text="${it.estimatedPrice != null ? #numbers.formatDecimal(it.quantity != null ? it.estimatedPrice.multiply(it.quantity) : it.estimatedPrice, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">600,000 đ</div>
+                                                                         th:text="${it.estimatedPrice != null ? #numbers.formatDecimal(it.quantity != null ? it.estimatedPrice.multiply(it.quantity) : it.estimatedPrice, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">600.000 đ</div>
                                                                     <div class="text-muted" style="font-size: 10.5px;"
                                                                          th:if="${it.quantity != null and it.quantity.stripTrailingZeros().toPlainString() != '1'}"
-                                                                         th:text="${it.quantity.stripTrailingZeros().toPlainString() + (it.estimatedPrice != null ? ' × ' + #numbers.formatDecimal(it.estimatedPrice, 0, 'COMMA', 0, 'POINT') + ' đ' : '')}">2 × 300,000 đ</div>
+                                                                         th:text="${it.quantity.stripTrailingZeros().toPlainString() + (it.estimatedPrice != null ? ' × ' + #numbers.formatDecimal(it.estimatedPrice, 0, 'POINT', 0, 'COMMA') + ' đ' : '')}">2 × 300.000 đ</div>
                                                                 </div>
                                                             </div>
                                                         </th:block>
@@ -1183,12 +1184,12 @@
                                             <div class="d-flex align-items-center gap-2 flex-wrap">
                                                 <span class="small fw-semibold text-secondary" style="font-size: 12px;">Tổng dự tính</span>
                                                 <span class="vc-status-badge vc-status-emerald" id="vcPlanPaidText"
-                                                      th:text="'Đã trả: ' + ${treatmentPlans[0].totalPaidAmount != null ? #numbers.formatDecimal(treatmentPlans[0].totalPaidAmount, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">Đã trả: 0 đ</span>
+                                                      th:text="'Đã trả: ' + ${treatmentPlans[0].totalPaidAmount != null ? #numbers.formatDecimal(treatmentPlans[0].totalPaidAmount, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">Đã trả: 0 đ</span>
                                                 <span class="vc-status-badge vc-status-amber" id="vcPlanRemText"
-                                                      th:text="'Còn lại: ' + ${treatmentPlans[0].remainingCost != null ? #numbers.formatDecimal(treatmentPlans[0].remainingCost, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">Còn lại: 0 đ</span>
+                                                      th:text="'Còn lại: ' + ${treatmentPlans[0].remainingCost != null ? #numbers.formatDecimal(treatmentPlans[0].remainingCost, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">Còn lại: 0 đ</span>
                                             </div>
                                             <div class="vc-total-val" id="vcPlanEstTotal"
-                                                 th:text="${treatmentPlans[0].estimatedCost != null ? #numbers.formatDecimal(treatmentPlans[0].estimatedCost, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">0 đ</div>
+                                                 th:text="${treatmentPlans[0].estimatedCost != null ? #numbers.formatDecimal(treatmentPlans[0].estimatedCost, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">0 đ</div>
                                         </div>
                                     </div>
                                 </th:block>
@@ -1401,7 +1402,7 @@
                                             <div th:if="${emrRecord != null}">
                                                 <div class="mb-1">Mã BAĐT: <strong class="font-monospace text-dark" th:text="${emrRecord.recordCode}">EMR-001</strong></div>
                                                 <div class="text-muted mb-3"
-                                                     th:text="'Phiên bản v' + ${emrRecord.currentVersionNumber} + (${emrRecord.updatedAt != null ? ' · ' + #temporals.format(emrRecord.updatedAt, 'dd/MM/yyyy HH:mm') : ''})">v1</div>
+                                                     th:text="${'Phiên bản v' + (emrRecord.currentVersionNumber != null ? emrRecord.currentVersionNumber : 1) + (emrRecord.updatedAt != null ? ' · ' + #temporals.format(emrRecord.updatedAt, 'dd/MM/yyyy HH:mm') : '')}">v1</div>
                                                 <div class="d-flex gap-2 flex-wrap">
                                                     <a th:if="${canViewClinical}" th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(emrRecord.recordId)})}" class="vc-btn-sm vc-btn-tonal">
                                                         <i class="bi bi-eye"></i> Mở BAĐT

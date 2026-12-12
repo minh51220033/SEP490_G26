@@ -79,6 +79,10 @@
             title: "Danh sách ca Chuyển Bác sĩ hỗ trợ chuyên môn",
             subtitle: "Theo dõi các ca cần Bác sĩ tư vấn triệu chứng/chỉ định và phân biệt ca đang chờ phản hồi với ca đã có phản hồi."
         },
+        OPEN: {
+            title: "Công việc CSKH đang mở",
+            subtitle: "Tất cả công việc đang mở (chưa hoàn thành, chưa hủy) tại chi nhánh."
+        },
         ALL: {
             title: "Tất cả công việc CSKH",
             subtitle: "Toàn bộ danh sách công việc chăm sóc khách hàng tại chi nhánh."
@@ -3322,6 +3326,11 @@
                     state.ackedKpiUnread[target] = true;
                     const badgeEl = $(`kpiUnread_${target}`);
                     if (badgeEl) badgeEl.classList.add("d-none");
+                    if (target === "OPEN") {
+                        state.ackedKpiUnread["ALL"] = true;
+                        const allBadgeEl = $("kpiUnread_ALL");
+                        if (allBadgeEl) allBadgeEl.classList.add("d-none");
+                    }
                 }
                 if ($("filterStatus")) $("filterStatus").value = "";
                 if (target === "ACTIONABLE_OVERDUE") {
