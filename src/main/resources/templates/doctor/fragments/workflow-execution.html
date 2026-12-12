@@ -973,7 +973,8 @@
                     if (kind === 'EXEC') {
                         var done = (d.completedSteps || 0) + (d.skippedSteps || 0);
                         var total = d.totalSteps || 0;
-                        var pct = d.progressPercent || 0;
+                        var pct = (d.status === 'COMPLETED' && total === 0) ? 100 : (d.progressPercent || 0);
+                        var stepRatioLabel = (d.status === 'COMPLETED' && total === 0) ? 'Đã hoàn tất' : (done + '/' + total + ' bước');
                         var stMeta = EXEC_STATUS_META[d.status] || ['Đang mở', 'bg-light text-secondary border'];
 
                         var badges = '';
@@ -988,7 +989,7 @@
                         if (d.status !== 'COMPLETED' && d.currentStepName) {
                             subLine = 'Đang ở: ' + d.currentStepName;
                         } else if (d.status === 'COMPLETED') {
-                            subLine = 'Đã hoàn tất ' + done + '/' + total + ' bước' + (d.completedAt ? ' · ' + d.completedAt : '');
+                            subLine = (total > 0 ? ('Đã hoàn tất ' + done + '/' + total + ' bước') : 'Đã hoàn tất giai đoạn') + (d.completedAt ? ' · ' + d.completedAt : '');
                         } else if (d.startedAt) {
                             subLine = 'Bắt đầu: ' + d.startedAt;
                         }
@@ -1023,7 +1024,7 @@
                             + '  <div class="d-flex align-items-center gap-3 flex-wrap">'
                             + '    <div class="df-num" style="width: 145px;">'
                             + '      <div class="d-flex align-items-center justify-content-between small mb-1">'
-                            + '        <span class="text-secondary fw-semibold">' + done + '/' + total + ' bước</span>'
+                            + '        <span class="text-secondary fw-semibold">' + stepRatioLabel + '</span>'
                             + '        <strong class="text-primary">' + pct + '%</strong>'
                             + '      </div>'
                             + '      <div class="progress" style="height: 6px;"><div class="progress-bar bg-success" role="progressbar" style="width: ' + pct + '%;"></div></div>'

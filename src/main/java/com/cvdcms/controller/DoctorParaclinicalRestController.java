@@ -137,7 +137,7 @@ public class DoctorParaclinicalRestController {
     public ResponseEntity<List<ParaclinicalOrderItemResponseDTO>> getOrdersByVisit(
             @PathVariable("visitId") Long visitId, jakarta.servlet.http.HttpSession session
     ) {
-        doctorVisitAccess.require(session, visitId);
+        doctorVisitAccess.requireVisitRead(session, visitId);
         List<ParaclinicalOrderItemResponseDTO> list = paraclinicalOrderService.getOrdersByVisit(visitId);
         return ResponseEntity.ok(list);
     }

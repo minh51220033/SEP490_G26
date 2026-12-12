@@ -245,6 +245,20 @@ public class TreatmentPlan {
     }
 
     /**
+     * Thay thế toàn bộ danh sách giai đoạn từ nguồn cập nhật mới (không kích hoạt fallback dựng lại giai đoạn cũ từ items).
+     */
+    public void replaceStages(List<TreatmentPlanStageVO> newStages) {
+        this.stagesMeta = newStages != null ? new ArrayList<>(newStages) : new ArrayList<>();
+        if (this.stagesMeta.isEmpty()) {
+            if (this.items != null) {
+                this.items.clear();
+            }
+            return;
+        }
+        syncItemsFromStages();
+    }
+
+    /**
      * Đồng bộ danh sách items từ từng stage vào collection phẳng this.items trước khi lưu xuống DB.
      */
     public void syncItemsFromStages() {
@@ -266,18 +280,36 @@ public class TreatmentPlan {
                 }
             }
         }
-        if (!flattened.isEmpty()) {
-            if (this.items == null) {
-                this.items = new ArrayList<>(flattened);
-            } else {
-                this.items.clear();
-                this.items.addAll(flattened);
+        if (this.items == null) {
+            this.items = new ArrayList<>(flattened);
+            return;
+        }
+        if (flattened.isEmpty()) {
+            this.items.clear();
+            return;
+        }
+        java.util.IdentityHashMap<TreatmentPlanItem, Boolean> targetSet = new java.util.IdentityHashMap<>();
+        for (TreatmentPlanItem it : flattened) {
+            targetSet.put(it, Boolean.TRUE);
+        }
+        this.items.removeIf(existing -> !targetSet.containsKey(existing));
+
+        java.util.IdentityHashMap<TreatmentPlanItem, Boolean> existingSet = new java.util.IdentityHashMap<>();
+        for (TreatmentPlanItem existing : this.items) {
+            existingSet.put(existing, Boolean.TRUE);
+        }
+        for (TreatmentPlanItem it : flattened) {
+            if (!existingSet.containsKey(it)) {
+                this.items.add(it);
             }
         }
     }
 
     @Transient
     public BigDecimal getRemainingCost() {
+        if (this.status == TreatmentPlanStatus.CANCELLED) {
+            return BigDecimal.ZERO;
+        }
         BigDecimal total = getEstimatedCost();
         BigDecimal paid = this.totalPaidAmount != null ? this.totalPaidAmount : BigDecimal.ZERO;
         BigDecimal diff = total.subtract(paid);

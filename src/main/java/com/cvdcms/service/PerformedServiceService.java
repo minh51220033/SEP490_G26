@@ -19,6 +19,8 @@ public interface PerformedServiceService {
 
     List<PerformedServiceResponseDTO> getPerformedServicesByVisitId(Long visitId);
 
+    List<PerformedServiceResponseDTO> getPerformedServicesByProfileId(Long profileId);
+
     PerformedServiceResponseDTO createPerformedService(PerformedServiceRequestDTO requestDTO);
 
     void cancelPerformedService(Long performedId);

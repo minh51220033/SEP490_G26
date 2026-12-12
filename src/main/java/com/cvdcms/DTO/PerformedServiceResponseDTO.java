@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 public class PerformedServiceResponseDTO {
     private Long performedId;
     private Long visitId;
+    private String visitCode;
     private Long profileId;
     private String patientName;
     private Long serviceId;
@@ -43,4 +44,5 @@ public class PerformedServiceResponseDTO {
     private Long planItemId;
     private String planName;
     private String stageName;
+    private String comboGroupCode;
 }

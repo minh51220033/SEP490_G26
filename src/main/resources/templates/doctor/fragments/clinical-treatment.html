@@ -1124,7 +1124,17 @@
                         if (oldRow) oldRow.remove();
                         addDiagnosisRowToTable(saved);
                         syncDiagnosedTeethFromTable();
-                        resetForm();
+                        // Giữ nguyên form và răng đang chọn sau khi cập nhật thay vì xóa/ẩn đi
+                        currentEditingDiagId = saved.diagnosisId || null;
+                        document.querySelectorAll('#diagnosisTableBody tr').forEach(r => r.classList.remove('is-active-diag'));
+                        if (currentEditingDiagId) {
+                            const newRow = document.getElementById(`diag-row-${currentEditingDiagId}`);
+                            if (newRow) newRow.classList.add('is-active-diag');
+                        }
+                        const formTitle = document.getElementById('formTitleText');
+                        if (formTitle && saved.icd10Code) {
+                            formTitle.innerText = `Chỉnh sửa chẩn đoán #${saved.icd10Code}`;
+                        }
                     })
                     .catch(err => {
                         showToast(err.message, true);
@@ -1132,8 +1142,13 @@
                     .finally(() => {
                         if (btn) {
                             btn.disabled = false;
-                            btn.className = 'btn df-btn-tonal-primary btn-sm';
-                            btn.innerHTML = '<i class="bi bi-plus-circle me-1"></i>Thêm chẩn đoán';
+                            if (currentEditingDiagId) {
+                                btn.className = 'btn btn-outline-success btn-sm fw-semibold';
+                                btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Cập nhật chẩn đoán';
+                            } else {
+                                btn.className = 'btn df-btn-tonal-primary btn-sm';
+                                btn.innerHTML = '<i class="bi bi-plus-circle me-1"></i>Thêm chẩn đoán';
+                            }
                         }
                     });
                 return;
@@ -1410,8 +1425,9 @@
             </td>
             <td>
                 <div class="fw-bold text-dark">${_safeEscapeHtml(ps.stepName || ps.serviceName || 'Dịch vụ')}</div>
-                ${(planText || ps.categoryName || isInstallmentZero) ? `
+                ${(ps.comboGroupCode || planText || ps.categoryName || isInstallmentZero) ? `
                     <div class="d-flex align-items-center gap-1 mt-1 flex-wrap">
+                        ${ps.comboGroupCode ? `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 11px; font-weight: 500;">Thuộc Combo: ${_safeEscapeHtml(ps.comboGroupCode)}</span>` : ''}
                         ${planText ? `<span class="badge bg-light text-primary border" style="font-size: 11px; font-weight: 500;">${_safeEscapeHtml(planText)}</span>` : ''}
                         ${(!hasPlanLink && ps.categoryName) ? `<span class="badge bg-light text-secondary border" style="font-size: 11px; font-weight: 500;">${_safeEscapeHtml(ps.categoryName)}</span>` : ''}
                         ${isInstallmentZero ? `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size: 11px; font-weight: 500;">Trả theo đợt (0 đ)</span>` : ''}
@@ -1419,6 +1435,9 @@
             </td>
             <td class="text-center" style="white-space: nowrap;">
                 <span class="chip-tooth df-num">${_safeEscapeHtml(toothDisplay)}</span>
+            </td>
+            <td class="text-center small df-num" style="white-space: nowrap;">
+                <div class="fw-medium text-dark">${_safeEscapeHtml(ps.completedAt || 'Hôm nay')}</div>
             </td>
             <td class="text-end text-muted small df-num" style="white-space: nowrap;">${formatVnd(ps.unitPrice)}</td>
             <td class="text-center fw-semibold df-num" style="white-space: nowrap;">${_safeEscapeHtml(ps.quantity != null ? ps.quantity : 1)}</td>

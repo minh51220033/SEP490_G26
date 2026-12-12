@@ -148,19 +148,20 @@
     <!-- PHẦN 2: DANH SÁCH DỊCH VỤ / THỦ THUẬT ĐÃ THỰC HIỆN TẠI GHẾ         -->
     <!-- (ĐỒNG BỘ CHUẨN 100% GIAO DIỆN DAILY-VISITS: CARD, TOPBAR, DATA-GRID)-->
     <!-- ================================================================= -->
-    <div class="dv-grid-card df-unified-tab-card mb-4" id="performedServicesSection">
+    <div class="dv-grid-card df-unified-tab-card mb-4" id="performedServicesSection"
+         th:with="displayPerformed=${allPatientPerformedServices != null ? allPatientPerformedServices : performedServices}">
         <!-- Topbar danh sách dịch vụ đã thực hiện theo style daily-visits -->
         <div class="df-tab-actionbar">
             <span class="df-tab-count-pill" id="performedCountBadge"
-                  th:text="${performedServices != null ? performedServices.size() : 0} + ' dịch vụ'">
+                  th:text="${displayPerformed != null ? displayPerformed.size() : 0} + ' dịch vụ'">
                 0 dịch vụ
             </span>
 
             <div class="df-tab-actions">
                 <span class="df-soft-panel py-1 px-3 fw-semibold df-subtitle-secondary d-inline-flex align-items-center gap-2">
-                    <span>Tổng tiền:</span>
+                    <span>Tổng tiền ca này:</span>
                     <strong class="text-primary fs-6 df-num" id="totalPerformedText"
-                            th:text="${totalPerformedAmount != null ? #numbers.formatDecimal(totalPerformedAmount, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">0 đ</strong>
+                            th:text="${totalPerformedAmount != null ? #numbers.formatDecimal(totalPerformedAmount, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">0 đ</strong>
                 </span>
             </div>
         </div>
@@ -173,6 +174,7 @@
                     <th style="width: 130px; white-space: nowrap;">Mã DV</th>
                     <th style="min-width: 320px;">Tên dịch vụ điều trị &amp; quy trình</th>
                     <th style="width: 90px; white-space: nowrap;" class="text-center">Răng</th>
+                    <th style="width: 145px; white-space: nowrap;" class="text-center">Ngày làm</th>
                     <th style="width: 130px; white-space: nowrap;" class="text-end">Đơn giá</th>
                     <th style="width: 70px; white-space: nowrap;" class="text-center">SL</th>
                     <th style="width: 140px; white-space: nowrap;" class="text-end">Thành tiền</th>
@@ -182,10 +184,10 @@
                 </tr>
                 </thead>
                 <tbody id="performedServicesTableBody">
-                <tr th:if="${performedServices == null or performedServices.isEmpty()}" id="emptyPerformedRow">
-                    <td colspan="8" th:attr="colspan=${!(isClinicalLocked == true or isReadOnlyView == true) ? 9 : 8}" class="text-center py-4 px-3" style="background: #f8fafc;">
+                <tr th:if="${displayPerformed == null or displayPerformed.isEmpty()}" id="emptyPerformedRow">
+                    <td colspan="9" th:attr="colspan=${!(isClinicalLocked == true or isReadOnlyView == true) ? 10 : 9}" class="text-center py-4 px-3" style="background: #f8fafc;">
                         <div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 120px;">
-                            <h6 class="fw-bold text-dark mb-1">Chưa có dịch vụ nào được ghi nhận trong ca khám này</h6>
+                            <h6 class="fw-bold text-dark mb-1">Chưa có dịch vụ nào được ghi nhận</h6>
                             <p class="df-meta-tertiary mb-3" style="max-width: 480px;">
                                 Chọn các bước thủ thuật trong <strong>Kế hoạch điều trị</strong> và nhấn <em>"Làm trong ca này"</em> để tự động ghi nhận.
                             </p>
@@ -197,14 +199,24 @@
                         </div>
                     </td>
                 </tr>
-                <tr th:each="ps : ${performedServices}" th:id="'ps-row-' + ${ps.performedId}" th:data-plan-item-id="${ps.planItemId}" th:data-final-price="${ps.finalPrice != null ? ps.finalPrice : 0}" class="dv-data-row">
+                <tr th:each="ps : ${displayPerformed}"
+                    th:with="isCurrentVisitRow=${visit != null and ps.visitId != null and ps.visitId == visit.visitId}"
+                    th:id="'ps-row-' + ${ps.performedId}"
+                    th:data-plan-item-id="${ps.planItemId}"
+                    th:data-final-price="${isCurrentVisitRow and ps.finalPrice != null ? ps.finalPrice : 0}"
+                    class="dv-data-row"
+                    th:style="${!isCurrentVisitRow} ? 'background-color: #fafbfc;' : ''">
                     <td style="white-space: nowrap;">
                         <span class="badge bg-light text-dark border fw-bold df-num" th:text="${ps.serviceCode != null ? ps.serviceCode : 'DV1001'}">DV1001</span>
                     </td>
                     <td>
                         <div class="fw-bold text-dark" th:text="${ps.stepName != null and !ps.stepName.isEmpty() ? ps.stepName : ps.serviceName}">Hàn răng sâu Composite</div>
                         <div class="d-flex align-items-center gap-1 mt-1 flex-wrap"
-                             th:if="${ps.planItemId != null or (ps.planName != null and !ps.planName.isEmpty()) or (ps.categoryName != null and !ps.categoryName.isEmpty())}">
+                             th:if="${ps.planItemId != null or (ps.planName != null and !ps.planName.isEmpty()) or (ps.categoryName != null and !ps.categoryName.isEmpty()) or (ps.comboGroupCode != null and !ps.comboGroupCode.isEmpty())}">
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 11px; font-weight: 500;"
+                                  th:if="${ps.comboGroupCode != null and !ps.comboGroupCode.isEmpty()}">
+                                Thuộc Combo: <span th:text="${ps.comboGroupCode}">COMBO</span>
+                            </span>
                             <span class="badge bg-light text-primary border" style="font-size: 11px; font-weight: 500;"
                                   th:if="${ps.planItemId != null or (ps.planName != null and !ps.planName.isEmpty())}">
                                 Từ KHDT: <span th:text="${ps.planName != null and !ps.planName.isEmpty() ? ps.planName : ps.serviceName}">KHDT</span>
@@ -222,14 +234,19 @@
                     <td class="text-center" style="white-space: nowrap;">
                         <span class="chip-tooth df-num" th:text="${ps.toothNumbers != null and !ps.toothNumbers.isEmpty() ? ps.toothNumbers : 'Toàn hàm'}">R16</span>
                     </td>
-                    <td class="text-end text-muted small df-num" style="white-space: nowrap;" th:text="${ps.unitPrice != null ? #numbers.formatDecimal(ps.unitPrice, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">
-                        350,000 đ
+                    <td class="text-center small df-num" style="white-space: nowrap;">
+                        <div class="fw-medium text-dark" th:text="${ps.completedAt != null and !ps.completedAt.isEmpty() ? ps.completedAt : '—'}">12/12/2026</div>
+                        <div th:if="${!isCurrentVisitRow}" class="text-muted" style="font-size: 11px;"
+                             th:text="${ps.visitCode != null ? 'Ca ' + ps.visitCode : 'Buổi trước'}">Buổi trước</div>
+                    </td>
+                    <td class="text-end text-muted small df-num" style="white-space: nowrap;" th:text="${ps.unitPrice != null ? #numbers.formatDecimal(ps.unitPrice, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">
+                        350.000 đ
                     </td>
                     <td class="text-center fw-semibold df-num" style="white-space: nowrap;" th:text="${ps.quantity != null ? ps.quantity : 1}">
                         1
                     </td>
-                    <td class="text-end fw-bold text-dark df-num" style="white-space: nowrap;" th:text="${ps.finalPrice != null ? #numbers.formatDecimal(ps.finalPrice, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">
-                        350,000 đ
+                    <td class="text-end fw-bold text-dark df-num" style="white-space: nowrap;" th:text="${ps.finalPrice != null ? #numbers.formatDecimal(ps.finalPrice, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">
+                        350.000 đ
                     </td>
                     <td style="white-space: nowrap;">
                         <div class="small fw-semibold text-dark" th:text="${ps.doctorName != null ? ps.doctorName : 'BS. Lê Hoàng Nam'}">BS. Lê Hoàng Nam</div>
@@ -242,13 +259,14 @@
                     </td>
                     <td th:if="${!(isClinicalLocked == true or isReadOnlyView == true)}" class="text-center" style="white-space: nowrap;">
                         <!-- [ROLE:BAC_SI | doctor/performed-services] [PFS-3] [Nút] Hủy dịch vụ thực hiện này | [Nối BE: DELETE /api/doctor/performed-services/{id} -> PerformedServiceRestController#cancelPerformedService() -> PerformedServiceServiceImpl#cancelPerformedService() | PerformedService] -->
-                        <button th:if="${ps.status != 'CANCELLED'}"
+                        <button th:if="${isCurrentVisitRow and ps.status != 'CANCELLED'}"
                                 type="button"
                                 class="df-btn-icon-muted"
                                 title="Hủy dịch vụ thực hiện này"
                                 th:onclick="'deletePerformedService(' + ${ps.performedId} + ')'">
                             <i class="bi bi-trash3"></i>
                         </button>
+                        <span th:if="${!isCurrentVisitRow}" class="text-muted small" style="font-size: 11px;">Ca trước</span>
                     </td>
                 </tr>
                 </tbody>
@@ -258,17 +276,130 @@
         <!-- Footer tổng kết chuẩn CV-DCMS của daily-visits -->
         <div class="cv-pagination-footer">
             <div>
-                Tổng số: <strong class="text-dark df-num" id="dvTotalCountText" th:text="${performedServices != null ? performedServices.size() : 0} + ' dịch vụ'">0 dịch vụ</strong>
+                Tổng số: <strong class="text-dark df-num" id="dvTotalCountText" th:text="${displayPerformed != null ? displayPerformed.size() : 0} + ' dịch vụ'">0 dịch vụ</strong>
             </div>
             <div>
-                Tổng thanh toán: <strong class="text-primary fw-bold df-num" id="footerTotalPerformedText"
-                                         th:text="${totalPerformedAmount != null ? #numbers.formatDecimal(totalPerformedAmount, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">0 đ</strong>
+                Tổng thanh toán ca này: <strong class="text-primary fw-bold df-num" id="footerTotalPerformedText"
+                                         th:text="${totalPerformedAmount != null ? #numbers.formatDecimal(totalPerformedAmount, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">0 đ</strong>
             </div>
         </div>
     </div>
 
     <!-- Script hỗ trợ thực hiện nhanh bước KHDT ngay tại tab FT16 -->
     <script>
+        function escapePerformedHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatPerformedVnd(val) {
+            const num = Math.round(Number(val || 0));
+            return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' đ';
+        }
+
+        window.recalcPerformedTableTotals = function () {
+            const tbody = document.getElementById('performedServicesTableBody');
+            if (!tbody) return;
+            const rows = Array.from(tbody.querySelectorAll('tr.dv-data-row'));
+            const totalCount = rows.length;
+            let visitTotal = 0;
+            rows.forEach(r => {
+                visitTotal += Number(r.getAttribute('data-final-price') || 0);
+            });
+
+            const countBadge = document.getElementById('performedCountBadge');
+            if (countBadge) countBadge.textContent = `${totalCount} dịch vụ`;
+            const footerCount = document.getElementById('dvTotalCountText');
+            if (footerCount) footerCount.textContent = `${totalCount} dịch vụ`;
+            const totalTop = document.getElementById('totalPerformedText');
+            if (totalTop) totalTop.textContent = formatPerformedVnd(visitTotal);
+            const totalFoot = document.getElementById('footerTotalPerformedText');
+            if (totalFoot) totalFoot.textContent = formatPerformedVnd(visitTotal);
+
+            const navBadge = document.getElementById('tabBadge-tab-performed-services');
+            if (navBadge) {
+                navBadge.textContent = String(totalCount);
+                navBadge.classList.toggle('d-none', totalCount === 0);
+            }
+        };
+
+        window.addPerformedRowToTable = function (ps) {
+            if (!ps || !ps.performedId) return;
+            const tbody = document.getElementById('performedServicesTableBody');
+            if (!tbody) return;
+
+            const emptyRow = document.getElementById('emptyPerformedRow');
+            if (emptyRow) emptyRow.remove();
+
+            if (document.getElementById('ps-row-' + ps.performedId)) {
+                return;
+            }
+
+            const hasActionCol = document.querySelectorAll('#performedServicesTable thead th').length >= 10;
+            const finalPrice = Number(ps.finalPrice || 0);
+            const unitPrice = Number(ps.unitPrice || 0);
+            const qty = ps.quantity != null ? ps.quantity : 1;
+            const titleText = (ps.stepName && ps.stepName.trim()) ? ps.stepName : (ps.serviceName || 'Dịch vụ');
+            const isInstallmentZero = ps.planItemId && finalPrice === 0 && ps.clinicalNotes && ps.clinicalNotes.includes('Đã bao gồm trong KHĐT');
+
+            let subBadges = '';
+            if (ps.comboGroupCode) {
+                subBadges += `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 11px; font-weight: 500;">Thuộc Combo: ${escapePerformedHtml(ps.comboGroupCode)}</span>`;
+            }
+            if (ps.planItemId || ps.planName) {
+                const pLabel = (ps.planName && ps.planName.trim()) ? ps.planName : (ps.serviceName || 'KHDT');
+                const sLabel = (ps.stageName && ps.stageName.trim()) ? (' - ' + ps.stageName) : '';
+                subBadges += `<span class="badge bg-light text-primary border" style="font-size: 11px; font-weight: 500;">Từ KHDT: ${escapePerformedHtml(pLabel + sLabel)}</span>`;
+            } else if (ps.categoryName) {
+                subBadges += `<span class="badge bg-light text-secondary border" style="font-size: 11px; font-weight: 500;">${escapePerformedHtml(ps.categoryName)}</span>`;
+            }
+            if (isInstallmentZero) {
+                subBadges += `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size: 11px; font-weight: 500;">Trả theo đợt (0 đ)</span>`;
+            }
+
+            const tr = document.createElement('tr');
+            tr.id = 'ps-row-' + ps.performedId;
+            tr.className = 'dv-data-row';
+            tr.setAttribute('data-plan-item-id', ps.planItemId || '');
+            tr.setAttribute('data-final-price', String(finalPrice));
+            tr.innerHTML = `
+                <td style="white-space: nowrap;">
+                    <span class="badge bg-light text-dark border fw-bold df-num">${escapePerformedHtml(ps.serviceCode || 'DV1001')}</span>
+                </td>
+                <td>
+                    <div class="fw-bold text-dark">${escapePerformedHtml(titleText)}</div>
+                    ${subBadges ? `<div class="d-flex align-items-center gap-1 mt-1 flex-wrap">${subBadges}</div>` : ''}
+                </td>
+                <td class="text-center" style="white-space: nowrap;">
+                    <span class="chip-tooth df-num">${escapePerformedHtml(ps.toothNumbers || 'Toàn hàm')}</span>
+                </td>
+                <td class="text-center small df-num" style="white-space: nowrap;">
+                    <div class="fw-medium text-dark">${escapePerformedHtml(ps.completedAt || '—')}</div>
+                </td>
+                <td class="text-end text-muted small df-num" style="white-space: nowrap;">${formatPerformedVnd(unitPrice)}</td>
+                <td class="text-center fw-semibold df-num" style="white-space: nowrap;">${escapePerformedHtml(String(qty))}</td>
+                <td class="text-end fw-bold text-dark df-num" style="white-space: nowrap;">${formatPerformedVnd(finalPrice)}</td>
+                <td style="white-space: nowrap;">
+                    <div class="small fw-semibold text-dark">${escapePerformedHtml(ps.doctorName || 'Bác sĩ điều trị')}</div>
+                    ${ps.assistantName ? `<div class="small text-muted">PT: ${escapePerformedHtml(ps.assistantName)}</div>` : ''}
+                </td>
+                <td class="text-center" style="white-space: nowrap;">
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">Đã thực hiện</span>
+                </td>
+                ${hasActionCol ? `
+                <td class="text-center" style="white-space: nowrap;">
+                    <button type="button" class="df-btn-icon-muted" title="Hủy dịch vụ thực hiện này" onclick="deletePerformedService(${Number(ps.performedId)})">
+                        <i class="bi bi-trash3"></i>
+                    </button>
+                </td>` : ''}
+            `;
+            tbody.insertBefore(tr, tbody.firstChild);
+        };
         // [ROLE:BAC_SI | doctor/performed-services] [PFS-4] [Nút] Thực hiện nhanh bước KHDT từ tab Dịch vụ thực hiện | [Nối BE: POST /api/doctor/treatment-plans/items/{itemId}/execute-in-visit -> TreatmentPlanRestController#executeItemInVisit() -> PerformedServiceServiceImpl#createPerformedService(), TreatmentPlanServiceImpl#syncPlanProgressAndStatus() | PerformedServiceResponseDTO, TreatmentPlanResponseDTO]
         function executePlanItemFromTab(planItemId) {
             if (typeof executePlanItemDirectly === 'function') {
