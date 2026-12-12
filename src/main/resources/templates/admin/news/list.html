@@ -506,7 +506,7 @@
                                              th:src="${news.thumbnail}" alt="Thumbnail"
                                              class="rounded" style="width: 44px; height: 36px; object-fit: cover; flex-shrink: 0;">
                                         <div class="d-flex flex-column justify-content-center text-truncate">
-                                            <a th:href="@{'/admin/news/' + ${news.newsId} + '/edit'}"
+                                            <a th:href="@{'/admin/news/' + ${idCodec.encodeNews(news.newsId)} + '/edit'}"
                                                class="dv-patient-name text-truncate"
                                                th:text="${news.title}" th:title="${news.title}">Tiêu đề bài viết</a>
                                             <div class="text-secondary small fw-semibold mt-1" th:if="${news.createdAt != null}">
@@ -564,7 +564,7 @@
                                         </a>
 
                                         <!-- Nút 2: Chỉnh sửa bài viết (dv-equal-btn-secondary) -->
-                                        <a th:href="@{'/admin/news/' + ${news.newsId} + '/edit'}"
+                                        <a th:href="@{'/admin/news/' + ${idCodec.encodeNews(news.newsId)} + '/edit'}"
                                            class="dv-equal-btn-secondary" title="Chỉnh sửa bài viết">
                                             <i class="bi bi-pencil text-primary"></i>
                                             <span>Chỉnh sửa</span>
@@ -572,7 +572,7 @@
 
                                         <!-- Nút 3: Xóa bài viết (dv-equal-btn-danger) -->
                                         <!-- [ROLE:ADMIN | admin/news/list.html] [NEWS-ADM-08] [Form] Xóa | [Nối BE: POST '/admin/news/' + ${news.newsId} + '/delete'] -->
-                                        <form th:action="@{'/admin/news/' + ${news.newsId} + '/delete'}" method="post" class="d-inline"
+                                        <form th:action="@{'/admin/news/' + ${idCodec.encodeNews(news.newsId)} + '/delete'}" method="post" class="d-inline"
                                               onsubmit="return confirm('Bạn có chắc chắn muốn xóa bài viết này không?');">
                                             <!-- [ROLE:ADMIN | admin/news/list.html] [NEWS-ADM-09] [Button] Xóa | [Nối BE: Submit form] -->
                                             <button type="submit" class="dv-equal-btn-danger" title="Xóa bài viết">
@@ -592,13 +592,13 @@
                                             <span>Xem bài</span>
                                         </a>
 
-                                        <a th:href="@{'/admin/news/' + ${news.newsId} + '/edit'}"
+                                        <a th:href="@{'/admin/news/' + ${idCodec.encodeNews(news.newsId)} + '/edit'}"
                                            class="dv-equal-btn-secondary" title="Chỉnh sửa bài viết">
                                             <i class="bi bi-pencil text-primary"></i>
                                             <span>Chỉnh sửa</span>
                                         </a>
 
-                                        <form th:action="@{'/admin/news/' + ${news.newsId} + '/delete'}" method="post" class="d-inline"
+                                        <form th:action="@{'/admin/news/' + ${idCodec.encodeNews(news.newsId)} + '/delete'}" method="post" class="d-inline"
                                               onsubmit="return confirm('Bạn có chắc chắn muốn xóa bài viết này không?');">
                                             <button type="submit" class="dv-equal-btn-danger" title="Xóa bài viết">
                                                 <i class="bi bi-trash"></i>

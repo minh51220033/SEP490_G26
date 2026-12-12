@@ -6,6 +6,7 @@ import com.cvdcms.entity.*;
 import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.entity.enums.*;
 import com.cvdcms.repository.*;
+import com.cvdcms.security.UrlIdCodec;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.BeforeEach;
@@ -153,7 +154,7 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
         nonAdminSession.setAttribute("roleNames", List.of("RECEPTION"));
 
         // 1. Render 3 trang Admin UI & xác nhận có đủ DOM Phase 1 + không hỏng trang cũ
-        mockMvc.perform(get("/admin/branches/" + b1.getBranchId()).session(adminSession))
+        mockMvc.perform(get("/admin/branches/" + UrlIdCodec.shared().encodeBranch(b1.getBranchId())).session(adminSession))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("phase1TransitionRulesCard"))))
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("phase1EquipmentsCard"))))
@@ -167,7 +168,7 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
                 .andExpect(content().string(containsString("turnoverDurationMinutes")))
                 .andExpect(content().string(containsString("phase1ServiceReqCard")));
 
-        mockMvc.perform(get("/admin/staffs/" + doc.getStaffId()).session(adminSession))
+        mockMvc.perform(get("/admin/staffs/" + UrlIdCodec.shared().encodeStaff(doc.getStaffId())).session(adminSession))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("tab-resource-perms")))
                 .andExpect(content().string(containsString("pane-resource-perms")))
@@ -327,14 +328,14 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
         recSession.setAttribute("roleNames", List.of("LE_TAN"));
 
         // 1. Admin mở hồ sơ Bác sĩ -> thấy tab và cấu hình được
-        mockMvc.perform(get("/admin/staffs/" + doc.getStaffId()).session(adminSession))
+        mockMvc.perform(get("/admin/staffs/" + UrlIdCodec.shared().encodeStaff(doc.getStaffId())).session(adminSession))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("tab-resource-perms")))
                 .andExpect(content().string(containsString("pane-resource-perms")));
 
         // 2-4. Admin mở hồ sơ Lễ tân, Kế toán, Quản lý kho -> không thấy tab
         for (StaffProfile nonDoc : List.of(rec, acc, inv)) {
-            mockMvc.perform(get("/admin/staffs/" + nonDoc.getStaffId()).session(adminSession))
+            mockMvc.perform(get("/admin/staffs/" + UrlIdCodec.shared().encodeStaff(nonDoc.getStaffId())).session(adminSession))
                     .andExpect(status().isOk())
                     .andExpect(content().string(org.hamcrest.Matchers.not(containsString("tab-resource-perms"))))
                     .andExpect(content().string(org.hamcrest.Matchers.not(containsString("pane-resource-perms"))));
@@ -380,7 +381,7 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
         docU.setPrimaryRole(PrimaryRole.RECEPTIONIST);
         userRepository.saveAndFlush(docU);
 
-        mockMvc.perform(get("/admin/staffs/" + doc.getStaffId()).session(adminSession))
+        mockMvc.perform(get("/admin/staffs/" + UrlIdCodec.shared().encodeStaff(doc.getStaffId())).session(adminSession))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.not(containsString("tab-resource-perms"))));
 
@@ -394,7 +395,7 @@ class Phase1AdminUiAndSecurityE2EIntegrationTest {
         // Đổi lại thành Bác sĩ -> tab hiện lại và dữ liệu cũ vẫn còn nguyên
         docU.setPrimaryRole(PrimaryRole.DOCTOR);
         userRepository.saveAndFlush(docU);
-        mockMvc.perform(get("/admin/staffs/" + doc.getStaffId()).session(adminSession))
+        mockMvc.perform(get("/admin/staffs/" + UrlIdCodec.shared().encodeStaff(doc.getStaffId())).session(adminSession))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("tab-resource-perms")));
     }

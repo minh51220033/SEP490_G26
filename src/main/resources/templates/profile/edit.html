@@ -304,7 +304,7 @@
                                 <i class="bi bi-person-badge"></i>
                                 <span th:text="${rName}">Bác sĩ nha khoa</span>
                             </span>
-                            <span th:if="${currentBranchName != null}" class="pe-tag pe-tag--branch">
+                            <span th:if="${currentBranchName != null and (staffProfile == null or isRootAdmin)}" class="pe-tag pe-tag--branch">
                                 <i class="bi bi-buildings"></i>
                                 <span th:text="${currentBranchName}">Ngô Cương</span>
                             </span>
@@ -329,7 +329,7 @@
                     <h2 class="pe-card__title">
                         <i class="bi bi-person-gear"></i> Thông tin liên hệ Tài khoản đăng nhập
                     </h2>
-                    <span class="badge bg-info-subtle text-info border border-info-subtle" style="font-size: 12px;">
+                    <span th:if="${!isRootAdmin}" class="badge bg-info-subtle text-info border border-info-subtle" style="font-size: 12px;">
                         <i class="bi bi-link-45deg me-1"></i>Tự động đồng bộ sang hồ sơ chuyên môn
                     </span>
                 </div>
@@ -346,7 +346,7 @@
                             <div class="col-lg-3 col-md-6">
                                 <label class="pe-label">Phân loại tài khoản</label>
                                 <input type="text" class="pe-input"
-                                       th:value="${user.userType != null and user.userType.name() == 'STAFF' ? 'Nhân sự nội bộ phòng khám' : 'Bệnh nhân / Khách hàng'}" readonly>
+                                       th:value="${isRootAdmin ? 'Quản trị viên tổng (Toàn hệ thống)' : (user.userType != null and user.userType.name() == 'STAFF' ? 'Nhân sự nội bộ phòng khám' : 'Bệnh nhân / Khách hàng')}" readonly>
                                 <div class="small text-muted mt-1" style="font-size: 11.5px;">Quyền hạn phân định theo nhóm người dùng.</div>
                             </div>
 
@@ -379,8 +379,11 @@
                         </div>
 
                         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-3 border-top">
-                            <span class="small text-muted" style="font-size: 12px;">
-                                <i class="bi bi-shield-check text-success me-1"></i>Thay đổi Email/SĐT sẽ đồng bộ trực tiếp sang hồ sơ chuyên môn tương ứng.
+                            <span th:if="${!isRootAdmin}" class="small text-muted" style="font-size: 12px;">
+                                <i class="bi bi-shield-check text-success me-1"></i>Thay đổi Email/SĐT sẽ đồng bộ trực tiếp sang hồ sơ nhân sự tương ứng.
+                            </span>
+                            <span th:if="${isRootAdmin}" class="small text-muted" style="font-size: 12px;">
+                                <i class="bi bi-shield-check text-success me-1"></i>Email và số điện thoại dùng để nhận thông báo quản trị và khôi phục mật khẩu.
                             </span>
                             <!-- [ROLE:USER | profile/edit.html] [PRF-EDT-03] [Button] Lưu thông tin tài khoản | [Nối BE: Submit form] -->
                             <button type="submit" class="btn btn-primary px-4 fw-semibold shadow-sm">
@@ -391,11 +394,12 @@
                 </div>
             </div>
 
-            <!-- 3. KHỐI TÓM TẮT HỒ SƠ NHÂN SỰ PHÁP LÝ (View Mode - Dành cho Bác sĩ, Lễ tân, Quản trị viên, Nhân sự) -->
-            <div class="pe-card" th:if="${staffProfile != null}">
+            <!-- 3. KHỐI TÓM TẮT HỒ SƠ NHÂN SỰ PHÁP LÝ (View Mode - Ẩn với Admin tổng gốc) -->
+            <div class="pe-card" th:if="${staffProfile != null and !isRootAdmin}">
                 <div class="pe-card__head">
                     <h2 class="pe-card__title">
-                        <i class="bi bi-person-vcard"></i> Thông tin Hồ sơ Nhân sự &amp; Chuyên môn
+                        <i class="bi bi-person-vcard"></i>
+                        <span th:text="${isDoctorProfile ? 'Thông tin Hồ sơ Nhân sự &amp; Chuyên môn' : 'Thông tin Hồ sơ Nhân sự &amp; Công tác'}">Thông tin Hồ sơ Nhân sự</span>
                     </h2>
                     <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size: 12px;">
                         <i class="bi bi-patch-check-fill me-1"></i>Hồ sơ xác thực nội bộ
@@ -429,15 +433,16 @@
                         </div>
                         <div class="pe-tile">
                             <div class="pe-tile-label"><i class="bi bi-building text-primary"></i> Phòng ban &amp; Chức danh</div>
-                            <div class="pe-tile-val" th:text="${(staffProfile.department != null ? staffProfile.department : 'Phòng khám') + ' - ' + (staffProfile.positionTitle != null ? staffProfile.positionTitle : 'Nhân viên')}">Khoa Nội nha - Bác sĩ nội nha</div>
+                            <div class="pe-tile-val"
+                                 th:text="${(staffProfile.department != null and !#strings.isEmpty(staffProfile.department) and staffProfile.positionTitle != null and !#strings.isEmpty(staffProfile.positionTitle)) ? (staffProfile.department + ' — ' + staffProfile.positionTitle) : (staffProfile.positionTitle != null and !#strings.isEmpty(staffProfile.positionTitle) ? staffProfile.positionTitle : (staffProfile.department != null and !#strings.isEmpty(staffProfile.department) ? staffProfile.department : 'Chưa cập nhật'))}">Nhân viên</div>
                         </div>
-                        <div class="pe-tile">
+                        <div class="pe-tile" th:if="${isDoctorProfile}">
                             <div class="pe-tile-label"><i class="bi bi-award text-primary"></i> Chuyên khoa lâm sàng</div>
-                            <div class="pe-tile-val" th:text="${staffProfile.specialty != null and !#strings.isEmpty(staffProfile.specialty) ? staffProfile.specialty : 'Chung'}">Nội nha chữa tủy</div>
+                            <div class="pe-tile-val" th:text="${staffProfile.specialty != null and !#strings.isEmpty(staffProfile.specialty) ? staffProfile.specialty : 'Chưa cập nhật'}">Nội nha chữa tủy</div>
                         </div>
-                        <div class="pe-tile">
+                        <div class="pe-tile" th:if="${isDoctorProfile}">
                             <div class="pe-tile-label"><i class="bi bi-journal-check text-primary"></i> Chứng chỉ hành nghề (CCHN)</div>
-                            <div class="pe-tile-val text-success" th:text="${staffProfile.practiceLicenseNo != null and !#strings.isEmpty(staffProfile.practiceLicenseNo) ? staffProfile.practiceLicenseNo : 'Không áp dụng'}">CCHN-04589/BYT</div>
+                            <div class="pe-tile-val text-success" th:text="${staffProfile.practiceLicenseNo != null and !#strings.isEmpty(staffProfile.practiceLicenseNo) ? staffProfile.practiceLicenseNo : 'Chưa cập nhật'}">CCHN-04589/BYT</div>
                         </div>
                     </div>
 

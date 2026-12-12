@@ -14,6 +14,7 @@ import com.cvdcms.repository.UserRepository;
 import com.cvdcms.security.RbacCatalog;
 import com.cvdcms.security.RbacCatalog.PermissionView;
 import com.cvdcms.security.RbacCatalog.RoleView;
+import com.cvdcms.security.UrlIdCodec;
 import com.cvdcms.service.AccountService;
 import com.cvdcms.service.StaffProfileService;
 import com.cvdcms.service.StaffProfileService.StaffBranchAssignmentView;
@@ -52,6 +53,13 @@ public class AccountController {
         private final StaffProfileRepository staffProfileRepository;
         private final StaffProfileService staffProfileService;
         private final UserRepository userRepository;
+
+        @org.springframework.beans.factory.annotation.Autowired(required = false)
+        private UrlIdCodec urlIdCodec;
+
+        private UrlIdCodec idCodec() {
+                return urlIdCodec != null ? urlIdCodec : UrlIdCodec.shared();
+        }
 
         // Đưa thông tin người dùng từ session vào model để layout chung (sidebar,
         // topbar) hiển thị đồng bộ.
@@ -206,10 +214,11 @@ public class AccountController {
                 // =====================================================
 
                 // Gom toàn bộ chi nhánh đang hoạt động từ Hồ sơ nhân sự (để Admin chi nhánh phụ
-                // như Thủ Đức vẫn thấy tài khoản kiêm nhiệm)
+                // như Thủ Đức vẫn thấy tài khoản kiêm nhiệm); bỏ qua hồ sơ hệ thống của Admin tổng ('admin').
                 Map<Long, Set<Long>> staffBranchesByUserId = new HashMap<>();
                 for (StaffProfile sp : staffProfileRepository.findAll()) {
-                        if (sp.getUser() != null && sp.getUser().getUserId() != null) {
+                        if (sp.getUser() != null && sp.getUser().getUserId() != null
+                                        && !RbacCatalog.isRootAdmin(sp.getUser())) {
                                 staffBranchesByUserId.put(sp.getUser().getUserId(), sp.getActiveBranchIds());
                         }
                 }
@@ -303,6 +312,12 @@ public class AccountController {
                 Map<Long, String> extraBranchesTooltipMap = new HashMap<>();
                 Map<Long, Boolean> readOnlyAccountMap = new HashMap<>();
                 for (User acc : accountPage.getContent()) {
+                        if (RbacCatalog.isRootAdmin(acc)) {
+                                if (!managesPrimaryBranch(loggedInUser, acc)) {
+                                        readOnlyAccountMap.put(acc.getUserId(), true);
+                                }
+                                continue;
+                        }
                         java.util.LinkedHashSet<Long> mIds = new java.util.LinkedHashSet<>(
                                         RbacCatalog.getManagedBranchIds(acc));
                         staffProfileRepository.findByUser_UserId(acc.getUserId())
@@ -416,12 +431,12 @@ public class AccountController {
                 model.addAttribute("linkedStaff", linkedStaff);
 
                 boolean actorIsRoot = isRootAdmin(currentUser);
-                model.addAttribute(
-                                "roles",
-                                RbacCatalog.getAllSyntheticRoles().stream()
-                                                .filter(r -> Boolean.TRUE.equals(r.getIsActive()))
-                                                .filter(r -> actorIsRoot || !isAdminRoleView(r))
-                                                .toList());
+                List<RoleView> availableRoles = RbacCatalog.getAllSyntheticRoles().stream()
+                                .filter(r -> Boolean.TRUE.equals(r.getIsActive()))
+                                .filter(r -> actorIsRoot || !isAdminRoleView(r))
+                                .toList();
+                model.addAttribute("roles", availableRoles);
+                model.addAttribute("rolePermissionGroupsMap", buildCreateRolePermissionGroupsMap(availableRoles, dto.getPermissionIds()));
 
                 model.addAttribute(
                                 "branches",
@@ -472,10 +487,14 @@ public class AccountController {
                                                 + "' đang tạm ngưng hoạt động, không thể gán cho tài khoản mới.");
                         }
 
-                        // Chỉ Quản trị viên gốc ('admin') mới được tạo tài khoản Quản trị hệ thống.
+                        // Chỉ Quản trị viên gốc ('admin') mới được tạo tài khoản Quản trị hệ thống (Admin phụ).
                         if (isAdminRoleView(selectedRole) && !isRootAdmin(currentUser)) {
                                 throw new IllegalArgumentException(
-                                                "Chỉ Quản trị viên gốc của hệ thống mới có quyền tạo tài khoản Quản trị hệ thống.");
+                                                "Chỉ Quản trị viên gốc của hệ thống mới có quyền tạo tài khoản Quản trị hệ thống (Admin phụ).");
+                        }
+                        if (isAdminRoleView(selectedRole) && dto.getBranchId() == null) {
+                                throw new IllegalArgumentException(
+                                                "Tài khoản Admin phụ (Quản trị cơ sở) bắt buộc phải chọn ít nhất 1 chi nhánh chính.");
                         }
 
                         // Chỉ Quản trị viên được tạo tài khoản.
@@ -514,10 +533,23 @@ public class AccountController {
                                 staffProfileRepository.findById(staffId).ifPresent(staff -> {
                                         staff.setUser(createdUser);
                                         staffProfileRepository.save(staff);
+                                        // Đồng bộ lại các chi nhánh đang hoạt động từ hồ sơ nhân sự sang tài khoản mới tạo
+                                        java.util.LinkedHashSet<Long> staffBranches = new java.util.LinkedHashSet<>(
+                                                        staff.getActiveBranchIds());
+                                        if (staff.getPrimaryBranch() != null
+                                                        && staff.getPrimaryBranch().getBranchId() != null) {
+                                                createdUser.setBranch(staff.getPrimaryBranch());
+                                                staffBranches.add(staff.getPrimaryBranch().getBranchId());
+                                        }
+                                        if (staffBranches.size() > 1) {
+                                                createdUser.getOrCreateAccessControl()
+                                                                .setManagedBranchIds(new java.util.ArrayList<>(staffBranches));
+                                        }
+                                        userRepository.save(createdUser);
                                 });
                                 redirectAttributes.addFlashAttribute("successMessage",
                                                 "Đã tạo tài khoản thành công và tự động liên kết với hồ sơ nhân sự!");
-                                return "redirect:/admin/staffs/" + staffId;
+                                return "redirect:/admin/staffs/" + idCodec().encodeStaff(staffId);
                         }
 
                         return "redirect:/accounts?success=created";
@@ -533,10 +565,12 @@ public class AccountController {
                         boolean rootAdminErr = isRootAdmin(currentUser);
                         boolean sysAdminErr = isSystemAdmin(currentUser);
                         Set<Long> scopedBranchIdsErr = getScopedBranchIds(currentUser);
-                        model.addAttribute("roles", RbacCatalog.getAllSyntheticRoles().stream()
+                        List<RoleView> availableRolesErr = RbacCatalog.getAllSyntheticRoles().stream()
                                         .filter(r -> Boolean.TRUE.equals(r.getIsActive()))
                                         .filter(r -> rootAdminErr || !isAdminRoleView(r))
-                                        .toList());
+                                        .toList();
+                        model.addAttribute("roles", availableRolesErr);
+                        model.addAttribute("rolePermissionGroupsMap", buildCreateRolePermissionGroupsMap(availableRolesErr, dto.getPermissionIds()));
                         model.addAttribute("isAdmin", isAdmin(currentUser));
                         model.addAttribute("isRootAdmin", rootAdminErr);
                         model.addAttribute("isSystemAdmin", sysAdminErr);
@@ -551,6 +585,147 @@ public class AccountController {
                 }
         }
 
+        private record SidebarPermGroupSpec(
+                        String key,
+                        String label,
+                        String icon,
+                        List<String> codes) {}
+
+        // Đồng bộ 100% thứ tự & phân nhóm 17 mục Sidebar giống trang Vai trò & Phân quyền (/accounts/roles)
+        private static final List<SidebarPermGroupSpec> SIDEBAR_PERMISSION_GROUPS = List.of(
+                        new SidebarPermGroupSpec("GRP_MENU_ACCOUNTS", "Quản lý tài khoản", "bi-people",
+                                        List.of("ACCOUNT_MANAGE", "ROLE_MANAGE", "SYSTEM_BANS")),
+                        new SidebarPermGroupSpec("GRP_MENU_HR", "Quản lý nhân sự", "bi-person-badge",
+                                        List.of("STAFF_MANAGE", "SCHEDULE_MANAGE", "HR_BRANCH_ATTENDANCE", "HR_LEAVE_APPROVE")),
+                        new SidebarPermGroupSpec("GRP_MENU_PATIENT_RECORDS", "Quản lý khách hàng", "bi-person-vcard",
+                                        List.of("PATIENT_PROFILE_MANAGE")),
+                        new SidebarPermGroupSpec("GRP_MENU_CATALOGS", "Quản lý danh mục", "bi-collection",
+                                        List.of("CATALOG_SERVICES", "CATALOG_SERVICE_CATEGORIES", "CATALOG_MEDICATIONS", "CATALOG_ICD10")),
+                        new SidebarPermGroupSpec("GRP_MENU_NEWS", "Quản lý tin tức", "bi-file-earmark-richtext",
+                                        List.of("CATALOG_NEWS", "NEWS_COMMENTS_MODERATE")),
+                        new SidebarPermGroupSpec("GRP_MENU_BRANCH", "Quản lý cơ sở", "bi-buildings",
+                                        List.of("BRANCH_MANAGE")),
+                        new SidebarPermGroupSpec("GRP_MENU_MEMBERSHIPS", "Quản lý thẻ & ưu đãi", "bi-credit-card",
+                                        List.of("RECEPTION_MEMBERSHIPS", "CATALOG_MEMBERSHIP_TIERS", "CATALOG_PROMOTIONS")),
+                        new SidebarPermGroupSpec("GRP_MENU_AUDIT", "Nhật ký thao tác", "bi-journal-text",
+                                        List.of("SYSTEM_AUDIT")),
+                        new SidebarPermGroupSpec("GRP_MENU_INVENTORY", "Quản lý kho vật tư", "bi-boxes",
+                                        List.of("INVENTORY_STOCK", "INVENTORY_BATCHES", "INVENTORY_RECEIPT", "INVENTORY_ISSUE",
+                                                        "INVENTORY_TRANSFER", "INVENTORY_MATERIALS", "INVENTORY_CATEGORIES", "SUPPLIER_MANAGE")),
+                        new SidebarPermGroupSpec("GRP_MENU_FINANCE", "Tài chính", "bi-wallet2",
+                                        List.of("FINANCE_DASHBOARD", "INVOICE_CREATE", "FINANCE_DEBT", "FINANCE_DEPOSIT",
+                                                        "REFUND_MANAGE", "PAYMENT_COLLECT", "FINANCE_EXPENSES", "FINANCE_PAYROLL",
+                                                        "FINANCE_PAYROLL_ADVANCES", "FINANCE_COMMISSION_CONFIG", "FINANCE_OWNER_DISTRIBUTIONS")),
+                        new SidebarPermGroupSpec("GRP_MENU_RECEPTION", "Tiếp đón bệnh nhân", "bi-person-check",
+                                        List.of("APPOINTMENT_MANAGE", "RECEPTION_CHECKIN", "RECEPTION_DISPATCH", "APPOINTMENT_VIEW")),
+                        new SidebarPermGroupSpec("GRP_MENU_DAILY_VISITS", "Khám trong ngày", "bi-heart-pulse",
+                                        List.of("CLINICAL_DAILY_VISITS", "TREATMENT_PLAN_MANAGE", "PRESCRIPTION_WRITE",
+                                                        "CLINICAL_PHOTOS", "CLINICAL_XRAY", "MEDICAL_RECORD_VIEW", "CLINICAL_DISPATCH")),
+                        new SidebarPermGroupSpec("GRP_MENU_WORKFLOWS", "Quy trình kỹ thuật", "bi-diagram-3",
+                                        List.of("CLINICAL_WORKFLOWS")),
+                        new SidebarPermGroupSpec("GRP_MENU_LABO", "Quản lý labo", "bi-gear-wide-connected",
+                                        List.of("CLINICAL_LABO", "LABO_SUPPLIERS", "LABO_PRICING")),
+                        new SidebarPermGroupSpec("GRP_MENU_CUSTOMER_CARE", "Chăm sóc khách hàng", "bi-headset",
+                                        List.of("CUSTOMER_CARE_MANAGE")),
+                        new SidebarPermGroupSpec("GRP_MENU_MY_SCHEDULE", "Chấm công & Ca trực cá nhân", "bi-calendar2-check",
+                                        List.of("HR_MY_ATTENDANCE", "SCHEDULE_MY", "HR_LEAVE_REQUESTS")),
+                        new SidebarPermGroupSpec("GRP_MENU_REPORTS", "Báo cáo & Thống kê", "bi-graph-up",
+                                        List.of("FINANCE_REPORTS", "REPORT_FINANCIAL", "REPORT_DEBTS", "REPORT_OPERATIONAL"))
+        );
+
+        public record PermissionGroupItem(
+                        Long permissionId,
+                        String permissionCode,
+                        String title,
+                        String detail,
+                        boolean inRole,
+                        boolean granted) {}
+
+        public record PermissionModuleGroup(
+                        String moduleKey,
+                        String moduleLabel,
+                        String moduleIcon,
+                        int grantedCount,
+                        int inRoleCount,
+                        int totalCount,
+                        List<PermissionGroupItem> items) {}
+
+        private Map<Long, List<PermissionModuleGroup>> buildCreateRolePermissionGroupsMap(
+                        List<RoleView> roles,
+                        List<Long> selectedPermissionIds) {
+                Map<Long, List<PermissionModuleGroup>> map = new java.util.LinkedHashMap<>();
+                Set<Long> selectedSet = (selectedPermissionIds != null && !selectedPermissionIds.isEmpty())
+                                ? new java.util.HashSet<>(selectedPermissionIds)
+                                : null;
+                for (RoleView rv : roles) {
+                        if (rv == null || rv.getRoleId() == null) continue;
+                        Set<Long> rvPermIds = rv.getPermissions() == null ? Set.of()
+                                        : rv.getPermissions().stream()
+                                                        .filter(Objects::nonNull)
+                                                        .map(PermissionView::getPermissionId)
+                                                        .filter(Objects::nonNull)
+                                                        .collect(Collectors.toSet());
+                        Set<Long> activeIds = selectedSet != null
+                                        ? rvPermIds.stream().filter(selectedSet::contains).collect(Collectors.toSet())
+                                        : rvPermIds;
+                        map.put(rv.getRoleId(), buildPermissionModuleGroups(rvPermIds, activeIds));
+                }
+                return map;
+        }
+
+        private List<PermissionModuleGroup> buildPermissionModuleGroups(
+                        Set<Long> rolePermissionIds,
+                        Set<Long> effectivePermissionIds) {
+                Map<String, RbacCatalog.PermissionDef> defByCode = new java.util.LinkedHashMap<>();
+                for (RbacCatalog.PermissionDef def : RbacCatalog.getAllPermissions()) {
+                        if (def.code() != null) {
+                                defByCode.put(def.code().trim().toUpperCase(), def);
+                        }
+                }
+                Set<String> placedCodes = new java.util.HashSet<>();
+                List<PermissionModuleGroup> groups = new java.util.ArrayList<>();
+                for (SidebarPermGroupSpec spec : SIDEBAR_PERMISSION_GROUPS) {
+                        List<PermissionGroupItem> items = new java.util.ArrayList<>();
+                        for (String code : spec.codes()) {
+                                RbacCatalog.PermissionDef def = defByCode.get(code);
+                                if (def == null) continue;
+                                placedCodes.add(code);
+                                items.add(toPermissionGroupItem(def, rolePermissionIds, effectivePermissionIds));
+                        }
+                        if (items.isEmpty()) continue;
+                        int grantedCnt = (int) items.stream().filter(PermissionGroupItem::granted).count();
+                        int inRoleCnt = (int) items.stream().filter(PermissionGroupItem::inRole).count();
+                        groups.add(new PermissionModuleGroup(
+                                        spec.key(), spec.label(), spec.icon(), grantedCnt, inRoleCnt, items.size(), items));
+                }
+                // Dự phòng nếu catalog có thêm quyền mới chưa xếp vào 17 mục trên
+                List<PermissionGroupItem> extraItems = new java.util.ArrayList<>();
+                for (Map.Entry<String, RbacCatalog.PermissionDef> e : defByCode.entrySet()) {
+                        if (!placedCodes.contains(e.getKey())) {
+                                extraItems.add(toPermissionGroupItem(e.getValue(), rolePermissionIds, effectivePermissionIds));
+                        }
+                }
+                if (!extraItems.isEmpty()) {
+                        int grantedCnt = (int) extraItems.stream().filter(PermissionGroupItem::granted).count();
+                        int inRoleCnt = (int) extraItems.stream().filter(PermissionGroupItem::inRole).count();
+                        groups.add(new PermissionModuleGroup(
+                                        "GRP_MENU_OTHER", "Quyền khác", "bi-grid", grantedCnt, inRoleCnt, extraItems.size(), extraItems));
+                }
+                return groups;
+        }
+
+        private PermissionGroupItem toPermissionGroupItem(
+                        RbacCatalog.PermissionDef def,
+                        Set<Long> rolePermissionIds,
+                        Set<Long> effectivePermissionIds) {
+                String desc = def.description() != null ? def.description() : def.code();
+                String title = desc.contains(":") ? desc.substring(0, desc.indexOf(':')).trim() : desc;
+                String detail = desc.contains(":") ? desc.substring(desc.indexOf(':') + 1).trim() : def.code();
+                boolean inRole = rolePermissionIds != null && rolePermissionIds.contains(def.id());
+                boolean granted = effectivePermissionIds != null && effectivePermissionIds.contains(def.id());
+                return new PermissionGroupItem(def.id(), def.code(), title, detail, inRole, granted);
+        }
+
         // =========================================================
         // 4. DETAIL
         // =========================================================
@@ -558,13 +733,14 @@ public class AccountController {
         @GetMapping("/{id}")
         public String detailAccount(
 
-                        @PathVariable("id") Long id,
+                        @PathVariable("id") String idRef,
 
                         HttpSession session,
 
                         Model model) {
 
                 requireAdmin(session);
+                Long id = idCodec().decodeAccountOrThrow(idRef);
 
                 User user = accountService.getAccountById(id);
                 requireAccountWithinScope(session, user, false);
@@ -584,8 +760,11 @@ public class AccountController {
                 model.addAttribute("isTargetAdmin", isTargetAdmin);
 
                 // Tài khoản Quản trị viên hoặc Bệnh nhân thì khóa không cho đổi vai trò; Nhân
-                // sự nội bộ cho phép đổi vai trò.
-                StaffProfile linkedStaff = staffProfileRepository.findByUser_UserId(id).orElse(null);
+                // sự nội bộ cho phép đổi vai trò. Riêng Admin tổng ('admin') luôn ẩn hồ sơ nhân sự trên UI.
+                boolean isRootAdmin = RbacCatalog.isRootAdmin(user);
+                StaffProfile linkedStaff = isRootAdmin
+                                ? null
+                                : staffProfileRepository.findByUser_UserId(id).orElse(null);
                 boolean hasStaffProfile = linkedStaff != null;
                 boolean hasPatientProfile = user.getPatientProfiles() != null && !user.getPatientProfiles().isEmpty();
                 boolean isTargetPatient = !hasStaffProfile && (hasPatientProfile
@@ -668,7 +847,7 @@ public class AccountController {
                 model.addAttribute("isTargetPatient", isTargetPatient);
                 model.addAttribute("roleLocked", roleLocked);
                 model.addAttribute("roleLockedReason", roleLockedReason);
-                boolean isRootAdmin = RbacCatalog.isRootAdmin(user);
+                model.addAttribute("isRootAdmin", isRootAdmin);
                 boolean canManagePrimary = managesPrimaryBranch(currentUser, user);
                 model.addAttribute("canManagePrimary", canManagePrimary);
                 model.addAttribute("statusLocked", isSelf || isRootAdmin || !canManagePrimary);
@@ -677,13 +856,24 @@ public class AccountController {
                 model.addAttribute("effectivePermissionIds", effectivePermissionIds);
                 model.addAttribute("customPermissionsEnabled", Boolean.TRUE.equals(user.getCustomPermissionsEnabled()));
 
+                Set<Long> rolePermissionIds = rolePermissions.stream()
+                                .map(PermissionView::getPermissionId)
+                                .filter(Objects::nonNull)
+                                .collect(Collectors.toSet());
+                List<PermissionModuleGroup> permissionModuleGroups = buildPermissionModuleGroups(
+                                rolePermissionIds, effectivePermissionIds);
+                int totalCatalogPermissions = RbacCatalog.getAllPermissions().size();
+                model.addAttribute("permissionModuleGroups", permissionModuleGroups);
+                model.addAttribute("totalCatalogPermissions", totalCatalogPermissions);
+                model.addAttribute("deniedPermissionsCount",
+                                Math.max(0, totalCatalogPermissions - effectivePermissionIds.size()));
+
                 boolean actorIsRoot = isRootAdmin(currentUser);
-                model.addAttribute(
-                                "roles",
-                                RbacCatalog.getAllSyntheticRoles().stream()
-                                                .filter(r -> Boolean.TRUE.equals(r.getIsActive()))
-                                                .filter(r -> actorIsRoot || !isAdminRoleView(r))
-                                                .toList());
+                List<RoleView> availableRoles = RbacCatalog.getAllSyntheticRoles().stream()
+                                .filter(r -> Boolean.TRUE.equals(r.getIsActive()))
+                                .filter(r -> actorIsRoot || !isAdminRoleView(r))
+                                .toList();
+                model.addAttribute("roles", availableRoles);
 
                 // Chỉ ADMIN mới được thấy lựa chọn vai trò ADMIN
                 model.addAttribute(
@@ -703,10 +893,11 @@ public class AccountController {
 
         @GetMapping("/{id}/edit")
         public String showEditForm(
-                        @PathVariable("id") Long id,
+                        @PathVariable("id") String idRef,
                         HttpSession session,
                         Model model) {
                 requireAdmin(session);
+                Long id = idCodec().decodeAccountOrThrow(idRef);
                 addLayoutAttributes(session, model);
 
                 User user = accountService.getAccountById(id);
@@ -735,12 +926,13 @@ public class AccountController {
 
         @PostMapping("/{id}/edit")
         public String updateAccount(
-                        @PathVariable("id") Long id,
+                        @PathVariable("id") String idRef,
                         @ModelAttribute AccountUpdateDTO dto,
                         HttpSession session,
                         Model model) {
 
                 requireAdmin(session);
+                Long id = idCodec().decodeAccountOrThrow(idRef);
                 User currentUser = (User) session.getAttribute("loggedInUser");
                 User existingTarget = accountService.getAccountById(id);
                 requireAccountWithinScope(session, existingTarget, true);
@@ -787,7 +979,7 @@ public class AccountController {
 
                 try {
                         accountService.updateAccount(id, dto);
-                        return "redirect:/accounts/" + id + "?success=updated";
+                        return "redirect:/accounts/" + idCodec().encodeAccount(id) + "?success=updated";
                 } catch (RuntimeException e) {
                         User user = accountService.getAccountById(id);
                         addLayoutAttributes(session, model);
@@ -808,7 +1000,9 @@ public class AccountController {
                                 ? new java.util.LinkedHashSet<>(dto.getManagedBranchIds())
                                 : RbacCatalog.getManagedBranchIds(user);
 
-                StaffProfile linkedStaff = staffProfileRepository.findByUser_UserId(user.getUserId()).orElse(null);
+                StaffProfile linkedStaff = isRootAdmin
+                                ? null
+                                : staffProfileRepository.findByUser_UserId(user.getUserId()).orElse(null);
                 boolean hasStaffProfile = linkedStaff != null;
                 boolean hasPatientProfile = user.getPatientProfiles() != null && !user.getPatientProfiles().isEmpty();
                 boolean isTargetPatient = !hasStaffProfile && (hasPatientProfile
@@ -886,11 +1080,28 @@ public class AccountController {
                                                 .toList()
                                 : branchRepository.findByIsActiveTrueOrderByBranchNameAsc());
                 model.addAttribute("selectedManagedBranchIds", selectedManagedBranchIds);
-                model.addAttribute("roles", RbacCatalog.getAllSyntheticRoles());
+                List<RoleView> allSyntheticRoles = RbacCatalog.getAllSyntheticRoles();
+                model.addAttribute("roles", allSyntheticRoles);
                 model.addAttribute("rolePermissions", rolePermissions);
                 model.addAttribute("effectivePermissions", effectivePermissions);
                 model.addAttribute("effectivePermissionIds", effectivePermissionIds);
                 model.addAttribute("customPermissionsEnabled", Boolean.TRUE.equals(user.getCustomPermissionsEnabled()));
+
+                Map<Long, List<PermissionModuleGroup>> rolePermissionGroupsMap = new java.util.LinkedHashMap<>();
+                for (RoleView rv : allSyntheticRoles) {
+                        if (rv == null || rv.getRoleId() == null) continue;
+                        Set<Long> rvPermIds = rv.getPermissions() == null ? Set.of()
+                                        : rv.getPermissions().stream()
+                                                        .filter(Objects::nonNull)
+                                                        .map(PermissionView::getPermissionId)
+                                                        .filter(Objects::nonNull)
+                                                        .collect(Collectors.toSet());
+                        boolean isCurrentRole = user.getRoles() != null && user.getRoles().contains(rv);
+                        Set<Long> activeIdsForRole = isCurrentRole ? effectivePermissionIds : rvPermIds;
+                        rolePermissionGroupsMap.put(rv.getRoleId(),
+                                        buildPermissionModuleGroups(rvPermIds, activeIdsForRole));
+                }
+                model.addAttribute("rolePermissionGroupsMap", rolePermissionGroupsMap);
                 model.addAttribute("roleLocked", roleLocked);
                 model.addAttribute("roleLockedReason", roleLockedReason);
                 model.addAttribute("isSelf", isSelf);
@@ -907,7 +1118,7 @@ public class AccountController {
 
         @PostMapping("/{id}/role")
         public String changeRole(
-                        @PathVariable Long id,
+                        @PathVariable("id") String idRef,
                         @ModelAttribute RoleUpdateDTO dto,
                         HttpSession session,
                         RedirectAttributes redirectAttributes) {
@@ -920,6 +1131,8 @@ public class AccountController {
                 }
 
                 requireAdmin(session);
+                Long id = idCodec().decodeAccountOrThrow(idRef);
+                String encodedId = idCodec().encodeAccount(id);
                 requireAccountWithinScope(session, accountService.getAccountById(id), true);
 
                 RoleView selectedRole = RbacCatalog.getAllSyntheticRoles().stream()
@@ -948,7 +1161,7 @@ public class AccountController {
                         redirectAttributes.addFlashAttribute(
                                         "errorMessage",
                                         "Bạn không thể tự hạ vai trò Quản trị viên của chính mình.");
-                        return "redirect:/accounts/" + id;
+                        return "redirect:/accounts/" + encodedId;
                 }
 
                 try {
@@ -959,10 +1172,10 @@ public class AccountController {
                                         Boolean.TRUE.equals(dto.getCustomPermissionsSubmitted()));
                 } catch (IllegalArgumentException e) {
                         redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
-                        return "redirect:/accounts/" + id;
+                        return "redirect:/accounts/" + encodedId;
                 }
 
-                return "redirect:/accounts/" + id + "?success=role";
+                return "redirect:/accounts/" + encodedId + "?success=role";
         }
 
         // =========================================================
@@ -972,7 +1185,7 @@ public class AccountController {
         @PostMapping({ "/{id}/toggle-status", "/{id}/status" })
         public String toggleStatus(
 
-                        @PathVariable("id") Long id,
+                        @PathVariable("id") String idRef,
 
                         HttpServletRequest request,
 
@@ -981,6 +1194,8 @@ public class AccountController {
                         RedirectAttributes redirectAttributes) {
 
                 requireAdmin(session);
+                Long id = idCodec().decodeAccountOrThrow(idRef);
+                String encodedId = idCodec().encodeAccount(id);
                 User targetAccount = accountService.getAccountById(id);
                 requireAccountWithinScope(session, targetAccount, true);
 
@@ -990,7 +1205,7 @@ public class AccountController {
                         redirectAttributes.addFlashAttribute(
                                         "errorMessage",
                                         "Bạn không thể tự khóa tài khoản của chính mình.");
-                        return "redirect:/accounts/" + id;
+                        return "redirect:/accounts/" + encodedId;
                 }
 
                 // Theo quy tắc Cơ sở chính chủ quản: chỉ Admin quản lý cơ sở chính (hoặc Admin
@@ -1001,26 +1216,27 @@ public class AccountController {
                                         "Tài khoản này có cơ sở chính thuộc chi nhánh khác. Chỉ Admin cơ sở chính mới có quyền khóa hoặc mở khóa tài khoản.");
                         String refererBlocked = request.getHeader("Referer");
                         if (refererBlocked != null && refererBlocked.contains("/accounts")
-                                        && !refererBlocked.matches(".*/accounts/\\d+.*")) {
+                                        && !refererBlocked.matches(".*/accounts/(?:uid_[^/?#]+|\\d+).*")) {
                                 return "redirect:/accounts";
                         }
-                        return "redirect:/accounts/" + id;
+                        return "redirect:/accounts/" + encodedId;
                 }
 
                 try {
                         accountService.toggleStatus(id);
                 } catch (IllegalArgumentException e) {
                         redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
-                        return "redirect:/accounts/" + id;
+                        return "redirect:/accounts/" + encodedId;
                 }
 
                 String referer = request.getHeader("Referer");
-                if (referer != null && referer.contains("/accounts") && !referer.matches(".*/accounts/\\d+.*")) {
+                if (referer != null && referer.contains("/accounts")
+                                && !referer.matches(".*/accounts/(?:uid_[^/?#]+|\\d+).*")) {
                         return "redirect:/accounts?success=status";
                 }
 
                 return "redirect:/accounts/"
-                                + id
+                                + encodedId
                                 + "?success=status";
         }
 
@@ -1211,8 +1427,9 @@ public class AccountController {
                 boolean editorIsSystemAdmin = isSystemAdmin(currentUser);
                 Set<Long> editorScopedIds = getScopedBranchIds(currentUser);
 
-                java.util.Optional<StaffProfile> linkedStaffOpt = staffProfileRepository
-                                .findByUserUserId(account.getUserId());
+                java.util.Optional<StaffProfile> linkedStaffOpt = rootAdmin
+                                ? java.util.Optional.empty()
+                                : staffProfileRepository.findByUserUserId(account.getUserId());
                 boolean linkedStaff = linkedStaffOpt.isPresent();
                 Long linkedStaffId = linkedStaff ? linkedStaffOpt.get().getStaffId() : null;
 

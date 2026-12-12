@@ -72,6 +72,89 @@
                     color: #0369a1;
                     box-shadow: 0 1px 3px rgba(2, 132, 199, 0.18);
                 }
+                /* READ-ONLY SUMMARY CARDS & TILES (ĐỒNG BỘ CHUẨN account/detail.html) */
+                .brn-section-card {
+                    background: #ffffff;
+                    border: 1px solid #e2e8f0;
+                    border-radius: 12px;
+                    overflow: hidden;
+                    margin-bottom: 16px;
+                }
+                .brn-section-card:last-child {
+                    margin-bottom: 0;
+                }
+                .brn-section-header {
+                    padding: 13px 20px;
+                    background: linear-gradient(90deg, #f0f9ff 0%, #eff6ff 100%);
+                    border-bottom: 1px solid #dbeafe;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    flex-wrap: wrap;
+                    gap: 10px;
+                }
+                .brn-section-title {
+                    font-size: 14.5px;
+                    font-weight: 700;
+                    color: #0369a1;
+                    margin: 0;
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                }
+                .brn-info-tile {
+                    background: #f8fafc;
+                    border: none;
+                    border-radius: 10px;
+                    padding: 15px 18px;
+                    height: 100%;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: center;
+                    transition: background-color 0.15s ease;
+                }
+                .brn-info-tile:hover {
+                    background: #f1f5f9;
+                }
+                .brn-info-tile__label {
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: #64748b;
+                    text-transform: uppercase;
+                    letter-spacing: 0.03em;
+                    margin-bottom: 5px;
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                }
+                .brn-info-tile__value {
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: #0f172a;
+                    word-break: break-word;
+                }
+                .brn-day-badge {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    min-width: 34px;
+                    height: 28px;
+                    padding: 0 8px;
+                    border-radius: 7px;
+                    font-size: 12px;
+                    font-weight: 700;
+                }
+                .brn-day-badge--on {
+                    background: #eff6ff;
+                    color: #1d4ed8;
+                    border: 1px solid #bfdbfe;
+                }
+                .brn-day-badge--off {
+                    background: #f1f5f9;
+                    color: #94a3b8;
+                    border: 1px solid #e2e8f0;
+                    text-decoration: line-through;
+                }
             </style>
 
             <div class="alert alert-success" th:if="${successMessage}" th:text="${successMessage}"></div>
@@ -109,45 +192,30 @@
                 </div>
             </section>
 
-            <!-- SỐ LIỆU GHẾ -->
-            <section class="stat-grid" aria-label="Thống kê ghế nha">
-                <article class="stat-card">
-                    <p class="stat-card__label">Tổng số ghế</p>
-                    <p class="stat-card__value" th:text="${totalChairs}">0</p>
-                    <span class="stat-card__icon"><i class="bi bi-heart-pulse" aria-hidden="true"></i></span>
-                </article>
-                <article class="stat-card">
-                    <p class="stat-card__label">Ghế trống</p>
-                    <p class="stat-card__value" th:text="${availableChairs}">0</p>
-                    <span class="stat-card__icon"><i class="bi bi-check-circle" aria-hidden="true"></i></span>
-                </article>
-                <article class="stat-card">
-                    <p class="stat-card__label">Đang khám</p>
-                    <p class="stat-card__value" th:text="${inUseChairs}">0</p>
-                    <span class="stat-card__icon"><i class="bi bi-person-check" aria-hidden="true"></i></span>
-                </article>
-                <article class="stat-card">
-                    <p class="stat-card__label">Bảo trì</p>
-                    <p class="stat-card__value" th:text="${maintenanceChairs}">0</p>
-                    <span class="stat-card__icon"><i class="bi bi-tools" aria-hidden="true"></i></span>
-                </article>
-            </section>
-
             <!-- TAB -->
             <section class="panel">
-                <!-- ĐIỀU HƯỚNG TAB: GỘP 2 TAB CHUẨN KHOA HỌC -->
-                <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-01] [Tab] Chuyển tab: Sơ đồ phòng &amp; ghế / Thông tin &amp; Cài đặt cơ sở | [Thuần FE] -->
+                <!-- ĐIỀU HƯỚNG 3 TAB GỌN SẠCH -->
+                <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-01] [Tab] Chuyển tab: Sơ đồ phòng &amp; ghế / Thông tin &amp; Cài đặt / Tài khoản Ngân hàng &amp; VietQR | [Thuần FE] -->
                 <ul class="nav nav-tabs mb-3" role="tablist">
                     <li class="nav-item" role="presentation">
                         <button class="nav-link active" id="tab-map" data-bs-toggle="tab" data-bs-target="#pane-map"
                                 type="button" role="tab" aria-controls="pane-map" aria-selected="true">
-                            <i class="bi bi-diagram-3" aria-hidden="true"></i> Sơ đồ phòng &amp; ghế
+                            <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Sơ đồ phòng &amp; ghế
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
                         <button class="nav-link" id="tab-settings" data-bs-toggle="tab" data-bs-target="#pane-settings"
                                 type="button" role="tab" aria-controls="pane-settings" aria-selected="false">
-                            <i class="bi bi-gear-fill" aria-hidden="true"></i> Thông tin &amp; Cài đặt cơ sở
+                            <i class="bi bi-sliders me-1" aria-hidden="true"></i>Thông tin &amp; Cài đặt
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-bank" data-bs-toggle="tab" data-bs-target="#pane-bank"
+                                type="button" role="tab" aria-controls="pane-bank" aria-selected="false">
+                            <i class="bi bi-bank me-1" aria-hidden="true"></i>Tài khoản Ngân hàng &amp; VietQR
+                            <span class="badge rounded-pill bg-primary-subtle text-primary ms-1"
+                                  th:if="${bankAccounts != null and !#lists.isEmpty(bankAccounts)}"
+                                  th:text="${#lists.size(bankAccounts)}">0</span>
                         </button>
                     </li>
                 </ul>
@@ -156,6 +224,30 @@
 
                     <!-- ============ TAB 1: SƠ ĐỒ PHÒNG & GHẾ (SCR-40.2) ============ -->
                     <div class="tab-pane fade show active" id="pane-map" role="tabpanel" aria-labelledby="tab-map">
+
+                        <!-- SỐ LIỆU GHẾ (Chỉ hiển thị trong Tab Sơ đồ phòng & ghế) -->
+                        <section class="stat-grid mb-3" aria-label="Thống kê ghế nha">
+                            <article class="stat-card">
+                                <p class="stat-card__label">Tổng số ghế</p>
+                                <p class="stat-card__value" th:text="${totalChairs}">0</p>
+                                <span class="stat-card__icon"><i class="bi bi-heart-pulse" aria-hidden="true"></i></span>
+                            </article>
+                            <article class="stat-card">
+                                <p class="stat-card__label">Ghế trống</p>
+                                <p class="stat-card__value" th:text="${availableChairs}">0</p>
+                                <span class="stat-card__icon"><i class="bi bi-check-circle" aria-hidden="true"></i></span>
+                            </article>
+                            <article class="stat-card">
+                                <p class="stat-card__label">Đang khám</p>
+                                <p class="stat-card__value" th:text="${inUseChairs}">0</p>
+                                <span class="stat-card__icon"><i class="bi bi-person-check" aria-hidden="true"></i></span>
+                            </article>
+                            <article class="stat-card">
+                                <p class="stat-card__label">Bảo trì</p>
+                                <p class="stat-card__value" th:text="${maintenanceChairs}">0</p>
+                                <span class="stat-card__icon"><i class="bi bi-tools" aria-hidden="true"></i></span>
+                            </article>
+                        </section>
 
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                             <div class="legend">
@@ -205,7 +297,7 @@
                                         <i class="bi bi-pencil" aria-hidden="true"></i> Sửa
                                     </button>
                                     <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-05] [Form] Xóa | [Nối BE: POST /admin/branches/{id}/rooms/{rid}/delete] -->
-                                    <form th:action="@{/admin/branches/{id}/rooms/{rid}/delete(id=${branch.branchId},rid=${room.roomId})}"
+                                    <form th:action="@{/admin/branches/{id}/rooms/{rid}/delete(id=${idCodec.encodeBranch(branch.branchId)},rid=${room.roomId})}"
                                           method="post" class="d-inline"
                                           onsubmit="return confirm('Xóa phòng này? Phòng phải không còn ghế nào.');">
                                         <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
@@ -246,173 +338,161 @@
                         </article>
                     </div>
 
-                    <!-- ============ TAB 2: GỘP THÔNG TIN, HÌNH ẢNH & CẤU HÌNH CƠ SỞ ============ -->
+                    <!-- ============ TAB 2: THÔNG TIN & CÀI ĐẶT CƠ SỞ (CHẾ ĐỘ XEM + MODAL CHỈNH SỬA) ============ -->
                     <div class="tab-pane fade" id="pane-settings" role="tabpanel" aria-labelledby="tab-settings">
-                        
-                        <div class="row g-3">
-                            <!-- CỘT TRÁI (col-xl-7): THÔNG TIN HÀNH CHÍNH & HÌNH ẢNH CƠ SỞ -->
-                            <div class="col-xl-7">
-                                <div class="card border rounded-3 p-3 shadow-xs bg-white h-100">
-                                    <h6 class="fw-bold text-dark mb-2.5 pb-2 border-bottom d-flex align-items-center gap-2" style="font-size: 15px;">
-                                        <i class="bi bi-info-circle-fill text-primary"></i>
-                                        <span>Thông tin hành chính &amp; Hình ảnh</span>
-                                    </h6>
-                                    <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-06] [Form] update | [Nối BE: POST /admin/branches/{id}/update] -->
-                                    <form th:action="@{/admin/branches/{id}/update(id=${branch.branchId})}"
-                                          th:object="${branch}" method="post" enctype="multipart/form-data">
-                                        <div class="row g-2">
-                                            <div class="col-sm-4">
-                                                <label class="form-label small fw-bold mb-1">Mã chi nhánh</label>
-                                                <input type="text" class="form-control form-control-sm" th:value="${branch.branchCode}" disabled>
-                                            </div>
-                                            <div class="col-sm-8">
-                                                <label for="infoName" class="form-label small fw-bold mb-1">Tên chi nhánh <span class="text-danger">*</span></label>
-                                                <input type="text" id="infoName" name="branchName" class="form-control form-control-sm"
-                                                       th:value="${branch.branchName}" maxlength="150" required>
-                                            </div>
-                                            <div class="col-12">
-                                                <label for="infoAddress" class="form-label small fw-bold mb-1">Địa chỉ <span class="text-danger">*</span></label>
-                                                <input type="text" id="infoAddress" name="address" class="form-control form-control-sm"
-                                                       th:value="${branch.address}" maxlength="255" required>
-                                            </div>
-                                            <div class="col-sm-6">
-                                                <label for="infoPhone" class="form-label small fw-bold mb-1">Số điện thoại</label>
-                                                <input type="tel" id="infoPhone" name="phone" class="form-control form-control-sm"
-                                                       pattern="^(\+84|0)[0-9]{9,10}$"
-                                                       title="SĐT gồm 10-11 số"
-                                                       th:value="${branch.phone}" maxlength="20">
-                                            </div>
-                                            <div class="col-sm-6">
-                                                <label for="infoEmail" class="form-label small fw-bold mb-1">Email</label>
-                                                <input type="email" id="infoEmail" name="email" class="form-control form-control-sm"
-                                                       th:value="${branch.email}" maxlength="100">
-                                            </div>
-                                            <div class="col-sm-6">
-                                                <label for="infoTaxCode" class="form-label small fw-bold mb-1">Mã số thuế</label>
-                                                <input type="text" id="infoTaxCode" name="taxCode" class="form-control form-control-sm"
-                                                       pattern="^([0-9]{10}|[0-9]{13}|[0-9]{10}-[0-9]{3})$"
-                                                       title="Mã số thuế gồm 10 hoặc 13 số"
-                                                       th:value="${branch.taxCode}" maxlength="20" placeholder="Ví dụ: 0101234567">
-                                            </div>
-                                            <div class="col-sm-6">
-                                                <label for="infoManager" class="form-label small fw-bold mb-1">Người quản lý cơ sở</label>
-                                                <select id="infoManager" name="managerUser.userId" class="form-select form-select-sm">
-                                                    <option value="">-- Chưa chỉ định --</option>
-                                                    <option th:each="m : ${managers}" th:value="${m.userId}"
-                                                            th:selected="${branch.managerUser != null and branch.managerUser.userId == m.userId}"
-                                                            th:text="${m.displayName}">Quản lý</option>
-                                                </select>
-                                            </div>
 
-                                            <!-- HÌNH ẢNH CƠ SỞ -->
-                                            <div class="col-12 mt-2">
-                                                <label for="infoImageFile" class="form-label small fw-bold mb-2">
-                                                    <i class="bi bi-image text-primary me-1"></i>Hình ảnh mặt tiền cơ sở
-                                                </label>
-                                                <div class="d-flex align-items-center gap-3 p-3 rounded border bg-light">
-                                                    <img id="detailBranchImagePreview"
-                                                         th:src="${branch.imageUrl != null and !#strings.isEmpty(branch.imageUrl) ? branch.imageUrl : '/uploads/images/storefont.png'}"
-                                                         th:alt="${branch.branchName}"
-                                                         style="width: 100px; height: 68px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1; flex-shrink: 0;">
-                                                    <div class="flex-grow-1">
-                                                        <input type="file" id="infoImageFile" name="imageFile" class="form-control form-control-sm mb-2"
-                                                               accept="image/jpeg,image/png,image/webp">
-                                                        <div class="text-muted" style="font-size: 11.5px;">
-                                                            JPG, PNG, WEBP (tối đa 5MB) hiển thị tại mục Ghé thăm cơ sở.
-                                                        </div>
+                        <!-- KHỐI 1: THÔNG TIN HÀNH CHÍNH & HÌNH ẢNH -->
+                        <section class="brn-section-card">
+                            <div class="brn-section-header">
+                                <h6 class="brn-section-title">
+                                    <i class="bi bi-building-fill text-primary"></i>
+                                    <span>Thông tin hành chính &amp; Hình ảnh cơ sở</span>
+                                </h6>
+                                <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-06] [Button] Chỉnh sửa thông tin | [Thuần FE (mở modal #editBranchInfoModal)] -->
+                                <button type="button" class="btn btn-outline-primary btn-sm fw-semibold px-3"
+                                        data-bs-toggle="modal" data-bs-target="#editBranchInfoModal">
+                                    <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Chỉnh sửa
+                                </button>
+                            </div>
+                            <div class="p-3 p-md-4">
+                                <div class="row g-3 align-items-stretch">
+                                    <div class="col-lg-9 d-flex flex-column">
+                                        <div class="row g-3 flex-grow-1" style="grid-auto-rows: 1fr;">
+                                            <!-- Hàng 1: 3 ô bằng nhau -->
+                                            <div class="col-sm-6 col-md-4">
+                                                <div class="brn-info-tile">
+                                                    <div class="brn-info-tile__label"><i class="bi bi-upc-scan"></i>Mã chi nhánh</div>
+                                                    <div class="brn-info-tile__value font-monospace text-primary" th:text="${branch.branchCode}">CN01</div>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-6 col-md-4">
+                                                <div class="brn-info-tile">
+                                                    <div class="brn-info-tile__label"><i class="bi bi-hospital"></i>Tên cơ sở</div>
+                                                    <div class="brn-info-tile__value" th:text="${branch.branchName}">Chi nhánh</div>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-12 col-md-4">
+                                                <div class="brn-info-tile">
+                                                    <div class="brn-info-tile__label"><i class="bi bi-person-badge"></i>Người quản lý cơ sở</div>
+                                                    <div class="brn-info-tile__value">
+                                                        <span th:if="${branch.managerUser != null}"
+                                                              class="badge rounded-pill px-2 py-1 fw-semibold"
+                                                              style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 12.5px;"
+                                                              th:text="${managerDisplayMap != null and managerDisplayMap.containsKey(branch.managerUser.userId) ? managerDisplayMap[branch.managerUser.userId] : branch.managerUser.username}">Quản lý</span>
+                                                        <span th:if="${branch.managerUser == null}" class="text-muted fw-normal">Chưa chỉ định</span>
                                                     </div>
                                                 </div>
                                             </div>
+                                            <!-- Hàng 2: 3 ô bằng nhau thẳng hàng -->
+                                            <div class="col-sm-6 col-md-4">
+                                                <div class="brn-info-tile">
+                                                    <div class="brn-info-tile__label"><i class="bi bi-telephone"></i>Số điện thoại</div>
+                                                    <div class="brn-info-tile__value" th:text="${branch.phone != null and !#strings.isEmpty(branch.phone) ? branch.phone : 'Chưa cập nhật'}">—</div>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-6 col-md-4">
+                                                <div class="brn-info-tile">
+                                                    <div class="brn-info-tile__label"><i class="bi bi-envelope"></i>Email liên hệ</div>
+                                                    <div class="brn-info-tile__value" th:text="${branch.email != null and !#strings.isEmpty(branch.email) ? branch.email : 'Chưa cập nhật'}">—</div>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-12 col-md-4">
+                                                <div class="brn-info-tile">
+                                                    <div class="brn-info-tile__label"><i class="bi bi-receipt"></i>Mã số thuế</div>
+                                                    <div class="brn-info-tile__value font-monospace" th:text="${branch.taxCode != null and !#strings.isEmpty(branch.taxCode) ? branch.taxCode : 'Chưa cập nhật'}">—</div>
+                                                </div>
+                                            </div>
+                                            <!-- Hàng 3: Địa chỉ full ngang gọn gàng -->
+                                            <div class="col-12">
+                                                <div class="brn-info-tile">
+                                                    <div class="brn-info-tile__label"><i class="bi bi-geo-alt"></i>Địa chỉ cơ sở</div>
+                                                    <div class="brn-info-tile__value" th:text="${branch.address != null and !#strings.isEmpty(branch.address) ? branch.address : 'Chưa cập nhật'}">Địa chỉ</div>
+                                                </div>
+                                            </div>
                                         </div>
-                                        <div class="mt-3">
-                                            <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-07] [Button] Lưu thông tin cơ sở | [Nối BE: Submit form] -->
-                                            <button type="submit" class="btn btn-primary btn-sm fw-bold px-3">
-                                                <i class="bi bi-save me-1" aria-hidden="true"></i> Lưu thông tin cơ sở
-                                            </button>
+                                    </div>
+                                    <div class="col-lg-3">
+                                        <div class="brn-info-tile d-flex flex-column">
+                                            <div class="brn-info-tile__label mb-2"><i class="bi bi-image"></i>Ảnh mặt tiền cơ sở</div>
+                                            <div class="rounded-3 overflow-hidden border bg-white flex-grow-1" style="min-height: 170px;">
+                                                <img th:src="${branch.imageUrl != null and !#strings.isEmpty(branch.imageUrl) ? branch.imageUrl : '/uploads/images/storefont.png'}"
+                                                     th:alt="${branch.branchName}"
+                                                     style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                                            </div>
+                                            <div class="text-muted small mt-2">
+                                                Hiển thị tại mục <strong>Ghé thăm cơ sở</strong> trên trang chủ.
+                                            </div>
                                         </div>
-                                    </form>
+                                    </div>
                                 </div>
                             </div>
+                        </section>
 
-                            <!-- CỘT PHẢI (col-xl-5): CẤU HÌNH MẠNG WIFI CHẤM CÔNG & GIỜ MỞ CỬA -->
-                            <div class="col-xl-5">
-                                <div class="card border rounded-3 p-3 shadow-xs bg-white h-100">
-                                    <h6 class="fw-bold text-dark mb-3 pb-2 border-bottom d-flex align-items-center gap-2" style="font-size: 15px;">
-                                        <i class="bi bi-wifi text-primary"></i>
-                                        <span>Cấu hình Wifi &amp; Giờ làm việc</span>
-                                    </h6>
-                                    <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-08] [Form] branchConfigForm | [Nối BE: POST /admin/branches/{id}/config] -->
-                                    <form id="branchConfigForm" th:action="@{/admin/branches/{id}/config(id=${branch.branchId})}"
-                                          th:object="${config}" method="post">
-                                        <div class="row g-2">
-                                            <div class="col-12">
-                                                <label for="allowedIpRange" class="form-label small fw-bold mb-1">Dải IP Wifi chấm công</label>
-                                                <input type="text" id="allowedIpRange" th:field="*{allowedIpRange}"
-                                                       class="form-control form-control-sm" maxlength="255"
-                                                       placeholder="Ví dụ: 192.168.1.0/24, 14.232.112.*">
-                                                <div class="text-muted" style="font-size: 11px; margin-top: 2px;">
-                                                    Nhân viên chỉ chấm công được khi nối dải IP này.
-                                                </div>
+                        <!-- KHỐI 2: CẤU HÌNH WIFI CHẤM CÔNG & GIỜ LÀM VIỆC -->
+                        <section class="brn-section-card"
+                                 th:with="wdRaw=${',' + #strings.replace(branch.workingDays != null and !#strings.isEmpty(branch.workingDays) ? branch.workingDays : '2,3,4,5,6,7,CN', ' ', '') + ','}">
+                            <div class="brn-section-header">
+                                <h6 class="brn-section-title">
+                                    <i class="bi bi-wifi text-primary"></i>
+                                    <span>Cấu hình WiFi chấm công &amp; Giờ làm việc</span>
+                                </h6>
+                                <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-07] [Button] Cấu hình WiFi & Giờ | [Thuần FE (mở modal #editBranchConfigModal)] -->
+                                <button type="button" class="btn btn-outline-primary btn-sm fw-semibold px-3"
+                                        data-bs-toggle="modal" data-bs-target="#editBranchConfigModal">
+                                    <i class="bi bi-gear me-1" aria-hidden="true"></i>Cấu hình
+                                </button>
+                            </div>
+                            <div class="p-3 p-md-4">
+                                <div class="row g-3">
+                                    <div class="col-lg-4">
+                                        <div class="brn-info-tile">
+                                            <div class="brn-info-tile__label"><i class="bi bi-router"></i>Dải IP WiFi chấm công</div>
+                                            <div class="brn-info-tile__value mt-1">
+                                                <span th:if="${branch.allowedIpRange != null and !#strings.isEmpty(branch.allowedIpRange)}"
+                                                      class="badge font-monospace px-3 py-2"
+                                                      style="background: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd; font-size: 13px; white-space: normal; text-align: left;"
+                                                      th:text="${branch.allowedIpRange}">192.168.1.0/24</span>
+                                                <span th:if="${branch.allowedIpRange == null or #strings.isEmpty(branch.allowedIpRange)}"
+                                                      class="text-muted fw-normal">Không giới hạn IP</span>
                                             </div>
-                                            <div class="col-6">
-                                                <label for="openingTime" class="form-label small fw-bold mb-1">Giờ mở cửa</label>
-                                                <input type="time" id="openingTime" th:field="*{openingTime}" class="form-control form-control-sm">
-                                            </div>
-                                            <div class="col-6">
-                                                <label for="closingTime" class="form-label small fw-bold mb-1">Giờ đóng cửa</label>
-                                                <input type="time" id="closingTime" th:field="*{closingTime}" class="form-control form-control-sm">
-                                            </div>
-                                            <div class="col-12 mt-2">
-                                                <label class="form-label small fw-bold mb-1">Ngày làm việc trong tuần</label>
-                                                <input type="hidden" id="workingDays" th:field="*{workingDays}">
-                                                <div class="working-days-grid" id="workingDaysPicker" role="group" aria-label="Chọn các ngày làm việc trong tuần">
-                                                    <div>
-                                                        <input type="checkbox" class="d-none working-day-check" id="wd-2" value="2">
-                                                        <label class="working-day-pill w-100" for="wd-2" title="Thứ 2">T2</label>
-                                                    </div>
-                                                    <div>
-                                                        <input type="checkbox" class="d-none working-day-check" id="wd-3" value="3">
-                                                        <label class="working-day-pill w-100" for="wd-3" title="Thứ 3">T3</label>
-                                                    </div>
-                                                    <div>
-                                                        <input type="checkbox" class="d-none working-day-check" id="wd-4" value="4">
-                                                        <label class="working-day-pill w-100" for="wd-4" title="Thứ 4">T4</label>
-                                                    </div>
-                                                    <div>
-                                                        <input type="checkbox" class="d-none working-day-check" id="wd-5" value="5">
-                                                        <label class="working-day-pill w-100" for="wd-5" title="Thứ 5">T5</label>
-                                                    </div>
-                                                    <div>
-                                                        <input type="checkbox" class="d-none working-day-check" id="wd-6" value="6">
-                                                        <label class="working-day-pill w-100" for="wd-6" title="Thứ 6">T6</label>
-                                                    </div>
-                                                    <div>
-                                                        <input type="checkbox" class="d-none working-day-check" id="wd-7" value="7">
-                                                        <label class="working-day-pill w-100" for="wd-7" title="Thứ 7">T7</label>
-                                                    </div>
-                                                    <div>
-                                                        <input type="checkbox" class="d-none working-day-check" id="wd-CN" value="CN">
-                                                        <label class="working-day-pill w-100" for="wd-CN" title="Chủ nhật">CN</label>
-                                                    </div>
-                                                </div>
-                                                <div id="workingDaysSummary" class="text-muted mt-1" style="font-size: 11.5px;"></div>
-                                                <div id="workingDaysError" class="text-danger small mt-1 d-none">
-                                                    <i class="bi bi-exclamation-circle me-1"></i>Vui lòng chọn ít nhất 1 ngày làm việc.
-                                                </div>
-                                            </div>
+                                            <div class="text-muted small mt-2">Áp dụng kiểm tra mạng WiFi khi nhân sự chấm công.</div>
                                         </div>
-                                        <div class="mt-3">
-                                            <button type="submit" class="btn btn-outline-primary btn-sm fw-bold px-3">
-                                                <i class="bi bi-save me-1" aria-hidden="true"></i> Lưu cấu hình Wifi &amp; Giờ làm việc
-                                            </button>
+                                    </div>
+                                    <div class="col-lg-3">
+                                        <div class="brn-info-tile">
+                                            <div class="brn-info-tile__label"><i class="bi bi-clock"></i>Giờ mở – đóng cửa</div>
+                                            <div class="brn-info-tile__value mt-1 d-flex align-items-center gap-2">
+                                                <span class="badge px-3 py-2"
+                                                      style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 13.5px;"
+                                                      th:text="${(branch.openingTime != null ? #temporals.format(branch.openingTime, 'HH:mm') : '08:00') + ' – ' + (branch.closingTime != null ? #temporals.format(branch.closingTime, 'HH:mm') : '20:00')}">08:00 – 20:00</span>
+                                            </div>
+                                            <div class="text-muted small mt-2">Khung giờ hoạt động tiêu chuẩn của cơ sở.</div>
                                         </div>
-                                    </form>
+                                    </div>
+                                    <div class="col-lg-5">
+                                        <div class="brn-info-tile">
+                                            <div class="brn-info-tile__label"><i class="bi bi-calendar-week"></i>Ngày làm việc trong tuần</div>
+                                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                                <span class="brn-day-badge" th:classappend="${#strings.contains(wdRaw, ',2,')} ? 'brn-day-badge--on' : 'brn-day-badge--off'">T2</span>
+                                                <span class="brn-day-badge" th:classappend="${#strings.contains(wdRaw, ',3,')} ? 'brn-day-badge--on' : 'brn-day-badge--off'">T3</span>
+                                                <span class="brn-day-badge" th:classappend="${#strings.contains(wdRaw, ',4,')} ? 'brn-day-badge--on' : 'brn-day-badge--off'">T4</span>
+                                                <span class="brn-day-badge" th:classappend="${#strings.contains(wdRaw, ',5,')} ? 'brn-day-badge--on' : 'brn-day-badge--off'">T5</span>
+                                                <span class="brn-day-badge" th:classappend="${#strings.contains(wdRaw, ',6,')} ? 'brn-day-badge--on' : 'brn-day-badge--off'">T6</span>
+                                                <span class="brn-day-badge" th:classappend="${#strings.contains(wdRaw, ',7,')} ? 'brn-day-badge--on' : 'brn-day-badge--off'">T7</span>
+                                                <span class="brn-day-badge" th:classappend="${#strings.contains(wdRaw, ',CN,')} ? 'brn-day-badge--on' : 'brn-day-badge--off'">CN</span>
+                                            </div>
+                                            <div class="text-muted small mt-2">Dùng để kiểm soát mở lịch hẹn và tiếp đón bệnh nhân.</div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        </section>
 
-                        <!-- HÀNG 2: TÀI KHOẢN NGÂN HÀNG & VIETQR NHẬN TIỀN CỦA CHI NHÁNH (ĐỒNG BỘ CHUẨN BẢNG CƠ SỞ) -->
-                        <section class="dv-grid-card mt-4">
+                    </div>
+
+                    <!-- ============ TAB 3: TÀI KHOẢN NGÂN HÀNG & MÃ VIETQR NHẬN TIỀN ============ -->
+                    <div class="tab-pane fade" id="pane-bank" role="tabpanel" aria-labelledby="tab-bank">
+                        <section class="dv-grid-card">
                             <div class="dv-grid-topbar">
                                 <div class="d-flex flex-column gap-1">
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -567,7 +647,7 @@
                                                     <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                                                     <input type="hidden" name="branchId" th:value="${branch.branchId}">
                                                     <input type="hidden" name="active" th:value="${!acc.isActive}">
-                                                    <input type="hidden" name="returnUrl" th:value="'/admin/branches/' + ${branch.branchId} + '#pane-settings'">
+                                                    <input type="hidden" name="returnUrl" th:value="'/admin/branches/' + ${idCodec.encodeBranch(branch.branchId)} + '#pane-bank'">
                                                     <button th:if="${acc.isActive}" type="submit" class="dv-equal-btn-secondary"
                                                             onclick="return confirm('Bạn có chắc chắn muốn NGỪNG SỬ DỤNG tài khoản này?')"
                                                             title="Ngừng sử dụng">
@@ -589,7 +669,7 @@
                                                       onsubmit="return confirm('Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản chưa phát sinh giao dịch này?')">
                                                     <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                                                     <input type="hidden" name="branchId" th:value="${branch.branchId}">
-                                                    <input type="hidden" name="returnUrl" th:value="'/admin/branches/' + ${branch.branchId} + '#pane-settings'">
+                                                    <input type="hidden" name="returnUrl" th:value="'/admin/branches/' + ${idCodec.encodeBranch(branch.branchId)} + '#pane-bank'">
                                                     <button type="submit" class="dv-equal-btn-secondary text-danger border-danger-subtle" title="Xóa tài khoản tạo nhầm">
                                                         <i class="bi bi-trash"></i>
                                                         <span>Xóa</span>
@@ -627,12 +707,182 @@
 </div>
 
 
+<!-- ============ MODAL: CHỈNH SỬA THÔNG TIN CƠ SỞ ============ -->
+<!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-26] [Modal] Chỉnh sửa thông tin cơ sở | [Thuần FE (mở modal) -> Nối BE: POST /admin/branches/{id}/update] -->
+<div class="modal fade" id="editBranchInfoModal" tabindex="-1" aria-labelledby="editBranchInfoModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form class="modal-content border-0 shadow-lg" th:action="@{/admin/branches/{id}/update(id=${idCodec.encodeBranch(branch.branchId)})}"
+              th:object="${branch}" method="post" enctype="multipart/form-data">
+            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold" id="editBranchInfoModalLabel">
+                    <i class="bi bi-building-gear me-2"></i>Chỉnh sửa thông tin cơ sở
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="row g-3">
+                    <div class="col-sm-4">
+                        <label class="form-label small fw-bold mb-1">Mã chi nhánh</label>
+                        <input type="text" class="form-control bg-light" th:value="${branch.branchCode}" disabled>
+                    </div>
+                    <div class="col-sm-8">
+                        <label for="infoName" class="form-label small fw-bold mb-1">Tên chi nhánh <span class="text-danger">*</span></label>
+                        <input type="text" id="infoName" name="branchName" class="form-control"
+                               th:value="${branch.branchName}" maxlength="150" required>
+                    </div>
+                    <div class="col-12">
+                        <label for="infoAddress" class="form-label small fw-bold mb-1">Địa chỉ <span class="text-danger">*</span></label>
+                        <input type="text" id="infoAddress" name="address" class="form-control"
+                               th:value="${branch.address}" maxlength="255" required>
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="infoPhone" class="form-label small fw-bold mb-1">Số điện thoại</label>
+                        <input type="tel" id="infoPhone" name="phone" class="form-control"
+                               pattern="^(\+84|0)[0-9]{9,10}$"
+                               title="SĐT gồm 10-11 số"
+                               th:value="${branch.phone}" maxlength="20">
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="infoEmail" class="form-label small fw-bold mb-1">Email</label>
+                        <input type="email" id="infoEmail" name="email" class="form-control"
+                               th:value="${branch.email}" maxlength="100">
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="infoTaxCode" class="form-label small fw-bold mb-1">Mã số thuế</label>
+                        <input type="text" id="infoTaxCode" name="taxCode" class="form-control font-monospace"
+                               pattern="^([0-9]{10}|[0-9]{13}|[0-9]{10}-[0-9]{3})$"
+                               title="Mã số thuế gồm 10 hoặc 13 số"
+                               th:value="${branch.taxCode}" maxlength="20" placeholder="Ví dụ: 0101234567">
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="infoManager" class="form-label small fw-bold mb-1">Người quản lý cơ sở</label>
+                        <select id="infoManager" name="managerUser.userId" class="form-select">
+                            <option value="">-- Chưa chỉ định --</option>
+                            <option th:each="m : ${managers}" th:value="${m.userId}"
+                                    th:selected="${branch.managerUser != null and branch.managerUser.userId == m.userId}"
+                                    th:text="${m.displayName}">Quản lý</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label for="infoImageFile" class="form-label small fw-bold mb-1">
+                            <i class="bi bi-image text-primary me-1"></i>Hình ảnh mặt tiền cơ sở
+                        </label>
+                        <div class="d-flex align-items-center gap-3 p-3 rounded-3 border bg-light">
+                            <img id="detailBranchImagePreview"
+                                 th:src="${branch.imageUrl != null and !#strings.isEmpty(branch.imageUrl) ? branch.imageUrl : '/uploads/images/storefont.png'}"
+                                 th:alt="${branch.branchName}"
+                                 style="width: 112px; height: 74px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1; flex-shrink: 0;">
+                            <div class="flex-grow-1">
+                                <input type="file" id="infoImageFile" name="imageFile" class="form-control form-control-sm mb-2"
+                                       accept="image/jpeg,image/png,image/webp">
+                                <div class="text-muted small">
+                                    Hỗ trợ JPG, PNG, WEBP (tối đa 5MB). Ảnh hiển thị tại mục Ghé thăm cơ sở.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy bỏ</button>
+                <button type="submit" class="btn btn-primary fw-bold px-4">
+                    <i class="bi bi-save me-1" aria-hidden="true"></i>Lưu thông tin cơ sở
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ============ MODAL: CẤU HÌNH WIFI & GIỜ LÀM VIỆC ============ -->
+<!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-27] [Modal] Cấu hình WiFi & Giờ làm việc | [Thuần FE (mở modal) -> Nối BE: POST /admin/branches/{id}/config] -->
+<div class="modal fade" id="editBranchConfigModal" tabindex="-1" aria-labelledby="editBranchConfigModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content border-0 shadow-lg" id="branchConfigForm"
+              th:action="@{/admin/branches/{id}/config(id=${idCodec.encodeBranch(branch.branchId)})}"
+              th:object="${config}" method="post">
+            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold" id="editBranchConfigModalLabel">
+                    <i class="bi bi-wifi me-2"></i>Cấu hình WiFi &amp; Giờ làm việc
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label for="allowedIpRange" class="form-label small fw-bold mb-1">Dải IP WiFi chấm công</label>
+                        <input type="text" id="allowedIpRange" th:field="*{allowedIpRange}"
+                               class="form-control font-monospace" maxlength="255"
+                               placeholder="Ví dụ: 192.168.1.0/24, 14.232.112.*">
+                        <div class="text-muted small mt-1">
+                            Hỗ trợ IPv4, wildcard (<code>14.232.112.*</code>), CIDR (<code>192.168.1.0/24</code>). Để trống nếu không giới hạn.
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="openingTime" class="form-label small fw-bold mb-1">Giờ mở cửa</label>
+                        <input type="time" id="openingTime" th:field="*{openingTime}" class="form-control">
+                    </div>
+                    <div class="col-sm-6">
+                        <label for="closingTime" class="form-label small fw-bold mb-1">Giờ đóng cửa</label>
+                        <input type="time" id="closingTime" th:field="*{closingTime}" class="form-control">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-bold mb-2">Ngày làm việc trong tuần</label>
+                        <input type="hidden" id="workingDays" th:field="*{workingDays}">
+                        <div class="working-days-grid" id="workingDaysPicker" role="group" aria-label="Chọn các ngày làm việc trong tuần">
+                            <div>
+                                <input type="checkbox" class="d-none working-day-check" id="wd-2" value="2">
+                                <label class="working-day-pill w-100" for="wd-2" title="Thứ 2">T2</label>
+                            </div>
+                            <div>
+                                <input type="checkbox" class="d-none working-day-check" id="wd-3" value="3">
+                                <label class="working-day-pill w-100" for="wd-3" title="Thứ 3">T3</label>
+                            </div>
+                            <div>
+                                <input type="checkbox" class="d-none working-day-check" id="wd-4" value="4">
+                                <label class="working-day-pill w-100" for="wd-4" title="Thứ 4">T4</label>
+                            </div>
+                            <div>
+                                <input type="checkbox" class="d-none working-day-check" id="wd-5" value="5">
+                                <label class="working-day-pill w-100" for="wd-5" title="Thứ 5">T5</label>
+                            </div>
+                            <div>
+                                <input type="checkbox" class="d-none working-day-check" id="wd-6" value="6">
+                                <label class="working-day-pill w-100" for="wd-6" title="Thứ 6">T6</label>
+                            </div>
+                            <div>
+                                <input type="checkbox" class="d-none working-day-check" id="wd-7" value="7">
+                                <label class="working-day-pill w-100" for="wd-7" title="Thứ 7">T7</label>
+                            </div>
+                            <div>
+                                <input type="checkbox" class="d-none working-day-check" id="wd-CN" value="CN">
+                                <label class="working-day-pill w-100" for="wd-CN" title="Chủ nhật">CN</label>
+                            </div>
+                        </div>
+                        <div id="workingDaysSummary" class="text-muted small mt-2"></div>
+                        <div id="workingDaysError" class="text-danger small mt-1 d-none">
+                            <i class="bi bi-exclamation-circle me-1"></i>Vui lòng chọn ít nhất 1 ngày làm việc.
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy bỏ</button>
+                <button type="submit" class="btn btn-primary fw-bold px-4">
+                    <i class="bi bi-save me-1" aria-hidden="true"></i>Lưu cấu hình
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- ============ MODAL: PHÒNG (thêm / sửa dùng chung) ============ -->
 <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-14] [Modal] Thêm phòng khám | [Thuần FE (mở modal) -> Nối BE: POST /admin/branches/{id}/rooms] -->
 <div class="modal fade" id="roomModal" tabindex="-1" aria-labelledby="roomModalTitle" aria-hidden="true">
     <div class="modal-dialog">
         <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-15] [Form] roomForm | [Nối BE: POST /admin/branches/{id}/rooms] -->
-        <form class="modal-content" id="roomForm" method="post" th:action="@{/admin/branches/{id}/rooms(id=${branch.branchId})}">
+        <form class="modal-content" id="roomForm" method="post" th:action="@{/admin/branches/{id}/rooms(id=${idCodec.encodeBranch(branch.branchId)})}">
             <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
             <div class="modal-header">
                 <h5 class="modal-title" id="roomModalTitle">Thêm phòng khám</h5>
@@ -693,7 +943,7 @@
 <div class="modal fade" id="chairModal" tabindex="-1" aria-labelledby="chairModalTitle" aria-hidden="true">
     <div class="modal-dialog">
         <!-- [ROLE:ADMIN | branch/detail.html] [BRN-DTL-18] [Form] Lưu ghế | [Nối BE: POST /admin/branches/{id}/chairs] -->
-        <form class="modal-content" id="chairForm" method="post" th:action="@{/admin/branches/{id}/chairs(id=${branch.branchId})}">
+        <form class="modal-content" id="chairForm" method="post" th:action="@{/admin/branches/{id}/chairs(id=${idCodec.encodeBranch(branch.branchId)})}">
             <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
             <div class="modal-header">
                 <h5 class="modal-title" id="chairModalTitle">Thêm ghế nha</h5>
@@ -752,7 +1002,7 @@
             <form th:action="@{/admin/bank-accounts/create}" method="post">
                 <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                 <input type="hidden" name="branchId" th:value="${branch.branchId}">
-                <input type="hidden" name="returnUrl" th:value="'/admin/branches/' + ${branch.branchId} + '#pane-settings'">
+                <input type="hidden" name="returnUrl" th:value="'/admin/branches/' + ${idCodec.encodeBranch(branch.branchId)} + '#pane-bank'">
                 <div class="modal-header bg-primary text-white">
                     <h5 class="modal-title" id="createBranchAccountModalLabel">
                         <i class="bi bi-bank me-2"></i>Thêm tài khoản ngân hàng nhận tiền (VietQR)
@@ -844,7 +1094,7 @@
             <form id="editBranchAccountForm" th:action="@{/admin/bank-accounts/0/update}" method="post">
                 <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                 <input type="hidden" id="editBranchIdHidden" name="branchId" th:value="${branch.branchId}">
-                <input type="hidden" name="returnUrl" th:value="'/admin/branches/' + ${branch.branchId} + '#pane-settings'">
+                <input type="hidden" name="returnUrl" th:value="'/admin/branches/' + ${idCodec.encodeBranch(branch.branchId)} + '#pane-bank'">
                 <div class="modal-header bg-primary text-white">
                     <h5 class="modal-title" id="editBranchAccountModalLabel">
                         <i class="bi bi-pencil-square me-2"></i>Chỉnh sửa tài khoản ngân hàng
@@ -924,7 +1174,7 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script th:inline="javascript">
     (function () {
-        var base = /*[[@{/admin/branches/{id}(id=${branch.branchId})}]]*/ '/admin/branches/1';
+        var base = /*[[@{/admin/branches/{id}(id=${idCodec.encodeBranch(branch.branchId)})}]]*/ '/admin/branches/1';
 
         // Preview ảnh cơ sở khi chọn file mới
         var infoImageFile = document.getElementById('infoImageFile');
@@ -1020,17 +1270,18 @@
         // Tự động duy trì và mở đúng tab sau khi lưu hoặc theo URL Hash
         var activeTabPane = /*[[${activeTabPane}]]*/ null;
         var hash = activeTabPane ? '#' + activeTabPane : window.location.hash;
-        if (hash === '#pane-settings' || hash === '#pane-info' || hash === '#pane-config') {
-            var tabBtn = document.getElementById('tab-settings');
+        var tabMap = {
+            '#pane-map': 'tab-map',
+            '#pane-settings': 'tab-settings',
+            '#pane-info': 'tab-settings',
+            '#pane-wifi': 'tab-settings',
+            '#pane-config': 'tab-settings',
+            '#pane-bank': 'tab-bank'
+        };
+        if (hash && tabMap[hash]) {
+            var tabBtn = document.getElementById(tabMap[hash]);
             if (tabBtn && typeof bootstrap !== 'undefined' && bootstrap.Tab) {
-                var tab = new bootstrap.Tab(tabBtn);
-                tab.show();
-            }
-        } else if (hash === '#pane-map') {
-            var tabBtn = document.getElementById('tab-map');
-            if (tabBtn && typeof bootstrap !== 'undefined' && bootstrap.Tab) {
-                var tab = new bootstrap.Tab(tabBtn);
-                tab.show();
+                new bootstrap.Tab(tabBtn).show();
             }
         }
 

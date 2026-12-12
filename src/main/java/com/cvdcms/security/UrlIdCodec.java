@@ -23,10 +23,20 @@ public class UrlIdCodec {
     private static final String DOMAIN_VISIT = "CV_VISIT";
     private static final String DOMAIN_PATIENT = "CV_PATIE";
     private static final String DOMAIN_EMR = "CV_EMR__";
+    private static final String DOMAIN_ACCOUNT = "CV_USER_";
+    private static final String DOMAIN_STAFF = "CV_STAFF";
+    private static final String DOMAIN_BRANCH = "CV_BRNCH";
+    private static final String DOMAIN_NEWS = "CV_NEWS_";
+    private static final String DOMAIN_LEAVE = "CV_LEAVE";
 
     private static final String PREFIX_VISIT = "vid_";
     private static final String PREFIX_PATIENT = "pid_";
     private static final String PREFIX_EMR = "emr_";
+    private static final String PREFIX_ACCOUNT = "uid_";
+    private static final String PREFIX_STAFF = "sid_";
+    private static final String PREFIX_BRANCH = "bid_";
+    private static final String PREFIX_NEWS = "nid_";
+    private static final String PREFIX_LEAVE = "lid_";
 
     private static final int TOKEN_BODY_LENGTH = 22;
     private static final Base64.Encoder URL_ENCODER = Base64.getUrlEncoder().withoutPadding();
@@ -90,6 +100,66 @@ public class UrlIdCodec {
 
     public Long decodeEmrOrNull(String ref) {
         return decodeOrNull(PREFIX_EMR, DOMAIN_EMR, ref);
+    }
+
+    public String encodeAccount(Long userId) {
+        return encode(PREFIX_ACCOUNT, DOMAIN_ACCOUNT, userId);
+    }
+
+    public Long decodeAccountOrThrow(String ref) {
+        return decodeOrThrow(PREFIX_ACCOUNT, DOMAIN_ACCOUNT, ref);
+    }
+
+    public Long decodeAccountOrNull(String ref) {
+        return decodeOrNull(PREFIX_ACCOUNT, DOMAIN_ACCOUNT, ref);
+    }
+
+    public String encodeStaff(Long staffId) {
+        return encode(PREFIX_STAFF, DOMAIN_STAFF, staffId);
+    }
+
+    public Long decodeStaffOrThrow(String ref) {
+        return decodeOrThrow(PREFIX_STAFF, DOMAIN_STAFF, ref);
+    }
+
+    public Long decodeStaffOrNull(String ref) {
+        return decodeOrNull(PREFIX_STAFF, DOMAIN_STAFF, ref);
+    }
+
+    public String encodeBranch(Long branchId) {
+        return encode(PREFIX_BRANCH, DOMAIN_BRANCH, branchId);
+    }
+
+    public Long decodeBranchOrThrow(String ref) {
+        return decodeOrThrow(PREFIX_BRANCH, DOMAIN_BRANCH, ref);
+    }
+
+    public Long decodeBranchOrNull(String ref) {
+        return decodeOrNull(PREFIX_BRANCH, DOMAIN_BRANCH, ref);
+    }
+
+    public String encodeNews(Long newsId) {
+        return encode(PREFIX_NEWS, DOMAIN_NEWS, newsId);
+    }
+
+    public Long decodeNewsOrThrow(String ref) {
+        return decodeOrThrow(PREFIX_NEWS, DOMAIN_NEWS, ref);
+    }
+
+    public Long decodeNewsOrNull(String ref) {
+        return decodeOrNull(PREFIX_NEWS, DOMAIN_NEWS, ref);
+    }
+
+    public String encodeLeave(Long leaveId) {
+        return encode(PREFIX_LEAVE, DOMAIN_LEAVE, leaveId);
+    }
+
+    public Long decodeLeaveOrThrow(String ref) {
+        return decodeOrThrow(PREFIX_LEAVE, DOMAIN_LEAVE, ref);
+    }
+
+    public Long decodeLeaveOrNull(String ref) {
+        return decodeOrNull(PREFIX_LEAVE, DOMAIN_LEAVE, ref);
     }
 
     private String encode(String prefix, String domainTag8Bytes, Long id) {

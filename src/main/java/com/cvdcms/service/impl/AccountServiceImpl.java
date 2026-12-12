@@ -161,6 +161,12 @@ public class AccountServiceImpl implements AccountService {
             throw new IllegalArgumentException("Vai trò này đang bị vô hiệu hóa.");
         }
 
+        // Admin tổng chỉ được khởi tạo trực tiếp trong DB; mọi tài khoản ADMIN tạo trên UI là Admin phụ (bắt buộc gắn ít nhất 1 chi nhánh)
+        if (isAdminRole(roleDef) && dto.getBranchId() == null) {
+            throw new IllegalArgumentException(
+                    "Tài khoản Admin phụ (Quản trị cơ sở) bắt buộc phải chọn chi nhánh chính. Admin tổng chỉ được khởi tạo sẵn trong cơ sở dữ liệu.");
+        }
+
         User user = new User();
         user.setUsername(username);
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
@@ -220,14 +226,9 @@ public class AccountServiceImpl implements AccountService {
                 user.getAccessControl().setManagedBranchIds(null);
             }
         } else {
-            boolean isAdminUser = RbacCatalog.isAdmin(user);
-            StaffProfile linkedStaff = !isAdminUser
-                    ? staffProfileRepository.findByUser_UserId(userId).orElse(null)
-                    : null;
+            StaffProfile linkedStaff = staffProfileRepository.findByUser_UserId(userId).orElse(null);
             if (linkedStaff != null) {
-                // Chi nhánh của nhân sự được quản lý tập trung tại Quản lý nhân sự -> Phân công chi nhánh.
-                // Khi sửa tài khoản hoặc đổi vai trò ở /accounts/{id}/edit, giữ nguyên toàn bộ các chi nhánh đang hoạt động
-                // và đồng bộ ngược sang user.branch + user.accessControl.managedBranchIds.
+                // Chi nhánh của nhân sự (bao gồm cả Admin phụ đã có hồ sơ nhân sự) được quản lý tập trung tại Quản lý nhân sự -> Phân công chi nhánh.
                 Branch staffPrimary = linkedStaff.getPrimaryBranch() != null
                         ? linkedStaff.getPrimaryBranch()
                         : user.getBranch();
@@ -236,6 +237,10 @@ public class AccountServiceImpl implements AccountService {
                     applyBranchScopeToUser(user, true, staffPrimary.getBranchId(), new ArrayList<>(staffActiveBranchIds));
                 }
             } else {
+                if (RbacCatalog.isAdmin(user) && dto.getBranchId() == null) {
+                    throw new IllegalArgumentException(
+                            "Tài khoản Admin phụ (Quản trị cơ sở) bắt buộc phải gắn với ít nhất 1 chi nhánh chính.");
+                }
                 boolean allowMultiBranch = !isPatientAccount(user);
                 applyBranchScopeToUser(user, allowMultiBranch, dto.getBranchId(), dto.getManagedBranchIds());
             }

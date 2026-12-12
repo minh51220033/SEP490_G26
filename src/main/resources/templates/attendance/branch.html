@@ -392,7 +392,7 @@
                                             <span>Xem</span>
                                         </button>
                                         <a th:if="${s.staffId != null}"
-                                           th:href="@{/admin/staffs/{id}(id=${s.staffId})}"
+                                           th:href="@{/admin/staffs/{id}(id=${idCodec.encodeStaff(s.staffId)})}"
                                            class="dv-equal-btn-secondary"
                                            style="width: 78px !important; height: 32px !important; font-size: 12px !important; border-radius: 6px !important;"
                                            title="Xem hồ sơ nhân sự">
@@ -420,7 +420,7 @@
                                             <span>Xem</span>
                                         </button>
                                         <a th:if="${s.staffId != null}"
-                                           th:href="@{/admin/staffs/{id}(id=${s.staffId})}"
+                                           th:href="@{/admin/staffs/{id}(id=${idCodec.encodeStaff(s.staffId)})}"
                                            class="dv-equal-btn-secondary"
                                            style="width: 78px !important; height: 32px !important; font-size: 12px !important; border-radius: 6px !important;"
                                            title="Xem hồ sơ nhân sự">

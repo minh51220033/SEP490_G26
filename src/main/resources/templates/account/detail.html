@@ -125,16 +125,14 @@
 
                     .acc-info-tile {
                         background: #f8fafc;
-                        border: 1px solid #e2e8f0;
-                        border-radius: 8px;
-                        padding: 10px 14px;
-                        transition: all 0.15s ease;
+                        border: none;
+                        border-radius: 10px;
+                        padding: 12px 16px;
+                        transition: background-color 0.15s ease;
                     }
 
                     .acc-info-tile:hover {
-                        background: #ffffff;
-                        border-color: #93c5fd;
-                        box-shadow: 0 2px 6px rgba(59, 130, 246, 0.08);
+                        background: #f1f5f9;
                     }
 
                     .acc-info-tile__label {
@@ -182,7 +180,7 @@
                     }
 
                     .perm-item-card {
-                        background: #f8fafc;
+                        background: #ffffff;
                         border: 1px solid #e2e8f0;
                         border-radius: 8px;
                         padding: 9px 12px;
@@ -193,10 +191,25 @@
                     }
 
                     .perm-item-card:hover {
-                        background: #ffffff;
-                        border-color: #3b82f6;
+                        border-color: #93c5fd;
                         box-shadow: 0 2px 8px rgba(59, 130, 246, 0.08);
-                        transform: translateY(-1px);
+                    }
+
+                    .perm-item-card--revoked {
+                        background: #fffbeb;
+                        border-color: #fde68a;
+                    }
+
+                    .perm-item-card--denied {
+                        background: #f8fafc;
+                        border-color: #e2e8f0;
+                        opacity: 0.72;
+                    }
+
+                    .perm-item-card--denied:hover {
+                        opacity: 1;
+                        border-color: #cbd5e1;
+                        box-shadow: none;
                     }
 
                     .perm-item-icon {
@@ -206,6 +219,14 @@
                         flex-shrink: 0;
                     }
 
+                    .perm-item-icon--revoked {
+                        color: #d97706;
+                    }
+
+                    .perm-item-icon--denied {
+                        color: #94a3b8;
+                    }
+
                     .perm-item-module {
                         font-size: 13px;
                         font-weight: 700;
@@ -213,11 +234,74 @@
                         line-height: 1.25;
                     }
 
+                    .perm-item-card--denied .perm-item-module {
+                        color: #64748b;
+                        font-weight: 600;
+                    }
+
                     .perm-item-desc {
                         font-size: 11.8px;
                         color: #64748b;
                         margin-top: 2px;
                         line-height: 1.35;
+                    }
+
+                    /* MODULE ACCORDION CHO QUYỀN HẠN */
+                    .perm-mod-card {
+                        border: 1px solid #e2e8f0;
+                        border-radius: 10px;
+                        overflow: hidden;
+                        background: #ffffff;
+                        margin-bottom: 10px;
+                    }
+
+                    .perm-mod-card:last-child {
+                        margin-bottom: 0;
+                    }
+
+                    .perm-mod-header {
+                        width: 100%;
+                        background: #f8fafc;
+                        border: none;
+                        padding: 11px 16px;
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        gap: 12px;
+                        cursor: pointer;
+                        text-align: left;
+                        transition: background-color 0.15s ease;
+                    }
+
+                    .perm-mod-header:hover {
+                        background: #f1f5f9;
+                    }
+
+                    .perm-mod-chevron {
+                        transition: transform 0.2s ease;
+                        color: #64748b;
+                    }
+
+                    .perm-mod-header[aria-expanded="true"] .perm-mod-chevron {
+                        transform: rotate(180deg);
+                    }
+
+                    .perm-filter-btn {
+                        border: 1px solid #cbd5e1;
+                        background: #ffffff;
+                        color: #475569;
+                        font-size: 12.5px;
+                        font-weight: 600;
+                        padding: 5px 12px;
+                        border-radius: 8px;
+                        cursor: pointer;
+                        transition: all 0.15s ease;
+                    }
+
+                    .perm-filter-btn.active {
+                        background: #eff6ff;
+                        border-color: #2563eb;
+                        color: #1d4ed8;
                     }
 
                     /* TABLE CONTAINER */
@@ -300,7 +384,7 @@
                                 <i class="bi bi-arrow-left"></i> Danh sách
                             </a>
                             <form th:if="${!statusLocked}"
-                                th:action="@{/accounts/{id}/toggle-status(id=${account.userId})}" method="post"
+                                th:action="@{/accounts/{id}/toggle-status(id=${idCodec.encodeAccount(account.userId)})}" method="post"
                                 class="m-0"
                                 onsubmit="return confirm('Bạn có chắc chắn muốn thay đổi trạng thái hoạt động của tài khoản này?');">
                                 <button type="submit"
@@ -320,7 +404,7 @@
                                 <i class="bi bi-eye text-muted"></i> Kiêm nhiệm (Chỉ xem)
                             </span>
                             <a th:if="${canManagePrimary == null or canManagePrimary}"
-                                th:href="@{/accounts/{id}/edit(id=${account.userId})}"
+                                th:href="@{/accounts/{id}/edit(id=${idCodec.encodeAccount(account.userId)})}"
                                 class="btn btn-sm btn-primary fw-bold px-3 py-1 rounded-3 shadow-sm d-inline-flex align-items-center gap-2"
                                 style="height: 38px; background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;">
                                 <i class="bi bi-pencil-square"></i> Sửa thông tin &amp; Phân quyền
@@ -329,312 +413,313 @@
                     </div>
                 </section>
 
-                <!-- KHỐI 1: THÔNG TIN TÀI KHOẢN & ĐỊNH DANH (DÀN ĐỀU TOÀN MÀN HÌNH THEO GRID) -->
+                <!-- KHỐI NỘI DUNG CHÍNH: NHÂN SỰ & ADMIN PHỤ CHIA 2 TAB, ADMIN TỔNG GOM GỌN 1 MÀN (QUYỀN MẶC ĐỊNH THU GỌN) -->
                 <section class="acc-section-card">
-                    <div class="acc-section-header">
-                        <h4 class="acc-section-title">
-                            <i class="bi bi-person-vcard text-primary"></i>
-                            <span>Thông tin tài khoản &amp; Liên hệ</span>
-                        </h4>
-                        <span class="badge bg-light text-secondary border">Thông tin định danh</span>
+                    <div class="px-3 pt-3 border-bottom bg-white" th:if="${!isRootAdmin and !isTargetPatient}">
+                        <!-- [ROLE:ADMIN | account/detail.html] [ACC-DTL-05] [Tab] Chuyển tab: Thông tin cá nhân &amp; Phân công / Vai trò &amp; Quyền hạn | [Thuần FE] -->
+                        <ul class="nav nav-tabs border-bottom-0" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active fw-semibold" id="tab-acc-info" data-bs-toggle="tab"
+                                    data-bs-target="#pane-acc-info" type="button" role="tab"
+                                    aria-controls="pane-acc-info" aria-selected="true">
+                                    <i class="bi bi-person-vcard me-1"></i>Thông tin cá nhân &amp; Phân công
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link fw-semibold" id="tab-acc-perms" data-bs-toggle="tab"
+                                    data-bs-target="#pane-acc-perms" type="button" role="tab"
+                                    aria-controls="pane-acc-perms" aria-selected="false">
+                                    <i class="bi bi-shield-check me-1"></i>Vai trò &amp; Quyền hạn
+                                    <span class="badge rounded-pill bg-primary-subtle text-primary ms-1"
+                                        th:text="${(effectivePermissions != null ? #lists.size(effectivePermissions) : 0) + '/' + (totalCatalogPermissions != null ? totalCatalogPermissions : 0)}">0/0</span>
+                                </button>
+                            </li>
+                        </ul>
                     </div>
 
-                    <div class="acc-info-grid">
-                        <!-- 1. Mã tài khoản -->
-                        <div class="acc-info-tile">
-                            <div class="acc-info-tile__label"><i class="bi bi-hash"></i> Mã tài khoản (ID)</div>
-                            <div class="acc-info-tile__value"><span class="badge bg-light text-secondary border"
-                                    th:text="'#' + ${account.userId}">#1</span></div>
-                        </div>
+                    <div class="tab-content p-3 p-md-4">
 
-                        <!-- 2. Tên đăng nhập -->
-                        <div class="acc-info-tile">
-                            <div class="acc-info-tile__label"><i class="bi bi-at"></i> Tên đăng nhập</div>
-                            <div class="acc-info-tile__value text-primary fw-bold" th:text="${account.username}">
-                                username</div>
-                        </div>
+                        <!-- ==================== TAB 1: THÔNG TIN CÁ NHÂN & LỊCH SỬ PHÂN CÔNG ==================== -->
+                        <div class="tab-pane fade show active" id="pane-acc-info" role="tabpanel"
+                            aria-labelledby="tab-acc-info">
 
-                        <!-- 3. Họ và tên -->
-                        <div class="acc-info-tile">
-                            <div class="acc-info-tile__label"><i class="bi bi-person"></i> Họ và tên</div>
-                            <div class="acc-info-tile__value">
-                                <span
-                                    th:if="${displayName != null and displayName != '—' and !#strings.isEmpty(displayName)}"
-                                    th:text="${displayName}">Nguyễn Văn A</span>
-                                <span class="text-muted fst-italic fw-normal"
-                                    th:if="${displayName == null or displayName == '—' or #strings.isEmpty(displayName)}">Chưa
-                                    cập nhật</span>
+                            <!-- 1. Thông tin định danh & Liên hệ (6 ô cân đối 2 hàng x 3 cột) -->
+                            <div class="row g-3 mb-4">
+                                <div class="col-md-4">
+                                    <div class="acc-info-tile h-100">
+                                        <div class="acc-info-tile__label"><i class="bi bi-hash"></i> Mã tài khoản (ID)</div>
+                                        <div class="acc-info-tile__value">
+                                            <span class="badge bg-light text-secondary border font-monospace"
+                                                th:text="'#' + ${account.userId}">#1</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="acc-info-tile h-100">
+                                        <div class="acc-info-tile__label"><i class="bi bi-shield-lock"></i> Loại tài khoản</div>
+                                        <div class="acc-info-tile__value">
+                                            <span
+                                                th:if="${linkedStaff != null or (account.userType != null and account.userType.name() == 'STAFF')}"
+                                                class="account-chip account-chip--staff">
+                                                <i class="bi bi-person-badge me-1"></i> Nhân viên nội bộ
+                                            </span>
+                                            <span
+                                                th:if="${linkedStaff == null and (account.userType == null or account.userType.name() == 'PATIENT')}"
+                                                class="account-chip account-chip--patient">
+                                                <i class="bi bi-person me-1"></i> Bệnh nhân
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="acc-info-tile h-100">
+                                        <div class="acc-info-tile__label"><i class="bi bi-check-circle"></i> Trạng thái</div>
+                                        <div class="acc-info-tile__value">
+                                            <span th:if="${account.isActive}" class="status-pill status-pill--active">Đang hoạt động</span>
+                                            <span th:unless="${account.isActive}" class="status-pill status-pill--locked">Bị khóa truy cập</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="acc-info-tile h-100">
+                                        <div class="acc-info-tile__label"><i class="bi bi-envelope"></i> Email liên hệ</div>
+                                        <div class="acc-info-tile__value"
+                                            th:text="${account.email != null and !#strings.isEmpty(account.email) ? account.email : '—'}">
+                                            email@example.com</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="acc-info-tile h-100">
+                                        <div class="acc-info-tile__label"><i class="bi bi-telephone"></i> Số điện thoại</div>
+                                        <div class="acc-info-tile__value"
+                                            th:text="${account.phoneNumber != null and !#strings.isEmpty(account.phoneNumber) ? account.phoneNumber : '—'}">
+                                            0900000000</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="acc-info-tile h-100">
+                                        <div class="acc-info-tile__label"><i class="bi bi-buildings"></i> Chi nhánh cơ sở</div>
+                                        <div class="acc-info-tile__value d-flex flex-wrap gap-1">
+                                            <span th:if="${account.branch != null}" class="account-chip account-chip--branch">
+                                                <i class="bi bi-buildings me-1"></i> <span
+                                                    th:text="${account.branch.branchName}">Chi nhánh</span>
+                                            </span>
+                                            <span th:if="${extraBranches != null and !#lists.isEmpty(extraBranches)}"
+                                                th:each="eb : ${extraBranches}" class="account-chip"
+                                                style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;">
+                                                <i class="bi bi-buildings me-1"></i> <span th:text="${eb.branchName}">Chi nhánh phụ</span>
+                                            </span>
+                                            <span th:if="${isRootAdmin or (account.branch == null and isTargetAdmin)}" class="account-chip"
+                                                style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;">
+                                                <i class="bi bi-globe2 me-1"></i> Toàn hệ thống
+                                            </span>
+                                            <span
+                                                th:if="${account.branch == null and !isTargetAdmin and (extraBranches == null or #lists.isEmpty(extraBranches))}"
+                                                class="text-muted fw-normal">— Chưa gán chi nhánh —</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 2A. Hồ sơ nhân sự & Lịch sử phân công (khi đã có hồ sơ) -->
+                            <div class="border rounded-3 overflow-hidden" th:if="${linkedStaff != null}">
+                                <div class="acc-section-header">
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <h4 class="acc-section-title">
+                                            <i class="bi bi-clock-history text-primary"></i>
+                                            <span>Hồ sơ nhân sự &amp; Lịch sử phân công</span>
+                                        </h4>
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle"
+                                            th:text="${linkedStaff.staffCode + ' — ' + linkedStaff.fullName}">NV0001</span>
+                                        <span class="badge bg-light text-secondary border"
+                                            th:if="${linkedStaff.idCardNumber != null}"
+                                            th:text="'CCCD: ' + ${linkedStaff.idCardNumber}">CCCD</span>
+                                    </div>
+                                    <a th:href="@{/admin/staffs/{id}(id=${idCodec.encodeStaff(linkedStaff.staffId)})}"
+                                        class="btn btn-sm btn-outline-primary fw-semibold d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-person-badge"></i> Xem hồ sơ nhân sự
+                                    </a>
+                                </div>
+
+                                <div th:if="${account.roles != null and account.roles.?[roleName == 'BAC_SI'].size() > 0 and linkedStaff.practiceLicenseNo == null}"
+                                    class="alert alert-warning py-2 px-3 m-3 mb-0 small d-flex align-items-center rounded-3">
+                                    <i class="bi bi-exclamation-circle-fill me-2 fs-6"></i>
+                                    <span>Bác sĩ này chưa cập nhật <strong>Số chứng chỉ hành nghề (CCHN)</strong>. Hãy bổ sung để hoàn tất hồ sơ.</span>
+                                </div>
+
+                                <div class="acc-table-scroll p-3 pt-2">
+                                    <table class="dv-data-table mb-0" id="staffRoleHistoryTable">
+                                        <thead>
+                                            <tr>
+                                                <th style="width: 50px; min-width: 50px;" class="text-center">
+                                                    <div class="dv-th-inner justify-content-center"><span>#</span></div>
+                                                </th>
+                                                <th style="min-width: 240px;">
+                                                    <div class="dv-th-inner"><span>Chi nhánh công tác</span></div>
+                                                </th>
+                                                <th style="min-width: 200px;">
+                                                    <div class="dv-th-inner"><span>Vai trò đảm nhiệm</span></div>
+                                                </th>
+                                                <th style="min-width: 240px;">
+                                                    <div class="dv-th-inner"><span>Thời gian hiệu lực</span></div>
+                                                </th>
+                                                <th style="min-width: 160px;" class="text-center">
+                                                    <div class="dv-th-inner justify-content-center"><span>Trạng thái</span></div>
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr class="dv-data-row" th:each="a, stat : ${staffAssignments}">
+                                                <td class="text-center text-muted fw-semibold" th:text="${stat.count}">1</td>
+                                                <td>
+                                                    <span class="badge border fw-semibold px-2 py-1"
+                                                        style="background: #f0fdf4; color: #166534; border-color: #bbf7d0 !important; font-size: 13px;">
+                                                        <i class="bi bi-building me-1"></i><span
+                                                            th:text="${a.branch.branchName}">Chi nhánh</span>
+                                                    </span>
+                                                    <span th:if="${a.isPrimary}"
+                                                        class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1"
+                                                        style="font-size: 11.5px;">Cơ sở chính</span>
+                                                </td>
+                                                <td>
+                                                    <span class="account-chip account-chip--role"
+                                                        th:text="${a.role.displayName != null ? a.role.displayName : a.role.roleName}">Lễ tân</span>
+                                                </td>
+                                                <td>
+                                                    <i class="bi bi-calendar3 text-muted me-1"></i>
+                                                    <span>Từ <strong th:text="${a.startDate}">2026-01-01</strong></span>
+                                                    <span class="mx-1 text-muted">&rarr;</span>
+                                                    <span>Đến <strong
+                                                            th:text="${a.endDate != null ? a.endDate : 'Nay'}">Nay</strong></span>
+                                                </td>
+                                                <td class="text-center">
+                                                    <span th:if="${a.status.name() == 'ACTIVE'}"
+                                                        class="status-pill status-pill--active">Đang đảm nhiệm</span>
+                                                    <span th:unless="${a.status.name() == 'ACTIVE'}"
+                                                        class="status-pill status-pill--locked">Đã kết thúc</span>
+                                                </td>
+                                            </tr>
+                                            <tr th:if="${#lists.isEmpty(staffAssignments)}">
+                                                <td colspan="5" class="text-center py-4 text-muted">Chưa có lịch sử phân công chi nhánh.</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- 2B. Thông báo chưa có hồ sơ nhân sự (áp dụng cho cả nhân sự & Admin phụ) -->
+                            <div class="border border-primary-subtle rounded-3 p-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-3 bg-light"
+                                th:if="${linkedStaff == null and !isRootAdmin and !isTargetPatient}">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center flex-shrink-0"
+                                        style="width: 44px; height: 44px;">
+                                        <i class="bi bi-person-plus-fill fs-5"></i>
+                                    </div>
+                                    <div>
+                                        <h6 class="fw-bold text-dark mb-1">Tài khoản này chưa có Hồ sơ nhân sự</h6>
+                                        <p class="text-muted small mb-0">
+                                            Để nhân sự hiển thị trên bảng phân ca làm việc, chấm công và điều phối ghế nha, hãy thiết lập hồ sơ công tác.
+                                        </p>
+                                    </div>
+                                </div>
+                                <a th:href="@{/admin/staffs/create(userId=${account.userId})}"
+                                    class="btn btn-sm btn-primary fw-semibold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-2 shadow-sm">
+                                    <i class="bi bi-person-vcard"></i> Khởi tạo hồ sơ nhân sự ngay
+                                </a>
                             </div>
                         </div>
 
-                        <!-- 4. Email liên hệ -->
-                        <div class="acc-info-tile">
-                            <div class="acc-info-tile__label"><i class="bi bi-envelope"></i> Email liên hệ</div>
-                            <div class="acc-info-tile__value" th:text="${account.email}">email@example.com</div>
-                        </div>
+                        <!-- ==================== TAB 2: VAI TRÒ & QUYỀN HẠN NGHIỆP VỤ (ADMIN TỔNG HIỂN THỊ GỘP LUÔN DƯỚI THÔNG TIN) ==================== -->
+                        <div th:class="${isRootAdmin} ? 'pt-3 mt-1 border-top' : 'tab-pane fade'"
+                            id="pane-acc-perms" role="tabpanel"
+                            aria-labelledby="tab-acc-perms" th:if="${!isTargetPatient}">
 
-                        <!-- 5. Số điện thoại -->
-                        <div class="acc-info-tile">
-                            <div class="acc-info-tile__label"><i class="bi bi-telephone"></i> Số điện thoại</div>
-                            <div class="acc-info-tile__value"
-                                th:text="${account.phoneNumber != null and !#strings.isEmpty(account.phoneNumber) ? account.phoneNumber : '—'}">
-                                0900000000</div>
-                        </div>
-
-                        <!-- 6. Loại tài khoản -->
-                        <div class="acc-info-tile">
-                            <div class="acc-info-tile__label"><i class="bi bi-shield-lock"></i> Loại tài khoản</div>
-                            <div class="acc-info-tile__value">
-                                <span
-                                    th:if="${linkedStaff != null or (account.userType != null and account.userType.name() == 'STAFF')}"
-                                    class="account-chip account-chip--staff">
-                                    <i class="bi bi-person-badge me-1"></i> Nhân viên nội bộ
-                                </span>
-                                <span
-                                    th:if="${linkedStaff == null and (account.userType == null or account.userType.name() == 'PATIENT')}"
-                                    class="account-chip account-chip--patient">
-                                    <i class="bi bi-person me-1"></i> Bệnh nhân
-                                </span>
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span class="text-secondary fw-semibold small text-uppercase">Vai trò được cấp:</span>
+                                    <span th:each="r : ${account.roles}" class="account-chip account-chip--role"
+                                        th:classappend="${r.roleName == 'ADMIN' or r.roleName == 'ROLE_ADMIN'} ? 'account-chip--admin' : ''"
+                                        th:text="${r.displayName != null ? r.displayName : r.roleName}">ROLE</span>
+                                    <span th:if="${customPermissionsEnabled}"
+                                        class="badge bg-warning-subtle text-dark border border-warning-subtle px-2 py-1">
+                                        <i class="bi bi-sliders2-vertical me-1"></i>Tùy chỉnh riêng (<span
+                                            th:text="${#lists.size(effectivePermissions)}">0</span>/<span
+                                            th:text="${#lists.size(rolePermissions)}">0</span> quyền vai trò)
+                                    </span>
+                                </div>
+                                <button type="button" id="btnToggleAllDetailPermGroups"
+                                    class="btn btn-sm btn-outline-secondary fw-semibold">
+                                    <i class="bi bi-arrows-expand me-1"></i><span>Mở tất cả nhóm</span>
+                                </button>
                             </div>
-                        </div>
 
-                        <!-- 7. Chi nhánh cơ sở -->
-                        <div class="acc-info-tile">
-                            <div class="acc-info-tile__label"><i class="bi bi-buildings"></i> Chi nhánh cơ sở</div>
-                            <div class="acc-info-tile__value d-flex flex-wrap gap-1">
-                                <span th:if="${account.branch != null}" class="account-chip account-chip--branch">
-                                    <i class="bi bi-buildings me-1"></i> <span
-                                        th:text="${account.branch.branchName}">Chi nhánh</span>
-                                </span>
-                                <span th:if="${extraBranches != null and !#lists.isEmpty(extraBranches)}"
-                                    th:each="eb : ${extraBranches}" class="account-chip"
-                                    style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;">
-                                    <i class="bi bi-buildings me-1"></i> <span th:text="${eb.branchName}">Chi nhánh
-                                        phụ</span>
-                                </span>
-                                <span th:if="${account.branch == null and isTargetAdmin}" class="account-chip"
-                                    style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;">
-                                    <i class="bi bi-globe2 me-1"></i> Toàn hệ thống
-                                </span>
-                                <span th:if="${account.branch == null and !isTargetAdmin and (extraBranches == null or #lists.isEmpty(extraBranches))}"
-                                    class="text-muted fw-normal">— Chưa gán chi nhánh —</span>
+                            <!-- Thanh lọc nhanh Thuần FE: Tất cả / Được phép / Không được phép -->
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-3" role="group"
+                                aria-label="Lọc trạng thái quyền">
+                                <button type="button" class="perm-filter-btn active" data-perm-filter="granted">
+                                    <i class="bi bi-check-circle-fill text-success me-1"></i>Được phép (<span
+                                        th:text="${effectivePermissions != null ? #lists.size(effectivePermissions) : 0}">0</span>)
+                                </button>
+                                <button type="button" class="perm-filter-btn" data-perm-filter="denied">
+                                    <i class="bi bi-x-circle text-secondary me-1"></i>Không được phép (<span
+                                        th:text="${deniedPermissionsCount != null ? deniedPermissionsCount : 0}">0</span>)
+                                </button>
+                                <button type="button" class="perm-filter-btn" data-perm-filter="all">
+                                    Tất cả (<span
+                                        th:text="${totalCatalogPermissions != null ? totalCatalogPermissions : 0}">0</span>)
+                                </button>
                             </div>
-                        </div>
 
-                        <!-- 8. Trạng thái truy cập -->
-                        <div class="acc-info-tile">
-                            <div class="acc-info-tile__label"><i class="bi bi-check-circle"></i> Trạng thái</div>
-                            <div class="acc-info-tile__value">
-                                <span th:if="${account.isActive}" class="status-pill status-pill--active">Đang hoạt
-                                    động</span>
-                                <span th:unless="${account.isActive}" class="status-pill status-pill--locked">Bị khóa
-                                    truy cập</span>
-                            </div>
-                        </div>
+                            <!-- Danh sách 6 nhóm phân hệ (Accordion) -->
+                            <div id="detailPermissionAccordion">
+                                <div class="perm-mod-card" th:each="grp, gStat : ${permissionModuleGroups}"
+                                    th:attr="data-granted-count=${grp.grantedCount()},data-denied-count=${grp.totalCount() - grp.grantedCount()}">
+                                    <button type="button" class="perm-mod-header" data-bs-toggle="collapse"
+                                        th:attr="data-bs-target='#detailPermMod_' + ${grp.moduleKey()},aria-controls='detailPermMod_' + ${grp.moduleKey()},aria-expanded='false'">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <i class="bi text-primary fs-6" th:classappend="${grp.moduleIcon()}"></i>
+                                            <span class="fw-bold text-dark" style="font-size: 13.5px;"
+                                                th:text="${grp.moduleLabel()}">Phân hệ</span>
+                                            <span class="badge rounded-pill"
+                                                th:classappend="${grp.grantedCount() == grp.totalCount()} ? 'bg-success-subtle text-success border border-success-subtle' : (${grp.grantedCount() > 0} ? 'bg-primary-subtle text-primary border border-primary-subtle' : 'bg-light text-secondary border')"
+                                                th:text="${grp.grantedCount() + ' / ' + grp.totalCount() + ' được phép'}">0 / 0</span>
+                                        </div>
+                                        <i class="bi bi-chevron-down perm-mod-chevron"></i>
+                                    </button>
 
-                        <!-- 9. Ngày tạo -->
-                        <div class="acc-info-tile">
-                            <div class="acc-info-tile__label"><i class="bi bi-calendar3"></i> Ngày khởi tạo</div>
-                            <div class="acc-info-tile__value text-secondary fw-normal"
-                                th:text="${account.createdDate != null ? #temporals.format(account.createdDate, 'dd/MM/yyyy HH:mm:ss') : '—'}">
-                                01/01/2026</div>
-                        </div>
-
-                        <!-- 10. Đăng nhập gần nhất -->
-                        <div class="acc-info-tile">
-                            <div class="acc-info-tile__label"><i class="bi bi-clock-history"></i> Đăng nhập gần nhất
-                            </div>
-                            <div class="acc-info-tile__value text-secondary fw-normal"
-                                th:text="${account.lastLoginAt != null ? #temporals.format(account.lastLoginAt, 'dd/MM/yyyy HH:mm:ss') : 'Chưa từng đăng nhập'}">
-                                Chưa đăng nhập</div>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- KHỐI 2: VAI TRÒ & QUYỀN HẠN NGHIỆP VỤ (DÀN ĐỀU TOÀN MÀN HÌNH 4 CỘT) -->
-                <section class="acc-section-card" th:if="${!isTargetPatient}">
-                    <div class="acc-section-header">
-                        <h4 class="acc-section-title">
-                            <i class="bi bi-shield-check text-primary"></i>
-                            <span>Vai trò &amp; Quyền hạn nghiệp vụ</span>
-                        </h4>
-                        <div>
-                            <span th:if="${isTargetAdmin}"
-                                class="badge bg-danger-subtle text-danger border border-danger-subtle px-2.5 py-1">
-                                <i class="bi bi-shield-fill-check me-1"></i>Toàn quyền quản trị ADMIN
-                            </span>
-                            <span th:if="${!isTargetAdmin and customPermissionsEnabled}"
-                                class="badge bg-warning-subtle text-dark border border-warning-subtle px-2.5 py-1">
-                                <i class="bi bi-sliders2-vertical me-1"></i>Tùy chỉnh riêng (<span
-                                    th:text="${#lists.size(effectivePermissions)}">0</span>/<span
-                                    th:text="${#lists.size(rolePermissions)}">0</span> quyền)
-                            </span>
-                            <span th:if="${!isTargetAdmin and !customPermissionsEnabled}"
-                                class="badge bg-primary-subtle text-primary border border-primary-subtle px-2.5 py-1">
-                                <i class="bi bi-check2-all me-1"></i>Kế thừa theo vai trò (<span
-                                    th:text="${#lists.size(effectivePermissions)}">0</span> quyền)
-                            </span>
-                        </div>
-                    </div>
-
-                    <div class="p-3">
-                        <!-- Thanh hiển thị vai trò đảm nhiệm -->
-                        <div
-                            class="d-flex align-items-center justify-content-between p-2.5 px-3 rounded-3 mb-3 border bg-light">
-                            <div class="d-flex align-items-center gap-2 flex-wrap">
-                                <span class="text-secondary fw-semibold small text-uppercase">
-                                    <i class="bi bi-award text-primary me-1"></i>Vai trò được cấp:
-                                </span>
-                                <span th:if="${#sets.isEmpty(account.roles)}" class="badge bg-secondary">Chưa có vai
-                                    trò</span>
-                                <span th:each="r : ${account.roles}" class="account-chip account-chip--role"
-                                    th:classappend="${r.roleName == 'ADMIN' or r.roleName == 'ROLE_ADMIN'} ? 'account-chip--admin' : ''"
-                                    th:text="${r.displayName != null ? r.displayName : r.roleName}">ROLE</span>
-                            </div>
-                            <span class="small text-muted">
-                                Tổng: <strong><span
-                                        th:text="${effectivePermissions != null ? #lists.size(effectivePermissions) : 0}">0</span>
-                                    quyền thao tác</strong>
-                            </span>
-                        </div>
-
-                        <!-- Grid danh sách quyền hạn full-width 4 cột cân đối -->
-                        <div th:if="${effectivePermissions == null or #lists.isEmpty(effectivePermissions)}"
-                            class="text-center text-muted py-4 border rounded-3 bg-light">
-                            <i class="bi bi-shield-slash fs-2 d-block mb-1 text-secondary"></i>
-                            Tài khoản này hiện chưa được cấp quyền nghiệp vụ nào.
-                        </div>
-
-                        <div th:if="${effectivePermissions != null and !#lists.isEmpty(effectivePermissions)}"
-                            class="perm-grid-full">
-                            <div th:each="p : ${effectivePermissions}" class="perm-item-card"
-                                th:with="fullDesc=${p.description != null ? p.description : p.permissionCode},
-                                        hasColon=${#strings.contains(fullDesc, ':')},
-                                        moduleName=${hasColon ? #strings.substringBefore(fullDesc, ':') : fullDesc},
-                                        detailDesc=${hasColon ? #strings.trim(#strings.substringAfter(fullDesc, ':')) : p.permissionCode}" th:title="${p.permissionCode}">
-                                <i class="bi bi-check-circle-fill perm-item-icon"></i>
-                                <div>
-                                    <div class="perm-item-module" th:text="${moduleName}">Chấm công</div>
-                                    <div class="perm-item-desc" th:text="${detailDesc}">Check-in/Check-out hàng ngày
-                                        &amp; tra cứu lịch sử công</div>
+                                    <div class="collapse" th:id="'detailPermMod_' + ${grp.moduleKey()}">
+                                        <div class="p-3 border-top">
+                                            <div class="perm-grid-full">
+                                                <div th:each="item : ${grp.items()}" class="perm-item-card detail-perm-item"
+                                                    th:classappend="${item.granted()} ? '' : (${item.inRole()} ? 'perm-item-card--revoked' : 'perm-item-card--denied')"
+                                                    th:attr="data-perm-state=${item.granted() ? 'granted' : 'denied'}"
+                                                    th:title="${item.permissionCode()}">
+                                                    <i th:if="${item.granted()}"
+                                                        class="bi bi-check-circle-fill perm-item-icon"></i>
+                                                    <i th:if="${!item.granted() and item.inRole()}"
+                                                        class="bi bi-slash-circle-fill perm-item-icon perm-item-icon--revoked"></i>
+                                                    <i th:if="${!item.granted() and !item.inRole()}"
+                                                        class="bi bi-x-circle perm-item-icon perm-item-icon--denied"></i>
+                                                    <div class="flex-grow-1 min-w-0">
+                                                        <div class="d-flex align-items-center justify-content-between gap-1">
+                                                            <div class="perm-item-module" th:text="${item.title()}">Tên quyền</div>
+                                                            <span th:if="${!item.granted() and item.inRole()}"
+                                                                class="badge bg-warning-subtle text-dark border border-warning-subtle flex-shrink-0"
+                                                                style="font-size: 10px;">Đã tắt</span>
+                                                            <span th:if="${!item.granted() and !item.inRole()}"
+                                                                class="badge bg-light text-secondary border flex-shrink-0"
+                                                                style="font-size: 10px;">Không có</span>
+                                                        </div>
+                                                        <div class="perm-item-desc" th:text="${item.detail()}">Mô tả quyền</div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                </section>
 
-                <!-- KHỐI 3A: HỒ SƠ NHÂN SỰ & LỊCH SỬ PHÂN CÔNG CHI NHÁNH (KHI ĐÃ CÓ HỒ SƠ) -->
-                <section class="acc-section-card" th:if="${linkedStaff != null}">
-                    <div class="acc-section-header">
-                        <div class="d-flex align-items-center gap-3">
-                            <h4 class="acc-section-title">
-                                <i class="bi bi-clock-history text-primary"></i>
-                                <span>Hồ sơ nhân sự &amp; Lịch sử phân công</span>
-                            </h4>
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle"
-                                th:text="${linkedStaff.staffCode + ' — ' + linkedStaff.fullName}">NV0001</span>
-                            <span class="badge bg-light text-secondary border"
-                                th:if="${linkedStaff.idCardNumber != null}"
-                                th:text="'CCCD: ' + ${linkedStaff.idCardNumber}">CCCD</span>
-                        </div>
-                        <div class="d-flex gap-2">
-                            <a th:href="@{/admin/staffs/{id}(id=${linkedStaff.staffId})}"
-                                class="btn btn-sm btn-outline-primary fw-semibold d-inline-flex align-items-center gap-1">
-                                <i class="bi bi-person-badge"></i> Xem hồ sơ nhân sự
-                            </a>
-                        </div>
-                    </div>
-
-                    <div th:if="${account.roles != null and account.roles.?[roleName == 'BAC_SI'].size() > 0 and linkedStaff.practiceLicenseNo == null}"
-                        class="alert alert-warning py-2.5 px-3 m-3 mb-0 small d-flex align-items-center rounded-3">
-                        <i class="bi bi-exclamation-circle-fill me-2 fs-6"></i>
-                        <span>Bác sĩ này chưa cập nhật <strong>Số chứng chỉ hành nghề (CCHN)</strong>. Hãy bổ sung để
-                            hoàn tất hồ sơ.</span>
-                    </div>
-
-                    <div class="acc-table-scroll p-3 pt-2">
-                        <table class="dv-data-table mb-0" id="staffRoleHistoryTable">
-                            <thead>
-                                <tr>
-                                    <th style="width: 50px; min-width: 50px;" class="text-center">
-                                        <div class="dv-th-inner justify-content-center"><span>#</span></div>
-                                    </th>
-                                    <th style="min-width: 240px;">
-                                        <div class="dv-th-inner"><span>Chi nhánh công tác</span></div>
-                                    </th>
-                                    <th style="min-width: 200px;">
-                                        <div class="dv-th-inner"><span>Vai trò đảm nhiệm</span></div>
-                                    </th>
-                                    <th style="min-width: 240px;">
-                                        <div class="dv-th-inner"><span>Thời gian hiệu lực</span></div>
-                                    </th>
-                                    <th style="min-width: 160px;" class="text-center">
-                                        <div class="dv-th-inner justify-content-center"><span>Trạng thái</span></div>
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr class="dv-data-row" th:each="a, stat : ${staffAssignments}">
-                                    <td class="text-center text-muted fw-semibold" th:text="${stat.count}">1</td>
-                                    <td>
-                                        <span class="badge border fw-semibold px-2 py-1"
-                                            style="background: #f0fdf4; color: #166534; border-color: #bbf7d0 !important; font-size: 13px;">
-                                            <i class="bi bi-building me-1"></i><span
-                                                th:text="${a.branch.branchName}">Chi nhánh</span>
-                                        </span>
-                                        <span th:if="${a.isPrimary}"
-                                            class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1"
-                                            style="font-size: 11.5px;">Cơ sở chính</span>
-                                    </td>
-                                    <td>
-                                        <span class="account-chip account-chip--role"
-                                            th:text="${a.role.displayName != null ? a.role.displayName : a.role.roleName}">Lễ
-                                            tân</span>
-                                    </td>
-                                    <td>
-                                        <i class="bi bi-calendar3 text-muted me-1"></i>
-                                        <span>Từ <strong th:text="${a.startDate}">2026-01-01</strong></span>
-                                        <span class="mx-1 text-muted">&rarr;</span>
-                                        <span>Đến <strong
-                                                th:text="${a.endDate != null ? a.endDate : 'Nay'}">Nay</strong></span>
-                                    </td>
-                                    <td class="text-center">
-                                        <span th:if="${a.status.name() == 'ACTIVE'}"
-                                            class="status-pill status-pill--active">Đang đảm nhiệm</span>
-                                        <span th:unless="${a.status.name() == 'ACTIVE'}"
-                                            class="status-pill status-pill--locked">Đã kết thúc</span>
-                                    </td>
-                                </tr>
-                                <tr th:if="${#lists.isEmpty(staffAssignments)}">
-                                    <td colspan="5" class="text-center py-4 text-muted">Chưa có lịch sử phân công chi
-                                        nhánh.</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
-
-                <!-- KHỐI 3B: THÔNG BÁO TÀI KHOẢN CHƯA CÓ HỒ SƠ NHÂN SỰ (KHI CHƯA CÓ HỒ SƠ) -->
-                <section class="acc-section-card border-primary-subtle"
-                    th:if="${linkedStaff == null and !isTargetAdmin and !isTargetPatient}">
-                    <div class="p-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
-                        <div class="d-flex align-items-center gap-3">
-                            <div class="rounded-circle bg-primary-subtle text-primary p-2.5 d-flex align-items-center justify-content-center flex-shrink-0"
-                                style="width: 44px; height: 44px;">
-                                <i class="bi bi-person-plus-fill fs-5"></i>
-                            </div>
-                            <div>
-                                <h6 class="fw-bold text-dark mb-0.5">Tài khoản này chưa có Hồ sơ nhân sự</h6>
-                                <p class="text-muted small mb-0">
-                                    Để nhân sự này hiển thị trên bảng phân ca làm việc, chấm công và điều phối ghế nha,
-                                    hãy thiết lập hồ sơ công tác.
-                                </p>
-                            </div>
-                        </div>
-                        <a th:href="@{/admin/staffs/create(userId=${account.userId})}"
-                            class="btn btn-sm btn-primary fw-semibold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-1.5 shadow-sm">
-                            <i class="bi bi-person-vcard"></i> Khởi tạo hồ sơ nhân sự ngay
-                        </a>
                     </div>
                 </section>
 
@@ -643,6 +728,56 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        (function () {
+            var accordion = document.getElementById('detailPermissionAccordion');
+            if (!accordion) return;
+
+            var filterBtns = document.querySelectorAll('[data-perm-filter]');
+            var toggleAllBtn = document.getElementById('btnToggleAllDetailPermGroups');
+            var allExpanded = false;
+
+            function applyFilter(mode) {
+                accordion.querySelectorAll('.perm-mod-card').forEach(function (card) {
+                    var visibleInCard = 0;
+                    card.querySelectorAll('.detail-perm-item').forEach(function (item) {
+                        var st = item.getAttribute('data-perm-state');
+                        var show = (mode === 'all') || (st === mode);
+                        item.style.display = show ? 'flex' : 'none';
+                        if (show) visibleInCard++;
+                    });
+                    card.style.display = visibleInCard > 0 ? 'block' : 'none';
+                });
+            }
+
+            filterBtns.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    filterBtns.forEach(function (b) { b.classList.remove('active'); });
+                    btn.classList.add('active');
+                    applyFilter(btn.getAttribute('data-perm-filter') || 'granted');
+                });
+            });
+
+            // Mặc định khi mở trang: chỉ hiện các nhóm quyền Được phép và giữ nguyên trạng thái thu gọn
+            applyFilter('granted');
+
+            if (toggleAllBtn) {
+                toggleAllBtn.addEventListener('click', function () {
+                    allExpanded = !allExpanded;
+                    accordion.querySelectorAll('.collapse').forEach(function (col) {
+                        if (typeof bootstrap !== 'undefined' && bootstrap.Collapse) {
+                            var inst = bootstrap.Collapse.getOrCreateInstance(col, { toggle: false });
+                            if (allExpanded) inst.show(); else inst.hide();
+                        }
+                    });
+                    var icon = toggleAllBtn.querySelector('i');
+                    var label = toggleAllBtn.querySelector('span');
+                    if (icon) icon.className = allExpanded ? 'bi bi-arrows-collapse me-1' : 'bi bi-arrows-expand me-1';
+                    if (label) label.textContent = allExpanded ? 'Thu gọn tất cả' : 'Mở tất cả nhóm';
+                });
+            }
+        })();
+    </script>
 </body>
 
 </html>

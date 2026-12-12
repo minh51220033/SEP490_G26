@@ -30,7 +30,7 @@
                     <p>Cập nhật nội dung tin tức <strong th:text="${'#' + newsUpdateDTO.newsId}">#1</strong>.</p>
                 </div>
                 <div class="nw-admin-head__actions">
-                    <a th:href="@{'/admin/news/' + ${newsUpdateDTO.newsId}}" target="_blank" rel="noopener"
+                    <a th:href="@{'/admin/news/' + ${idCodec.encodeNews(newsUpdateDTO.newsId)}}" target="_blank" rel="noopener"
                        class="nw-btn nw-btn--ghost">
                         <i class="bi bi-eye"></i> Xem bài viết
                     </a>
@@ -46,7 +46,7 @@
             </div>
 
             <!-- [ROLE:ADMIN | admin/news/edit.html] [NEWS-EDT-01] [Form] newsForm | [Nối BE: POST '/admin/news/' + ${newsUpdateDTO.newsId}] -->
-            <form id="newsForm" th:action="@{'/admin/news/' + ${newsUpdateDTO.newsId}}" th:object="${newsUpdateDTO}"
+            <form id="newsForm" th:action="@{'/admin/news/' + ${idCodec.encodeNews(newsUpdateDTO.newsId)}}" th:object="${newsUpdateDTO}"
                   method="post" th:attr="data-upload-url=@{/admin/news/upload/image}" class="nw-form-grid">
 
                 <input type="hidden" th:field="*{newsId}">

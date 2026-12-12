@@ -186,21 +186,25 @@ public class ProfileController {
 
         boolean isPatient = isPatientUser(user);
         boolean isAdmin = isAdminUser(user);
+        boolean isRootAdmin = RbacCatalog.isRootAdmin(user);
         model.addAttribute("isPatient", isPatient);
         model.addAttribute("isAdmin", isAdmin);
+        model.addAttribute("isRootAdmin", isRootAdmin);
 
         List<String> roleNames = RbacCatalog.getEffectiveRoleCodes(user);
         List<String> roleDisplayNames = RbacCatalog.getEffectiveRoleDisplayNames(user);
+        boolean isDoctorProfile = roleNames.stream()
+                .anyMatch(r -> "BAC_SI".equalsIgnoreCase(r) || "DOCTOR".equalsIgnoreCase(r));
+        model.addAttribute("isDoctorProfile", isDoctorProfile);
 
         model.addAttribute("roleNames", roleNames);
         model.addAttribute("roleDisplayNames", roleDisplayNames);
         session.setAttribute("roleNames", roleNames);
 
-        // Hồ sơ nhân sự (nếu tài khoản là Bác sĩ / Lễ tân / Kế toán / Quản lý kho /
-        // Admin...)
-        StaffProfile staffProfile = staffProfileRepository
-                .findByUser_UserId(user.getUserId())
-                .orElse(null);
+        // Hồ sơ nhân sự (ẩn bản ghi hệ thống NV-ADM-ROOT của Admin tổng khỏi giao diện /profile)
+        StaffProfile staffProfile = isRootAdmin
+                ? null
+                : staffProfileRepository.findByUser_UserId(user.getUserId()).orElse(null);
         List<com.cvdcms.service.StaffProfileService.StaffBranchAssignmentView> staffBranches = Collections.emptyList();
         if (staffProfile != null) {
             List<com.cvdcms.service.StaffProfileService.StaffBranchAssignmentView> converted = new ArrayList<>();
@@ -277,7 +281,9 @@ public class ProfileController {
 
         // Xác định cơ sở hiện tại
         String currentBranchName = null;
-        if (user.getBranch() != null && user.getBranch().getBranchName() != null) {
+        if (isRootAdmin) {
+            currentBranchName = "Toàn hệ thống";
+        } else if (user.getBranch() != null && user.getBranch().getBranchName() != null) {
             currentBranchName = user.getBranch().getBranchName();
         } else if (defaultPatientProfile != null
                 && defaultPatientProfile.getPreferredBranch() != null
@@ -287,7 +293,7 @@ public class ProfileController {
             currentBranchName = staffBranches.get(0).getBranch().getBranchName();
         }
         model.addAttribute("currentBranchName", currentBranchName);
-        if (currentBranchName != null) {
+        if (currentBranchName != null && !isRootAdmin) {
             session.setAttribute("currentBranchName", currentBranchName);
         }
 
@@ -441,6 +447,7 @@ public class ProfileController {
     public String updateProfile(
             @RequestParam("email") String emailInput,
             @RequestParam("phoneNumber") String phoneInput,
+            @RequestParam(value = "fromModal", required = false, defaultValue = "false") boolean fromModal,
             HttpSession session,
             Model model) {
 
@@ -462,49 +469,33 @@ public class ProfileController {
                 ? ""
                 : phoneInput.trim();
 
-        // Kiểm tra email bắt buộc và định dạng.
+        String validationError = null;
         if (email.isBlank()
                 || email.length() > 254
                 || !EMAIL_PATTERN.matcher(email).matches()) {
-
-            model.addAttribute("error", "Email không hợp lệ. Vui lòng nhập đúng định dạng (ví dụ: ten@domain.com).");
-            loadEditProfileData(user, null, session, model);
-            return "profile/edit";
-        }
-
-        // Kiểm tra số điện thoại bắt buộc và định dạng.
-        if (!PHONE_PATTERN.matcher(phoneNumber).matches()) {
-            model.addAttribute(
-                    "error",
-                    "Số điện thoại phải bắt đầu bằng số 0 và gồm 10 hoặc 11 chữ số.");
-            loadEditProfileData(user, null, session, model);
-            return "profile/edit";
-        }
-
-        // Kiểm tra email có thuộc tài khoản khác hay không.
-        boolean emailUsedByAnotherAccount = userRepository
-                .findByEmail(email)
+            validationError = "Email không hợp lệ. Vui lòng nhập đúng định dạng (ví dụ: ten@domain.com).";
+        } else if (!PHONE_PATTERN.matcher(phoneNumber).matches()) {
+            validationError = "Số điện thoại phải bắt đầu bằng số 0 và gồm 10 hoặc 11 chữ số.";
+        } else if (userRepository.findByEmail(email)
                 .filter(existing -> !existing.getUserId().equals(user.getUserId()))
-                .isPresent();
-
-        if (emailUsedByAnotherAccount) {
-            model.addAttribute(
-                    "error",
-                    "Địa chỉ email này đã được tài khoản khác sử dụng.");
-            loadEditProfileData(user, null, session, model);
-            return "profile/edit";
+                .isPresent()) {
+            validationError = "Địa chỉ email này đã được tài khoản khác sử dụng.";
+        } else if (userRepository.findByPhoneNumber(phoneNumber)
+                .filter(existing -> !existing.getUserId().equals(user.getUserId()))
+                .isPresent()) {
+            validationError = "Số điện thoại này đã được tài khoản khác sử dụng.";
         }
 
-        // Kiểm tra số điện thoại có thuộc tài khoản khác hay không.
-        boolean phoneUsedByAnotherAccount = userRepository
-                .findByPhoneNumber(phoneNumber)
-                .filter(existing -> !existing.getUserId().equals(user.getUserId()))
-                .isPresent();
-
-        if (phoneUsedByAnotherAccount) {
-            model.addAttribute(
-                    "error",
-                    "Số điện thoại này đã được tài khoản khác sử dụng.");
+        if (validationError != null) {
+            if (fromModal) {
+                populateCommonProfileModel(user, session, model);
+                model.addAttribute("openEditContactModal", true);
+                model.addAttribute("editContactError", validationError);
+                model.addAttribute("editContactEmail", emailInput);
+                model.addAttribute("editContactPhone", phoneInput);
+                return "profile/profile";
+            }
+            model.addAttribute("error", validationError);
             loadEditProfileData(user, null, session, model);
             return "profile/edit";
         }

@@ -35,6 +35,7 @@ public class BranchSessionPoliciesVO {
     private String allowedIpRange;
     private String tvConfigJson;
     private Boolean resourceEngineEnabled;
+    private Long managerUserId;
 
     @JsonIgnore
     public List<SessionWindowVO> getWindowsSafe() {

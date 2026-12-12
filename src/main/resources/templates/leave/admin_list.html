@@ -333,6 +333,7 @@
                         <tr th:each="r, iter : ${requests}"
                             class="leave-data-row dv-data-row"
                             th:data-leave-id="${r.leaveId}"
+                            th:data-leave-token="${idCodec.encodeLeave(r.leaveId)}"
                             th:data-doctor-name="${r.staff != null ? r.staff.fullName : ''}"
                             th:data-doctor-code="${r.staff != null ? r.staff.staffCode : ''}"
                             th:data-branch-name="${r.branch != null ? r.branch.branchName : ''}"
@@ -462,6 +463,7 @@
                                     <!-- [ROLE:ADMIN | leave/admin_list.html] [LEV-ADM-06] [Button] Chi tiết | [Nối BE: Submit form] -->
                                     <button type="button" class="dv-equal-btn-primary btn-trigger-review"
                                             th:data-leave-id="${r.leaveId}"
+                            th:data-leave-token="${idCodec.encodeLeave(r.leaveId)}"
                                             th:title="${r.status.name() == 'PENDING'} ? 'Xét duyệt đơn' : 'Xem chi tiết đơn'">
                                         <i th:class="${r.status.name() == 'PENDING'} ? 'bi bi-check2-circle' : 'bi bi-eye'"></i>
                                         <span th:text="${r.status.name() == 'PENDING'} ? 'Xét duyệt' : 'Chi tiết'">Chi tiết</span>
@@ -474,6 +476,7 @@
                                 <div class="dv-floating-actions-bar" onclick="event.stopPropagation()">
                                     <button type="button" class="dv-equal-btn-primary btn-trigger-review"
                                             th:data-leave-id="${r.leaveId}"
+                            th:data-leave-token="${idCodec.encodeLeave(r.leaveId)}"
                                             th:title="${r.status.name() == 'PENDING'} ? 'Xét duyệt đơn' : 'Xem chi tiết đơn'">
                                         <i th:class="${r.status.name() == 'PENDING'} ? 'bi bi-check2-circle' : 'bi bi-eye'"></i>
                                         <span th:text="${r.status.name() == 'PENDING'} ? 'Xét duyệt' : 'Chi tiết'">Chi tiết</span>
@@ -1223,6 +1226,7 @@
 
         // 3. Xử lý Modal Chi tiết & Phê duyệt đơn nghỉ phép (SCR-42.4, SCR-42.5)
         let currentLeaveId = null;
+        let currentLeaveToken = null;
         const reviewModalElem = document.getElementById('reviewModal');
         const reviewModalInstance = reviewModalElem ? new bootstrap.Modal(reviewModalElem) : null;
 
@@ -1267,6 +1271,7 @@
             if (!row || !reviewModalInstance) return;
 
             currentLeaveId = row.getAttribute('data-leave-id');
+            currentLeaveToken = row.getAttribute('data-leave-token') || currentLeaveId;
             const docName = row.getAttribute('data-doctor-name');
             const docCode = row.getAttribute('data-doctor-code');
             const branchName = row.getAttribute('data-branch-name');
@@ -1331,7 +1336,7 @@
 
             reviewModalInstance.show();
 
-            fetch('/admin/leave-requests/' + currentLeaveId + '/affected-appointments')
+            fetch('/admin/leave-requests/' + currentLeaveToken + '/affected-appointments')
                 .then(res => res.json())
                 .then(data => {
                     mAffectedLoading.style.display = 'none';
@@ -1387,7 +1392,7 @@
                 const actionForm = document.getElementById('leaveActionForm');
                 const actionNote = document.getElementById('leaveActionReviewNote');
                 if (actionForm && actionNote) {
-                    actionForm.action = '/admin/leave-requests/' + currentLeaveId + '/approve';
+                    actionForm.action = '/admin/leave-requests/' + currentLeaveToken + '/approve';
                     actionNote.value = reviewNoteInput ? reviewNoteInput.value : '';
                     actionForm.submit();
                 }
@@ -1411,7 +1416,7 @@
                 const actionForm = document.getElementById('leaveActionForm');
                 const actionNote = document.getElementById('leaveActionReviewNote');
                 if (actionForm && actionNote) {
-                    actionForm.action = '/admin/leave-requests/' + currentLeaveId + '/reject';
+                    actionForm.action = '/admin/leave-requests/' + currentLeaveToken + '/reject';
                     actionNote.value = note;
                     actionForm.submit();
                 }

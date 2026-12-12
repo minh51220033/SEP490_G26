@@ -329,6 +329,7 @@
                         <tbody>
                         <tr class="dv-data-row" th:each="staff : ${staffs}"
                             th:data-staff-id="${staff.staffId}"
+                            th:data-staff-token="${idCodec.encodeStaff(staff.staffId)}"
                             th:data-staff-code="${staff.staffCode}"
                             th:data-full-name="${staff.fullName}"
                             th:data-phone="${staff.phoneNumber}"
@@ -351,7 +352,7 @@
                                     <div class="dv-patient-avatar flex-shrink-0"
                                          th:text="${#strings.toUpperCase(#strings.substring(staff.fullName, 0, 1))}">A</div>
                                     <div class="d-flex flex-column justify-content-center">
-                                        <a th:href="@{/admin/staffs/{id}(id=${staff.staffId})}" class="dv-patient-name" th:text="${staff.fullName}">Nguyễn Văn A</a>
+                                        <a th:href="@{/admin/staffs/{id}(id=${idCodec.encodeStaff(staff.staffId)})}" class="dv-patient-name" th:text="${staff.fullName}">Nguyễn Văn A</a>
                                         <div class="text-secondary small fw-semibold mt-1" th:if="${staff.phoneNumber != null}">
                                             <i class="bi bi-telephone text-primary me-1"></i><span th:text="${staff.phoneNumber}">0900000000</span>
                                         </div>
@@ -417,14 +418,14 @@
                             <td data-col="actions" class="text-center" style="width: 380px; min-width: 380px;">
                                 <div class="dv-actions-cell-always" onclick="event.stopPropagation()">
                                     <!-- [ROLE:ADMIN | staff/list.html] [STF-07] [Button] Chi tiết | [Nối BE: GET /admin/staffs/{id}] -->
-                                    <a th:href="@{/admin/staffs/{id}(id=${staff.staffId})}"
+                                    <a th:href="@{/admin/staffs/{id}(id=${idCodec.encodeStaff(staff.staffId)})}"
                                        class="dv-equal-btn-primary"
                                        title="Xem chi tiết hồ sơ nhân sự">
                                         <i class="bi bi-eye"></i>
                                         <span>Chi tiết</span>
                                     </a>
                                     <a th:if="${readOnlyStaffMap == null or !readOnlyStaffMap.containsKey(staff.staffId)}"
-                                       th:href="@{/admin/staffs/{id}/edit(id=${staff.staffId})}"
+                                       th:href="@{/admin/staffs/{id}/edit(id=${idCodec.encodeStaff(staff.staffId)})}"
                                        class="dv-equal-btn-secondary"
                                        title="Chỉnh sửa thông tin nhân sự">
                                         <i class="bi bi-pencil text-primary"></i>
@@ -444,14 +445,14 @@
                             <!-- 9. Khung Thao tác nổi khi Hover dòng (Chuẩn 100% theo /doctor/daily-visits) -->
                             <td class="dv-floating-actions-track">
                                 <div class="dv-floating-actions-bar" onclick="event.stopPropagation()">
-                                    <a th:href="@{/admin/staffs/{id}(id=${staff.staffId})}"
+                                    <a th:href="@{/admin/staffs/{id}(id=${idCodec.encodeStaff(staff.staffId)})}"
                                        class="dv-equal-btn-primary"
                                        title="Xem chi tiết hồ sơ nhân sự">
                                         <i class="bi bi-eye"></i>
                                         <span>Chi tiết</span>
                                     </a>
                                     <a th:if="${readOnlyStaffMap == null or !readOnlyStaffMap.containsKey(staff.staffId)}"
-                                       th:href="@{/admin/staffs/{id}/edit(id=${staff.staffId})}"
+                                       th:href="@{/admin/staffs/{id}/edit(id=${idCodec.encodeStaff(staff.staffId)})}"
                                        class="dv-equal-btn-secondary"
                                        title="Chỉnh sửa thông tin nhân sự">
                                         <i class="bi bi-pencil text-primary"></i>
@@ -1215,7 +1216,7 @@
                 const tr = this.closest('tr');
                 if (!tr || !quickViewModal) return;
 
-                const id = tr.getAttribute('data-staff-id');
+                const staffToken = tr.getAttribute('data-staff-token') || tr.getAttribute('data-staff-id');
                 const code = tr.getAttribute('data-staff-code') || '-';
                 const name = tr.getAttribute('data-full-name') || '-';
                 const phone = tr.getAttribute('data-phone') || '-';
@@ -1241,8 +1242,8 @@
                 statusEl.textContent = statusLabel;
                 statusEl.className = 'cv-status-badge cv-status-badge--' + statusName.toLowerCase();
 
-                document.getElementById('qvDetailLink').href = '/admin/staffs/' + id;
-                document.getElementById('qvEditLink').href = '/admin/staffs/' + id + '/edit';
+                document.getElementById('qvDetailLink').href = '/admin/staffs/' + staffToken;
+                document.getElementById('qvEditLink').href = '/admin/staffs/' + staffToken + '/edit';
 
                 quickViewModal.show();
             });

@@ -324,7 +324,7 @@
                                      data-rooms=${roomCounts[branch.branchId] != null ? roomCounts[branch.branchId] : 0},
                                      data-chairs=${chairCounts[branch.branchId] != null ? chairCounts[branch.branchId] : 0},
                                      data-search=${(branch.branchCode != null ? branch.branchCode : '') + ' ' + (branch.branchName != null ? branch.branchName : '') + ' ' + (branch.address != null ? branch.address : '') + ' ' + (branch.phone != null ? branch.phone : '') + ' ' + (branch.email != null ? branch.email : '')}"
-                            th:onclick="|if (!event.target.closest('a, button, form, input')) window.location.href='@{/admin/branches/{id}(id=${branch.branchId})}'|"
+                            th:onclick="|if (!event.target.closest('a, button, form, input')) window.location.href='@{/admin/branches/{id}(id=${idCodec.encodeBranch(branch.branchId)})}'|"
                             style="cursor: pointer;">
                             <!-- 1. STT -->
                             <td class="text-center text-muted fw-semibold" style="width: 60px; min-width: 60px;" th:text="${iterStat.count}" data-col="stt">1</td>
@@ -349,7 +349,7 @@
                                         <i class="bi bi-buildings text-white"></i>
                                     </div>
                                     <div class="d-flex flex-column justify-content-center">
-                                        <a th:href="@{/admin/branches/{id}(id=${branch.branchId})}"
+                                        <a th:href="@{/admin/branches/{id}(id=${idCodec.encodeBranch(branch.branchId)})}"
                                            class="dv-patient-name text-decoration-none"
                                            th:text="${branch.branchName}">Chi nhánh</a>
                                         <div class="text-muted small mt-1" th:if="${branch.managerUser != null}">
@@ -404,7 +404,7 @@
                             <td class="text-center" data-col="actions" style="min-width: 240px;">
                                 <div class="dv-actions-cell-always" onclick="event.stopPropagation()">
                                     <!-- [ROLE:ADMIN | branch/list.html] [BRN-06] [Button] Chi tiết | [Nối BE: GET /admin/branches/{id}] -->
-                                    <a th:href="@{/admin/branches/{id}(id=${branch.branchId})}"
+                                    <a th:href="@{/admin/branches/{id}(id=${idCodec.encodeBranch(branch.branchId)})}"
                                        class="dv-equal-btn-primary" title="Xem chi tiết cơ sở, quản lý sơ đồ phòng, ghế &amp; sửa thông tin">
                                         <i class="bi bi-eye"></i>
                                         <span>Chi tiết</span>
@@ -413,7 +413,7 @@
                                     <!-- Nút Xóa: Chỉ hiện khi tạo nhầm (chưa có dữ liệu) -->
                                     <!-- [ROLE:ADMIN | branch/list.html] [BRN-07] [Form] Xóa | [Nối BE: POST /admin/branches/{id}/delete] -->
                                     <form th:if="${isSystemAdmin and canDeleteMap != null and canDeleteMap[branch.branchId]}"
-                                          th:action="@{/admin/branches/{id}/delete(id=${branch.branchId})}"
+                                          th:action="@{/admin/branches/{id}/delete(id=${idCodec.encodeBranch(branch.branchId)})}"
                                           method="post" class="d-inline m-0">
                                         <button type="submit" class="dv-equal-btn-secondary text-danger border-danger-subtle"
                                                 title="Xóa chi nhánh tạo nhầm (chưa có dữ liệu)"
@@ -426,7 +426,7 @@
                                     <!-- Nút Ngừng hoạt động (Chỉ hiện khi cơ sở ĐÃ CÓ DỮ LIỆU và đang hoạt động) -->
                                     <!-- [ROLE:ADMIN | branch/list.html] [BRN-08] [Form] Ngừng | [Nối BE: POST /admin/branches/{id}/deactivate] -->
                                     <form th:if="${isSystemAdmin and (canDeleteMap == null or !canDeleteMap[branch.branchId]) and branch.isActive}"
-                                          th:action="@{/admin/branches/{id}/deactivate(id=${branch.branchId})}"
+                                          th:action="@{/admin/branches/{id}/deactivate(id=${idCodec.encodeBranch(branch.branchId)})}"
                                           method="post" class="d-inline m-0">
                                         <button type="submit" class="dv-equal-btn-secondary text-warning border-warning-subtle"
                                                 title="Ngừng hoạt động cơ sở này"
@@ -439,7 +439,7 @@
                                     <!-- Nút Kích hoạt lại (Chỉ hiện khi cơ sở ĐÃ CÓ DỮ LIỆU và đang ngừng hoạt động) -->
                                     <!-- [ROLE:ADMIN | branch/list.html] [BRN-09] [Form] Kích hoạt | [Nối BE: POST /admin/branches/{id}/activate] -->
                                     <form th:if="${isSystemAdmin and (canDeleteMap == null or !canDeleteMap[branch.branchId]) and !branch.isActive}"
-                                          th:action="@{/admin/branches/{id}/activate(id=${branch.branchId})}"
+                                          th:action="@{/admin/branches/{id}/activate(id=${idCodec.encodeBranch(branch.branchId)})}"
                                           method="post" class="d-inline m-0">
                                         <button type="submit" class="dv-equal-btn-secondary text-success border-success-subtle"
                                                 title="Kích hoạt lại cơ sở này"
@@ -454,7 +454,7 @@
                             <!-- 9. Khung Thao tác nổi khi Hover dòng (Đồng bộ 100%) -->
                             <td class="dv-floating-actions-track">
                                 <div class="dv-floating-actions-bar" onclick="event.stopPropagation()">
-                                    <a th:href="@{/admin/branches/{id}(id=${branch.branchId})}"
+                                    <a th:href="@{/admin/branches/{id}(id=${idCodec.encodeBranch(branch.branchId)})}"
                                        class="dv-equal-btn-primary" title="Xem chi tiết cơ sở, quản lý sơ đồ phòng, ghế &amp; sửa thông tin">
                                         <i class="bi bi-eye"></i>
                                         <span>Chi tiết</span>
@@ -462,7 +462,7 @@
 
                                     <!-- Nút Xóa: Chỉ hiện khi tạo nhầm (chưa có dữ liệu) -->
                                     <form th:if="${isSystemAdmin and canDeleteMap != null and canDeleteMap[branch.branchId]}"
-                                          th:action="@{/admin/branches/{id}/delete(id=${branch.branchId})}"
+                                          th:action="@{/admin/branches/{id}/delete(id=${idCodec.encodeBranch(branch.branchId)})}"
                                           method="post" class="d-inline m-0">
                                         <button type="submit" class="dv-equal-btn-secondary text-danger border-danger-subtle"
                                                 title="Xóa chi nhánh tạo nhầm (chưa có dữ liệu)"
@@ -474,7 +474,7 @@
 
                                     <!-- Nút Ngừng hoạt động (Chỉ hiện khi cơ sở ĐÃ CÓ DỮ LIỆU và đang hoạt động) -->
                                     <form th:if="${isSystemAdmin and (canDeleteMap == null or !canDeleteMap[branch.branchId]) and branch.isActive}"
-                                          th:action="@{/admin/branches/{id}/deactivate(id=${branch.branchId})}"
+                                          th:action="@{/admin/branches/{id}/deactivate(id=${idCodec.encodeBranch(branch.branchId)})}"
                                           method="post" class="d-inline m-0">
                                         <button type="submit" class="dv-equal-btn-secondary text-warning border-warning-subtle"
                                                 title="Ngừng hoạt động cơ sở này"
@@ -486,7 +486,7 @@
 
                                     <!-- Nút Kích hoạt lại (Chỉ hiện khi cơ sở ĐÃ CÓ DỮ LIỆU và đang ngừng hoạt động) -->
                                     <form th:if="${isSystemAdmin and (canDeleteMap == null or !canDeleteMap[branch.branchId]) and !branch.isActive}"
-                                          th:action="@{/admin/branches/{id}/activate(id=${branch.branchId})}"
+                                          th:action="@{/admin/branches/{id}/activate(id=${idCodec.encodeBranch(branch.branchId)})}"
                                           method="post" class="d-inline m-0">
                                         <button type="submit" class="dv-equal-btn-secondary text-success border-success-subtle"
                                                 title="Kích hoạt lại cơ sở này"

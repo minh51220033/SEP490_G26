@@ -134,7 +134,7 @@
         color: #ffffff;
     }
 
-    /* Các thẻ card: Sử dụng flex: 1 để giãn đều vừa khít theo chiều cao khả dụng */
+    /* Các thẻ card: Mở rộng tự nhiên theo nội dung thực, tránh kéo giãn khoảng trắng thừa */
     .pf-card {
         background: #ffffff;
         border: 1px solid #e2e8f0;
@@ -144,8 +144,7 @@
         margin-bottom: 0;
         display: flex;
         flex-direction: column;
-        flex: 1;
-        min-height: 0;
+        flex: 0 0 auto;
     }
     .pf-card__head {
         padding: 11px 20px;
@@ -171,21 +170,17 @@
         font-size: 16px;
     }
     .pf-card__body {
-        padding: 14px 20px;
-        flex: 1;
+        padding: 16px 20px;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
-        min-height: 0;
+        gap: 12px;
     }
 
-    /* Danh sách thông tin dạng lưới 3 cột cân đối, tự động dãn cao đều các hàng */
+    /* Danh sách thông tin dạng lưới 3 cột cân đối */
     .pf-info-grid {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
-        gap: 10px 16px;
-        flex: 1;
-        min-height: 0;
+        gap: 12px 16px;
     }
     @media (max-width: 1150px) {
         .pf-info-grid {
@@ -198,14 +193,14 @@
         }
     }
     .pf-info-item {
-        padding: 8px 14px;
+        padding: 12px 16px;
         background: #f8fafc;
         border: 1px solid #eef2f6;
         border-radius: 9px;
         display: flex;
         flex-direction: column;
         justify-content: center;
-        gap: 3px;
+        gap: 4px;
         transition: all 0.15s ease;
     }
     .pf-info-item:hover {
@@ -395,7 +390,7 @@
                                 <i class="bi bi-person-badge"></i>
                                 <span th:text="${rName}">Vai trò</span>
                             </span>
-                            <span th:if="${currentBranchName != null}" class="pf-tag pf-tag--branch">
+                            <span th:if="${currentBranchName != null and (staffProfile == null or isRootAdmin)}" class="pf-tag pf-tag--branch">
                                 <i class="bi bi-buildings"></i>
                                 <span th:text="${currentBranchName}">Cơ sở trực thuộc</span>
                             </span>
@@ -403,9 +398,14 @@
                     </div>
                 </div>
 
-                <!-- Hành động chính duy nhất tại Banner: Chỉnh sửa thông tin -->
+                <!-- Hành động chính duy nhất tại Banner: Nhân sự/Admin mở Modal gọn, Bệnh nhân sang trang /profile/edit -->
                 <div class="pf-hero__actions">
-                    <a th:href="@{/profile/edit}" class="pf-btn-main">
+                    <!-- [ROLE:USER | profile/profile.html] [PRF-EDT-M01] [Button] Chỉnh sửa thông tin | [Thuần FE (mở modal #editContactModal)] -->
+                    <button th:if="${!isPatient}" type="button" class="pf-btn-main border-0"
+                            data-bs-toggle="modal" data-bs-target="#editContactModal">
+                        <i class="bi bi-pencil-square"></i> Chỉnh sửa thông tin
+                    </button>
+                    <a th:if="${isPatient}" th:href="@{/profile/edit}" class="pf-btn-main">
                         <i class="bi bi-pencil-square"></i> Chỉnh sửa thông tin
                     </a>
                     <a th:href="@{/profile/change-password}" class="pf-btn-sub">
@@ -459,11 +459,11 @@
                         <div class="pf-info-item">
                             <div class="pf-info-item__label"><i class="bi bi-diagram-3"></i> Phân loại tài khoản</div>
                             <div class="pf-info-item__val"
-                                 th:text="${user.userType != null and user.userType.name() == 'STAFF' ? 'Nhân sự nội bộ' : 'Bệnh nhân / Khách hàng'}">Nhân sự nội bộ</div>
+                                 th:text="${isRootAdmin ? 'Quản trị viên tổng (Toàn hệ thống)' : (user.userType != null and user.userType.name() == 'STAFF' ? 'Nhân sự nội bộ' : 'Bệnh nhân / Khách hàng')}">Nhân sự nội bộ</div>
                         </div>
 
-                        <!-- Hàng 2 - Cột 2: CCCD -->
-                        <div class="pf-info-item">
+                        <!-- Hàng 2 - Cột 2: CCCD (chỉ hiện ở khối Tài khoản với Bệnh nhân; nhân sự đưa xuống khối Hồ sơ nhân sự) -->
+                        <div class="pf-info-item" th:if="${!isRootAdmin and staffProfile == null}">
                             <div class="pf-info-item__label"><i class="bi bi-card-heading"></i> Số CCCD / Định danh</div>
                             <div class="pf-info-item__val">
                                 <span th:text="${profileCitizenId != null and !#strings.isEmpty(profileCitizenId) ? profileCitizenId : 'Chưa cập nhật'}" id="copyCitizenId">001088000001</span>
@@ -477,18 +477,18 @@
                         <div class="pf-info-item">
                             <div class="pf-info-item__label"><i class="bi bi-calendar-plus"></i> Ngày kích hoạt tài khoản</div>
                             <div class="pf-info-item__val"
-                                 th:text="${user.createdDate != null ? #temporals.format(user.createdDate, 'dd/MM/yyyy') : '01/10/2026'}">01/10/2026</div>
+                                 th:text="${user.createdDate != null ? #temporals.format(user.createdDate, 'dd/MM/yyyy') : '—'}">01/10/2026</div>
                         </div>
 
-                        <!-- Hàng 3 - Cột 1: Ngày sinh -->
-                        <div class="pf-info-item">
+                        <!-- Hàng 3 - Cột 1: Ngày sinh (chỉ hiện ở khối Tài khoản với Bệnh nhân) -->
+                        <div class="pf-info-item" th:if="${!isRootAdmin and staffProfile == null}">
                             <div class="pf-info-item__label"><i class="bi bi-calendar3"></i> Ngày sinh</div>
                             <div class="pf-info-item__val"
                                  th:text="${profileDob != null ? #temporals.format(profileDob, 'dd/MM/yyyy') : 'Chưa cập nhật'}">01/01/1990</div>
                         </div>
 
-                        <!-- Hàng 3 - Cột 2: Giới tính -->
-                        <div class="pf-info-item">
+                        <!-- Hàng 3 - Cột 2: Giới tính (chỉ hiện ở khối Tài khoản với Bệnh nhân) -->
+                        <div class="pf-info-item" th:if="${!isRootAdmin and staffProfile == null}">
                             <div class="pf-info-item__label"><i class="bi bi-gender-ambiguous"></i> Giới tính</div>
                             <div class="pf-info-item__val"
                                  th:text="${profileGender != null ? profileGender : 'Chưa cập nhật'}">Nam</div>
@@ -518,13 +518,14 @@
 
 
 
-            <!-- 3. HỒ SƠ NHÂN SỰ & CHUYÊN MÔN (HIỂN THỊ CHO BÁC SĨ / LỄ TÂN / KẾ TOÁN / ADMIN) -->
-            <div class="pf-card" th:if="${staffProfile != null}">
+            <!-- 3. HỒ SƠ NHÂN SỰ & CÔNG TÁC (HIỂN THỊ CHO BÁC SĨ / LỄ TÂN / KẾ TOÁN / ADMIN PHỤ — ẨN VỚI ADMIN TỔNG) -->
+            <div class="pf-card" th:if="${staffProfile != null and !isRootAdmin}">
                 <div class="pf-card__head">
                     <h3 class="pf-card__title">
-                        <i class="bi bi-person-workspace"></i> Hồ sơ Nhân sự &amp; Chuyên môn
+                        <i class="bi bi-person-workspace"></i>
+                        <span th:text="${isDoctorProfile ? 'Hồ sơ Nhân sự &amp; Chuyên môn' : 'Hồ sơ Nhân sự &amp; Công tác'}">Hồ sơ Nhân sự</span>
                     </h3>
-                    <div class="d-flex gap-2 flex-wrap">
+                    <div class="d-flex gap-2 flex-wrap" th:if="${!isAdmin}">
                         <a th:href="@{/schedules/my}" class="btn btn-sm btn-outline-primary" style="font-size:12.5px;">
                             <i class="bi bi-calendar-check me-1"></i>Lịch làm việc của tôi
                         </a>
@@ -545,7 +546,7 @@
                         <div class="pf-info-item">
                             <div class="pf-info-item__label"><i class="bi bi-briefcase"></i> Phòng ban &amp; Chức danh</div>
                             <div class="pf-info-item__val"
-                                 th:text="${(staffProfile.department != null ? staffProfile.department : 'Phòng khám') + ' - ' + (staffProfile.positionTitle != null ? staffProfile.positionTitle : 'Nhân sự')}">Lâm sàng - Bác sĩ</div>
+                                 th:text="${(staffProfile.department != null and !#strings.isEmpty(staffProfile.department) and staffProfile.positionTitle != null and !#strings.isEmpty(staffProfile.positionTitle)) ? (staffProfile.department + ' — ' + staffProfile.positionTitle) : (staffProfile.positionTitle != null and !#strings.isEmpty(staffProfile.positionTitle) ? staffProfile.positionTitle : (staffProfile.department != null and !#strings.isEmpty(staffProfile.department) ? staffProfile.department : 'Chưa cập nhật'))}">Nhân sự</div>
                         </div>
 
                         <!-- Cột 3: Tình trạng công tác -->
@@ -558,42 +559,104 @@
                             </div>
                         </div>
 
-                        <!-- Cột 4: Chuyên môn / Chuyên khoa -->
+                        <!-- Cột 4: Số CCCD / Định danh -->
                         <div class="pf-info-item">
-                            <div class="pf-info-item__label"><i class="bi bi-mortarboard"></i> Chuyên môn / Chuyên khoa</div>
-                            <div class="pf-info-item__val" th:text="${staffProfile.specialty != null and !#strings.isEmpty(staffProfile.specialty) ? staffProfile.specialty : 'Đa khoa / Răng hàm mặt'}">Răng Hàm Mặt</div>
+                            <div class="pf-info-item__label"><i class="bi bi-card-heading"></i> Số CCCD / Định danh</div>
+                            <div class="pf-info-item__val">
+                                <span th:text="${profileCitizenId != null and !#strings.isEmpty(profileCitizenId) ? profileCitizenId : 'Chưa cập nhật'}" id="copyStaffCitizenId">001088000001</span>
+                                <button th:if="${profileCitizenId != null and !#strings.isEmpty(profileCitizenId)}" type="button" class="pf-copy-btn" onclick="copyText('copyStaffCitizenId', this)" title="Sao chép số CCCD">
+                                    <i class="bi bi-clipboard"></i>
+                                </button>
+                            </div>
                         </div>
 
-                        <!-- Cột 5: Chứng chỉ hành nghề (CCHN) -->
+                        <!-- Cột 5: Ngày sinh -->
                         <div class="pf-info-item">
+                            <div class="pf-info-item__label"><i class="bi bi-calendar3"></i> Ngày sinh</div>
+                            <div class="pf-info-item__val"
+                                 th:text="${profileDob != null ? #temporals.format(profileDob, 'dd/MM/yyyy') : 'Chưa cập nhật'}">01/01/1990</div>
+                        </div>
+
+                        <!-- Cột 6: Giới tính -->
+                        <div class="pf-info-item">
+                            <div class="pf-info-item__label"><i class="bi bi-gender-ambiguous"></i> Giới tính</div>
+                            <div class="pf-info-item__val"
+                                 th:text="${profileGender != null ? profileGender : 'Chưa cập nhật'}">Nam</div>
+                        </div>
+
+                        <!-- Cột 4: Chuyên môn / Chuyên khoa (chỉ hiển thị cho Bác sĩ) -->
+                        <div class="pf-info-item" th:if="${isDoctorProfile}">
+                            <div class="pf-info-item__label"><i class="bi bi-mortarboard"></i> Chuyên môn / Chuyên khoa</div>
+                            <div class="pf-info-item__val" th:text="${staffProfile.specialty != null and !#strings.isEmpty(staffProfile.specialty) ? staffProfile.specialty : 'Chưa cập nhật'}">Răng Hàm Mặt</div>
+                        </div>
+
+                        <!-- Cột 5: Chứng chỉ hành nghề (CCHN) (chỉ hiển thị cho Bác sĩ) -->
+                        <div class="pf-info-item" th:if="${isDoctorProfile}">
                             <div class="pf-info-item__label"><i class="bi bi-patch-check"></i> Chứng chỉ hành nghề (CCHN)</div>
-                            <div class="pf-info-item__val" th:text="${staffProfile.practiceLicenseNo != null and !#strings.isEmpty(staffProfile.practiceLicenseNo) ? staffProfile.practiceLicenseNo : 'Không áp dụng'}">012345/BYT-CCHN</div>
+                            <div class="pf-info-item__val" th:text="${staffProfile.practiceLicenseNo != null and !#strings.isEmpty(staffProfile.practiceLicenseNo) ? staffProfile.practiceLicenseNo : 'Chưa cập nhật'}">012345/BYT-CCHN</div>
                         </div>
 
                         <!-- Cột 6: Ngày vào làm việc -->
                         <div class="pf-info-item">
                             <div class="pf-info-item__label"><i class="bi bi-calendar-event"></i> Ngày vào làm việc</div>
                             <div class="pf-info-item__val"
-                                 th:text="${staffProfile.hireDate != null ? #temporals.format(staffProfile.hireDate, 'dd/MM/yyyy') : '01/01/2025'}">01/01/2025</div>
+                                 th:text="${staffProfile.hireDate != null ? #temporals.format(staffProfile.hireDate, 'dd/MM/yyyy') : 'Chưa cập nhật'}">Chưa cập nhật</div>
+                        </div>
+
+                        <!-- Cột 7: Lương cơ bản & Phụ cấp (mặc định ẩn bảo mật, bấm con mắt để xem) -->
+                        <div class="pf-info-item">
+                            <div class="pf-info-item__label"><i class="bi bi-cash-coin"></i> Lương cơ bản &amp; Phụ cấp</div>
+                            <div class="pf-info-item__val">
+                                <span id="salaryMaskedVal" class="text-secondary" style="letter-spacing: 2px;">•••••••• đ</span>
+                                <span id="salaryRealVal" class="d-none">
+                                    <span class="text-success fw-bold"
+                                          th:text="${staffProfile.baseSalary != null ? #numbers.formatDecimal(staffProfile.baseSalary, 1, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">0 đ</span>
+                                    <span th:if="${staffProfile.allowanceAmount != null and staffProfile.allowanceAmount.signum() > 0}"
+                                          class="text-muted fw-normal"
+                                          style="font-size: 12.5px;"
+                                          th:text="' (+ ' + ${#numbers.formatDecimal(staffProfile.allowanceAmount, 1, 'POINT', 0, 'COMMA')} + ' đ phụ cấp)'"></span>
+                                </span>
+                                <!-- [ROLE:USER | profile/profile.html] [PRF-SAL-01] [Button] Ẩn/hiện mức lương | [Thuần FE] -->
+                                <button type="button" class="pf-copy-btn" id="btnToggleSalary"
+                                        onclick="toggleSalaryVisibility()" title="Hiện mức lương">
+                                    <i class="bi bi-eye" id="salaryEyeIcon"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Cột 8: Ngân hàng nhận lương -->
+                        <div class="pf-info-item">
+                            <div class="pf-info-item__label"><i class="bi bi-bank"></i> Ngân hàng nhận lương</div>
+                            <div class="pf-info-item__val">
+                                <span id="copyBankAccount"
+                                      th:text="${(staffProfile.bankAccountNumber != null and !#strings.isEmpty(staffProfile.bankAccountNumber)) ? (staffProfile.bankAccountNumber + (staffProfile.bankName != null and !#strings.isEmpty(staffProfile.bankName) ? ' (' + staffProfile.bankName + ')' : '')) : (staffProfile.bankName != null and !#strings.isEmpty(staffProfile.bankName) ? staffProfile.bankName : 'Chưa cập nhật')}">Chưa cập nhật</span>
+                                <button th:if="${staffProfile.bankAccountNumber != null and !#strings.isEmpty(staffProfile.bankAccountNumber)}"
+                                        type="button" class="pf-copy-btn"
+                                        th:attr="data-copy=${staffProfile.bankAccountNumber}"
+                                        onclick="copyRawValue(this.getAttribute('data-copy'), this)"
+                                        title="Sao chép số tài khoản">
+                                    <i class="bi bi-clipboard"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Các cơ sở được phân công công tác -->
-                    <div th:if="${staffBranches != null and !#lists.isEmpty(staffBranches)}" class="mt-2 pt-2 border-top d-flex align-items-center justify-content-between flex-wrap gap-2">
-                        <div class="small fw-bold text-secondary d-flex align-items-center gap-1" style="font-size: 12px;">
+                    <!-- Các cơ sở được phân công công tác (xếp dọc mỗi cơ sở 1 dòng rõ ràng) -->
+                    <div th:if="${staffBranches != null and !#lists.isEmpty(staffBranches)}" class="mt-2 pt-3 border-top">
+                        <div class="small fw-bold text-secondary d-flex align-items-center gap-2 mb-2" style="font-size: 12px;">
                             <i class="bi bi-buildings text-primary"></i>
                             <span>Cơ sở được phân công công tác:</span>
                         </div>
-                        <div class="d-flex flex-wrap gap-2">
-                            <div th:each="assign : ${staffBranches}" class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded bg-light border" style="font-size: 12px;">
-                                <i class="bi bi-geo-alt-fill text-danger" style="font-size: 11px;"></i>
+                        <div class="d-flex flex-column gap-2">
+                            <div th:each="assign : ${staffBranches}" class="d-flex align-items-center flex-wrap gap-2 px-3 py-2 rounded bg-light border" style="font-size: 12.5px;">
+                                <i class="bi bi-geo-alt-fill text-danger" style="font-size: 12px;"></i>
                                 <strong class="text-dark" th:text="${assign.branch != null ? assign.branch.branchName : 'Cơ sở'}">Cơ sở Quận 1</strong>
-                                <span th:if="${assign.isPrimary}" class="badge bg-primary text-white" style="font-size: 10px; padding: 2px 6px;">Chính</span>
-                                <span class="badge bg-info-subtle text-info-emphasis border" style="font-size: 10px; padding: 2px 6px;" th:if="${assign.role != null}" th:text="${assign.role.displayName != null ? assign.role.displayName : assign.role.roleName}">Lễ tân</span>
-                                <span class="text-muted ms-1 small" th:if="${assign.branch != null and assign.branch.address != null}" th:text="'(' + ${assign.branch.address} + ')'"></span>
+                                <span th:if="${assign.isPrimary}" class="badge bg-primary text-white" style="font-size: 10.5px; padding: 2px 7px;">Chính</span>
+                                <span class="badge bg-info-subtle text-info-emphasis border" style="font-size: 10.5px; padding: 2px 7px;" th:if="${assign.role != null}" th:text="${assign.role.displayName != null ? assign.role.displayName : assign.role.roleName}">Lễ tân</span>
+                                <span class="text-muted small" th:if="${assign.branch != null and assign.branch.address != null}" th:text="'— ' + ${assign.branch.address}"></span>
                             </div>
                         </div>
-                    </div></div>
+                    </div>
                 </div>
             </div>
 
@@ -796,7 +859,108 @@
     }
 
 // Modal logic handled in change-password-modal fragment
+    function toggleSalaryVisibility() {
+        var masked = document.getElementById('salaryMaskedVal');
+        var real = document.getElementById('salaryRealVal');
+        var icon = document.getElementById('salaryEyeIcon');
+        var btn = document.getElementById('btnToggleSalary');
+        if (!masked || !real) return;
+        var isHidden = real.classList.contains('d-none');
+        masked.classList.toggle('d-none', isHidden);
+        real.classList.toggle('d-none', !isHidden);
+        if (icon) {
+            icon.className = isHidden ? 'bi bi-eye-slash' : 'bi bi-eye';
+        }
+        if (btn) {
+            btn.title = isHidden ? 'Ẩn mức lương' : 'Hiện mức lương';
+        }
+    }
+
+    function copyRawValue(val, btn) {
+        if (!val) return;
+        navigator.clipboard.writeText(val).then(function () {
+            if (!btn) return;
+            var oldHtml = btn.innerHTML;
+            btn.innerHTML = '<i class="bi bi-check-lg text-success"></i>';
+            setTimeout(function () { btn.innerHTML = oldHtml; }, 1500);
+        });
+    }
 </script>
+<!-- MODAL CẬP NHẬT EMAIL & SĐT CHO NHÂN SỰ / ADMIN -->
+<!-- [ROLE:USER | profile/profile.html] [PRF-EDT-M02] [Modal] Cập nhật thông tin liên hệ | [Thuần FE (mở modal) -> Nối BE: POST /profile/edit] -->
+<div th:if="${!isPatient}" class="modal fade" id="editContactModal" tabindex="-1" aria-labelledby="editContactModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius: 14px; overflow: hidden;">
+            <div class="modal-header bg-light border-bottom px-4 py-3">
+                <h5 class="modal-title fw-bold d-flex align-items-center gap-2 fs-6 mb-0" id="editContactModalLabel">
+                    <i class="bi bi-pencil-square text-primary"></i>
+                    <span>Cập nhật thông tin liên hệ</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <form th:action="@{/profile/edit}" method="post">
+                <input type="hidden" name="fromModal" value="true">
+                <div class="modal-body px-4 py-3">
+                    <div th:if="${editContactError != null}"
+                         class="alert alert-danger d-flex align-items-center gap-2 py-2 px-3 small mb-3" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
+                        <span th:text="${editContactError}">Lỗi cập nhật</span>
+                    </div>
+
+                    <div class="d-flex align-items-center justify-content-between gap-2 px-3 py-2 rounded-3 bg-light border mb-3 small">
+                        <div>
+                            <span class="text-muted">Tài khoản:</span>
+                            <strong class="text-dark ms-1" th:text="${user.username}">username</strong>
+                        </div>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle"
+                              th:text="${isRootAdmin ? 'Quản trị viên tổng' : 'Nhân sự nội bộ'}">Nhân sự nội bộ</span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="modalAccEmail" class="form-label small fw-semibold">
+                            Địa chỉ Email <span class="text-danger">*</span>
+                        </label>
+                        <input type="email" id="modalAccEmail" name="email" class="form-control"
+                               th:value="${editContactEmail != null ? editContactEmail : user.email}"
+                               maxlength="254" placeholder="ten@domain.com" required>
+                        <div class="form-text small">Dùng nhận mã xác thực OTP và thông báo quan trọng.</div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label for="modalAccPhone" class="form-label small fw-semibold">
+                            Số điện thoại liên hệ <span class="text-danger">*</span>
+                        </label>
+                        <input type="tel" id="modalAccPhone" name="phoneNumber" class="form-control"
+                               th:value="${editContactPhone != null ? editContactPhone : user.phoneNumber}"
+                               pattern="^0\d{9,10}$" maxlength="11" placeholder="0901234567" required>
+                        <div class="form-text small">Bắt đầu bằng số 0, gồm 10–11 chữ số.</div>
+                    </div>
+
+                    <div class="small text-muted mt-3 pt-2 border-top d-flex align-items-start gap-2">
+                        <i class="bi bi-info-circle text-primary mt-1 flex-shrink-0"></i>
+                        <span th:if="${!isRootAdmin}">Thay đổi Email/SĐT sẽ tự động đồng bộ sang Hồ sơ nhân sự của bạn. Các thông tin hành chính khác do bộ phận Nhân sự / Ban Quản trị cập nhật.</span>
+                        <span th:if="${isRootAdmin}">Email và số điện thoại dùng để nhận thông báo quản trị và khôi phục mật khẩu tài khoản gốc.</span>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light border-top px-4 py-2 d-flex justify-content-end gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold">
+                        <i class="bi bi-check2-circle me-1"></i>Lưu thay đổi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:if="${openEditContactModal != null and openEditContactModal}">
+    document.addEventListener('DOMContentLoaded', function () {
+        var el = document.getElementById('editContactModal');
+        if (el && window.bootstrap) {
+            new bootstrap.Modal(el).show();
+        }
+    });
+</script>
 </body>
 </html>

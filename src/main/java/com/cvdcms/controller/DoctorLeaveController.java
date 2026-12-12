@@ -6,6 +6,7 @@ import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.LeaveType;
 import com.cvdcms.entity.enums.ShiftCode;
+import com.cvdcms.security.UrlIdCodec;
 import com.cvdcms.service.LeaveRequestService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -29,6 +30,13 @@ public class DoctorLeaveController {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.security.DoctorVisitAccess doctorVisitAccess;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private UrlIdCodec urlIdCodec;
+
+    private UrlIdCodec idCodec() {
+        return urlIdCodec != null ? urlIdCodec : UrlIdCodec.shared();
+    }
 
     public DoctorLeaveController(LeaveRequestService leaveService) {
         this.leaveService = leaveService;
@@ -182,13 +190,15 @@ public class DoctorLeaveController {
     // =========================================================================
 
     @PostMapping("/doctor/leave-requests/{id}/cancel")
-    public String cancelLeaveRequest(@PathVariable("id") Long leaveId,
+    public String cancelLeaveRequest(@PathVariable("id") String idRef,
                                      RedirectAttributes ra,
                                      HttpSession session) {
         User user = getSessionUser(session);
         if (user == null) {
             return "redirect:/login";
         }
+
+        Long leaveId = idCodec().decodeLeaveOrThrow(idRef);
 
         StaffProfile doctor = leaveService.getStaffByUserId(user.getUserId());
         if (!isDoctor(session, doctor)) {

@@ -126,14 +126,8 @@ public class StaffProfileService {
 
         List<StaffProfile> result = new ArrayList<>();
         for (StaffProfile s : staffRepository.findAllByOrderByStaffCodeAsc()) {
-            if (s.getUser() != null && isPureAdminUser(s.getUser())) {
-                continue;
-            }
-            boolean hasAdminAssignment = s.getBranchAssignmentsList().stream()
-                    .anyMatch(a -> a != null && a.getRoleCode() != null
-                            && (ROLE_ADMIN.equalsIgnoreCase(a.getRoleCode())
-                                    || "ROLE_ADMIN".equalsIgnoreCase(a.getRoleCode())));
-            if (hasAdminAssignment) {
+            // Chỉ ẩn tài khoản Admin tổng ('admin') khỏi danh sách nhân sự; Admin phụ (Quản trị cơ sở) hiển thị bình thường
+            if (isRootAdminStaff(s)) {
                 continue;
             }
 
@@ -241,6 +235,9 @@ public class StaffProfileService {
                 .collect(Collectors.toMap(Branch::getBranchId, b -> b, (a, b) -> a));
         Map<Long, List<StaffBranchAssignmentView>> map = new LinkedHashMap<>();
         for (StaffProfile s : staffRepository.findAll()) {
+            if (isRootAdminStaff(s)) {
+                continue;
+            }
             List<StaffBranchAssignmentView> list = buildAssignments(s, branchMap, true);
             if (!list.isEmpty()) {
                 list.sort((x, y) -> Boolean.compare(Boolean.TRUE.equals(y.getIsPrimary()),
@@ -256,7 +253,14 @@ public class StaffProfileService {
         StaffProfile staff = getStaffById(staffId);
         Map<Long, Branch> branchMap = branchRepository.findAll().stream()
                 .collect(Collectors.toMap(Branch::getBranchId, b -> b, (a, b) -> a));
-        return buildAssignments(staff, branchMap, false);
+        List<StaffBranchAssignmentView> list = buildAssignments(staff, branchMap, false);
+        list.sort(Comparator
+                .comparing((StaffBranchAssignmentView a) -> a.getStatus() == AssignmentStatus.ACTIVE ? 0 : 1)
+                .thenComparing(a -> Boolean.TRUE.equals(a.getIsPrimary()) ? 0 : 1)
+                .thenComparing(a -> a.getEndDate() != null ? a.getEndDate() : (a.getStartDate() != null ? a.getStartDate() : LocalDate.MIN),
+                        Comparator.reverseOrder())
+                .thenComparing(a -> a.getAssignmentId() != null ? a.getAssignmentId() : 0L, Comparator.reverseOrder()));
+        return list;
     }
 
     @Transactional(readOnly = true)
@@ -266,6 +270,9 @@ public class StaffProfileService {
                 .collect(Collectors.toMap(Branch::getBranchId, b -> b, (a, b) -> a));
         List<StaffBranchAssignmentView> result = new ArrayList<>();
         for (StaffProfile s : staffRepository.findAll()) {
+            if (isRootAdminStaff(s)) {
+                continue;
+            }
             for (StaffBranchAssignmentView a : buildAssignments(s, branchMap, true)) {
                 if (a.getBranch() != null && branchId.equals(a.getBranch().getBranchId())) {
                     result.add(a);
@@ -334,24 +341,51 @@ public class StaffProfileService {
 
     @Transactional(readOnly = true)
     public List<RoleView> getAssignableRoles() {
+        return getAssignableRoles(false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RoleView> getAssignableRoles(boolean includeAdminRole) {
         List<RoleView> roles = new ArrayList<>();
         for (RbacCatalog.RoleDef r : RbacCatalog.getAllRoles()) {
-            if (r.isActive() && !isPatientOrAdminRoleName(r.getCode())) {
-                roles.add(RbacCatalog.toSyntheticRole(r));
+            if (!r.isActive() || isPatientRoleName(r.getCode())) {
+                continue;
             }
+            if (!includeAdminRole && isAdminRoleName(r.getCode())) {
+                continue;
+            }
+            roles.add(RbacCatalog.toSyntheticRole(r));
         }
         return roles;
     }
 
-    private boolean isPatientOrAdminRoleName(String roleName) {
+    public boolean isRootAdminStaff(StaffProfile staff) {
+        return staff != null && staff.getUser() != null && RbacCatalog.isRootAdmin(staff.getUser());
+    }
+
+    public boolean isSubAdminStaff(StaffProfile staff) {
+        if (staff == null) return false;
+        if (staff.getUser() != null) {
+            return RbacCatalog.isAdmin(staff.getUser()) && !RbacCatalog.isRootAdmin(staff.getUser());
+        }
+        return staff.getBranchAssignmentsList().stream()
+                .anyMatch(a -> a != null && (a.getStatus() == null || a.getStatus() == AssignmentStatus.ACTIVE)
+                        && isAdminRoleName(a.getRoleCode()));
+    }
+
+    private boolean isPatientRoleName(String roleName) {
         if (roleName == null) return true;
         String name = roleName.trim();
         return ROLE_PATIENT.equalsIgnoreCase(name)
                 || "ROLE_BENH_NHAN".equalsIgnoreCase(name)
                 || "PATIENT".equalsIgnoreCase(name)
-                || "ROLE_PATIENT".equalsIgnoreCase(name)
-                || ROLE_ADMIN.equalsIgnoreCase(name)
-                || "ROLE_ADMIN".equalsIgnoreCase(name);
+                || "ROLE_PATIENT".equalsIgnoreCase(name);
+    }
+
+    private boolean isAdminRoleName(String roleName) {
+        if (roleName == null) return false;
+        String name = roleName.trim();
+        return ROLE_ADMIN.equalsIgnoreCase(name) || "ROLE_ADMIN".equalsIgnoreCase(name);
     }
 
     @Transactional(readOnly = true)
@@ -372,7 +406,7 @@ public class StaffProfileService {
         }
         if (staff != null && staff.getUser() != null) {
             for (String code : RbacCatalog.getEffectiveRoleCodes(staff.getUser())) {
-                if (!isPatientOrAdminRoleName(code)) {
+                if (!isPatientRoleName(code)) {
                     RbacCatalog.RoleDef rDef = RbacCatalog.findRoleByCode(code);
                     if (rDef != null) return RbacCatalog.toSyntheticRole(rDef);
                 }
@@ -380,7 +414,7 @@ public class StaffProfileService {
         }
         if (staff != null) {
             for (StaffEmploymentProfileVO.BranchAssignmentVO vo : staff.getBranchAssignmentsList()) {
-                if (vo != null && vo.getRoleCode() != null && !isPatientOrAdminRoleName(vo.getRoleCode())) {
+                if (vo != null && vo.getRoleCode() != null && !isPatientRoleName(vo.getRoleCode())) {
                     RbacCatalog.RoleDef rDef = RbacCatalog.findRoleByCode(vo.getRoleCode());
                     if (rDef != null) return RbacCatalog.toSyntheticRole(rDef);
                 }
@@ -391,6 +425,11 @@ public class StaffProfileService {
 
     @Transactional(readOnly = true)
     public List<LinkableUserDTO> getLinkableUsers(Long currentUserId) {
+        return getLinkableUsers(currentUserId, false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LinkableUserDTO> getLinkableUsers(Long currentUserId, boolean includeSubAdminUsers) {
         Set<Long> linked = new HashSet<>();
         for (StaffProfile s : staffRepository.findAll()) {
             if (s.getUser() != null) {
@@ -400,6 +439,9 @@ public class StaffProfileService {
 
         List<LinkableUserDTO> users = new ArrayList<>();
         for (User u : userRepository.findAll()) {
+            if (RbacCatalog.isRootAdmin(u)) {
+                continue;
+            }
             boolean isCurrent = currentUserId != null && currentUserId.equals(u.getUserId());
             if (linked.contains(u.getUserId()) && !isCurrent) {
                 continue;
@@ -408,7 +450,8 @@ public class StaffProfileService {
                 continue;
             }
             List<String> roleCodes = RbacCatalog.getEffectiveRoleCodes(u);
-            boolean hasStaffRole = roleCodes.stream().anyMatch(c -> !isPatientOrAdminRoleName(c));
+            boolean hasStaffRole = roleCodes.stream()
+                    .anyMatch(c -> !isPatientRoleName(c) && (includeSubAdminUsers || !isAdminRoleName(c)));
             if (hasStaffRole || isCurrent) {
                 Set<RoleView> syntheticRoles = RbacCatalog.toSyntheticRoles(u);
                 String roleIds = syntheticRoles.stream()
@@ -440,6 +483,11 @@ public class StaffProfileService {
 
     @Transactional
     public StaffProfile createStaff(StaffFormDTO dto) {
+        return createStaff(dto, false);
+    }
+
+    @Transactional
+    public StaffProfile createStaff(StaffFormDTO dto, boolean actorIsRootAdmin) {
         validateProfile(dto, null);
 
         Branch branch = branchRepository.findById(requireId(dto.getBranchId(), "Chi nhánh chính"))
@@ -447,8 +495,11 @@ public class StaffProfileService {
         RbacCatalog.RoleDef roleDef = findRoleDef(requireId(dto.getRoleId(), "Vai trò"));
         RoleView role = RbacCatalog.toSyntheticRole(roleDef);
 
-        if (ROLE_ADMIN.equalsIgnoreCase(roleDef.getCode())) {
-            throw new IllegalArgumentException("Không thể tạo hồ sơ nhân viên cho vai trò Quản trị hệ thống (Admin).");
+        if (isPatientRoleName(roleDef.getCode())) {
+            throw new IllegalArgumentException("Không thể tạo hồ sơ nhân viên cho vai trò Bệnh nhân.");
+        }
+        if (isAdminRoleName(roleDef.getCode()) && !actorIsRootAdmin) {
+            throw new IllegalArgumentException("Chỉ Admin tổng mới có quyền tạo hồ sơ nhân sự với vai trò Quản trị hệ thống (Admin phụ).");
         }
 
         boolean isDoctor = ROLE_DOCTOR.equalsIgnoreCase(roleDef.getCode()) || "DOCTOR".equalsIgnoreCase(roleDef.getCode());
@@ -530,23 +581,44 @@ public class StaffProfileService {
 
     @Transactional
     public StaffProfile updateStaff(Long staffId, StaffFormDTO dto) {
+        return updateStaff(staffId, dto, false);
+    }
+
+    @Transactional
+    public StaffProfile updateStaff(Long staffId, StaffFormDTO dto, boolean actorIsRootAdmin) {
         StaffProfile staff = getStaffById(staffId);
+        if (isRootAdminStaff(staff)) {
+            throw new IllegalArgumentException("Không thể chỉnh sửa hồ sơ hệ thống của Admin tổng tại đây.");
+        }
         validateProfile(dto, staff);
 
         List<StaffEmploymentProfileVO.BranchAssignmentVO> allVos =
                 staff.getOrCreateEmploymentProfile().getOrCreateBranchAssignments();
         List<StaffBranchAssignmentView> activeAssignments = buildAssignments(staff, null, true);
+        RoleView currentRole = resolveCurrentStaffRole(staff, activeAssignments);
+        boolean wasAdmin = isSubAdminStaff(staff) || (currentRole != null && isAdminRoleName(currentRole.getRoleName()));
+
+        if (wasAdmin && !actorIsRootAdmin) {
+            throw new IllegalArgumentException("Chỉ Admin tổng mới có quyền chỉnh sửa hồ sơ nhân sự của Admin phụ.");
+        }
 
         RbacCatalog.RoleDef selectedRoleDef = null;
         if (dto.getRoleId() != null) {
             selectedRoleDef = findRoleDef(dto.getRoleId());
-            if (ROLE_ADMIN.equalsIgnoreCase(selectedRoleDef.getCode())) {
+            if (isPatientRoleName(selectedRoleDef.getCode())) {
+                throw new IllegalArgumentException("Không thể gán vai trò Bệnh nhân cho hồ sơ nhân sự.");
+            }
+            boolean targetIsAdmin = isAdminRoleName(selectedRoleDef.getCode());
+            if (wasAdmin && !targetIsAdmin) {
                 throw new IllegalArgumentException(
-                        "Không thể gán vai trò Quản trị hệ thống (Admin) cho hồ sơ nhân sự.");
+                        "Hồ sơ Admin phụ được cố định vai trò Quản trị hệ thống, không thể đổi sang vai trò khác.");
+            }
+            if (!wasAdmin && targetIsAdmin) {
+                throw new IllegalArgumentException(
+                        "Không thể chuyển nhân sự thông thường sang vai trò Quản trị hệ thống (Admin phụ).");
             }
         }
 
-        RoleView currentRole = resolveCurrentStaffRole(staff, activeAssignments);
         boolean wasDoctor = currentRole != null && (ROLE_DOCTOR.equalsIgnoreCase(currentRole.getRoleName())
                 || "DOCTOR".equalsIgnoreCase(currentRole.getRoleName()));
 
@@ -609,6 +681,9 @@ public class StaffProfileService {
             throw new IllegalArgumentException("Trạng thái không hợp lệ.");
         }
         StaffProfile staff = getStaffById(staffId);
+        if (isRootAdminStaff(staff)) {
+            throw new IllegalArgumentException("Không thể thay đổi trạng thái hồ sơ hệ thống của Admin tổng.");
+        }
         if (status == StaffStatus.INACTIVE) {
             List<StaffBranchAssignmentView> activeAssignments = buildAssignments(staff, null, true);
             RoleView currentRole = resolveCurrentStaffRole(staff, activeAssignments);
@@ -684,6 +759,9 @@ public class StaffProfileService {
     @Transactional
     public StaffBranchAssignmentView addAssignment(Long staffId, StaffAssignmentDTO dto) {
         StaffProfile staff = getStaffById(staffId);
+        if (isRootAdminStaff(staff)) {
+            throw new IllegalArgumentException("Không thể phân công chi nhánh cho tài khoản Admin tổng.");
+        }
 
         Branch branch = branchRepository.findById(requireId(dto.getBranchId(), "Chi nhánh"))
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh."));
@@ -697,9 +775,9 @@ public class StaffProfileService {
                 ? RbacCatalog.findRoleByCode(role.getRoleName())
                 : findRoleDef(requireId(dto.getRoleId(), "Vai trò"));
 
-        if (roleDef == null || isPatientOrAdminRoleName(roleDef.getCode())) {
+        if (roleDef == null || isPatientRoleName(roleDef.getCode())) {
             throw new IllegalArgumentException(
-                    "Không thể phân công vai trò Quản trị hệ thống hoặc Bệnh nhân cho nhân sự chi nhánh.");
+                    "Không thể phân công vai trò Bệnh nhân cho nhân sự chi nhánh.");
         }
 
         LocalDate start = dto.getStartDate() != null ? dto.getStartDate() : LocalDate.now();
@@ -777,9 +855,23 @@ public class StaffProfileService {
     @Transactional
     public void endAssignment(Long staffId, Long assignmentId) {
         StaffProfile staff = getStaffById(staffId);
+        if (isRootAdminStaff(staff)) {
+            throw new IllegalArgumentException("Không thể thao tác phân công trên tài khoản Admin tổng.");
+        }
         StaffEmploymentProfileVO.BranchAssignmentVO vo = findAssignmentVo(staff, assignmentId);
         if (vo.getStatus() == AssignmentStatus.ENDED) {
             throw new IllegalArgumentException("Phân công này đã kết thúc.");
+        }
+
+        if (isSubAdminStaff(staff)) {
+            long remainingActive = staff.getBranchAssignmentsList().stream()
+                    .filter(a -> a != null && !Objects.equals(a.getAssignmentId(), assignmentId)
+                            && a.getStatus() == AssignmentStatus.ACTIVE)
+                    .count();
+            if (remainingActive == 0) {
+                throw new IllegalArgumentException(
+                        "Admin phụ (Quản trị cơ sở) bắt buộc phải có ít nhất 1 chi nhánh công tác đang hiệu lực. Hãy thêm chi nhánh mới trước khi kết thúc phân công này.");
+            }
         }
 
         validateNoUpcomingBranchCommitments(staff, vo.getBranchId(), vo.getBranchName());
@@ -877,6 +969,16 @@ public class StaffProfileService {
         LocalDate today = LocalDate.now();
         boolean wasPrimary = Boolean.TRUE.equals(vo.getIsPrimary());
         if (end != null && end.isBefore(today)) {
+            if (isSubAdminStaff(staff)) {
+                long remainingActive = staff.getBranchAssignmentsList().stream()
+                        .filter(a -> a != null && !Objects.equals(a.getAssignmentId(), assignmentId)
+                                && a.getStatus() == AssignmentStatus.ACTIVE)
+                        .count();
+                if (remainingActive == 0) {
+                    throw new IllegalArgumentException(
+                            "Admin phụ (Quản trị cơ sở) bắt buộc phải có ít nhất 1 chi nhánh công tác đang hiệu lực.");
+                }
+            }
             vo.setStatus(AssignmentStatus.ENDED);
             vo.setIsPrimary(false);
             if (wasPrimary) {
@@ -974,9 +1076,9 @@ public class StaffProfileService {
             }
         });
 
-        if (isPureAdminUser(user)) {
-            throw new IllegalArgumentException("Tài khoản Quản trị hệ thống ('" + user.getUsername()
-                    + "') không thuộc đối tượng nhân sự phòng khám.");
+        if (RbacCatalog.isRootAdmin(user)) {
+            throw new IllegalArgumentException("Tài khoản Admin tổng ('" + user.getUsername()
+                    + "') không thuộc đối tượng liên kết trên giao diện hồ sơ nhân sự.");
         }
 
         boolean isCurrentLinked = current != null && current.getUser() != null

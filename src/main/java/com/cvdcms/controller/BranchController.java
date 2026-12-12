@@ -8,6 +8,7 @@ import com.cvdcms.entity.ClinicResource;
 import com.cvdcms.entity.enums.ChairStatus;
 import com.cvdcms.entity.enums.RoomStatus;
 import com.cvdcms.entity.enums.RoomType;
+import com.cvdcms.security.UrlIdCodec;
 import com.cvdcms.service.BranchService;
 import com.cvdcms.service.DentalChairService;
 import com.cvdcms.service.RoomService;
@@ -45,6 +46,13 @@ public class BranchController {
     private final RoomService roomService;
     private final DentalChairService chairService;
     private final com.cvdcms.service.BranchBankAccountService branchBankAccountService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private UrlIdCodec urlIdCodec;
+
+    private UrlIdCodec idCodec() {
+        return urlIdCodec != null ? urlIdCodec : UrlIdCodec.shared();
+    }
 
     public BranchController(
             BranchService branchService,
@@ -159,10 +167,11 @@ public class BranchController {
     // GET /admin/branches/{id} - SCR-40.2 & 40.3: chi tiết chi nhánh, sơ đồ phòng - ghế, cấu hình.
     @GetMapping("/{id}")
     public String branchDetail(
-            @PathVariable Long id,
+            @PathVariable("id") String idRef,
             Model model,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
+        Long id = idCodec().decodeBranchOrThrow(idRef);
 
         Object loggedObj = session.getAttribute("loggedInUser");
         if (loggedObj instanceof User u && u.getUserId() != null
@@ -235,11 +244,12 @@ public class BranchController {
     // POST /admin/branches/{id}/update - Cập nhật thông tin cơ bản.
     @PostMapping("/{id}/update")
     public String updateBranch(
-            @PathVariable Long id,
+            @PathVariable("id") String idRef,
             @ModelAttribute Branch branch,
             @RequestParam(value = "imageFile", required = false) MultipartFile imageFile,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
+        Long id = idCodec().decodeBranchOrThrow(idRef);
         if (!hasBranchAccess(session, id)) {
             redirectAttributes.addFlashAttribute("errorMessage", "Bạn chỉ có quyền cập nhật cơ sở trong phạm vi quản lý của mình.");
             return "redirect:/admin/branches";
@@ -285,10 +295,11 @@ public class BranchController {
     // POST /admin/branches/{id}/config - Cấu hình IP Wifi, TV, giờ làm việc.
     @PostMapping("/{id}/config")
     public String updateConfig(
-            @PathVariable Long id,
+            @PathVariable("id") String idRef,
             @ModelAttribute BranchConfigDTO config,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
+        Long id = idCodec().decodeBranchOrThrow(idRef);
         if (!hasBranchAccess(session, id)) {
             redirectAttributes.addFlashAttribute("errorMessage", "Bạn chỉ có quyền cấu hình cơ sở trong phạm vi quản lý của mình.");
             return "redirect:/admin/branches";
@@ -300,7 +311,8 @@ public class BranchController {
 
     // POST /admin/branches/{id}/deactivate - Ngừng hoạt động, không xóa bản ghi (chỉ Admin toàn hệ thống).
     @PostMapping("/{id}/deactivate")
-    public String deactivateBranch(@PathVariable Long id, Model model, RedirectAttributes redirectAttributes) {
+    public String deactivateBranch(@PathVariable("id") String idRef, Model model, RedirectAttributes redirectAttributes) {
+        Long id = idCodec().decodeBranchOrThrow(idRef);
         if (!Boolean.TRUE.equals(model.getAttribute("isSystemAdmin"))) {
             redirectAttributes.addFlashAttribute("errorMessage", "Chỉ Quản trị viên toàn hệ thống mới được ngừng hoạt động cơ sở.");
             return "redirect:/admin/branches";
@@ -316,7 +328,8 @@ public class BranchController {
 
     // POST /admin/branches/{id}/activate - Kích hoạt lại chi nhánh (chỉ Admin toàn hệ thống).
     @PostMapping("/{id}/activate")
-    public String activateBranch(@PathVariable Long id, Model model, RedirectAttributes redirectAttributes) {
+    public String activateBranch(@PathVariable("id") String idRef, Model model, RedirectAttributes redirectAttributes) {
+        Long id = idCodec().decodeBranchOrThrow(idRef);
         if (!Boolean.TRUE.equals(model.getAttribute("isSystemAdmin"))) {
             redirectAttributes.addFlashAttribute("errorMessage", "Chỉ Quản trị viên toàn hệ thống mới được kích hoạt lại cơ sở.");
             return "redirect:/admin/branches";
@@ -332,7 +345,8 @@ public class BranchController {
 
     // POST /admin/branches/{id}/delete - Xóa chi nhánh tạo nhầm (chỉ Admin toàn hệ thống).
     @PostMapping("/{id}/delete")
-    public String deleteBranch(@PathVariable Long id, Model model, RedirectAttributes redirectAttributes) {
+    public String deleteBranch(@PathVariable("id") String idRef, Model model, RedirectAttributes redirectAttributes) {
+        Long id = idCodec().decodeBranchOrThrow(idRef);
         if (!Boolean.TRUE.equals(model.getAttribute("isSystemAdmin"))) {
             redirectAttributes.addFlashAttribute("errorMessage", "Chỉ Quản trị viên toàn hệ thống mới được xóa cơ sở.");
             return "redirect:/admin/branches";
@@ -353,10 +367,11 @@ public class BranchController {
 
     @PostMapping("/{id}/rooms")
     public String createRoom(
-            @PathVariable Long id,
+            @PathVariable("id") String idRef,
             @ModelAttribute RoomDTO room,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
+        Long id = idCodec().decodeBranchOrThrow(idRef);
         if (!hasBranchAccess(session, id)) {
             redirectAttributes.addFlashAttribute("errorMessage", "Bạn chỉ có quyền quản lý phòng khám thuộc cơ sở của mình.");
             return "redirect:/admin/branches";
@@ -368,11 +383,12 @@ public class BranchController {
 
     @PostMapping("/{id}/rooms/{roomId}/update")
     public String updateRoom(
-            @PathVariable Long id,
+            @PathVariable("id") String idRef,
             @PathVariable Long roomId,
             @ModelAttribute RoomDTO room,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
+        Long id = idCodec().decodeBranchOrThrow(idRef);
         if (!hasBranchAccess(session, id)) {
             redirectAttributes.addFlashAttribute("errorMessage", "Bạn chỉ có quyền quản lý phòng khám thuộc cơ sở của mình.");
             return "redirect:/admin/branches";
@@ -384,10 +400,11 @@ public class BranchController {
 
     @PostMapping("/{id}/rooms/{roomId}/delete")
     public String deleteRoom(
-            @PathVariable Long id,
+            @PathVariable("id") String idRef,
             @PathVariable Long roomId,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
+        Long id = idCodec().decodeBranchOrThrow(idRef);
         if (!hasBranchAccess(session, id)) {
             redirectAttributes.addFlashAttribute("errorMessage", "Bạn chỉ có quyền quản lý phòng khám thuộc cơ sở của mình.");
             return "redirect:/admin/branches";
@@ -401,10 +418,11 @@ public class BranchController {
 
     @PostMapping("/{id}/chairs")
     public String createChair(
-            @PathVariable Long id,
+            @PathVariable("id") String idRef,
             @ModelAttribute DentalChairDTO chair,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
+        Long id = idCodec().decodeBranchOrThrow(idRef);
         if (!hasBranchAccess(session, id)) {
             redirectAttributes.addFlashAttribute("errorMessage", "Bạn chỉ có quyền quản lý ghế nha thuộc cơ sở của mình.");
             return "redirect:/admin/branches";
@@ -416,11 +434,12 @@ public class BranchController {
 
     @PostMapping("/{id}/chairs/{chairId}/update")
     public String updateChair(
-            @PathVariable Long id,
+            @PathVariable("id") String idRef,
             @PathVariable Long chairId,
             @ModelAttribute DentalChairDTO chair,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
+        Long id = idCodec().decodeBranchOrThrow(idRef);
         if (!hasBranchAccess(session, id)) {
             redirectAttributes.addFlashAttribute("errorMessage", "Bạn chỉ có quyền quản lý ghế nha thuộc cơ sở của mình.");
             return "redirect:/admin/branches";
@@ -433,11 +452,12 @@ public class BranchController {
     // Đổi nhanh trạng thái ghế: AVAILABLE / IN_USE / MAINTENANCE.
     @PostMapping("/{id}/chairs/{chairId}/status")
     public String updateChairStatus(
-            @PathVariable Long id,
+            @PathVariable("id") String idRef,
             @PathVariable Long chairId,
             @RequestParam ChairStatus status,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
+        Long id = idCodec().decodeBranchOrThrow(idRef);
         if (!hasBranchAccess(session, id)) {
             redirectAttributes.addFlashAttribute("errorMessage", "Bạn chỉ có quyền quản lý ghế nha thuộc cơ sở của mình.");
             return "redirect:/admin/branches";
@@ -449,10 +469,11 @@ public class BranchController {
 
     @PostMapping("/{id}/chairs/{chairId}/delete")
     public String deleteChair(
-            @PathVariable Long id,
+            @PathVariable("id") String idRef,
             @PathVariable Long chairId,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
+        Long id = idCodec().decodeBranchOrThrow(idRef);
         if (!hasBranchAccess(session, id)) {
             redirectAttributes.addFlashAttribute("errorMessage", "Bạn chỉ có quyền quản lý ghế nha thuộc cơ sở của mình.");
             return "redirect:/admin/branches";
@@ -479,10 +500,11 @@ public class BranchController {
             redirectAttributes.addFlashAttribute("errorMessage",
                     "Không thể thực hiện thao tác vì dữ liệu đang được liên kết với lượt khám, lịch hẹn hoặc phân công khác.");
         }
+        String encodedBranchId = idCodec().encodeBranch(branchId);
         if (targetTabPane != null && !targetTabPane.isBlank()) {
             redirectAttributes.addFlashAttribute("activeTabPane", targetTabPane);
-            return "redirect:/admin/branches/" + branchId + "#" + targetTabPane;
+            return "redirect:/admin/branches/" + encodedBranchId + "#" + targetTabPane;
         }
-        return "redirect:/admin/branches/" + branchId;
+        return "redirect:/admin/branches/" + encodedBranchId;
     }
 }

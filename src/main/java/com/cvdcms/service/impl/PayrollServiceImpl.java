@@ -185,6 +185,7 @@ public class PayrollServiceImpl implements PayrollService {
 
         for (StaffProfile staff : allActiveStaff) {
             if (staff == null || staff.getStaffId() == null) continue;
+            if (staff.getUser() != null && com.cvdcms.security.RbacCatalog.isRootAdmin(staff.getUser())) continue;
             List<com.cvdcms.entity.vo.StaffEmploymentProfileVO.BranchAssignmentVO> activeAssignments =
                     staff.getBranchAssignmentsList().stream()
                             .filter(a -> a != null && a.getBranchId() != null

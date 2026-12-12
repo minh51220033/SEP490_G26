@@ -9,6 +9,7 @@ import com.cvdcms.entity.enums.CmsPostType;
 import com.cvdcms.entity.vo.CmsPostMetaVO;
 import com.cvdcms.repository.BranchRepository;
 import com.cvdcms.repository.CmsPostRepository;
+import com.cvdcms.security.UrlIdCodec;
 import com.cvdcms.service.SystemAuditLogService;
 import com.cvdcms.service.impl.HtmlSanitizerService;
 
@@ -48,6 +49,13 @@ public class AdminNewsController {
     private final HtmlSanitizerService htmlSanitizerService;
     private final BranchRepository branchRepository;
     private final SystemAuditLogService auditLogService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private UrlIdCodec urlIdCodec;
+
+    private UrlIdCodec idCodec() {
+        return urlIdCodec != null ? urlIdCodec : UrlIdCodec.shared();
+    }
 
     private boolean isAdmin(HttpSession session) {
         User user = getLoggedInUser(session);
@@ -165,11 +173,13 @@ public class AdminNewsController {
     }
 
     @GetMapping("/{id}")
-    public String viewNewsDetailAdmin(@PathVariable Long id, HttpSession session) {
+    public String viewNewsDetailAdmin(@PathVariable("id") String idRef, HttpSession session) {
         if (!isAdmin(session)) {
             if (getLoggedInUser(session) == null) return "redirect:/login";
             return "error/403";
         }
+
+        Long id = idCodec().decodeNewsOrThrow(idRef);
 
         CmsPost news = cmsPostRepository.findById(id).orElse(null);
         if (news == null || news.getPostType() != CmsPostType.NEWS_ARTICLE) {
@@ -279,11 +289,13 @@ public class AdminNewsController {
     }
 
     @GetMapping("/{id}/edit")
-    public String showEditForm(@PathVariable Long id, HttpSession session, Model model) {
+    public String showEditForm(@PathVariable("id") String idRef, HttpSession session, Model model) {
         if (!isAdmin(session)) {
             if (getLoggedInUser(session) == null) return "redirect:/login";
             return "error/403";
         }
+
+        Long id = idCodec().decodeNewsOrThrow(idRef);
 
         CmsPost news = cmsPostRepository.findById(id).orElse(null);
         if (news == null || news.getPostType() != CmsPostType.NEWS_ARTICLE) return "redirect:/admin/news";
@@ -308,7 +320,7 @@ public class AdminNewsController {
 
     @PostMapping("/{id}")
     public String updateNews(
-            @PathVariable Long id,
+            @PathVariable("id") String idRef,
             @Valid @ModelAttribute("newsUpdateDTO") NewsUpdateDTO dto,
             BindingResult bindingResult,
             HttpServletRequest request,
@@ -321,6 +333,7 @@ public class AdminNewsController {
             }
             return "error/403";
         }
+        Long id = idCodec().decodeNewsOrThrow(idRef);
 
         CmsPost news = cmsPostRepository.findById(id).orElse(null);
 
@@ -482,13 +495,15 @@ public class AdminNewsController {
     @PostMapping("/{id}/delete")
     @Transactional
     public String deleteNews(
-            @PathVariable Long id,
+            @PathVariable("id") String idRef,
             HttpServletRequest request,
             HttpSession session) {
         if (!isAdmin(session)) {
             if (getLoggedInUser(session) == null) return "redirect:/login";
             return "error/403";
         }
+
+        Long id = idCodec().decodeNewsOrThrow(idRef);
 
         CmsPost news = cmsPostRepository.findById(id).orElse(null);
         if (news != null && news.getPostType() == CmsPostType.NEWS_ARTICLE) {

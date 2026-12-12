@@ -100,7 +100,7 @@ public class StaffScheduleService {
 
     // ===================== CA LÀM VIỆC =====================
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<WorkShiftView> getShifts(Long branchId) {
         if (workShiftService != null) {
             return workShiftService.getShiftsByBranch(branchId).stream()

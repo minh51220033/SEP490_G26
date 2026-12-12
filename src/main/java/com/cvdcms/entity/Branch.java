@@ -172,6 +172,23 @@ public class Branch {
         getSessionPoliciesSafe().setResourceEngineEnabled(resourceEngineEnabled);
     }
 
+    @Transient
+    public Long getManagerUserId() {
+        if (managerUser != null && managerUser.getUserId() != null) {
+            return managerUser.getUserId();
+        }
+        return sessionPolicies != null ? sessionPolicies.getManagerUserId() : null;
+    }
+
+    public void setManagerUserId(Long managerUserId) {
+        getSessionPoliciesSafe().setManagerUserId(managerUserId);
+    }
+
+    public void setManagerUser(User managerUser) {
+        this.managerUser = managerUser;
+        getSessionPoliciesSafe().setManagerUserId(managerUser != null ? managerUser.getUserId() : null);
+    }
+
     @OneToMany(mappedBy = "preferredBranch", fetch = FetchType.LAZY)
     private Set<PatientProfile> patientProfiles = new HashSet<>();
 

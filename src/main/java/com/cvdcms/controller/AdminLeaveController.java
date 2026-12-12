@@ -6,6 +6,7 @@ import com.cvdcms.entity.LeaveRequest;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.LeaveStatus;
+import com.cvdcms.security.UrlIdCodec;
 import com.cvdcms.service.BranchService;
 import com.cvdcms.service.LeaveRequestService;
 import jakarta.servlet.http.HttpSession;
@@ -25,6 +26,13 @@ public class AdminLeaveController {
 
     private final LeaveRequestService leaveService;
     private final BranchService branchService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private UrlIdCodec urlIdCodec;
+
+    private UrlIdCodec idCodec() {
+        return urlIdCodec != null ? urlIdCodec : UrlIdCodec.shared();
+    }
 
     public AdminLeaveController(LeaveRequestService leaveService, BranchService branchService) {
         this.leaveService = leaveService;
@@ -161,7 +169,7 @@ public class AdminLeaveController {
     // =========================================================================
 
     @PostMapping("/admin/leave-requests/{id}/approve")
-    public String approveLeaveRequest(@PathVariable("id") Long leaveId,
+    public String approveLeaveRequest(@PathVariable("id") String idRef,
             @RequestParam(required = false) String reviewNote,
             RedirectAttributes ra,
             HttpSession session) {
@@ -169,6 +177,8 @@ public class AdminLeaveController {
         if (user == null) {
             return "redirect:/login";
         }
+
+        Long leaveId = idCodec().decodeLeaveOrThrow(idRef);
 
         try {
             LeaveRequest target = leaveService.getLeaveRequestById(leaveId);
@@ -196,7 +206,7 @@ public class AdminLeaveController {
     // =========================================================================
 
     @PostMapping("/admin/leave-requests/{id}/reject")
-    public String rejectLeaveRequest(@PathVariable("id") Long leaveId,
+    public String rejectLeaveRequest(@PathVariable("id") String idRef,
             @RequestParam(required = false) String reviewNote,
             RedirectAttributes ra,
             HttpSession session) {
@@ -204,6 +214,8 @@ public class AdminLeaveController {
         if (user == null) {
             return "redirect:/login";
         }
+
+        Long leaveId = idCodec().decodeLeaveOrThrow(idRef);
 
         try {
             LeaveRequest target = leaveService.getLeaveRequestById(leaveId);
@@ -226,12 +238,14 @@ public class AdminLeaveController {
 
     @GetMapping("/admin/leave-requests/{id}/affected-appointments")
     @ResponseBody
-    public ResponseEntity<List<Map<String, Object>>> getAffectedAppointments(@PathVariable("id") Long leaveId,
+    public ResponseEntity<List<Map<String, Object>>> getAffectedAppointments(@PathVariable("id") String idRef,
             HttpSession session) {
         User user = getSessionUser(session);
         if (user == null) {
             return ResponseEntity.status(401).build();
         }
+
+        Long leaveId = idCodec().decodeLeaveOrThrow(idRef);
 
         LeaveRequest target = leaveService.getLeaveRequestById(leaveId);
         if (target != null && target.getBranch() != null

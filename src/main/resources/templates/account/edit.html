@@ -17,25 +17,11 @@
         <main class="app-content">
             <link rel="stylesheet" th:href="@{/css/account.css}">
 
-            <!-- TOAST THÔNG BÁO LỖI NẰM DƯỚI GÓC PHẢI -->
-            <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1100;" th:if="${error != null and !#strings.isEmpty(error)}">
-                <div class="toast show align-items-center text-white bg-danger border-0 shadow-lg rounded-3"
-                     role="alert" aria-live="assertive" aria-atomic="true">
-                    <div class="d-flex">
-                        <div class="toast-body d-flex align-items-center gap-2 py-3 px-3">
-                            <i class="bi bi-exclamation-triangle-fill fs-5"></i>
-                            <span class="fw-medium" th:text="${error}">Đã xảy ra lỗi</span>
-                        </div>
-                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-                    </div>
-                </div>
-            </div>
-
             <!-- BREADCRUMB PHÂN CẤP -->
             <nav class="dv-breadcrumb mb-2" aria-label="Đường dẫn phân cấp">
                 <a th:href="@{/}">Trang chủ</a> /
                 <a th:href="@{/accounts}">Quản lý tài khoản</a> /
-                <a th:href="@{/accounts/{id}(id=${account.userId})}" th:text="${account.username}">Tài khoản</a> /
+                <a th:href="@{/accounts/{id}(id=${idCodec.encodeAccount(account.userId)})}" th:text="${account.username}">Tài khoản</a> /
                 <span>Chỉnh sửa</span>
             </nav>
 
@@ -65,8 +51,18 @@
                     </div>
                 </div>
 
+                <!-- BANNER THÔNG BÁO LỖI INLINE ĐẦU BIỂU MẪU -->
+                <div th:if="${error != null and !#strings.isEmpty(error)}"
+                     class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 rounded-3 mb-3 py-3 px-3"
+                     style="background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;"
+                     role="alert">
+                    <i class="bi bi-exclamation-triangle-fill fs-5 text-danger flex-shrink-0" style="line-height: 1;"></i>
+                    <div class="flex-grow-1 fw-medium" th:text="${error}">Đã xảy ra lỗi</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+
                 <!-- [ROLE:ADMIN | account/edit.html] [ACC-EDT-01] [Form] edit | [Nối BE: POST /accounts/{id}/edit] -->
-                <form th:action="@{/accounts/{id}/edit(id=${account.userId})}" th:object="${accountUpdateDTO}" method="post">
+                <form th:action="@{/accounts/{id}/edit(id=${idCodec.encodeAccount(account.userId)})}" th:object="${accountUpdateDTO}" method="post">
                     <div class="row g-4">
                         <!-- CỘT TRÁI: THÔNG TIN LIÊN HỆ & CHI NHÁNH -->
                         <div class="col-lg-5">
@@ -86,9 +82,9 @@
                                     </div>
 
                                     <div class="mb-3">
-                                        <label for="branchId" class="form-label small fw-semibold">Chi nhánh cơ sở</label>
-                                        <select th:unless="${branchLocked}" id="branchId" class="form-select" th:field="*{branchId}">
-                                            <option value="" th:if="${isSystemAdmin == null or isSystemAdmin}">-- Toàn hệ thống --</option>
+                                        <label for="branchId" class="form-label small fw-semibold">Chi nhánh cơ sở <span th:if="${isTargetAdmin and !isRootAdmin and !branchLocked}" class="text-danger">*</span></label>
+                                        <select th:unless="${branchLocked}" id="branchId" class="form-select" th:field="*{branchId}" th:required="${isTargetAdmin and !isRootAdmin}">
+                                            <option value="" th:if="${!isTargetAdmin and (isSystemAdmin == null or isSystemAdmin)}">-- Chọn chi nhánh --</option>
                                             <option th:each="b : ${branches}" th:value="${b.branchId}" th:text="${b.branchName}">Chi nhánh</option>
                                         </select>
                                         <div th:if="${branchLocked}" class="form-control bg-light d-flex flex-wrap align-items-center gap-2 py-2" style="min-height: 40px; height: auto;">
@@ -118,7 +114,7 @@
                                         <div class="form-text small text-muted" th:unless="${branchLocked}">Chi nhánh hoạt động chính của tài khoản.</div>
                                         <div class="form-text small text-muted" th:if="${linkedStaff}">
                                             <i class="bi bi-lock me-1"></i> Quản lý theo phân công nhân sự.
-                                            <a th:if="${linkedStaffId != null}" th:href="@{/admin/staffs/{id}(id=${linkedStaffId})} + '#tab-assign'"
+                                            <a th:if="${linkedStaffId != null}" th:href="@{/admin/staffs/{id}(id=${idCodec.encodeStaff(linkedStaffId)})} + '#tab-assign'"
                                                class="text-primary fw-medium text-decoration-none">Đổi ở Phân công chi nhánh &rarr;</a>
                                         </div>
                                         <div class="form-text small text-warning" th:if="${branchLocked and !linkedStaff}" th:text="${branchLockedReason}">Lý do khóa</div>
@@ -206,23 +202,68 @@
                                                  class="edit-role-perm-panel"
                                                  th:attr="data-role-id=${role.roleId},data-is-current-role=${account.roles.contains(role)}"
                                                  style="display: none;">
-                                                <div th:if="${role.permissions == null or #lists.isEmpty(role.permissions)}" class="text-muted small fst-italic py-2">
-                                                    Vai trò này hiện chưa được cấu hình danh sách quyền chi tiết.
-                                                </div>
-                                                <div th:if="${role.permissions != null and !#lists.isEmpty(role.permissions)}" class="row g-2 mt-1">
-                                                    <div class="col-md-6" th:each="perm : ${role.permissions}">
-                                                        <label class="d-flex align-items-center gap-2 p-2 rounded border bg-white h-100"
-                                                               style="cursor: pointer;"
-                                                               th:title="${perm.permissionCode}">
-                                                            <input type="checkbox"
-                                                                   class="form-check-input mt-0 edit-role-perm-checkbox"
-                                                                   name="permissionIds"
-                                                                   th:value="${perm.permissionId}"
-                                                                   th:attr="data-code=${perm.permissionCode}"
-                                                                   th:checked="${account.roles.contains(role) ? (effectivePermissionIds != null and #sets.contains(effectivePermissionIds, perm.permissionId)) : true}"
-                                                                   disabled>
-                                                            <span class="small fw-medium text-dark" th:text="${perm.description != null ? perm.description : perm.permissionCode}">Tên quyền</span>
-                                                        </label>
+                                                <div th:with="groups=${rolePermissionGroupsMap != null ? rolePermissionGroupsMap[role.roleId] : null}">
+                                                    <div th:if="${groups == null or #lists.isEmpty(groups)}" class="text-muted small fst-italic py-2">
+                                                        Vai trò này hiện chưa được cấu hình danh sách quyền chi tiết.
+                                                    </div>
+                                                    <div th:if="${groups != null and !#lists.isEmpty(groups)}" class="d-flex flex-column gap-2 mt-2">
+                                                        <div th:each="grp, gStat : ${groups}"
+                                                             class="border rounded-3 bg-white overflow-hidden edit-perm-mod-card">
+                                                            <div class="d-flex align-items-center justify-content-between px-3 py-2 bg-light border-bottom">
+                                                                <button type="button"
+                                                                        class="btn btn-link text-decoration-none text-dark fw-bold small p-0 d-flex align-items-center justify-content-between gap-2 w-100 text-start"
+                                                                        data-bs-toggle="collapse"
+                                                                        th:attr="data-bs-target='#editPermMod_' + ${role.roleId} + '_' + ${grp.moduleKey()},aria-expanded='false'">
+                                                                    <span class="d-flex align-items-center gap-2">
+                                                                        <i class="bi text-primary" th:classappend="${grp.moduleIcon()}"></i>
+                                                                        <span th:text="${grp.moduleLabel()}">Phân hệ</span>
+                                                                        <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle edit-mod-counter"
+                                                                              th:text="${grp.grantedCount() + ' / ' + grp.totalCount()}">0 / 0</span>
+                                                                    </span>
+                                                                    <i class="bi bi-chevron-down text-muted small"></i>
+                                                                </button>
+                                                            </div>
+                                                            <div class="collapse"
+                                                                 th:id="'editPermMod_' + ${role.roleId} + '_' + ${grp.moduleKey()}">
+                                                                <div class="p-2">
+                                                                    <div class="row g-2">
+                                                                        <div class="col-md-6" th:each="item : ${grp.items()}">
+                                                                            <!-- Quyền thuộc vai trò: cho phép tích bật/tắt -->
+                                                                            <label th:if="${item.inRole()}"
+                                                                                   class="d-flex align-items-start gap-2 p-2 rounded border bg-white h-100 edit-perm-label"
+                                                                                   style="cursor: pointer;"
+                                                                                   th:title="${item.permissionCode()}">
+                                                                                <input type="checkbox"
+                                                                                       class="form-check-input mt-1 edit-role-perm-checkbox flex-shrink-0"
+                                                                                       name="permissionIds"
+                                                                                       th:value="${item.permissionId()}"
+                                                                                       th:attr="data-code=${item.permissionCode()}"
+                                                                                       th:checked="${item.granted()}"
+                                                                                       disabled>
+                                                                                <div class="min-w-0 flex-grow-1">
+                                                                                    <div class="small fw-semibold text-dark lh-sm" th:text="${item.title()}">Tên quyền</div>
+                                                                                    <div class="text-muted lh-sm mt-1" style="font-size: 0.74rem;" th:text="${item.detail()}">Mô tả</div>
+                                                                                </div>
+                                                                            </label>
+                                                                            <!-- Quyền không thuộc vai trò: hiển thị rõ bị khóa / không được làm -->
+                                                                            <div th:unless="${item.inRole()}"
+                                                                                 class="d-flex align-items-start gap-2 p-2 rounded border h-100"
+                                                                                 style="background: #f8fafc; opacity: 0.72;"
+                                                                                 th:title="${item.permissionCode() + ' (Không thuộc vai trò này)'}">
+                                                                                <i class="bi bi-lock-fill text-secondary mt-1 flex-shrink-0" style="font-size: 0.85rem;"></i>
+                                                                                <div class="min-w-0 flex-grow-1">
+                                                                                    <div class="d-flex align-items-center justify-content-between gap-1">
+                                                                                        <span class="small fw-semibold text-secondary lh-sm" th:text="${item.title()}">Tên quyền</span>
+                                                                                        <span class="badge bg-light text-secondary border flex-shrink-0" style="font-size: 0.65rem;">Không có</span>
+                                                                                    </div>
+                                                                                    <div class="text-muted lh-sm mt-1" style="font-size: 0.74rem;" th:text="${item.detail()}">Mô tả</div>
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </div>
@@ -312,6 +353,15 @@
                 if (cb.checked) checked++;
             });
             permCounter.textContent = checked + ' / ' + boxes.length + ' quyền được cấp';
+
+            activePanel.querySelectorAll('.edit-perm-mod-card').forEach(function (card) {
+                var cbs = card.querySelectorAll('.edit-role-perm-checkbox');
+                var totalItems = card.querySelectorAll('.col-md-6').length;
+                var modChecked = 0;
+                cbs.forEach(function (cb) { if (cb.checked) modChecked++; });
+                var badge = card.querySelector('.edit-mod-counter');
+                if (badge) badge.textContent = modChecked + ' / ' + totalItems;
+            });
         }
 
         function syncPanels(userChangedRole) {
@@ -355,6 +405,17 @@
         };
 
         panels.forEach(function (panel) {
+            panel.addEventListener('click', function (e) {
+                var btn = e.target.closest('.edit-mod-toggle-btn');
+                if (!btn) return;
+                var card = btn.closest('.edit-perm-mod-card');
+                if (!card) return;
+                var cbs = card.querySelectorAll('.edit-role-perm-checkbox');
+                var allChecked = true;
+                cbs.forEach(function (cb) { if (!cb.checked) allChecked = false; });
+                cbs.forEach(function (cb) { cb.checked = !allChecked; });
+                updateCounter(panel);
+            });
             panel.addEventListener('change', function (e) {
                 var target = e.target;
                 if (target && target.classList.contains('edit-role-perm-checkbox')) {

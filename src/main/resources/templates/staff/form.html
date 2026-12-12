@@ -42,7 +42,7 @@
                 <nav class="dv-breadcrumb mb-2" aria-label="Đường dẫn phân cấp">
                     <a th:href="@{/}">Trang chủ</a> /
                     <a th:href="@{/admin/staffs}">Quản lý nhân sự</a> /
-                    <a th:if="${editMode}" th:href="@{/admin/staffs/{id}(id=${staff.staffId})}" th:text="${staff.fullName}">Hồ sơ</a>
+                    <a th:if="${editMode}" th:href="@{/admin/staffs/{id}(id=${idCodec.encodeStaff(staff.staffId)})}" th:text="${staff.fullName}">Hồ sơ</a>
                     <span th:if="${editMode}"> / Chỉnh sửa</span>
                     <span th:unless="${editMode}">Thêm nhân viên</span>
                 </nav>
@@ -66,7 +66,7 @@
 
                     <!-- [ROLE:ADMIN | staff/form.html] [STF-FRM-01] [Form] create} | [Nối BE: POST ${editMode} ? @{/admin/staffs/{id}/edit} : @{/admin/staffs/create}] -->
                     <form
-                        th:action="${editMode} ? @{/admin/staffs/{id}/edit(id=${staff.staffId})} : @{/admin/staffs/create}"
+                        th:action="${editMode} ? @{/admin/staffs/{id}/edit(id=${idCodec.encodeStaff(staff.staffId)})} : @{/admin/staffs/create}"
                         th:object="${staffForm}" method="post">
 
                         <!-- 1. THÔNG TIN HÀNH CHÍNH & CÔNG TÁC -->
@@ -111,7 +111,7 @@
                                     <div class="input-group">
                                         <input type="text" class="form-control bg-light" readonly
                                             th:value="${primaryAssignment != null and primaryAssignment.branch != null ? primaryAssignment.branch.branchName : 'Chưa phân công'}">
-                                        <a th:href="@{/admin/staffs/{id}(id=${staff.staffId})} + '#tab-assign'"
+                                        <a th:href="@{/admin/staffs/{id}(id=${idCodec.encodeStaff(staff.staffId)})} + '#tab-assign'"
                                             class="btn btn-outline-primary"
                                             title="Đổi chi nhánh ở tab Phân công chi nhánh">
                                             <i class="bi bi-geo-alt"></i>
@@ -122,16 +122,20 @@
                                 <div class="col-md-3" th:if="${editMode}">
                                     <label for="roleId" class="form-label">Vai trò chuyên môn <span
                                             class="text-danger">*</span></label>
-                                    <select id="roleId" th:field="*{roleId}" class="form-select" required>
+                                    <select id="roleId" th:field="*{roleId}" class="form-select" required th:disabled="${isSubAdminStaff}">
                                         <option value="">-- Chọn vai trò --</option>
-                                        <option th:each="r : ${roles}" th:value="${r.roleId}"
+                                        <option th:each="r : ${roles}"
+                                            th:if="${isSubAdminStaff or (r.roleName != 'ADMIN' and r.roleName != 'ROLE_ADMIN')}"
+                                            th:value="${r.roleId}"
                                             th:data-role-name="${r.roleName}"
                                             th:text="${r.displayName != null ? r.displayName : r.roleName}">Vai trò
                                         </option>
                                     </select>
-                                    <div class="form-hint" th:if="${staff.user != null}">Tự động đồng bộ sang tài khoản
+                                    <input type="hidden" name="roleId" th:if="${isSubAdminStaff}" th:value="${staffForm.roleId}">
+                                    <div class="form-hint text-warning" th:if="${isSubAdminStaff}">Vai trò Quản trị hệ thống (Admin phụ) được cố định.</div>
+                                    <div class="form-hint" th:if="${!isSubAdminStaff and staff.user != null}">Tự động đồng bộ sang tài khoản
                                         liên kết.</div>
-                                    <div class="form-hint text-muted" th:unless="${staff.user != null}">Chưa liên kết
+                                    <div class="form-hint text-muted" th:if="${!isSubAdminStaff and staff.user == null}">Chưa liên kết
                                         tài khoản (chọn vai trò tùy ý).</div>
                                 </div>
 
@@ -310,7 +314,7 @@
                                                 th:text="${u.displayName}">username (email)</option>
                                         </select>
                                         <a th:if="${editMode and staff.user != null}"
-                                            th:href="@{/accounts/{id}/edit(id=${staff.user.userId})}"
+                                            th:href="@{/accounts/{id}/edit(id=${idCodec.encodeAccount(staff.user.userId)})}"
                                             class="btn btn-outline-primary"
                                             title="Chuyển sang sửa & phân quyền tài khoản này">
                                             <i class="bi bi-shield-lock me-1"></i> Sửa thông tin tài khoản &amp; Phân

@@ -333,7 +333,7 @@
                                 <td class="text-center">
                                     <div class="dv-actions-cell-always" th:if="${r.status.name() == 'PENDING'}">
                                         <!-- [ROLE:DOCTOR | leave/doctor_list.html] [LEV-DOC-04] [Form] Hủy đơn | [Nối BE: POST /doctor/leave-requests/{id}/cancel] -->
-                                        <form th:action="@{/doctor/leave-requests/{id}/cancel(id=${r.leaveId})}"
+                                        <form th:action="@{/doctor/leave-requests/{id}/cancel(id=${idCodec.encodeLeave(r.leaveId)})}"
                                               method="post" class="d-inline m-0"
                                               onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn xin nghỉ phép này?');">
                                             <button type="submit" class="dv-equal-btn-secondary text-danger">
@@ -345,7 +345,7 @@
                                 </td>
                                 <td class="dv-floating-actions-track">
                                     <div class="dv-floating-actions-bar" th:if="${r.status.name() == 'PENDING'}">
-                                        <form th:action="@{/doctor/leave-requests/{id}/cancel(id=${r.leaveId})}"
+                                        <form th:action="@{/doctor/leave-requests/{id}/cancel(id=${idCodec.encodeLeave(r.leaveId)})}"
                                               method="post" class="d-inline m-0"
                                               onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn xin nghỉ phép này?');">
                                             <button type="submit" class="dv-equal-btn-secondary text-danger">

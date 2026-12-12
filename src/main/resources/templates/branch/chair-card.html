@@ -20,7 +20,7 @@
     </div>
 
     <!-- [ROLE:ADMIN | branch/chair-card.html] [BRN-CHR-01] [Form] status | [Nối BE: POST /admin/branches/{id}/chairs/{cid}/status] -->
-    <form th:action="@{/admin/branches/{id}/chairs/{cid}/status(id=${branch.branchId},cid=${chair.chairId})}"
+    <form th:action="@{/admin/branches/{id}/chairs/{cid}/status(id=${idCodec.encodeBranch(branch.branchId)},cid=${chair.chairId})}"
           method="post" class="mt-2">
         <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
         <select name="status" class="form-select form-select-sm" onchange="this.form.submit()"
@@ -44,7 +44,7 @@
             <i class="bi bi-pencil" aria-hidden="true"></i> Sửa
         </button>
         <!-- [ROLE:ADMIN | branch/chair-card.html] [BRN-CHR-03] [Form] delete | [Nối BE: POST /admin/branches/{id}/chairs/{cid}/delete] -->
-        <form th:action="@{/admin/branches/{id}/chairs/{cid}/delete(id=${branch.branchId},cid=${chair.chairId})}"
+        <form th:action="@{/admin/branches/{id}/chairs/{cid}/delete(id=${idCodec.encodeBranch(branch.branchId)},cid=${chair.chairId})}"
               method="post" class="d-inline" onsubmit="return confirm('Xóa ghế nha này?');">
             <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
             <button type="submit" class="btn btn-sm btn-outline-danger">

@@ -30,6 +30,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -112,14 +113,47 @@ public class BranchService {
     // Lấy toàn bộ chi nhánh để hiển thị ở trang quản lý.
     @Transactional(readOnly = true)
     public List<Branch> getAllBranches() {
-        return branchRepository.findAllByOrderByBranchNameAsc();
+        return hydrateManagerUsers(branchRepository.findAllByOrderByBranchNameAsc());
     }
 
     // Chỉ lấy chi nhánh đang hoạt động.
     // Sau này dùng danh sách này khi người dùng đặt lịch.
     @Transactional(readOnly = true)
     public List<Branch> getActiveBranches() {
-        return branchRepository.findByIsActiveTrueOrderByBranchNameAsc();
+        return hydrateManagerUsers(branchRepository.findByIsActiveTrueOrderByBranchNameAsc());
+    }
+
+    private Branch hydrateManagerUser(Branch branch) {
+        if (branch == null) {
+            return null;
+        }
+        Long managerId = branch.getSessionPolicies() != null ? branch.getSessionPolicies().getManagerUserId() : null;
+        if (managerId != null && (branch.getManagerUser() == null || !managerId.equals(branch.getManagerUser().getUserId()))) {
+            branch.setManagerUser(userRepository.findById(managerId).orElse(null));
+        }
+        return branch;
+    }
+
+    private List<Branch> hydrateManagerUsers(List<Branch> branches) {
+        if (branches == null || branches.isEmpty()) {
+            return branches;
+        }
+        List<Long> managerIds = branches.stream()
+                .map(b -> b.getSessionPolicies() != null ? b.getSessionPolicies().getManagerUserId() : null)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (!managerIds.isEmpty()) {
+            Map<Long, User> userMap = userRepository.findAllById(managerIds).stream()
+                    .collect(Collectors.toMap(User::getUserId, u -> u, (a, b) -> a));
+            for (Branch b : branches) {
+                Long mid = b.getSessionPolicies() != null ? b.getSessionPolicies().getManagerUserId() : null;
+                if (mid != null) {
+                    b.setManagerUser(userMap.get(mid));
+                }
+            }
+        }
+        return branches;
     }
 
     // Thêm chi nhánh mới sau khi kiểm tra dữ liệu đầu vào.
@@ -277,8 +311,9 @@ public class BranchService {
     // Lấy chi nhánh theo ID cho trang chi tiết.
     @Transactional(readOnly = true)
     public Branch getBranchById(Long branchId) {
-        return branchRepository.findById(branchId)
+        Branch branch = branchRepository.findById(branchId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh."));
+        return hydrateManagerUser(branch);
     }
 
     // Cập nhật thông tin cơ bản (mã chi nhánh giữ nguyên).

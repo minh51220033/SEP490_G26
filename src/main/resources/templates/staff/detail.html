@@ -69,7 +69,7 @@
                         </span>
                         <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-01] [Button] Sửa hồ sơ | [Nối BE: GET /admin/staffs/{id}/edit] -->
                         <a th:if="${canEditPrimaryProfile == null or canEditPrimaryProfile}"
-                           th:href="@{/admin/staffs/{id}/edit(id=${staff.staffId})}"
+                           th:href="@{/admin/staffs/{id}/edit(id=${idCodec.encodeStaff(staff.staffId)})}"
                            class="btn btn-sm btn-primary text-nowrap d-inline-flex align-items-center gap-1">
                             <i class="bi bi-pencil-square" aria-hidden="true"></i> Sửa hồ sơ
                         </a>
@@ -231,7 +231,8 @@
                                                   th:text="${primaryRole.displayName != null ? primaryRole.displayName : primaryRole.roleName}">Vai trò</span>
                                             <span th:unless="${primaryRole != null}" class="badge bg-secondary">Chưa gán vai trò</span>
                                         </div>
-                                        <a th:href="@{/accounts/{id}(id=${staff.user.userId})}" class="btn btn-sm btn-outline-primary">
+                                        <a th:if="${!isSubAdminStaff or isRootAdminActor}"
+                                           th:href="@{/accounts/{id}(id=${idCodec.encodeAccount(staff.user.userId)})}" class="btn btn-sm btn-outline-primary">
                                             <i class="bi bi-person-badge me-1"></i> Chi tiết tài khoản &rarr;
                                         </a>
                                     </div>
@@ -240,8 +241,8 @@
                                             <i class="bi bi-exclamation-circle text-warning me-1"></i>
                                             Chưa liên kết tài khoản - nhân viên chưa thể đăng nhập vào hệ thống.
                                         </div>
-                                        <div class="d-flex gap-2">
-                                            <a th:href="@{/admin/staffs/{id}/edit(id=${staff.staffId})}" class="btn btn-sm btn-outline-primary">
+                                        <div class="d-flex gap-2" th:if="${!isSubAdminStaff or isRootAdminActor}">
+                                            <a th:href="@{/admin/staffs/{id}/edit(id=${idCodec.encodeStaff(staff.staffId)})}" class="btn btn-sm btn-outline-primary">
                                                 <i class="bi bi-link-45deg me-1"></i> Chọn tài khoản có sẵn
                                             </a>
                                             <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-03] [Button] Tạo tài khoản mới | [Nối BE: GET /accounts/create] -->
@@ -264,6 +265,7 @@
                             </p>
                             <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-04] [Button] Thêm phân công chi nhánh | [Thuần FE (mở modal #assignmentModal)] -->
                             <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal"
+                                    th:if="${!isSubAdminStaff or isRootAdminActor}"
                                     data-bs-target="#assignmentModal">
                                 <i class="bi bi-plus-lg" aria-hidden="true"></i> Thêm phân công chi nhánh
                             </button>
@@ -307,8 +309,8 @@
                                               th:text="${a.status.name() == 'ACTIVE' ? 'Đang hiệu lực' : 'Đã kết thúc'}">Trạng thái</span>
                                     </td>
                                     <td class="text-center text-nowrap"
-                                        th:with="canManageAssign=${isSystemAdmin or (a.branch != null and managedBranchIds != null and managedBranchIds.contains(a.branch.branchId))},
-                                                 canChangePrimary=${isSystemAdmin or (primaryAssignment == null or primaryAssignment.branch == null or (managedBranchIds != null and managedBranchIds.contains(primaryAssignment.branch.branchId)))}">
+                                        th:with="canManageAssign=${(!isSubAdminStaff or isRootAdminActor) and (isSystemAdmin or (a.branch != null and managedBranchIds != null and managedBranchIds.contains(a.branch.branchId)))},
+                                                 canChangePrimary=${(!isSubAdminStaff or isRootAdminActor) and (isSystemAdmin or (primaryAssignment == null or primaryAssignment.branch == null or (managedBranchIds != null and managedBranchIds.contains(primaryAssignment.branch.branchId))))}">
                                         <th:block th:if="${canManageAssign}">
                                             <button type="button" class="btn btn-sm btn-outline-primary btn-edit-assignment me-1"
                                                     th:data-id="${a.assignmentId}"
@@ -320,13 +322,13 @@
                                             </button>
                                             <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-06] [Form] Đặt làm chính | [Nối BE: POST /admin/staffs/{id}/assignments/{aid}/primary] -->
                                             <form th:if="${a.status.name() == 'ACTIVE' and !a.isPrimary and canChangePrimary}"
-                                                  th:action="@{/admin/staffs/{id}/assignments/{aid}/primary(id=${staff.staffId}, aid=${a.assignmentId})}"
+                                                  th:action="@{/admin/staffs/{id}/assignments/{aid}/primary(id=${idCodec.encodeStaff(staff.staffId)}, aid=${a.assignmentId})}"
                                                   method="post" class="d-inline">
                                                 <button type="submit" class="btn btn-sm btn-outline-success">Đặt làm chính</button>
                                             </form>
                                             <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-07] [Form] Kết thúc | [Nối BE: POST /admin/staffs/{id}/assignments/{aid}/end] -->
                                             <form th:if="${a.status.name() == 'ACTIVE'}"
-                                                  th:action="@{/admin/staffs/{id}/assignments/{aid}/end(id=${staff.staffId}, aid=${a.assignmentId})}"
+                                                  th:action="@{/admin/staffs/{id}/assignments/{aid}/end(id=${idCodec.encodeStaff(staff.staffId)}, aid=${a.assignmentId})}"
                                                   method="post" class="d-inline">
                                                 <button type="submit" class="btn btn-sm btn-outline-danger"
                                                         onclick="return confirm('Kết thúc phân công này? Lịch sử điều động vẫn được lưu lại.')">
@@ -549,7 +551,7 @@
 <div class="modal fade" id="assignmentModal" tabindex="-1" aria-labelledby="assignmentModalTitle" aria-hidden="true">
     <div class="modal-dialog">
         <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-10] [Form] assignments | [Nối BE: POST /admin/staffs/{id}/assignments] -->
-        <form class="modal-content" th:action="@{/admin/staffs/{id}/assignments(id=${staff.staffId})}"
+        <form class="modal-content" th:action="@{/admin/staffs/{id}/assignments(id=${idCodec.encodeStaff(staff.staffId)})}"
               th:object="${assignmentForm}" method="post">
             <div class="modal-header">
                 <h5 class="modal-title" id="assignmentModalTitle">Thêm phân công chi nhánh</h5>
@@ -680,6 +682,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 3. Xử lý mở modal sửa phân công
     const staffId = /*[[${staff.staffId}]]*/ 0;
+    const staffToken = /*[[${idCodec.encodeStaff(staff.staffId)}]]*/ '';
     const editModalEl = document.getElementById('editAssignmentModal');
     const editModal = editModalEl ? bootstrap.Modal.getOrCreateInstance(editModalEl) : null;
 
@@ -697,7 +700,7 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('editAssignPrimary').checked = isPrimary;
 
             const form = document.getElementById('editAssignmentForm');
-            form.action = `/admin/staffs/${staffId}/assignments/${aid}/edit`;
+            form.action = `/admin/staffs/${staffToken}/assignments/${aid}/edit`;
 
             if (editModal) {
                 editModal.show();

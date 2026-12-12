@@ -247,10 +247,9 @@ body.staff-page-body .app-content {
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     display: flex;
     flex-direction: column;
-    flex: 1 1 auto;
-    /* Tự động giãn đầy chiều cao của app-content */
+    flex: 0 0 auto;
+    /* Co gọn vừa khít nội dung thực tế, không giãn thừa khoảng trắng phía dưới */
     min-height: 0;
-    /* Quan trọng: Cho phép flex-child co lại để không gây tràn màn hình */
     position: relative;
     /* Neo các phần tử cố định như Floating Actions Bar */
 }
