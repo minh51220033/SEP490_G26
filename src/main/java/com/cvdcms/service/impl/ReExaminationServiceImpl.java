@@ -111,20 +111,23 @@ public class ReExaminationServiceImpl implements ReExaminationService {
         Visit currentVisit = null;
         if (dto.getVisitId() != null) {
             currentVisit = visitRepository.findById(dto.getVisitId())
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy ca khám để đặt lịch hẹn tái khám!"));
+                    .orElseThrow(
+                            () -> new IllegalArgumentException("Không tìm thấy ca khám để đặt lịch hẹn tái khám!"));
             if (currentVisit.getPatientProfile() != null
                     && !currentVisit.getPatientProfile().getProfileId().equals(patient.getProfileId())) {
                 throw new IllegalArgumentException("Ca khám không thuộc về hồ sơ bệnh nhân được chọn!");
             }
         } else {
-            currentVisit = visitRepository.findFirstByPatientProfile_ProfileIdOrderByCheckInAtDesc(patient.getProfileId())
+            currentVisit = visitRepository
+                    .findFirstByPatientProfile_ProfileIdOrderByCheckInAtDesc(patient.getProfileId())
                     .orElse(null);
         }
         if (currentVisit != null && currentVisit.getStatus() == VisitStatus.CANCELLED) {
             throw new IllegalStateException("Không thể đặt lịch hẹn tái khám cho ca khám đã bị hủy.");
         }
 
-        PreferredSession resolvedSession = dto.getPreferredSession() != null ? dto.getPreferredSession() : PreferredSession.MORNING;
+        PreferredSession resolvedSession = dto.getPreferredSession() != null ? dto.getPreferredSession()
+                : PreferredSession.MORNING;
         if (appointmentPolicyService != null && patient.getProfileId() != null) {
             var dupConflict = appointmentPolicyService.findSameSessionConflict(
                     patient.getProfileId(), targetDate, resolvedSession, null);
@@ -132,19 +135,22 @@ public class ReExaminationServiceImpl implements ReExaminationService {
                 throw new IllegalArgumentException(dupConflict.message());
             }
         }
-        LocalTime resolvedTime = parseExpectedTimeStrictOrDefault(dto.getExpectedTime(), defaultTimeForSession(resolvedSession));
+        LocalTime resolvedTime = parseExpectedTimeStrictOrDefault(dto.getExpectedTime(),
+                defaultTimeForSession(resolvedSession));
         if (targetDate.isEqual(today) && resolvedTime != null && resolvedTime.isBefore(nowTime)) {
             throw new IllegalArgumentException("Giờ hẹn tái khám hôm nay không được nằm trong quá khứ!");
         }
         if (Boolean.TRUE.equals(branch.getResourceEngineEnabled())) {
             if (service == null || service.getStatus() != ServiceStatus.ACTIVE) {
-                throw new IllegalArgumentException("Chi nhánh đã bật Resource Engine: tái khám bắt buộc phải chọn dịch vụ đang hoạt động.");
+                throw new IllegalArgumentException(
+                        "Chi nhánh đã bật Resource Engine: tái khám bắt buộc phải chọn dịch vụ đang hoạt động.");
             }
             if (resolvedTime == null) {
                 throw new IllegalArgumentException("Vui lòng chọn giờ hẹn tái khám cụ thể.");
             }
             if (resourceBookingTransactionService == null) {
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Resource Booking Engine chưa sẵn sàng.");
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Resource Booking Engine chưa sẵn sàng.");
             }
             var resResult = resourceBookingTransactionService.bookInExistingTransaction(
                     new com.cvdcms.DTO.availability.ResourceBookingRequest(
@@ -158,7 +164,8 @@ public class ReExaminationServiceImpl implements ReExaminationService {
                             null,
                             resolvedSession,
                             AppointmentSource.RECEPTIONIST,
-                            dto.getFollowupReason() != null ? dto.getFollowupReason() : "Tái khám kiểm tra sau điều trị",
+                            dto.getFollowupReason() != null ? dto.getFollowupReason()
+                                    : "Tái khám kiểm tra sau điều trị",
                             null,
                             false),
                     AppointmentStatus.CONFIRMED);
@@ -177,12 +184,16 @@ public class ReExaminationServiceImpl implements ReExaminationService {
                     careTask.getOrCreatePayload().setVisitId(currentVisit.getVisitId());
                 }
                 LocalDate careDueDate = savedAppt.getAppointmentDate().minusDays(1);
-                if (careDueDate.isBefore(today)) careDueDate = today;
+                if (careDueDate.isBefore(today))
+                    careDueDate = today;
                 careTask.setDueDate(careDueDate);
                 careTask.setCareStatus(CustomerCareTaskStatus.PENDING);
-                careTask.setNotes("Nhắc lịch hẹn tái khám ngày " + savedAppt.getAppointmentDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                careTask.setNotes("Nhắc lịch hẹn tái khám ngày "
+                        + savedAppt.getAppointmentDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
                         + ": " + savedAppt.getInitialSymptoms()
-                        + (dto.getCareTaskNotes() != null && !dto.getCareTaskNotes().isBlank() ? " | Ghi chú thêm: " + dto.getCareTaskNotes() : ""));
+                        + (dto.getCareTaskNotes() != null && !dto.getCareTaskNotes().isBlank()
+                                ? " | Ghi chú thêm: " + dto.getCareTaskNotes()
+                                : ""));
                 careTask = crmTaskRepository.save(careTask);
             }
             return mapToDTO(savedAppt, careTask);
@@ -195,12 +206,14 @@ public class ReExaminationServiceImpl implements ReExaminationService {
                             branch.getBranchId(), doctor.getStaffId(), targetDate, durationMinutes, null);
                     if (!avail.availableIntervals().isEmpty()) {
                         appointmentSlotService.lockAndValidateDoctorSlot(
-                                branch.getBranchId(), doctor.getStaffId(), targetDate, resolvedTime, durationMinutes, null);
+                                branch.getBranchId(), doctor.getStaffId(), targetDate, resolvedTime, durationMinutes,
+                                null);
                     } else {
                         validateDoctorAvailabilityForReExam(doctor, branch, targetDate, resolvedTime, null);
                     }
                 } catch (com.cvdcms.service.SlotAlreadyTakenException ex) {
-                    throw new IllegalArgumentException(ex.getReason() != null ? ex.getReason() : "Khung giờ tái khám đã bị trùng.");
+                    throw new IllegalArgumentException(
+                            ex.getReason() != null ? ex.getReason() : "Khung giờ tái khám đã bị trùng.");
                 }
             } else {
                 validateDoctorAvailabilityForReExam(doctor, branch, targetDate, resolvedTime, null);
@@ -209,7 +222,7 @@ public class ReExaminationServiceImpl implements ReExaminationService {
 
         Appointment appt = new Appointment();
         String dateStr = targetDate.format(DateTimeFormatter.ofPattern("yyMMdd"));
-        long randomSuffix = 1000 + (long)(Math.random() * 9000);
+        long randomSuffix = 1000 + (long) (Math.random() * 9000);
         appt.setAppointmentCode("TK" + dateStr + "-" + randomSuffix);
 
         appt.setPatientProfile(patient);
@@ -222,13 +235,15 @@ public class ReExaminationServiceImpl implements ReExaminationService {
         appt.setDurationMinutes(durationMinutes);
         appt.syncExpectedEndTime();
 
-        appt.setInitialSymptoms(dto.getFollowupReason() != null ? dto.getFollowupReason() : "Tái khám kiểm tra sau điều trị");
+        appt.setInitialSymptoms(
+                dto.getFollowupReason() != null ? dto.getFollowupReason() : "Tái khám kiểm tra sau điều trị");
         appt.setSource(AppointmentSource.RECEPTIONIST);
         appt.setStatus(AppointmentStatus.CONFIRMED);
 
         Appointment savedAppt = appointmentRepository.save(appt);
 
-        // Tạo nhiệm vụ chăm sóc khách hàng nếu có yêu cầu (chống trùng theo appointmentId + taskType)
+        // Tạo nhiệm vụ chăm sóc khách hàng nếu có yêu cầu (chống trùng theo
+        // appointmentId + taskType)
         CrmTask careTask = null;
         if (dto.isCreateCareTask()
                 && !existsAppointmentReminder(savedAppt.getAppointmentId())) {
@@ -248,9 +263,12 @@ public class ReExaminationServiceImpl implements ReExaminationService {
             }
             careTask.setDueDate(careDueDate);
             careTask.setCareStatus(CustomerCareTaskStatus.PENDING);
-            careTask.setNotes("Nhắc lịch hẹn tái khám ngày " + savedAppt.getAppointmentDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+            careTask.setNotes("Nhắc lịch hẹn tái khám ngày "
+                    + savedAppt.getAppointmentDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
                     + ": " + savedAppt.getInitialSymptoms()
-                    + (dto.getCareTaskNotes() != null && !dto.getCareTaskNotes().isBlank() ? " | Ghi chú thêm: " + dto.getCareTaskNotes() : ""));
+                    + (dto.getCareTaskNotes() != null && !dto.getCareTaskNotes().isBlank()
+                            ? " | Ghi chú thêm: " + dto.getCareTaskNotes()
+                            : ""));
 
             careTask = crmTaskRepository.save(careTask);
         }
@@ -261,18 +279,21 @@ public class ReExaminationServiceImpl implements ReExaminationService {
     @Override
     @Transactional(readOnly = true)
     public List<ReExaminationResponseDTO> getReExaminationsByPatient(Long patientProfileId) {
-        if (patientProfileId == null) return Collections.emptyList();
+        if (patientProfileId == null)
+            return Collections.emptyList();
         if (doctorVisitAccess != null && isHttpRequestActive()) {
             doctorVisitAccess.requirePatientRead(currentHttpSession(), patientProfileId);
         }
 
-        List<Appointment> list = appointmentRepository.findByPatientProfile_ProfileIdOrderByAppointmentDateDesc(patientProfileId);
+        List<Appointment> list = appointmentRepository
+                .findByPatientProfile_ProfileIdOrderByAppointmentDateDesc(patientProfileId);
         return list.stream().map(this::mapToDTO).collect(Collectors.toList());
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<ReExaminationResponseDTO> getRecallsList(String dateFilter, Long doctorId, String statusStr, String keyword) {
+    public List<ReExaminationResponseDTO> getRecallsList(String dateFilter, Long doctorId, String statusStr,
+            String keyword) {
         LocalDate today = LocalDate.now(CLINIC_ZONE);
         LocalDate startDate = null;
         LocalDate endDate = null;
@@ -297,7 +318,8 @@ public class ReExaminationServiceImpl implements ReExaminationService {
         if (statusStr != null && !statusStr.isBlank() && !"ALL".equalsIgnoreCase(statusStr)) {
             try {
                 status = AppointmentStatus.valueOf(statusStr.toUpperCase());
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
 
         String search = (keyword != null && !keyword.isBlank()) ? keyword.trim() : null;
@@ -307,14 +329,16 @@ public class ReExaminationServiceImpl implements ReExaminationService {
         // Xử lý riêng cho bộ lọc OVERDUE: chỉ lấy những ca chưa hoàn thành / chưa hủy
         if ("OVERDUE".equalsIgnoreCase(dateFilter)) {
             list = list.stream()
-                    .filter(a -> a.getStatus() == AppointmentStatus.PENDING || a.getStatus() == AppointmentStatus.CONFIRMED)
+                    .filter(a -> a.getStatus() == AppointmentStatus.PENDING
+                            || a.getStatus() == AppointmentStatus.CONFIRMED)
                     .collect(Collectors.toList());
         }
 
         if (doctorVisitAccess != null && isHttpRequestActive()) {
             User user = doctorVisitAccess.requireAuthenticatedUser(currentHttpSession());
             list = list.stream()
-                    .filter(a -> a.getBranch() != null && doctorVisitAccess.isBranchAllowed(user, a.getBranch().getBranchId()))
+                    .filter(a -> a.getBranch() != null
+                            && doctorVisitAccess.isBranchAllowed(user, a.getBranch().getBranchId()))
                     .collect(Collectors.toList());
         }
 
@@ -335,7 +359,8 @@ public class ReExaminationServiceImpl implements ReExaminationService {
         if (allowedBranchIds != null) {
             Map<Long, Appointment> branchAppointments = new LinkedHashMap<>();
             for (Long branchId : allowedBranchIds) {
-                if (branchId == null) continue;
+                if (branchId == null)
+                    continue;
                 List<Appointment> items = appointmentRepository.findByBranchWithDetails(branchId);
                 if (items != null) {
                     for (Appointment a : items) {
@@ -358,7 +383,8 @@ public class ReExaminationServiceImpl implements ReExaminationService {
             overdueCount = branchAppointments.values().stream()
                     .filter(a -> a.getAppointmentDate() != null
                             && a.getAppointmentDate().isBefore(today)
-                            && (a.getStatus() == AppointmentStatus.PENDING || a.getStatus() == AppointmentStatus.CONFIRMED))
+                            && (a.getStatus() == AppointmentStatus.PENDING
+                                    || a.getStatus() == AppointmentStatus.CONFIRMED))
                     .count();
         } else {
             total = appointmentRepository.count();
@@ -366,8 +392,7 @@ public class ReExaminationServiceImpl implements ReExaminationService {
             weekCount = appointmentRepository.countByAppointmentDateBetween(today, today.plusDays(7));
             overdueCount = appointmentRepository.countByAppointmentDateBeforeAndStatusIn(
                     today,
-                    List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED)
-            );
+                    List.of(AppointmentStatus.PENDING, AppointmentStatus.CONFIRMED));
         }
 
         Map<String, Object> stats = new HashMap<>();
@@ -379,14 +404,15 @@ public class ReExaminationServiceImpl implements ReExaminationService {
     }
 
     private boolean isHttpRequestActive() {
-        return org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
-                instanceof org.springframework.web.context.request.ServletRequestAttributes;
+        return org.springframework.web.context.request.RequestContextHolder
+                .getRequestAttributes() instanceof org.springframework.web.context.request.ServletRequestAttributes;
     }
 
     private jakarta.servlet.http.HttpSession currentHttpSession() {
         var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
         return attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sra
-                ? sra.getRequest().getSession(false) : null;
+                ? sra.getRequest().getSession(false)
+                : null;
     }
 
     private void enforceHttpAccessForCreate(ReExaminationRequestDTO dto, Long branchId) {
@@ -433,7 +459,8 @@ public class ReExaminationServiceImpl implements ReExaminationService {
                 .or(() -> appointmentRepository.findById(appointmentId))
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy lịch hẹn tái khám."));
 
-        assertAppointmentMutable(appt, "Không thể cập nhật trạng thái lịch hẹn đã hoàn thành, đã check-in hoặc đã hủy.");
+        assertAppointmentMutable(appt,
+                "Không thể cập nhật trạng thái lịch hẹn đã hoàn thành, đã check-in hoặc đã hủy.");
 
         if (statusStr == null || statusStr.isBlank()) {
             throw new IllegalArgumentException("Trạng thái lịch hẹn không hợp lệ.");
@@ -448,7 +475,8 @@ public class ReExaminationServiceImpl implements ReExaminationService {
         if (newStatus == AppointmentStatus.CANCELLED) {
             if (resourceBookingTransactionService != null) {
                 resourceBookingTransactionService.releaseReservationsOnCancelOrNoShow(
-                        appointmentId, ReservationStatus.CANCELLED, "APPOINTMENT_CANCELLED", LocalDateTime.now(CLINIC_ZONE));
+                        appointmentId, ReservationStatus.CANCELLED, "APPOINTMENT_CANCELLED",
+                        LocalDateTime.now(CLINIC_ZONE));
             }
             appt.setCancelReason(cancelReason != null && !cancelReason.isBlank() ? cancelReason : "Bệnh nhân báo bận");
             appt.setCancelledAt(LocalDateTime.now(CLINIC_ZONE));
@@ -463,7 +491,8 @@ public class ReExaminationServiceImpl implements ReExaminationService {
 
     @Override
     @Transactional
-    public ReExaminationResponseDTO updateAppointmentDate(Long appointmentId, LocalDate newDate, String newTime, PreferredSession session) {
+    public ReExaminationResponseDTO updateAppointmentDate(Long appointmentId, LocalDate newDate, String newTime,
+            PreferredSession session) {
         if (doctorVisitAccess != null && isHttpRequestActive()) {
             doctorVisitAccess.requireReExamination(currentHttpSession(), appointmentId);
         }
@@ -483,9 +512,11 @@ public class ReExaminationServiceImpl implements ReExaminationService {
             throw new IllegalArgumentException("Ngày hẹn tái khám không được nằm trong quá khứ!");
         }
 
-        // Global lock hierarchy: PatientProfile -> Branch -> StaffProfile -> StaffShift -> Appointment
+        // Global lock hierarchy: PatientProfile -> Branch -> StaffProfile -> StaffShift
+        // -> Appointment
         if (snap.patientProfileId() != null) {
-            PatientProfile lockedPatient = patientProfileRepository.findByIdForUpdate(snap.patientProfileId()).orElse(null);
+            PatientProfile lockedPatient = patientProfileRepository.findByIdForUpdate(snap.patientProfileId())
+                    .orElse(null);
             refreshIfManaged(lockedPatient);
         }
         if (appointmentBookingLockRepository != null && snap.branchId() != null) {
@@ -499,7 +530,8 @@ public class ReExaminationServiceImpl implements ReExaminationService {
             staffProfileRepository.lockById(snap.doctorId()).ifPresent(this::refreshIfManaged);
             if (staffShiftRepository != null) {
                 TreeSet<LocalDate> lockDates = new TreeSet<>();
-                if (snap.appointmentDate() != null) lockDates.add(snap.appointmentDate());
+                if (snap.appointmentDate() != null)
+                    lockDates.add(snap.appointmentDate());
                 lockDates.add(targetDate);
                 for (LocalDate d : lockDates) {
                     staffShiftRepository.lockByStaffAndDateAndStatusOrderByIdAsc(snap.doctorId(), d, "ACTIVE");
@@ -517,7 +549,8 @@ public class ReExaminationServiceImpl implements ReExaminationService {
         }
         assertAppointmentMutable(appt, "Không thể dời lịch hẹn đã hoàn thành, đã check-in hoặc đã hủy.");
 
-        PreferredSession targetSession = session != null ? session : (appt.getPreferredSession() != null ? appt.getPreferredSession() : PreferredSession.MORNING);
+        PreferredSession targetSession = session != null ? session
+                : (appt.getPreferredSession() != null ? appt.getPreferredSession() : PreferredSession.MORNING);
         if (appointmentPolicyService != null && appt.getPatientProfile() != null) {
             var dupConflict = appointmentPolicyService.findSameSessionConflict(
                     appt.getPatientProfile().getProfileId(), targetDate, targetSession, appt.getAppointmentId());
@@ -525,7 +558,8 @@ public class ReExaminationServiceImpl implements ReExaminationService {
                 throw new IllegalArgumentException(dupConflict.message());
             }
         }
-        LocalTime fallbackTime = appt.getExpectedTime() != null ? appt.getExpectedTime() : defaultTimeForSession(targetSession);
+        LocalTime fallbackTime = appt.getExpectedTime() != null ? appt.getExpectedTime()
+                : defaultTimeForSession(targetSession);
         LocalTime targetTime = (newTime != null && !newTime.isBlank())
                 ? parseExpectedTimeStrictOrDefault(newTime, fallbackTime)
                 : fallbackTime;
@@ -539,7 +573,8 @@ public class ReExaminationServiceImpl implements ReExaminationService {
                         "Lịch hẹn tái khám thiếu dịch vụ hoặc giờ hẹn cụ thể để đặt giữ tài nguyên trên Resource Engine.");
             }
             if (resourceBookingTransactionService == null) {
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Resource Booking Engine chưa sẵn sàng.");
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Resource Booking Engine chưa sẵn sàng.");
             }
             Long doctorId = appt.getDoctor() != null ? appt.getDoctor().getStaffId() : null;
             resourceBookingTransactionService.rescheduleInExistingTransaction(
@@ -553,9 +588,11 @@ public class ReExaminationServiceImpl implements ReExaminationService {
             List<CrmTask> linkedTasks = findLinkedCareTasks(appointmentId);
             for (CrmTask task : linkedTasks) {
                 LocalDate newDueDate = targetDate.minusDays(1);
-                if (newDueDate.isBefore(today)) newDueDate = today;
+                if (newDueDate.isBefore(today))
+                    newDueDate = today;
                 task.setDueDate(newDueDate);
-                if (task.getCareStatus() != CustomerCareTaskStatus.COMPLETED && task.getCareStatus() != CustomerCareTaskStatus.CANCELLED) {
+                if (task.getCareStatus() != CustomerCareTaskStatus.COMPLETED
+                        && task.getCareStatus() != CustomerCareTaskStatus.CANCELLED) {
                     task.setCareStatus(CustomerCareTaskStatus.PENDING);
                 }
                 String changeNote = "[Đổi ngày sang: " + targetDate
@@ -578,25 +615,32 @@ public class ReExaminationServiceImpl implements ReExaminationService {
             if (appointmentSlotService != null && appt.getBranch() != null && targetTime != null) {
                 try {
                     var avail = appointmentSlotService.getDoctorAvailability(
-                            appt.getBranch().getBranchId(), appt.getDoctor().getStaffId(), targetDate, durationMinutes, appt.getAppointmentId());
+                            appt.getBranch().getBranchId(), appt.getDoctor().getStaffId(), targetDate, durationMinutes,
+                            appt.getAppointmentId());
                     if (!avail.availableIntervals().isEmpty()) {
                         appointmentSlotService.lockAndValidateDoctorSlot(
-                                appt.getBranch().getBranchId(), appt.getDoctor().getStaffId(), targetDate, targetTime, durationMinutes, appt.getAppointmentId());
+                                appt.getBranch().getBranchId(), appt.getDoctor().getStaffId(), targetDate, targetTime,
+                                durationMinutes, appt.getAppointmentId());
                     } else {
-                        validateDoctorAvailabilityForReExam(appt.getDoctor(), appt.getBranch(), targetDate, targetTime, appt.getAppointmentId());
+                        validateDoctorAvailabilityForReExam(appt.getDoctor(), appt.getBranch(), targetDate, targetTime,
+                                appt.getAppointmentId());
                     }
                 } catch (com.cvdcms.service.SlotAlreadyTakenException ex) {
-                    throw new IllegalArgumentException(ex.getReason() != null ? ex.getReason() : "Khung giờ tái khám đã bị trùng.");
+                    throw new IllegalArgumentException(
+                            ex.getReason() != null ? ex.getReason() : "Khung giờ tái khám đã bị trùng.");
                 }
             } else if (appointmentSlotService != null && appt.getBranch() != null && targetTime == null) {
                 try {
                     appointmentSlotService.lockAndValidateDoctorSession(
-                            appt.getBranch().getBranchId(), appt.getDoctor().getStaffId(), targetDate, targetSession, appt.getAppointmentId());
+                            appt.getBranch().getBranchId(), appt.getDoctor().getStaffId(), targetDate, targetSession,
+                            appt.getAppointmentId());
                 } catch (com.cvdcms.service.SlotAlreadyTakenException ex) {
-                    throw new IllegalArgumentException(ex.getReason() != null ? ex.getReason() : "Bác sĩ đã hết khả năng nhận lịch trong buổi.");
+                    throw new IllegalArgumentException(
+                            ex.getReason() != null ? ex.getReason() : "Bác sĩ đã hết khả năng nhận lịch trong buổi.");
                 }
             } else {
-                validateDoctorAvailabilityForReExam(appt.getDoctor(), appt.getBranch(), targetDate, targetTime, appt.getAppointmentId());
+                validateDoctorAvailabilityForReExam(appt.getDoctor(), appt.getBranch(), targetDate, targetTime,
+                        appt.getAppointmentId());
             }
         }
 
@@ -613,9 +657,11 @@ public class ReExaminationServiceImpl implements ReExaminationService {
         List<CrmTask> linkedTasks = findLinkedCareTasks(appointmentId);
         for (CrmTask task : linkedTasks) {
             LocalDate newDueDate = targetDate.minusDays(1);
-            if (newDueDate.isBefore(today)) newDueDate = today;
+            if (newDueDate.isBefore(today))
+                newDueDate = today;
             task.setDueDate(newDueDate);
-            if (task.getCareStatus() != CustomerCareTaskStatus.COMPLETED && task.getCareStatus() != CustomerCareTaskStatus.CANCELLED) {
+            if (task.getCareStatus() != CustomerCareTaskStatus.COMPLETED
+                    && task.getCareStatus() != CustomerCareTaskStatus.CANCELLED) {
                 task.setCareStatus(CustomerCareTaskStatus.PENDING);
             }
             String changeNote = "[Đổi ngày sang: " + targetDate
@@ -633,7 +679,8 @@ public class ReExaminationServiceImpl implements ReExaminationService {
     @Override
     @Transactional
     public void updateCareTaskStatus(CareTaskUpdateDTO dto) {
-        if (dto.getTaskId() == null) return;
+        if (dto.getTaskId() == null)
+            return;
         CrmTask task = crmTaskRepository.findById(dto.getTaskId())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhiệm vụ CSKH."));
 
@@ -667,7 +714,8 @@ public class ReExaminationServiceImpl implements ReExaminationService {
 
     private AppointmentLockSnapshot readLockSnapshot(Long appointmentId) {
         return appointmentRepository.findLockSnapshotById(appointmentId)
-                .orElseGet(() -> appointmentRepository.findById(appointmentId).map(AppointmentLockSnapshot::from).orElse(null));
+                .orElseGet(() -> appointmentRepository.findById(appointmentId).map(AppointmentLockSnapshot::from)
+                        .orElse(null));
     }
 
     private void refreshIfManaged(Object entity) {
@@ -679,7 +727,8 @@ public class ReExaminationServiceImpl implements ReExaminationService {
     private boolean existsAppointmentReminder(Long appointmentId) {
         List<CrmTask> list = crmTaskRepository.findByAppointment_AppointmentIdAndTaskTypeIn(
                 appointmentId, CrmTaskRepository.CUSTOMER_CARE_TYPES);
-        return list != null && list.stream().anyMatch(t -> t.getCareTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER);
+        return list != null
+                && list.stream().anyMatch(t -> t.getCareTaskType() == CustomerCareTaskType.APPOINTMENT_REMINDER);
     }
 
     private String generateUniqueCareTaskCode() {
@@ -698,16 +747,18 @@ public class ReExaminationServiceImpl implements ReExaminationService {
             return list;
         }
         return crmTaskRepository.findFirstByAppointment_AppointmentIdAndTaskTypeIn(
-                        appointmentId, CrmTaskRepository.CUSTOMER_CARE_TYPES)
+                appointmentId, CrmTaskRepository.CUSTOMER_CARE_TYPES)
                 .map(List::of)
                 .orElse(Collections.emptyList());
     }
 
     private void cancelLinkedCareTasks(Long appointmentId, String cancelReason) {
         List<CrmTask> linkedTasks = findLinkedCareTasks(appointmentId);
-        String cancelNote = "[Hủy lịch hẹn" + (cancelReason != null && !cancelReason.isBlank() ? ": " + cancelReason : "") + "]";
+        String cancelNote = "[Hủy lịch hẹn"
+                + (cancelReason != null && !cancelReason.isBlank() ? ": " + cancelReason : "") + "]";
         for (CrmTask task : linkedTasks) {
-            if (task.getCareStatus() != CustomerCareTaskStatus.COMPLETED && task.getCareStatus() != CustomerCareTaskStatus.CANCELLED) {
+            if (task.getCareStatus() != CustomerCareTaskStatus.COMPLETED
+                    && task.getCareStatus() != CustomerCareTaskStatus.CANCELLED) {
                 task.setCareStatus(CustomerCareTaskStatus.CANCELLED);
             }
             String existingNotes = task.getNotes();
@@ -752,34 +803,47 @@ public class ReExaminationServiceImpl implements ReExaminationService {
         String dateDisplay = date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
 
         if (leaveRequestRepository != null) {
-            List<LeaveRequest> leaves = leaveRequestRepository.findByStaffStaffIdOrderBySubmittedAtDesc(doctor.getStaffId());
+            List<LeaveRequest> leaves = leaveRequestRepository
+                    .findByStaffStaffIdOrderBySubmittedAtDesc(doctor.getStaffId());
             if (leaves != null) {
                 for (LeaveRequest leave : leaves) {
-                    if (leave.getStatus() != LeaveStatus.APPROVED) continue;
-                    if (leave.getStartDate() == null || leave.getEndDate() == null) continue;
-                    if (date.isBefore(leave.getStartDate()) || date.isAfter(leave.getEndDate())) continue;
+                    if (leave.getStatus() != LeaveStatus.APPROVED)
+                        continue;
+                    if (leave.getStartDate() == null || leave.getEndDate() == null)
+                        continue;
+                    if (date.isBefore(leave.getStartDate()) || date.isAfter(leave.getEndDate()))
+                        continue;
                     ShiftCode shiftCode = leave.getShiftCode();
                     if (shiftCode == null) {
-                        throw new IllegalArgumentException(doctorName + " đã đăng ký nghỉ phép ngày " + dateDisplay + ". Vui lòng chọn ngày hoặc bác sĩ khác!");
+                        throw new IllegalArgumentException(doctorName + " đã đăng ký nghỉ phép ngày " + dateDisplay
+                                + ". Vui lòng chọn ngày hoặc bác sĩ khác!");
                     }
-                    if (expectedTime != null && shiftCode.getDefaultStartTime() != null && shiftCode.getDefaultEndTime() != null
-                            && !expectedTime.isBefore(shiftCode.getDefaultStartTime()) && !expectedTime.isAfter(shiftCode.getDefaultEndTime())) {
-                        throw new IllegalArgumentException(doctorName + " nghỉ phép ca " + shiftCode.getDefaultName() + " ngày " + dateDisplay + ". Vui lòng chọn khung giờ khác!");
+                    if (expectedTime != null && shiftCode.getDefaultStartTime() != null
+                            && shiftCode.getDefaultEndTime() != null
+                            && !expectedTime.isBefore(shiftCode.getDefaultStartTime())
+                            && !expectedTime.isAfter(shiftCode.getDefaultEndTime())) {
+                        throw new IllegalArgumentException(doctorName + " nghỉ phép ca " + shiftCode.getDefaultName()
+                                + " ngày " + dateDisplay + ". Vui lòng chọn khung giờ khác!");
                     }
                 }
             }
         }
 
-        List<Appointment> sameDayAppointments = appointmentRepository.findByDoctor_StaffIdAndAppointmentDate(doctor.getStaffId(), date);
+        List<Appointment> sameDayAppointments = appointmentRepository
+                .findByDoctor_StaffIdAndAppointmentDate(doctor.getStaffId(), date);
         if (sameDayAppointments != null && expectedTime != null) {
             for (Appointment existing : sameDayAppointments) {
-                if (excludeAppointmentId != null && excludeAppointmentId.equals(existing.getAppointmentId())) continue;
-                if (existing.getStatus() == AppointmentStatus.CANCELLED || existing.getStatus() == AppointmentStatus.NO_SHOW) continue;
+                if (excludeAppointmentId != null && excludeAppointmentId.equals(existing.getAppointmentId()))
+                    continue;
+                if (existing.getStatus() == AppointmentStatus.CANCELLED
+                        || existing.getStatus() == AppointmentStatus.NO_SHOW)
+                    continue;
                 if (existing.getExpectedTime() != null) {
                     long diffMinutes = Math.abs(ChronoUnit.MINUTES.between(expectedTime, existing.getExpectedTime()));
                     if (diffMinutes < 30) {
                         throw new IllegalArgumentException(
-                                doctorName + " đã có lịch hẹn lúc " + existing.getExpectedTime() + " ngày " + dateDisplay + ". Vui lòng chọn khung giờ cách ít nhất 30 phút!");
+                                doctorName + " đã có lịch hẹn lúc " + existing.getExpectedTime() + " ngày "
+                                        + dateDisplay + ". Vui lòng chọn khung giờ cách ít nhất 30 phút!");
                     }
                 }
             }
@@ -840,7 +904,8 @@ public class ReExaminationServiceImpl implements ReExaminationService {
                 .doctorId(appt.getDoctor() != null ? appt.getDoctor().getStaffId() : null)
                 .doctorName(appt.getDoctor() != null ? appt.getDoctor().getFullName() : "BS. Chưa chỉ định")
                 .serviceId(appt.getService() != null ? appt.getService().getServiceId() : null)
-                .serviceName(appt.getService() != null ? appt.getService().getServiceName() : "Tái khám theo dõi chuyên khoa")
+                .serviceName(appt.getService() != null ? appt.getService().getServiceName()
+                        : "Tái khám theo dõi chuyên khoa")
                 .appointmentDate(appt.getAppointmentDate())
                 .preferredSession(appt.getPreferredSession())
                 .expectedTime(appt.getExpectedTime())
