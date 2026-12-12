@@ -60,7 +60,7 @@ public class AppointmentSlotService {
     public static final int SUGGESTED_STEP_MINUTES = 5;
     public static final int DEFAULT_CONCURRENT_ARRIVALS_PER_DOCTOR = 1;
     public static final String SLOT_TAKEN_CONCURRENT_MESSAGE =
-            "Rất tiếc, lượt khám này vừa có khách hàng khác đặt trước, vui lòng chọn ca khác.";
+            "Bác sĩ phụ trách đã có lịch hẹn đặt trước vào khung giờ này.";
 
     /**
      * Chỉ các trạng thái đang chiếm giữ khung giờ của bác sĩ.
@@ -316,10 +316,18 @@ public class AppointmentSlotService {
         List<SuggestedSlot> suggestedSlots = new ArrayList<>();
         for (TimeInterval iv : freeIntervals) {
             LocalTime cursor = alignUpToStep(iv.start(), SUGGESTED_STEP_MINUTES);
-            while (!cursor.plusMinutes(duration).isAfter(iv.end())) {
-                Long matchedBranch = resolveBranchForInterval(schedules, cursor, cursor.plusMinutes(duration), branchId);
-                suggestedSlots.add(new SuggestedSlot(cursor, cursor.plusMinutes(duration), matchedBranch));
-                cursor = cursor.plusMinutes(step);
+            while (true) {
+                LocalTime slotEnd = cursor.plusMinutes(duration);
+                if (slotEnd.isBefore(cursor) || slotEnd.isAfter(iv.end())) {
+                    break;
+                }
+                Long matchedBranch = resolveBranchForInterval(schedules, cursor, slotEnd, branchId);
+                suggestedSlots.add(new SuggestedSlot(cursor, slotEnd, matchedBranch));
+                LocalTime next = cursor.plusMinutes(step);
+                if (!next.isAfter(cursor)) {
+                    break;
+                }
+                cursor = next;
             }
         }
 
@@ -908,19 +916,25 @@ public class AppointmentSlotService {
 
         int step = (durationMinutes % 15 != 0) ? SUGGESTED_STEP_MINUTES : 15;
         List<Slot> result = new ArrayList<>();
-        for (LocalTime time = range.start; !time.plusMinutes(durationMinutes).isAfter(range.end);
-                time = time.plusMinutes(step)) {
-            if (date.equals(nowDt.toLocalDate()) && !time.isAfter(nowDt.toLocalTime())) {
-                continue;
-            }
+        for (LocalTime time = range.start; ; ) {
             LocalTime end = time.plusMinutes(durationMinutes);
-            int remaining = computeRemainingAtWindow(
-                    time, end, durationMinutes, date, nowDt, doctorId, availability.remainingBranch(),
-                    targetDoctors, snapshots, booked, visitByApptId);
-            remaining = capRemainingByChairs(operationalChairCap, remaining, time, end, date, nowDt, booked, visitByApptId);
-            if (remaining > 0) {
-                result.add(new Slot(time, remaining));
+            if (end.isBefore(time) || end.isAfter(range.end)) {
+                break;
             }
+            if (!(date.equals(nowDt.toLocalDate()) && !time.isAfter(nowDt.toLocalTime()))) {
+                int remaining = computeRemainingAtWindow(
+                        time, end, durationMinutes, date, nowDt, doctorId, availability.remainingBranch(),
+                        targetDoctors, snapshots, booked, visitByApptId);
+                remaining = capRemainingByChairs(operationalChairCap, remaining, time, end, date, nowDt, booked, visitByApptId);
+                if (remaining > 0) {
+                    result.add(new Slot(time, remaining));
+                }
+            }
+            LocalTime next = time.plusMinutes(step);
+            if (!next.isAfter(time)) {
+                break;
+            }
+            time = next;
         }
         return result;
     }

@@ -42,10 +42,13 @@ public class ReceptionAppointmentPageController {
         if (session != null) {
             if (branchId != null) {
                 PatientAccess.Scope scope = access.require(session);
-                boolean validActiveBranch = scope.permits(branchId)
-                        && (branches == null || branches.findById(branchId)
-                                .filter(b -> Boolean.TRUE.equals(b.getIsActive()))
-                                .isPresent());
+                if (!scope.permits(branchId)) {
+                    throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,
+                            "Bạn không có quyền truy cập lịch hẹn của chi nhánh này.");
+                }
+                boolean validActiveBranch = branches == null || branches.findById(branchId)
+                        .filter(b -> Boolean.TRUE.equals(b.getIsActive()))
+                        .isPresent();
                 if (validActiveBranch) {
                     session.setAttribute("currentBranchId", branchId);
                 }
@@ -62,10 +65,9 @@ public class ReceptionAppointmentPageController {
         return "reception/appointments/form";
     }
     @GetMapping("/{id}")
-    public String detail(HttpSession session, @PathVariable Long id, Model model) {
+    public String detail(HttpSession session, @PathVariable Long id) {
         appointments.detail(session, id);
-        model.addAttribute("appointmentId", id);
-        return "reception/appointments/detail";
+        return "redirect:/reception/appointments";
     }
     @GetMapping("/{id}/edit")
     public String edit(HttpSession session, @PathVariable Long id, Model model) {

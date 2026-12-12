@@ -22,9 +22,20 @@ public class ReceptionAppointmentApiExceptionHandler {
         return ResponseEntity.badRequest().body(Map.of("message", message));
     }
     @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<Map<String, String>> status(ResponseStatusException ex) {
-        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("message",
-                ex.getReason() == null ? "Không thể xử lý lịch hẹn." : ex.getReason()));
+    public ResponseEntity<Map<String, Object>> status(ResponseStatusException ex) {
+        int code = ex.getStatusCode().value();
+        String fallback = switch (code) {
+            case 401 -> "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.";
+            case 403 -> "Bạn không có quyền truy cập dữ liệu lịch hẹn của chi nhánh này.";
+            case 404 -> "Không tìm thấy thông tin lịch hẹn yêu cầu.";
+            default -> "Không thể xử lý lịch hẹn.";
+        };
+        String message = (ex.getReason() == null || ex.getReason().isBlank()) ? fallback : ex.getReason();
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of(
+                "status", code,
+                "error", ex.getStatusCode().toString(),
+                "message", message
+        ));
     }
 
     @ExceptionHandler(PessimisticLockingFailureException.class)

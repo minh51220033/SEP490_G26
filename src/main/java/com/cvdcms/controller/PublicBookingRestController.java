@@ -373,14 +373,18 @@ public class PublicBookingRestController {
                 slots.forEach(s -> freeRemaining.put(s.time(), s.remaining()));
                 java.time.LocalDateTime nowDt = java.time.LocalDateTime.now(AppointmentPolicyService.CLINIC_ZONE);
                 LocalTime cursor = range.start();
-                while (!cursor.plusMinutes(duration).isAfter(range.end())) {
+                while (true) {
+                    LocalTime slotEnd = cursor.plusMinutes(duration);
+                    if (slotEnd.isBefore(cursor) || slotEnd.isAfter(range.end())) {
+                        break;
+                    }
                     if (!date.equals(nowDt.toLocalDate()) || cursor.isAfter(nowDt.toLocalTime())) {
                         var chk = appointmentOverlapService.checkOverlap(
                                 branchId, date, sessionPeriod, cursor, doctorId, service != null ? service.getServiceId() : null, null);
                         if (chk.validOperatingWindow()) {
                             Map<String, Object> item = new HashMap<>();
                             item.put("time", cursor.toString().substring(0, 5));
-                            item.put("endTime", cursor.plusMinutes(duration).toString().substring(0, 5));
+                            item.put("endTime", slotEnd.toString().substring(0, 5));
                             item.put("remaining", freeRemaining.getOrDefault(cursor, 0));
                             resp.add(item);
                         }

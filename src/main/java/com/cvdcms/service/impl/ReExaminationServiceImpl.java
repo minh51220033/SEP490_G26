@@ -482,9 +482,6 @@ public class ReExaminationServiceImpl implements ReExaminationService {
         if (targetDate.isBefore(today)) {
             throw new IllegalArgumentException("Ngày hẹn tái khám không được nằm trong quá khứ!");
         }
-        if (dto.getFollowupReason() == null || dto.getFollowupReason().isBlank()) {
-            throw new IllegalArgumentException("Vui lòng nhập nội dung / lý do hẹn tái khám!");
-        }
 
         // Global lock hierarchy: PatientProfile -> Branch -> StaffProfile -> StaffShift -> Appointment
         if (snap.patientProfileId() != null) {
