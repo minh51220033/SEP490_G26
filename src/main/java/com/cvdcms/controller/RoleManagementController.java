@@ -598,11 +598,11 @@ public class RoleManagementController {
                                 ),
                                 new SubTabSpec(
                                         "TAB_HR_SCHEDULES",
-                                        "Phân ca làm việc",
-                                        "Lên lịch và phân bổ ca làm việc, ca trực lâm sàng cho Bác sĩ, Phụ tá và Lễ tân theo tuần/tháng.",
+                                        "Phân ca & Cấu hình ca làm",
+                                        "Cấu hình khung giờ ca làm việc, ca khám đặt lịch và xếp lịch phân ca tuần cho Bác sĩ, nhân sự chi nhánh.",
                                         "Tab ngang",
                                         "bi-calendar-range",
-                                        List.of(new ActionSpec("SCHEDULE_MANAGE", "Toàn quyền", "Xếp lịch làm việc & phân ca chi nhánh", ""))
+                                        List.of(new ActionSpec("SCHEDULE_MANAGE", "Toàn quyền", "Xếp lịch & cấu hình ca làm chi nhánh", ""))
                                 ),
                                 new SubTabSpec(
                                         "TAB_HR_ATTENDANCE",
@@ -716,7 +716,85 @@ public class RoleManagementController {
                         List.of(new ActionSpec("BRANCH_MANAGE", "Toàn quyền", "Quản lý cơ sở & ghế nha khoa", ""))
                 ),
 
-                // 7. Quản lý thẻ & ưu đãi (Có 3 Tab ngang: Thẻ bệnh nhân, Hạng thẻ & Tích điểm, Khuyến mãi & Voucher)
+                // 7. Khám trong ngày (Có 7 Tab/Thao tác lâm sàng — đồng bộ thứ tự ngay sau Quản lý cơ sở trên Sidebar)
+                new GroupSpec(
+                        "GRP_MENU_DAILY_VISITS",
+                        "Khám trong ngày",
+                        "Danh sách ca khám theo ngày, thực hiện chẩn đoán lâm sàng, kê đơn, cận lâm sàng và phác đồ điều trị.",
+                        "Khám trong ngày",
+                        "bi-heart-pulse",
+                        List.of(
+                                new SubTabSpec(
+                                        "TAB_CLIN_EXAM",
+                                        "Phiên khám & Chẩn đoán",
+                                        "Bắt đầu ca khám, ghi nhận chẩn đoán và diễn tiến lâm sàng của người bệnh.",
+                                        "Thao tác ca khám",
+                                        "bi-clipboard2-pulse",
+                                        List.of(new ActionSpec("CLINICAL_DAILY_VISITS", "Toàn quyền", "Thực hiện phiên khám & chẩn đoán lâm sàng", ""))
+                                ),
+                                new SubTabSpec(
+                                        "TAB_CLIN_PLAN",
+                                        "Kế hoạch điều trị",
+                                        "Lập phác đồ điều trị chi tiết nhiều giai đoạn, dự toán chi phí và theo dõi tiến độ.",
+                                        "Thao tác ca khám",
+                                        "bi-calendar-check",
+                                        List.of(new ActionSpec("TREATMENT_PLAN_MANAGE", "Toàn quyền", "Lập kế hoạch & phác đồ điều trị", ""))
+                                ),
+                                new SubTabSpec(
+                                        "TAB_CLIN_PRESCRIPTION",
+                                        "Đơn thuốc & Dặn dò",
+                                        "Kê đơn thuốc điện tử, hướng dẫn dặn dò người bệnh sau điều trị và in đơn thuốc.",
+                                        "Thao tác ca khám",
+                                        "bi-capsule-pill",
+                                        List.of(new ActionSpec("PRESCRIPTION_WRITE", "Toàn quyền", "Kê đơn thuốc & dặn dò bệnh nhân", ""))
+                                ),
+                                new SubTabSpec(
+                                        "TAB_CLIN_PHOTOS",
+                                        "Ảnh chụp lâm sàng",
+                                        "Quản lý kho hình ảnh trước/sau điều trị và ảnh chụp khoang miệng của bệnh nhân.",
+                                        "Thao tác ca khám",
+                                        "bi-camera",
+                                        List.of(new ActionSpec("CLINICAL_PHOTOS", "Toàn quyền", "Tải lên & quản lý ảnh chụp lâm sàng", ""))
+                                ),
+                                new SubTabSpec(
+                                        "TAB_CLIN_XRAY",
+                                        "Phim X-quang NanoPix",
+                                        "Trình xem ảnh X-quang nha khoa tích hợp máy chụp Eighteeth NanoPix.",
+                                        "Thao tác ca khám",
+                                        "bi-radioactive",
+                                        List.of(new ActionSpec("CLINICAL_XRAY", "Toàn quyền", "Xem & đối chiếu ảnh X-quang NanoPix", ""))
+                                ),
+                                new SubTabSpec(
+                                        "TAB_CLIN_EMR",
+                                        "Hồ sơ bệnh án điện tử (EMR)",
+                                        "Xem hồ sơ bệnh án điện tử (EMR), tiền sử bệnh, phim chụp và toàn bộ lịch sử điều trị.",
+                                        "Thao tác ca khám",
+                                        "bi-folder2-open",
+                                        List.of(new ActionSpec("MEDICAL_RECORD_VIEW", "Toàn quyền", "Xem hồ sơ bệnh án điện tử EMR", ""))
+                                ),
+                                new SubTabSpec(
+                                        "TAB_CLIN_CHAIRS",
+                                        "Điều phối ghế điều trị",
+                                        "Theo dõi trạng thái ghế nha và điều phối vào ghế điều trị lâm sàng.",
+                                        "Thao tác ca khám",
+                                        "bi-kanban",
+                                        List.of(new ActionSpec("CLINICAL_DISPATCH", "Toàn quyền", "Điều phối ghế nha khoa", ""))
+                                )
+                        ),
+                        true
+                ),
+
+                // 8. Quy trình điều trị (Đơn lẻ — đồng bộ tên & vị trí với Sidebar)
+                new GroupSpec(
+                        "GRP_MENU_WORKFLOWS",
+                        "Quy trình điều trị",
+                        "Thiết lập các bước quy trình điều trị chuẩn trong nha khoa (FT43).",
+                        "Quy trình điều trị",
+                        "bi-journal-medical",
+                        List.of(new ActionSpec("CLINICAL_WORKFLOWS", "Toàn quyền", "Thiết lập quy trình điều trị nha khoa", ""))
+                ),
+
+                // 9. Quản lý thẻ & ưu đãi (Có 3 Tab ngang: Thẻ bệnh nhân, Hạng thẻ & Tích điểm, Khuyến mãi & Voucher)
                 new GroupSpec(
                         "GRP_MENU_MEMBERSHIPS",
                         "Quản lý thẻ & ưu đãi",
@@ -897,7 +975,7 @@ public class RoleManagementController {
                                 new SubTabSpec(
                                         "TAB_FIN_EXPENSES",
                                         "[Phòng khám] Chi phí vận hành",
-                                        "Lập phiếu chi và quản lý các khoản chi phí vận hành, điện nước, маркеting phòng khám.",
+                                        "Lập phiếu chi và quản lý các khoản chi phí vận hành, điện nước, marketing phòng khám.",
                                         "Tab ngang",
                                         "bi-journal-arrow-down",
                                         List.of(new ActionSpec("FINANCE_EXPENSES", "Toàn quyền", "Quản lý chi phí vận hành phòng khám", ""))
@@ -980,84 +1058,6 @@ public class RoleManagementController {
                                 )
                         ),
                         true
-                ),
-
-                // 12. Khám trong ngày (Có 7 Tab/Thao tác lâm sàng)
-                new GroupSpec(
-                        "GRP_MENU_DAILY_VISITS",
-                        "Khám trong ngày",
-                        "Danh sách ca khám theo ngày, thực hiện chẩn đoán lâm sàng, kê đơn, cận lâm sàng và phác đồ điều trị.",
-                        "Khám trong ngày",
-                        "bi-heart-pulse",
-                        List.of(
-                                new SubTabSpec(
-                                        "TAB_CLIN_EXAM",
-                                        "Phiên khám & Chẩn đoán",
-                                        "Bắt đầu ca khám, ghi nhận chẩn đoán và diễn tiến lâm sàng của người bệnh.",
-                                        "Thao tác ca khám",
-                                        "bi-clipboard2-pulse",
-                                        List.of(new ActionSpec("CLINICAL_DAILY_VISITS", "Toàn quyền", "Thực hiện phiên khám & chẩn đoán lâm sàng", ""))
-                                ),
-                                new SubTabSpec(
-                                        "TAB_CLIN_PLAN",
-                                        "Kế hoạch điều trị",
-                                        "Lập phác đồ điều trị chi tiết nhiều giai đoạn, dự toán chi phí và theo dõi tiến độ.",
-                                        "Thao tác ca khám",
-                                        "bi-calendar-check",
-                                        List.of(new ActionSpec("TREATMENT_PLAN_MANAGE", "Toàn quyền", "Lập kế hoạch & phác đồ điều trị", ""))
-                                ),
-                                new SubTabSpec(
-                                        "TAB_CLIN_PRESCRIPTION",
-                                        "Đơn thuốc & Dặn dò",
-                                        "Kê đơn thuốc điện tử, hướng dẫn dặn dò người bệnh sau điều trị và in đơn thuốc.",
-                                        "Thao tác ca khám",
-                                        "bi-capsule-pill",
-                                        List.of(new ActionSpec("PRESCRIPTION_WRITE", "Toàn quyền", "Kê đơn thuốc & dặn dò bệnh nhân", ""))
-                                ),
-                                new SubTabSpec(
-                                        "TAB_CLIN_PHOTOS",
-                                        "Ảnh chụp lâm sàng",
-                                        "Quản lý kho hình ảnh trước/sau điều trị và ảnh chụp khoang miệng của bệnh nhân.",
-                                        "Thao tác ca khám",
-                                        "bi-camera",
-                                        List.of(new ActionSpec("CLINICAL_PHOTOS", "Toàn quyền", "Tải lên & quản lý ảnh chụp lâm sàng", ""))
-                                ),
-                                new SubTabSpec(
-                                        "TAB_CLIN_XRAY",
-                                        "Phim X-quang NanoPix",
-                                        "Trình xem ảnh X-quang nha khoa tích hợp máy chụp Eighteeth NanoPix.",
-                                        "Thao tác ca khám",
-                                        "bi-radioactive",
-                                        List.of(new ActionSpec("CLINICAL_XRAY", "Toàn quyền", "Xem & đối chiếu ảnh X-quang NanoPix", ""))
-                                ),
-                                new SubTabSpec(
-                                        "TAB_CLIN_EMR",
-                                        "Hồ sơ bệnh án điện tử (EMR)",
-                                        "Xem hồ sơ bệnh án điện tử (EMR), tiền sử bệnh, phim chụp và toàn bộ lịch sử điều trị.",
-                                        "Thao tác ca khám",
-                                        "bi-folder2-open",
-                                        List.of(new ActionSpec("MEDICAL_RECORD_VIEW", "Toàn quyền", "Xem hồ sơ bệnh án điện tử EMR", ""))
-                                ),
-                                new SubTabSpec(
-                                        "TAB_CLIN_CHAIRS",
-                                        "Điều phối ghế điều trị",
-                                        "Theo dõi trạng thái ghế nha và điều phối vào ghế điều trị lâm sàng.",
-                                        "Thao tác ca khám",
-                                        "bi-kanban",
-                                        List.of(new ActionSpec("CLINICAL_DISPATCH", "Toàn quyền", "Điều phối ghế nha khoa", ""))
-                                )
-                        ),
-                        true
-                ),
-
-                // 13. Quy trình kỹ thuật (Đơn lẻ)
-                new GroupSpec(
-                        "GRP_MENU_WORKFLOWS",
-                        "Quy trình kỹ thuật",
-                        "Thiết lập các bước quy trình kỹ thuật chuẩn trong điều trị nha khoa (FT43).",
-                        "Quy trình kỹ thuật",
-                        "bi-diagram-3",
-                        List.of(new ActionSpec("CLINICAL_WORKFLOWS", "Toàn quyền", "Thiết lập quy trình kỹ thuật điều trị", ""))
                 ),
 
                 // 14. Quản lý labo (Có 3 Tab ngang: Phiếu đặt xưởng, Nhà cung cấp, Bảng giá)

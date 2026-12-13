@@ -61,10 +61,7 @@ public class AdminCommentController {
     private boolean isModerator(HttpSession session) {
         User user = getLoggedInUser(session);
         if (user == null || user.getUserId() == null) return false;
-        return hasRole(user, "ADMIN")
-                || userRepository.hasActiveAdminRole(user.getUserId())
-                || userRepository.hasActivePermission(user.getUserId(), "NEWS_COMMENTS_MODERATE")
-                || userRepository.hasActivePermission(user.getUserId(), "CATALOG_NEWS");
+        return userRepository.hasActivePermission(user.getUserId(), "NEWS_COMMENTS_MODERATE");
     }
 
     // =====================================================

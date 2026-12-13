@@ -220,8 +220,9 @@ public class FeaturePermissionInterceptor implements HandlerInterceptor {
             }
             return List.of("MEDICAL_RECORD_VIEW", "CLINICAL_DAILY_VISITS", "PATIENT_PROFILE_MANAGE");
         }
+        // Trung tâm thông báo quản trị tự xác thực quyền ADMIN bên trong AdminNotificationController (không gán nhầm SYSTEM_AUDIT)
         if (uri.startsWith("/admin/notifications") || uri.startsWith("/api/admin/notifications")) {
-            return List.of("SYSTEM_AUDIT");
+            return null;
         }
         if (uri.startsWith("/doctor/notifications") || uri.startsWith("/api/doctor/notifications")) {
             return List.of("MEDICAL_RECORD_VIEW", "CLINICAL_DAILY_VISITS", "CLINICAL_WORKFLOWS", "CUSTOMER_CARE_MANAGE");
@@ -357,7 +358,7 @@ public class FeaturePermissionInterceptor implements HandlerInterceptor {
             return List.of("HR_BRANCH_ATTENDANCE");
         }
         if (uri.startsWith("/admin/leave-requests") || uri.startsWith("/api/admin/leave-requests")) {
-            return List.of("HR_LEAVE_APPROVE", "SCHEDULE_MANAGE", "STAFF_MANAGE");
+            return List.of("HR_LEAVE_APPROVE");
         }
         if (uri.startsWith("/admin/schedules") || uri.startsWith("/api/schedules")
                 || uri.startsWith("/admin/work-shifts")) {
@@ -392,16 +393,16 @@ public class FeaturePermissionInterceptor implements HandlerInterceptor {
             return List.of("SYSTEM_BANS");
         }
         if (uri.startsWith("/admin/comments")) {
-            return List.of("NEWS_COMMENTS_MODERATE", "CATALOG_NEWS", "SYSTEM_BANS");
+            return List.of("NEWS_COMMENTS_MODERATE");
         }
         if (uri.startsWith("/admin/catalogs") || uri.startsWith("/admin/catalog")) {
             return List.of("CATALOG_SERVICES", "CATALOG_SERVICE_CATEGORIES", "CATALOG_MEDICATIONS", "CATALOG_ICD10", "CATALOG_MANAGE");
         }
         if (uri.startsWith("/admin/services/categories")) {
-            return List.of("CATALOG_SERVICE_CATEGORIES", "CATALOG_SERVICES", "CATALOG_MANAGE");
+            return List.of("CATALOG_SERVICE_CATEGORIES", "CATALOG_MANAGE");
         }
         if (uri.startsWith("/admin/services")) {
-            return List.of("CATALOG_SERVICES", "CATALOG_SERVICE_CATEGORIES", "CATALOG_MANAGE");
+            return List.of("CATALOG_SERVICES", "CATALOG_MANAGE");
         }
         if (uri.startsWith("/admin/medications")) {
             return List.of("CATALOG_MEDICATIONS", "CATALOG_MANAGE");

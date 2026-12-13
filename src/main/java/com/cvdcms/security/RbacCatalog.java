@@ -122,7 +122,7 @@ public final class RbacCatalog {
 
         // 2. CLINICAL
         addPerm(i++, "CLINICAL_DAILY_VISITS", "CLINICAL", "Phiên khám & Chẩn đoán: Xem danh sách ca khám & thực hiện phiên khám");
-        addPerm(i++, "CLINICAL_WORKFLOWS", "CLINICAL", "Quy trình kỹ thuật: Thiết lập & thực hiện quy trình kỹ thuật lâm sàng Bộ Y Tế");
+        addPerm(i++, "CLINICAL_WORKFLOWS", "CLINICAL", "Quy trình điều trị: Thiết lập & thực hiện quy trình điều trị chuẩn Bộ Y Tế");
         addPerm(i++, "CLINICAL_DISPATCH", "CLINICAL", "Điều phối ghế điều trị: Theo dõi & điều phối ca khám ghế nha");
         addPerm(i++, "PRESCRIPTION_WRITE", "CLINICAL", "Đơn thuốc & Dặn dò: Kê đơn thuốc & dặn dò bệnh nhân sau điều trị");
         addPerm(i++, "TREATMENT_PLAN_MANAGE", "CLINICAL", "Kế hoạch điều trị: Lập phác đồ điều trị nha khoa nhiều giai đoạn");
@@ -158,7 +158,7 @@ public final class RbacCatalog {
 
         // 5. HR
         addPerm(i++, "STAFF_MANAGE", "HR", "Hồ sơ nhân sự: Quản lý danh sách nhân viên, chứng chỉ hành nghề & hợp đồng");
-        addPerm(i++, "SCHEDULE_MANAGE", "HR", "Phân ca làm việc: Xếp lịch phân ca tuần cho nhân viên chi nhánh");
+        addPerm(i++, "SCHEDULE_MANAGE", "HR", "Phân ca & Cấu hình ca làm: Cấu hình ca làm việc/ca khám và xếp lịch phân ca tuần");
         addPerm(i++, "HR_BRANCH_ATTENDANCE", "HR", "Chấm công chi nhánh: Bảng tổng hợp chấm công thực tế toàn cơ sở");
         addPerm(i++, "HR_LEAVE_APPROVE", "HR", "Duyệt nghỉ phép: Tiếp nhận và phê duyệt đơn xin nghỉ phép/khóa lịch nhân sự");
         addPerm(i++, "HR_MY_ATTENDANCE", "HR", "Chấm công cá nhân: Check-in/Check-out hàng ngày & tra cứu lịch sử công");
@@ -227,7 +227,7 @@ public final class RbacCatalog {
                         "FINANCE_DEBT", "REFUND_MANAGE", "FINANCE_EXPENSES", "FINANCE_PAYROLL",
                         "FINANCE_PAYROLL_ADVANCES", "FINANCE_COMMISSION_CONFIG", "FINANCE_OWNER_DISTRIBUTIONS",
                         "FINANCE_REPORTS", "REPORT_FINANCIAL", "REPORT_DEBTS", "REPORT_OPERATIONAL",
-                        "SCHEDULE_MY", "HR_MY_ATTENDANCE", "HR_LEAVE_REQUESTS"
+                        "SCHEDULE_MY", "HR_MY_ATTENDANCE"
                 )
         ));
 
