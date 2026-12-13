@@ -88,20 +88,14 @@ public class FinanceAccessInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        // 3. Kiểm tra vai trò hoặc quyền hạn phân hệ Tài chính từ database
+        // 3. Kiểm tra vai trò hoặc quyền hạn phân hệ Tài chính trực tiếp từ database (không tin cờ cũ trong session)
         boolean isAdmin = userRepository.hasActiveAdminRole(userId);
-        if (!isAdmin && session != null) {
-            if (Boolean.TRUE.equals(session.getAttribute("isAdmin"))) {
-                isAdmin = true;
-            } else {
-                Object rolesObj = session.getAttribute("roleNames");
-                if (rolesObj instanceof java.util.Collection<?> col) {
-                    isAdmin = col.stream()
-                            .filter(java.util.Objects::nonNull)
-                            .map(Object::toString)
-                            .anyMatch(r -> "ADMIN".equalsIgnoreCase(r.trim()) || "ROLE_ADMIN".equalsIgnoreCase(r.trim()));
-                }
-            }
+        List<String> userRoles = userRepository.findActiveRoleNamesByUserId(userId);
+        // Đồng bộ lại session ngay để phản ánh tức thì nếu tài khoản vừa bị đổi vai trò
+        session.setAttribute("loggedInUser", dbUser);
+        session.setAttribute("isAdmin", isAdmin);
+        if (userRoles != null) {
+            session.setAttribute("roleNames", userRoles);
         }
         boolean hasFinancePermission = userRepository.hasActivePermission(userId, "INVOICE_VIEW")
                 || userRepository.hasActivePermission(userId, "INVOICE_CREATE")
@@ -115,30 +109,11 @@ public class FinanceAccessInterceptor implements HandlerInterceptor {
                 || userRepository.hasActivePermission(userId, "FINANCE_PAYROLL_ADVANCES")
                 || userRepository.hasActivePermission(userId, "FINANCE_COMMISSION_CONFIG")
                 || userRepository.hasActivePermission(userId, "FINANCE_OWNER_DISTRIBUTIONS");
-        boolean isKeToan = false;
-        if (session != null) {
-            Object rolesObj = session.getAttribute("roleNames");
-            if (rolesObj instanceof java.util.Collection<?> col) {
-                isKeToan = col.stream()
-                        .filter(java.util.Objects::nonNull)
-                        .map(Object::toString)
-                        .anyMatch(r -> {
-                            String role = r != null ? r.trim().toUpperCase() : "";
-                            return role.equals("KE_TOAN") || role.equals("ROLE_KE_TOAN")
-                                    || role.equals("ACCOUNTANT") || role.equals("ROLE_ACCOUNTANT");
-                        });
-            }
-        }
-        if (!isKeToan) {
-            List<String> userRoles = userRepository.findActiveRoleNamesByUserId(userId);
-            if (userRoles != null) {
-                isKeToan = userRoles.stream().anyMatch(r -> {
-                    String role = r != null ? r.trim().toUpperCase() : "";
-                    return role.equals("KE_TOAN") || role.equals("ROLE_KE_TOAN")
-                            || role.equals("ACCOUNTANT") || role.equals("ROLE_ACCOUNTANT");
-                });
-            }
-        }
+        boolean isKeToan = userRoles != null && userRoles.stream().anyMatch(r -> {
+            String role = r != null ? r.trim().toUpperCase() : "";
+            return role.equals("KE_TOAN") || role.equals("ROLE_KE_TOAN")
+                    || role.equals("ACCOUNTANT") || role.equals("ROLE_ACCOUNTANT");
+        });
         boolean isUnrestrictedAdmin = com.cvdcms.security.RbacCatalog.isUnrestrictedAdmin(dbUser);
         boolean isFinanceRole = isUnrestrictedAdmin || hasFinancePermission || userRepository.hasActiveFinanceRole(userId);
 

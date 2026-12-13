@@ -162,7 +162,7 @@
                                         <select id="roleId" class="form-select" th:field="*{roleId}" required th:disabled="${roleLocked}">
                                             <option th:each="role : ${roles}"
                                                     th:if="${(role.isActive == true or account.roles.contains(role))
-                                                            and (isTargetAdmin or (role.roleName != 'ADMIN' and role.roleName != 'ROLE_ADMIN'))
+                                                            and (actorIsRoot or isTargetAdmin or (role.roleName != 'ADMIN' and role.roleName != 'ROLE_ADMIN'))
                                                             and (isTargetPatient or (role.roleName != 'BENH_NHAN' and role.roleName != 'ROLE_BENH_NHAN' and role.roleName != 'PATIENT' and role.roleName != 'ROLE_PATIENT'))}"
                                                     th:value="${role.roleId}"
                                                     th:data-role-name="${role.roleName}"

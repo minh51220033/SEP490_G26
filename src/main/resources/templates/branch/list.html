@@ -320,7 +320,6 @@
                                      data-code=${branch.branchCode},
                                      data-name=${branch.branchName},
                                      data-address=${branch.address},
-                                     data-manager-id=${branch.managerUser != null ? branch.managerUser.userId : ''},
                                      data-rooms=${roomCounts[branch.branchId] != null ? roomCounts[branch.branchId] : 0},
                                      data-chairs=${chairCounts[branch.branchId] != null ? chairCounts[branch.branchId] : 0},
                                      data-search=${(branch.branchCode != null ? branch.branchCode : '') + ' ' + (branch.branchName != null ? branch.branchName : '') + ' ' + (branch.address != null ? branch.address : '') + ' ' + (branch.phone != null ? branch.phone : '') + ' ' + (branch.email != null ? branch.email : '')}"
@@ -352,10 +351,6 @@
                                         <a th:href="@{/admin/branches/{id}(id=${idCodec.encodeBranch(branch.branchId)})}"
                                            class="dv-patient-name text-decoration-none"
                                            th:text="${branch.branchName}">Chi nhánh</a>
-                                        <div class="text-muted small mt-1" th:if="${branch.managerUser != null}">
-                                             <i class="bi bi-person-badge text-primary me-1"></i>
-                                             <span th:text="${managerDisplayMap != null and managerDisplayMap.containsKey(branch.managerUser.userId) ? managerDisplayMap.get(branch.managerUser.userId) : branch.managerUser.username}">admin</span>
-                                        </div>
                                     </div>
                                 </div>
                             </td>
@@ -588,16 +583,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body px-4 py-3" style="background: #ffffff;">
-                <!-- 1. Người quản lý cơ sở -->
-                <div class="mb-3">
-                    <label for="advBranchManager" class="form-label small fw-semibold text-muted">Người quản lý cơ sở</label>
-                    <select id="advBranchManager" class="form-select">
-                        <option value="">Tất cả người quản lý</option>
-                        <option th:each="m : ${managers}" th:value="${m.userId}" th:text="${m.displayName}">Quản lý</option>
-                    </select>
-                </div>
-
-                <!-- 2. Quy mô cơ sở -->
+                <!-- 1. Quy mô cơ sở -->
                 <div class="mb-3">
                     <label for="advBranchScale" class="form-label small fw-semibold text-muted">Quy mô cơ sở</label>
                     <select id="advBranchScale" class="form-select">
@@ -696,18 +682,11 @@
                         <input type="email" id="email" th:field="*{email}" class="form-control" maxlength="100"
                                placeholder="contact@dentalclinic.com">
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-12">
                         <label for="taxCode" class="form-label small fw-semibold text-muted">Mã số thuế</label>
                         <input type="text" id="taxCode" th:field="*{taxCode}" class="form-control font-monospace" maxlength="20"
                                pattern="^([0-9]{10}|[0-9]{13}|[0-9]{10}-[0-9]{3})$"
                                title="MST gồm 10 hoặc 13 số" placeholder="0101234567">
-                    </div>
-                    <div class="col-md-6">
-                        <label for="managerUserId" class="form-label small fw-semibold text-muted">Người quản lý cơ sở</label>
-                        <select id="managerUserId" name="managerUser.userId" class="form-select">
-                            <option value="">-- Chưa chỉ định --</option>
-                            <option th:each="m : ${managers}" th:value="${m.userId}" th:text="${m.displayName}">Quản lý</option>
-                        </select>
                     </div>
                     <div class="col-12">
                         <label for="createBranchImageFile" class="form-label small fw-semibold text-muted">
@@ -753,7 +732,6 @@
         const allRows = Array.from(document.querySelectorAll('.branch-data-row'));
 
         // Advanced filter modal elements
-        const advManager = document.getElementById('advBranchManager');
         const advScale = document.getElementById('advBranchScale');
         const advArea = document.getElementById('advBranchArea');
         const advSort = document.getElementById('advBranchSort');
@@ -791,7 +769,6 @@
         function applyAllFilters() {
             const kw = normStr(keywordInput ? keywordInput.value : '');
             const st = statusSelect ? statusSelect.value : '';
-            const mgr = advManager ? advManager.value : '';
             const scale = advScale ? advScale.value : '';
             const area = normStr(advArea ? advArea.value : '');
             const sortBy = advSort ? advSort.value : 'name';
@@ -799,7 +776,6 @@
 
             // Tính số lượng tiêu chí nâng cao đang lọc
             let advCount = 0;
-            if (mgr) advCount++;
             if (scale) advCount++;
             if (area) advCount++;
             if (filterBadge) {
@@ -824,13 +800,11 @@
             currentFilteredRows = allRows.filter(r => {
                 const searchData = normStr(r.getAttribute('data-search'));
                 const rowStatus = r.getAttribute('data-status') || '';
-                const rowManager = r.getAttribute('data-manager-id') || '';
                 const rowRooms = parseInt(r.getAttribute('data-rooms') || '0', 10);
                 const rowAddress = normStr(r.getAttribute('data-address'));
 
                 if (kw && !searchData.includes(kw)) return false;
                 if (st && rowStatus !== st) return false;
-                if (mgr && rowManager !== mgr) return false;
                 if (scale === 'has_rooms' && rowRooms <= 0) return false;
                 if (scale === 'no_rooms' && rowRooms > 0) return false;
                 if (area && !rowAddress.includes(area)) return false;
@@ -935,7 +909,6 @@
         function resetAllFilters() {
             if (keywordInput) keywordInput.value = '';
             if (statusSelect) statusSelect.value = '';
-            if (advManager) advManager.value = '';
             if (advScale) advScale.value = '';
             if (advArea) advArea.value = '';
             if (advSort) advSort.value = 'name';
@@ -946,7 +919,6 @@
         if (btnReset) btnReset.addEventListener('click', resetAllFilters);
         if (btnEmptyReset) btnEmptyReset.addEventListener('click', resetAllFilters);
         if (btnResetAdv) btnResetAdv.addEventListener('click', () => {
-            if (advManager) advManager.value = '';
             if (advScale) advScale.value = '';
             if (advArea) advArea.value = '';
             if (advSort) advSort.value = 'name';

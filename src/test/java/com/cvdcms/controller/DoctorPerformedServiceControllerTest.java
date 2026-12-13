@@ -94,7 +94,7 @@ class DoctorPerformedServiceControllerTest {
 
         when(performedServiceService.createPerformedService(request)).thenReturn(respDto);
 
-        ResponseEntity<Map<String, Object>> response = controller.createPerformedService(request, null);
+        ResponseEntity<Map<String, Object>> response = controller.createPerformedService(request, null, null);
 
         assertEquals(HttpStatus.CREATED, response.getStatusCode());
         assertNotNull(response.getBody());
@@ -114,7 +114,7 @@ class DoctorPerformedServiceControllerTest {
         when(performedServiceService.createPerformedService(request))
                 .thenThrow(new IllegalStateException("Bệnh án lâm sàng đã hoàn tất và khóa bất biến (BR-EMR-02)."));
 
-        ResponseEntity<Map<String, Object>> response = controller.createPerformedService(request, null);
+        ResponseEntity<Map<String, Object>> response = controller.createPerformedService(request, null, null);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertNotNull(response.getBody());

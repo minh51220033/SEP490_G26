@@ -4,11 +4,13 @@ import com.cvdcms.DTO.AccountCreateDTO;
 import com.cvdcms.DTO.AccountUpdateDTO;
 import com.cvdcms.entity.Appointment;
 import com.cvdcms.entity.Branch;
+import com.cvdcms.entity.LeaveRequest;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.StaffShift;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.AppointmentStatus;
 import com.cvdcms.entity.enums.AssignmentStatus;
+import com.cvdcms.entity.enums.LeaveStatus;
 import com.cvdcms.entity.enums.PrimaryRole;
 import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.entity.enums.UserType;
@@ -17,6 +19,7 @@ import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.entity.vo.UserAccessControlVO;
 import com.cvdcms.repository.AppointmentRepository;
 import com.cvdcms.repository.BranchRepository;
+import com.cvdcms.repository.LeaveRequestRepository;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.StaffShiftRepository;
 import com.cvdcms.repository.UserRepository;
@@ -55,6 +58,9 @@ public class AccountServiceImpl implements AccountService {
 
     @Autowired(required = false)
     private VisitRepository visitRepository;
+
+    @Autowired(required = false)
+    private LeaveRequestRepository leaveRequestRepository;
 
     @Autowired
     public AccountServiceImpl(
@@ -262,8 +268,10 @@ public class AccountServiceImpl implements AccountService {
             boolean roleChanged = currentRole == null || !dtoRoleIdLong.equals(currentRole.getId());
             boolean permissionsSubmitted = Boolean.TRUE.equals(dto.getCustomPermissionsSubmitted());
 
-            if (RbacCatalog.isAdmin(savedUser)) {
-                if (!RbacCatalog.isRootAdmin(savedUser) && permissionsSubmitted && currentRole != null) {
+            if (RbacCatalog.isRootAdmin(savedUser)) {
+                // Admin tổng gốc ('admin') giữ cố định vai trò và toàn quyền hệ thống
+            } else if (RbacCatalog.isAdmin(savedUser) && !roleChanged) {
+                if (permissionsSubmitted && currentRole != null) {
                     applyUserPermissionCustomization(savedUser, currentRole, dto.getPermissionIds(), true);
                     savedUser = userRepository.save(savedUser);
                 }
@@ -312,14 +320,9 @@ public class AccountServiceImpl implements AccountService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Role này hiện không hoạt động.");
         }
 
-        if (RbacCatalog.isAdmin(user)) {
+        if (RbacCatalog.isRootAdmin(user)) {
             throw new IllegalArgumentException(
-                    "Tài khoản Quản trị viên hệ thống được cố định, không thể thay đổi vai trò.");
-        }
-
-        if (isAdminRole(selectedRole)) {
-            throw new IllegalArgumentException(
-                    "Không được phép cấp quyền Quản trị viên hệ thống cho tài khoản khác.");
+                    "Tài khoản Admin tổng ('admin') được cố định, không thể thay đổi vai trò.");
         }
 
         if (isPatientAccount(user)) {
@@ -333,19 +336,110 @@ public class AccountServiceImpl implements AccountService {
         }
 
         StaffProfile staff = staffProfileRepository.findByUser_UserId(userId).orElse(null);
+
+        if (isAdminRole(selectedRole)) {
+            boolean hasBranch = user.getBranch() != null
+                    || !RbacCatalog.getManagedBranchIds(user).isEmpty()
+                    || (staff != null && (staff.getPrimaryBranch() != null || !staff.getActiveBranchIds().isEmpty()));
+            if (!hasBranch) {
+                throw new IllegalArgumentException(
+                        "Tài khoản Admin phụ (Quản trị cơ sở) bắt buộc phải có ít nhất 1 chi nhánh chính. Vui lòng gán chi nhánh trước khi chuyển sang vai trò Quản trị hệ thống.");
+            }
+        }
+
         boolean wasDoctor = RbacCatalog.hasRole(user, "DOCTOR", "BAC_SI");
         boolean targetIsDoctor = isDoctorRole(selectedRole);
         if (wasDoctor && !targetIsDoctor && staff != null) {
             validateNoUpcomingDoctorCommitments(staff);
         }
 
+        boolean wasAdmin = RbacCatalog.isAdmin(user);
+        boolean targetIsAdmin = isAdminRole(selectedRole);
+
         RbacCatalog.applyRoleDefToUser(user, selectedRole);
         applyUserPermissionCustomization(user, selectedRole, permissionIds, customPermissionsSubmitted);
         userRepository.save(user);
 
+        if (wasAdmin && !targetIsAdmin) {
+            clearBranchManagerAssignmentsForUser(user.getUserId());
+        }
+
         if (staff != null) {
             syncStaffRoleAssignmentHistoryInVo(staff, user, selectedRole);
             staffProfileRepository.save(staff);
+            if (!wasAdmin && targetIsAdmin) {
+                cancelUpcomingUnattendedShiftsForAdminPromotion(staff);
+                cancelPendingLeaveRequestsForAdminPromotion(staff);
+            }
+        }
+    }
+
+    private void clearBranchManagerAssignmentsForUser(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        for (Branch b : branchRepository.findAll()) {
+            if (b != null && b.getSessionPolicies() != null
+                    && Objects.equals(userId, b.getSessionPolicies().getManagerUserId())) {
+                b.setManagerUser(null);
+                b.getSessionPolicies().setManagerUserId(null);
+                branchRepository.save(b);
+            }
+        }
+    }
+
+    private void cancelPendingLeaveRequestsForAdminPromotion(StaffProfile staff) {
+        if (staff == null || staff.getStaffId() == null || leaveRequestRepository == null) {
+            return;
+        }
+        List<LeaveRequest> pending = leaveRequestRepository
+                .findByStaffStaffIdOrderBySubmittedAtDesc(staff.getStaffId()).stream()
+                .filter(l -> l != null && l.getStatus() == LeaveStatus.PENDING)
+                .toList();
+        if (pending.isEmpty()) {
+            return;
+        }
+        for (LeaveRequest lr : pending) {
+            lr.setStatus(LeaveStatus.CANCELLED);
+            lr.setReviewNote("Tự động hủy do chuyển sang vai trò Quản trị cơ sở");
+        }
+        leaveRequestRepository.saveAll(pending);
+    }
+
+    private void cancelUpcomingUnattendedShiftsForAdminPromotion(StaffProfile staff) {
+        if (staff == null || staff.getStaffId() == null || staffShiftRepository == null) {
+            return;
+        }
+        LocalDate today = LocalDate.now();
+        LocalTime now = LocalTime.now();
+        List<StaffShift> toCancel = new ArrayList<>();
+        for (StaffShift s : staffShiftRepository.findByStaffAndDateRangeWithDetails(
+                staff.getStaffId(), today, today.plusYears(2))) {
+            if (s == null || !"ACTIVE".equalsIgnoreCase(s.getStatus())) {
+                continue;
+            }
+            if (s.getActualCheckIn() != null || s.getActualCheckOut() != null) {
+                continue;
+            }
+            String att = s.getAttendanceStatus();
+            if ("CHECKED_IN".equalsIgnoreCase(att) || "COMPLETED".equalsIgnoreCase(att)
+                    || "PRESENT".equalsIgnoreCase(att) || "LATE".equalsIgnoreCase(att)) {
+                continue;
+            }
+            boolean isUpcoming = s.getShiftDate() != null && (s.getShiftDate().isAfter(today)
+                    || (s.getShiftDate().equals(today) && (s.getEndTime() == null || s.getEndTime().isAfter(now))));
+            if (!isUpcoming) {
+                continue;
+            }
+            s.setStatus("CANCELLED");
+            String reason = "Tự động hủy do chuyển sang vai trò Quản trị cơ sở";
+            String existing = s.getNotes();
+            String combined = (existing == null || existing.isBlank()) ? reason : (existing + " | " + reason);
+            s.setNotes(combined.length() > 255 ? combined.substring(0, 255) : combined);
+            toCancel.add(s);
+        }
+        if (!toCancel.isEmpty()) {
+            staffShiftRepository.saveAll(toCancel);
         }
     }
 

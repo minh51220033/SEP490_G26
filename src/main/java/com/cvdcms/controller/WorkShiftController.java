@@ -138,24 +138,19 @@ public class WorkShiftController {
         return "shift/list";
     }
 
-    // ===================== POST: Tạo ca mới =====================
+    // ===================== POST: Chặn tạo thêm ca (cố định 3 ca Sáng/Chiều/Tối) =====================
 
     @PostMapping("/admin/work-shifts")
     public String createShift(@RequestParam Long branchId,
-                              @RequestParam String shiftCode,
-                              @RequestParam String shiftName,
-                              @RequestParam @DateTimeFormat(pattern = "HH:mm") LocalTime startTime,
-                              @RequestParam @DateTimeFormat(pattern = "HH:mm") LocalTime endTime,
+                              @RequestParam(required = false) String shiftCode,
+                              @RequestParam(required = false) String shiftName,
+                              @RequestParam(required = false) @DateTimeFormat(pattern = "HH:mm") LocalTime startTime,
+                              @RequestParam(required = false) @DateTimeFormat(pattern = "HH:mm") LocalTime endTime,
                               RedirectAttributes ra, HttpSession session) {
         if (!isLoggedIn(session)) return "redirect:/login";
         requireAdmin(session);
         requireBranchAccess(session, branchId);
-        try {
-            workShiftService.create(branchId, shiftCode, shiftName, startTime, endTime);
-            ra.addFlashAttribute("successMessage", "Tạo ca '" + shiftName.trim() + "' thành công.");
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            ra.addFlashAttribute("errorMessage", e.getMessage());
-        }
+        ra.addFlashAttribute("errorMessage", "Hệ thống cố định 3 ca làm việc tiêu chuẩn (Sáng, Chiều, Tối). Vui lòng chỉnh sửa giờ hoặc bật/tắt ca hiện có.");
         return "redirect:/admin/work-shifts?branchId=" + branchId;
     }
 
@@ -173,7 +168,13 @@ public class WorkShiftController {
         requireAdmin(session);
         requireBranchAccess(session, branchId);
         try {
-            workShiftService.update(id, shiftCode, shiftName, startTime, endTime);
+            // Khóa cố định mã ca (MORNING / AFTERNOON / EVENING), chỉ cho phép sửa tên & khung giờ
+            String lockedCode = workShiftService.getShiftsByBranch(branchId).stream()
+                    .filter(s -> id.equals(s.getShiftId()))
+                    .map(WorkShiftService.WorkShiftView::getShiftCode)
+                    .findFirst()
+                    .orElse(shiftCode);
+            workShiftService.update(id, lockedCode, shiftName, startTime, endTime);
             ra.addFlashAttribute("successMessage", "Cập nhật ca thành công.");
         } catch (IllegalArgumentException | IllegalStateException e) {
             ra.addFlashAttribute("errorMessage", e.getMessage());
@@ -201,7 +202,7 @@ public class WorkShiftController {
         return "redirect:/admin/work-shifts?branchId=" + branchId;
     }
 
-    // ===================== POST: Xóa ca =====================
+    // ===================== POST: Chặn xóa ca cố định =====================
 
     @PostMapping("/admin/work-shifts/{id}/delete")
     public String deleteShift(@PathVariable Long id,
@@ -210,12 +211,7 @@ public class WorkShiftController {
         if (!isLoggedIn(session)) return "redirect:/login";
         requireAdmin(session);
         requireBranchAccess(session, branchId);
-        try {
-            workShiftService.delete(id);
-            ra.addFlashAttribute("successMessage", "Đã xóa ca làm việc thành công.");
-        } catch (Exception e) {
-            ra.addFlashAttribute("errorMessage", "Không thể xóa ca làm việc này vì đã có dữ liệu phân ca hoặc chấm công liên kết. Vui lòng sử dụng tính năng 'Tắt ca'.");
-        }
+        ra.addFlashAttribute("errorMessage", "Không thể xóa 3 ca làm việc cố định (Sáng, Chiều, Tối). Vui lòng sử dụng tính năng 'Tắt ca'.");
         return "redirect:/admin/work-shifts?branchId=" + branchId;
     }
 

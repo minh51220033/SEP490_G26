@@ -542,9 +542,9 @@
                             <div class="pf-info-item__val text-primary fw-bold" th:text="${staffProfile.staffCode}">NV001</div>
                         </div>
 
-                        <!-- Cột 2: Phòng ban & Chức danh -->
+                        <!-- Cột 2: Bộ phận & Chức danh -->
                         <div class="pf-info-item">
-                            <div class="pf-info-item__label"><i class="bi bi-briefcase"></i> Phòng ban &amp; Chức danh</div>
+                            <div class="pf-info-item__label"><i class="bi bi-briefcase"></i> Bộ phận &amp; Chức danh</div>
                             <div class="pf-info-item__val"
                                  th:text="${(staffProfile.department != null and !#strings.isEmpty(staffProfile.department) and staffProfile.positionTitle != null and !#strings.isEmpty(staffProfile.positionTitle)) ? (staffProfile.department + ' — ' + staffProfile.positionTitle) : (staffProfile.positionTitle != null and !#strings.isEmpty(staffProfile.positionTitle) ? staffProfile.positionTitle : (staffProfile.department != null and !#strings.isEmpty(staffProfile.department) ? staffProfile.department : 'Chưa cập nhật'))}">Nhân sự</div>
                         </div>

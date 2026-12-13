@@ -365,22 +365,10 @@
                                                     <div class="brn-info-tile__value font-monospace text-primary" th:text="${branch.branchCode}">CN01</div>
                                                 </div>
                                             </div>
-                                            <div class="col-sm-6 col-md-4">
+                                            <div class="col-sm-6 col-md-8">
                                                 <div class="brn-info-tile">
                                                     <div class="brn-info-tile__label"><i class="bi bi-hospital"></i>Tên cơ sở</div>
                                                     <div class="brn-info-tile__value" th:text="${branch.branchName}">Chi nhánh</div>
-                                                </div>
-                                            </div>
-                                            <div class="col-sm-12 col-md-4">
-                                                <div class="brn-info-tile">
-                                                    <div class="brn-info-tile__label"><i class="bi bi-person-badge"></i>Người quản lý cơ sở</div>
-                                                    <div class="brn-info-tile__value">
-                                                        <span th:if="${branch.managerUser != null}"
-                                                              class="badge rounded-pill px-2 py-1 fw-semibold"
-                                                              style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 12.5px;"
-                                                              th:text="${managerDisplayMap != null and managerDisplayMap.containsKey(branch.managerUser.userId) ? managerDisplayMap[branch.managerUser.userId] : branch.managerUser.username}">Quản lý</span>
-                                                        <span th:if="${branch.managerUser == null}" class="text-muted fw-normal">Chưa chỉ định</span>
-                                                    </div>
                                                 </div>
                                             </div>
                                             <!-- Hàng 2: 3 ô bằng nhau thẳng hàng -->
@@ -748,21 +736,12 @@
                         <input type="email" id="infoEmail" name="email" class="form-control"
                                th:value="${branch.email}" maxlength="100">
                     </div>
-                    <div class="col-sm-6">
+                    <div class="col-12">
                         <label for="infoTaxCode" class="form-label small fw-bold mb-1">Mã số thuế</label>
                         <input type="text" id="infoTaxCode" name="taxCode" class="form-control font-monospace"
                                pattern="^([0-9]{10}|[0-9]{13}|[0-9]{10}-[0-9]{3})$"
                                title="Mã số thuế gồm 10 hoặc 13 số"
                                th:value="${branch.taxCode}" maxlength="20" placeholder="Ví dụ: 0101234567">
-                    </div>
-                    <div class="col-sm-6">
-                        <label for="infoManager" class="form-label small fw-bold mb-1">Người quản lý cơ sở</label>
-                        <select id="infoManager" name="managerUser.userId" class="form-select">
-                            <option value="">-- Chưa chỉ định --</option>
-                            <option th:each="m : ${managers}" th:value="${m.userId}"
-                                    th:selected="${branch.managerUser != null and branch.managerUser.userId == m.userId}"
-                                    th:text="${m.displayName}">Quản lý</option>
-                        </select>
                     </div>
                     <div class="col-12">
                         <label for="infoImageFile" class="form-label small fw-bold mb-1">

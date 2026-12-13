@@ -110,12 +110,33 @@ public class WorkShiftService {
         this.branchRepository = branchRepository;
     }
 
-    // Lấy toàn bộ ca chuẩn (lưu DB work_shifts nếu có WorkShiftRepository) của 1 chi nhánh.
+    // Lấy đủ đúng 3 ca chuẩn (MORNING, AFTERNOON, EVENING) của 1 chi nhánh (tự bù nếu thiếu ca).
     @Transactional
     public List<WorkShiftView> getShiftsByBranch(Long branchId) {
         Branch branch = findBranch(branchId);
         if (workShiftRepository != null) {
-            return ensureDefaultShiftsInDb(branch).stream()
+            List<WorkShift> all = new ArrayList<>(ensureDefaultShiftsInDb(branch));
+            List<WorkShift> missing = new ArrayList<>();
+            for (ShiftCode code : DEFAULT_SHIFT_CODES) {
+                boolean exists = all.stream()
+                        .anyMatch(ws -> ws.getShiftCode() != null && ws.getShiftCode().equalsIgnoreCase(code.name()));
+                if (!exists) {
+                    WorkShiftView canonical = buildCanonicalWorkShift(branch, code);
+                    WorkShift ws = new WorkShift();
+                    ws.setBranch(branch);
+                    ws.setShiftCode(code.name());
+                    ws.setShiftName(canonical.getShiftName());
+                    ws.setStartTime(canonical.getStartTime());
+                    ws.setEndTime(canonical.getEndTime());
+                    ws.setIsActive(Boolean.TRUE.equals(canonical.getIsActive()));
+                    missing.add(ws);
+                }
+            }
+            if (!missing.isEmpty()) {
+                all.addAll(workShiftRepository.saveAll(missing));
+            }
+            return all.stream()
+                    .filter(ws -> isDefaultShiftCode(ws.getShiftCode()))
                     .map(this::toWorkShiftView)
                     .sorted(Comparator.comparing(WorkShiftView::getStartTime))
                     .toList();
@@ -128,7 +149,13 @@ public class WorkShiftService {
         return result;
     }
 
-    // Tạo ca mới (lưu work_shifts nếu có repository, đồng bộ SessionWindowView + StaffShift tương lai)
+    private static boolean isDefaultShiftCode(String code) {
+        if (code == null) return false;
+        String upper = code.trim().toUpperCase(Locale.ROOT);
+        return DEFAULT_SHIFT_CODES.stream().anyMatch(c -> c.name().equals(upper));
+    }
+
+    // Tạo ca mới (giữ ở tầng Service cho UT; UI/Controller khóa cố định 3 ca Sáng/Chiều/Tối)
     @Transactional
     public WorkShiftView create(Long branchId, String shiftCode, String shiftName, LocalTime startTime, LocalTime endTime) {
         Branch branch = findBranch(branchId);
@@ -254,7 +281,7 @@ public class WorkShiftService {
         return current;
     }
 
-    // Xóa ca (xóa trong DB nếu có repository, hoặc trả về mặc định)
+    // Xóa ca (giữ ở tầng Service cho UT; UI/Controller chặn xóa 3 ca cố định)
     @Transactional
     public void delete(Long shiftId) {
         if (workShiftRepository != null) {

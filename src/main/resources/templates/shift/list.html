@@ -143,14 +143,6 @@
                 </div>
                 <div class="hr-page-header-actions">
                     <div th:replace="~{fragments/header :: branchSelectInline}"></div>
-                    <!-- [ROLE:ADMIN | shift/list.html] [SHF-01] [Button] Thêm ca mới | [Thuần FE (mở modal #modalCreateShift)] -->
-                    <button type="button" id="btnCreateShiftHeader"
-                            class="btn btn-primary fw-bold shadow-sm"
-                            style="background: linear-gradient(135deg, #0284c7, #1d4ed8); border: none;"
-                            data-bs-toggle="modal" data-bs-target="#modalCreateShift"
-                            th:disabled="${selectedBranchId == null}">
-                        <i class="bi bi-plus-lg"></i> Thêm ca mới
-                    </button>
                 </div>
             </div>
 
@@ -499,7 +491,7 @@
                             <th style="min-width: 170px;">
                                 <div class="dv-th-inner"><span>Trạng thái</span></div>
                             </th>
-                            <th class="text-center" data-col="actions" style="width: 380px; min-width: 380px;">
+                            <th class="text-center" data-col="actions" style="width: 270px; min-width: 270px;">
                                 <div class="dv-th-inner justify-content-center"><span>Thao tác nhanh</span></div>
                             </th>
                             <th class="dv-floating-actions-track"></th>
@@ -508,7 +500,7 @@
                         <tbody>
                         <tr th:if="${#lists.isEmpty(shifts)}">
                             <td colspan="9" class="text-center text-muted py-5">
-                                <i class="bi bi-clock-history me-2 fs-4"></i>Chưa có ca làm việc nào. Bấm <strong>Thêm ca mới</strong> để bắt đầu.
+                                <i class="bi bi-clock-history me-2 fs-4"></i>Chưa có dữ liệu ca làm việc cho chi nhánh này.
                             </td>
                         </tr>
                         <tr th:each="s, stat : ${shifts}" class="dv-data-row"
@@ -563,7 +555,7 @@
                             </td>
 
                             <!-- Nút tĩnh trên cột -->
-                            <td class="text-center" style="width: 380px; white-space: nowrap;">
+                            <td class="text-center" style="width: 270px; white-space: nowrap;">
                                 <div class="dv-actions-cell-always" onclick="event.stopPropagation()">
                                     <!-- Nút Sửa -->
                                     <button type="button"
@@ -590,18 +582,6 @@
                                                 th:title="${s.isActive} ? 'Tắt ca làm việc này' : 'Bật ca làm việc này'">
                                             <i class="bi" th:classappend="${s.isActive} ? 'bi-pause-circle' : 'bi-play-circle'"></i>
                                             <span th:text="${s.isActive} ? 'Tắt ca' : 'Bật ca'">Tắt</span>
-                                        </button>
-                                    </form>
-
-                                    <!-- Nút Xóa -->
-                                    <!-- [ROLE:ADMIN | shift/list.html] [SHF-10] [Form] Xóa | [Nối BE: POST /admin/work-shifts/{id}/delete] -->
-                                    <form th:action="@{/admin/work-shifts/{id}/delete(id=${s.shiftId})}" method="post" class="d-inline"
-                                          onsubmit="return confirm('Bạn có chắc muốn xóa ca làm này? (Chỉ xóa được khi chưa có lịch phân ca hoặc chấm công).');">
-                                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" th:if="${_csrf != null}"/>
-                                        <input type="hidden" name="branchId" th:value="${selectedBranchId}">
-                                        <button type="submit" class="dv-equal-btn-secondary text-danger" title="Xóa ca">
-                                            <i class="bi bi-trash3 text-danger"></i>
-                                            <span>Xóa</span>
                                         </button>
                                     </form>
                                 </div>
@@ -633,16 +613,6 @@
                                             <span th:text="${s.isActive} ? 'Tắt' : 'Bật'">Tắt</span>
                                         </button>
                                     </form>
-
-                                    <form th:action="@{/admin/work-shifts/{id}/delete(id=${s.shiftId})}" method="post" class="d-inline"
-                                          onsubmit="return confirm('Bạn có chắc muốn xóa ca làm này?');">
-                                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" th:if="${_csrf != null}"/>
-                                        <input type="hidden" name="branchId" th:value="${selectedBranchId}">
-                                        <button type="submit" class="dv-equal-btn-secondary text-danger" title="Xóa ca">
-                                            <i class="bi bi-trash3 text-danger"></i>
-                                            <span>Xóa</span>
-                                        </button>
-                                    </form>
                                 </div>
                             </td>
                         </tr>
@@ -658,60 +628,11 @@
     </div>
 </div>
 
-<!-- ===== MODAL TẠO CA MỚI ===== -->
-<!-- [ROLE:ADMIN | shift/list.html] [SHF-11] [Modal] Thêm ca làm việc mới | [Thuần FE (mở modal) -> Nối BE: POST /admin/work-shifts] -->
-<div class="modal fade" id="modalCreateShift" tabindex="-1" aria-labelledby="modalCreateShiftLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <!-- [ROLE:ADMIN | shift/list.html] [SHF-12] [Form] Tạo ca | [Nối BE: POST /admin/work-shifts] -->
-        <form class="modal-content" th:action="@{/admin/work-shifts}" method="post">
-            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" th:if="${_csrf != null}"/>
-            <div class="modal-header">
-                <h5 class="modal-title fw-bold" id="modalCreateShiftLabel">
-                    <i class="bi bi-clock-history me-2 text-primary"></i>Thêm ca làm việc mới
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body">
-                <input type="hidden" name="branchId" th:value="${selectedBranchId}">
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Mã ca <span class="text-danger">*</span></label>
-                    <input type="text" name="shiftCode" class="form-control" placeholder="VD: SANG, CHIEU, TOI, HANH_CHINH"
-                           maxlength="20" required style="text-transform:uppercase;">
-                    <div class="form-text">Mã không dấu, không dùng lại mã đã có trong chi nhánh.</div>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label fw-semibold">Tên ca <span class="text-danger">*</span></label>
-                    <input type="text" name="shiftName" class="form-control" placeholder="VD: Ca sáng / Ca hành chính" maxlength="50" required>
-                </div>
-                <div class="row g-3 mb-3">
-                    <div class="col-6">
-                        <label class="form-label fw-semibold">Giờ bắt đầu <span class="text-danger">*</span></label>
-                        <input type="time" name="startTime" class="form-control" required>
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label fw-semibold">Giờ kết thúc <span class="text-danger">*</span></label>
-                        <input type="time" name="endTime" class="form-control" required>
-                    </div>
-                </div>
-                <div class="rounded-3 p-3 small" style="background: #f8fafc; border: 1px solid #e2e8f0; color: #475569;">
-                    <i class="bi bi-info-circle-fill text-primary me-1"></i>
-                    <strong>Tuân thủ Bộ luật Lao động (Điều 105 &amp; 107):</strong> Thời lượng ca từ 1 đến tối đa 12 giờ/ngày (không tạo ca 24/24). Các ca hành chính (&gt; 6 giờ) chỉ dùng cho phân ca &amp; chấm công, không ảnh hưởng cấu hình khung đặt lịch.
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Hủy</button>
-                <!-- [ROLE:ADMIN | shift/list.html] [SHF-13] [Button] Tạo ca | [Nối BE: Submit form] -->
-                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Tạo ca</button>
-            </div>
-        </form>
-    </div>
-</div>
-
 <!-- ===== MODAL SỬA CA LÀM VIỆC ===== -->
-<!-- [ROLE:ADMIN | shift/list.html] [SHF-14] [Modal] Chỉnh sửa ca làm việc | [Thuần FE (mở modal) -> Nối BE: POST /admin/work-shifts] -->
+<!-- [ROLE:ADMIN | shift/list.html] [SHF-14] [Modal] Chỉnh sửa ca làm việc | [Thuần FE (mở modal) -> Nối BE: POST /admin/work-shifts/{id}/update] -->
 <div class="modal fade" id="modalEditShift" tabindex="-1" aria-labelledby="modalEditShiftLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <!-- [ROLE:ADMIN | shift/list.html] [SHF-15] [Form] Lưu thay đổi | [Nối BE: POST /admin/work-shifts] -->
+        <!-- [ROLE:ADMIN | shift/list.html] [SHF-15] [Form] Lưu thay đổi | [Nối BE: POST /admin/work-shifts/{id}/update] -->
         <form class="modal-content" id="formEditShift" th:action="@{/admin/work-shifts}" method="post">
             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" th:if="${_csrf != null}"/>
             <div class="modal-header">
@@ -723,9 +644,9 @@
             <div class="modal-body">
                 <input type="hidden" name="branchId" th:value="${selectedBranchId}">
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">Mã ca <span class="text-danger">*</span></label>
-                    <input type="text" id="editShiftCode" name="shiftCode" class="form-control"
-                           maxlength="20" required style="text-transform:uppercase;">
+                    <label class="form-label fw-semibold">Mã ca (Cố định)</label>
+                    <input type="text" id="editShiftCode" name="shiftCode" class="form-control bg-light fw-bold"
+                           maxlength="20" readonly style="text-transform:uppercase;">
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Tên ca <span class="text-danger">*</span></label>
@@ -824,20 +745,16 @@
         const btnWindows = document.getElementById('tabBtnSessionWindows');
         const paneShifts = document.getElementById('tabPaneWorkShifts');
         const paneWindows = document.getElementById('tabPaneSessionWindows');
-        const btnCreateShift = document.getElementById('btnCreateShiftHeader');
         const tabHint = document.getElementById('wsSubtabHint');
 
         if (!btnShifts || !btnWindows || !paneShifts || !paneWindows) return;
 
         function syncTabChrome(tabKey) {
             const isWindows = tabKey === 'windows';
-            if (btnCreateShift) {
-                btnCreateShift.classList.toggle('d-none', isWindows);
-            }
             if (tabHint) {
                 tabHint.textContent = isWindows
                     ? 'Khung giờ mở đặt lịch hẹn cho bệnh nhân (tự đồng bộ từ ca làm).'
-                    : 'Dùng cho phân ca bác sĩ/nhân viên và ghi nhận chấm công.';
+                    : 'Cố định 3 ca chuẩn (Sáng, Chiều, Tối) dùng cho phân ca nhân sự và chấm công.';
             }
         }
 
