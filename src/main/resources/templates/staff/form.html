@@ -122,20 +122,19 @@
                                 <div class="col-md-3" th:if="${editMode}">
                                     <label for="roleId" class="form-label">Vai trò chuyên môn <span
                                             class="text-danger">*</span></label>
-                                    <select id="roleId" th:field="*{roleId}" class="form-select" required th:disabled="${isSubAdminStaff}">
+                                    <select id="roleId" th:field="*{roleId}" class="form-select" required th:disabled="${isSubAdminStaff and !isRootAdminActor}">
                                         <option value="">-- Chọn vai trò --</option>
                                         <option th:each="r : ${roles}"
-                                            th:if="${isSubAdminStaff or (r.roleName != 'ADMIN' and r.roleName != 'ROLE_ADMIN')}"
+                                            th:if="${isRootAdminActor or isSubAdminStaff or (r.roleName != 'ADMIN' and r.roleName != 'ROLE_ADMIN')}"
                                             th:value="${r.roleId}"
                                             th:data-role-name="${r.roleName}"
                                             th:text="${r.displayName != null ? r.displayName : r.roleName}">Vai trò
                                         </option>
                                     </select>
-                                    <input type="hidden" name="roleId" th:if="${isSubAdminStaff}" th:value="${staffForm.roleId}">
-                                    <div class="form-hint text-warning" th:if="${isSubAdminStaff}">Vai trò Quản trị hệ thống (Admin phụ) được cố định.</div>
-                                    <div class="form-hint" th:if="${!isSubAdminStaff and staff.user != null}">Tự động đồng bộ sang tài khoản
+                                    <input type="hidden" name="roleId" th:if="${isSubAdminStaff and !isRootAdminActor}" th:value="${staffForm.roleId}">
+                                    <div class="form-hint" th:if="${staff.user != null}">Tự động đồng bộ sang tài khoản
                                         liên kết.</div>
-                                    <div class="form-hint text-muted" th:if="${!isSubAdminStaff and staff.user == null}">Chưa liên kết
+                                    <div class="form-hint text-muted" th:unless="${staff.user != null}">Chưa liên kết
                                         tài khoản (chọn vai trò tùy ý).</div>
                                 </div>
 
@@ -222,7 +221,7 @@
                             </h4>
                             <div class="row g-3">
                                 <div class="col-md-4">
-                                    <label for="department" class="form-label">Phòng ban</label>
+                                    <label for="department" class="form-label">Bộ phận</label>
                                     <input type="text" id="department" th:field="*{department}" class="form-control"
                                         maxlength="100" placeholder="Ví dụ: Khối lâm sàng">
                                 </div>
@@ -307,7 +306,8 @@
                                     <input type="hidden" id="editStaffRoleId" th:value="${staffRoleId}"
                                         th:data-is-doctor="${isDoctorStaff}" th:if="${editMode}">
                                     <div th:class="${editMode and staff.user != null} ? 'input-group' : ''">
-                                        <select id="userId" th:field="*{userId}" class="form-select">
+                                        <select id="userId" th:field="*{userId}" class="form-select"
+                                            th:attr="data-current-linked-user-id=${editMode and staff != null and staff.user != null ? staff.user.userId : ''}">
                                             <option value="">-- Chưa liên kết --</option>
                                             <option th:each="u : ${users}" th:value="${u.userId}"
                                                 th:data-role-ids="${u.roleIds}" th:data-role-names="${u.roleNames}"
@@ -373,6 +373,7 @@
             function filterLinkableUsers() {
                 if (!userSelect) return;
                 const selectedRoleId = roleSelect ? roleSelect.value : (editStaffRoleIdInput ? editStaffRoleIdInput.value : '');
+                const currentLinkedUserId = userSelect.getAttribute('data-current-linked-user-id') || '';
                 const currentValue = userSelect.value;
                 let currentStillVisible = false;
 
@@ -380,9 +381,10 @@
                     if (!opt.value) return; // Luôn giữ option "-- Chưa liên kết --"
                     const roleIds = (opt.getAttribute('data-role-ids') || '').split(',').map(s => s.trim());
 
-                    // Nếu chưa chọn vai trò: hiện tất cả
-                    // Nếu đã chọn vai trò: chỉ hiện tài khoản có role_id khớp với vai trò đang chọn
-                    const isMatch = !selectedRoleId || roleIds.includes(selectedRoleId);
+                    // Khi chỉnh sửa: luôn giữ hiển thị tài khoản đang liên kết hiện tại để tự đồng bộ sang vai trò mới khi lưu
+                    const isMatch = !selectedRoleId
+                        || roleIds.includes(selectedRoleId)
+                        || (currentLinkedUserId && opt.value === currentLinkedUserId);
                     if (isMatch) {
                         opt.hidden = false;
                         opt.disabled = false;

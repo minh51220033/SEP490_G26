@@ -775,11 +775,16 @@ public class AccountController {
                                                                 || r.getRoleName().equalsIgnoreCase("ROLE_BENH_NHAN")
                                                                 || r.getRoleName().equalsIgnoreCase("PATIENT")
                                                                 || r.getRoleName().equalsIgnoreCase("ROLE_PATIENT")))));
-                boolean roleLocked = isSelf || isTargetAdmin || isTargetPatient;
+                boolean actorIsRootDetail = isRootAdmin(currentUser);
+                boolean roleLocked = isSelf || isRootAdmin || isTargetPatient || (isTargetAdmin && !actorIsRootDetail);
 
                 String roleLockedReason = null;
-                if (isSelf || isTargetAdmin) {
-                        roleLockedReason = "Tài khoản Quản trị viên hệ thống được cố định và không thể thay đổi vai trò.";
+                if (isRootAdmin) {
+                        roleLockedReason = "Tài khoản Admin tổng ('admin') được cố định và không thể thay đổi vai trò.";
+                } else if (isSelf) {
+                        roleLockedReason = "Bạn không thể tự thay đổi vai trò của chính mình.";
+                } else if (isTargetAdmin && !actorIsRootDetail) {
+                        roleLockedReason = "Chỉ Admin tổng mới có quyền thay đổi vai trò của Admin phụ.";
                 } else if (isTargetPatient) {
                         roleLockedReason = "Tài khoản bệnh nhân được cố định, không thể chuyển đổi sang vai trò nhân sự.";
                 }
@@ -959,18 +964,27 @@ public class AccountController {
                         dto.setCustomPermissionsSubmitted(false);
                 }
 
-                // Quản trị viên không được tự hạ vai trò của chính mình.
-                if (currentUser != null && id.equals(currentUser.getUserId()) && dto.getRoleId() != null) {
+                // Quản trị viên không được tự hạ vai trò của chính mình; chỉ Admin tổng mới được đổi vào/ra vai trò Admin phụ.
+                if (dto.getRoleId() != null) {
                         RbacCatalog.RoleDef selectedRoleDef = RbacCatalog.findRoleById(dto.getRoleId().longValue());
                         if (selectedRoleDef != null) {
                                 String rName = selectedRoleDef.getCode();
-                                boolean isTargetAdmin = rName != null && (rName.equalsIgnoreCase("ADMIN")
+                                boolean selectedIsAdmin = rName != null && (rName.equalsIgnoreCase("ADMIN")
                                                 || rName.equalsIgnoreCase("ROLE_ADMIN"));
-                                if (!isTargetAdmin) {
+                                if (currentUser != null && id.equals(currentUser.getUserId()) && !selectedIsAdmin) {
                                         User user = accountService.getAccountById(id);
                                         addLayoutAttributes(session, model);
                                         model.addAttribute("error",
                                                         "Bạn không thể tự hạ vai trò Quản trị viên của chính mình.");
+                                        populateEditViewModel(user, dto, session, model);
+                                        return "account/edit";
+                                }
+                                boolean targetWasAdmin = RbacCatalog.isAdmin(existingTarget);
+                                if ((selectedIsAdmin || targetWasAdmin) && !isRootAdmin(currentUser)) {
+                                        User user = accountService.getAccountById(id);
+                                        addLayoutAttributes(session, model);
+                                        model.addAttribute("error",
+                                                        "Chỉ Admin tổng mới có quyền chuyển đổi vào hoặc ra khỏi vai trò Quản trị hệ thống (Admin phụ).");
                                         populateEditViewModel(user, dto, session, model);
                                         return "account/edit";
                                 }
@@ -1013,11 +1027,16 @@ public class AccountController {
                                                                 || r.getRoleName().equalsIgnoreCase("ROLE_BENH_NHAN")
                                                                 || r.getRoleName().equalsIgnoreCase("PATIENT")
                                                                 || r.getRoleName().equalsIgnoreCase("ROLE_PATIENT")))));
-                boolean roleLocked = isSelf || isTargetAdmin || isTargetPatient;
+                boolean actorIsRoot = isRootAdmin(currentUser);
+                boolean roleLocked = isSelf || isRootAdmin || isTargetPatient || (isTargetAdmin && !actorIsRoot);
 
                 String roleLockedReason = null;
-                if (isSelf || isTargetAdmin) {
-                        roleLockedReason = "Tài khoản Quản trị viên hệ thống được cố định và không thể thay đổi vai trò.";
+                if (isRootAdmin) {
+                        roleLockedReason = "Tài khoản Admin tổng ('admin') được cố định và không thể thay đổi vai trò.";
+                } else if (isSelf) {
+                        roleLockedReason = "Bạn không thể tự thay đổi vai trò của chính mình.";
+                } else if (isTargetAdmin && !actorIsRoot) {
+                        roleLockedReason = "Chỉ Admin tổng mới có quyền thay đổi vai trò của Admin phụ.";
                 } else if (isTargetPatient) {
                         roleLockedReason = "Tài khoản bệnh nhân được cố định, không thể chuyển đổi sang vai trò nhân sự.";
                 }
@@ -1107,6 +1126,7 @@ public class AccountController {
                 model.addAttribute("isSelf", isSelf);
                 model.addAttribute("isTargetAdmin", isTargetAdmin);
                 model.addAttribute("isRootAdmin", isRootAdmin);
+                model.addAttribute("actorIsRoot", actorIsRoot);
                 model.addAttribute("isTargetPatient", isTargetPatient);
                 model.addAttribute("isSystemAdmin", sysAdmin);
                 model.addAttribute("scopedBranchIds", scopedBranchIds);
@@ -1133,7 +1153,8 @@ public class AccountController {
                 requireAdmin(session);
                 Long id = idCodec().decodeAccountOrThrow(idRef);
                 String encodedId = idCodec().encodeAccount(id);
-                requireAccountWithinScope(session, accountService.getAccountById(id), true);
+                User targetUserForRole = accountService.getAccountById(id);
+                requireAccountWithinScope(session, targetUserForRole, true);
 
                 RoleView selectedRole = RbacCatalog.getAllSyntheticRoles().stream()
                                 .filter(role -> dto.getRoleId() != null
@@ -1149,6 +1170,13 @@ public class AccountController {
                 boolean isAdminRole = roleName != null
                                 && (roleName.equalsIgnoreCase("ADMIN")
                                                 || roleName.equalsIgnoreCase("ROLE_ADMIN"));
+
+                if ((isAdminRole || RbacCatalog.isAdmin(targetUserForRole)) && !isRootAdmin(currentUser)) {
+                        redirectAttributes.addFlashAttribute(
+                                        "errorMessage",
+                                        "Chỉ Admin tổng mới có quyền chuyển đổi vào hoặc ra khỏi vai trò Quản trị hệ thống (Admin phụ).");
+                        return "redirect:/accounts/" + encodedId;
+                }
 
                 // Không cho phép tự thay đổi tập quyền chi tiết khi tự chỉnh sửa tài khoản của
                 // chính mình.

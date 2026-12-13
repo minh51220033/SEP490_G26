@@ -5,17 +5,20 @@ import com.cvdcms.DTO.StaffAssignmentDTO;
 import com.cvdcms.DTO.StaffFormDTO;
 import com.cvdcms.entity.Appointment;
 import com.cvdcms.entity.Branch;
+import com.cvdcms.entity.LeaveRequest;
 import com.cvdcms.entity.StaffProfile;
 import com.cvdcms.entity.StaffShift;
 import com.cvdcms.entity.User;
 import com.cvdcms.entity.enums.AppointmentStatus;
 import com.cvdcms.entity.enums.AssignmentStatus;
+import com.cvdcms.entity.enums.LeaveStatus;
 import com.cvdcms.entity.enums.StaffStatus;
 import com.cvdcms.entity.enums.UserType;
 import com.cvdcms.entity.enums.VisitStatus;
 import com.cvdcms.entity.vo.StaffEmploymentProfileVO;
 import com.cvdcms.repository.AppointmentRepository;
 import com.cvdcms.repository.BranchRepository;
+import com.cvdcms.repository.LeaveRequestRepository;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.StaffShiftRepository;
 import com.cvdcms.repository.UserRepository;
@@ -89,6 +92,9 @@ public class StaffProfileService {
 
     @Autowired(required = false)
     private VisitRepository visitRepository;
+
+    @Autowired(required = false)
+    private LeaveRequestRepository leaveRequestRepository;
 
     @Autowired
     public StaffProfileService(
@@ -609,13 +615,9 @@ public class StaffProfileService {
                 throw new IllegalArgumentException("Không thể gán vai trò Bệnh nhân cho hồ sơ nhân sự.");
             }
             boolean targetIsAdmin = isAdminRoleName(selectedRoleDef.getCode());
-            if (wasAdmin && !targetIsAdmin) {
+            if ((wasAdmin || targetIsAdmin) && !actorIsRootAdmin) {
                 throw new IllegalArgumentException(
-                        "Hồ sơ Admin phụ được cố định vai trò Quản trị hệ thống, không thể đổi sang vai trò khác.");
-            }
-            if (!wasAdmin && targetIsAdmin) {
-                throw new IllegalArgumentException(
-                        "Không thể chuyển nhân sự thông thường sang vai trò Quản trị hệ thống (Admin phụ).");
+                        "Chỉ Admin tổng mới có quyền chuyển đổi vào hoặc ra khỏi vai trò Quản trị hệ thống (Admin phụ).");
             }
         }
 
@@ -641,36 +643,56 @@ public class StaffProfileService {
 
         applyProfile(staff, dto, isDoctor);
 
-        if (selectedRoleDef != null) {
-            final RbacCatalog.RoleDef targetRole = selectedRoleDef;
-            allVos.stream()
-                    .filter(a -> a != null && a.getStatus() == AssignmentStatus.ACTIVE)
-                    .forEach(activeAssign -> {
-                        activeAssign.setRoleId(targetRole.getId());
-                        activeAssign.setRoleCode(targetRole.getCode());
-                        activeAssign.setRoleDisplayName(targetRole.getDisplayName());
-                    });
+        boolean roleActuallyChanged = selectedRoleDef != null
+                && (currentRole == null || !Objects.equals(currentRole.getRoleId(), selectedRoleDef.getId()));
+        if (selectedRoleDef != null && roleActuallyChanged) {
+            syncStaffRoleAssignmentHistoryInVo(allVos, staff.getPrimaryBranch(), selectedRoleDef);
         }
 
         User previousUser = staff.getUser();
         User user = resolveLinkedUser(dto.getUserId(), staff, fixedRole);
 
         if (previousUser != null && (user == null || !previousUser.getUserId().equals(user.getUserId()))) {
-            previousUser.setBranch(null);
-            userRepository.save(previousUser);
+            // Không xóa chi nhánh của tài khoản Admin phụ khi gỡ liên kết để tránh leo thang thành Admin toàn hệ thống
+            if (!RbacCatalog.isAdmin(previousUser)) {
+                previousUser.setBranch(null);
+                userRepository.save(previousUser);
+            }
         }
 
         syncContactBetweenStaffAndUser(staff, user);
         staff.setUser(user);
         StaffProfile saved = staffRepository.save(staff);
 
+        boolean promotedToAdmin = !wasAdmin && selectedRoleDef != null && isAdminRoleName(selectedRoleDef.getCode());
+        boolean demotedFromAdmin = wasAdmin && selectedRoleDef != null && !isAdminRoleName(selectedRoleDef.getCode());
+        if (promotedToAdmin) {
+            cancelUpcomingUnattendedShiftsForAdminPromotion(saved);
+            cancelPendingLeaveRequestsForAdminPromotion(saved);
+        }
+        if (demotedFromAdmin) {
+            if (user != null && user.getUserId() != null) {
+                clearBranchManagerAssignmentsForUser(user.getUserId());
+            }
+            if (previousUser != null && previousUser.getUserId() != null
+                    && (user == null || !previousUser.getUserId().equals(user.getUserId()))) {
+                clearBranchManagerAssignmentsForUser(previousUser.getUserId());
+            }
+        }
+
         if (user != null) {
+            if (roleActuallyChanged && user.getAccessControl() != null) {
+                user.getAccessControl().setCustomPermissionsEnabled(false);
+                user.getAccessControl().setGrantedPermissions(null);
+                user.getAccessControl().setRevokedPermissions(null);
+            }
             syncUserStatusWithStaff(user, saved.getStatus());
             Branch primaryBranch = saved.getPrimaryBranch();
             RbacCatalog.RoleDef primaryRoleDef = selectedRoleDef != null
                     ? selectedRoleDef
                     : (fixedRole != null ? RbacCatalog.findRoleByCode(fixedRole.getRoleName()) : null);
             syncUserWithStaff(user, primaryBranch, primaryRoleDef);
+            syncUserManagedBranchesFromStaff(saved);
         }
         return saved;
     }
@@ -699,6 +721,148 @@ public class StaffProfileService {
         if (staff.getUser() != null) {
             syncUserStatusWithStaff(staff.getUser(), status);
             userRepository.save(staff.getUser());
+        }
+    }
+
+    private void syncStaffRoleAssignmentHistoryInVo(
+            List<StaffEmploymentProfileVO.BranchAssignmentVO> assignments,
+            Branch primaryBranch,
+            RbacCatalog.RoleDef newRole) {
+        LocalDate today = LocalDate.now();
+        List<StaffEmploymentProfileVO.BranchAssignmentVO> activeList = assignments.stream()
+                .filter(a -> a != null && a.getStatus() == AssignmentStatus.ACTIVE)
+                .toList();
+
+        if (!activeList.isEmpty()) {
+            for (StaffEmploymentProfileVO.BranchAssignmentVO currentAssign : activeList) {
+                if (Objects.equals(currentAssign.getRoleId(), newRole.getId())) {
+                    continue;
+                }
+                boolean wasPrimary = Boolean.TRUE.equals(currentAssign.getIsPrimary());
+                Long bId = currentAssign.getBranchId();
+                String bCode = currentAssign.getBranchCode();
+                String bName = currentAssign.getBranchName();
+
+                currentAssign.setStatus(AssignmentStatus.ENDED);
+                currentAssign.setIsPrimary(false);
+                if (currentAssign.getStartDate() != null && currentAssign.getStartDate().isAfter(today)) {
+                    currentAssign.setEndDate(currentAssign.getStartDate());
+                } else if (currentAssign.getEndDate() == null || currentAssign.getEndDate().isAfter(today)) {
+                    currentAssign.setEndDate(today);
+                }
+
+                upsertActiveAssignmentInVo(assignments, bId, bCode, bName, newRole, wasPrimary, today);
+            }
+        } else if (primaryBranch != null) {
+            upsertActiveAssignmentInVo(assignments, primaryBranch.getBranchId(),
+                    primaryBranch.getBranchCode(), primaryBranch.getBranchName(), newRole, true, today);
+        }
+    }
+
+    private void upsertActiveAssignmentInVo(
+            List<StaffEmploymentProfileVO.BranchAssignmentVO> assignments,
+            Long branchId,
+            String branchCode,
+            String branchName,
+            RbacCatalog.RoleDef newRole,
+            boolean isPrimary,
+            LocalDate today) {
+        StaffEmploymentProfileVO.BranchAssignmentVO sameDay = assignments.stream()
+                .filter(a -> a != null
+                        && Objects.equals(a.getBranchId(), branchId)
+                        && Objects.equals(a.getRoleId(), newRole.getId())
+                        && Objects.equals(a.getStartDate(), today))
+                .findFirst()
+                .orElse(null);
+        if (sameDay != null) {
+            sameDay.setStatus(AssignmentStatus.ACTIVE);
+            sameDay.setIsPrimary(isPrimary);
+            sameDay.setEndDate(null);
+            sameDay.setRoleCode(newRole.getCode());
+            sameDay.setRoleDisplayName(newRole.getDisplayName());
+        } else {
+            assignments.add(StaffEmploymentProfileVO.BranchAssignmentVO.builder()
+                    .assignmentId(nextAssignmentId(assignments))
+                    .branchId(branchId)
+                    .branchCode(branchCode)
+                    .branchName(branchName)
+                    .roleId(newRole.getId())
+                    .roleCode(newRole.getCode())
+                    .roleDisplayName(newRole.getDisplayName())
+                    .isPrimary(isPrimary)
+                    .startDate(today)
+                    .status(AssignmentStatus.ACTIVE)
+                    .createdAt(LocalDateTime.now())
+                    .build());
+        }
+    }
+
+    private void clearBranchManagerAssignmentsForUser(Long userId) {
+        if (userId == null) {
+            return;
+        }
+        for (Branch b : branchRepository.findAll()) {
+            if (b != null && b.getSessionPolicies() != null
+                    && Objects.equals(userId, b.getSessionPolicies().getManagerUserId())) {
+                b.setManagerUser(null);
+                b.getSessionPolicies().setManagerUserId(null);
+                branchRepository.save(b);
+            }
+        }
+    }
+
+    private void cancelPendingLeaveRequestsForAdminPromotion(StaffProfile staff) {
+        if (staff == null || staff.getStaffId() == null || leaveRequestRepository == null) {
+            return;
+        }
+        List<LeaveRequest> pending = leaveRequestRepository
+                .findByStaffStaffIdOrderBySubmittedAtDesc(staff.getStaffId()).stream()
+                .filter(l -> l != null && l.getStatus() == LeaveStatus.PENDING)
+                .toList();
+        if (pending.isEmpty()) {
+            return;
+        }
+        for (LeaveRequest lr : pending) {
+            lr.setStatus(LeaveStatus.CANCELLED);
+            lr.setReviewNote("Tự động hủy do chuyển sang vai trò Quản trị cơ sở");
+        }
+        leaveRequestRepository.saveAll(pending);
+    }
+
+    private void cancelUpcomingUnattendedShiftsForAdminPromotion(StaffProfile staff) {
+        if (staff == null || staff.getStaffId() == null || staffShiftRepository == null) {
+            return;
+        }
+        LocalDate today = LocalDate.now();
+        LocalTime now = LocalTime.now();
+        List<StaffShift> toCancel = new ArrayList<>();
+        for (StaffShift s : staffShiftRepository.findByStaffAndDateRangeWithDetails(
+                staff.getStaffId(), today, today.plusYears(2))) {
+            if (s == null || !"ACTIVE".equalsIgnoreCase(s.getStatus())) {
+                continue;
+            }
+            if (s.getActualCheckIn() != null || s.getActualCheckOut() != null) {
+                continue;
+            }
+            String att = s.getAttendanceStatus();
+            if ("CHECKED_IN".equalsIgnoreCase(att) || "COMPLETED".equalsIgnoreCase(att)
+                    || "PRESENT".equalsIgnoreCase(att) || "LATE".equalsIgnoreCase(att)) {
+                continue;
+            }
+            boolean isUpcoming = s.getShiftDate() != null && (s.getShiftDate().isAfter(today)
+                    || (s.getShiftDate().equals(today) && (s.getEndTime() == null || s.getEndTime().isAfter(now))));
+            if (!isUpcoming) {
+                continue;
+            }
+            s.setStatus("CANCELLED");
+            String reason = "Tự động hủy do chuyển sang vai trò Quản trị cơ sở";
+            String existing = s.getNotes();
+            String combined = (existing == null || existing.isBlank()) ? reason : (existing + " | " + reason);
+            s.setNotes(combined.length() > 255 ? combined.substring(0, 255) : combined);
+            toCancel.add(s);
+        }
+        if (!toCancel.isEmpty()) {
+            staffShiftRepository.saveAll(toCancel);
         }
     }
 

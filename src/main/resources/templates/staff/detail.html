@@ -48,15 +48,6 @@
                                 <span class="badge bg-light text-dark border">
                                     <i class="bi bi-upc me-1 text-muted"></i><strong th:text="${staff.staffCode}">NV0001</strong>
                                 </span>
-                                <span th:if="${staff.positionTitle != null}" class="badge bg-primary-subtle text-primary border border-primary-subtle">
-                                    <i class="bi bi-briefcase me-1"></i><span th:text="${staff.positionTitle}"></span>
-                                </span>
-                                <span th:if="${staff.specialty != null}" class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
-                                    <i class="bi bi-award me-1"></i><span th:text="${staff.specialty}"></span>
-                                </span>
-                                <span th:if="${staff.practiceLicenseNo != null}" class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
-                                    <i class="bi bi-card-checklist me-1"></i><span th:text="${staff.practiceLicenseNo}"></span>
-                                </span>
                             </div>
                         </div>
                     </div>
@@ -159,7 +150,7 @@
                             </div>
                             <div class="staff-info-grid">
                                 <div class="staff-info-tile">
-                                    <div class="staff-info-tile__label"><i class="bi bi-diagram-3"></i> Phòng ban</div>
+                                    <div class="staff-info-tile__label"><i class="bi bi-diagram-3"></i> Bộ phận</div>
                                     <div class="staff-info-tile__value" th:if="${staff.department != null}" th:text="${staff.department}">Khối lâm sàng</div>
                                     <div class="staff-info-tile__value staff-info-tile__value--empty" th:unless="${staff.department != null}">Chưa cập nhật</div>
                                 </div>
