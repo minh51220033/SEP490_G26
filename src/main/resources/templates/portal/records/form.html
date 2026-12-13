@@ -47,19 +47,14 @@
                         <span class="badge">2</span>
                         <span th:text="${record == null ? 'Thêm người phụ thuộc' : 'Chỉnh sửa hồ sơ thành viên'}">Thêm người phụ thuộc</span>
                     </span>
-                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
-                    <a th:href="@{/portal/appointments}" class="reception-step-pill">
-                        <span class="badge">3</span>
-                        <span>Quản lý lịch hẹn khám</span>
-                    </a>
                 </div>
             </nav>
 
             <!-- Banner thông báo lỗi inline chuẩn Atlassian -->
             <div id="formError" class="alert alert-danger border-0 shadow-sm rounded-4 mb-3 p-3" role="alert" hidden></div>
 
-            <!-- 2. BỐ CỤC 2 CỘT CHUẨN ENTERPRISE (CỘT TRÁI FORM NHẬP - CỘT PHẢI LIVE CARD PREVIEW) -->
-            <div class="portal-form-layout">
+            <!-- 2. BỐ CỤC 1 CỘT GỌN GÀNG (FORM NHẬP HỒ SƠ THÀNH VIÊN) -->
+            <div class="portal-form-layout" style="grid-template-columns: 1fr;">
                 <!-- CỘT TRÁI: FORM THÔNG TIN HÀNH CHÍNH & GIÁM HỘ -->
                 <form id="portalRecordForm" th:attr="data-record-id=${record != null ? record.patientToken : ''}" novalidate>
                     <!-- KHỐI 1: THÔNG TIN ĐỊNH DANH CÁ NHÂN -->
@@ -86,7 +81,7 @@
                                 <label for="dob" class="form-label fw-bold small text-dark mb-1">Ngày tháng năm sinh <span class="text-danger">*</span></label>
                                 <div class="portal-input-icon-wrap">
                                     <i class="bi bi-calendar3"></i>
-                                    <input id="dob" name="dob" class="form-control" type="date" required th:value="${record != null ? record.dob : ''}">
+                                    <input id="dob" name="dob" class="form-control" type="date" required th:value="${record != null ? record.dob : ''}" th:attr="max=${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}">
                                 </div>
                             </div>
 
@@ -96,9 +91,9 @@
                                     <i class="bi bi-gender-ambiguous"></i>
                                     <select id="gender" name="gender" class="form-select" required>
                                         <option value="">Chọn giới tính</option>
-                                        <option value="Nam" th:selected="${record != null and record.gender == 'Nam'}">Nam</option>
-                                        <option value="Nữ" th:selected="${record != null and record.gender == 'Nữ'}">Nữ</option>
-                                        <option value="Khác" th:selected="${record != null and record.gender == 'Khác'}">Khác</option>
+                                        <option value="MALE" th:selected="${record != null and (record.gender == 'MALE' or record.gender == 'Nam')}">Nam</option>
+                                        <option value="FEMALE" th:selected="${record != null and (record.gender == 'FEMALE' or record.gender == 'Nữ')}">Nữ</option>
+                                        <option value="OTHER" th:selected="${record != null and (record.gender == 'OTHER' or record.gender == 'Khác')}">Khác</option>
                                     </select>
                                 </div>
                             </div>
@@ -120,7 +115,8 @@
                                 <div class="portal-input-icon-wrap">
                                     <i class="bi bi-credit-card-2-front"></i>
                                     <input id="idCardNumber" name="idCardNumber" class="form-control" maxlength="20"
-                                           placeholder="Tùy chọn (với người lớn)" th:value="${record != null ? record.idCardNumber : ''}">
+                                           pattern="\d{9}|\d{12}" title="Nhập 9 hoặc 12 chữ số"
+                                           placeholder="Tùy chọn (9 hoặc 12 chữ số)" th:value="${record != null ? record.idCardNumber : ''}">
                                 </div>
                             </div>
 
@@ -129,7 +125,8 @@
                                 <div class="portal-input-icon-wrap">
                                     <i class="bi bi-shield-plus"></i>
                                     <input id="healthInsuranceNumber" name="healthInsuranceNumber" class="form-control" maxlength="20"
-                                           placeholder="Nhập mã thẻ BHYT (nếu có)" th:value="${record != null ? record.healthInsuranceNumber : ''}">
+                                           pattern="[A-Za-z0-9]{10,15}" title="Nhập 10–15 ký tự chữ và số"
+                                           placeholder="Nhập mã thẻ BHYT (10–15 ký tự)" th:value="${record != null ? record.healthInsuranceNumber : ''}">
                                 </div>
                             </div>
 
@@ -156,37 +153,34 @@
                                 <label for="guardianRelationship" class="form-label fw-bold small text-dark mb-1">Mối quan hệ với chủ tài khoản <span class="text-danger">*</span></label>
                                 <div class="portal-input-icon-wrap">
                                     <i class="bi bi-diagram-3"></i>
-                                    <input id="guardianRelationship" name="guardianRelationship" class="form-control" maxlength="50" required
-                                           list="relationshipSuggestions"
-                                           placeholder="Con trai, Con gái, Bố, Mẹ, Vợ/Chồng..."
-                                           th:value="${record != null and record.guardianRelationship != null ? record.guardianRelationship : 'Con cái'}">
-                                    <datalist id="relationshipSuggestions">
-                                        <option value="Con cái"></option>
-                                        <option value="Con trai"></option>
-                                        <option value="Con gái"></option>
-                                        <option value="Cha"></option>
-                                        <option value="Mẹ"></option>
-                                        <option value="Vợ / Chồng"></option>
-                                        <option value="Ông / Bà"></option>
-                                    </datalist>
+                                    <select id="guardianRelationship" name="guardianRelationship" class="form-select" required
+                                            th:with="curRel=${record != null and record.guardianRelationship != null ? record.guardianRelationship.trim() : 'Con'}">
+                                        <option value="Con" th:selected="${#strings.equalsIgnoreCase(curRel, 'Con') or #strings.equalsIgnoreCase(curRel, 'Con cái') or #strings.equalsIgnoreCase(curRel, 'Con trai') or #strings.equalsIgnoreCase(curRel, 'Con gái')}">Con</option>
+                                        <option value="Bố" th:selected="${#strings.equalsIgnoreCase(curRel, 'Bố') or #strings.equalsIgnoreCase(curRel, 'Cha')}">Bố</option>
+                                        <option value="Mẹ" th:selected="${#strings.equalsIgnoreCase(curRel, 'Mẹ')}">Mẹ</option>
+                                        <option value="Vợ / Chồng" th:selected="${#strings.equalsIgnoreCase(curRel, 'Vợ / Chồng')}">Vợ / Chồng</option>
+                                        <option value="Ông / Bà" th:selected="${#strings.equalsIgnoreCase(curRel, 'Ông / Bà')}">Ông / Bà</option>
+                                        <option value="Anh / Chị / Em" th:selected="${#strings.equalsIgnoreCase(curRel, 'Anh / Chị / Em')}">Anh / Chị / Em</option>
+                                        <option value="Người thân khác" th:selected="${#strings.equalsIgnoreCase(curRel, 'Người thân khác')}">Người thân khác</option>
+                                    </select>
                                 </div>
                             </div>
 
                             <div class="col-md-6">
                                 <div class="d-flex align-items-center justify-content-between mb-1">
-                                    <label for="phoneNumber" class="form-label fw-bold small text-dark mb-0">Số điện thoại liên hệ <span class="text-danger">*</span></label>
+                                    <label for="phoneNumber" class="form-label fw-bold small text-dark mb-0">Số điện thoại riêng (nếu có)</label>
                                     <button type="button"
                                             th:if="${session.loggedInUser != null and session.loggedInUser.phoneNumber != null and !session.loggedInUser.phoneNumber.isBlank()}"
                                             th:attr="data-owner-phone=${session.loggedInUser.phoneNumber}"
-                                            onclick="const p = this.dataset.ownerPhone; document.getElementById('phoneNumber').value = p; document.getElementById('guardianPhone').value = p; document.getElementById('phoneNumber').dispatchEvent(new Event('input'));"
+                                            onclick="const p = this.dataset.ownerPhone; document.getElementById('phoneNumber').value = p; document.getElementById('guardianPhone').value = p;"
                                             class="btn btn-link btn-sm p-0 text-decoration-none fw-bold" style="font-size: 12px;">
                                         <i class="bi bi-lightning-charge-fill me-1"></i>Dùng SĐT chủ hộ
                                     </button>
                                 </div>
                                 <div class="portal-input-icon-wrap">
                                     <i class="bi bi-telephone"></i>
-                                    <input id="phoneNumber" name="phoneNumber" type="tel" pattern="0[0-9]{9,10}" maxlength="11" class="form-control" required
-                                           placeholder="0901234567" th:value="${record != null ? record.phoneNumber : (session.loggedInUser != null ? session.loggedInUser.phoneNumber : '')}">
+                                    <input id="phoneNumber" name="phoneNumber" type="tel" pattern="0[0-9]{9,10}" maxlength="11" class="form-control"
+                                           placeholder="Để trống nếu trẻ nhỏ chưa có SĐT" th:value="${record != null ? record.phoneNumber : ''}">
                                 </div>
                             </div>
 
@@ -200,11 +194,11 @@
                             </div>
 
                             <div class="col-md-6">
-                                <label for="guardianPhone" class="form-label fw-bold small text-dark mb-1">SĐT người giám hộ</label>
+                                <label for="guardianPhone" class="form-label fw-bold small text-dark mb-1">SĐT người giám hộ <span class="text-danger">*</span></label>
                                 <div class="portal-input-icon-wrap">
                                     <i class="bi bi-telephone-forward"></i>
-                                    <input id="guardianPhone" name="guardianPhone" class="form-control" maxlength="20"
-                                           placeholder="SĐT liên hệ khẩn cấp" th:value="${record != null ? record.guardianPhone : (session.loggedInUser != null ? session.loggedInUser.phoneNumber : '')}">
+                                    <input id="guardianPhone" name="guardianPhone" type="tel" pattern="0[0-9]{9,10}" maxlength="11" class="form-control" required
+                                           placeholder="SĐT liên hệ chính / chủ hộ" th:value="${record != null and record.guardianPhone != null ? record.guardianPhone : (session.loggedInUser != null ? session.loggedInUser.phoneNumber : '')}">
                                 </div>
                             </div>
 
@@ -232,70 +226,6 @@
                         </div>
                     </div>
                 </form>
-
-                <!-- CỘT PHẢI: THẺ XEM TRƯỚC TRỰC TIẾP (LIVE CARD PREVIEW) -->
-                <aside class="portal-sticky-panel">
-                    <div class="portal-section-card">
-                        <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
-                            <span class="fw-bold text-dark" style="font-size: 13.5px;">
-                                <i class="bi bi-eye-fill text-primary me-1"></i>Xem trước thẻ thành viên
-                            </span>
-                            <span class="badge bg-info-subtle text-primary border border-info-subtle rounded-pill">Trực tiếp</span>
-                        </div>
-
-                        <!-- Mô phỏng thẻ thành viên gia đình thời gian thực -->
-                        <div class="family-member-card mb-3" style="box-shadow: none; background: #f8fafc;">
-                            <div>
-                                <div class="family-card-header">
-                                    <div class="family-card-avatar" id="previewAvatar" style="background: linear-gradient(135deg, #0ea5e9, #6366f1);">
-                                        <span id="previewAvatarChar">N</span>
-                                    </div>
-                                    <div class="family-card-meta">
-                                        <h3 id="previewFullName" th:text="${record != null and record.fullName != null ? record.fullName : 'Họ và tên thành viên'}">Họ và tên thành viên</h3>
-                                        <div class="family-card-badges">
-                                            <span class="role-badge dependent">
-                                                <i class="bi bi-person-heart"></i>
-                                                <span id="previewRelation" th:text="${record != null and record.guardianRelationship != null ? record.guardianRelationship : 'Con cái'}">Con cái</span>
-                                            </span>
-                                            <span class="dv-code-pill" th:text="${record != null and record.code != null ? record.code : 'BN-MỚI'}">BN-MỚI</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="family-card-info-grid mb-0" style="background: #ffffff;">
-                                    <div class="family-info-item">
-                                        <span class="info-label"><i class="bi bi-calendar3"></i>Ngày sinh</span>
-                                        <span class="info-value" id="previewDob" th:text="${record != null and record.dob != null ? #temporals.format(record.dob, 'dd/MM/yyyy') : '—'}">—</span>
-                                    </div>
-                                    <div class="family-info-item">
-                                        <span class="info-label"><i class="bi bi-gender-ambiguous"></i>Giới tính</span>
-                                        <span class="info-value" id="previewGender" th:text="${record != null and record.gender != null ? record.gender : '—'}">—</span>
-                                    </div>
-                                    <div class="family-info-item">
-                                        <span class="info-label"><i class="bi bi-telephone"></i>Điện thoại</span>
-                                        <span class="info-value" id="previewPhone" th:text="${record != null and record.phoneNumber != null ? record.phoneNumber : '—'}">—</span>
-                                    </div>
-                                    <div class="family-info-item">
-                                        <span class="info-label"><i class="bi bi-hospital"></i>Cơ sở khám</span>
-                                        <span class="info-value" id="previewBranch" th:text="${record != null and record.branchName != null ? record.branchName : 'Chưa chọn'}">Chưa chọn</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="portal-booking-tip">
-                            <div class="fw-bold text-dark d-flex align-items-center gap-2 mb-1">
-                                <i class="bi bi-shield-check text-primary"></i>
-                                <span>Quyền lợi sổ sức khỏe gia đình</span>
-                            </div>
-                            <ul class="mb-0 text-secondary">
-                                <li>Đặt lịch khám trực tuyến nhanh chóng cho con nhỏ và người thân trên cùng tài khoản.</li>
-                                <li>Lưu trữ trọn đời phim X-quang, đơn thuốc và phác đồ điều trị nha khoa.</li>
-                                <li>Khi người thân đủ tuổi hoặc có tài khoản riêng, có thể tách hồ sơ bất cứ lúc nào.</li>
-                            </ul>
-                        </div>
-                    </div>
-                </aside>
             </div>
         </main>
     </div>
@@ -328,46 +258,5 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script th:src="@{/js/portal-record-form.js}" defer></script>
-<script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const nameEl = document.getElementById('fullName');
-        const dobEl = document.getElementById('dob');
-        const genderEl = document.getElementById('gender');
-        const branchEl = document.getElementById('branchId');
-        const relEl = document.getElementById('guardianRelationship');
-        const phoneEl = document.getElementById('phoneNumber');
-
-        function syncPreview() {
-            const nameVal = (nameEl?.value || '').trim();
-            document.getElementById('previewFullName').textContent = nameVal || 'Họ và tên thành viên';
-            document.getElementById('previewAvatarChar').textContent = (nameVal ? nameVal.charAt(0) : 'N').toUpperCase();
-
-            const relVal = (relEl?.value || '').trim();
-            document.getElementById('previewRelation').textContent = relVal || 'Người phụ thuộc';
-
-            const dobVal = dobEl?.value || '';
-            if (dobVal && dobVal.includes('-')) {
-                const [y, m, d] = dobVal.split('-');
-                document.getElementById('previewDob').textContent = `${d}/${m}/${y}`;
-            } else {
-                document.getElementById('previewDob').textContent = '—';
-            }
-
-            document.getElementById('previewGender').textContent = genderEl?.value || '—';
-            document.getElementById('previewPhone').textContent = (phoneEl?.value || '').trim() || '—';
-
-            const branchText = branchEl?.selectedIndex > 0 ? branchEl.options[branchEl.selectedIndex].text : 'Chưa chọn';
-            document.getElementById('previewBranch').textContent = branchText;
-        }
-
-        [nameEl, dobEl, genderEl, branchEl, relEl, phoneEl].forEach(el => {
-            if (el) {
-                el.addEventListener('input', syncPreview);
-                el.addEventListener('change', syncPreview);
-            }
-        });
-        syncPreview();
-    });
-</script>
 </body>
 </html>

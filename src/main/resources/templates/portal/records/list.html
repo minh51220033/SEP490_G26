@@ -54,23 +54,17 @@
                 </div>
             </div>
 
-            <!-- THANH DẪN HƯỚNG CHUYỂN MÀN THỐNG NHẤT CHUẨN LỄ TÂN (ẢNH 5) -->
+            <!-- THANH DẪN HƯỚNG CHUYỂN MÀN THỐNG NHẤT CHUẨN LỄ TÂN -->
             <nav class="portal-stepper-card" data-reception-stepper aria-label="Quy trình quản lý hồ sơ gia đình">
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     <span class="reception-step-pill is-active" aria-current="step">
                         <span class="badge">1</span>
                         <span>Hồ sơ sức khỏe gia đình</span>
-                        <span class="rc-step-count" th:text="${#lists.size(records)}">1</span>
                     </span>
                     <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
                     <a th:href="@{/portal/records/new}" class="reception-step-pill">
                         <span class="badge">2</span>
                         <span>Thêm người phụ thuộc</span>
-                    </a>
-                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
-                    <a th:href="@{/portal/appointments}" class="reception-step-pill">
-                        <span class="badge">3</span>
-                        <span>Quản lý lịch hẹn khám</span>
                     </a>
                 </div>
             </nav>
@@ -170,9 +164,9 @@
                                 <div class="family-info-item">
                                     <span class="info-label"><i class="bi bi-gender-ambiguous"></i>Giới tính</span>
                                     <span class="info-value">
-                                        <i th:if="${record.gender == 'Nữ' or record.gender == 'Female'}" class="bi bi-gender-female text-danger me-1"></i>
-                                        <i th:unless="${record.gender == 'Nữ' or record.gender == 'Female'}" class="bi bi-gender-male text-primary me-1"></i>
-                                        <span th:text="${record.gender != null ? record.gender : 'Chưa cập nhật'}">Nam</span>
+                                        <i th:if="${record.gender == 'Nữ' or record.gender == 'Female' or record.gender == 'FEMALE'}" class="bi bi-gender-female text-danger me-1"></i>
+                                        <i th:unless="${record.gender == 'Nữ' or record.gender == 'Female' or record.gender == 'FEMALE'}" class="bi bi-gender-male text-primary me-1"></i>
+                                        <span th:text="${record.gender == 'MALE' or record.gender == 'Nam' ? 'Nam' : (record.gender == 'FEMALE' or record.gender == 'Nữ' or record.gender == 'Female' ? 'Nữ' : (record.gender == 'OTHER' or record.gender == 'Khác' ? 'Khác' : 'Chưa cập nhật'))}">Nam</span>
                                     </span>
                                 </div>
                                 <div class="family-info-item">
@@ -282,9 +276,9 @@
                                     th:text="${record.dob != null ? #temporals.format(record.dob, 'dd/MM/yyyy') : '—'}">20/05/1995</td>
                                 <td class="text-center" data-col="gender">
                                     <span class="d-inline-flex align-items-center gap-1 fw-semibold">
-                                        <i th:if="${record.gender == 'Nữ' or record.gender == 'Female'}" class="bi bi-gender-female text-danger"></i>
-                                        <i th:unless="${record.gender == 'Nữ' or record.gender == 'Female'}" class="bi bi-gender-male text-primary"></i>
-                                        <span th:text="${record.gender != null ? record.gender : '—'}">Nam</span>
+                                        <i th:if="${record.gender == 'Nữ' or record.gender == 'Female' or record.gender == 'FEMALE'}" class="bi bi-gender-female text-danger"></i>
+                                        <i th:unless="${record.gender == 'Nữ' or record.gender == 'Female' or record.gender == 'FEMALE'}" class="bi bi-gender-male text-primary"></i>
+                                        <span th:text="${record.gender == 'MALE' or record.gender == 'Nam' ? 'Nam' : (record.gender == 'FEMALE' or record.gender == 'Nữ' or record.gender == 'Female' ? 'Nữ' : (record.gender == 'OTHER' or record.gender == 'Khác' ? 'Khác' : '—'))}">Nam</span>
                                     </span>
                                 </td>
                                 <td class="fw-semibold text-dark" data-col="phone"

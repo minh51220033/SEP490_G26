@@ -107,6 +107,24 @@ public class ProfileController {
 
     private static final Pattern PHONE_PATTERN = Pattern.compile("^0\\d{9,10}$");
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.security.UrlIdCodec urlIdCodec = com.cvdcms.security.UrlIdCodec.shared();
+
+    private com.cvdcms.security.UrlIdCodec codec() {
+        return urlIdCodec != null ? urlIdCodec : com.cvdcms.security.UrlIdCodec.shared();
+    }
+
+    private Long resolveProfileId(String profileRef, Long fallbackProfileId) {
+        if (profileRef != null && !profileRef.isBlank()) {
+            try {
+                return codec().decodePatientOrThrow(profileRef.trim());
+            } catch (Exception ignored) {
+                return null;
+            }
+        }
+        return fallbackProfileId;
+    }
+
     /**
      * Đồng bộ hai chiều giữa patient_profiles và account_patient_profiles
      * để dữ liệu giữa /profile và /portal/records luôn nhất quán.
@@ -258,6 +276,13 @@ public class ProfileController {
         }
         model.addAttribute("patientProfiles", patientProfiles);
         model.addAttribute("defaultPatientProfile", defaultPatientProfile);
+        java.util.Map<Long, String> profileTokens = new java.util.LinkedHashMap<>();
+        for (PatientProfile p : patientProfiles) {
+            if (p != null && p.getProfileId() != null) {
+                profileTokens.put(p.getProfileId(), codec().encodePatient(p.getProfileId()));
+            }
+        }
+        model.addAttribute("profileTokens", profileTokens);
 
         // Xác định tên hiển thị trên Topbar & Hero Banner
         String displayName = user.getUsername();
@@ -381,6 +406,13 @@ public class ProfileController {
         } else if (model.containsAttribute("profileSuccess")) {
             model.addAttribute("success", model.asMap().get("profileSuccess"));
         }
+        Object err = session.getAttribute("profileError");
+        if (err != null) {
+            model.addAttribute("error", err);
+            session.removeAttribute("profileError");
+        } else if (model.containsAttribute("profileError")) {
+            model.addAttribute("error", model.asMap().get("profileError"));
+        }
 
         return "profile/profile";
     }
@@ -393,6 +425,7 @@ public class ProfileController {
     @GetMapping("/profile/edit")
     @Transactional
     public String editProfile(
+            @RequestParam(value = "profileRef", required = false) String profileRef,
             @RequestParam(value = "profileId", required = false) Long profileId,
             HttpSession session,
             Model model) {
@@ -404,7 +437,7 @@ public class ProfileController {
             return "redirect:/login";
         }
 
-        loadEditProfileData(user, profileId, session, model);
+        loadEditProfileData(user, resolveProfileId(profileRef, profileId), session, model);
         return "profile/edit";
     }
 
@@ -1037,24 +1070,26 @@ public class ProfileController {
 
         if (profile == null) {
             session.setAttribute(
-                    "profileSuccess",
+                    "profileError",
                     "Không tìm thấy hồ sơ hoặc bạn không có quyền chỉnh sửa.");
             return "redirect:/profile";
         }
 
+        boolean isDefaultProfile = Boolean.TRUE.equals(profile.getIsDefault());
+        String normalizedGender = normalizeProfileGender(gender);
         if (fullName.isBlank()
                 || fullName.length() > 100
-                || gender.isBlank()
-                || gender.length() > 20
-                || phoneNumber.isBlank()
-                || !PHONE_PATTERN.matcher(phoneNumber).matches()
+                || !fullName.matches(".*\\p{L}.*")
+                || normalizedGender == null
+                || (isDefaultProfile && phoneNumber.isBlank())
+                || (!phoneNumber.isBlank() && !PHONE_PATTERN.matcher(phoneNumber).matches())
                 || address.isBlank()
                 || address.length() > 255
                 || hasUnderlyingDisease == null) {
 
             model.addAttribute(
                     "error",
-                    "Vui lòng nhập đầy đủ thông tin hợp lệ (SĐT gồm 10–11 chữ số bắt đầu bằng 0).");
+                    "Vui lòng nhập đầy đủ thông tin hợp lệ (Họ tên có chữ cái, Giới tính hợp lệ, SĐT gồm 10–11 chữ số bắt đầu bằng 0 nếu có).");
             loadEditProfileData(user, profileId, session, model);
             return "profile/edit";
         }
@@ -1086,8 +1121,19 @@ public class ProfileController {
 
             profile.setFullName(fullName);
             profile.setDob(dob);
-            profile.setGender(gender);
-            profile.setPhoneNumber(phoneNumber);
+            profile.setGender(normalizedGender);
+            if (phoneNumber.isBlank()) {
+                profile.setPhoneNumber(null);
+            } else {
+                boolean phoneTaken = patientProfileRepository.findByPhoneNumber(phoneNumber).stream()
+                        .anyMatch(other -> !other.getProfileId().equals(profile.getProfileId()));
+                if (phoneTaken) {
+                    profile.setPhoneNumber(null);
+                    profile.setGuardianPhone(phoneNumber);
+                } else {
+                    profile.setPhoneNumber(phoneNumber);
+                }
+            }
             profile.setAddress(address);
             profile.setHasUnderlyingDisease(hasUnderlyingDisease);
             profile.setUnderlyingDiseaseDetails(
@@ -1168,7 +1214,8 @@ public class ProfileController {
             @RequestParam("fullName") String fullName,
             @RequestParam(value = "dob", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dob,
             @RequestParam("gender") String gender,
-            @RequestParam("phoneNumber") String phoneNumber,
+            @RequestParam(value = "phoneNumber", required = false) String phoneNumber,
+            @RequestParam(value = "guardianRelationship", required = false) String guardianRelationship,
             @RequestParam("address") String address,
             @RequestParam("hasUnderlyingDisease") Boolean hasUnderlyingDisease,
             @RequestParam(value = "underlyingDiseaseDetails", required = false) String underlyingDiseaseDetails,
@@ -1211,18 +1258,24 @@ public class ProfileController {
                 ? ""
                 : underlyingDiseaseDetails.trim();
 
+        String normalizedGender = normalizeProfileGender(gender);
+        String effectivePhone = phoneNumber.isBlank()
+                ? (user.getPhoneNumber() != null ? user.getPhoneNumber().trim() : "")
+                : phoneNumber;
+
         if (fullName.isBlank()
                 || fullName.length() > 100
-                || gender.isBlank()
-                || phoneNumber.isBlank()
-                || !PHONE_PATTERN.matcher(phoneNumber).matches()
+                || !fullName.matches(".*\\p{L}.*")
+                || normalizedGender == null
+                || effectivePhone.isBlank()
+                || !PHONE_PATTERN.matcher(effectivePhone).matches()
                 || address.isBlank()
                 || address.length() > 255
                 || hasUnderlyingDisease == null) {
 
             model.addAttribute(
                     "error",
-                    "Vui lòng nhập đầy đủ và kiểm tra lại thông tin (SĐT bắt đầu bằng 0, gồm 10–11 chữ số).");
+                    "Vui lòng nhập đầy đủ và kiểm tra lại thông tin (Họ tên có chữ cái, Giới tính hợp lệ, SĐT bắt đầu bằng 0 gồm 10–11 chữ số).");
             return "profile/add-patient";
         }
 
@@ -1249,17 +1302,22 @@ public class ProfileController {
             String avatarUrl = saveAvatar(avatar);
             Long branchId = effectiveBranch.getBranchId();
 
-            patientProfileService.createProfile(
+            PatientProfile created = patientProfileService.createProfile(
                     user,
                     fullName,
                     dob,
-                    gender,
+                    normalizedGender,
                     phoneNumber,
                     address,
                     branchId,
                     hasUnderlyingDisease,
                     underlyingDiseaseDetails,
                     avatarUrl);
+            String rel = normalizeRelationshipChoice(guardianRelationship);
+            if (rel != null && created != null) {
+                created.setGuardianRelationship(rel);
+                patientProfileRepository.save(created);
+            }
 
             session.setAttribute(
                     "profileSuccess",
@@ -1276,6 +1334,30 @@ public class ProfileController {
         }
 
         return "profile/add-patient";
+    }
+
+    private String normalizeProfileGender(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        return switch (raw.trim().toUpperCase(java.util.Locale.ROOT)) {
+            case "MALE", "NAM", "M" -> "MALE";
+            case "FEMALE", "NỮ", "NU", "F" -> "FEMALE";
+            case "OTHER", "KHÁC", "KHAC" -> "OTHER";
+            default -> null;
+        };
+    }
+
+    private String normalizeRelationshipChoice(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        return switch (raw.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "con", "con cái", "con trai", "con gái" -> "Con";
+            case "bố", "cha" -> "Bố";
+            case "mẹ" -> "Mẹ";
+            case "vợ / chồng", "vợ/chồng" -> "Vợ / Chồng";
+            case "ông / bà", "ông/bà" -> "Ông / Bà";
+            case "anh / chị / em", "anh/chị/em" -> "Anh / Chị / Em";
+            case "người thân khác" -> "Người thân khác";
+            default -> null;
+        };
     }
 
     // =========================================================

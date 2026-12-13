@@ -112,27 +112,38 @@
                             </div>
                             <div>
                                 <label class="form-label fw-semibold">Ngày sinh</label>
-                                <input type="date" name="dob" class="form-control">
+                                <input type="date" name="dob" class="form-control"
+                                       th:attr="max=${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}">
                             </div>
                             <div>
                                 <label class="form-label fw-semibold">Giới tính <span class="text-danger">*</span></label>
                                 <select name="gender" class="form-select" required>
                                     <option value="">-- Chọn giới tính --</option>
-                                    <option value="Nam">Nam</option>
-                                    <option value="Nữ">Nữ</option>
-                                    <option value="Khác">Khác</option>
+                                    <option value="MALE">Nam</option>
+                                    <option value="FEMALE">Nữ</option>
+                                    <option value="OTHER">Khác</option>
                                 </select>
                             </div>
                             <div>
-                                <label class="form-label fw-semibold">Số điện thoại liên hệ <span class="text-danger">*</span></label>
+                                <label class="form-label fw-semibold">Mối quan hệ với chủ tài khoản</label>
+                                <select name="guardianRelationship" class="form-select">
+                                    <option value="Con">Con</option>
+                                    <option value="Bố">Bố</option>
+                                    <option value="Mẹ">Mẹ</option>
+                                    <option value="Vợ / Chồng">Vợ / Chồng</option>
+                                    <option value="Ông / Bà">Ông / Bà</option>
+                                    <option value="Anh / Chị / Em">Anh / Chị / Em</option>
+                                    <option value="Người thân khác">Người thân khác</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="form-label fw-semibold">Số điện thoại riêng (nếu có)</label>
                                 <input type="text"
                                        name="phoneNumber"
                                        class="form-control"
-                                       th:value="${user != null ? user.phoneNumber : ''}"
-                                       pattern="^0\d{9,10}$"
+                                       pattern="0[0-9]{9,10}"
                                        maxlength="11"
-                                       placeholder="0901234567"
-                                       required>
+                                       placeholder="Để trống nếu dùng SĐT chủ hộ">
                             </div>
                             <div style="grid-column: 1 / -1;">
                                 <label class="form-label fw-semibold">Địa chỉ thường trú <span class="text-danger">*</span></label>

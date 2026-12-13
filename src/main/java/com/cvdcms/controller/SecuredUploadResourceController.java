@@ -278,7 +278,7 @@ public class SecuredUploadResourceController {
             List<MedicalAttachment> results = entityManager.createQuery(
                             "SELECT p FROM MedicalAttachment p " +
                                     "LEFT JOIN FETCH p.patientProfile pp " +
-                                    "LEFT JOIN FETCH pp.user " +
+                                    "LEFT JOIN FETCH pp.ownerUser " +
                                     "LEFT JOIN FETCH pp.preferredBranch " +
                                     "LEFT JOIN FETCH p.visit v " +
                                     "LEFT JOIN FETCH v.branch " +
@@ -349,18 +349,26 @@ public class SecuredUploadResourceController {
                 : null;
 
         if (isPatient && !isAuthorizedStaff) {
-            if (syncLog == null || meta == null) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập phim X-quang này.");
+            Long ownerUserId = null;
+            if (meta != null) {
+                ownerUserId = meta.getMatchedUserId();
+                if (ownerUserId == null && patientProfileRepository != null && meta.getMatchedProfileId() != null) {
+                    PatientProfile matchedProfile = patientProfileRepository.findById(meta.getMatchedProfileId()).orElse(null);
+                    ownerUserId = (matchedProfile != null && matchedProfile.getUser() != null)
+                            ? matchedProfile.getUser().getUserId()
+                            : null;
+                }
             }
-            Long ownerUserId = meta.getMatchedUserId();
-            if (ownerUserId == null && patientProfileRepository != null && meta.getMatchedProfileId() != null) {
-                PatientProfile matchedProfile = patientProfileRepository.findById(meta.getMatchedProfileId()).orElse(null);
-                ownerUserId = (matchedProfile != null && matchedProfile.getUser() != null)
-                        ? matchedProfile.getUser().getUserId()
-                        : null;
-            }
-            if (ownerUserId == null && (meta.getMatchedProfileId() == null && meta.getMatchedUserId() == null)) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập phim X-quang này.");
+            if (ownerUserId == null) {
+                MedicalAttachment att = findAttachmentByImageUrl(imageUrl);
+                if (att != null) {
+                    PatientProfile attProfile = att.getPatientProfile() != null
+                            ? att.getPatientProfile()
+                            : (att.getVisit() != null ? att.getVisit().getPatientProfile() : null);
+                    if (attProfile != null && attProfile.getOwnerUser() != null) {
+                        ownerUserId = attProfile.getOwnerUser().getUserId();
+                    }
+                }
             }
             if (ownerUserId == null || !effectiveUser.getUserId().equals(ownerUserId)) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Bệnh nhân chỉ được xem phim X-quang thuộc hồ sơ cá nhân của mình.");
@@ -397,5 +405,24 @@ public class SecuredUploadResourceController {
             }
         }
         return null;
+    }
+
+    private MedicalAttachment findAttachmentByImageUrl(String imageUrl) {
+        if (entityManager == null || imageUrl == null || imageUrl.isBlank()) {
+            return null;
+        }
+        List<MedicalAttachment> results = entityManager.createQuery(
+                        "SELECT p FROM MedicalAttachment p " +
+                                "LEFT JOIN FETCH p.patientProfile pp " +
+                                "LEFT JOIN FETCH pp.ownerUser " +
+                                "LEFT JOIN FETCH p.visit v " +
+                                "LEFT JOIN FETCH v.patientProfile vp " +
+                                "LEFT JOIN FETCH vp.ownerUser " +
+                                "WHERE p.fileUrl = :imageUrl " +
+                                "ORDER BY p.createdAt DESC", MedicalAttachment.class)
+                .setParameter("imageUrl", imageUrl)
+                .setMaxResults(1)
+                .getResultList();
+        return results.isEmpty() ? null : results.get(0);
     }
 }

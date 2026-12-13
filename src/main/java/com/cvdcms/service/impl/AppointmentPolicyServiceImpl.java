@@ -261,6 +261,10 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
         }
 
         for (Appointment existing : dayMatches) {
+            if (existing.getPreferredSession() != null && existing.getPreferredSession() != session) {
+                // Cho phép bệnh nhân đặt lịch thứ 2 khác buổi trong cùng ngày (ví dụ Sáng + Chiều).
+                continue;
+            }
             if (existing.getStatus() == AppointmentStatus.CHECKED_IN && visitRepository != null) {
                 if (apptsWithOnlyCancelledVisits.contains(existing.getAppointmentId())) {
                     continue;
@@ -277,7 +281,7 @@ public class AppointmentPolicyServiceImpl implements AppointmentPolicyService {
                     ? "hôm nay (" + date.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ")"
                     : "ngày " + date.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
             String codeSuffix = existing.getAppointmentCode() != null ? " (Mã " + existing.getAppointmentCode() + ")" : "";
-            String msg = "Người khám này đã có lịch hẹn chưa hoàn thành trong " + dateText
+            String msg = "Người khám này đã có lịch hẹn chưa hoàn thành trong buổi khám này (" + dateText
                     + " tại " + existingBranchName + codeSuffix
                     + ". Vui lòng hoàn thành hoặc hủy lịch hẹn hiện tại trước khi đặt lịch mới.";
             return new PatientSessionConflict(true, existing.getAppointmentId(), existing.getAppointmentCode(), existingBranchName, msg);

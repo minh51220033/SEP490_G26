@@ -414,7 +414,7 @@
                             <h2 class="pe-card__title">
                                 <i class="bi bi-person-gear"></i> Thông tin liên hệ Tài khoản đăng nhập
                             </h2>
-                            <span th:if="${!isRootAdmin}"
+                            <span th:if="${staffProfile != null and !isRootAdmin}"
                                 class="badge bg-info-subtle text-info border border-info-subtle"
                                 style="font-size: 12px;">
                                 <i class="bi bi-link-45deg me-1"></i>Tự động đồng bộ sang hồ sơ chuyên môn
@@ -463,9 +463,13 @@
 
                                 <div
                                     class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-3 border-top">
-                                    <span th:if="${!isRootAdmin}" class="small text-muted" style="font-size: 12px;">
+                                    <span th:if="${staffProfile != null and !isRootAdmin}" class="small text-muted" style="font-size: 12px;">
                                         <i class="bi bi-shield-check text-success me-1"></i>Thay đổi Email/SĐT sẽ đồng
                                         bộ trực tiếp sang hồ sơ nhân sự tương ứng.
+                                    </span>
+                                    <span th:if="${staffProfile == null and !isRootAdmin}" class="small text-muted" style="font-size: 12px;">
+                                        <i class="bi bi-shield-check text-success me-1"></i>Thông tin dùng để nhận
+                                        thông báo lịch hẹn và kết quả khám.
                                     </span>
                                     <span th:if="${isRootAdmin}" class="small text-muted" style="font-size: 12px;">
                                         <i class="bi bi-shield-check text-success me-1"></i>Email và số điện thoại dùng
@@ -685,25 +689,27 @@
                                         <div class="col-md-6">
                                             <label class="pe-label">Ngày sinh</label>
                                             <input type="date" name="dob" class="pe-input"
+                                                th:attr="max=${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}"
                                                 th:value="${patientProfile.dob != null ? #temporals.format(patientProfile.dob, 'yyyy-MM-dd') : ''}">
                                         </div>
                                         <div class="col-md-6">
                                             <label class="pe-label">Giới tính <span class="text-danger">*</span></label>
                                             <select name="gender" class="pe-select" required>
-                                                <option value="Nam" th:selected="${patientProfile.gender == 'Nam'}">Nam
+                                                <option value="MALE" th:selected="${patientProfile.gender == 'MALE' or patientProfile.gender == 'Nam'}">Nam
                                                 </option>
-                                                <option value="Nữ" th:selected="${patientProfile.gender == 'Nữ'}">Nữ
+                                                <option value="FEMALE" th:selected="${patientProfile.gender == 'FEMALE' or patientProfile.gender == 'Nữ'}">Nữ
                                                 </option>
-                                                <option value="Khác" th:selected="${patientProfile.gender == 'Khác'}">
+                                                <option value="OTHER" th:selected="${patientProfile.gender == 'OTHER' or patientProfile.gender == 'Khác'}">
                                                     Khác</option>
                                             </select>
                                         </div>
                                         <div class="col-md-6">
-                                            <label class="pe-label">Số điện thoại hồ sơ <span
+                                            <label class="pe-label">Số điện thoại hồ sơ <span th:if="${patientProfile.isDefault}"
                                                     class="text-danger">*</span></label>
                                             <input type="text" name="phoneNumber" class="pe-input"
-                                                th:value="${patientProfile.phoneNumber}" pattern="^0\d{9,10}$"
-                                                maxlength="11" required>
+                                                th:value="${patientProfile.phoneNumber}" pattern="0[0-9]{9,10}"
+                                                maxlength="11" placeholder="Để trống nếu chưa có SĐT riêng"
+                                                th:required="${patientProfile.isDefault}">
                                         </div>
                                         <div class="col-md-6">
                                             <label class="pe-label">Địa chỉ thường trú <span

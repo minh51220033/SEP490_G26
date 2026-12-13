@@ -491,7 +491,7 @@
                         <div class="pf-info-item" th:if="${!isRootAdmin and staffProfile == null}">
                             <div class="pf-info-item__label"><i class="bi bi-gender-ambiguous"></i> Giới tính</div>
                             <div class="pf-info-item__val"
-                                 th:text="${profileGender != null ? profileGender : 'Chưa cập nhật'}">Nam</div>
+                                 th:text="${profileGender == 'MALE' or profileGender == 'Nam' ? 'Nam' : (profileGender == 'FEMALE' or profileGender == 'Nữ' ? 'Nữ' : (profileGender == 'OTHER' or profileGender == 'Khác' ? 'Khác' : (profileGender != null ? profileGender : 'Chưa cập nhật')))}">Nam</div>
                         </div>
 
                         <!-- Hàng 3 - Cột 3: Đăng nhập gần nhất -->
@@ -581,7 +581,7 @@
                         <div class="pf-info-item">
                             <div class="pf-info-item__label"><i class="bi bi-gender-ambiguous"></i> Giới tính</div>
                             <div class="pf-info-item__val"
-                                 th:text="${profileGender != null ? profileGender : 'Chưa cập nhật'}">Nam</div>
+                                 th:text="${profileGender == 'MALE' or profileGender == 'Nam' ? 'Nam' : (profileGender == 'FEMALE' or profileGender == 'Nữ' ? 'Nữ' : (profileGender == 'OTHER' or profileGender == 'Khác' ? 'Khác' : (profileGender != null ? profileGender : 'Chưa cập nhật')))}">Nam</div>
                         </div>
 
                         <!-- Cột 4: Chuyên môn / Chuyên khoa (chỉ hiển thị cho Bác sĩ) -->
@@ -720,7 +720,7 @@
                                     </div>
                                     <div class="pf-pcard__row">
                                         <span><i class="bi bi-gender-ambiguous me-1"></i>Giới tính:</span>
-                                        <span th:text="${p.gender}">Nam</span>
+                                        <span th:text="${p.gender == 'MALE' or p.gender == 'Nam' ? 'Nam' : (p.gender == 'FEMALE' or p.gender == 'Nữ' ? 'Nữ' : (p.gender == 'OTHER' or p.gender == 'Khác' ? 'Khác' : (p.gender != null ? p.gender : 'Chưa cập nhật')))}">Nam</span>
                                     </div>
                                     <div class="pf-pcard__row">
                                         <span><i class="bi bi-telephone me-1"></i>Số điện thoại:</span>
@@ -749,7 +749,7 @@
                                 <a th:href="@{/portal/records}" class="btn btn-xs btn-outline-secondary" style="font-size:12px; padding: 4px 10px;">
                                     <i class="bi bi-journal-medical me-1"></i>Xem bệnh án
                                 </a>
-                                <a th:href="@{/profile/edit(profileId=${p.profileId})}" class="btn btn-xs btn-outline-primary" style="font-size:12px; padding: 4px 10px;">
+                                <a th:href="@{/profile/edit(profileRef=${profileTokens[p.profileId]})}" class="btn btn-xs btn-outline-primary" style="font-size:12px; padding: 4px 10px;">
                                     <i class="bi bi-pencil-square me-1"></i>Sửa hồ sơ
                                 </a>
                             </div>

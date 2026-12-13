@@ -151,12 +151,27 @@ public class PatientProfileServiceImpl implements PatientProfileService {
 
         PatientProfile profile = new PatientProfile();
         profile.setUser(user);
+        profile.setPatientCode("BN" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase());
         profile.setFullName(fullName.trim());
         profile.setDob(dob);
-        profile.setGender(gender.trim());
-        profile.setPhoneNumber(profilePhone.trim());
+        String gNorm = gender == null ? "OTHER" : gender.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("NAM".equals(gNorm) || "MALE".equals(gNorm) || "M".equals(gNorm)) {
+            profile.setGender("MALE");
+        } else if ("NỮ".equals(gNorm) || "NU".equals(gNorm) || "FEMALE".equals(gNorm) || "F".equals(gNorm)) {
+            profile.setGender("FEMALE");
+        } else {
+            profile.setGender("OTHER");
+        }
+        String trimmedPhone = profilePhone.trim();
+        if (!patientProfileRepository.findByPhoneNumber(trimmedPhone).isEmpty()) {
+            profile.setPhoneNumber(null);
+            profile.setGuardianPhone(trimmedPhone);
+        } else {
+            profile.setPhoneNumber(trimmedPhone);
+        }
         profile.setAddress(address.trim());
         profile.setPreferredBranch(branch);
+        profile.setAccessType(firstProfile ? "SELF" : "DEPENDENT");
 
         profile.setHasUnderlyingDisease(hasDisease);
         profile.setUnderlyingDiseaseDetails(
