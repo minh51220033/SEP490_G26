@@ -37,7 +37,7 @@
                         </div>
                         <div>
                             <h5 class="modal-title fw-bold text-dark mb-0 fs-6" id="reExamBookingModalLabel">
-                                Hẹn tái khám sau điều trị (SCR-18.1)
+                                Hẹn tái khám sau điều trị
                             </h5>
                             <div class="df-meta-tertiary">
                                 Lập lịch tái khám, kiểm tra vết thương, dặn dò &amp; phân công nhắc hẹn CSKH
@@ -59,7 +59,7 @@
                                 <div class="df-meta-tertiary df-num">
                                     <span th:text="${'Mã KH: ' + (patient != null ? patient.patientCode : '---')}">Mã KH</span>
                                     <span class="mx-1">·</span>
-                                    <span th:text="${'SĐT: ' + (patient != null ? patient.phoneNumber : '---')}">SĐT</span>
+                                    <span th:text="${'SĐT: ' + (patient != null and patient.phoneNumber != null and !#strings.isEmpty(patient.phoneNumber) ? patient.phoneNumber : '---')}">SĐT</span>
                                 </div>
                             </div>
                         </div>
@@ -295,7 +295,7 @@
                 if (carePanel) carePanel.classList.add('d-none');
             } else {
                 if (titleEl) {
-                    titleEl.textContent = 'Hẹn tái khám sau điều trị (SCR-18.1)';
+                    titleEl.textContent = 'Hẹn tái khám sau điều trị';
                 }
                 if (submitBtn) {
                     submitBtn.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Xác nhận đặt hẹn tái khám';
@@ -605,6 +605,11 @@
                 }
             }
 
+            const tabAppointmentsBadge = document.getElementById('tabBadge-tab-appointments');
+            if (tabAppointmentsBadge) {
+                tabAppointmentsBadge.textContent = String(list ? list.length : 0);
+            }
+
             // Đồng bộ bảng chính trên tab Lịch hẹn & Kế hoạch tái khám
             const mainTbody = document.getElementById('reExaminationsTableBody');
             if (mainTbody) {
@@ -731,6 +736,13 @@
                     const url = `/api/doctor/re-examinations/${editingReExamId}/reschedule?newDate=${encodeURIComponent(dateInput.value)}&newTime=${encodeURIComponent(timeVal)}&session=${encodeURIComponent(sessionVal)}`;
                     res = await fetch(url, { method: 'PUT' });
                 } else {
+                    const reasonVal = (document.getElementById('reExamReasonInput')?.value || '').trim();
+                    if (!reasonVal) {
+                        const msg = 'Vui lòng nhập nội dung / lý do hẹn tái khám!';
+                        if (typeof showToast === 'function') showToast(msg, true); else alert(msg);
+                        document.getElementById('reExamReasonInput')?.focus();
+                        return;
+                    }
                     const payload = {
                         patientProfileId: patientId,
                         visitId: currentVisitId,
@@ -739,7 +751,7 @@
                         appointmentDate: dateInput.value,
                         preferredSession: sessionVal,
                         expectedTime: timeVal,
-                        followupReason: document.getElementById('reExamReasonInput')?.value || 'Tái khám sau điều trị',
+                        followupReason: reasonVal,
                         createCareTask: document.getElementById('reExamCareTaskCheck')?.checked || false,
                         careTaskNotes: currentVisitId ? ('Được tạo từ ca khám #' + currentVisitId) : ''
                     };

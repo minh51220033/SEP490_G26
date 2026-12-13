@@ -876,7 +876,11 @@ public class DiagnosisController {
         model.addAttribute("generalExam", generalExam);
 
         //  Attributes
+        List<PerformedServiceResponseDTO> allPatientPerformedServices = (visit.getPatientProfile() != null && visit.getPatientProfile().getProfileId() != null)
+                ? performedServiceService.getPerformedServicesByProfileId(visit.getPatientProfile().getProfileId())
+                : performedServices;
         model.addAttribute("performedServices", performedServices);
+        model.addAttribute("allPatientPerformedServices", allPatientPerformedServices);
         model.addAttribute("activeServices", activeServices);
         String activeServicesJson = "[]";
         try {

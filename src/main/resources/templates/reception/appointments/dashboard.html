@@ -634,17 +634,59 @@
                                 </div>
                             </div>
 
-                            <!-- Modal Footer: Nút Sửa lịch hẹn & Nút Đóng rộng rãi, thoáng mắt -->
-                            <div class="modal-footer bg-light px-4 py-2 border-top d-flex justify-content-end gap-3">
+                            <!-- Modal Footer: Nút Lịch sử thay đổi (góc trái) & Cụm Sửa / Đóng (góc phải) -->
+                            <div class="modal-footer bg-light px-4 py-2 border-top d-flex justify-content-between align-items-center gap-2">
                                 <button type="button"
-                                    class="btn btn-outline-primary px-4 py-2 fw-semibold rounded-3 bg-white"
-                                    id="btnDetailOpenEdit">
-                                    <i class="bi bi-pencil-square me-1"></i>Sửa / Đổi lịch hẹn
+                                    class="btn btn-outline-secondary btn-sm px-3 py-2 fw-semibold rounded-3 bg-white d-inline-flex align-items-center gap-2"
+                                    id="btnDetailOpenHistory"
+                                    data-bs-toggle="offcanvas"
+                                    data-bs-target="#appointmentHistoryDrawer"
+                                    aria-controls="appointmentHistoryDrawer">
+                                    <i class="bi bi-clock-history text-primary"></i>
+                                    <span>Lịch sử thay đổi</span>
+                                    <span id="detailHistoryCountBadge"
+                                        class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle d-none">0</span>
                                 </button>
-                                <button type="button" class="btn btn-secondary px-4 py-2 fw-medium rounded-3"
-                                    data-bs-dismiss="modal">Đóng</button>
+                                <div class="d-flex align-items-center gap-3">
+                                    <button type="button"
+                                        class="btn btn-outline-primary px-4 py-2 fw-semibold rounded-3 bg-white"
+                                        id="btnDetailOpenEdit">
+                                        <i class="bi bi-pencil-square me-1"></i>Sửa / Đổi lịch hẹn
+                                    </button>
+                                    <button type="button" class="btn btn-secondary px-4 py-2 fw-medium rounded-3"
+                                        data-bs-dismiss="modal">Đóng</button>
+                                </div>
                             </div>
                         </div>
+                    </div>
+                </div>
+
+                <!-- OFFCANVAS DRAWER PHỤ: LỊCH SỬ THAY ĐỔI & TIẾN TRÌNH (MỞ TỪ FOOTER MODAL CHI TIẾT) -->
+                <div class="offcanvas offcanvas-end shadow-lg border-start" tabindex="-1"
+                    id="appointmentHistoryDrawer" aria-labelledby="appointmentHistoryDrawerLabel"
+                    style="width: 440px; max-width: 95vw; z-index: 1065;">
+                    <div class="offcanvas-header border-bottom bg-light px-4 py-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi bi-clock-history text-primary fs-5"></i>
+                            <div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <h6 class="offcanvas-title fw-bold text-dark mb-0" id="appointmentHistoryDrawerLabel">Lịch sử thay đổi</h6>
+                                    <span id="detailHistoryDrawerCode" class="badge bg-white text-primary border font-monospace">#LH...</span>
+                                </div>
+                                <small class="text-muted">Toàn bộ vết cập nhật, chuyển trạng thái &amp; ghi chú</small>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Đóng"></button>
+                    </div>
+                    <div class="offcanvas-body p-4 bg-white">
+                        <div id="detailHistoryLoading" class="text-center text-muted py-5 small d-none">
+                            <div class="spinner-border spinner-border-sm text-primary me-2"></div>Đang tải lịch sử thay đổi...
+                        </div>
+                        <div id="detailHistoryEmpty" class="cal-shift-empty d-none">
+                            <i class="bi bi-clock-history fs-4 text-secondary opacity-50 mb-1"></i>
+                            <span>Chưa có lịch sử chỉnh sửa nào cho phiếu hẹn này.</span>
+                        </div>
+                        <ul id="detailHistoryTimeline" class="rc-history-timeline list-unstyled mb-0 d-none"></ul>
                     </div>
                 </div>
 
@@ -717,6 +759,34 @@
                                                     </div>
                                                     <button type="button" class="btn-close btn-close-sm"
                                                         id="clearSelectedPatientBtn" aria-label="Bỏ chọn"></button>
+                                                </div>
+                                                <!-- Thẻ thông tin hồ sơ đã lưu của khách hàng cũ -->
+                                                <div id="selectedPatientInfoCard"
+                                                    class="border rounded-3 p-3 mt-2 bg-light small"
+                                                    style="display: none; border-color: #dbeafe !important;">
+                                                    <div id="selectedPatientAllergyBanner"
+                                                        class="alert alert-danger py-2 px-3 mb-2 rounded-2 d-none d-flex align-items-center gap-2 small fw-semibold">
+                                                        <i class="bi bi-exclamation-triangle-fill"></i>
+                                                        <span id="selectedPatientAllergyText"></span>
+                                                    </div>
+                                                    <div class="row g-2">
+                                                        <div class="col-6">
+                                                            <div class="text-muted" style="font-size: 11px;">NGÀY SINH &amp; TUỔI</div>
+                                                            <div class="fw-semibold text-dark" id="selectedPatientDob">—</div>
+                                                        </div>
+                                                        <div class="col-6">
+                                                            <div class="text-muted" style="font-size: 11px;">GIỚI TÍNH</div>
+                                                            <div class="fw-semibold text-dark" id="selectedPatientGender">—</div>
+                                                        </div>
+                                                        <div class="col-12">
+                                                            <div class="text-muted" style="font-size: 11px;">SỐ ĐIỆN THOẠI</div>
+                                                            <div class="fw-semibold text-primary font-monospace" id="selectedPatientPhone">—</div>
+                                                        </div>
+                                                        <div class="col-12">
+                                                            <div class="text-muted" style="font-size: 11px;">ĐỊA CHỈ</div>
+                                                            <div class="fw-medium text-dark" id="selectedPatientAddress">—</div>
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             </div>
 
@@ -911,14 +981,12 @@
                                                 </div>
                                             </div>
 
-                                            <!-- Điều phối bác sĩ tự động (Thác nước) -->
+                                            <!-- Bác sĩ phụ trách -->
                                             <div class="mb-3">
-                                                <label class="form-label small fw-semibold text-dark mb-1 text-uppercase">ĐIỀU PHỐI BÁC SĨ</label>
-                                                <div class="rounded-3 border px-3 py-2 bg-light-subtle d-flex align-items-center gap-2"
-                                                     style="border-color: #cbd5e1 !important; background-color: #f8fafc;">
-                                                    <i class="bi bi-diagram-3-fill text-primary"></i>
-                                                    <div class="small text-dark fw-medium">Tự động điều phối theo mô hình thác nước (bác sĩ trống ghế gọi lượt kế tiếp khi check-in)</div>
-                                                </div>
+                                                <label for="modalDoctorId" class="form-label small fw-semibold text-dark mb-1 text-uppercase">BÁC SĨ PHỤ TRÁCH</label>
+                                                <select id="modalDoctorId" class="form-select form-select-sm py-2 px-3 rounded-3">
+                                                    <option value="">Tự động điều phối (bất kỳ bác sĩ trực)</option>
+                                                </select>
                                                 <small id="modalDoctorHelp" class="form-text text-muted d-block mt-1"
                                                     style="font-size: 11.5px;">Đang kiểm tra ca khám và bác sĩ trực...</small>
                                             </div>
@@ -960,6 +1028,9 @@
                                                         <option value="45">45 ph</option>
                                                     </select>
                                                 </div>
+                                                <small id="modalTimeOverflowWarning"
+                                                    class="text-danger fw-semibold d-none mt-1"
+                                                    style="font-size: 12px;"></small>
                                                 <small class="text-muted d-block mt-1" style="font-size: 11.5px;">Có thể
                                                     chọn giờ cụ thể hoặc để "Linh động cả ca" (tiếp đón theo thứ tự
                                                     đến).</small>
@@ -1226,16 +1297,14 @@
                                                 </div>
                                             </div>
 
-                                            <!-- Điều phối bác sĩ tự động (Thác nước) -->
+                                            <!-- Bác sĩ phụ trách -->
                                             <div class="mb-3">
-                                                <label class="form-label small fw-semibold text-dark mb-1 text-uppercase">ĐIỀU PHỐI BÁC SĨ</label>
-                                                <div class="rounded-3 border px-3 py-2 d-flex align-items-center gap-2"
-                                                     style="border-color: #cbd5e1 !important; background-color: #f8fafc;">
-                                                    <i class="bi bi-diagram-3-fill text-primary"></i>
-                                                    <div id="editDoctorDisplay" class="small text-dark fw-medium">Tự động phân bổ bác sĩ theo mô hình thác nước</div>
-                                                </div>
+                                                <label for="editDoctorId" class="form-label small fw-semibold text-dark mb-1 text-uppercase">BÁC SĨ PHỤ TRÁCH</label>
+                                                <select id="editDoctorId" class="form-select form-select-sm py-2 px-3 rounded-3">
+                                                    <option value="">Tự động điều phối (bất kỳ bác sĩ trực)</option>
+                                                </select>
                                                 <small id="editDoctorHelp" class="form-text text-muted d-block mt-1"
-                                                    style="font-size: 11.5px;">Hệ thống tự động đưa vào hàng chờ thác nước khi khách check-in.</small>
+                                                    style="font-size: 11.5px;">Đang kiểm tra ca khám và bác sĩ trực...</small>
                                             </div>
 
                                             <!-- Giờ dự kiến (Linh động) -->

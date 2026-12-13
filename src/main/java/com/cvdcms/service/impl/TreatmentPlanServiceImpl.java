@@ -471,7 +471,10 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         plan.setIsInstallment(Boolean.TRUE.equals(request.getIsInstallment()));
         plan.setTotalPaidAmount(BigDecimal.ZERO);
 
-        if (Boolean.TRUE.equals(request.getIsInstallment()) && request.getInstallments() != null && !request.getInstallments().isEmpty()) {
+        if (Boolean.TRUE.equals(request.getIsInstallment())) {
+            if (request.getInstallments() == null || request.getInstallments().isEmpty()) {
+                throw new IllegalArgumentException("Vui lòng thiết lập ít nhất 1 đợt thanh toán khi bật chế độ trả theo đợt!");
+            }
             applyInstallmentSchedule(plan, request.getInstallments(), false);
         }
 
@@ -592,8 +595,14 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         plan.setIsInstallment(wantsInstallment);
         if (wantsInstallment) {
             if (request.getInstallments() != null && !scheduleLocked) {
+                if (request.getInstallments().isEmpty()) {
+                    throw new IllegalArgumentException("Vui lòng thiết lập ít nhất 1 đợt thanh toán khi bật chế độ trả theo đợt!");
+                }
                 applyInstallmentSchedule(plan, request.getInstallments(), false);
             } else {
+                if (!scheduleLocked && (plan.getInstallments() == null || plan.getInstallments().isEmpty())) {
+                    throw new IllegalArgumentException("Vui lòng thiết lập ít nhất 1 đợt thanh toán khi bật chế độ trả theo đợt!");
+                }
                 if (!scheduleLocked && !plan.getInstallments().isEmpty() && finalCost.compareTo(BigDecimal.ZERO) > 0) {
                     BigDecimal existingScheduled = plan.getInstallments().stream()
                             .map(i -> i.getExpectedAmount() != null ? i.getExpectedAmount() : BigDecimal.ZERO)
@@ -1581,7 +1590,9 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
 
         BigDecimal totalPaid = p.getTotalPaidAmount() != null ? p.getTotalPaidAmount() : BigDecimal.ZERO;
         BigDecimal estCost = p.getEstimatedCost();
-        BigDecimal remainingCost = estCost.subtract(totalPaid);
+        BigDecimal remainingCost = planStatus == TreatmentPlanStatus.CANCELLED
+                ? BigDecimal.ZERO
+                : estCost.subtract(totalPaid);
         if (remainingCost.compareTo(BigDecimal.ZERO) < 0) remainingCost = BigDecimal.ZERO;
 
         return TreatmentPlanResponseDTO.builder()
@@ -2322,13 +2333,21 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         List<com.cvdcms.entity.Service> allServices = serviceRepository.findAll();
 
         if (lockedItemIds.isEmpty()) {
-            plan.getStages().clear();
-            treatmentPlanRepository.flush();
+            List<TreatmentPlanStageVO> newStages = new ArrayList<>();
             BigDecimal totalEstimated = BigDecimal.ZERO;
             if (stageReqs != null) {
-                int stageOrder = 1;
+                int maxOrder = 0;
+                Set<Integer> usedOrders = new HashSet<>();
                 for (TreatmentPlanStageRequestDTO stageReq : stageReqs) {
-                    int resolvedOrder = stageReq.getStageOrder() != null ? stageReq.getStageOrder() : stageOrder++;
+                    Integer reqOrder = stageReq.getStageOrder();
+                    int resolvedOrder;
+                    if (reqOrder != null && reqOrder > 0 && usedOrders.add(reqOrder)) {
+                        resolvedOrder = reqOrder;
+                        maxOrder = Math.max(maxOrder, resolvedOrder);
+                    } else {
+                        resolvedOrder = ++maxOrder;
+                        usedOrders.add(resolvedOrder);
+                    }
                     TreatmentPlanStageVO stage = new TreatmentPlanStageVO();
                     stage.setPlan(plan);
                     stage.setStageOrder(resolvedOrder);
@@ -2352,9 +2371,10 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                             stage.getItems().add(item);
                         }
                     }
-                    plan.getStages().add(stage);
+                    newStages.add(stage);
                 }
             }
+            plan.replaceStages(newStages);
             return totalEstimated;
         }
 
@@ -2380,28 +2400,26 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
             }
         }
 
-        // Shift stageOrder temporarily so uk_tps (plan_id, stage_order) never collides during updates
-        int tempOffset = 10000;
-        for (TreatmentPlanStageVO es : existingStages) {
-            es.setStageOrder(tempOffset++);
-        }
-        treatmentPlanRepository.flush();
-
-        Set<Long> keptStageIds = new HashSet<>();
         Set<Long> seenLockedItemIds = new HashSet<>();
         List<TreatmentPlanStageVO> rebuiltStages = new ArrayList<>();
         BigDecimal totalEstimated = BigDecimal.ZERO;
 
         if (stageReqs != null) {
-            int stageOrder = 1;
+            int maxOrder = 0;
+            Set<Integer> usedOrders = new HashSet<>();
             for (TreatmentPlanStageRequestDTO stageReq : stageReqs) {
-                int resolvedOrder = stageReq.getStageOrder() != null ? stageReq.getStageOrder() : stageOrder++;
+                Integer reqOrder = stageReq.getStageOrder();
+                int resolvedOrder;
+                if (reqOrder != null && reqOrder > 0 && usedOrders.add(reqOrder)) {
+                    resolvedOrder = reqOrder;
+                    maxOrder = Math.max(maxOrder, resolvedOrder);
+                } else {
+                    resolvedOrder = ++maxOrder;
+                    usedOrders.add(resolvedOrder);
+                }
                 TreatmentPlanStageVO stage = (stageReq.getStageId() != null && existingStagesById.containsKey(stageReq.getStageId()))
                         ? existingStagesById.get(stageReq.getStageId())
                         : new TreatmentPlanStageVO();
-                if (stage.getStageId() != null) {
-                    keptStageIds.add(stage.getStageId());
-                }
                 stage.setPlan(plan);
                 stage.setStageOrder(resolvedOrder);
                 stage.setStageName(stageReq.getStageName() != null && !stageReq.getStageName().trim().isEmpty()
@@ -2476,10 +2494,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                     "Không thể xóa bước thủ thuật đã thực hiện hoặc đã xuất hóa đơn khỏi kế hoạch điều trị!");
         }
 
-        existingStages.removeIf(es -> es.getStageId() != null && !keptStageIds.contains(es.getStageId()));
-        treatmentPlanRepository.flush();
-        plan.getStages().clear();
-        plan.getStages().addAll(rebuiltStages);
+        plan.replaceStages(rebuiltStages);
         return totalEstimated;
     }
 

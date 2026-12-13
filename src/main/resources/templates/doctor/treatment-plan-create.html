@@ -832,9 +832,11 @@
                                     <div class="d-flex flex-wrap align-items-center gap-2 mt-1 text-muted small df-num">
                                         <span><i class="bi bi-telephone text-secondary"></i> <strong
                                                 th:text="${patient != null and patient.phoneNumber != null ? patient.phoneNumber : '---'}">0900000001</strong></span>
-                                        <span th:if="${patient != null and patient.gender != null}"><span
+                                        <span th:if="${patient != null and patient.gender != null and !#strings.isEmpty(patient.gender)}"><span
                                                 class="text-secondary opacity-50">•</span> Giới tính: <strong
-                                                class="text-dark" th:text="${patient.gender}">Nam</strong></span>
+                                                class="text-dark"
+                                                th:with="g=${#strings.toUpperCase(#strings.trim(patient.gender))}"
+                                                th:text="${g == 'FEMALE' or g == 'NỮ' or g == 'NU' ? 'Nữ' : (g == 'OTHER' or g == 'KHÁC' or g == 'KHAC' ? 'Khác' : 'Nam')}">Nam</strong></span>
                                         <span th:if="${patient != null and patient.dob != null}"><span
                                                 class="text-secondary opacity-50">•</span> Ngày sinh: <strong
                                                 class="text-dark"
@@ -1128,7 +1130,7 @@
                                             </td>
                                             <td class="text-end df-num">
                                                 <strong class="text-primary"
-                                                    th:text="${plan.finalEstimatedCost != null ? #numbers.formatDecimal(plan.finalEstimatedCost, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">0
+                                                    th:text="${plan.finalEstimatedCost != null ? #numbers.formatDecimal(plan.finalEstimatedCost, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">0
                                                     đ</strong>
                                                 <div th:if="${plan.isInstallment}"
                                                     class="small text-info fw-semibold mt-1">
@@ -1142,18 +1144,20 @@
                                             </td>
                                             <td class="text-center" onclick="event.stopPropagation()">
                                                 <div
-                                                    class="d-flex align-items-center justify-content-center gap-2 flex-nowrap">
+                                                    class="d-flex align-items-center justify-content-center gap-2 flex-nowrap"
+                                                    th:with="isImmutablePlan=${plan.status == 'COMPLETED' or plan.status == 'CANCELLED'}">
                                                     <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-8] [Nút] Mở &amp; thêm dịch vụ vào KHDT ca hôm nay | [Nối BE: TreatmentPlanRestController.getPlanById (GET /api/doctor/treatment-plans/{id})] -->
                                                     <button type="button"
                                                         style="width: 32px; height: 32px; border: 1px solid #e2e8f0; background: #ffffff; color: #0284c7; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;"
                                                         th:data-plan-id="${plan.planId}"
                                                         onclick="openEditPlanWorkspace(this.getAttribute('data-plan-id'))"
-                                                        title="Mở &amp; thêm dịch vụ vào KHDT ca hôm nay"
-                                                        aria-label="Mở &amp; chỉnh sửa kế hoạch">
-                                                        <i class="bi bi-pencil-square"></i>
+                                                        th:title="${isImmutablePlan ? 'Xem chi tiết kế hoạch (Chỉ xem)' : 'Mở &amp; thêm dịch vụ vào KHDT ca hôm nay'}"
+                                                        th:aria-label="${isImmutablePlan ? 'Xem chi tiết kế hoạch (Chỉ xem)' : 'Mở &amp; chỉnh sửa kế hoạch'}">
+                                                        <i th:class="${isImmutablePlan ? 'bi bi-eye' : 'bi bi-pencil-square'}"></i>
                                                     </button>
                                                     <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-9] [Nút] Xóa kế hoạch điều trị | [Nối BE: TreatmentPlanRestController.deletePlan (DELETE /api/doctor/treatment-plans/{id})] -->
-                                                    <button type="button" th:if="${!isClinicalLocked}"
+                                                    <button type="button"
+                                                        th:if="${isClinicalLocked != true and plan.status != 'COMPLETED' and (plan.totalPaidAmount == null or plan.totalPaidAmount.signum() == 0)}"
                                                         class="df-btn-icon-muted" th:data-plan-id="${plan.planId}"
                                                         onclick="deletePlanFromList(this.getAttribute('data-plan-id'))"
                                                         title="Xóa kế hoạch điều trị">
@@ -1194,7 +1198,7 @@
                                             </td>
                                             <td class="text-end df-num">
                                                 <strong class="text-primary"
-                                                    th:text="${plan.finalEstimatedCost != null ? #numbers.formatDecimal(plan.finalEstimatedCost, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">0
+                                                    th:text="${plan.finalEstimatedCost != null ? #numbers.formatDecimal(plan.finalEstimatedCost, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">0
                                                     đ</strong>
                                                 <div th:if="${plan.isInstallment}"
                                                     class="small text-info fw-semibold mt-1">
@@ -1208,18 +1212,20 @@
                                             </td>
                                             <td class="text-center" onclick="event.stopPropagation()">
                                                 <div
-                                                    class="d-flex align-items-center justify-content-center gap-2 flex-nowrap">
+                                                    class="d-flex align-items-center justify-content-center gap-2 flex-nowrap"
+                                                    th:with="isImmutablePlan=${plan.status == 'COMPLETED' or plan.status == 'CANCELLED'}">
                                                     <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-10] [Nút] Mở &amp; chỉnh sửa kế hoạch điều trị này | [Nối BE: TreatmentPlanRestController.getPlanById (GET /api/doctor/treatment-plans/{id})] -->
                                                     <button type="button"
                                                         style="width: 32px; height: 32px; border: 1px solid #e2e8f0; background: #ffffff; color: #0284c7; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;"
                                                         th:data-plan-id="${plan.planId}"
                                                         onclick="openEditPlanWorkspace(this.getAttribute('data-plan-id'))"
-                                                        title="Mở &amp; chỉnh sửa kế hoạch điều trị này"
-                                                        aria-label="Mở &amp; chỉnh sửa kế hoạch">
-                                                        <i class="bi bi-pencil-square"></i>
+                                                        th:title="${isImmutablePlan ? 'Xem chi tiết kế hoạch (Chỉ xem)' : 'Mở &amp; chỉnh sửa kế hoạch điều trị này'}"
+                                                        th:aria-label="${isImmutablePlan ? 'Xem chi tiết kế hoạch (Chỉ xem)' : 'Mở &amp; chỉnh sửa kế hoạch'}">
+                                                        <i th:class="${isImmutablePlan ? 'bi bi-eye' : 'bi bi-pencil-square'}"></i>
                                                     </button>
                                                     <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-11] [Nút] Xóa kế hoạch điều trị | [Nối BE: TreatmentPlanRestController.deletePlan (DELETE /api/doctor/treatment-plans/{id})] -->
-                                                    <button type="button" th:if="${!isClinicalLocked}"
+                                                    <button type="button"
+                                                        th:if="${isClinicalLocked != true and plan.status != 'COMPLETED' and (plan.totalPaidAmount == null or plan.totalPaidAmount.signum() == 0)}"
                                                         class="df-btn-icon-muted" th:data-plan-id="${plan.planId}"
                                                         onclick="deletePlanFromList(this.getAttribute('data-plan-id'))"
                                                         title="Xóa kế hoạch điều trị">
@@ -3278,6 +3284,8 @@
             if (!ev.target || !ev.target.isConnected) return;
             if (ev.target.closest('#tpSubTabsSection')
                 || ev.target.closest('#fdiToothPopover')
+                || ev.target.closest('#btnSaveTreatmentPlan')
+                || ev.target.closest('.df-sticky-bottom-bar')
                 || ev.target.closest('.modal')
                 || ev.target.closest('.combobox-menu')) {
                 return;
@@ -4836,7 +4844,42 @@
             }
         }
 
+        function applyPlanReadOnlyLockUI(isImmutable, status) {
+            const body = document.querySelector('#tpPlanFormWorkspace .tp-flat-body');
+            if (body) {
+                body.querySelectorAll('input, select, textarea').forEach(el => {
+                    el.disabled = !!isImmutable;
+                });
+                body.querySelectorAll('button').forEach(btn => {
+                    if (btn.classList.contains('tp-subtab-btn')
+                        || (btn.getAttribute('onclick') || '').includes('toggleRoadmapServiceExpand')
+                        || (btn.getAttribute('onclick') || '').includes('toggleComboGroupCollapse')) {
+                        return;
+                    }
+                    btn.disabled = !!isImmutable;
+                });
+            }
+            const btnSave = document.getElementById('btnSaveTreatmentPlan');
+            if (btnSave) {
+                if (isImmutable) {
+                    btnSave.disabled = true;
+                    btnSave.classList.remove('btn-success');
+                    btnSave.classList.add('btn-primary');
+                    btnSave.innerHTML = `<i class="bi bi-lock-fill me-1"></i> ${status === 'COMPLETED' ? 'Kế hoạch đã hoàn thành (Chỉ xem)' : 'Kế hoạch đã hủy (Chỉ xem)'}`;
+                }
+            }
+            if (isImmutable) {
+                showInlineBanner(
+                    status === 'COMPLETED'
+                        ? 'Kế hoạch điều trị này đã hoàn thành, đang mở ở chế độ Chỉ xem.'
+                        : 'Kế hoạch điều trị này đã hủy, đang mở ở chế độ Chỉ xem.',
+                    'info'
+                );
+            }
+        }
+
         function resetPlanFormState() {
+            applyPlanReadOnlyLockUI(false, null);
             EDIT_PLAN_ID = null;
             EDIT_PLAN_STATUS = null;
             EDIT_IS_INSTALLMENT = false;
@@ -5190,6 +5233,10 @@
                 renderInstallmentsTable();
             }
             switchPlanSubTab(null);
+            const upperEditStatus = String(EDIT_PLAN_STATUS || '').toUpperCase();
+            if (upperEditStatus === 'COMPLETED' || upperEditStatus === 'CANCELLED') {
+                applyPlanReadOnlyLockUI(true, upperEditStatus);
+            }
         }
 
         function openCreatePlanWorkspace(preDiagId) {
@@ -5206,6 +5253,7 @@
                 history.replaceState(null, '', window.location.pathname + '?mode=create');
             } catch (e) { }
             formWrap?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            setTimeout(() => document.getElementById('planNameInput')?.focus(), 80);
         }
 
         async function openEditPlanWorkspace(planId) {
@@ -5709,6 +5757,16 @@
                 showInlineBanner('Ca khám đã khóa bất biến (BR-EMR-02), không thể tạo mới hoặc cập nhật kế hoạch điều trị.', 'error');
                 return;
             }
+            const editSt = String(EDIT_PLAN_STATUS || '').toUpperCase();
+            if (EDIT_PLAN_ID && (editSt === 'COMPLETED' || editSt === 'CANCELLED')) {
+                showInlineBanner(
+                    editSt === 'COMPLETED'
+                        ? 'Kế hoạch điều trị đã hoàn thành, không thể chỉnh sửa.'
+                        : 'Kế hoạch điều trị đã hủy, không thể chỉnh sửa.',
+                    'error'
+                );
+                return;
+            }
             const btnSave = document.getElementById('btnSaveTreatmentPlan');
             const planName = (document.getElementById('planNameInput').value || '').trim();
             const doctorId = document.getElementById('doctorSelect').value;
@@ -5821,7 +5879,36 @@
             let installmentDTOs = null;
             if (!IS_INSTALLMENT_LOCKED) {
                 installmentDTOs = [];
-                if (isInstallment && window.CURRENT_INSTALLMENTS && window.CURRENT_INSTALLMENTS.length > 0) {
+                if (isInstallment) {
+                    if (!window.CURRENT_INSTALLMENTS || window.CURRENT_INSTALLMENTS.length === 0) {
+                        switchPlanSubTab('installment', true);
+                        const emptyInstMsg = 'Vui lòng thiết lập ít nhất 1 đợt thanh toán khi bật chế độ trả theo đợt.';
+                        showInlineBanner(emptyInstMsg, 'error');
+                        showToast(emptyInstMsg, 'error');
+                        return;
+                    }
+                    let instSum = 0;
+                    for (const inst of window.CURRENT_INSTALLMENTS) {
+                        const amt = Number(inst.expectedAmount || 0);
+                        if (isNaN(amt) || amt < 0) {
+                            switchPlanSubTab('installment', true);
+                            const negInstMsg = 'Số tiền dự kiến từng đợt không được nhỏ hơn 0!';
+                            showInlineBanner(negInstMsg, 'error');
+                            showToast(negInstMsg, 'error');
+                            return;
+                        }
+                        instSum += Math.round(amt);
+                    }
+                    const roundedTotal = Math.round(totalCost);
+                    if (roundedTotal > 0 && instSum !== roundedTotal) {
+                        switchPlanSubTab('installment', true);
+                        const mismatchMsg = instSum > roundedTotal
+                            ? `Tổng tiền các đợt thanh toán (${formatMoney(instSum)}) đang vượt quá tổng chi phí phác đồ (${formatMoney(roundedTotal)})!`
+                            : `Tổng tiền các đợt thanh toán (${formatMoney(instSum)}) phải bằng đúng tổng chi phí phác đồ (${formatMoney(roundedTotal)})!`;
+                        showInlineBanner(mismatchMsg, 'error');
+                        showToast(mismatchMsg, 'error');
+                        return;
+                    }
                     window.CURRENT_INSTALLMENTS.forEach((inst, idx) => {
                         installmentDTOs.push({
                             installmentOrder: idx + 1,

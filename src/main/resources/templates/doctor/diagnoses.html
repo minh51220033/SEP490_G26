@@ -499,9 +499,11 @@
                                             class="d-flex flex-wrap align-items-center gap-2 mt-1 text-muted small df-num">
                                             <span><i class="bi bi-telephone text-secondary"></i> <strong
                                                     th:text="${patient != null and patient.phoneNumber != null ? patient.phoneNumber : '---'}">0900000001</strong></span>
-                                            <span th:if="${patient != null and patient.gender != null}"><span
+                                            <span th:if="${patient != null and patient.gender != null and !#strings.isEmpty(patient.gender)}"><span
                                                     class="text-secondary opacity-50">•</span> Giới tính: <strong
-                                                    class="text-dark" th:text="${patient.gender}">Nam</strong></span>
+                                                    class="text-dark"
+                                                    th:with="g=${#strings.toUpperCase(#strings.trim(patient.gender))}"
+                                                    th:text="${g == 'FEMALE' or g == 'NỮ' or g == 'NU' ? 'Nữ' : (g == 'OTHER' or g == 'KHÁC' or g == 'KHAC' ? 'Khác' : 'Nam')}">Nam</strong></span>
                                             <span th:if="${patient != null and patient.dob != null}"><span
                                                     class="text-secondary opacity-50">•</span> Ngày sinh: <strong
                                                     class="text-dark"
@@ -2033,9 +2035,12 @@
                 const firstLetter = v.fullName ? v.fullName.trim().charAt(0).toUpperCase() : 'B';
                 const isCurrent = v.currentVisit || (currentVid && currentVid === v.visitId);
 
-                const genderBadge = v.gender === 'Nữ'
+                const gNorm = String(v.gender || '').trim().toUpperCase();
+                const genderBadge = (gNorm === 'FEMALE' || gNorm === 'NỮ' || gNorm === 'NU')
                     ? '<span class="text-danger"><i class="bi bi-gender-female"></i> Nữ</span>'
-                    : '<span class="text-primary"><i class="bi bi-gender-male"></i> Nam</span>';
+                    : ((gNorm === 'OTHER' || gNorm === 'KHÁC' || gNorm === 'KHAC')
+                        ? '<span class="text-secondary"><i class="bi bi-gender-ambiguous"></i> Khác</span>'
+                        : '<span class="text-primary"><i class="bi bi-gender-male"></i> Nam</span>');
 
                 const ageText = v.age ? ` • ${v.age} tuổi` : '';
                 const dispNum = v.ticketDisplayNumber || '01';

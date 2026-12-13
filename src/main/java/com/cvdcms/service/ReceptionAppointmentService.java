@@ -195,13 +195,18 @@ public class ReceptionAppointmentService {
     }
 
     public record PatientOption(Long id, String code, String name, String phone,
-            LocalDate dob, String gender, boolean crossBranch) {
+            LocalDate dob, String gender, boolean crossBranch, String address, String allergyDetails) {
+        public PatientOption(Long id, String code, String name, String phone,
+                LocalDate dob, String gender, boolean crossBranch) {
+            this(id, code, name, phone, dob, gender, crossBranch, null, null);
+        }
+
         public PatientOption(Long id, String code, String name, String phone, LocalDate dob, String gender) {
-            this(id, code, name, phone, dob, gender, false);
+            this(id, code, name, phone, dob, gender, false, null, null);
         }
 
         public PatientOption(Long id, String code, String name, String phone) {
-            this(id, code, name, phone, null, null, false);
+            this(id, code, name, phone, null, null, false, null, null);
         }
     }
 
@@ -365,7 +370,9 @@ public class ReceptionAppointmentService {
                 p.getPhoneNumber(),
                 p.getDob(),
                 p.getGender(),
-                crossBranch);
+                crossBranch,
+                p.getAddress(),
+                p.getAllergyDetails());
     }
 
     @Transactional(readOnly = true)
@@ -534,10 +541,6 @@ public class ReceptionAppointmentService {
     public AppointmentView create(HttpSession session, CreateRequest request) {
         PatientAccess.Scope scope = access.require(session);
         requireManageAppointments(scope);
-        if (request.doctorId() != null && !access.canAssignDoctor(scope)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Lễ tân không được tự ý gán bác sĩ thủ công. Hệ thống sẽ tự động phân bổ bác sĩ.");
-        }
         Long branchId = request.branchId();
         if (branchId == null || !scope.permits(branchId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
@@ -843,10 +846,6 @@ public class ReceptionAppointmentService {
             throw conflict("Lịch đã check-in, hoàn thành, hủy hoặc không đến không thể sửa.");
         }
         Long oldDoctorId = snap.doctorId();
-        if (request.doctorId() != null && oldDoctorId == null && !access.canAssignDoctor(scope)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Lễ tân không được tự ý gán hoặc thay đổi bác sĩ thủ công.");
-        }
         Long targetDoctorId = request.doctorId() != null ? request.doctorId() : oldDoctorId;
 
         // Global lock hierarchy: PatientProfile -> Branch -> StaffProfile (staffId ASC)
@@ -856,11 +855,6 @@ public class ReceptionAppointmentService {
         activeProfile(a.getPatientProfile());
         Long lockedCurrentDoctorId = a.getDoctor() != null ? a.getDoctor().getStaffId() : null;
         boolean wasNeedingReassignment = isDoctorReassignmentNeeded(a);
-        if (request.doctorId() != null && !Objects.equals(lockedCurrentDoctorId, request.doctorId())
-                && !access.canAssignDoctor(scope) && !wasNeedingReassignment) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Lễ tân không được tự ý gán hoặc thay đổi bác sĩ thủ công.");
-        }
         Long effectiveTargetDoctorId = request.doctorId() != null ? request.doctorId() : lockedCurrentDoctorId;
         rules.ensureBookable(a.getBranch(), a.getPatientProfile(), request.date(), request.session(),
                 effectiveTargetDoctorId, id);

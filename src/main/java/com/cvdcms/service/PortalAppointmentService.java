@@ -204,7 +204,11 @@ public class PortalAppointmentService {
                 List<SlotOption> allValid = new java.util.ArrayList<>();
                 LocalDateTime nowDt = LocalDateTime.now(CLINIC_ZONE);
                 LocalTime cursor = range.start();
-                while (!cursor.plusMinutes(duration).isAfter(range.end())) {
+                while (true) {
+                    LocalTime slotEnd = cursor.plusMinutes(duration);
+                    if (slotEnd.isBefore(cursor) || slotEnd.isAfter(range.end())) {
+                        break;
+                    }
                     if (!date.equals(nowDt.toLocalDate()) || cursor.isAfter(nowDt.toLocalTime())) {
                         var chk = overlapService.checkOverlap(branchId, date, period, cursor, doctorId,
                                 service != null ? service.getServiceId() : null, excludeId);

@@ -184,6 +184,18 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
                 .collect(Collectors.toList());
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<PerformedServiceResponseDTO> getPerformedServicesByProfileId(Long profileId) {
+        if (profileId == null) {
+            return java.util.Collections.emptyList();
+        }
+        return performedServiceRepository.findAllByProfileIdWithDetails(profileId).stream()
+                .filter(ps -> ps.getStatus() == PerformedServiceStatus.COMPLETED)
+                .map(this::mapToResponseDTO)
+                .collect(Collectors.toList());
+    }
+
     /**
      * [Chức năng]: Ghi nhận một dịch vụ/thủ thuật đã thực hiện hoàn tất (COMPLETED) trong ca khám.
      * [Mục đích]: Khóa bi quan bản ghi Visit (và TreatmentPlan/TreatmentPlanItem nếu gắn phác đồ), kiểm tra quy tắc bất biến EMR (BR-EMR-02), trạng thái dịch vụ, quyền/chi nhánh/năng lực lâm sàng của bác sĩ và phòng khám; tự động tính đơn giá (0 đ nếu thuộc phác đồ trả theo đợt, tránh tính trùng hóa đơn) và thành tiền chuẩn backend; cập nhật tiến độ bước/giai đoạn/kế hoạch và quy trình lâm sàng liên kết, trừ tồn kho vật tư tiêu hao FEFO và gọi ServiceCommissionService tính hoa hồng.
@@ -831,8 +843,10 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
         Long planItemId = null;
         String planName = null;
         String stageName = null;
+        String comboGroupCode = null;
         if (ps.getPlanItem() != null) {
             planItemId = ps.getPlanItem().getPlanItemId();
+            comboGroupCode = ps.getPlanItem().getComboGroupCode();
             if (ps.getPlanItem().getPlan() != null) {
                 planName = ps.getPlanItem().getPlan().getPlanName();
             }
@@ -844,6 +858,7 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
         return PerformedServiceResponseDTO.builder()
                 .performedId(ps.getPerformedId())
                 .visitId(ps.getVisit() != null ? ps.getVisit().getVisitId() : null)
+                .visitCode(ps.getVisit() != null ? ps.getVisit().getVisitCode() : null)
                 .profileId(ps.getPatientProfile() != null ? ps.getPatientProfile().getProfileId() : null)
                 .patientName(ps.getPatientProfile() != null ? ps.getPatientProfile().getFullName() : "")
                 .serviceId(ps.getService() != null ? ps.getService().getServiceId() : null)
@@ -873,6 +888,7 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
                 .planItemId(planItemId)
                 .planName(planName)
                 .stageName(stageName)
+                .comboGroupCode(comboGroupCode)
                 .build();
     }
 

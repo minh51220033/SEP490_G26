@@ -924,7 +924,7 @@
                         </div>
 
                         <!-- PHẦN 2 (BÊN PHẢI - NGĂN CÁCH RÕ RÀNG): 3 THẺ CHỈ SỐ TÀI CHÍNH -->
-                        <div class="ds-header-right">
+                        <div class="ds-header-right" th:if="${canViewBilling == true}">
                             <div class="ds-finance-grid" style="min-width: 390px;">
                                 <!-- Thẻ 1: Phát sinh -->
                                 <a th:href="@{/payments/dashboard(patientId=${patient.id})}"
@@ -1712,19 +1712,19 @@
                                                 </td>
                                                 <td class="text-end">
                                                     <div class="fw-bold text-primary"
-                                                        th:text="${#numbers.formatDecimal(p.estimatedCost, 0, 'COMMA', 0, 'POINT') + ' đ'}">
+                                                        th:text="${#numbers.formatDecimal(p.estimatedCost, 0, 'POINT', 0, 'COMMA') + ' đ'}">
                                                         0 đ</div>
                                                     <div class="small text-success">
                                                         Đã trả:
                                                         <strong
-                                                            th:text="${p.totalPaidAmount != null ? #numbers.formatDecimal(p.totalPaidAmount, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">0
+                                                            th:text="${p.totalPaidAmount != null ? #numbers.formatDecimal(p.totalPaidAmount, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">0
                                                             đ</strong>
                                                     </div>
                                                     <div class="small text-danger"
-                                                        th:if="${p.remainingCost != null and p.remainingCost.signum() > 0}">
+                                                        th:if="${p.status != null and p.status.name() != 'CANCELLED' and p.remainingCost != null and p.remainingCost.signum() > 0}">
                                                         Còn lại:
                                                         <strong
-                                                            th:text="${#numbers.formatDecimal(p.remainingCost, 0, 'COMMA', 0, 'POINT') + ' đ'}">0
+                                                            th:text="${#numbers.formatDecimal(p.remainingCost, 0, 'POINT', 0, 'COMMA') + ' đ'}">0
                                                             đ</strong>
                                                     </div>
                                                 </td>
@@ -1733,7 +1733,7 @@
                                                         class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 text-nowrap">
                                                         <i class="bi bi-calendar2-week me-1"></i>
                                                         <span
-                                                            th:text="${'Trả theo đợt (' + (p.installments != null ? p.installments.size() : 0) + ')'}">Trả
+                                                            th:text="${(p.installments != null and !#lists.isEmpty(p.installments)) ? ('Trả theo đợt (' + p.installments.size() + ')') : 'Trả theo đợt (Chưa chia lịch)'}">Trả
                                                             theo đợt</span>
                                                     </span>
                                                     <span th:unless="${p.isInstallment}"
@@ -1781,7 +1781,12 @@
                                                                         th:text="${st.stageName}">Giai đoạn</strong>
                                                                     <span
                                                                         class="badge bg-white text-dark border text-nowrap"
-                                                                        th:text="${st.status != null ? st.status.name() : 'PENDING'}">PENDING</span>
+                                                                        th:switch="${st.status != null ? st.status.name() : 'PENDING'}">
+                                                                        <span th:case="'COMPLETED'">Hoàn thành</span>
+                                                                        <span th:case="'IN_PROGRESS'">Đang thực hiện</span>
+                                                                        <span th:case="'SKIPPED'">Bỏ qua</span>
+                                                                        <span th:case="*">Chưa thực hiện</span>
+                                                                    </span>
                                                                 </div>
                                                                 <div th:if="${st.items != null and !#lists.isEmpty(st.items)}"
                                                                     class="table-responsive bg-white rounded border">
@@ -1807,7 +1812,7 @@
                                                                                     th:text="${it.quantity != null ? it.quantity : 1}">
                                                                                     1</td>
                                                                                 <td class="text-end fw-semibold"
-                                                                                    th:text="${it.estimatedPrice != null ? #numbers.formatDecimal(it.estimatedPrice, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">
+                                                                                    th:text="${it.estimatedPrice != null ? #numbers.formatDecimal(it.estimatedPrice, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">
                                                                                     0 đ</td>
                                                                                 <td class="text-center">
                                                                                     <span class="badge text-nowrap"
@@ -1856,13 +1861,13 @@
                                                                                 th:text="${inst.expectedDate != null ? #temporals.format(inst.expectedDate, 'dd/MM/yyyy') : '---'}">
                                                                                 ---</td>
                                                                             <td class="text-end fw-bold"
-                                                                                th:text="${#numbers.formatDecimal(inst.expectedAmount, 0, 'COMMA', 0, 'POINT') + ' đ'}">
+                                                                                th:text="${#numbers.formatDecimal(inst.expectedAmount, 0, 'POINT', 0, 'COMMA') + ' đ'}">
                                                                                 0 đ</td>
                                                                             <td class="text-end text-success fw-bold"
-                                                                                th:text="${#numbers.formatDecimal(inst.paidAmount, 0, 'COMMA', 0, 'POINT') + ' đ'}">
+                                                                                th:text="${#numbers.formatDecimal(inst.paidAmount, 0, 'POINT', 0, 'COMMA') + ' đ'}">
                                                                                 0 đ</td>
                                                                             <td class="text-end text-danger fw-bold"
-                                                                                th:text="${#numbers.formatDecimal(inst.remainingAmount, 0, 'COMMA', 0, 'POINT') + ' đ'}">
+                                                                                th:text="${#numbers.formatDecimal(inst.remainingAmount, 0, 'POINT', 0, 'COMMA') + ' đ'}">
                                                                                 0 đ</td>
                                                                             <td class="text-center">
                                                                                 <span

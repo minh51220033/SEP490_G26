@@ -1512,14 +1512,14 @@
                                 quát (Chưa chọn dịch vụ cụ thể)</option>
                             <th:block th:if="${bookingServices != null and !#lists.isEmpty(bookingServices)}">
                                 <option th:each="svc : ${bookingServices}" th:value="${svc.serviceId}"
-                                    th:text="${svc.serviceName}"
+                                    th:text="${svc.serviceName + ' (' + (svc.estimatedDurationMinutes != null ? svc.estimatedDurationMinutes : 30) + ' phút)'}"
                                     th:attr="data-url=@{/services/{id}(id=${svc.serviceId})}, data-name=${svc.serviceName}">
                                     Tên dịch vụ</option>
                             </th:block>
                             <th:block
                                 th:if="${(bookingServices == null or #lists.isEmpty(bookingServices)) and portalServices != null and !#lists.isEmpty(portalServices)}">
                                 <option th:each="svc : ${portalServices}" th:value="${svc.serviceId}"
-                                    th:text="${svc.serviceName}"
+                                    th:text="${svc.serviceName + ' (' + (svc.estimatedDurationMinutes != null ? svc.estimatedDurationMinutes : 30) + ' phút)'}"
                                     th:attr="data-url=@{/services/{id}(id=${svc.serviceId})}, data-name=${svc.serviceName}">
                                     Tên dịch vụ</option>
                             </th:block>
@@ -3637,6 +3637,11 @@
                                 successBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                             }
                             showToast(data.message || 'Đã tiếp nhận thông tin của Quý khách.', 'Đã tiếp nhận thông tin!');
+                            // Reset lại nút submit sau khi ghi nhận yêu cầu Guest (tránh kẹt "Đang lưu yêu cầu...")
+                            if (submitBtn) submitBtn.disabled = false;
+                            if (submitSpinner) submitSpinner.style.display = 'none';
+                            if (submitIcon) submitIcon.style.display = 'inline-block';
+                            if (submitText) submitText.textContent = 'Gửi yêu cầu đặt lịch';
                         } else {
                             // Thành công: chuyển sang màn hình thông báo Đặt lịch thành công chuyên nghiệp
                             const appointmentCode = data.appointmentCode || '';

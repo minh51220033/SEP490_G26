@@ -89,6 +89,9 @@ public class ClinicQueueCoordinatorService {
     @Autowired(required = false)
     private DoctorNotificationService doctorNotificationService;
 
+    @org.springframework.beans.factory.annotation.Value("${app.clinic.chair-turnover-minutes:5}")
+    private int defaultChairTurnoverMinutes = 5;
+
     private Clock clock = Clock.system(CLINIC_ZONE);
 
     public void setClock(Clock clock) {
@@ -1225,12 +1228,20 @@ public class ClinicQueueCoordinatorService {
         visits.saveAndFlush(visit);
 
         if (visit.getChairId() != null) {
-            int turnMin = Math.max(5, resolveTurnoverMinutes(visit));
+            int turnMin = defaultChairTurnoverMinutes <= 0
+                    ? 0
+                    : Math.max(defaultChairTurnoverMinutes, resolveTurnoverMinutes(visit));
             resources.findByResourceIdAndResourceType(visit.getChairId(), ClinicResourceType.DENTAL_CHAIR).ifPresent(chair -> {
                 if (chair.getChairStatus() == ChairStatus.IN_USE) {
-                    chair.setChairStatus(ChairStatus.TURNOVER);
-                    chair.setTurnoverStartedAt(now);
-                    chair.setTurnoverDurationMinutes(turnMin);
+                    if (turnMin <= 0) {
+                        chair.setChairStatus(ChairStatus.AVAILABLE);
+                        chair.setTurnoverStartedAt(null);
+                        chair.setTurnoverDurationMinutes(null);
+                    } else {
+                        chair.setChairStatus(ChairStatus.TURNOVER);
+                        chair.setTurnoverStartedAt(now);
+                        chair.setTurnoverDurationMinutes(turnMin);
+                    }
                     resources.saveAndFlush(chair);
                 }
             });

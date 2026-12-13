@@ -86,7 +86,7 @@
                             <div class="df-soft-panel p-3 text-dark small mb-3" style="line-height: 1.6;">
                                 <i class="bi bi-quote fs-4 text-primary opacity-50 d-block mb-1"></i>
                                 <span id="displayDoctorAdviceText" class="fw-medium"
-                                      th:text="${(visit != null and visit.notes != null and !visit.notes.isEmpty() and !visit.notes.contains('BR-EMR-02') and !visit.notes.contains('hoàn tất khám lâm sàng')) ? visit.notes : ((prescriptions != null and !prescriptions.isEmpty() and prescriptions[0].adviceNotes != null and !prescriptions[0].adviceNotes.isEmpty()) ? prescriptions[0].adviceNotes : (isClinicalLocked == true ? 'Bác sĩ chưa nhập dặn dò riêng cho ca khám này.' : 'Bác sĩ chưa nhập dặn dò riêng cho ca khám này. Nhấn nút Tạo / Soạn lời dặn ở trên để bổ sung hướng dẫn chi tiết cho bệnh nhân.'))}">
+                                      th:text="${(visit != null and visit.notes != null and !visit.notes.isEmpty() and !visit.notes.contains('BR-EMR-02') and !visit.notes.contains('hoàn tất khám lâm sàng') and !visit.notes.contains('[Chờ tài nguyên') and !visit.notes.contains('[ƯU TIÊN]') and !visit.notes.contains('Tự động đóng lượt khám') and !visit.notes.contains('Mở lại ca khám')) ? visit.notes : ((prescriptions != null and !prescriptions.isEmpty() and prescriptions[0].adviceNotes != null and !prescriptions[0].adviceNotes.isEmpty()) ? prescriptions[0].adviceNotes : (isClinicalLocked == true ? 'Bác sĩ chưa nhập dặn dò riêng cho ca khám này.' : 'Bác sĩ chưa nhập dặn dò riêng cho ca khám này. Nhấn nút Tạo / Soạn lời dặn ở trên để bổ sung hướng dẫn chi tiết cho bệnh nhân.'))}">
                                     Bác sĩ chưa nhập dặn dò riêng cho ca khám này. Nhấn nút "Tạo / Soạn lời dặn" ở trên để bổ sung hướng dẫn chi tiết cho bệnh nhân.
                                 </span>
                             </div>
@@ -264,7 +264,7 @@
             <div style="padding: 4px 0 12px 0; margin-bottom: 12px; border-bottom: 1px solid #000000;">
                 <h4 style="margin: 0 0 6px 0; color: #000000; font-size: 13.5px; font-weight: bold; text-transform: uppercase;">Lời dặn riêng của Bác sĩ điều trị:</h4>
                 <div id="printDoctorAdviceText" style="font-size: 13.5px; line-height: 1.6; color: #000000; white-space: pre-wrap;"
-                     th:text="${(visit != null and visit.notes != null and !visit.notes.isEmpty() and !visit.notes.contains('BR-EMR-02') and !visit.notes.contains('hoàn tất khám lâm sàng')) ? visit.notes : ((prescriptions != null and !prescriptions.isEmpty() and prescriptions[0].adviceNotes != null) ? prescriptions[0].adviceNotes : 'Bệnh nhân tuân thủ chế độ dùng thuốc và chăm sóc răng miệng tiêu chuẩn.')}">
+                     th:text="${(visit != null and visit.notes != null and !visit.notes.isEmpty() and !visit.notes.contains('BR-EMR-02') and !visit.notes.contains('hoàn tất khám lâm sàng') and !visit.notes.contains('[Chờ tài nguyên') and !visit.notes.contains('[ƯU TIÊN]') and !visit.notes.contains('Tự động đóng lượt khám') and !visit.notes.contains('Mở lại ca khám')) ? visit.notes : ((prescriptions != null and !prescriptions.isEmpty() and prescriptions[0].adviceNotes != null) ? prescriptions[0].adviceNotes : 'Bệnh nhân tuân thủ chế độ dùng thuốc và chăm sóc răng miệng tiêu chuẩn.')}">
                     Uống thuốc đúng giờ theo đơn...
                 </div>
             </div>
@@ -317,6 +317,9 @@
             if (currentText.includes('Bác sĩ chưa nhập dặn dò riêng') ||
                 currentText.includes('BR-EMR-02') ||
                 currentText.includes('hoàn tất khám lâm sàng') ||
+                currentText.includes('[Chờ tài nguyên') ||
+                currentText.includes('[ƯU TIÊN]') ||
+                currentText.includes('Tự động đóng lượt khám') ||
                 currentText.includes('Mở lại ca khám')) {
                 currentText = '';
             }

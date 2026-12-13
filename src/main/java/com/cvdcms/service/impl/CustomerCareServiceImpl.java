@@ -2096,6 +2096,8 @@ public class CustomerCareServiceImpl implements CustomerCareService {
         CustomerCareTaskStatus st = task.getCareStatus();
 
         return switch (upperTab) {
+            case "OPEN" -> st != CustomerCareTaskStatus.COMPLETED
+                    && st != CustomerCareTaskStatus.CANCELLED;
             case "ACTIONABLE" -> st == CustomerCareTaskStatus.PENDING
                     || st == CustomerCareTaskStatus.IN_PROGRESS;
             case "COMPLETED" -> st == CustomerCareTaskStatus.COMPLETED;

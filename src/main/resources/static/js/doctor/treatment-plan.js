@@ -6,7 +6,7 @@
 if (typeof window.formatNumber !== 'function') {
     window.formatNumber = function(amount) {
         if (!amount && amount !== 0) return '0';
-        return Math.round(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        return Math.round(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
     };
 }
 if (typeof window.formatVnd !== 'function') {
@@ -504,6 +504,7 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                                     ? `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1" style="font-size: 10.5px;" title="${deferredTitle}"><i class="bi bi-calendar2-week me-1"></i>Hẹn ca sau</span>`
                                     : ''));
 
+                        const itemPrice = it.estimatedPrice != null ? it.estimatedPrice : (it.totalPrice || 0);
                         itemsRows += `
                             <tr id="item-row-${it.planItemId}">
                                 <td class="text-center text-muted df-num">${idx + 1}</td>
@@ -517,6 +518,7 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                                     <span class="fw-bold text-dark">${(it.quantity != null && Number(it.quantity) % 1 === 0) ? Number(it.quantity) : (it.quantity || 1)}</span>
                                     <span class="badge bg-light text-secondary border ms-1" style="font-size: 11px;">${(it.unit && it.unit.trim()) ? it.unit.trim() : 'răng'}</span>
                                 </td>
+                                <td class="text-end text-dark fw-semibold df-num">${window.formatVnd(itemPrice)}</td>
                                 <td class="text-center small df-num" id="item-completed-cell-${it.planItemId}">${completedItemHtml}</td>
                                 <td class="text-center" id="item-status-cell-${it.planItemId}">${statusBadgeHtml}</td>
                                 <td class="text-center" id="item-action-cell-${it.planItemId}">${actionBtnHtml}</td>
@@ -524,7 +526,7 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                         `;
                     });
                 } else {
-                    itemsRows = '<tr><td colspan="7" class="text-center text-muted py-2 fst-italic">Giai đoạn này chưa có danh mục bước thực hiện chi tiết.</td></tr>';
+                    itemsRows = '<tr><td colspan="8" class="text-center text-muted py-2 fst-italic">Giai đoạn này chưa có danh mục bước thực hiện chi tiết.</td></tr>';
                 }
 
                 const stageStatusClass = st.status === 'COMPLETED' ? 'bg-success-subtle text-success border border-success fw-bold' : (st.status === 'IN_PROGRESS' ? 'bg-primary-subtle text-primary border border-primary fw-bold' : 'bg-light text-secondary border');
@@ -557,7 +559,8 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                                         <th>Dịch vụ / Thủ thuật điều trị</th>
                                         <th style="width: 110px;" class="text-center">Vị trí răng</th>
                                         <th style="width: 95px;" class="text-center">Số lượng</th>
-                                        <th style="width: 165px;" class="text-center">Ngày thực hiện</th>
+                                        <th style="width: 120px;" class="text-end">Đơn giá</th>
+                                        <th style="width: 155px;" class="text-center">Ngày thực hiện</th>
                                         <th style="width: 130px;" class="text-center">Trạng thái</th>
                                         <th style="width: 105px;" class="text-center">Thao tác</th>
                                     </tr>
@@ -776,12 +779,28 @@ function renderDiagnosisProgressTables() {
             const icdMatch = diagName.match(/\[([A-Z]\d{2}(?:\.\d+)?)\]\s*(.*)/i);
             if (icdMatch) {
                 icdCode = icdMatch[1];
-                diagName = icdMatch[2].trim();
+                diagName = diagName.replace(/\[([A-Z]\d{2}(?:\.\d+)?)\]\s*/i, '').trim();
             }
 
-            if (!diagName && plan.planName) {
-                diagName = plan.planName;
+            // Lấy tên dịch vụ nói chung từ các bước bên trong nhóm nếu tiêu đề chỉ là "Quá trình..."
+            const courseServiceNames = [];
+            if (course.stages && course.stages.length > 0) {
+                course.stages.forEach(st => {
+                    (st.items || []).forEach(it => {
+                        const sName = (it.serviceName || it.stepName || '').trim();
+                        if (sName && !courseServiceNames.includes(sName)) {
+                            courseServiceNames.push(sName);
+                        }
+                    });
+                });
             }
+            const cleanDiagName = (diagName || '').replace(/^Quá trình:\s*/i, '').trim();
+            const isGenericCourseTitle = !cleanDiagName
+                || /^Quá trình điều trị(\s+chính)?$/i.test(cleanDiagName)
+                || (plan && plan.planName && cleanDiagName === plan.planName.trim());
+            const displayServiceTitle = (isGenericCourseTitle && courseServiceNames.length > 0)
+                ? courseServiceNames.join(', ')
+                : (cleanDiagName || (courseServiceNames.length > 0 ? courseServiceNames.join(', ') : (plan.planName || 'Dịch vụ điều trị')));
 
             // 3. Render các hàng của bảng trực tiếp
             let tbodyRowsHtml = '';
@@ -871,7 +890,7 @@ function renderDiagnosisProgressTables() {
                     <div class="p-2 px-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2" style="background: #f8fafc; border-color: #e2e8f0 !important;">
                         <div class="d-flex align-items-center gap-2 flex-wrap">
                             ${cdPrefix ? `<span class="badge rounded-pill px-2 py-1 fw-bold df-num" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 11.5px;">${escapePlanHtml(cdPrefix)}</span>` : ''}
-                            <strong class="text-dark" style="font-size: 13.5px;">${isServicePrefix ? 'Dịch vụ:' : 'Chẩn đoán:'} ${escapePlanHtml(diagName)}</strong>
+                            <strong class="text-dark" style="font-size: 13.5px;">Dịch vụ: ${escapePlanHtml(displayServiceTitle)}</strong>
                             ${icdCode ? `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-2 py-1 df-num"><i class="bi bi-clipboard2-pulse me-1"></i>[${escapePlanHtml(icdCode)}]</span>` : ''}
                         </div>
                         <span class="badge rounded-pill px-2 py-1 df-num ${doneSteps > 0 && doneSteps === totalSteps ? 'bg-success-subtle text-success border border-success' : (doneSteps > 0 ? 'bg-primary-subtle text-primary border border-primary' : 'bg-light text-secondary border')}">
@@ -956,13 +975,70 @@ function renderTreatmentPlanDetailHtml(plan) {
     const statusDisplayName = plan.statusDisplayName || 'Đang xử lý';
     const installmentCount = Array.isArray(plan.installments) ? plan.installments.length : 0;
 
-    const editLinkHtml = (visitToken && !isClinicalLocked)
+    const isPlanImmutable = plan.status === 'COMPLETED' || plan.status === 'CANCELLED';
+    const editLinkHtml = (visitToken && !isClinicalLocked && !isPlanImmutable)
         ? `<a href="/doctor/examination/${encodeURIComponent(visitToken)}/treatment-plans/create?planId=${plan.planId}"
               class="df-btn-plan-detail text-decoration-none"
               title="Chỉnh sửa kế hoạch điều trị">
                <i class="bi bi-pencil-square"></i>
                <span>Chỉnh sửa</span>
            </a>`
+        : '';
+
+    const paidAmt = Number(plan.totalPaidAmount || 0);
+    const remainAmt = plan.status === 'CANCELLED' ? 0 : Math.max(0, Number(plan.remainingCost ?? (Number(plan.finalEstimatedCost || 0) - paidAmt)));
+    const installmentRowsHtml = (plan.isInstallment && installmentCount > 0)
+        ? plan.installments.map((inst, idx) => {
+            const stUpper = String(inst.status || 'PENDING').toUpperCase();
+            const stLabel = inst.statusDisplayName || (stUpper === 'PAID' ? 'Đã hoàn thành đợt' : (stUpper === 'PARTIAL' ? 'Trả một phần' : (stUpper === 'OVERDUE' ? 'Quá hạn' : 'Chưa thanh toán')));
+            const stBadge = inst.statusBadgeClass || (stUpper === 'PAID'
+                ? 'badge bg-success-subtle text-success border border-success-subtle'
+                : (stUpper === 'PARTIAL' ? 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle' : 'badge bg-light text-secondary border'));
+            const expAmt = Number(inst.expectedAmount || 0);
+            const paidInstAmt = Number(inst.paidAmount || 0);
+            const remInstAmt = inst.remainingAmount != null ? Number(inst.remainingAmount) : Math.max(0, expAmt - paidInstAmt);
+            return `
+                <tr>
+                    <td class="text-center fw-bold text-muted df-num">${inst.installmentOrder || (idx + 1)}</td>
+                    <td class="fw-semibold text-dark">${escapePlanHtml(inst.phaseName || ('Đợt ' + (idx + 1)))}</td>
+                    <td class="text-center df-num">${escapePlanHtml(inst.expectedDate || '---')}</td>
+                    <td class="text-end fw-bold text-dark df-num">${window.formatVnd(expAmt)}</td>
+                    <td class="text-end fw-bold text-success df-num">${window.formatVnd(paidInstAmt)}</td>
+                    <td class="text-end fw-bold ${remInstAmt > 0 ? 'text-danger' : 'text-muted'} df-num">${window.formatVnd(remInstAmt)}</td>
+                    <td class="text-center"><span class="${stBadge} text-nowrap">${escapePlanHtml(stLabel)}</span></td>
+                </tr>
+            `;
+        }).join('')
+        : '';
+
+    const installmentTableSectionHtml = (plan.isInstallment)
+        ? `<div class="mb-3 p-3 rounded-3 border bg-light-subtle" style="border-color: #e2e8f0 !important; background: #f8fafc;">
+               <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                   <strong class="text-dark small"><i class="bi bi-calendar2-week text-primary me-1"></i>Lịch thanh toán theo đợt (${installmentCount > 0 ? installmentCount + ' đợt' : 'Chưa chia lịch'})</strong>
+                   <div class="small df-num d-flex flex-wrap gap-3">
+                       <span>Đã thu: <strong class="text-success">${window.formatVnd(paidAmt)}</strong></span>
+                       <span>Còn lại: <strong class="${remainAmt > 0 ? 'text-danger' : 'text-muted'}">${window.formatVnd(remainAmt)}</strong></span>
+                   </div>
+               </div>
+               ${installmentCount > 0
+                   ? `<div class="table-responsive bg-white rounded border">
+                          <table class="table table-sm align-middle mb-0 small" data-disable-floating-actions="true">
+                              <thead class="table-light">
+                                  <tr>
+                                      <th class="text-center" style="width: 48px;">#</th>
+                                      <th>Nội dung đợt</th>
+                                      <th class="text-center" style="width: 115px;">Ngày dự kiến</th>
+                                      <th class="text-end" style="width: 130px;">Dự kiến đóng</th>
+                                      <th class="text-end" style="width: 130px;">Đã thanh toán</th>
+                                      <th class="text-end" style="width: 130px;">Còn thiếu</th>
+                                      <th class="text-center" style="width: 145px;">Trạng thái</th>
+                                  </tr>
+                              </thead>
+                              <tbody>${installmentRowsHtml}</tbody>
+                          </table>
+                      </div>`
+                   : `<div class="small text-muted fst-italic">Kế hoạch bật chế độ trả theo đợt nhưng chưa có danh sách các đợt cụ thể.</div>`}
+           </div>`
         : '';
 
     const notesSectionHtml = (plan.diagnosisText || plan.notes)
@@ -994,15 +1070,21 @@ function renderTreatmentPlanDetailHtml(plan) {
             </div>
             <div>
                 <div class="df-meta-tertiary mb-1"><i class="bi bi-cash-coin text-primary me-1"></i>Chi phí dự kiến</div>
-                <div class="fw-bold text-primary df-num" style="font-size: 15px;">${window.formatVnd(plan.finalEstimatedCost || 0)}</div>
+                <div class="d-flex flex-wrap align-items-baseline gap-2">
+                    <span class="fw-bold text-primary df-num" style="font-size: 15px;">${window.formatVnd(plan.finalEstimatedCost || 0)}</span>
+                    ${paidAmt > 0 ? `<span class="small fw-semibold text-success df-num">• Đã trả: ${window.formatVnd(paidAmt)}</span>` : ''}
+                    ${(plan.status !== 'CANCELLED' && remainAmt > 0 && paidAmt > 0) ? `<span class="small fw-semibold text-danger df-num">• Còn lại: ${window.formatVnd(remainAmt)}</span>` : ''}
+                </div>
                 <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
                     <span class="badge bg-success-subtle text-success border border-success d-inline-flex align-items-center gap-1 py-1 px-2" style="font-size: 11px;">
                         <i class="bi bi-check2-all text-success"></i>Đã lưu Kế toán
                     </span>
-                    ${plan.isInstallment ? `<span class="badge bg-info-subtle text-info border border-info d-inline-flex align-items-center gap-1 py-1 px-2 df-num" style="font-size: 11px;"><i class="bi bi-calendar2-range"></i>Trả theo đợt (${installmentCount} đợt)</span>` : ''}
+                    ${plan.isInstallment ? `<span class="badge bg-info-subtle text-info border border-info d-inline-flex align-items-center gap-1 py-1 px-2 df-num" style="font-size: 11px;"><i class="bi bi-calendar2-range"></i>${installmentCount > 0 ? `Trả theo đợt (${installmentCount} đợt)` : 'Trả theo đợt'}</span>` : ''}
                 </div>
             </div>
         </div>
+
+        ${installmentTableSectionHtml}
 
         ${notesSectionHtml}
 
@@ -1181,10 +1263,14 @@ function updatePlanInlineView(plan) {
 
         const statusCell = document.getElementById(`plan-status-cell-${plan.planId}`);
         if (statusCell && plan.statusDisplayName) {
-            const btn = statusCell.querySelector('button.dropdown-toggle');
-            if (btn) {
-                btn.className = `btn btn-sm dropdown-toggle rounded-pill px-2 py-1 fw-bold border shadow-sm d-inline-flex align-items-center gap-1 ${plan.statusBadgeClass}`;
-                btn.innerHTML = `<span>${plan.statusDisplayName}</span>`;
+            if (plan.status === 'COMPLETED' || plan.status === 'CANCELLED') {
+                statusCell.innerHTML = `<span class="badge rounded-pill px-2 py-1 fw-bold border d-inline-flex align-items-center gap-1 ${plan.statusBadgeClass}">${escapePlanHtml(plan.statusDisplayName)}</span>`;
+            } else {
+                const btn = statusCell.querySelector('button.dropdown-toggle');
+                if (btn) {
+                    btn.className = `btn btn-sm dropdown-toggle rounded-pill px-2 py-1 fw-bold border shadow-sm d-inline-flex align-items-center gap-1 ${plan.statusBadgeClass}`;
+                    btn.innerHTML = `<span>${plan.statusDisplayName}</span>`;
+                }
             }
         }
         if (plan.status) {

@@ -16,36 +16,101 @@
             <th:block th:replace="~{fragments/table_style :: tableStyle}"></th:block>
             <link rel="stylesheet" th:href="@{/css/reception-appointments.css}">
             <link rel="stylesheet" th:href="@{/css/reception-workflow-navigation.css}">
+            <link rel="stylesheet" th:href="@{/css/reception-ui.css}">
 
             <style>
                 .rc-badge-pulse {
                     background: #dc2626;
                     color: #ffffff;
                     border-radius: 999px;
-                    padding: 2px 8px;
-                    font-size: 12px;
+                    padding: 2px 9px;
+                    font-size: 11.5px;
                     font-weight: 700;
+                }
+                .rc-consult-search-box {
+                    position: relative;
+                    display: flex;
+                    align-items: center;
+                    width: 100%;
+                    height: 42px;
+                    background: #f8fafc;
+                    border: 1px solid #cbd5e1;
+                    border-radius: 10px;
+                    padding: 0 12px;
+                    gap: 8px;
+                    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+                }
+                .rc-consult-search-box:focus-within {
+                    background: #ffffff;
+                    border-color: #0284c7;
+                    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+                }
+                .rc-consult-search-box .search-lead-icon {
+                    position: static !important;
+                    color: #64748b;
+                    font-size: 14px;
+                    flex-shrink: 0;
+                }
+                .rc-consult-search-box input {
+                    border: none !important;
+                    outline: none !important;
+                    box-shadow: none !important;
+                    background: transparent !important;
+                    width: 100%;
+                    font-size: 13.5px;
+                    color: #0f172a;
+                    padding: 0 !important;
+                }
+                .rc-consult-search-box .search-clear-btn {
+                    border: none;
+                    background: transparent;
+                    color: #94a3b8;
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 6px;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 0;
+                    flex-shrink: 0;
+                    cursor: pointer;
+                }
+                .rc-consult-search-box .search-clear-btn:hover {
+                    background: #e2e8f0;
+                    color: #334155;
+                }
+                .rc-consult-filter-control {
+                    height: 42px !important;
+                    border-radius: 10px !important;
+                    border-color: #cbd5e1 !important;
+                    background-color: #f8fafc !important;
+                    font-size: 13.5px !important;
+                }
+                .rc-consult-filter-control:focus {
+                    background-color: #ffffff !important;
+                    border-color: #0284c7 !important;
+                    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12) !important;
                 }
                 .rc-status-pill {
                     display: inline-flex;
                     align-items: center;
                     gap: 6px;
-                    padding: 5px 12px;
+                    padding: 4px 11px;
                     border-radius: 999px;
                     font-size: 12px;
-                    font-weight: 700;
+                    font-weight: 600;
                     white-space: nowrap;
                 }
-                .rc-status-NEW { background: #fef3c7; color: #92400e; }
-                .rc-status-CONTACTED { background: #e0f2fe; color: #0369a1; }
-                .rc-status-CONVERTED { background: #dcfce7; color: #166534; }
-                .rc-status-CLOSED { background: #f1f5f9; color: #475569; }
+                .rc-status-NEW { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+                .rc-status-CONTACTED { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+                .rc-status-CONVERTED { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+                .rc-status-CLOSED { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
                 .rc-section-card {
                     background: #f8fafc;
                     border: 1px solid #e2e8f0;
-                    border-radius: 14px;
+                    border-radius: 12px;
                     padding: 16px;
-                    margin-bottom: 16px;
+                    margin-bottom: 14px;
                 }
                 .rc-timeline-item {
                     border-left: 2px solid #cbd5e1;
@@ -64,7 +129,7 @@
                     background: #0284c7;
                 }
                 .rc-drawer {
-                    width: min(680px, 100vw) !important;
+                    width: min(640px, 100vw) !important;
                 }
                 .rc-candidate-card {
                     background: #ffffff;
@@ -72,14 +137,38 @@
                     border-radius: 10px;
                     padding: 10px 12px;
                     cursor: pointer;
+                    transition: all 0.15s ease;
+                }
+                .rc-candidate-card:hover {
+                    border-color: #93c5fd;
+                    background: #f8fafc;
                 }
                 .rc-candidate-card.is-selected {
                     border-color: #0284c7;
                     background: #f0f9ff;
                 }
+                #desktopTableCard .dv-data-table thead th {
+                    background: #f8fafc;
+                    color: #475569;
+                    font-size: 11.5px;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    letter-spacing: 0.03em;
+                    padding: 12px 14px;
+                    border-bottom: 1px solid #e2e8f0;
+                }
+                #desktopTableCard .dv-data-table tbody td {
+                    padding: 14px;
+                    border-bottom: 1px solid #f1f5f9;
+                    vertical-align: middle;
+                    font-size: 13.5px;
+                }
+                #desktopTableCard .dv-data-table tbody tr:hover {
+                    background-color: #f0f9ff;
+                }
             </style>
 
-            <!-- HEADER -->
+            <!-- HEADER ĐỒNG BỘ VỚI /reception/appointments -->
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
                 <div class="d-flex align-items-center gap-3">
                     <div class="dv-header-icon"
@@ -97,16 +186,13 @@
                     </div>
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <span id="pollingStatusText" class="badge bg-light text-secondary border px-3 py-2 rounded-3 fw-medium">
-                        <i class="bi bi-arrow-repeat me-1"></i> Tự động cập nhật mỗi 30 giây
+                    <span id="pollingStatusText" class="badge bg-white text-secondary border px-3 py-2 rounded-3 fw-medium">
+                        <i class="bi bi-arrow-repeat text-primary me-1"></i> Tự động cập nhật mỗi 30 giây
                     </span>
-                    <button type="button" id="btnManualRefresh"
-                            class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-2">
+                    <button type="button" id="btnManualRefresh" class="rc-toolbar-btn">
                         <i class="bi bi-arrow-clockwise"></i> Làm mới
                     </button>
-                    <a th:href="@{/reception/appointments}"
-                       class="btn fw-semibold px-3 py-2 rounded-3 d-inline-flex align-items-center gap-2"
-                       style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;">
+                    <a th:href="@{/reception/appointments}" class="rc-btn-tonal">
                         <i class="bi bi-calendar-check"></i> Quản lý lịch hẹn
                     </a>
                 </div>
@@ -115,37 +201,37 @@
             <!-- BANNER LỖI TOÀN TRANG -->
             <div id="pageErrorBanner" class="alert alert-danger rounded-3 mb-3 d-none" role="alert"></div>
 
-            <!-- TOOLBAR TÌM KIẾM & LỌC -->
+            <!-- TOOLBAR TÌM KIẾM & LỌC ĐỒNG BỘ CHUẨN /reception/appointments -->
             <div class="dv-toolbar-card mb-3">
                 <div class="row g-2 align-items-end mb-3">
                     <div class="col-12 col-lg-4">
                         <label for="consultSearchInput" class="form-label small fw-semibold text-secondary mb-1">Tìm kiếm</label>
-                        <div class="dv-search-box" style="min-width: 0;">
+                        <div class="rc-consult-search-box">
                             <i class="bi bi-search search-lead-icon"></i>
                             <input id="consultSearchInput" type="search"
                                    placeholder="Tên khách, số điện thoại, mã yêu cầu..." autocomplete="off">
-                            <button type="button" class="search-clear-btn" id="btnClearConsultSearch" title="Xóa">
-                                <i class="bi bi-x-lg"></i>
+                            <button type="button" class="search-clear-btn" id="btnClearConsultSearch" title="Xóa từ khóa">
+                                <i class="bi bi-x-lg" style="font-size: 11px;"></i>
                             </button>
                         </div>
                     </div>
                     <div class="col-6 col-md-4 col-lg-3" id="branchFilterCol">
                         <label for="consultBranchFilter" class="form-label small fw-semibold text-secondary mb-1">Chi nhánh</label>
-                        <select id="consultBranchFilter" class="form-select dv-adv-control">
+                        <select id="consultBranchFilter" class="form-select rc-consult-filter-control">
                             <option value="">Đang tải...</option>
                         </select>
                     </div>
                     <div class="col-6 col-md-4 col-lg-2">
                         <label for="consultFromDate" class="form-label small fw-semibold text-secondary mb-1">Từ ngày gửi</label>
-                        <input type="date" id="consultFromDate" class="form-control dv-adv-control">
+                        <input type="date" id="consultFromDate" class="form-control rc-consult-filter-control">
                     </div>
                     <div class="col-6 col-md-4 col-lg-2">
                         <label for="consultToDate" class="form-label small fw-semibold text-secondary mb-1">Đến ngày gửi</label>
-                        <input type="date" id="consultToDate" class="form-control dv-adv-control">
+                        <input type="date" id="consultToDate" class="form-control rc-consult-filter-control">
                     </div>
                     <div class="col-6 col-md-12 col-lg-1 d-grid">
                         <button type="button" id="btnResetFilters"
-                                class="btn btn-outline-secondary rounded-3 fw-semibold" style="height: 44px;">
+                                class="btn btn-outline-secondary rounded-3 fw-semibold" style="height: 42px;">
                             Đặt lại
                         </button>
                     </div>

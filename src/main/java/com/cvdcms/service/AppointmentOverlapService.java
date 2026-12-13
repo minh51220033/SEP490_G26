@@ -337,9 +337,12 @@ public class AppointmentOverlapService {
     ) {
         List<LocalTime> starts = new ArrayList<>();
         LocalTime cursor = sessionRange.start();
-        while (!cursor.plusMinutes(durationMinutes).isAfter(sessionRange.end())) {
+        while (true) {
+            LocalTime candEnd = cursor.plusMinutes(durationMinutes);
+            if (candEnd.isBefore(cursor) || candEnd.isAfter(sessionRange.end())) {
+                break;
+            }
             if (!cursor.equals(requestedStart) && (!date.equals(today) || cursor.isAfter(nowTime))) {
-                LocalTime candEnd = cursor.plusMinutes(durationMinutes);
                 if (doctorId == null || fitsAnyWindow(cursor, candEnd, doctorNetWindows)) {
                     starts.add(cursor);
                 }
