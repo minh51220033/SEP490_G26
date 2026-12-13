@@ -355,66 +355,78 @@
             <!-- =========================================================================
                  4. PANEL TIẾP NHẬN KHÁCH VÃNG LAI TRỰC TIẾP (COLLAPSIBLE TRƯỢT XUỐNG MƯỢT MÀ)
                  ========================================================================= -->
-            <div id="walkInIntakePanel" class="card border-0 shadow-sm rounded-4 mb-3 bg-white border"
+            <div id="walkInIntakePanel" class="card border shadow-sm rounded-4 mb-3 bg-white overflow-hidden"
+                 style="border-color: #dbeafe !important;"
                  th:classappend="${!#lists.isEmpty(dashboard.matches) or dashboard.walkInWarning != null or savedProfileId != null or (savedSymptoms != null and !savedSymptoms.isBlank())} ? '' : ' d-none'">
-                <div class="card-header bg-success-subtle border-0 py-2 px-3 rounded-top-4 d-flex align-items-center justify-content-between">
-                    <div class="d-flex align-items-center gap-2 text-success-emphasis fw-bold">
-                        <i class="bi bi-person-plus-fill fs-5"></i>
-                        <span>Tiếp nhận Khách vãng lai / Khám trực tiếp / Cấp cứu</span>
+                <div class="card-header bg-white border-bottom py-3 px-4 d-flex align-items-center justify-content-between"
+                     style="border-color: #f1f5f9 !important;">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="d-inline-flex align-items-center justify-content-center rounded-3"
+                              style="width: 34px; height: 34px; background: #e0f2fe; color: #0284c7;">
+                            <i class="bi bi-person-plus-fill"></i>
+                        </span>
+                        <div>
+                            <div class="fw-bold text-dark" style="font-size: 14.5px; line-height: 1.2;">Tiếp nhận Khách vãng lai / Khám trực tiếp / Cấp cứu</div>
+                            <div class="text-muted" style="font-size: 12px;">Chọn hồ sơ sẵn có hoặc tạo nhanh hồ sơ mới, nhập triệu chứng và cấp số thứ tự</div>
+                        </div>
                     </div>
                     <button type="button" class="btn-close" id="btnCloseWalkInPanel" aria-label="Đóng panel"></button>
                 </div>
-                <div class="card-body p-3">
-                    <div class="row g-3">
+                <div class="card-body p-4">
+                    <div class="row g-4 align-items-stretch">
                         <!-- CỘT TRÁI (5/12): LIVE SEARCH HỒ SƠ CÓ SẴN -->
-                        <div class="col-lg-5 border-end-lg pe-lg-3 d-flex flex-column">
+                        <div class="col-lg-5 border-end-lg pe-lg-4 d-flex flex-column">
                             <div class="d-flex align-items-center justify-content-between mb-2">
                                 <label for="query" class="form-label small fw-bold text-dark mb-0">
-                                    <i class="bi bi-search text-success me-1"></i>Tìm hồ sơ bệnh nhân
+                                    <i class="bi bi-search text-primary me-1"></i>Tìm hồ sơ bệnh nhân
                                 </label>
-                                <button type="button" class="btn btn-outline-success btn-sm py-1 px-3 rounded-2 d-inline-flex align-items-center gap-2 btn-open-quick-create-patient"
+                                <button type="button" class="btn btn-outline-primary btn-sm py-1 px-3 rounded-3 d-inline-flex align-items-center gap-1 fw-semibold btn-open-quick-create-patient"
                                         data-bs-toggle="modal" data-bs-target="#addPatientModal" title="Tạo nhanh hồ sơ bệnh nhân mới">
-                                    <i class="bi bi-person-plus-fill"></i><span>Tạo hồ sơ mới</span>
+                                    <i class="bi bi-person-plus"></i><span>Tạo hồ sơ mới</span>
                                 </button>
                             </div>
 
                             <form method="get" th:action="@{/reception/check-in}" id="walkInSearchForm" class="mb-2">
                                 <input type="hidden" name="branchId" th:value="${dashboard.branchId}">
                                 <div class="position-relative">
-                                    <div class="input-group input-group-sm">
-                                        <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
-                                        <input id="query" name="query" class="form-control border-start-0 ps-0 py-2"
+                                    <div class="d-flex align-items-center bg-light border rounded-3 px-3 gap-2"
+                                         style="height: 40px; border-color: #cbd5e1 !important;">
+                                        <i class="bi bi-search text-muted" style="font-size: 13px;"></i>
+                                        <input id="query" name="query" class="form-control border-0 bg-transparent shadow-none p-0"
+                                               style="font-size: 13.5px;"
                                                th:value="${dashboard.query}"
                                                placeholder="Gõ Họ tên, SĐT, Mã BN hoặc CCCD..."
                                                autocomplete="off">
                                         <button type="button" id="btnClearWalkInLiveSearch"
-                                                class="btn btn-outline-secondary d-none" title="Xóa tìm kiếm">
-                                            <i class="bi bi-x-lg"></i>
+                                                class="btn btn-sm border-0 bg-transparent text-secondary p-0 d-none"
+                                                style="width: 22px; height: 22px;" title="Xóa tìm kiếm">
+                                            <i class="bi bi-x-lg" style="font-size: 11px;"></i>
                                         </button>
                                     </div>
                                     <div id="walkInLiveDropdown" class="walkin-live-dropdown d-none"></div>
                                 </div>
                             </form>
 
-                            <!-- Thẻ bệnh nhân đã chọn từ Live Search (chỉ tự chọn khi có đúng 1 hồ sơ nội chi nhánh nhất quán) -->
+                            <!-- Thẻ bệnh nhân đã chọn từ Live Search -->
                             <div id="walkInSelectedPatientCard"
-                                 class="patient-profile-card-selected p-3 bg-light rounded-3 border mt-auto"
+                                 class="patient-profile-card-selected p-3 rounded-3 border mt-2"
+                                 style="background: #f8fafc; border-color: #bfdbfe !important;"
                                  th:with="autoMatch=${#lists.size(dashboard.matches) == 1 and !dashboard.matches[0].crossBranch}"
                                  th:classappend="${!autoMatch} ? ' d-none' : ''">
-                                <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-                                    <div class="d-flex align-items-center gap-2">
+                                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                                    <div class="d-flex align-items-center gap-2 min-w-0">
                                         <div id="walkInSelectedAvatar" class="patient-card-avatar flex-shrink-0"
-                                             style="background:#dcfce7;color:#15803d; width: 34px; height: 34px; font-size: 13px;"
+                                             style="background:#e0f2fe; color:#0369a1; width: 36px; height: 36px; font-size: 14px;"
                                              th:text="${#lists.size(dashboard.matches) == 1 and !dashboard.matches[0].crossBranch ? #strings.substring(dashboard.matches[0].name, 0, 1) : 'B'}">V</div>
-                                        <div>
-                                            <h6 id="walkInSelectedName" class="fw-bold text-dark mb-0" style="font-size: 14px;"
+                                        <div class="min-w-0">
+                                            <h6 id="walkInSelectedName" class="fw-bold text-dark mb-0 text-truncate" style="font-size: 14px;"
                                                 th:text="${#lists.size(dashboard.matches) == 1 and !dashboard.matches[0].crossBranch ? dashboard.matches[0].name : 'Chưa chọn bệnh nhân'}">Đỗ Khánh Vy</h6>
-                                            <span id="walkInSelectedCode" class="badge bg-white text-success border border-success-subtle font-monospace"
+                                            <span id="walkInSelectedCode" class="badge bg-white text-primary border border-primary-subtle font-monospace"
                                                   th:text="${#lists.size(dashboard.matches) == 1 and !dashboard.matches[0].crossBranch ? dashboard.matches[0].code : 'BN001'}">BNFLOW1</span>
                                         </div>
                                     </div>
-                                    <div class="d-flex align-items-center gap-2">
-                                        <span class="badge bg-success text-white py-1 px-2 rounded-pill d-inline-flex align-items-center gap-1">
+                                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle py-1 px-2 rounded-pill d-inline-flex align-items-center gap-1">
                                             <i class="bi bi-check-lg"></i><span>Đã chọn</span>
                                         </span>
                                         <button type="button" id="btnChangeWalkInPatient" class="btn btn-sm btn-outline-secondary py-1 px-2 rounded-2">
@@ -422,9 +434,9 @@
                                         </button>
                                     </div>
                                 </div>
-                                <div id="walkInSelectedMeta" class="small text-muted">
+                                <div id="walkInSelectedMeta" class="small text-secondary pt-2 border-top" style="border-color: #e2e8f0 !important;">
                                     <span th:if="${#lists.size(dashboard.matches) == 1 and !dashboard.matches[0].crossBranch}">
-                                        <i class="bi bi-telephone text-success me-1"></i>
+                                        <i class="bi bi-telephone text-primary me-1"></i>
                                         <span th:text="|SĐT: ${dashboard.matches[0].phone}|">SĐT: 0912345678</span>
                                     </span>
                                 </div>
@@ -438,15 +450,16 @@
                             </div>
 
                             <!-- Gợi ý khi chưa chọn hồ sơ -->
-                            <div id="walkInEmptyHint" class="p-2 px-3 rounded-3 bg-light border d-flex align-items-center gap-2 mt-auto"
+                            <div id="walkInEmptyHint" class="p-3 rounded-3 bg-light border d-flex align-items-center gap-2 mt-2"
+                                 style="border-style: dashed !important; border-color: #cbd5e1 !important;"
                                  th:classappend="${#lists.size(dashboard.matches) == 1 and !dashboard.matches[0].crossBranch} ? ' d-none' : ''">
-                                <i class="bi bi-info-circle text-success flex-shrink-0"></i>
+                                <i class="bi bi-info-circle text-primary flex-shrink-0"></i>
                                 <span class="small text-muted"
                                       th:text="${#lists.size(dashboard.matches) > 1 or (#lists.size(dashboard.matches) == 1 and dashboard.matches[0].crossBranch)} ? 'Vui lòng bấm chọn chính xác hồ sơ từ danh sách gợi ý để xác minh trước khi tiếp đón.' : 'Tìm hồ sơ có sẵn hoặc bấm Tạo hồ sơ mới nếu khách đến lần đầu.'"></span>
                             </div>
                         </div>
 
-                        <!-- CỘT PHẢI (7/12): TRIỆU CHỨNG & NÚT TẠO LƯỢT KHÁM -->
+                        <!-- CỘT PHẢI (7/12): TRIỆU CHỨNG, MỨC ƯU TIÊN & NÚT TẠO LƯỢT KHÁM -->
                         <div class="col-lg-7">
                             <form method="post" th:action="@{/reception/check-in/walk-ins}" id="walkInCheckInForm" class="h-100 d-flex flex-column justify-content-between">
                                 <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
@@ -456,38 +469,41 @@
                                 <input type="hidden" name="profileId" id="walkInSelectedProfileId"
                                        th:value="${#lists.size(dashboard.matches) == 1 and !dashboard.matches[0].crossBranch ? dashboard.matches[0].id : savedProfileId}">
 
-                                <div class="mb-2 flex-grow-1 d-flex flex-column">
+                                <div class="mb-3">
                                     <label for="walkInSymptoms" class="form-label small fw-bold text-dark mb-2">
                                         Triệu chứng ban đầu / Lý do đến khám <span class="text-danger">*</span>
                                     </label>
-                                    <textarea id="walkInSymptoms" name="symptoms" class="form-control rounded-3 flex-grow-1" rows="3" maxlength="500"
+                                    <textarea id="walkInSymptoms" name="symptoms" class="form-control rounded-3" rows="3" maxlength="500"
+                                              style="border-color: #cbd5e1; font-size: 13.5px;"
                                               placeholder="Mô tả triệu chứng hoặc lý do bệnh nhân đến khám..." required th:text="${savedSymptoms}"></textarea>
-                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
-                                        <div class="dv-quick-segment" role="radiogroup" aria-label="Mức ưu tiên tiếp nhận">
-                                            <input type="hidden" id="walkInPriority" name="priority" value="false">
-                                            <input type="hidden" id="walkInEmergency" name="emergency" value="false">
-                                            <button type="button" class="dv-seg-btn active" data-walkin-tier="NORMAL"
-                                                    onclick="setWalkInTier('NORMAL', this)">Thường</button>
-                                            <button type="button" class="dv-seg-btn" data-walkin-tier="PRIORITY"
-                                                    onclick="setWalkInTier('PRIORITY', this)">
-                                                <i class="bi bi-star-fill text-warning"></i> Ưu tiên (NCT / Thai sản)
-                                            </button>
-                                            <button type="button" class="dv-seg-btn text-danger" data-walkin-tier="EMERGENCY"
-                                                    onclick="setWalkInTier('EMERGENCY', this)">
-                                                <i class="bi bi-lightning-fill text-danger"></i> Cấp cứu
-                                            </button>
-                                        </div>
-                                        <small id="walkInEmergencyHint" class="text-danger d-none fw-semibold">
-                                            Ca cấp cứu bỏ qua giờ mở/đóng cửa, yêu cầu mô tả triệu chứng tối thiểu 10 ký tự.
-                                        </small>
-                                    </div>
+                                    <small id="walkInEmergencyHint" class="text-danger d-none fw-semibold d-block mt-2">
+                                        <i class="bi bi-exclamation-triangle-fill me-1"></i>Ca cấp cứu bỏ qua giờ mở/đóng cửa, yêu cầu mô tả triệu chứng tối thiểu 10 ký tự.
+                                    </small>
                                 </div>
 
-                                <div class="d-flex justify-content-end align-items-center gap-2 pt-2">
-                                    <button type="button" class="rc-toolbar-btn" onclick="document.getElementById('btnCloseWalkInPanel')?.click()">Đóng</button>
-                                    <button type="submit" id="btnSubmitWalkIn" class="rc-btn-tonal">
-                                        <i class="bi bi-person-check-fill"></i><span>Tạo lượt khám &amp; Tiếp đón</span>
-                                    </button>
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pt-3 border-top"
+                                     style="border-color: #f1f5f9 !important;">
+                                    <div class="dv-quick-segment" role="radiogroup" aria-label="Mức ưu tiên tiếp nhận">
+                                        <input type="hidden" id="walkInPriority" name="priority" value="false">
+                                        <input type="hidden" id="walkInEmergency" name="emergency" value="false">
+                                        <button type="button" class="dv-seg-btn active" data-walkin-tier="NORMAL"
+                                                onclick="setWalkInTier('NORMAL', this)">Thường</button>
+                                        <button type="button" class="dv-seg-btn" data-walkin-tier="PRIORITY"
+                                                onclick="setWalkInTier('PRIORITY', this)">
+                                            <i class="bi bi-star-fill text-warning"></i> Ưu tiên (NCT / Thai sản)
+                                        </button>
+                                        <button type="button" class="dv-seg-btn text-danger" data-walkin-tier="EMERGENCY"
+                                                onclick="setWalkInTier('EMERGENCY', this)">
+                                            <i class="bi bi-lightning-fill text-danger"></i> Cấp cứu
+                                        </button>
+                                    </div>
+
+                                    <div class="d-flex align-items-center gap-2 ms-auto">
+                                        <button type="button" class="rc-toolbar-btn" onclick="document.getElementById('btnCloseWalkInPanel')?.click()">Đóng</button>
+                                        <button type="submit" id="btnSubmitWalkIn" class="rc-btn-primary">
+                                            <i class="bi bi-person-check-fill"></i><span>Tạo lượt khám &amp; Tiếp đón</span>
+                                        </button>
+                                    </div>
                                 </div>
                             </form>
                         </div>
@@ -743,6 +759,7 @@
                                                         <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                                                         <input type="hidden" name="branchId" th:value="${dashboard.branchId}" />
                                                         <input type="hidden" name="day" th:value="${dashboard.day}" />
+                                                        <input type="hidden" name="reason" value="" />
                                                         <button type="button" class="dropdown-item small fw-semibold text-danger d-flex align-items-center gap-2 btn-rc-revert-confirm">
                                                             <i class="bi bi-arrow-counterclockwise"></i><span>Hoàn tác check-in</span>
                                                         </button>
@@ -1842,15 +1859,37 @@
         if (!revertBtn) return;
         const form = revertBtn.closest('form');
         if (!form) return;
-        const ok = window.ReceptionUI
+        const res = window.ReceptionUI
             ? await window.ReceptionUI.confirm({
                 title: 'Hoàn tác check-in',
                 message: 'Xác nhận hoàn tác check-in cho lịch hẹn này? Lịch hẹn sẽ quay lại trạng thái Đã xác nhận.',
                 variant: 'danger',
-                confirmText: 'Hoàn tác'
+                confirmText: 'Hoàn tác',
+                withReason: true,
+                reasonRequired: true,
+                reasonLabel: 'Lý do hoàn tác *',
+                reasonPlaceholder: 'VD: Khách có việc gấp xin về, lễ tân bấm nhầm...'
             })
-            : confirm('Xác nhận hoàn tác check-in cho lịch hẹn này?');
-        if (ok) form.submit();
+            : (() => {
+                const r = prompt('Vui lòng nhập lý do hoàn tác check-in:');
+                return r && r.trim() ? { confirmed: true, reason: r.trim() } : { confirmed: false };
+            })();
+        const confirmed = typeof res === 'object' ? Boolean(res && res.confirmed) : Boolean(res);
+        if (!confirmed) return;
+        const reasonVal = typeof res === 'object' ? (res.reason || '').trim() : '';
+        if (!reasonVal) {
+            (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Vui lòng nhập lý do hoàn tác check-in.');
+            return;
+        }
+        let reasonInput = form.querySelector('input[name="reason"]');
+        if (!reasonInput) {
+            reasonInput = document.createElement('input');
+            reasonInput.type = 'hidden';
+            reasonInput.name = 'reason';
+            form.appendChild(reasonInput);
+        }
+        reasonInput.value = reasonVal;
+        form.submit();
     });
 </script>
 <script th:src="@{/js/reception-workflow-navigation.js}" defer></script>

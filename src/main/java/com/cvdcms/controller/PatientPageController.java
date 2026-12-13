@@ -135,13 +135,15 @@ public class PatientPageController {
 
     @GetMapping("/new")
     public String create(@RequestParam(required = false) Long branchId,
-                         @RequestParam(required = false) String phone,
-                         Model model, HttpSession session) {
-        model.addAttribute("branches", service.branches(session));
-        model.addAttribute("patient", null);
-        model.addAttribute("prefillBranchId", branchId);
-        model.addAttribute("prefillPhone", phone != null && phone.matches("0[0-9]{9,10}") ? phone : "");
-        return "reception/patients/form";
+                         @RequestParam(required = false) String phone) {
+        StringBuilder redirect = new StringBuilder("redirect:/reception/patients?openCreate=1");
+        if (branchId != null) {
+            redirect.append("&branchId=").append(branchId);
+        }
+        if (phone != null && phone.matches("0[0-9]{9,10}")) {
+            redirect.append("&phone=").append(phone);
+        }
+        return redirect.toString();
     }
 
     @GetMapping("/{patientRef}/edit")

@@ -142,11 +142,13 @@ public class ReceptionCheckInController {
 
     @PostMapping("/appointments/{id}/revert")
     public String revertCheckIn(@PathVariable Long id, @RequestParam(required = false) Long branchId,
+                                @RequestParam(required = false) String reason,
                                 @RequestParam(required = false) String returnUrl,
                                 HttpSession session, RedirectAttributes redirect) {
         try {
             var r = service.revertCheckIn(session, id);
-            redirect.addFlashAttribute("notice", "Đã hoàn tác check-in thành công cho " + r.patientName() + " – Lịch hẹn trở về trạng thái Đã xác nhận.");
+            String reasonSuffix = (reason != null && !reason.isBlank()) ? " (Lý do: " + reason.trim() + ")" : "";
+            redirect.addFlashAttribute("notice", "Đã hoàn tác check-in thành công cho " + r.patientName() + reasonSuffix + " – Lịch hẹn trở về trạng thái Đã xác nhận.");
         } catch (ResponseStatusException e) {
             redirect.addFlashAttribute("error", e.getReason());
         }

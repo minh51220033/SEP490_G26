@@ -557,40 +557,39 @@
                 return;
             }
 
+            const cellTextStyle = 'text-align: left; padding-left: 16px; font-size: clamp(16px, 1.2vw, 20px); font-weight: 700; color: var(--tv-text-main);';
+
             tableBody.innerHTML = queueList.map(row => {
                 const rowClass = row.status === 'CALLED'
                     ? 'tv-row-calling'
                     : (row.status === 'IN_SERVICE' ? 'tv-row-examining' : '');
-                const docName = escapeHtml(row.doctorDisplay || 'Chưa chỉ định');
-                const docLabel = escapeHtml(row.doctorStatusLabel || 'Chưa chỉ định');
-                const tagCls = doctorTagClass(row.doctorAssignmentType);
-                const isActive = row.isCallingOrExam === true || row.status === 'CALLED' || row.status === 'IN_SERVICE';
-                const roomText = (row.roomName && row.roomName !== UNASSIGNED) ? row.roomName : UNASSIGNED;
-                const chairText = (row.chairName && row.chairName !== UNASSIGNED) ? row.chairName : UNASSIGNED;
-                const roomCls = roomText !== UNASSIGNED ? 'fw-bold text-dark' : 'cell-dash';
-                const chairCls = chairText !== UNASSIGNED ? 'fw-bold text-dark' : 'cell-dash';
+                const rawDoc = (row.doctorDisplay || '').trim();
+                const hasDoc = rawDoc && rawDoc !== UNASSIGNED && rawDoc !== 'Chưa chỉ định' && rawDoc !== '—';
+                const hasRoom = row.roomName && row.roomName !== UNASSIGNED && row.roomName !== '—';
+                const hasChair = row.chairName && row.chairName !== UNASSIGNED && row.chairName !== '—';
 
-                const statusCellHtml = (row.status === 'IN_SERVICE' && row.phaseProgress)
-                    ? `<div data-phase-ticket="${escapeHtml(String(row.ticketNumber || row.stt))}">${renderPhaseStatusHtml(row.phaseProgress, nowMs)}</div>`
-                    : renderStatusBadge(row.status);
+                const statusCellHtml = renderStatusBadge(row.status);
 
                 return `
                     <tr class="${rowClass}">
                         <td class="cell-center">
                             <span class="tv-badge-stt">${escapeHtml(row.ticketNumber || row.stt)}</span>
                         </td>
-                        <td style="text-align: left; padding-left: 20px; font-size: clamp(18px, 1.4vw, 24px); font-weight: 800; color: var(--tv-text-main); overflow-wrap: anywhere;">
+                        <td style="text-align: left; padding-left: 20px; font-size: clamp(16px, 1.2vw, 20px); font-weight: 700; color: var(--tv-text-main); overflow-wrap: anywhere;">
                             ${escapeHtml(row.patientFullName || '—')}
                         </td>
-                        <td style="text-align: left; padding-left: 16px;">
-                            <div class="tv-doctor-name">${docName}</div>
-                            <span class="tv-doctor-tag ${tagCls}">${docLabel}</span>
+                        <td style="${cellTextStyle}" class="${hasDoc ? '' : 'cell-dash'}">
+                            ${hasDoc ? escapeHtml(rawDoc) : '—'}
+                        </td>
+                        <td style="${cellTextStyle}" class="${hasRoom ? '' : 'cell-dash'}">
+                            ${hasRoom ? escapeHtml(row.roomName) : '—'}
+                        </td>
+                        <td style="${cellTextStyle}" class="${hasChair ? '' : 'cell-dash'}">
+                            ${hasChair ? escapeHtml(row.chairName) : '—'}
                         </td>
                         <td class="cell-center">
                             ${statusCellHtml}
                         </td>
-                        <td class="cell-center ${roomCls}">${escapeHtml(roomText)}</td>
-                        <td class="cell-center ${chairCls}">${escapeHtml(chairText)}</td>
                     </tr>
                 `;
             }).join('');

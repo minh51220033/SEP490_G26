@@ -125,13 +125,29 @@ public class PatientRestController {
 
         List<PatientProfile> existingByPhone = searchRepository.candidates(
                 null, cleanPhone, null, "", "", PageRequest.of(0, 20));
-        for (PatientProfile cand : existingByPhone) {
-            if (cand != null && cleanPhone.equals(cand.getPhoneNumber())
-                    && !"INACTIVE".equalsIgnoreCase(cand.getStatus())) {
+        List<PatientProfile> activePhoneMatches = existingByPhone.stream()
+                .filter(cand -> cand != null && cleanPhone.equals(cand.getPhoneNumber())
+                        && !"INACTIVE".equalsIgnoreCase(cand.getStatus()))
+                .toList();
+        if (!activePhoneMatches.isEmpty()) {
+            for (PatientProfile cand : activePhoneMatches) {
+                boolean sameName = cand.getFullName() != null && cleanName.equalsIgnoreCase(cand.getFullName().trim());
+                boolean sameDob = req.dob() != null && req.dob().equals(cand.getDob());
+                if (sameName && sameDob) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "Hồ sơ bệnh nhân " + cand.getFullName() + " (Mã: " + cand.getPatientCode()
+                                    + ") đã tồn tại với cùng SĐT và Ngày sinh. Không thể tạo trùng.");
+                }
+            }
+            if (!Boolean.TRUE.equals(req.confirmSharedPhone())) {
+                String matchedSummary = activePhoneMatches.stream()
+                        .limit(3)
+                        .map(c -> c.getPatientCode() + " – " + c.getFullName()
+                                + (c.getDob() != null ? " (NS: " + c.getDob() + ")" : ""))
+                        .collect(java.util.stream.Collectors.joining(", "));
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Số điện thoại " + cleanPhone + " đã được sử dụng cho bệnh nhân (Mã: "
-                                + cand.getPatientCode() + " - " + cand.getFullName()
-                                + "). Không được tạo hồ sơ trùng số điện thoại.");
+                        "[SHARED_PHONE] Số điện thoại " + cleanPhone + " đang được dùng bởi: " + matchedSummary
+                                + ". Nếu đây là người thân trong gia đình dùng chung SĐT, vui lòng tích xác nhận bên dưới rồi bấm Lưu lại.");
             }
         }
 
@@ -272,7 +288,8 @@ public class PatientRestController {
             Long branchId,
             String branchName,
             String allergyDetails,
-            String underlyingDiseaseDetails
+            String underlyingDiseaseDetails,
+            Boolean confirmSharedPhone
     ) {}
 
     public record QuickUpdatePatientRequest(

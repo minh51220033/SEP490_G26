@@ -438,9 +438,9 @@
               </div>
             </div>
             <div class="p-3 bg-light-subtle">
-              <div th:if="${#lists.isEmpty(board.chairs)}"
-                   th:replace="~{fragments/reception-ui :: emptyState('Chưa cấu hình ghế nha', 'Chi nhánh hiện tại chưa có phòng khám hoặc ghế nha khả dụng.', null, null)}">
-              </div>
+              <th:block th:if="${#lists.isEmpty(board.chairs)}">
+                <div th:replace="~{fragments/reception-ui :: emptyState('Chưa cấu hình ghế nha', 'Chi nhánh hiện tại chưa có phòng khám hoặc ghế nha khả dụng.', null, null)}"></div>
+              </th:block>
 
               <div th:each="room : ${board.rooms}" class="rc-room-group"
                    th:with="roomChairs=${board.chairs.?[room != null and room.roomId == #root.room.roomId]}">
@@ -825,7 +825,7 @@
                     </label>
                     <select name="chairId" id="modalChairSelect" class="form-select rounded-3">
                       <option value="">Chưa cố định ghế (Tự động theo phòng khám của Bác sĩ)</option>
-                      <option th:each="c : ${board.chairs}" th:if="${c.status.name() == 'AVAILABLE'}"
+                      <option th:each="c : ${board.chairs}" th:if="${c.chairStatus != null and c.chairStatus.name() == 'AVAILABLE'}"
                         th:value="${c.chairId}"
                         th:text="|${c.room != null ? c.room.roomName + ' - ' : ''}${c.chairName} (Sẵn sàng)|"></option>
                     </select>

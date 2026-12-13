@@ -838,10 +838,10 @@
                     <div class="d-flex align-items-center gap-2">
                         <div th:replace="~{fragments/header :: branchSelectInline}"></div>
                         <th:block th:if="${canManageAdministrative}">
-                            <a class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1 fw-semibold shadow-xs"
-                                style="height: 36px; padding: 4px 12px; border-radius: 8px; font-size: 13.5px; border-color: #cbd5e1; background: #fff; color: #1e293b;"
+                            <a class="btn btn-sm btn-primary d-inline-flex align-items-center justify-content-center gap-2 fw-semibold shadow-sm"
+                                style="height: 36px; padding: 4px 14px; border-radius: 10px; font-size: 13.5px; background: #0284c7; border-color: #0284c7;"
                                 th:href="${recordBasePath + '/' + (patientRouteId != null ? patientRouteId : (recordBasePath == '/doctor/patient-records' ? idCodec.encodePatient(patient.id) : patient.id)) + '/edit'}">
-                                <i class="bi bi-pencil" style="font-size: 13px;"></i> Sửa hồ sơ
+                                <i class="bi bi-pencil-square" style="font-size: 13px;"></i> Sửa hồ sơ
                             </a>
                         </th:block>
                     </div>
@@ -1078,22 +1078,17 @@
                                 <div class="ds-card-head">
                                     <h3 class="ds-card-title"><i class="bi bi-person-badge-fill"></i>Định danh khách
                                         hàng</h3>
-                                    <div class="btn-group btn-group-sm">
-                                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                    <div class="d-flex align-items-center gap-2">
+                                        <button type="button" class="btn btn-outline-secondary btn-sm rounded-3"
                                             data-bs-toggle="modal" data-bs-target="#changeCodeModal"
                                             title="Đổi mã hồ sơ">
                                             <i class="bi bi-arrow-left-right me-1"></i>Đổi mã
                                         </button>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                        <button type="button" class="btn btn-outline-secondary btn-sm rounded-3"
                                             data-bs-toggle="modal" data-bs-target="#mergePatientModal"
                                             title="Gộp hồ sơ trùng">
                                             <i class="bi bi-folder-symlink me-1"></i>Gộp HS
                                         </button>
-                                        <a th:if="${canManageAdministrative}"
-                                            th:href="${recordBasePath + '/' + (patientRouteId != null ? patientRouteId : (recordBasePath == '/doctor/patient-records' ? idCodec.encodePatient(patient.id) : patient.id)) + '/edit'}"
-                                            class="btn btn-primary btn-sm text-white" title="Chỉnh sửa hồ sơ">
-                                            <i class="bi bi-pencil me-1"></i>Sửa
-                                        </a>
                                     </div>
                                 </div>
                                 <div class="ds-field-list">
