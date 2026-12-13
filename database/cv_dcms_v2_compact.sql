@@ -1,8 +1,8 @@
 -- ============================================================================
 -- CV-DCMS (Cuong Viet Dental Clinic Management System)
--- Compact Relational Schema v2.2 (37 Tables, Max <= 18 Columns/Table)
+-- Compact Relational Schema v2.2 (38 Active Tables: 37 JPA Entities + 1 JdbcTemplate Table)
 -- Target DBMS: MySQL 8.0+ / MariaDB 10.6+ (InnoDB, utf8mb4_unicode_ci)
--- Consolidated from 127 legacy tables -> 33 clean 3NF + Value Object tables
+-- Consolidated from 127 legacy tables -> 38 compact 3NF + Value Object tables
 -- ============================================================================
 
 DROP DATABASE IF EXISTS `cv_dcms_v2_compact`;
@@ -16,8 +16,8 @@ SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- ============================================================================
--- PHAN HE 1: TO CHUC, TAI NGUYEN PHONG KHAM & TAI KHOAN (3 BANG)
--- (roles & permissions tinh chuyen thanh Enum/Policy tren tang ung dung)
+-- PHAN HE 1: TO CHUC, TAI NGUYEN PHONG KHAM & TAI KHOAN (4 BANG: them roles #38)
+-- (permissions tinh duoc cau hinh trong roles.permissions_json va FeaturePermissionInterceptor)
 -- ============================================================================
 
 -- 1. branches (12 cot)
@@ -1106,30 +1106,7 @@ CREATE TABLE `chat_messages` (
     FOREIGN KEY (`sender_user_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 32. notifications (12 cot)
-CREATE TABLE `notifications` (
-  `notification_id`   BIGINT       NOT NULL AUTO_INCREMENT,
-  `recipient_user_id` BIGINT       NOT NULL,
-  `branch_id`         BIGINT       DEFAULT NULL,
-  `notification_type` VARCHAR(50)  NOT NULL,
-  `title`             VARCHAR(200) NOT NULL,
-  `message`           TEXT         NOT NULL,
-  `target_url`        VARCHAR(255) DEFAULT NULL,
-  `reference_type`    VARCHAR(40)  DEFAULT NULL,
-  `reference_id`      BIGINT       DEFAULT NULL,
-  `is_read`           TINYINT(1)   NOT NULL DEFAULT 0,
-  `read_at`           DATETIME     DEFAULT NULL,
-  `created_at`        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`notification_id`),
-  INDEX `idx_notif_recipient_read` (`recipient_user_id`, `is_read`, `created_at`),
-  INDEX `idx_notif_branch` (`branch_id`),
-  CONSTRAINT `fk_notif_recipient`
-    FOREIGN KEY (`recipient_user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_notif_branch`
-    FOREIGN KEY (`branch_id`) REFERENCES `branches` (`branch_id`) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- 32a. system_notifications (12 cot - thong bao he thong cho Admin, Bac si, Le tan, CSKH)
+-- 32. system_notifications (12 cot - thong bao he thong cho Admin, Bac si, Le tan, CSKH)
 CREATE TABLE IF NOT EXISTS `system_notifications` (
   `notification_id`   BIGINT       NOT NULL AUTO_INCREMENT,
   `user_id`           BIGINT       NOT NULL,

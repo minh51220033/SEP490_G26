@@ -1054,7 +1054,15 @@ public class ClinicQueueCoordinatorService {
         }
 
         // 1c. Chặn vào ca khám mới nếu bác sĩ chưa chấm công vào ca trực (hoặc ca trực chưa mở/đã kết thúc)
-        if (!isDoctorEligibleToCallToday(branchId, doctor, today)) {
+        // Riêng ca Cấp cứu (EMERGENCY) ngoài giờ / giờ nghỉ trưa: vẫn cho phép bác sĩ đã chấm công trong ngày tiếp nhận ngay
+        boolean hasEmergencyWaitingOrCalled = doctorTickets.stream()
+                .anyMatch(t -> (t.getStatus() == QueueStatus.CALLED || t.getStatus() == QueueStatus.WAITING)
+                        && (Boolean.TRUE.equals(t.getIsEmergency())
+                                || (t.getVisit() != null && (Boolean.TRUE.equals(t.getVisit().getIsEmergency())
+                                        || t.getVisit().getVisitType() == VisitType.EMERGENCY))));
+        boolean eligibleToCall = isDoctorEligibleToCallToday(branchId, doctor, today)
+                || (hasEmergencyWaitingOrCalled && hasCheckedInShiftToday(branchId, doctorId, today));
+        if (!eligibleToCall) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Vui lòng chấm công vào ca trực trước khi bắt đầu khám.");
         }
@@ -1228,20 +1236,12 @@ public class ClinicQueueCoordinatorService {
         visits.saveAndFlush(visit);
 
         if (visit.getChairId() != null) {
-            int turnMin = defaultChairTurnoverMinutes <= 0
-                    ? 0
-                    : Math.max(defaultChairTurnoverMinutes, resolveTurnoverMinutes(visit));
+            int turnMin = Math.max(5, Math.max(defaultChairTurnoverMinutes, resolveTurnoverMinutes(visit)));
             resources.findByResourceIdAndResourceType(visit.getChairId(), ClinicResourceType.DENTAL_CHAIR).ifPresent(chair -> {
                 if (chair.getChairStatus() == ChairStatus.IN_USE) {
-                    if (turnMin <= 0) {
-                        chair.setChairStatus(ChairStatus.AVAILABLE);
-                        chair.setTurnoverStartedAt(null);
-                        chair.setTurnoverDurationMinutes(null);
-                    } else {
-                        chair.setChairStatus(ChairStatus.TURNOVER);
-                        chair.setTurnoverStartedAt(now);
-                        chair.setTurnoverDurationMinutes(turnMin);
-                    }
+                    chair.setChairStatus(ChairStatus.TURNOVER);
+                    chair.setTurnoverStartedAt(now);
+                    chair.setTurnoverDurationMinutes(turnMin);
                     resources.saveAndFlush(chair);
                 }
             });
@@ -1746,9 +1746,30 @@ public class ClinicQueueCoordinatorService {
         return canDoctorServeVisit(branchId, candidateDoctorId, visit, today);
     }
 
+    private static boolean isShiftCheckedIn(StaffShift s) {
+        if (s == null) return false;
+        String att = s.getAttendanceStatus() == null ? "" : s.getAttendanceStatus().trim().toUpperCase(java.util.Locale.ROOT);
+        if ("ABSENT".equals(att) || "ON_LEAVE".equals(att) || "EARLY_LEAVE".equals(att) || "CHECKED_OUT".equals(att)) {
+            return false;
+        }
+        return s.getActualCheckIn() != null
+                || "CHECKED_IN".equals(att)
+                || "ON_TIME".equals(att)
+                || "LATE".equals(att);
+    }
+
+    private boolean hasCheckedInShiftToday(Long branchId, Long doctorId, LocalDate today) {
+        if (staffShifts == null || branchId == null || doctorId == null || today == null) {
+            return false;
+        }
+        return staffShifts.findByBranchAndDateAndStatus(branchId, today, "ACTIVE").stream()
+                .filter(s -> s.getStaff() != null && Objects.equals(doctorId, s.getStaff().getStaffId()))
+                .anyMatch(ClinicQueueCoordinatorService::isShiftCheckedIn);
+    }
+
     /**
-     * Kiểm tra bác sĩ có đúng vai trò BAC_SI/DOCTOR, đang hoạt động, không nghỉ phép đã duyệt
-     * và có phân ca trực hợp lệ trong khung giờ hiện tại không.
+     * Kiểm tra bác sĩ có đúng vai trò BAC_SI/DOCTOR, đang hoạt động, không nghỉ phép đã duyệt,
+     * đã chấm công vào ca và có phân ca trực hợp lệ trong khung giờ hiện tại không.
      */
     public boolean isDoctorEligibleToCallToday(Long branchId, StaffProfile doctor, LocalDate today) {
         if (doctor != null && doctor.getStatus() != StaffStatus.ACTIVE) {
@@ -1779,6 +1800,9 @@ public class ClinicQueueCoordinatorService {
                 boolean hasActiveAssignedShift = branchRoomShifts.stream()
                         .filter(s -> s.getStaff() != null && Objects.equals(doctorId, s.getStaff().getStaffId()))
                         .anyMatch(s -> {
+                            if (!isShiftCheckedIn(s)) {
+                                return false;
+                            }
                             boolean onLeave = approvedLeaves.stream().anyMatch(l ->
                                     (l.getBranch() == null || Objects.equals(branchId, l.getBranch().getBranchId()))
                                             && l.getShiftCode() != null
@@ -1804,6 +1828,9 @@ public class ClinicQueueCoordinatorService {
                     return false;
                 }
                 boolean hasActiveUnleavedShift = doctorShifts.stream().anyMatch(s -> {
+                    if (!isShiftCheckedIn(s)) {
+                        return false;
+                    }
                     boolean onLeave = approvedLeaves.stream().anyMatch(l ->
                             (l.getBranch() == null || Objects.equals(branchId, l.getBranch().getBranchId()))
                                     && l.getShiftCode() != null

@@ -91,7 +91,7 @@
         </a>
 
             <!-- ============ NGHIỆP VỤ (accordion) ============ -->
-            <p class="app-sidebar__section">Nghiệp vụ</p>
+            <p class="app-sidebar__section" th:if="${hasFullAdmin or (permissionCodes != null and !#lists.isEmpty(permissionCodes))}">Nghiệp vụ</p>
 
             <!-- QUẢN TRỊ HỆ THỐNG -->
             <div class="side-group" data-accordion

@@ -713,12 +713,12 @@
         <table class="tv-table" id="tvListTable">
           <thead>
             <tr>
-              <th class="cell-center" style="width: 15%;">Số thứ tự / Phiếu</th>
-              <th style="text-align: left; padding-left: 20px; width: 26%;">Họ và tên</th>
-              <th style="text-align: left; padding-left: 16px; width: 25%;">Bác sĩ phụ trách</th>
+              <th class="cell-center" style="width: 12%;">Số thứ tự</th>
+              <th style="text-align: left; padding-left: 20px; width: 24%;">Họ và tên</th>
+              <th style="text-align: left; padding-left: 16px; width: 20%;">Bác sĩ phụ trách</th>
+              <th style="text-align: left; padding-left: 16px; width: 16%;">Phòng khám</th>
+              <th style="text-align: left; padding-left: 16px; width: 14%;">Ghế nha</th>
               <th class="cell-center" style="width: 14%;">Trạng thái</th>
-              <th class="cell-center" style="width: 10%;">Phòng khám</th>
-              <th class="cell-center" style="width: 10%;">Ghế nha</th>
             </tr>
           </thead>
           <tbody>
@@ -727,18 +727,17 @@
               <td class="cell-center">
                 <span class="tv-badge-stt" th:text="${row.ticketNumber}">01</span>
               </td>
-              <td
-                style="text-align: left; padding-left: 20px; font-size: clamp(18px, 1.4vw, 24px); font-weight: 800; color: var(--tv-text-main); overflow-wrap: anywhere;"
+              <td style="text-align: left; padding-left: 20px; font-size: clamp(16px, 1.2vw, 20px); font-weight: 700; color: var(--tv-text-main); overflow-wrap: anywhere;"
                 th:text="${row.patientFullName ?: '—'}">Nguyễn Văn A</td>
-              <td style="text-align: left; padding-left: 16px;">
-                <div class="tv-doctor-name"
-                  th:text="${row.doctorDisplay != null and row.doctorDisplay != '—' ? row.doctorDisplay : 'Chưa phân công'}">
-                  Chưa phân công</div>
-                <span class="tv-doctor-tag"
-                  th:classappend="${row.doctorAssignmentType == 'BOOKED_DOCTOR'} ? 'booked' : (${row.doctorAssignmentType == 'ASSIGNED_DOCTOR'} ? 'assigned' : (${row.doctorAssignmentType == 'HANDOVER_DOCTOR'} ? 'handover' : (${row.doctorAssignmentType == 'WAITING_DOCTOR'} ? 'waiting-doc' : '')))"
-                  th:text="${row.doctorStatusLabel != null ? row.doctorStatusLabel : 'Chưa phân công'}">Chưa phân
-                  công</span>
-              </td>
+              <td style="text-align: left; padding-left: 16px; font-size: clamp(16px, 1.2vw, 20px); font-weight: 700; color: var(--tv-text-main);"
+                th:classappend="${row.doctorDisplay == null or row.doctorDisplay == '—' or row.doctorDisplay == 'Chưa phân công'} ? 'cell-dash' : ''"
+                th:text="${row.doctorDisplay != null and row.doctorDisplay != 'Chưa phân công' ? row.doctorDisplay : '—'}">—</td>
+              <td style="text-align: left; padding-left: 16px; font-size: clamp(16px, 1.2vw, 20px); font-weight: 700; color: var(--tv-text-main);"
+                th:classappend="${row.roomName == null or row.roomName == 'Chưa phân công' or row.roomName == '—'} ? 'cell-dash' : ''"
+                th:text="${row.roomName != null and row.roomName != 'Chưa phân công' ? row.roomName : '—'}">—</td>
+              <td style="text-align: left; padding-left: 16px; font-size: clamp(16px, 1.2vw, 20px); font-weight: 700; color: var(--tv-text-main);"
+                th:classappend="${row.chairName == null or row.chairName == 'Chưa phân công' or row.chairName == '—'} ? 'cell-dash' : ''"
+                th:text="${row.chairName != null and row.chairName != 'Chưa phân công' ? row.chairName : '—'}">—</td>
               <td class="cell-center">
                 <span th:if="${row.status == 'CALLED'}" class="tv-status-badge calling" style="margin-left: 0;">
                   <i class="bi bi-megaphone-fill"></i> Đang gọi
@@ -754,14 +753,6 @@
                   class="tv-status-badge" style="background: #f1f5f9; color: #475569; margin-left: 0;">
                   Đang chờ
                 </span>
-              </td>
-              <td class="cell-center"
-                th:classappend="${row.isCallingOrExam and row.roomName != 'Chưa phân công'} ? 'fw-bold text-dark' : 'cell-dash'"
-                th:text="${row.isCallingOrExam ? (row.roomName ?: 'Chưa phân công') : 'Chưa phân công'}">Chưa phân công
-              </td>
-              <td class="cell-center"
-                th:classappend="${row.isCallingOrExam and row.chairName != 'Chưa phân công'} ? 'fw-bold text-dark' : 'cell-dash'"
-                th:text="${row.isCallingOrExam ? (row.chairName ?: 'Chưa phân công') : 'Chưa phân công'}">Chưa phân công
               </td>
             </tr>
 
@@ -817,11 +808,12 @@
         const cells = callingRow.querySelectorAll('td');
         const ticket = cells[0]?.textContent?.trim() || '--';
         const patient = cells[1]?.textContent?.trim() || '';
-        const room = cells[4]?.textContent?.trim() || '';
-        const chair = cells[5]?.textContent?.trim() || '';
+        const room = cells[3]?.textContent?.trim() || '';
+        const chair = cells[4]?.textContent?.trim() || '';
+        const locParts = [room, chair].filter(v => v && v !== '—');
         if (numEl) numEl.textContent = ticket;
         if (patEl) patEl.textContent = patient;
-        if (locEl) locEl.textContent = [room, chair].filter(Boolean).join(' · ');
+        if (locEl) locEl.textContent = locParts.length ? locParts.join(' · ') : 'Phòng khám';
         hero.classList.toggle('is-emergency', ticket.toUpperCase().includes('CC'));
         hero.style.display = 'flex';
       };

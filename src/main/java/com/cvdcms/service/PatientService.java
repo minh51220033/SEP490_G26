@@ -445,13 +445,20 @@ public class PatientService {
         for (DuplicateCandidate c : candidates) {
             boolean exactIdCardMatch = cleanIdCard != null && c.matchedFields().contains("Số CCCD");
             boolean exactPhoneMatch = cleanPhone != null && c.matchedFields().contains("Số điện thoại");
+            boolean exactNameAndDobMatch = cleanName != null && form.dob() != null
+                    && c.matchedFields().contains("Họ tên") && c.matchedFields().contains("Ngày sinh");
             if (exactIdCardMatch) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Số CCCD " + cleanIdCard + " đã được sử dụng cho bệnh nhân (Mã: " + c.code() + " - " + c.fullName() + " tại " + c.branchName() + "). Không được tạo hồ sơ trùng số CCCD.");
             }
-            if (exactPhoneMatch) {
+            if (exactPhoneMatch && exactNameAndDobMatch) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Số điện thoại " + cleanPhone + " đã được sử dụng cho bệnh nhân (Mã: " + c.code() + " - " + c.fullName() + " tại " + c.branchName() + "). Không được tạo hồ sơ trùng số điện thoại.");
+                        "Hồ sơ bệnh nhân " + c.fullName() + " (" + c.code() + ") đã tồn tại với cùng Số điện thoại và Ngày sinh.");
+            }
+            if (exactPhoneMatch && !form.confirmDuplicate()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Số điện thoại " + cleanPhone + " đang được dùng cho bệnh nhân (" + c.code() + " - " + c.fullName()
+                                + "). Nếu là người thân dùng chung SĐT, vui lòng xác nhận để tiếp tục tạo hồ sơ.");
             }
         }
 

@@ -45,17 +45,11 @@
                     <span class="reception-step-pill is-active" aria-current="step">
                         <span class="badge">1</span>
                         <span>Quản lý lịch hẹn</span>
-                        <span class="rc-step-count" id="allCountBadge">0</span>
                     </span>
                     <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
                     <a th:href="@{/portal/appointments/new}" class="reception-step-pill">
                         <span class="badge">2</span>
                         <span>Đăng ký lịch khám mới</span>
-                    </a>
-                    <i class="bi bi-chevron-right text-muted opacity-50" style="font-size: 12px;"></i>
-                    <a th:href="@{/portal/records}" class="reception-step-pill">
-                        <span class="badge">3</span>
-                        <span>Hồ sơ sức khỏe gia đình</span>
                     </a>
                 </div>
             </nav>
@@ -131,7 +125,7 @@
                         </button>
                         <button type="button" class="dv-seg-btn status-pill-btn" data-status="CANCELLED">
                             <span class="d-inline-block rounded-circle" style="width: 8px; height: 8px; background: #94a3b8;"></span>
-                            <span>Đã hủy</span>
+                            <span>Đã hủy / Vắng mặt</span>
                             <span class="dv-seg-count" data-count-for="CANCELLED">0</span>
                         </button>
                     </div>

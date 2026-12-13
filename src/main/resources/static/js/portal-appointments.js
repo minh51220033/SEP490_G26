@@ -1427,13 +1427,24 @@
                 empty.textContent = 'Chưa có lịch sử thay đổi.';
                 history.appendChild(empty);
             } else {
+                const actionLabels = {
+                    CREATE: 'Tạo lịch hẹn',
+                    RESCHEDULE: 'Đổi lịch hẹn',
+                    CANCEL: 'Hủy lịch hẹn',
+                    CHECK_IN: 'Check-in tiếp đón',
+                    CONFIRM: 'Xác nhận lịch hẹn',
+                    NO_SHOW: 'Vắng mặt',
+                    COMPLETE: 'Hoàn tất'
+                };
                 detail.history.forEach((h, idx) => {
+                    const actionKey = String(h.action || '').trim().toUpperCase();
+                    const actionText = actionLabels[actionKey] || h.action;
                     const item = document.createElement('li');
                     item.className = 'timeline-entry';
                     item.innerHTML = `
                         <div class="d-flex align-items-center justify-content-between gap-2">
                             <span class="badge bg-info-subtle text-primary border border-info-subtle py-1 px-2 fw-bold">
-                                <i class="bi bi-check2-circle me-1"></i>${escapeHtml(h.action)}
+                                <i class="bi bi-check2-circle me-1"></i>${escapeHtml(actionText)}
                             </span>
                             <span class="text-muted small fw-semibold">${h.createdAt ? escapeHtml(h.createdAt.replace('T', ' ').slice(0, 16)) : `#${idx + 1}`}</span>
                         </div>

@@ -590,7 +590,9 @@ public class PortalAppointmentService {
         requireMutable(a);
         policy.ensureModificationCutoff(a, AppointmentActorType.PATIENT);
         String reason = clean(request.reason());
-        if (reason == null) throw bad("Vui lòng nhập lý do hủy.");
+        if (reason == null || reason.length() < 3 || reason.length() > 500) {
+            throw bad("Lý do hủy cần từ 3 đến 500 ký tự.");
+        }
         String oldValue = snapshot(a);
         if (resourceBookingTransactionService != null) {
             resourceBookingTransactionService.releaseReservationsOnCancelOrNoShow(

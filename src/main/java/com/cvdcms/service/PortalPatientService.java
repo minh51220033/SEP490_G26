@@ -118,9 +118,15 @@ public class PortalPatientService {
                 starter.setOwnerUser(user);
                 starter.setPatientCode("BN" + String.format("%06d", user.getUserId()));
                 starter.setFullName(user.getUsername() != null ? user.getUsername() : "Bệnh nhân");
-                starter.setPhoneNumber(user.getPhoneNumber() != null ? user.getPhoneNumber() : "0900000000");
-                starter.setDob(LocalDate.of(2000, 1, 1));
-                starter.setGender("Khác");
+                String userPhone = user.getPhoneNumber() != null ? user.getPhoneNumber().trim() : null;
+                if (userPhone != null && !userPhone.isEmpty() && !profiles.findByPhoneNumber(userPhone).isEmpty()) {
+                    starter.setPhoneNumber(null);
+                    starter.setGuardianPhone(userPhone);
+                } else {
+                    starter.setPhoneNumber(userPhone != null && !userPhone.isEmpty() ? userPhone : null);
+                }
+                starter.setDob(null);
+                starter.setGender("OTHER");
                 starter.setAddress("Chưa cập nhật địa chỉ");
                 starter.setPreferredBranch(defaultBranch);
                 starter.setIsDefault(true);
@@ -153,12 +159,32 @@ public class PortalPatientService {
     @Transactional(readOnly = true)
     public boolean hasDuplicateCandidates(
             HttpSession session, String name, LocalDate dob, String phone, Long excludeId) {
-        access.requireUser(session);
+        User currentUser = access.requireUser(session);
         String normalizedName = name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
         String normalizedPhone = phone == null ? "" : phone.trim();
         if (normalizedPhone.isEmpty() && (normalizedName.isEmpty() || dob == null)) return false;
+
+        String ownerPhone = currentUser.getPhoneNumber() == null ? "" : currentUser.getPhoneNumber().trim();
+        boolean phoneIsOwnFamily = !normalizedPhone.isEmpty() && normalizedPhone.equals(ownerPhone);
+
         return duplicates.candidates(null, normalizedPhone, dob, normalizedName, PageRequest.of(0, 15))
-                .stream().anyMatch(p -> !p.getProfileId().equals(excludeId));
+                .stream()
+                .filter(p -> !p.getProfileId().equals(excludeId))
+                .anyMatch(p -> {
+                    boolean sameNameAndDob = dob != null && !normalizedName.isEmpty()
+                            && dob.equals(p.getDob())
+                            && p.getFullName() != null
+                            && p.getFullName().trim().equalsIgnoreCase(normalizedName);
+                    if (sameNameAndDob) {
+                        return true;
+                    }
+                    if (!normalizedPhone.isEmpty() && !phoneIsOwnFamily
+                            && normalizedPhone.equals(p.getPhoneNumber())) {
+                        Long pOwnerId = p.getOwnerUser() != null ? p.getOwnerUser().getUserId() : null;
+                        return pOwnerId == null || !pOwnerId.equals(currentUser.getUserId());
+                    }
+                    return false;
+                });
     }
 
     public PortalProfileView create(HttpSession session, PortalProfileForm form) {
@@ -883,13 +909,84 @@ public class PortalPatientService {
     }
 
     private void apply(PatientProfile p, PortalProfileForm f, Branch branch) {
-        p.setFullName(f.fullName().trim()); p.setDob(f.dob()); p.setGender(f.gender());
-        p.setPhoneNumber(f.phoneNumber().trim()); p.setAddress(f.address().trim());
+        String trimmedPhone = f.phoneNumber() != null ? f.phoneNumber().trim() : "";
+        String guardianPhone = blank(f.guardianPhone());
+        if (trimmedPhone.isEmpty() && guardianPhone == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Vui lòng nhập SĐT riêng hoặc SĐT người giám hộ.");
+        }
+
+        String rel = blank(f.guardianRelationship());
+        if (!isSelf(p)) {
+            rel = normalizeRelationship(rel);
+        }
+
+        String trimmedName = f.fullName() != null ? f.fullName().trim() : "";
+        if (!trimmedName.matches(".*\\p{L}.*")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Họ tên không hợp lệ (phải chứa ít nhất một chữ cái).");
+        }
+        String idCard = blank(f.idCardNumber());
+        if (idCard != null) {
+            profiles.findByIdCardNumber(idCard).ifPresent(existing -> {
+                if (p.getProfileId() == null || !existing.getProfileId().equals(p.getProfileId())) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "Số CCCD/CMND này đã tồn tại trên một hồ sơ khác.");
+                }
+            });
+        }
+
+        p.setFullName(trimmedName);
+        p.setDob(f.dob());
+        p.setGender(normalizeGender(f.gender()));
+        if (trimmedPhone.isEmpty()) {
+            p.setPhoneNumber(null);
+        } else {
+            boolean phoneUsedByOther = profiles.findByPhoneNumber(trimmedPhone).stream()
+                    .anyMatch(other -> p.getProfileId() == null || !other.getProfileId().equals(p.getProfileId()));
+            if (phoneUsedByOther) {
+                p.setPhoneNumber(null);
+                if (guardianPhone == null) {
+                    guardianPhone = trimmedPhone;
+                }
+            } else {
+                p.setPhoneNumber(trimmedPhone);
+            }
+        }
+        p.setAddress(f.address().trim());
         p.setPreferredBranch(branch);
-        p.setGuardianName(blank(f.guardianName())); p.setGuardianPhone(blank(f.guardianPhone()));
-        p.setGuardianRelationship(blank(f.guardianRelationship()));
-        p.setIdCardNumber(blank(f.idCardNumber()));
+        p.setGuardianName(blank(f.guardianName()));
+        p.setGuardianPhone(guardianPhone);
+        p.setGuardianRelationship(rel);
+        p.setIdCardNumber(idCard);
         p.setHealthInsuranceNumber(blank(f.healthInsuranceNumber()));
+    }
+
+    private String normalizeRelationship(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Vui lòng chọn mối quan hệ với chủ tài khoản.");
+        }
+        String norm = raw.trim().toLowerCase(Locale.ROOT);
+        return switch (norm) {
+            case "con", "con cái", "con trai", "con gái" -> "Con";
+            case "bố", "cha" -> "Bố";
+            case "mẹ" -> "Mẹ";
+            case "vợ / chồng", "vợ/chồng" -> "Vợ / Chồng";
+            case "ông / bà", "ông/bà" -> "Ông / Bà";
+            case "anh / chị / em", "anh/chị/em" -> "Anh / Chị / Em";
+            case "người thân khác" -> "Người thân khác";
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Mối quan hệ với chủ tài khoản không hợp lệ.");
+        };
+    }
+
+    private String normalizeGender(String raw) {
+        if (raw == null || raw.isBlank()) return "OTHER";
+        String norm = raw.trim().toUpperCase(Locale.ROOT);
+        if ("NAM".equals(norm) || "MALE".equals(norm) || "M".equals(norm)) return "MALE";
+        if ("NỮ".equals(norm) || "NU".equals(norm) || "FEMALE".equals(norm) || "F".equals(norm)) return "FEMALE";
+        return "OTHER";
     }
 
     private PortalProfileView view(PatientProfile profile) {

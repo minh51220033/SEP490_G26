@@ -3335,9 +3335,7 @@ body.account-page-body .app-content {
 /* ==========================================================================
    CROSS-DOCUMENT VIEW TRANSITIONS (Chuyển trang siêu mượt, loại bỏ nhấp nháy trắng)
    ========================================================================== */
-@view-transition {
-    navigation: auto;
-}
+/* View-transition navigation auto disabled to prevent Chrome InvalidStateError on rapid SSR redirects */
 
 ::view-transition-old(root),
 ::view-transition-new(root) {

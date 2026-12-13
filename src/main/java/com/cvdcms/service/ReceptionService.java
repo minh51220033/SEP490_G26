@@ -1181,10 +1181,11 @@ public class ReceptionService {
                 canRevert = canRevertVisit(v);
             }
         }
-        int requiredDurationMin = a.getDurationMinutes() != null && a.getDurationMinutes() > 0
-                ? a.getDurationMinutes()
-                : (a.getService() != null && a.getService().getEstimatedDurationMinutes() != null && a.getService().getEstimatedDurationMinutes() > 0
-                        ? a.getService().getEstimatedDurationMinutes() : 30);
+        int snapshotDuration = a.getDurationMinutes() != null && a.getDurationMinutes() > 0 ? a.getDurationMinutes() : 30;
+        int serviceDuration = (a.getService() != null && a.getService().getEstimatedDurationMinutes() != null
+                && a.getService().getEstimatedDurationMinutes() > 0)
+                ? a.getService().getEstimatedDurationMinutes() : 30;
+        int requiredDurationMin = Math.max(snapshotDuration, serviceDuration);
         LocalTime sessionEnd = resolveSessionEndTime(a.getPreferredSession());
         long remainingSessionMin = 999L;
         if (a.getAppointmentDate() != null && a.getAppointmentDate().isEqual(today) && sessionEnd != null) {

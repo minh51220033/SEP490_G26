@@ -313,17 +313,19 @@ public class DispatchService {
             throw fail(HttpStatus.CONFLICT, "Chỉ phân công lượt khám đang chờ hoặc chờ kết quả cận lâm sàng.");
         LocalDate today = LocalDate.now(clock);
         LocalTime now = LocalTime.now(clock);
-        if (branchObj != null && branchObj.getClosingTime() != null && !now.isBefore(branchObj.getClosingTime())) {
+        boolean isEmergency = Boolean.TRUE.equals(visit.getIsEmergency()) || visit.getVisitType() == VisitType.EMERGENCY;
+        if (!isEmergency && branchObj != null && branchObj.getClosingTime() != null && !now.isBefore(branchObj.getClosingTime())) {
             throw fail(HttpStatus.CONFLICT, "Chi nhánh đã đóng cửa, không thể điều phối tiếp nhận khám.");
         }
-        List<StaffProfile> available = findAvailableDoctors(branchId, today, now);
+        List<StaffProfile> available = findAvailableDoctors(branchId, today, now, isEmergency);
         if (available.isEmpty()) {
-            throw fail(HttpStatus.CONFLICT, "Chi nhánh hiện không có bác sĩ nào đang trong ca trực tiếp nhận khám.");
+            throw fail(HttpStatus.CONFLICT, isEmergency
+                    ? "Chi nhánh hiện chưa có bác sĩ nào được phân công trực trong ngày để tiếp nhận cấp cứu."
+                    : "Chi nhánh hiện không có bác sĩ nào đang trong ca trực (hoặc chưa chấm công vào ca).");
         }
         Long targetServiceId = resolveServiceIdForVisit(visit);
-        List<StaffProfile> serviceEligible = filterDoctorsByServiceCapability(branchId, available, targetServiceId, today, now);
+        List<StaffProfile> serviceEligible = filterDoctorsByServiceCapability(branchId, available, targetServiceId, today, now, isEmergency);
         Long requestedDoctor = requestedDoctor(visit);
-        boolean isEmergency = visit.getVisitType() == VisitType.EMERGENCY;
         boolean preserveUnavailableRequestedDoctor = false;
         if (doctorId == null) {
             List<StaffProfile> pool = serviceEligible;
@@ -338,12 +340,15 @@ public class DispatchService {
                     preserveUnavailableRequestedDoctor = true;
                 }
             } else {
+                boolean hasAnyInWindowShift = hasAnyDoctorInActiveShiftWindow(branchId, today, now);
                 doctorId = pool.stream()
                         .min(Comparator.comparingLong((StaffProfile d) -> load(d.getStaffId(), branchId, today, visitId))
                                 .thenComparing(StaffProfile::getStaffId))
                         .map(StaffProfile::getStaffId)
                         .orElseThrow(() -> fail(HttpStatus.CONFLICT,
-                                "Hiện không có bác sĩ trực phù hợp chuyên môn dịch vụ này tại chi nhánh."));
+                                !isEmergency && !hasAnyInWindowShift
+                                        ? "Hiện đang ngoài khung giờ ca trực (giờ nghỉ trưa hoặc chưa đến ca kế tiếp). Vui lòng chờ đến ca trực tiếp theo hoặc chuyển sang Cấp cứu nếu khẩn cấp."
+                                        : "Hiện không có bác sĩ trực phù hợp chuyên môn dịch vụ này tại chi nhánh."));
             }
         }
         final Long selectedDoctor = doctorId;
@@ -646,7 +651,8 @@ public class DispatchService {
     }
 
     private List<StaffProfile> filterDoctorsByServiceCapability(Long branchId, List<StaffProfile> available,
-                                                              Long targetServiceId, LocalDate day, LocalTime now) {
+                                                              Long targetServiceId, LocalDate day, LocalTime now,
+                                                              boolean allowOutsideShiftWindowForEmergency) {
         if (available == null || available.isEmpty()) {
             return List.of();
         }
@@ -671,6 +677,15 @@ public class DispatchService {
             }
             if (hasShiftRoomAssigns) {
                 StaffShift activeShift = findActiveShiftForDoctor(branchShifts, docId, now);
+                if (activeShift == null && allowOutsideShiftWindowForEmergency) {
+                    // Ca Cấp cứu ngoài giờ / giờ nghỉ trưa (khớp Kịch bản 15): fallback sang ca trực hôm nay (ưu tiên BS đã chấm công)
+                    activeShift = branchShifts.stream()
+                            .filter(s -> s.getStaff() != null && Objects.equals(docId, s.getStaff().getStaffId()))
+                            .sorted(Comparator.comparing((StaffShift s) -> !isShiftCheckedIn(s))
+                                    .thenComparing(s -> s.getStartTime() != null ? s.getStartTime() : LocalTime.MAX))
+                            .findFirst()
+                            .orElse(null);
+                }
                 if (activeShift == null) {
                     return false;
                 }
@@ -794,28 +809,64 @@ public class DispatchService {
         return null;
     }
 
+    private static boolean isShiftCheckedIn(StaffShift s) {
+        if (s == null) return false;
+        String att = s.getAttendanceStatus() == null ? "" : s.getAttendanceStatus().trim().toUpperCase(Locale.ROOT);
+        if ("ABSENT".equals(att) || "ON_LEAVE".equals(att) || "EARLY_LEAVE".equals(att) || "CHECKED_OUT".equals(att)) {
+            return false;
+        }
+        return s.getActualCheckIn() != null
+                || "CHECKED_IN".equals(att)
+                || "ON_TIME".equals(att)
+                || "LATE".equals(att);
+    }
+
+    private boolean hasAnyDoctorInActiveShiftWindow(Long branchId, LocalDate day, LocalTime now) {
+        return staffShifts.findByBranchAndDateAndStatus(branchId, day, "ACTIVE").stream()
+                .anyMatch(s -> s.getStaff() != null
+                        && (s.getStartTime() == null || s.getEndTime() == null
+                        || (!now.isBefore(s.getStartTime()) && !now.isAfter(s.getEndTime()))));
+    }
+
     private List<StaffProfile> findAvailableDoctors(Long branchId, LocalDate day, LocalTime now) {
+        return findAvailableDoctors(branchId, day, now, false);
+    }
+
+    private List<StaffProfile> findAvailableDoctors(Long branchId, LocalDate day, LocalTime now, boolean isEmergency) {
         List<StaffProfile> eligible = doctors.eligible(branchId, day);
         if (eligible.isEmpty()) return List.of();
         List<StaffShift> todayActiveShifts = staffShifts.findByBranchAndDateAndStatus(branchId, day, "ACTIVE");
-        Set<Long> workingNowIds = new HashSet<>();
+        Set<Long> workingCheckedInIds = new HashSet<>();
+        Set<Long> checkedInTodayIds = new HashSet<>();
         Set<Long> scheduledTodayIds = new HashSet<>();
         for (StaffShift s : todayActiveShifts) {
             if (s.getStaff() == null || s.getStaff().getStaffId() == null) continue;
             Long sid = s.getStaff().getStaffId();
             scheduledTodayIds.add(sid);
-            if (s.getStartTime() == null || s.getEndTime() == null
-                    || (!now.isBefore(s.getStartTime()) && !now.isAfter(s.getEndTime()))) {
-                workingNowIds.add(sid);
+            boolean checkedIn = isShiftCheckedIn(s);
+            if (checkedIn) {
+                checkedInTodayIds.add(sid);
+            }
+            if (checkedIn && (s.getStartTime() == null || s.getEndTime() == null
+                    || (!now.isBefore(s.getStartTime()) && !now.isAfter(s.getEndTime())))) {
+                workingCheckedInIds.add(sid);
             }
         }
-        List<StaffProfile> workingNow = eligible.stream()
-                .filter(d -> workingNowIds.contains(d.getStaffId())).toList();
-        if (!workingNow.isEmpty()) {
-            return workingNow;
+        List<StaffProfile> workingCheckedIn = eligible.stream()
+                .filter(d -> workingCheckedInIds.contains(d.getStaffId())).toList();
+        if (!workingCheckedIn.isEmpty()) {
+            return workingCheckedIn;
         }
-        return eligible.stream()
-                .filter(d -> scheduledTodayIds.contains(d.getStaffId())).toList();
+        List<StaffProfile> checkedInToday = eligible.stream()
+                .filter(d -> checkedInTodayIds.contains(d.getStaffId())).toList();
+        if (!checkedInToday.isEmpty()) {
+            return checkedInToday;
+        }
+        if (isEmergency) {
+            return eligible.stream()
+                    .filter(d -> scheduledTodayIds.contains(d.getStaffId())).toList();
+        }
+        return List.of();
     }
 
     private Long findEmergencyDoctor(List<StaffProfile> available, Long branchId, LocalDate day, Long visitId) {

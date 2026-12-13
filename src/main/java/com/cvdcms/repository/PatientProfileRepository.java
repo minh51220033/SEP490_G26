@@ -28,6 +28,8 @@ public interface PatientProfileRepository extends JpaRepository<PatientProfile, 
 
     List<PatientProfile> findByPhoneNumber(String phoneNumber);
 
+    Optional<PatientProfile> findByIdCardNumber(String idCardNumber);
+
     boolean existsByPhoneNumberIn(Collection<String> phoneNumbers);
 
     // Compatibility default methods (isDefault is stored in contact_guardian_json)
