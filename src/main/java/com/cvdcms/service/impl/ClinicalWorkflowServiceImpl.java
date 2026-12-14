@@ -8,7 +8,6 @@ import com.cvdcms.entity.vo.WorkflowDefinitionVO;
 import com.cvdcms.entity.vo.WorkflowDefinitionVO.*;
 import com.cvdcms.repository.*;
 import com.cvdcms.service.ClinicalWorkflowService;
-import com.cvdcms.service.GeminiAiService;
 import com.cvdcms.service.PerformedParaclinicalStore;
 import com.cvdcms.service.PerformedWorkflowStore;
 import com.cvdcms.service.SystemAuditLogService;
@@ -43,7 +42,6 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
     private final BranchRepository branchRepo;
     private final VisitRepository visitRepo;
     private final StaffProfileRepository staffProfileRepo;
-    private final GeminiAiService geminiAiService;
     private final UserRepository userRepo;
     private final PerformedServiceRepository performedServiceRepo;
     private final PerformedParaclinicalStore paraclinicalItemRepo;

@@ -41,7 +41,6 @@
 //    @Mock private BranchRepository branchRepository;
 //    @Mock private StaffProfileRepository staffProfileRepository;
 //    @Mock private ServiceRepository serviceRepository;
-//    @Mock private GeminiAiService geminiAiService;
 //    @Mock private PerformedServiceRepository performedServiceRepository;
 //    @Mock private InvoiceItemRepository invoiceItemRepository;
 //    @Mock private TreatmentPlanInstallmentRepository treatmentPlanInstallmentRepository;
@@ -83,7 +82,6 @@
 //                branchRepository,
 //                staffProfileRepository,
 //                serviceRepository,
-//                geminiAiService,
 //                performedServiceRepository,
 //                invoiceItemRepository,
 //                treatmentPlanInstallmentRepository

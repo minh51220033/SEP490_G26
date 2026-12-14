@@ -10,7 +10,6 @@ import com.cvdcms.entity.vo.WorkflowDefinitionVO;
 import com.cvdcms.entity.vo.WorkflowDefinitionVO.WorkflowStepVO;
 import com.cvdcms.entity.vo.WorkflowDefinitionVO.WorkflowVersionVO;
 import com.cvdcms.repository.*;
-import com.cvdcms.service.GeminiAiService;
 import com.cvdcms.service.SystemAuditLogService;
 import com.cvdcms.service.impl.ClinicalWorkflowServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,7 +36,6 @@ class ClinicalWorkflowExecutionUnitTest {
     @Mock private BranchRepository branchRepo;
     @Mock private VisitRepository visitRepo;
     @Mock private StaffProfileRepository staffProfileRepo;
-    @Mock private GeminiAiService geminiAiService;
     @Mock private UserRepository userRepo;
     @Mock private PerformedServiceRepository performedServiceRepo;
     @Mock private PerformedParaclinicalStore paraclinicalItemRepo;
@@ -62,7 +60,7 @@ class ClinicalWorkflowExecutionUnitTest {
     void setUp() {
         service = new ClinicalWorkflowServiceImpl(
                 executionRepo,
-                serviceRepo, branchRepo, visitRepo, staffProfileRepo, geminiAiService,
+                serviceRepo, branchRepo, visitRepo, staffProfileRepo,
                 userRepo, performedServiceRepo, paraclinicalItemRepo, auditRepo, auditService
         );
 

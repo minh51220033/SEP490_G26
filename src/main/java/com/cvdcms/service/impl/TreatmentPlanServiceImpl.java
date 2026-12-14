@@ -67,32 +67,6 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
         this.treatmentPlanStore = treatmentPlanStore;
     }
 
-    /**
-     * [Hàm hỗ trợ]: Constructor tương thích giữ nguyên chữ ký có tham số GeminiAiService phục vụ các bộ unit test hiện có.
-     */
-    public TreatmentPlanServiceImpl(
-            TreatmentPlanRepository treatmentPlanRepository,
-            TreatmentPlanItemRepository treatmentPlanItemRepository,
-            PatientProfileRepository patientProfileRepository,
-            BranchRepository branchRepository,
-            StaffProfileRepository staffProfileRepository,
-            ServiceRepository serviceRepository,
-            com.cvdcms.service.GeminiAiService geminiAiService,
-            PerformedServiceRepository performedServiceRepository,
-            InvoiceItemRepository invoiceItemRepository,
-            TreatmentPlanStore treatmentPlanStore) {
-        this(
-                treatmentPlanRepository,
-                treatmentPlanItemRepository,
-                patientProfileRepository,
-                branchRepository,
-                staffProfileRepository,
-                serviceRepository,
-                performedServiceRepository,
-                invoiceItemRepository,
-                treatmentPlanStore);
-    }
-
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private FinancialTransactionRepository financialTransactionRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
