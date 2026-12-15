@@ -368,6 +368,7 @@ class RevertCheckInAndQuickCreateCsrfIntegrationTest {
                 branch.getBranchId(),
                 branch.getBranchName(),
                 null,
+                null,
                 null
         );
 
@@ -397,6 +398,7 @@ class RevertCheckInAndQuickCreateCsrfIntegrationTest {
                 "Vãng lai",
                 null,
                 branch.getBranchId(),
+                null,
                 null,
                 null,
                 null
@@ -429,6 +431,7 @@ class RevertCheckInAndQuickCreateCsrfIntegrationTest {
                 "Vãng lai",
                 null,
                 branch.getBranchId(),
+                null,
                 null,
                 null,
                 null
@@ -464,6 +467,7 @@ class RevertCheckInAndQuickCreateCsrfIntegrationTest {
                 "Vãng lai",
                 branch.getBranchId(),
                 branch.getBranchName(),
+                null,
                 null,
                 null
         );
