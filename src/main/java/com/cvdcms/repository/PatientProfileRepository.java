@@ -137,7 +137,14 @@ public interface PatientProfileRepository extends JpaRepository<PatientProfile, 
         SELECT * FROM patients
         WHERE odontogram_state_json IS NOT NULL
           AND JSON_CONTAINS(odontogram_state_json, CONCAT('{"odontogramId":', :odontogramId, '}'), '$.entries')
-        LIMIT 1
     """, nativeQuery = true)
-    Optional<PatientProfile> findByOdontogramId(@Param("odontogramId") Long odontogramId);
+    List<PatientProfile> findAllByOdontogramId(@Param("odontogramId") Long odontogramId);
+
+    @Query(value = """
+        SELECT COALESCE(MAX(jt.oid), 0)
+        FROM patients p,
+             JSON_TABLE(p.odontogram_state_json, '$.entries[*]' COLUMNS (oid BIGINT PATH '$.odontogramId')) jt
+        WHERE p.odontogram_state_json IS NOT NULL
+    """, nativeQuery = true)
+    Long findMaxOdontogramId();
 }

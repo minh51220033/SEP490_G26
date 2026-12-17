@@ -342,7 +342,8 @@
     if (!cfg || !window.OdontogramEngine) return;
 
     try {
-      const res = await fetch(`/api/odontograms/${id}`, { credentials: 'same-origin' });
+      const q = cfg.patientId ? `?patientId=${encodeURIComponent(cfg.patientId)}` : '';
+      const res = await fetch(`/api/odontograms/${id}${q}`, { credentials: 'same-origin' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json.success === false || !json.data) {
         throw new Error(json.message || 'Không tải được chi tiết sơ đồ răng.');
@@ -415,8 +416,9 @@
 
     try {
       const isUpdate = CurrentEditingId != null;
+      const q = cfg.patientId ? `?patientId=${encodeURIComponent(cfg.patientId)}` : '';
       const url = isUpdate
-        ? `/api/odontograms/${CurrentEditingId}`
+        ? `/api/odontograms/${CurrentEditingId}${q}`
         : `/api/patients/${cfg.patientId}/odontograms`;
       const method = isUpdate ? 'PUT' : 'POST';
 
@@ -470,7 +472,9 @@
     }
 
     try {
-      const res = await fetch(`/api/odontograms/${id}`, {
+      const cfg = getConfig();
+      const q = cfg && cfg.patientId ? `?patientId=${encodeURIComponent(cfg.patientId)}` : '';
+      const res = await fetch(`/api/odontograms/${id}${q}`, {
         method: 'DELETE',
         credentials: 'same-origin',
         headers: getCsrfHeaders()

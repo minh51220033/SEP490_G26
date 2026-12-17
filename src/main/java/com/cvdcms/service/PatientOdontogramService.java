@@ -52,7 +52,12 @@ public class PatientOdontogramService {
 
     @Transactional(readOnly = true)
     public OdontogramResponseDTO getDetail(Long odontogramId) {
-        PatientProfile patient = findPatientByOdontogramIdOrThrow(odontogramId);
+        return getDetail(odontogramId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public OdontogramResponseDTO getDetail(Long odontogramId, Long patientId) {
+        PatientProfile patient = findPatientByOdontogramIdOrThrow(odontogramId, patientId);
         PatientOdontogramStateVO.OdontogramEntry entry = findActiveEntryOrThrow(patient, odontogramId);
         return toDto(patient.getProfileId(), entry, true);
     }
@@ -64,13 +69,16 @@ public class PatientOdontogramService {
 
         PatientOdontogramStateVO state = patient.getOrCreateOdontogramState();
         List<PatientOdontogramStateVO.OdontogramEntry> entries = state.getOrCreateEntries();
-        long nextId = state.getNextSequenceId() != null
+        long localNextId = state.getNextSequenceId() != null
                 ? state.getNextSequenceId()
                 : entries.stream()
                         .map(PatientOdontogramStateVO.OdontogramEntry::getOdontogramId)
                         .filter(Objects::nonNull)
                         .max(Long::compareTo)
                         .orElse(0L) + 1L;
+        Long dbMaxId = patientProfileRepository.findMaxOdontogramId();
+        long globalNextId = (dbMaxId != null ? dbMaxId : 0L) + 1L;
+        long nextId = Math.max(localNextId, globalNextId);
         state.setNextSequenceId(nextId + 1L);
 
         PatientOdontogramStateVO.OdontogramEntry entry = new PatientOdontogramStateVO.OdontogramEntry();
@@ -93,7 +101,12 @@ public class PatientOdontogramService {
 
     @Transactional
     public OdontogramResponseDTO update(Long odontogramId, OdontogramRequestDTO req, User actor) {
-        PatientProfile patient = findPatientByOdontogramIdOrThrow(odontogramId);
+        return update(odontogramId, req, actor, null);
+    }
+
+    @Transactional
+    public OdontogramResponseDTO update(Long odontogramId, OdontogramRequestDTO req, User actor, Long patientId) {
+        PatientProfile patient = findPatientByOdontogramIdOrThrow(odontogramId, patientId);
         PatientOdontogramStateVO.OdontogramEntry entry = findActiveEntryOrThrow(patient, odontogramId);
         applyRequestFields(entry, patient, req);
 
@@ -110,7 +123,12 @@ public class PatientOdontogramService {
 
     @Transactional
     public void softDelete(Long odontogramId, User actor) {
-        PatientProfile patient = findPatientByOdontogramIdOrThrow(odontogramId);
+        softDelete(odontogramId, actor, null);
+    }
+
+    @Transactional
+    public void softDelete(Long odontogramId, User actor, Long patientId) {
+        PatientProfile patient = findPatientByOdontogramIdOrThrow(odontogramId, patientId);
         PatientOdontogramStateVO.OdontogramEntry entry = findActiveEntryOrThrow(patient, odontogramId);
         entry.setIsDeleted(true);
         if (actor != null) {
@@ -123,12 +141,23 @@ public class PatientOdontogramService {
         patientProfileRepository.save(patient);
     }
 
-    private PatientProfile findPatientByOdontogramIdOrThrow(Long odontogramId) {
+    private PatientProfile findPatientByOdontogramIdOrThrow(Long odontogramId, Long patientId) {
         if (odontogramId == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bản ghi tình trạng răng.");
         }
-        return patientProfileRepository.findByOdontogramId(odontogramId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bản ghi tình trạng răng."));
+        if (patientId != null) {
+            return patientProfileRepository.findById(patientId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bản ghi tình trạng răng."));
+        }
+        List<PatientProfile> matches = patientProfileRepository.findAllByOdontogramId(odontogramId);
+        if (matches.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bản ghi tình trạng răng.");
+        }
+        if (matches.size() > 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Dữ liệu tình trạng răng bị trùng ID giữa nhiều hồ sơ, vui lòng truyền kèm patientId.");
+        }
+        return matches.get(0);
     }
 
     private PatientOdontogramStateVO.OdontogramEntry findActiveEntryOrThrow(PatientProfile patient, Long odontogramId) {

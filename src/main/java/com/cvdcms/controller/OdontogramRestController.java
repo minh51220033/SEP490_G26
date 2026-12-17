@@ -50,8 +50,9 @@ public class OdontogramRestController {
     @GetMapping("/odontograms/{id}")
     public ResponseEntity<Map<String, Object>> getDetail(
             @PathVariable Long id,
+            @RequestParam(required = false) Long patientId,
             HttpSession session) {
-        OdontogramResponseDTO dto = odontogramService.getDetail(id);
+        OdontogramResponseDTO dto = odontogramService.getDetail(id, patientId);
         requirePatientAccess(session, dto.getPatientId());
         return ResponseEntity.ok(Map.of(
                 "success", true,
@@ -76,11 +77,12 @@ public class OdontogramRestController {
     @PutMapping("/odontograms/{id}")
     public ResponseEntity<Map<String, Object>> update(
             @PathVariable Long id,
+            @RequestParam(required = false) Long patientId,
             @RequestBody OdontogramRequestDTO request,
             HttpSession session) {
-        OdontogramResponseDTO existing = odontogramService.getDetail(id);
+        OdontogramResponseDTO existing = odontogramService.getDetail(id, patientId);
         User actor = requireClinicalWriteAccess(session, existing.getPatientId());
-        OdontogramResponseDTO updated = odontogramService.update(id, request, actor);
+        OdontogramResponseDTO updated = odontogramService.update(id, request, actor, patientId);
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "data", updated,
@@ -91,10 +93,11 @@ public class OdontogramRestController {
     @DeleteMapping("/odontograms/{id}")
     public ResponseEntity<Map<String, Object>> delete(
             @PathVariable Long id,
+            @RequestParam(required = false) Long patientId,
             HttpSession session) {
-        OdontogramResponseDTO existing = odontogramService.getDetail(id);
+        OdontogramResponseDTO existing = odontogramService.getDetail(id, patientId);
         User actor = requireClinicalWriteAccess(session, existing.getPatientId());
-        odontogramService.softDelete(id, actor);
+        odontogramService.softDelete(id, actor, patientId);
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "message", "Đã xóa bản ghi sơ đồ răng."

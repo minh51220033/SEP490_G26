@@ -1279,15 +1279,15 @@
             tr.style.cursor = 'pointer';
             tr.title = 'Bấm để xem chi tiết, tô màu răng trên sơ đồ & chỉnh sửa';
             tr.innerHTML = `
-            <td style="padding: 16px 20px;"><span class="badge rounded-pill px-3 py-2" style="background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; font-size: 13.5px; font-weight: 800;">${toothDisplay}</span></td>
-            <td style="padding: 16px;"><span class="df-list-code" style="font-size: 13.5px; padding: 5px 12px;">${d.icd10Code}</span></td>
-            <td style="padding: 16px;">
-                <div class="fw-bold text-dark" style="font-size: 15px;">${d.diagnosisText || ''}</div>
-                ${d.diseaseNameEn ? `<div class="text-muted mt-1" style="font-size: 12.5px;">${d.diseaseNameEn}</div>` : ''}
+            <td class="df-num"><span class="chip-tooth">${toothDisplay}</span></td>
+            <td class="df-num"><span class="df-list-code">${d.icd10Code}</span></td>
+            <td>
+                <div class="fw-semibold text-dark">${d.diagnosisText || ''}</div>
+                ${d.diseaseNameEn ? `<div class="df-meta-tertiary mt-1">${d.diseaseNameEn}</div>` : ''}
             </td>
-            <td style="padding: 16px;">${badgeHtml}</td>
-            <td style="padding: 16px;"><span class="text-secondary" style="font-size: 13.5px; font-weight: 500;">${notesDisplay}</span></td>
-            <td class="text-center" style="padding: 14px 16px;">
+            <td>${badgeHtml}</td>
+            <td><span class="df-subtitle-secondary">${notesDisplay}</span></td>
+            <td class="text-center">
                 <div class="d-inline-flex align-items-center justify-content-center gap-2">
                     <button type="button" class="btn df-btn-tonal-primary btn-sm rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1" style="font-size: 12.5px;" title="Chuyển chẩn đoán & vị trí răng này sang Lập Kế hoạch điều trị" onclick="event.stopPropagation(); openPlanModalForSingleDiagRow(this.closest('tr'))">
                         <i class="bi bi-diagram-3"></i>
