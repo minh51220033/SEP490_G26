@@ -12,12 +12,14 @@
         <div class="df-tab-actionbar is-right-only">
             <!-- Cụm nút Thao tác: In phiếu dặn dò & Tạo lời dặn (Secondary trái — Primary phải) -->
             <div class="df-tab-actions">
+                <!-- [ROLE:BAC_SI | doctor/fragments/instructions-tab.html] [INS-1] [Button] In phiếu dặn dò | [Thuần FE (JS: printDoctorInstructions() mở cửa sổ in phiếu)] -->
                 <button type="button" class="df-tab-btn df-tab-btn-secondary"
                         onclick="printDoctorInstructions()"
                         title="In phiếu hướng dẫn dặn dò cho bệnh nhân mang về">
                     <i class="bi bi-printer"></i>
                     <span>In phiếu dặn dò</span>
                 </button>
+                <!-- [ROLE:BAC_SI | doctor/fragments/instructions-tab.html] [INS-2] [Button] Tạo / Soạn lời dặn | [Thuần FE (JS: openDoctorInstructionModal() mở #doctorInstructionModal) -> Nối BE khi lưu: DoctorExaminationRestController (POST /api/doctor/visits/{visitId}/instructions)] -->
                 <button type="button" class="df-tab-btn df-tab-btn-primary"
                         th:unless="${isClinicalLocked}"
                         onclick="openDoctorInstructionModal()"
@@ -75,6 +77,7 @@
                                     <i class="bi bi-chat-left-dots text-primary fs-5"></i>
                                     <span>Ghi chú dặn dò riêng của bác sĩ cho ca này</span>
                                 </h6>
+                                <!-- [ROLE:BAC_SI | doctor/fragments/instructions-tab.html] [INS-3] [Button] Chỉnh sửa lời dặn | [Thuần FE (JS: openDoctorInstructionModal() mở #doctorInstructionModal)] -->
                                 <button type="button" class="btn btn-sm btn-link text-decoration-none p-0 text-primary small fw-semibold"
                                         th:unless="${isClinicalLocked}"
                                         onclick="openDoctorInstructionModal()">
@@ -140,6 +143,7 @@
     <!-- ===================================================================== -->
     <!-- MODAL SOẠN / CẬP NHẬT LỜI DẶN CỦA BÁC SĨ                              -->
     <!-- ===================================================================== -->
+    <!-- [ROLE:BAC_SI | doctor/fragments/instructions-tab.html] [INS-4] [Modal] Soạn lời dặn dò bác sĩ | [Thuần FE (mở modal) -> Nối BE: JS submitDoctorInstructions() -> DoctorExaminationRestController (POST /api/doctor/visits/{visitId}/instructions)] -->
     <div class="modal fade" id="doctorInstructionModal" tabindex="-1" aria-labelledby="doctorInstructionModalLabel" aria-hidden="true"
          style="z-index: 2050 !important;"
          th:data-visit-id="${visit != null ? visit.visitId : ''}">
@@ -169,31 +173,37 @@
                             Chọn nhanh mẫu dặn dò theo thủ thuật:
                         </label>
                         <div class="d-flex flex-wrap gap-2">
+                            <!-- [ROLE:BAC_SI | doctor/fragments/instructions-tab.html] [INS-5] [Button] Mẫu dặn dò: Nhổ răng / Cắt chỉ | [Thuần FE (JS: applyInstructionPreset('NHO_RANG'))] -->
                             <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-1 px-2 small"
                                     th:disabled="${isClinicalLocked}"
                                     onclick="applyInstructionPreset('NHO_RANG')">
                                 <i class="bi bi-plus me-1"></i>Nhổ răng / Cắt chỉ
                             </button>
+                            <!-- [ROLE:BAC_SI | doctor/fragments/instructions-tab.html] [INS-6] [Button] Mẫu dặn dò: Cấy ghép Implant | [Thuần FE (JS: applyInstructionPreset('IMPLANT'))] -->
                             <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-1 px-2 small"
                                     th:disabled="${isClinicalLocked}"
                                     onclick="applyInstructionPreset('IMPLANT')">
                                 <i class="bi bi-plus me-1"></i>Cấy ghép Implant
                             </button>
+                            <!-- [ROLE:BAC_SI | doctor/fragments/instructions-tab.html] [INS-7] [Button] Mẫu dặn dò: Điều trị tủy | [Thuần FE (JS: applyInstructionPreset('CHUA_TUY'))] -->
                             <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-1 px-2 small"
                                     th:disabled="${isClinicalLocked}"
                                     onclick="applyInstructionPreset('CHUA_TUY')">
                                 <i class="bi bi-plus me-1"></i>Điều trị tủy
                             </button>
+                            <!-- [ROLE:BAC_SI | doctor/fragments/instructions-tab.html] [INS-8] [Button] Mẫu dặn dò: Bọc răng sứ | [Thuần FE (JS: applyInstructionPreset('BOC_SU'))] -->
                             <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-1 px-2 small"
                                     th:disabled="${isClinicalLocked}"
                                     onclick="applyInstructionPreset('BOC_SU')">
                                 <i class="bi bi-plus me-1"></i>Bọc răng sứ
                             </button>
+                            <!-- [ROLE:BAC_SI | doctor/fragments/instructions-tab.html] [INS-9] [Button] Mẫu dặn dò: Niềng răng / Chỉnh nha | [Thuần FE (JS: applyInstructionPreset('CHINH_NHA'))] -->
                             <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-1 px-2 small"
                                     th:disabled="${isClinicalLocked}"
                                     onclick="applyInstructionPreset('CHINH_NHA')">
                                 <i class="bi bi-plus me-1"></i>Niềng răng / Chỉnh nha
                             </button>
+                            <!-- [ROLE:BAC_SI | doctor/fragments/instructions-tab.html] [INS-10] [Button] Mẫu dặn dò: Tẩy trắng răng | [Thuần FE (JS: applyInstructionPreset('TAY_TRANG'))] -->
                             <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-1 px-2 small"
                                     th:disabled="${isClinicalLocked}"
                                     onclick="applyInstructionPreset('TAY_TRANG')">
@@ -218,7 +228,9 @@
                 </div>
 
                 <div class="modal-footer py-2 px-4 bg-white border-top d-flex justify-content-end gap-2">
+                    <!-- [ROLE:BAC_SI | doctor/fragments/instructions-tab.html] [INS-11] [Button] Đóng modal lời dặn | [Thuần FE (đóng modal)] -->
                     <button type="button" class="btn btn-outline-secondary btn-sm px-3 rounded-pill fw-semibold" data-bs-dismiss="modal">Đóng</button>
+                    <!-- [ROLE:BAC_SI | doctor/fragments/instructions-tab.html] [INS-12] [Button] Lưu lời dặn bác sĩ | [Nối BE: JS submitDoctorInstructions() -> DoctorExaminationRestController (POST /api/doctor/visits/{visitId}/instructions)] -->
                     <button type="button" class="btn btn-primary btn-sm px-4 fw-semibold rounded-pill" id="btnSaveDoctorInstruction"
                             th:unless="${isClinicalLocked}"
                             th:disabled="${isClinicalLocked}"

@@ -15,10 +15,12 @@
                   th:text="${laboOrders != null ? #lists.size(laboOrders) : 0} + ' phiếu'">0 phiếu</span>
 
             <div class="df-tab-actions">
+                <!-- [ROLE:BAC_SI | doctor/fragments/labo-tab.html] [LAB-1] [Link] Trang Quản lý Labo | [Nối BE: GET /doctor/labo (LaboPageController)] -->
                 <a th:href="@{/doctor/labo}" target="_blank" class="df-tab-btn df-tab-btn-secondary">
                     <i class="bi bi-box-arrow-up-right"></i>
                     <span>Trang Quản lý Labo</span>
                 </a>
+                <!-- [ROLE:BAC_SI | doctor/fragments/labo-tab.html] [LAB-2] [Button] Lập phiếu đặt xưởng / Gửi mẫu | [Thuần FE (JS: openCreateLaboModal() mở #laboOrderModal) -> Nối BE khi lưu: LaboRestController (POST /api/doctor/labo-orders)] -->
                 <button type="button" class="df-tab-btn df-tab-btn-primary"
                         th:unless="${isLaboLocked}"
                         onclick="openCreateLaboModal()">
@@ -106,6 +108,7 @@
                                 <i class="bi bi-box-seam fs-3 d-block mb-2 text-primary opacity-75"></i>
                                 <div class="fw-semibold text-dark mb-1">Chưa có phiếu đặt xưởng hoặc mẫu gửi xét nghiệm</div>
                                 <p class="df-meta-tertiary mb-3" th:unless="${isLaboLocked}">Tạo phiếu để gửi mẫu xét nghiệm hoặc đặt chế tác phục hình từ xưởng Labo.</p>
+                                <!-- [ROLE:BAC_SI | doctor/fragments/labo-tab.html] [LAB-3] [Button] Lập phiếu đặt xưởng / Gửi mẫu (Empty State) | [Thuần FE (JS: openCreateLaboModal() mở #laboOrderModal) -> Nối BE khi lưu: LaboRestController (POST /api/doctor/labo-orders)] -->
                                 <button type="button" class="btn btn-sm df-btn-tonal-primary px-3 py-2 rounded-pill fw-semibold"
                                         th:unless="${isLaboLocked}"
                                         onclick="openCreateLaboModal()">
@@ -173,6 +176,7 @@
                                         <i class="bi bi-zoom-in"></i> Xem
                                     </span>
                                 </a>
+                                <!-- [ROLE:BAC_SI | doctor/fragments/labo-tab.html] [LAB-4] [Button] Đổi ảnh phiếu Labo | [Thuần FE (JS: openQuickUploadImageModal() mở #quickUploadImageModal) -> Nối BE khi lưu: LaboRestController (POST /api/doctor/labo-orders/{laboId}/upload-image)] -->
                                 <button type="button" class="btn btn-sm btn-link text-primary p-0 text-decoration-none" style="font-size: 11px;"
                                         th:unless="${isLaboLocked}"
                                         th:data-id="${order.laboId}" th:data-code="${order.laboCode}"
@@ -183,6 +187,7 @@
 
                             <!-- NẾU CHƯA CÓ ẢNH: NÚT ĐÍNH KÈM ẢNH -->
                             <div th:unless="${order.imageUrl != null and !#strings.isEmpty(order.imageUrl)}">
+                                <!-- [ROLE:BAC_SI | doctor/fragments/labo-tab.html] [LAB-5] [Button] + Gắn ảnh KQ | [Thuần FE (JS: openQuickUploadImageModal() mở #quickUploadImageModal) -> Nối BE khi lưu: LaboRestController (POST /api/doctor/labo-orders/{laboId}/upload-image)] -->
                                 <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1" style="font-size: 12px;"
                                         th:unless="${isLaboLocked}"
                                         th:data-id="${order.laboId}" th:data-code="${order.laboCode}"
@@ -196,6 +201,7 @@
                         <td class="text-center">
                             <span class="badge" th:classappend="${order.statusBadgeClass}" th:text="${order.statusLabel}">Mới gửi</span>
                             <div class="mt-1" th:unless="${isLaboLocked}">
+                                <!-- [ROLE:BAC_SI | doctor/fragments/labo-tab.html] [LAB-6] [Button] Đổi trạng thái phiếu Labo | [Nối BE: JS quickUpdateLaboStatus() -> LaboRestController (PATCH /api/doctor/labo-orders/{laboId}/status)] -->
                                 <button type="button" class="btn btn-sm btn-link text-secondary p-0 text-decoration-none" style="font-size: 11.5px;"
                                         th:data-id="${order.laboId}" th:data-status="${order.status}"
                                         onclick="quickUpdateLaboStatus(this.getAttribute('data-id'), this.getAttribute('data-status'))"
@@ -206,12 +212,14 @@
                         </td>
                         <td class="text-center">
                             <div class="d-inline-flex align-items-center justify-content-center gap-1">
+                                <!-- [ROLE:BAC_SI | doctor/fragments/labo-tab.html] [LAB-7] [Button] In phiếu đặt xưởng | [Thuần FE (JS: printLaboOrderModal())] -->
                                 <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center p-0"
                                         style="width: 32px; height: 32px; border-radius: 8px;"
                                         title="In phiếu đặt xưởng"
                                         th:data-id="${order.laboId}" onclick="printLaboOrderModal(this.getAttribute('data-id'))">
                                     <i class="bi bi-printer-fill text-primary" style="font-size: 14px;"></i>
                                 </button>
+                                <!-- [ROLE:BAC_SI | doctor/fragments/labo-tab.html] [LAB-8] [Button] Chỉnh sửa phiếu Labo | [Nối BE: JS openEditLaboModal() -> LaboRestController (GET /api/doctor/labo-orders/{laboId}, PUT /api/doctor/labo-orders/{laboId})] -->
                                 <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center p-0"
                                         style="width: 32px; height: 32px; border-radius: 8px;"
                                         th:unless="${isLaboLocked}"
@@ -219,6 +227,7 @@
                                         th:data-id="${order.laboId}" onclick="openEditLaboModal(this.getAttribute('data-id'))">
                                     <i class="bi bi-pencil-square" style="font-size: 14px;"></i>
                                 </button>
+                                <!-- [ROLE:BAC_SI | doctor/fragments/labo-tab.html] [LAB-9] [Button] Xóa phiếu Labo | [Nối BE: JS deleteLaboOrder() -> LaboRestController (DELETE /api/doctor/labo-orders/{laboId})] -->
                                 <button type="button" class="df-btn-icon-muted"
                                         th:unless="${isLaboLocked}"
                                         title="Xóa phiếu"
@@ -242,6 +251,7 @@
     <!-- ===================================================================== -->
     <!-- MODAL 1: THÊM / SỬA PHIẾU ĐẶT XƯỞNG LABO & GỬI MẪU XÉT NGHIỆM (ẢNH 2) -->
     <!-- ===================================================================== -->
+    <!-- [ROLE:BAC_SI | doctor/fragments/labo-tab.html] [LAB-10] [Modal] Thêm / Sửa phiếu đặt xưởng Labo | [Thuần FE (mở modal) -> Nối BE: JS submitLaboOrderForm() -> LaboRestController (POST/PUT /api/doctor/labo-orders)] -->
     <div class="modal fade" id="laboOrderModal" tabindex="-1" aria-labelledby="laboOrderModalLabel" aria-hidden="true" data-bs-backdrop="static">
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable" style="max-width: 1060px; width: 94%;">
             <div class="modal-content border-0 shadow-lg d-flex flex-column" style="border-radius: 16px; overflow: hidden; background: #ffffff; max-height: 90vh;">
@@ -254,6 +264,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size: 0.9rem;"></button>
                 </div>
 
+                <!-- [ROLE:BAC_SI | doctor/fragments/labo-tab.html] [LAB-11] [Form] laboOrderForm | [Nối BE: JS submitLaboOrderForm() -> LaboRestController (POST /api/doctor/labo-orders hoặc PUT /api/doctor/labo-orders/{laboId})] -->
                 <form id="laboOrderForm" onsubmit="event.preventDefault(); submitLaboOrderForm();" class="d-flex flex-column m-0" style="min-height: 0; flex: 1 1 auto; overflow: hidden;">
                     <div class="modal-body px-4 py-3 bg-white" style="flex: 1 1 auto; overflow-y: auto;">
                         <input type="hidden" id="laboFormId" value="">
@@ -439,9 +450,11 @@
 
                     <!-- FOOTER CỐ ĐỊNH Ở ĐÁY, KHÔNG BỊ TRÔI MẤT -->
                     <div class="modal-footer py-2 px-4 bg-white border-top d-flex justify-content-end gap-2 flex-shrink-0" style="border-color: #e2e8f0 !important; z-index: 10;">
+                        <!-- [ROLE:BAC_SI | doctor/fragments/labo-tab.html] [LAB-12] [Button] Đóng modal phiếu Labo | [Thuần FE (đóng modal)] -->
                         <button type="button" class="btn btn-sm btn-outline-secondary fw-medium px-3" data-bs-dismiss="modal" style="border-radius: 8px; min-width: 75px; height: 36px;">
                             Đóng
                         </button>
+                        <!-- [ROLE:BAC_SI | doctor/fragments/labo-tab.html] [LAB-13] [Button] Lưu phiếu Labo | [Nối BE: Submit #laboOrderForm -> JS submitLaboOrderForm() -> LaboRestController] -->
                         <button type="submit" class="btn btn-sm btn-primary text-white fw-semibold px-4" id="btnSaveLaboOrder" style="border-radius: 8px; min-width: 85px; height: 36px;">
                             <i class="bi bi-check2-circle me-1"></i> Lưu
                         </button>
@@ -454,6 +467,7 @@
     <!-- ===================================================================== -->
     <!-- MODAL 2: LIGHTBOX XEM ẢNH GIẤY XÉT NGHIỆM / PHIẾU LABO PHÓNG TO        -->
     <!-- ===================================================================== -->
+    <!-- [ROLE:BAC_SI | doctor/fragments/labo-tab.html] [LAB-14] [Modal] Lightbox xem ảnh kết quả Labo | [Thuần FE (JS: viewLaboImage(), rotateViewerImage())] -->
     <div class="modal fade" id="laboImageViewerModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
@@ -486,6 +500,7 @@
     <!-- ===================================================================== -->
     <!-- MODAL 3: GẮN NHANH ẢNH GIẤY XÉT NGHIỆM / PHIẾU XƯỞNG                   -->
     <!-- ===================================================================== -->
+    <!-- [ROLE:BAC_SI | doctor/fragments/labo-tab.html] [LAB-15] [Modal] Đính kèm nhanh ảnh giấy xét nghiệm / Phiếu Labo | [Thuần FE (mở modal) -> Nối BE: JS submitQuickUploadImage() -> LaboRestController (POST /api/doctor/labo-orders/{laboId}/upload-image)] -->
     <div class="modal fade" id="quickUploadImageModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">

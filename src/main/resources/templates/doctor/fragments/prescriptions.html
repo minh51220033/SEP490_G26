@@ -53,6 +53,7 @@
                     th:text="${prescriptions != null ? prescriptions.size() : 0} + ' đơn'">0 đơn</span>
 
                 <div class="df-tab-actions">
+                    <!-- [ROLE:BAC_SI | doctor/fragments/prescriptions.html] [PRS-1] [Button] Kê đơn thuốc mới | [Thuần FE (JS: openAddPrescriptionModal() + data-bs-target="#addPrescriptionModal") -> Nối BE: PrescriptionRestController (GET /api/doctor/medications/catalog, POST /api/doctor/prescriptions)] -->
                     <button th:if="${!isClinicalLocked}" type="button" class="df-tab-btn df-tab-btn-primary"
                         onclick="openAddPrescriptionModal()" data-bs-toggle="modal"
                         data-bs-target="#addPrescriptionModal">
@@ -99,6 +100,7 @@
                                         Kê đơn từ danh mục dược phẩm hoặc mẫu đơn có sẵn; giá thuốc tạm tính sẽ tự đồng
                                         bộ sang Kế toán.
                                     </p>
+                                    <!-- [ROLE:BAC_SI | doctor/fragments/prescriptions.html] [PRS-2] [Button] Kê đơn thuốc mới (Empty State) | [Thuần FE (JS: openAddPrescriptionModal() mở #addPrescriptionModal) -> Nối BE: PrescriptionRestController (POST /api/doctor/prescriptions)] -->
                                     <button th:if="${!isClinicalLocked}" type="button"
                                         class="btn btn-sm df-btn-tonal-primary px-3 py-2 rounded-pill fw-semibold d-inline-flex align-items-center gap-2"
                                         onclick="openAddPrescriptionModal()" data-bs-toggle="modal"
@@ -169,11 +171,13 @@
                             </td>
                             <td class="text-center">
                                 <div class="d-flex align-items-center justify-content-center gap-1 flex-wrap">
+                                    <!-- [ROLE:BAC_SI | doctor/fragments/prescriptions.html] [PRS-3] [Button] In đơn thuốc | [Nối BE: JS openPrintPrescriptionModal() -> PrescriptionRestController (GET /api/doctor/prescriptions/{id}) -> mở #printPrescriptionModal] -->
                                     <button type="button" class="btn btn-sm btn-outline-secondary"
                                         title="Xem &amp; In đơn thuốc" th:data-id="${pr.prescriptionId}"
                                         onclick="openPrintPrescriptionModal(this.getAttribute('data-id'))">
                                         <i class="bi bi-printer-fill text-primary"></i> In
                                     </button>
+                                    <!-- [ROLE:BAC_SI | doctor/fragments/prescriptions.html] [PRS-4] [Button] Sửa đơn thuốc | [Nối BE: JS openEditPrescriptionModal() -> PrescriptionRestController (GET /api/doctor/prescriptions/{id}, PUT /api/doctor/prescriptions/{id})] -->
                                     <button
                                         th:if="${!isClinicalLocked and pr.status != 'CANCELLED' and pr.status != 'CLINIC_PURCHASE_COMPLETED' and pr.status != 'DISPENSED'}"
                                         type="button" class="btn btn-sm btn-outline-primary" title="Sửa đơn thuốc"
@@ -181,6 +185,7 @@
                                         onclick="openEditPrescriptionModal(this.getAttribute('data-id'))">
                                         <i class="bi bi-pencil-square"></i>
                                     </button>
+                                    <!-- [ROLE:BAC_SI | doctor/fragments/prescriptions.html] [PRS-5] [Button] Hủy đơn thuốc | [Nối BE: JS cancelPrescription() -> PrescriptionRestController (POST /api/doctor/prescriptions/{id}/cancel)] -->
                                     <button
                                         th:if="${!isClinicalLocked and pr.status != 'CANCELLED' and pr.status != 'CLINIC_PURCHASE_COMPLETED' and pr.status != 'DISPENSED'}"
                                         type="button" class="btn btn-sm btn-outline-warning text-dark"
@@ -188,6 +193,7 @@
                                         onclick="cancelPrescription(this.getAttribute('data-id'))">
                                         <i class="bi bi-arrow-counterclockwise"></i>
                                     </button>
+                                    <!-- [ROLE:BAC_SI | doctor/fragments/prescriptions.html] [PRS-6] [Button] Xóa đơn thuốc | [Nối BE: JS deletePrescription() -> PrescriptionRestController (DELETE /api/doctor/prescriptions/{id})] -->
                                     <button
                                         th:if="${!isClinicalLocked and pr.status != 'CLINIC_PURCHASE_COMPLETED' and pr.status != 'DISPENSED'}"
                                         type="button" class="df-btn-icon-muted" title="Xóa đơn thuốc này"

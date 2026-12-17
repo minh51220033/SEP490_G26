@@ -13,6 +13,7 @@
                   th:text="${reExaminations != null ? reExaminations.size() : 0} + ' lịch hẹn'">0 lịch hẹn</span>
 
             <div class="df-tab-actions">
+                <!-- [ROLE:BAC_SI | doctor/fragments/appointments-tab.html] [APT-1] [Button] Đặt hẹn tái khám mới | [Thuần FE (JS: openReExamModal() mở modal #reExamBookingModal) -> Nối BE khi submit: ReExaminationRestController.createReExamination (POST /api/doctor/re-examinations)] -->
                 <button type="button" class="df-tab-btn df-tab-btn-primary"
                         onclick="openReExamModal()">
                     <i class="bi bi-calendar2-plus-fill"></i>
@@ -50,6 +51,7 @@
                             <p class="df-meta-tertiary mb-3" style="max-width: 480px;">
                                 Đặt hẹn tái khám để theo dõi tiến trình hồi phục, cắt chỉ hoặc thực hiện công đoạn tiếp theo.
                             </p>
+                            <!-- [ROLE:BAC_SI | doctor/fragments/appointments-tab.html] [APT-2] [Button] Đặt hẹn tái khám mới (Empty State) | [Thuần FE (JS: openReExamModal() mở modal #reExamBookingModal) -> Nối BE khi submit: ReExaminationRestController.createReExamination (POST /api/doctor/re-examinations)] -->
                             <button type="button" class="btn btn-sm df-btn-tonal-primary px-3 py-2 rounded-pill fw-semibold d-inline-flex align-items-center gap-2"
                                     onclick="openReExamModal()">
                                 <i class="bi bi-calendar2-plus-fill"></i>
@@ -85,6 +87,7 @@
                         </span>
                     </td>
                     <td class="text-center">
+                        <!-- [ROLE:BAC_SI | doctor/fragments/appointments-tab.html] [APT-3] [Button] Chỉnh sửa hẹn | [Thuần FE (JS: openEditReExamModal(this) mở modal #reExamBookingModal chế độ sửa) -> Nối BE khi lưu: ReExaminationRestController.rescheduleReExamination (PUT /api/doctor/re-examinations/{id}/reschedule)] -->
                         <button type="button" class="btn btn-sm btn-outline-primary" title="Chỉnh sửa hẹn"
                                 th:if="${re.status == null or (re.status.name() != 'COMPLETED' and re.status.name() != 'CANCELLED' and re.status.name() != 'CHECKED_IN')}"
                                 th:data-id="${re.appointmentId}"

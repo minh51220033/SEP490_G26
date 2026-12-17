@@ -11,11 +11,13 @@
             <!-- HEADER BAR -->
             <div class="df-tab-actionbar is-right-only" th:if="${visit != null}">
                 <div class="df-tab-actions">
+                    <!-- [ROLE:BAC_SI | doctor/fragments/emr-tab.html] [EMR-1] [Link] Mở bệnh án ca này | [Nối BE: GET /emr/records/{id} (chuyển trang chi tiết Bệnh án điện tử)] -->
                     <a th:if="${visitEmrRecord != null}" th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(visitEmrRecord.recordId)})}"
                         class="df-tab-btn df-tab-btn-primary">
                         <i class="bi bi-file-earmark-medical"></i>
                         <span>Mở bệnh án ca này</span>
                     </a>
+                    <!-- [ROLE:BAC_SI | doctor/fragments/emr-tab.html] [EMR-2] [Link] Tạo / Mở bệnh án ca này | [Nối BE: GET /emr/records/from-visit/{visitId} (tạo mới hoặc mở Bệnh án điện tử từ ca khám)] -->
                     <a th:if="${visitEmrRecord == null}"
                         th:href="@{/emr/records/from-visit/{visitId}(visitId=${idCodec.encodeVisit(visit.visitId)})}"
                         class="df-tab-btn df-tab-btn-primary">
@@ -38,6 +40,7 @@
                 </div>
 
                 <div class="table-responsive">
+                    <!-- [ROLE:BAC_SI | doctor/fragments/emr-tab.html] [EMR-3] [Table] Lịch sử bệnh án của bệnh nhân | [Nối BE: dữ liệu patientEmrRecords từ Model Thymeleaf (DiagnosisController)] -->
                     <table class="df-clean-table" data-disable-floating-actions="true">
                         <thead>
                             <tr>
@@ -88,6 +91,7 @@
                                     </span>
                                 </td>
                                 <td class="text-center">
+                                    <!-- [ROLE:BAC_SI | doctor/fragments/emr-tab.html] [EMR-4] [Link] Xem / Mở bệnh án | [Nối BE: GET /emr/records/{id}] -->
                                     <a th:href="@{/emr/records/{id}(id=${idCodec.encodeEmr(emr.recordId)})}"
                                         class="btn btn-sm btn-outline-primary rounded-pill px-3 py-1 fw-semibold">
                                         Xem / Mở

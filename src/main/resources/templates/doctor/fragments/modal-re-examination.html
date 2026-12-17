@@ -24,6 +24,7 @@
             pointer-events: auto !important;
         }
     </style>
+    <!-- [ROLE:BAC_SI | doctor/fragments/modal-re-examination.html] [REX-1] [Modal] Hẹn tái khám sau điều trị | [Nối BE: JS loadPatientReExams() gọi GET /api/doctor/re-examinations/patient/{profileId}; JS submitReExamBooking() gọi POST /api/doctor/re-examinations hoặc PUT /api/doctor/re-examinations/{id}/reschedule (ReExaminationRestController)] -->
     <div class="modal fade" id="reExamBookingModal" tabindex="-1" aria-labelledby="reExamBookingModalLabel" aria-hidden="true" style="z-index: 2050 !important;"
          th:data-patient-id="${patient != null ? patient.profileId : ''}"
          th:data-visit-id="${visit != null ? visit.visitId : ''}">
@@ -75,6 +76,7 @@
                             <label class="form-label small fw-bold text-secondary mb-1">
                                 Chọn nhanh mốc hẹn tái khám:
                             </label>
+                            <!-- [ROLE:BAC_SI | doctor/fragments/modal-re-examination.html] [REX-2] [Select] Chọn nhanh mốc hẹn tái khám | [Thuần FE (JS: onPresetDateChange(this.value) tự tính #reExamDateInput)] -->
                             <select class="form-select rounded-3" id="reExamPresetSelect" onchange="onPresetDateChange(this.value)" style="font-size: 13.5px; padding: 7px 12px; border-color: #cbd5e1;">
                                 <option value="">-- Tự chọn ngày cụ thể --</option>
                                 <option value="3">+3 ngày</option>
@@ -89,6 +91,7 @@
                             <label class="form-label small fw-bold text-secondary mb-1">
                                 Ngày hẹn tái khám: <span class="text-danger">*</span>
                             </label>
+                            <!-- [ROLE:BAC_SI | doctor/fragments/modal-re-examination.html] [REX-3] [Input] Ngày hẹn tái khám | [Thuần FE (JS: onManualDateChange() cập nhật hiển thị ngày)] -->
                             <input type="date" class="form-control rounded-3 df-num" id="reExamDateInput" required onchange="onManualDateChange()" style="font-size: 13.5px; padding: 7px 12px; border-color: #cbd5e1;">
                             <div class="mt-1 small df-num" id="reExamDateFormatted" style="font-size: 12px; color: #0284c7; font-weight: 600;"></div>
                         </div>
@@ -98,6 +101,7 @@
                     <div class="row g-3 mb-3">
                         <div class="col-md-4">
                             <label class="form-label small fw-bold text-secondary mb-1">Buổi hẹn:</label>
+                            <!-- [ROLE:BAC_SI | doctor/fragments/modal-re-examination.html] [REX-4] [Select] Buổi hẹn tái khám | [Thuần FE (JS: onReExamSessionChange(this.value) tự điền giờ mặc định)] -->
                             <select class="form-select rounded-3" id="reExamSessionSelect" onchange="onReExamSessionChange(this.value)" style="font-size: 13.5px; padding: 7px 12px; border-color: #cbd5e1;">
                                 <option value="MORNING" selected>Sáng (08:00 - 12:00)</option>
                                 <option value="AFTERNOON">Chiều (13:30 - 17:30)</option>
@@ -137,6 +141,7 @@
                             Nội dung / Thủ thuật tái khám &amp; Lời dặn: <span class="text-danger">*</span>
                         </label>
                         <!-- Ô chọn mẫu thủ thuật / lý do tái khám nhanh dạng select thả xuống dọc -->
+                        <!-- [ROLE:BAC_SI | doctor/fragments/modal-re-examination.html] [REX-5] [Select] Mẫu thủ thuật / lý do tái khám nhanh | [Thuần FE (JS: onReasonSelectChange(this) điền #reExamReasonInput)] -->
                         <select class="form-select rounded-3 mb-2" id="reExamReasonSelect" onchange="onReasonSelectChange(this)" style="font-size: 13.5px; padding: 7px 12px; border-color: #cbd5e1; background-color: #f8fafc;">
                             <option value="">-- Chọn nhanh thủ thuật tái khám --</option>
                             <option value="Tái khám cắt chỉ R38 &amp; kiểm tra lành thương">Cắt chỉ R38</option>
@@ -178,6 +183,7 @@
 
                     <!-- Hàng 5: Danh sách các lịch hẹn đã tạo -->
                     <div class="border rounded-3 bg-white" style="border-color: #e2e8f0 !important; overflow: hidden;">
+                        <!-- [ROLE:BAC_SI | doctor/fragments/modal-re-examination.html] [REX-6] [Collapse] Lịch hẹn tái khám đã tạo của bệnh nhân | [Thuần FE (mở collapse #collapseExistingReExams; dữ liệu tải qua GET /api/doctor/re-examinations/patient/{profileId})] -->
                         <div class="d-flex align-items-center justify-content-between p-2 px-3 bg-light"
                              style="cursor: pointer; user-select: none;"
                              data-bs-toggle="collapse" data-bs-target="#collapseExistingReExams" aria-expanded="false">
@@ -215,6 +221,7 @@
                                     </table>
                                 </div>
                                 <div class="mt-2 text-end">
+                                    <!-- [ROLE:BAC_SI | doctor/fragments/modal-re-examination.html] [REX-7] [Link] Xem đầy đủ tại Tab Lịch hẹn | [Thuần FE (chuyển sang #tab-appointments và đóng modal)] -->
                                     <a href="#tab-appointments" data-bs-toggle="tab" data-bs-target="#tab-appointments" class="small text-decoration-none" onclick="bootstrap.Modal.getInstance(document.getElementById('reExamBookingModal'))?.hide();" style="font-size: 12px;">
                                         <i class="bi bi-box-arrow-up-right me-1"></i>Xem đầy đủ tại Tab "Lịch hẹn &amp; Kế hoạch tái khám"
                                     </a>
@@ -226,7 +233,9 @@
 
                 <!-- Modal Footer -->
                 <div class="modal-footer py-2 px-4 bg-white border-top d-flex justify-content-end gap-2">
+                    <!-- [ROLE:BAC_SI | doctor/fragments/modal-re-examination.html] [REX-8] [Button] Đóng modal hẹn tái khám | [Thuần FE (đóng modal)] -->
                     <button type="button" class="btn btn-outline-secondary btn-sm px-3 rounded-pill fw-semibold" data-bs-dismiss="modal">Đóng</button>
+                    <!-- [ROLE:BAC_SI | doctor/fragments/modal-re-examination.html] [REX-9] [Button] Xác nhận đặt hẹn tái khám | [Nối BE: JS submitReExamBooking() -> ReExaminationRestController (POST /api/doctor/re-examinations hoặc PUT /api/doctor/re-examinations/{id}/reschedule)] -->
                     <button type="button" class="btn btn-primary btn-sm px-4 fw-semibold rounded-pill" id="reExamSubmitBtn" onclick="submitReExamBooking()">
                         <i class="bi bi-check-circle-fill me-1"></i>
                         Xác nhận đặt hẹn tái khám

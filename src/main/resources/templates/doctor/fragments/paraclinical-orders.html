@@ -13,11 +13,13 @@
             <span class="df-tab-count-pill" id="ordersCountBadge"
                   th:text="${paraclinicalOrders != null ? #lists.size(paraclinicalOrders) : 0} + ' chỉ định'">0 chỉ định</span>
             <div class="df-tab-actions" th:unless="${isReadOnlyView == true}">
+                <!-- [ROLE:BAC_SI | doctor/fragments/paraclinical-orders.html] [PCO-1] [Button] Làm mới kết quả CLS | [Nối BE: JS loadParaclinicalOrders() -> DoctorParaclinicalRestController (GET /api/doctor/visits/{visitId}/paraclinical-orders)] -->
                 <button type="button" class="df-tab-btn df-tab-btn-secondary"
                         onclick="loadParaclinicalOrders()"
                         title="Làm mới danh sách kết quả đồng bộ từ máy X-quang">
                     <i class="bi bi-arrow-clockwise"></i><span>Làm mới kết quả</span>
                 </button>
+                <!-- [ROLE:BAC_SI | doctor/fragments/paraclinical-orders.html] [PCO-2] [Button] Thêm chỉ định CLS | [Thuần FE (JS: openAddParaclinicalModal() mở #addParaclinicalModal) -> Nối BE khi lưu: DoctorParaclinicalRestController (POST /api/doctor/visits/{visitId}/paraclinical-orders)] -->
                 <button type="button" class="df-tab-btn df-tab-btn-primary"
                         th:if="${isClinicalLocked != true}"
                         onclick="openAddParaclinicalModal()">
@@ -121,6 +123,7 @@
                             </td>
                             <td class="text-center">
                                 <div class="d-inline-flex align-items-center gap-1">
+                                    <!-- [ROLE:BAC_SI | doctor/fragments/paraclinical-orders.html] [PCO-3] [Button] Mở trình soi phim X-quang | [Thuần FE (JS: openDoctorXrayViewerFromEl(this) mở #doctorXrayViewerModal)] -->
                                     <button type="button" class="btn btn-sm btn-outline-secondary"
                                             th:if="${ord.primaryImageUrl != null and !#strings.isEmpty(ord.primaryImageUrl)}"
                                             title="Mở trình soi phim X-quang"
@@ -133,6 +136,7 @@
                                             onclick="openDoctorXrayViewerFromEl(this)">
                                         <i class="bi bi-eye-fill"></i>
                                     </button>
+                                    <!-- [ROLE:BAC_SI | doctor/fragments/paraclinical-orders.html] [PCO-4] [Button] Tải ảnh / PDF kết quả CLS | [Thuần FE (JS: openUploadParaclinicalImageModal() mở #uploadParaclinicalImageModal) -> Nối BE khi tải lên: DoctorParaclinicalRestController (POST /api/doctor/paraclinical-orders/{orderItemId}/upload hoặc external-result)] -->
                                     <button type="button" class="btn btn-sm btn-outline-secondary"
                                             title="Tải ảnh / PDF kết quả"
                                             th:if="${isClinicalLocked != true}"
@@ -144,6 +148,7 @@
                                             onclick="openUploadParaclinicalImageModal(this.getAttribute('data-id'), this.getAttribute('data-service'), this.getAttribute('data-ext') === 'true', this.getAttribute('data-prev') === 'true', this.getAttribute('data-partner'))">
                                         <i class="bi bi-camera-fill"></i>
                                     </button>
+                                    <!-- [ROLE:BAC_SI | doctor/fragments/paraclinical-orders.html] [PCO-5] [Button] Đánh dấu hoàn thành / đổi trạng thái CLS | [Nối BE: JS toggleOrderStatus() -> DoctorParaclinicalRestController (PUT /api/doctor/paraclinical-orders/{orderItemId}/status)] -->
                                     <button type="button" class="btn btn-sm"
                                             th:classappend="${ord.status == 'COMPLETED'} ? 'btn-outline-success' : 'df-btn-tonal-primary'"
                                             th:title="${ord.status == 'COMPLETED'} ? 'Đã có kết quả' : 'Đánh dấu đã hoàn thành'"
@@ -153,6 +158,7 @@
                                             onclick="toggleOrderStatus(this.getAttribute('data-id'), this.getAttribute('data-status'))">
                                         <i class="bi" th:classappend="${ord.status == 'COMPLETED'} ? 'bi-check2-circle' : 'bi-check-lg'"></i>
                                     </button>
+                                    <!-- [ROLE:BAC_SI | doctor/fragments/paraclinical-orders.html] [PCO-6] [Button] Xóa chỉ định CLS | [Nối BE: JS deleteOrder() -> DoctorParaclinicalRestController (DELETE /api/doctor/paraclinical-orders/{orderItemId})] -->
                                     <button type="button" class="df-btn-icon-muted ms-1"
                                             title="Xóa chỉ định này"
                                             th:if="${isClinicalLocked != true and ord.fromPreviousVisit != true}"
@@ -175,6 +181,7 @@
 <!-- ===================================================================== -->
 <div th:fragment="paraclinicalOrdersModal">
     <!-- Modal 1: Tạo chỉ định mới -->
+    <!-- [ROLE:BAC_SI | doctor/fragments/paraclinical-orders.html] [PCO-7] [Modal] Tạo chỉ định cận lâm sàng & hình ảnh | [Thuần FE (mở modal) -> Nối BE: JS submitParaclinicalOrderModal() -> DoctorParaclinicalRestController (POST /api/doctor/visits/{visitId}/paraclinical-orders)] -->
     <div class="modal fade" id="addParaclinicalModal" tabindex="-1" aria-labelledby="addParaclinicalModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden;">
@@ -187,6 +194,7 @@
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
                 </div>
+                <!-- [ROLE:BAC_SI | doctor/fragments/paraclinical-orders.html] [PCO-8] [Form] addParaclinicalForm | [Nối BE: JS submitParaclinicalOrderModal() -> DoctorParaclinicalRestController (POST /api/doctor/visits/{visitId}/paraclinical-orders, POST /api/doctor/paraclinical-orders/{orderItemId}/upload)] -->
                 <form id="addParaclinicalForm" novalidate onsubmit="event.preventDefault(); submitParaclinicalOrderModal();">
                     <input type="hidden" id="pcoCreatedOrderItemId" value="">
                     <div class="modal-body p-4">
@@ -309,6 +317,7 @@
     </div>
 
     <!-- Modal 2: Trình soi phim X-quang kỹ thuật số tại ghế khám (Phóng to, Thu nhỏ, Xoay, Đảo màu âm bản) -->
+    <!-- [ROLE:BAC_SI | doctor/fragments/paraclinical-orders.html] [PCO-9] [Modal] Trình soi phim X-quang kỹ thuật số NanoPix | [Thuần FE (JS: docXrayZoom, docXrayRotate, docXrayToggleInvert, docXrayReset)] -->
     <div class="modal fade" id="doctorXrayViewerModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg bg-white" style="border-radius: 14px; overflow: hidden;">
@@ -355,6 +364,7 @@
     </div>
 
     <!-- Modal 3: Tải ảnh kết quả / Chụp ảnh cận lâm sàng -->
+    <!-- [ROLE:BAC_SI | doctor/fragments/paraclinical-orders.html] [PCO-10] [Modal] Tải ảnh / PDF kết quả cận lâm sàng | [Thuần FE (mở modal) -> Nối BE: JS submitUploadParaclinicalImage() -> DoctorParaclinicalRestController (POST /api/doctor/paraclinical-orders/{orderItemId}/upload hoặc external-result)] -->
     <div class="modal fade" id="uploadParaclinicalImageModal" tabindex="-1" aria-labelledby="uploadParaclinicalImageModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden;">
@@ -367,6 +377,7 @@
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
                 </div>
+                <!-- [ROLE:BAC_SI | doctor/fragments/paraclinical-orders.html] [PCO-11] [Form] uploadParaclinicalForm | [Nối BE: JS submitUploadParaclinicalImage() -> DoctorParaclinicalRestController] -->
                 <form id="uploadParaclinicalForm" novalidate onsubmit="event.preventDefault(); submitUploadParaclinicalImage();">
                     <input type="hidden" id="uploadOrderItemId">
                     <div class="modal-body p-4">
