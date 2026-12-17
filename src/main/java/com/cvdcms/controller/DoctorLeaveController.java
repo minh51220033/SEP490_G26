@@ -170,6 +170,7 @@ public class DoctorLeaveController {
             );
             ra.addFlashAttribute("successMessage",
                     "Đã gửi đơn xin nghỉ phép #" + saved.getLeaveId() + " thành công! Đơn đang ở trạng thái Chờ duyệt.");
+            ra.addFlashAttribute("highlightId", saved.getLeaveId());
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("errorMessage", e.getMessage());
             // Giữ lại các trường vừa nhập để user không phải gõ lại
@@ -208,6 +209,7 @@ public class DoctorLeaveController {
         try {
             leaveService.cancelLeaveRequest(leaveId, user.getUserId());
             ra.addFlashAttribute("successMessage", "Đã hủy đơn xin nghỉ phép #" + leaveId + ".");
+            ra.addFlashAttribute("highlightId", leaveId);
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("errorMessage", e.getMessage());
         }

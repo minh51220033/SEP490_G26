@@ -552,6 +552,9 @@ public class AccountController {
                                 return "redirect:/admin/staffs/" + idCodec().encodeStaff(staffId);
                         }
 
+                        if (createdUser != null && createdUser.getUserId() != null) {
+                                redirectAttributes.addFlashAttribute("highlightId", createdUser.getUserId());
+                        }
                         return "redirect:/accounts?success=created";
 
                 } catch (ResponseStatusException e) {
@@ -1260,6 +1263,7 @@ public class AccountController {
                 String referer = request.getHeader("Referer");
                 if (referer != null && referer.contains("/accounts")
                                 && !referer.matches(".*/accounts/(?:uid_[^/?#]+|\\d+).*")) {
+                        redirectAttributes.addFlashAttribute("highlightId", id);
                         return "redirect:/accounts?success=status";
                 }
 

@@ -794,7 +794,7 @@ public class RoleManagementController {
                         List.of(new ActionSpec("CLINICAL_WORKFLOWS", "Toàn quyền", "Thiết lập quy trình điều trị nha khoa", ""))
                 ),
 
-                // 9. Quản lý thẻ & ưu đãi (Có 3 Tab ngang: Thẻ bệnh nhân, Hạng thẻ & Tích điểm, Khuyến mãi & Voucher)
+                // 9. fQuản lý thẻ & ưu đãi (Có 3 Tab ngang: Thẻ bệnh nhân, Hạng thẻ & Tích điểm, Khuyến mãi & Voucher)
                 new GroupSpec(
                         "GRP_MENU_MEMBERSHIPS",
                         "Quản lý thẻ & ưu đãi",

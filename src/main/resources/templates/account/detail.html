@@ -322,9 +322,7 @@
                 </style>
 
                 <!-- THÔNG BÁO THÀNH CÔNG -->
-                <div th:if="${param.success}"
-                    class="alert alert-success alert-dismissible fade show d-flex align-items-center mb-1 rounded-3 shadow-xs"
-                    role="alert">
+                <div th:if="${param.success}" data-cv-toast-source="true" class="d-none">
                     <i class="bi bi-check-circle-fill me-2 fs-5"></i>
                     <div>
                         <span th:if="${param.success[0] == 'updated'}">Cập nhật thông tin và phân quyền tài khoản thành
@@ -778,6 +776,7 @@
             }
         })();
     </script>
+    <script th:src="@{/js/admin-ux-feedback.js(v='20261217-2')}"></script>
 </body>
 
 </html>

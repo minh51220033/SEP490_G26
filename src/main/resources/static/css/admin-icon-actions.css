@@ -1,0 +1,152 @@
+/* ============================================================================
+   CV-DCMS — Icon-Only Quick Action Buttons (Scoped strictly to Admin/HR tables)
+   Zero FOUC: hides button text labels from first paint; crisp hover tooltip
+   is rendered by admin-ux-feedback.js above the viewport without overflow clip.
+   ============================================================================ */
+
+/* Thu gọn các nút ấn nhanh trong bảng thành nút icon vuông 34x34 */
+body.cv-icon-actions td[data-col="actions"] .dv-equal-btn-primary,
+body.cv-icon-actions td[data-col="actions"] .dv-equal-btn-secondary,
+body.cv-icon-actions td[data-col="actions"] .dv-equal-btn-danger,
+body.cv-icon-actions .dv-actions-cell-always .dv-equal-btn-primary,
+body.cv-icon-actions .dv-actions-cell-always .dv-equal-btn-secondary,
+body.cv-icon-actions .dv-actions-cell-always .dv-equal-btn-danger,
+body.cv-icon-actions .dv-floating-actions-bar .dv-equal-btn-primary,
+body.cv-icon-actions .dv-floating-actions-bar .dv-equal-btn-secondary,
+body.cv-icon-actions .dv-floating-actions-bar .dv-equal-btn-danger,
+body.cv-icon-actions .bank-action-row .dv-equal-btn-primary,
+body.cv-icon-actions .bank-action-row .dv-equal-btn-secondary,
+body.cv-icon-actions .bank-action-row .dv-equal-btn-danger {
+    width: 34px !important;
+    min-width: 34px !important;
+    max-width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    border-radius: 9px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    position: relative !important;
+    transition: transform 0.14s ease, box-shadow 0.16s ease, background-color 0.16s ease, border-color 0.16s ease !important;
+}
+
+body.cv-icon-actions td[data-col="actions"] .dv-equal-btn-primary:hover:not(:disabled),
+body.cv-icon-actions td[data-col="actions"] .dv-equal-btn-secondary:hover:not(:disabled),
+body.cv-icon-actions td[data-col="actions"] .dv-equal-btn-danger:hover:not(:disabled),
+body.cv-icon-actions .dv-actions-cell-always .dv-equal-btn-primary:hover:not(:disabled),
+body.cv-icon-actions .dv-actions-cell-always .dv-equal-btn-secondary:hover:not(:disabled),
+body.cv-icon-actions .dv-actions-cell-always .dv-equal-btn-danger:hover:not(:disabled),
+body.cv-icon-actions .dv-floating-actions-bar .dv-equal-btn-primary:hover:not(:disabled),
+body.cv-icon-actions .dv-floating-actions-bar .dv-equal-btn-secondary:hover:not(:disabled),
+body.cv-icon-actions .dv-floating-actions-bar .dv-equal-btn-danger:hover:not(:disabled),
+body.cv-icon-actions .bank-action-row .dv-equal-btn-primary:hover:not(:disabled),
+body.cv-icon-actions .bank-action-row .dv-equal-btn-secondary:hover:not(:disabled),
+body.cv-icon-actions .bank-action-row .dv-equal-btn-danger:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+/* Ẩn chữ bên trong nút ấn nhanh (chữ hiển thị qua tooltip khi hover) */
+body.cv-icon-actions td[data-col="actions"] .dv-equal-btn-primary > span,
+body.cv-icon-actions td[data-col="actions"] .dv-equal-btn-secondary > span,
+body.cv-icon-actions td[data-col="actions"] .dv-equal-btn-danger > span,
+body.cv-icon-actions .dv-actions-cell-always .dv-equal-btn-primary > span,
+body.cv-icon-actions .dv-actions-cell-always .dv-equal-btn-secondary > span,
+body.cv-icon-actions .dv-actions-cell-always .dv-equal-btn-danger > span,
+body.cv-icon-actions .dv-floating-actions-bar .dv-equal-btn-primary > span,
+body.cv-icon-actions .dv-floating-actions-bar .dv-equal-btn-secondary > span,
+body.cv-icon-actions .dv-floating-actions-bar .dv-equal-btn-danger > span,
+body.cv-icon-actions .bank-action-row .dv-equal-btn-primary > span,
+body.cv-icon-actions .bank-action-row .dv-equal-btn-secondary > span,
+body.cv-icon-actions .bank-action-row .dv-equal-btn-danger > span {
+    display: none !important;
+}
+
+/* Căn giữa icon rõ nét */
+body.cv-icon-actions td[data-col="actions"] .dv-equal-btn-primary > i,
+body.cv-icon-actions td[data-col="actions"] .dv-equal-btn-secondary > i,
+body.cv-icon-actions td[data-col="actions"] .dv-equal-btn-danger > i,
+body.cv-icon-actions .dv-actions-cell-always .dv-equal-btn-primary > i,
+body.cv-icon-actions .dv-actions-cell-always .dv-equal-btn-secondary > i,
+body.cv-icon-actions .dv-actions-cell-always .dv-equal-btn-danger > i,
+body.cv-icon-actions .dv-floating-actions-bar .dv-equal-btn-primary > i,
+body.cv-icon-actions .dv-floating-actions-bar .dv-equal-btn-secondary > i,
+body.cv-icon-actions .dv-floating-actions-bar .dv-equal-btn-danger > i,
+body.cv-icon-actions .bank-action-row .dv-equal-btn-primary > i,
+body.cv-icon-actions .bank-action-row .dv-equal-btn-secondary > i,
+body.cv-icon-actions .bank-action-row .dv-equal-btn-danger > i {
+    font-size: 15px !important;
+    line-height: 1 !important;
+    margin: 0 !important;
+}
+
+/* Gọn khoảng cách giữa các nút icon */
+body.cv-icon-actions .dv-actions-cell-always,
+body.cv-icon-actions .dv-floating-actions-bar,
+body.cv-icon-actions .bank-action-row {
+    gap: 6px !important;
+    justify-content: center !important;
+}
+
+body.cv-icon-actions .dv-floating-actions-bar {
+    padding: 0 12px 0 24px !important;
+}
+
+/* Thu gọn cột Nút ấn nhanh cho cân đối với bộ icon */
+body.cv-icon-actions th[data-col="actions"],
+body.cv-icon-actions td[data-col="actions"] {
+    min-width: 120px !important;
+}
+
+/* Cho phép nút disabled vẫn hiện tooltip giải thích lý do bị khóa khi di chuột */
+body.cv-icon-actions td[data-col="actions"] button:disabled,
+body.cv-icon-actions .dv-floating-actions-bar button:disabled {
+    pointer-events: auto !important;
+    cursor: not-allowed !important;
+}
+
+/* Tooltip nổi chuẩn (không bị cắt bởi overflow của bảng cuộn) */
+.cv-icon-tooltip {
+    position: fixed;
+    z-index: 2100;
+    pointer-events: none;
+    background: #0f172a;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+    padding: 5px 10px;
+    border-radius: 7px;
+    white-space: nowrap;
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.24);
+    opacity: 0;
+    transform: translate(-50%, -4px);
+    transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.cv-icon-tooltip.is-visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+.cv-icon-tooltip::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 5px solid transparent;
+}
+
+.cv-icon-tooltip[data-pos="top"]::after {
+    top: 100%;
+    border-top-color: #0f172a;
+}
+
+.cv-icon-tooltip[data-pos="bottom"]::after {
+    bottom: 100%;
+    border-bottom-color: #0f172a;
+}

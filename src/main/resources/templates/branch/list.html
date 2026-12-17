@@ -3,7 +3,7 @@
 
 <head th:replace="~{fragments/head :: head('Quản lý cơ sở')}"></head>
 
-<body class="app-body">
+<body class="app-body cv-icon-actions">
 
 <div class="app-shell">
 
@@ -18,6 +18,7 @@
             <th:block th:replace="~{fragments/table_style :: tableStyle}"></th:block>
             <link rel="stylesheet" th:href="@{/css/staff.css}">
             <link rel="stylesheet" th:href="@{/css/account.css}">
+            <link rel="stylesheet" th:href="@{/css/admin-icon-actions.css(v='20261217')}">
             <style>
                 .staff-table-card {
                     flex: 0 0 auto;
@@ -31,7 +32,7 @@
             </style>
 
             <!-- THÔNG BÁO ALERT DISMISSIBLE -->
-            <div class="alert alert-success alert-dismissible fade show" th:if="${successMessage}">
+            <div data-cv-toast-source="true" class="d-none" th:if="${successMessage}">
                 <i class="bi bi-check-circle-fill me-2"></i>
                 <span th:text="${successMessage}"></span>
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
@@ -307,7 +308,7 @@
                             <th data-col="status" style="min-width: 160px;">
                                 <div class="dv-th-inner"><span>Trạng thái</span></div>
                             </th>
-                            <th data-col="actions" class="text-center" style="min-width: 240px;">
+                            <th data-col="actions" class="text-center" style="min-width: 145px;">
                                 <div class="dv-th-inner justify-content-center"><span>Nút ấn nhanh</span></div>
                             </th>
                             <th class="dv-floating-actions-track"></th>
@@ -316,7 +317,8 @@
                         <tbody id="branchTableBody">
                         <tr th:each="branch, iterStat : ${branches}"
                             class="branch-data-row dv-data-row"
-                            th:attr="data-status=${branch.isActive ? 'active' : 'inactive'},
+                            th:attr="data-branch-id=${branch.branchId},
+                                     data-status=${branch.isActive ? 'active' : 'inactive'},
                                      data-code=${branch.branchCode},
                                      data-name=${branch.branchName},
                                      data-address=${branch.address},
@@ -396,7 +398,7 @@
                             </td>
 
                             <!-- 8. Cột Thao tác tĩnh (Gọn gàng 2 nút: Chi tiết/Quản lý cơ sở + Đổi trạng thái/Xóa nhầm) -->
-                            <td class="text-center" data-col="actions" style="min-width: 240px;">
+                            <td class="text-center" data-col="actions" style="min-width: 145px;">
                                 <div class="dv-actions-cell-always" onclick="event.stopPropagation()">
                                     <!-- [ROLE:ADMIN | branch/list.html] [BRN-06] [Button] Chi tiết | [Nối BE: GET /admin/branches/{id}] -->
                                     <a th:href="@{/admin/branches/{id}(id=${idCodec.encodeBranch(branch.branchId)})}"
@@ -640,7 +642,7 @@
 
 <!-- ==================== MODAL: THÊM CHI NHÁNH MỚI chuẩn CV-DCMS ==================== -->
 <!-- [ROLE:ADMIN | branch/list.html] [BRN-13] [Modal] Thêm chi nhánh mới | [Thuần FE (mở modal) -> Nối BE: POST /admin/branches] -->
-<div class="modal fade" id="createBranchModal" tabindex="-1" aria-labelledby="createBranchTitle" aria-hidden="true">
+<div class="modal fade" id="createBranchModal" data-reset-on-close="true" tabindex="-1" aria-labelledby="createBranchTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 540px;">
         <!-- [ROLE:ADMIN | branch/list.html] [BRN-14] [Form] branches | [Nối BE: POST /admin/branches] -->
         <form class="modal-content shadow border-0" style="border-radius: 12px; overflow: hidden;"
@@ -950,7 +952,7 @@
             contact: 240,
             scale: 180,
             status: 160,
-            actions: 240
+            actions: 145
         };
 
         let currentWidths = loadColWidths();
@@ -1334,5 +1336,7 @@
         applyAllFilters();
     });
 </script>
+<span th:if="${highlightId != null}" th:attr="data-cv-highlight-id=${highlightId}" class="d-none"></span>
+<script th:src="@{/js/admin-ux-feedback.js(v='20261217-3')}"></script>
 </body>
 </html>
