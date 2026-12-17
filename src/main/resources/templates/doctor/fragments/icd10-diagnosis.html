@@ -20,6 +20,7 @@
                     0 chẩn đoán
                 </span>
                 <div class="df-tab-actions" th:if="${!isClinicalLocked}">
+                    <!-- [ROLE:BAC_SI | doctor/fragments/icd10-diagnosis.html] [ICD-1] [Button] Lập kế hoạch từ các chẩn đoán | [Thuần FE (JS: openPlanModalForDiagnosticTab() mở trang/modal lập kế hoạch điều trị)] -->
                     <button type="button"
                             class="df-tab-btn df-tab-btn-secondary"
                             onclick="openPlanModalForDiagnosticTab()"
@@ -27,6 +28,7 @@
                         <i class="bi bi-diagram-3"></i>
                         <span>Lập kế hoạch từ các chẩn đoán</span>
                     </button>
+                    <!-- [ROLE:BAC_SI | doctor/fragments/icd10-diagnosis.html] [ICD-2] [Button] Tạo thêm chẩn đoán | [Thuần FE (JS: openCreateDiagnosisWorkspace() mở khối Sơ đồ răng FDI & Form ICD-10)] -->
                     <button type="button"
                             id="btnToggleDiagInput"
                             class="df-tab-btn df-tab-btn-primary"
@@ -39,6 +41,7 @@
             </div>
 
             <div class="df-treatment-table-wrapper">
+                <!-- [ROLE:BAC_SI | doctor/fragments/icd10-diagnosis.html] [ICD-3] [Table] Danh sách chẩn đoán ICD-10 của ca khám | [Nối BE: dữ liệu diagnoses từ Model Thymeleaf; click dòng gọi JS inspectDiagnosisRow(this)] -->
                 <table class="df-clean-table" data-disable-floating-actions="true">
                     <thead>
                     <tr>
@@ -104,6 +107,7 @@
                         </td>
                         <td class="text-center">
                             <div class="d-inline-flex align-items-center justify-content-center gap-2" th:if="${!isClinicalLocked}">
+                                <!-- [ROLE:BAC_SI | doctor/fragments/icd10-diagnosis.html] [ICD-4] [Button] Lập phác đồ từ dòng chẩn đoán | [Thuần FE (JS: openPlanModalForSingleDiagRow())] -->
                                 <button type="button"
                                         class="btn df-btn-tonal-primary btn-sm rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1"
                                         style="font-size: 12.5px;"
@@ -112,6 +116,7 @@
                                     <i class="bi bi-diagram-3"></i>
                                     <span>Lập phác đồ</span>
                                 </button>
+                                <!-- [ROLE:BAC_SI | doctor/fragments/icd10-diagnosis.html] [ICD-5] [Button] Xóa chẩn đoán | [Nối BE: JS deleteDiagnosis(id) -> Icd10RestController (DELETE /api/v1/diagnoses/{diagnosisId})] -->
                                 <button type="button"
                                         class="df-btn-icon-muted"
                                         title="Xóa chẩn đoán này"
@@ -136,6 +141,7 @@
         <div id="icd10DiagnosisWorkspace" class="d-none">
             <div class="df-tab-actionbar">
                 <div class="d-flex align-items-center gap-2">
+                    <!-- [ROLE:BAC_SI | doctor/fragments/icd10-diagnosis.html] [ICD-6] [Button] Quay lại danh sách chẩn đoán | [Thuần FE (JS: toggleDiagnosisInputBlock(false))] -->
                     <button type="button" class="df-tab-btn df-tab-btn-secondary"
                             onclick="toggleDiagnosisInputBlock(false)">
                         <i class="bi bi-arrow-left"></i>
@@ -170,6 +176,7 @@
                     </div>
 
                     <!-- THANH CHỌN NHANH VÙNG RĂNG -->
+                    <!-- [ROLE:BAC_SI | doctor/fragments/icd10-diagnosis.html] [ICD-7] [Group] Chọn nhanh vùng răng FDI (Toàn hàm / Hàm trên / Hàm dưới / Răng khôn / Bỏ chọn) | [Thuần FE (JS: selectQuickTeeth(...))] -->
                     <div class="quick-actions-bar" th:unless="${isReadOnlyView == true}">
                         <span class="text-muted small fw-semibold" style="font-size: 11.5px;">Chọn nhanh:</span>
                         <button type="button" class="quick-btn" onclick="selectQuickTeeth('ALL')">Toàn hàm (32 răng)</button>
@@ -334,11 +341,13 @@
                             <span th:text="${firstXray != null ? 'Nhấn vào ảnh để soi phim' : 'Chờ ảnh X-Quang / CLS'}">Đồng bộ ảnh ca khám</span>
                         </span>
                         <div class="d-flex flex-wrap align-items-center gap-2">
+                            <!-- [ROLE:BAC_SI | doctor/fragments/icd10-diagnosis.html] [ICD-8] [Button] Tải ảnh/phim từ khung chẩn đoán | [Thuần FE (JS: openUploadPhotoModal('OTHER', 'BEFORE') mở #clinicalPhotoUploadModal)] -->
                             <button type="button" class="btn btn-sm btn-outline-primary rounded-pill py-1 px-2 text-nowrap" style="font-size: 11.5px;"
                                     th:if="${!isClinicalLocked}"
                                     onclick="if (typeof openUploadPhotoModal === 'function') openUploadPhotoModal('OTHER', 'BEFORE');">
                                 <i class="bi bi-cloud-arrow-up me-1"></i>Tải ảnh/phim
                             </button>
+                            <!-- [ROLE:BAC_SI | doctor/fragments/icd10-diagnosis.html] [ICD-9] [Link] Mở Kho ảnh & phim X-Quang | [Thuần FE (JS: openPhotoGalleryXrayTab() chuyển tab Kho ảnh lọc XRAY)] -->
                             <a href="javascript:void(0)" class="xray-btn text-nowrap" onclick="openPhotoGalleryXrayTab()">
                                 <i class="bi bi-images"></i> Kho ảnh &amp; phim
                             </a>
@@ -363,6 +372,7 @@
                                 </div>
                                 <div class="df-list-search">
                                     <i class="bi bi-search"></i>
+                                    <!-- [ROLE:BAC_SI | doctor/fragments/icd10-diagnosis.html] [ICD-10] [Input] Lọc nhanh danh sách bệnh lý thường gặp | [Thuần FE (JS: filterCommonDiseasesList(this.value))] -->
                                     <input type="text"
                                            class="form-control form-control-sm"
                                            id="filterCommonDiseases"
@@ -423,6 +433,7 @@
                                 </div>
                             </div>
 
+                            <!-- [ROLE:BAC_SI | doctor/fragments/icd10-diagnosis.html] [ICD-11] [Form] diagnosisForm (Ghi nhận / Cập nhật chẩn đoán ICD-10) | [Nối BE: JS submitDiagnosis(event) -> Icd10RestController (POST /api/v1/diagnoses, DELETE /api/v1/diagnoses/{id})] -->
                             <form id="diagnosisForm" onsubmit="submitDiagnosis(event)">
                                 <input type="hidden" id="visitId" th:value="${visit.visitId}">
                                 <input type="hidden" id="selectedIcd10Code">
@@ -438,6 +449,7 @@
                                         <span class="input-group-text bg-white border-end-0 text-muted">
                                             <i class="bi bi-search"></i>
                                         </span>
+                                        <!-- [ROLE:BAC_SI | doctor/fragments/icd10-diagnosis.html] [ICD-12] [Input] Tìm kiếm autocomplete mã/tên bệnh ICD-10 | [Nối BE: JS onIcdInput(this.value) -> Icd10RestController (GET /api/v1/icd10/search)] -->
                                         <input type="text"
                                                class="form-control border-start-0 ps-0"
                                                id="icdSearchInput"
@@ -564,7 +576,9 @@
 
                                 <!-- ACTION BUTTONS -->
                                 <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+                                    <!-- [ROLE:BAC_SI | doctor/fragments/icd10-diagnosis.html] [ICD-13] [Button] Làm mới form chẩn đoán | [Thuần FE (JS: resetForm())] -->
                                     <button type="button" class="btn btn-sm btn-outline-secondary" onclick="resetForm()">Làm mới</button>
+                                    <!-- [ROLE:BAC_SI | doctor/fragments/icd10-diagnosis.html] [ICD-14] [Button] Thêm / Cập nhật chẩn đoán | [Nối BE: Submit #diagnosisForm -> JS submitDiagnosis(event) -> Icd10RestController (POST /api/v1/diagnoses)] -->
                                     <button type="submit" class="btn df-btn-tonal-primary btn-sm" id="btnSubmitDiagnosis" th:if="${!isClinicalLocked}">
                                         <i class="bi bi-plus-circle me-1"></i>Thêm chẩn đoán
                                     </button>

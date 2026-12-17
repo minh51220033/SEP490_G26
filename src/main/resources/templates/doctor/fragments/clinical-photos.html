@@ -121,6 +121,7 @@
                            totalImgs=${clinicalCnt + extraXrayCnt}"
                   th:text="${totalImgs} + ' ảnh'">0 ảnh</span>
             <div class="df-tab-actions">
+                <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-1] [Button] So sánh Before – After | [Thuần FE (JS: toggleInlinePhotoCompare() bật/tắt khung đối chiếu 2 ảnh)] -->
                 <button type="button" class="df-tab-btn df-tab-btn-secondary"
                         id="btnToggleInlineCompare"
                         onclick="toggleInlinePhotoCompare()"
@@ -128,6 +129,7 @@
                     <i class="bi bi-intersect"></i>
                     <span>So sánh Before – After</span>
                 </button>
+                <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-2] [Button] Tải ảnh lên | [Thuần FE (JS: openUploadPhotoModal() mở #clinicalPhotoUploadModal) -> Nối BE khi submit: ClinicalPhotoRestController (POST /api/doctor/clinical-photos/upload)] -->
                 <button type="button" class="df-tab-btn df-tab-btn-primary"
                         th:if="${!isClinicalLocked}"
                         id="btnOpenUploadPhotoModal"
@@ -145,11 +147,13 @@
                     <div class="col-lg-4 col-md-6">
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                            <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-3] [Input] Tìm kiếm ảnh lâm sàng | [Thuần FE (JS: applyPhotoFilters())] -->
                             <input type="search" class="form-control border-start-0" id="clinicalPhotoSearchInput"
                                    placeholder="Tìm chú thích, răng, mã ca..." oninput="applyPhotoFilters()">
                         </div>
                     </div>
                     <div class="col-lg-3 col-md-6">
+                        <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-4] [Select] Lọc phân loại ảnh | [Thuần FE (JS: filterPhotosCategory(this.value))] -->
                         <select class="form-select form-select-sm" id="photoCategorySelect" onchange="filterPhotosCategory(this.value)">
                             <option value="ALL">Tất cả phân loại</option>
                             <option value="SMILE">Nụ cười</option>
@@ -161,6 +165,7 @@
                         </select>
                     </div>
                     <div class="col-lg-2 col-md-5">
+                        <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-5] [Select] Lọc giai đoạn điều trị | [Thuần FE (JS: filterPhotosStage(this.value, null))] -->
                         <select class="form-select form-select-sm" id="photoStageSelect" onchange="filterPhotosStage(this.value, null)">
                             <option value="ALL">Tất cả giai đoạn</option>
                             <option value="BEFORE">Trước điều trị</option>
@@ -170,6 +175,7 @@
                         </select>
                     </div>
                     <div class="col-lg-3 col-md-7 d-flex align-items-center justify-content-lg-end gap-2">
+                        <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-6] [Button] Lọc ảnh theo ca khám hiện tại | [Thuần FE (JS: filterPhotosVisit(this))] -->
                         <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap"
                                 id="btnFilterVisit" onclick="filterPhotosVisit(this)"
                                 title="Chỉ hiển thị ảnh/phim của ca khám hiện tại">
@@ -177,6 +183,7 @@
                             <span>Ca khám này</span>
                         </button>
                         <div class="btn-group btn-group-sm bg-white border rounded-2" role="group" aria-label="Chế độ hiển thị ảnh">
+                            <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-7] [Button] Chế độ hiển thị Lưới / Bảng | [Thuần FE (JS: setPhotoViewMode('grid' | 'table'))] -->
                             <button type="button" class="btn btn-sm btn-light border-0 active px-2"
                                     id="btnViewGrid" onclick="setPhotoViewMode('grid')" title="Hiển thị dạng Lưới">
                                 <i class="bi bi-grid-fill text-primary"></i>
@@ -198,9 +205,11 @@
                         <div class="df-meta-tertiary">Chọn 2 ảnh bất kỳ để đối chiếu song song ngay trên màn hình</div>
                     </div>
                     <div class="d-flex align-items-center gap-2">
+                        <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-8] [Button] Mở modal đối chiếu thanh trượt | [Thuần FE (JS: openPhotoCompareModal() mở #clinicalPhotoCompareModal)] -->
                         <button type="button" class="btn btn-sm df-btn-tonal-primary py-1 px-2" onclick="openPhotoCompareModal(null, null)">
                             <i class="bi bi-sliders me-1"></i> Mở thanh trượt phóng to
                         </button>
+                        <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-9] [Button] Đóng khung so sánh nhanh | [Thuần FE (JS: toggleInlinePhotoCompare(false))] -->
                         <button type="button" class="btn-close btn-sm" aria-label="Đóng" onclick="toggleInlinePhotoCompare(false)"></button>
                     </div>
                 </div>
@@ -261,12 +270,15 @@
                                 <span th:text="${photo.capturedAtFormatted}">23/10/2026 09:00</span>
                             </div>
                             <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-10] [Button] Xem phóng to ảnh lâm sàng | [Thuần FE (JS: openPhotoLightboxFromCard(this) mở #clinicalPhotoLightboxModal)] -->
                                 <button type="button" class="df-btn-icon-muted" title="Xem phóng to" onclick="openPhotoLightboxFromCard(this)">
                                     <i class="bi bi-arrows-fullscreen"></i>
                                 </button>
+                                <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-11] [Button] Chỉnh sửa thông tin ảnh | [Thuần FE (JS: openEditPhotoModalFromCard(this) mở #clinicalPhotoEditModal) -> Nối BE khi lưu: ClinicalPhotoRestController (PUT /api/doctor/clinical-photos/{photoId})] -->
                                 <button type="button" class="df-btn-icon-muted" th:if="${!isClinicalLocked}" title="Chỉnh sửa thông tin ảnh" onclick="openEditPhotoModalFromCard(this)">
                                     <i class="bi bi-pencil"></i>
                                 </button>
+                                <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-12] [Button] Xóa ảnh lâm sàng | [Nối BE: JS deleteClinicalPhotoFromCard(this) -> ClinicalPhotoRestController (DELETE /api/doctor/clinical-photos/{photoId})] -->
                                 <button type="button" class="df-btn-icon-muted" th:if="${!isClinicalLocked}" title="Xóa ảnh" onclick="deleteClinicalPhotoFromCard(this)">
                                     <i class="bi bi-trash3"></i>
                                 </button>
@@ -312,6 +324,7 @@
                                 <span th:text="${xray['capturedAtFormatted'] ?: '—'}">—</span>
                             </div>
                             <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-13] [Button] Mở trình soi phim X-Quang | [Thuần FE (JS: openXrayCardViewer(this) mở #doctorXrayViewerModal)] -->
                                 <button type="button" class="df-btn-icon-muted" title="Mở trình soi phim X-Quang" onclick="openXrayCardViewer(this)">
                                     <i class="bi bi-arrows-fullscreen"></i>
                                 </button>
@@ -361,6 +374,7 @@
 <!-- ===================================================================== -->
 <div th:fragment="clinicalPhotosModals">
     <!-- 1. MODAL: TẢI ẢNH LÂM SÀNG MỚI (POST /api/doctor/clinical-photos/upload) -->
+    <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-14] [Modal] Tải ảnh lâm sàng mới | [Thuần FE (mở modal) -> Nối BE: JS handlePhotoUploadSubmit(event) -> ClinicalPhotoRestController (POST /api/doctor/clinical-photos/upload)] -->
     <div class="modal fade" id="clinicalPhotoUploadModal" tabindex="-1" aria-labelledby="photoUploadModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden;">
@@ -374,6 +388,7 @@
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
                 </div>
+                <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-15] [Form] clinicalPhotoUploadForm | [Nối BE: JS handlePhotoUploadSubmit(event) -> ClinicalPhotoRestController (POST /api/doctor/clinical-photos/upload)] -->
                 <form id="clinicalPhotoUploadForm" onsubmit="handlePhotoUploadSubmit(event)" novalidate>
                     <div class="modal-body p-4">
                         <div id="photoUploadErrorAlert" class="alert alert-danger py-2 px-3 small d-none mb-3"></div>
@@ -441,6 +456,7 @@
     </div>
 
     <!-- 2. MODAL: CHỈNH SỬA THÔNG TIN ẢNH (PUT /api/doctor/clinical-photos/{photoId}) -->
+    <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-16] [Modal] Cập nhật thông tin ảnh lâm sàng | [Thuần FE (mở modal) -> Nối BE: JS handlePhotoEditSubmit(event) -> ClinicalPhotoRestController (PUT /api/doctor/clinical-photos/{photoId})] -->
     <div class="modal fade" id="clinicalPhotoEditModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden;">
@@ -491,6 +507,7 @@
     </div>
 
     <!-- 3. MODAL: SO SÁNH ĐỐI CHIẾU ẢNH TRƯỚC & SAU (SCR-17.3 BEFORE/AFTER SLIDER) -->
+    <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-17] [Modal] Đối chiếu ảnh Trước & Sau điều trị | [Thuần FE (JS: switchCompareMode(), updateCompareImages(), swapCompareImages(), applySliderPercent())] -->
     <div class="modal fade" id="clinicalPhotoCompareModal" tabindex="-1" aria-labelledby="compareModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content border-0 shadow-lg bg-white" style="border-radius: 16px; overflow: hidden;">
@@ -606,6 +623,7 @@
     </div>
 
     <!-- 4. MODAL: LIGHTBOX PHÓNG TO XEM CHI TIẾT ẢNH -->
+    <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-18] [Modal] Lightbox phóng to xem chi tiết ảnh | [Thuần FE (JS: openPhotoLightbox(), rotateLightboxImg())] -->
     <div class="modal fade" id="clinicalPhotoLightboxModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg bg-white" style="border-radius: 14px; overflow: hidden;">
@@ -983,12 +1001,16 @@
 
             const data = await res.json();
             if (res.ok && data.success) {
+                const uploadedPhotoId = data.data && data.data.photoId;
                 const modal = bootstrap.Modal.getInstance(document.getElementById('clinicalPhotoUploadModal'));
                 if (modal) modal.hide();
                 if (typeof showToast === 'function') {
                     showToast('✓ Đã tải ảnh lâm sàng lên thành công!');
                 }
                 await reloadClinicalPhotos();
+                if (typeof window.dfHighlightSavedRow === 'function' && uploadedPhotoId) {
+                    window.dfHighlightSavedRow('#clinicalPhotoGalleryGrid .df-photo-card-v2[data-id="' + uploadedPhotoId + '"]');
+                }
             } else {
                 if (errBox) {
                     errBox.textContent = data.message || 'Lỗi khi tải ảnh lên hệ thống.';
@@ -1045,6 +1067,9 @@
                 bootstrap.Modal.getInstance(document.getElementById('clinicalPhotoEditModal'))?.hide();
                 if (typeof showToast === 'function') showToast('✓ Đã cập nhật thông tin ảnh!');
                 await reloadClinicalPhotos();
+                if (typeof window.dfHighlightSavedRow === 'function' && photoId) {
+                    window.dfHighlightSavedRow('#clinicalPhotoGalleryGrid .df-photo-card-v2[data-id="' + photoId + '"]');
+                }
             } else if (errBox) {
                 errBox.textContent = data.message || 'Không thể cập nhật ảnh.';
                 errBox.classList.remove('d-none');
@@ -1222,6 +1247,7 @@
                         <div class="d-flex align-items-center justify-content-between pt-2 border-top mt-auto gap-1" style="border-color: #f1f5f9 !important;">
                             <div class="df-meta-tertiary df-num text-truncate"><i class="bi bi-clock me-1"></i><span>${esc(timeStr || '—')}</span></div>
                             <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                <!-- [ROLE:BAC_SI | doctor/fragments/clinical-photos.html] [CLP-13] [Button] Mở trình soi phim X-Quang | [Thuần FE (JS: openXrayCardViewer(this) mở #doctorXrayViewerModal)] -->
                                 <button type="button" class="df-btn-icon-muted" title="Mở trình soi phim X-Quang" onclick="openXrayCardViewer(this)">
                                     <i class="bi bi-arrows-fullscreen"></i>
                                 </button>

@@ -1575,7 +1575,6 @@ class DoctorClinicalUtReportTest {
         @Mock BranchRepository branchRepo;
         @Mock VisitRepository visitRepo;
         @Mock StaffProfileRepository staffProfileRepo;
-        @Mock GeminiAiService geminiAiService;
         @Mock UserRepository userRepo;
         @Mock PerformedServiceRepository performedServiceRepo;
         @Mock PerformedParaclinicalStore paraclinicalItemRepo;
@@ -1588,7 +1587,7 @@ class DoctorClinicalUtReportTest {
         void setUp() {
             service = new ClinicalWorkflowServiceImpl(
                     executionRepo, serviceRepo, branchRepo, visitRepo,
-                    staffProfileRepo, geminiAiService, userRepo,
+                    staffProfileRepo, userRepo,
                     performedServiceRepo, paraclinicalItemRepo, auditRepo, auditService);
         }
 

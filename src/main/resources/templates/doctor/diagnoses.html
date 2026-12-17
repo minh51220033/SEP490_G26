@@ -17,6 +17,8 @@
             <main class="app-content p-0"
                 style="padding: 0 !important; gap: 0 !important; background: #ffffff !important;">
                 <link rel="stylesheet" th:href="@{/css/diagnosis.css(v=20261127c)}">
+                <th:block th:if="${visit != null and isReadOnlyView != true}"
+                    th:replace="~{doctor/treatment-plan-create :: treatmentPlanCreateStyle}"></th:block>
                 <style>
                     /* GLOBAL MODAL & BACKDROP Z-INDEX FIX: CƯỠNG CHẾ TẤT CẢ MODAL NỔI TRÊN BACKDROP */
                     .modal {
@@ -351,6 +353,16 @@
                         letter-spacing: normal;
                         margin-left: 4px;
                     }
+
+                    @keyframes dfRowSavedPulse {
+                        0% { background-color: #bbf7d0; box-shadow: inset 3px 0 0 #16a34a; }
+                        60% { background-color: #dcfce7; box-shadow: inset 3px 0 0 #16a34a; }
+                        100% { background-color: transparent; box-shadow: none; }
+                    }
+                    .df-row-saved-highlight,
+                    tr.df-row-saved-highlight > td {
+                        animation: dfRowSavedPulse 2.6s ease-out forwards !important;
+                    }
                 </style>
 
                 <!-- ========================================================= -->
@@ -651,10 +663,14 @@
                                             class="badge bg-light text-secondary border ms-1 df-tab-count df-num d-none"
                                             id="tabBadge-tab-odontogram">0</span>
                                     </a>
-                                    <a th:href="@{'/doctor/examination/' + ${visitToken != null ? visitToken : idCodec.encodeVisit(visit.visitId)} + '/treatment-plans/create'}"
-                                        class="df-subnav-item" data-tab="tab-treatment-plan-create">
+                                    <!-- [ROLE:BAC_SI | diagnoses] [DG-11b] [Tab] Lập kế hoạch | [Thuần FE (JS: switchMainTab('tab-treatment-plan-create'))] -->
+                                    <a href="javascript:void(0)" class="df-subnav-item"
+                                        th:if="${isReadOnlyView != true}"
+                                        data-tab="tab-treatment-plan-create"
+                                        onclick="switchMainTab('tab-treatment-plan-create', this)">
                                         <i class="bi bi-file-earmark-plus"></i> Lập kế hoạch
                                         <span class="badge bg-light text-secondary border ms-1 df-tab-count df-num"
+                                            id="tpTabNavCountBadge"
                                             th:classappend="${treatmentPlans == null or #lists.isEmpty(treatmentPlans)} ? 'd-none' : ''"
                                             th:text="${treatmentPlans != null ? #lists.size(treatmentPlans) : 0}">0</span>
                                     </a>
@@ -864,6 +880,12 @@
                             <div
                                 th:replace="~{doctor/fragments/odontogram-tab :: odontogramTab(${patient != null ? patient.profileId : null}, ${visit != null ? visit.visitId : null}, ${visit != null ? visit.visitCode : ''}, ${isClinicalLocked}, ${patient != null and patient.dob != null ? #temporals.format(patient.dob, 'yyyy-MM-dd') : ''}, 'tabBadge-tab-odontogram')}">
                             </div>
+                        </div>
+
+                        <!-- [ROLE:BAC_SI | diagnoses] TAB: LẬP KẾ HOẠCH ĐIỀU TRỊ (CHUYỂN TAB NỘI BỘ BẰNG JS) -->
+                        <div class="df-tab-pane" id="tab-treatment-plan-create" style="display: none;"
+                            th:if="${visit != null and isReadOnlyView != true}">
+                            <th:block th:replace="~{doctor/treatment-plan-create :: treatmentPlanCreateWorkspace}"></th:block>
                         </div>
 
                         <!-- [ROLE:BAC_SI | diagnoses] TAB 3: KẾ HOẠCH ĐIỀU TRỊ (FT15) -->
@@ -1130,6 +1152,8 @@
         <th:block th:replace="~{doctor/fragments/modal-re-examination :: reExamModal}"></th:block>
         <div th:replace="~{doctor/fragments/clinical-photos :: clinicalPhotosModals}"></div>
         <th:block th:replace="~{doctor/fragments/instructions-tab :: instructionsModals}"></th:block>
+        <th:block th:if="${isReadOnlyView != true}"
+            th:replace="~{doctor/treatment-plan-create :: treatmentPlanCreateOverlays}"></th:block>
     </th:block>
 
     <!-- [ROLE:BAC_SI | diagnoses] TOAST THÔNG BÁO -->
@@ -1399,6 +1423,7 @@
                 'tab-paraclinical': 'Cận lâm sàng',
                 'tab-diagnoses': 'Chẩn đoán',
                 'tab-odontogram': 'Tình trạng răng',
+                'tab-treatment-plan-create': 'Lập kế hoạch',
                 'tab-treatment-plan': 'Kế hoạch điều trị',
                 'tab-workflow-execution': 'Quy trình điều trị',
                 'tab-emr': 'Bệnh án',
@@ -1426,6 +1451,7 @@
             if (hash === 'paraclinical' || hash === 'can-lam-sang' || hash === 'xet-nghiem') hash = 'tab-paraclinical';
             if (hash === 'diagnoses' || hash === 'diagnosis' || hash === 'chan-doan') hash = 'tab-diagnoses';
             if (hash === 'treatmentPlanSection' || hash === 'treatment-plan') hash = 'tab-treatment-plan';
+            if (hash === 'treatment-plan-create' || hash === 'lap-ke-hoach') hash = 'tab-treatment-plan-create';
             if (hash === 'emr' || hash === 'benh-an') hash = 'tab-emr';
             if (hash === 'prescriptionsSection' || hash === 'prescriptions') hash = 'tab-prescriptions';
             if (hash === 'performedServicesSection' || hash === 'performed-services') hash = 'tab-performed-services';
@@ -1445,6 +1471,9 @@
 
         document.addEventListener('DOMContentLoaded', function () {
             restoreTabFromHash();
+            if (!window.location.hash && window.__INITIAL_MAIN_TAB && document.getElementById(window.__INITIAL_MAIN_TAB)) {
+                switchMainTab(window.__INITIAL_MAIN_TAB, null, false);
+            }
             const odoBadge = document.getElementById('tabBadge-tab-odontogram');
             if (odoBadge && typeof MutationObserver !== 'undefined') {
                 const syncOdoZero = () => odoBadge.classList.toggle('d-none', odoBadge.textContent.trim() === '0');
@@ -1509,6 +1538,33 @@
             const toast = new bootstrap.Toast(toastEl, { delay: 3500 });
             toast.show();
         }
+
+        window.dfHighlightSavedRow = function(target) {
+            const el = typeof target === 'string' ? document.querySelector(target) : target;
+            if (!el) return;
+            el.classList.remove('df-row-saved-highlight');
+            void el.offsetWidth;
+            el.classList.add('df-row-saved-highlight');
+            try {
+                el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            } catch (e) {}
+            setTimeout(() => el.classList.remove('df-row-saved-highlight'), 2700);
+        };
+
+        document.addEventListener('DOMContentLoaded', function() {
+            try {
+                const savedTpId = sessionStorage.getItem('df_saved_tp_id');
+                const savedTpMsg = sessionStorage.getItem('df_saved_tp_msg');
+                if (savedTpMsg) {
+                    sessionStorage.removeItem('df_saved_tp_msg');
+                    showToast(savedTpMsg);
+                }
+                if (savedTpId) {
+                    sessionStorage.removeItem('df_saved_tp_id');
+                    setTimeout(() => window.dfHighlightSavedRow('#tp-list-row-' + savedTpId), 150);
+                }
+            } catch (e) {}
+        });
 
         function ensureDfDialogModal() {
             let modalEl = document.getElementById('dfGlobalConfirmModal');
@@ -2202,6 +2258,7 @@
             if (!visitToken) return '';
             return `<div class="mt-2">
                 <a href="/doctor/examination/${encodeURIComponent(visitToken)}/treatment-plans/create?mode=create"
+                   onclick="if (typeof window.switchMainTab === 'function' && document.getElementById('tab-treatment-plan-create')) { event.preventDefault(); window.switchMainTab('tab-treatment-plan-create'); if (typeof window.openCreatePlanWorkspace === 'function') window.openCreatePlanWorkspace(); }"
                    class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-1 text-white"
                    style="background-color: #0284c7; border-color: #0284c7;">
                     <i class="bi bi-file-earmark-plus"></i>
@@ -2547,7 +2604,7 @@
                     <div id="clinicalEmergencyFloatBody"></div>
                 </div>
                 <button type="button" class="btn-close" aria-label="Close"
-                    onclick="document.getElementById('clinicalEmergencyFloatAlert').classList.add('d-none')"></button>
+                    onclick="window.dismissClinicalEmergencyAlert && window.dismissClinicalEmergencyAlert()"></button>
             </div>
         </div>
     </div>
@@ -2556,12 +2613,25 @@
         window.BOOKED_SERVICE = /*[[${bookedService}]]*/ null;
         window.DESK_WAITING_COUNT = /*[[${deskWaitingCount != null ? deskWaitingCount : 0}]]*/ 0;
         window.DOCTOR_CAPABILITY_ISSUES = /*[[${doctorCapabilityIssues}]]*/ {};
+        window.__INITIAL_MAIN_TAB = /*[[${initialMainTab}]]*/ null;
     </script>
+    <th:block th:if="${visit != null and isReadOnlyView != true}"
+        th:replace="~{doctor/treatment-plan-create :: treatmentPlanCreateScript}"></th:block>
     <script>
         (function initClinicalDeskEmergencyListener() {
+            const DISMISSED_SIG_KEY = 'cvdcms_dismissed_emergency_sig';
             const bannerEl = document.getElementById('clinicalEmergencyFloatAlert');
             const bodyEl = document.getElementById('clinicalEmergencyFloatBody');
             let lastSeenSig = '';
+
+            window.dismissClinicalEmergencyAlert = function () {
+                if (bannerEl) bannerEl.classList.add('d-none');
+                try {
+                    if (lastSeenSig) {
+                        sessionStorage.setItem(DISMISSED_SIG_KEY, lastSeenSig);
+                    }
+                } catch (_) { }
+            };
 
             function updateDeskWaitingUi(waitingCount) {
                 const count = Math.max(0, Number(waitingCount || 0));
@@ -2588,7 +2658,11 @@
                     ).join('');
                     if (sig !== lastSeenSig) {
                         lastSeenSig = sig;
-                        bannerEl.classList.remove('d-none');
+                        let dismissedSig = '';
+                        try { dismissedSig = sessionStorage.getItem(DISMISSED_SIG_KEY) || ''; } catch (_) { }
+                        if (dismissedSig !== sig) {
+                            bannerEl.classList.remove('d-none');
+                        }
                     }
                 } else if (fallbackMsg) {
                     bodyEl.textContent = fallbackMsg;

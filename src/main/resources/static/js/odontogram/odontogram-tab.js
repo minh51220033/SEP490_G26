@@ -214,7 +214,7 @@
            </div>`;
 
       return `
-        <tr>
+        <tr data-odon-row="${rec.odontogramId}">
           <td class="text-center text-muted fw-semibold">${index + 1}</td>
           <td>
             <a href="javascript:void(0)" class="df-odon-date-link" data-odon-edit="${rec.odontogramId}">
@@ -342,7 +342,8 @@
     if (!cfg || !window.OdontogramEngine) return;
 
     try {
-      const res = await fetch(`/api/odontograms/${id}`, { credentials: 'same-origin' });
+      const q = cfg.patientId ? `?patientId=${encodeURIComponent(cfg.patientId)}` : '';
+      const res = await fetch(`/api/odontograms/${id}${q}`, { credentials: 'same-origin' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json.success === false || !json.data) {
         throw new Error(json.message || 'Không tải được chi tiết sơ đồ răng.');
@@ -415,8 +416,9 @@
 
     try {
       const isUpdate = CurrentEditingId != null;
+      const q = cfg.patientId ? `?patientId=${encodeURIComponent(cfg.patientId)}` : '';
       const url = isUpdate
-        ? `/api/odontograms/${CurrentEditingId}`
+        ? `/api/odontograms/${CurrentEditingId}${q}`
         : `/api/patients/${cfg.patientId}/odontograms`;
       const method = isUpdate ? 'PUT' : 'POST';
 
@@ -432,10 +434,14 @@
         throw new Error(json.message || 'Không thể lưu sơ đồ tình trạng răng.');
       }
 
+      const savedOdonId = (json.data && json.data.odontogramId) ? json.data.odontogramId : CurrentEditingId;
       window.OdontogramEngine.markClean();
       notify(json.message || 'Đã lưu sơ đồ tình trạng răng thành công.', false);
       showListView();
       await loadList();
+      if (typeof window.dfHighlightSavedRow === 'function' && savedOdonId) {
+        window.dfHighlightSavedRow(`tr[data-odon-row="${savedOdonId}"]`);
+      }
     } catch (err) {
       showEditorError(err.message);
     } finally {
@@ -466,7 +472,9 @@
     }
 
     try {
-      const res = await fetch(`/api/odontograms/${id}`, {
+      const cfg = getConfig();
+      const q = cfg && cfg.patientId ? `?patientId=${encodeURIComponent(cfg.patientId)}` : '';
+      const res = await fetch(`/api/odontograms/${id}${q}`, {
         method: 'DELETE',
         credentials: 'same-origin',
         headers: getCsrfHeaders()

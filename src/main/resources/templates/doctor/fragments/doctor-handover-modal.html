@@ -58,6 +58,7 @@
         .df-ho-dot.busy { background: #d97706; }
     </style>
 
+    <!-- [ROLE:BAC_SI | doctor/fragments/doctor-handover-modal.html] [DHO-1] [Modal] Chuyển bác sĩ điều trị | [Nối BE: JS DFHandover.open() gọi GET /api/doctor/visits/{visitId}/handover-options & submit gọi POST /api/doctor/visits/{visitId}/handover (DoctorExaminationRestController)] -->
     <div class="modal fade" id="doctorHandoverModal" tabindex="-1" aria-labelledby="doctorHandoverModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden; max-height: calc(100vh - 2rem);">
@@ -77,6 +78,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
                 </div>
 
+                <!-- [ROLE:BAC_SI | doctor/fragments/doctor-handover-modal.html] [DHO-2] [Form] doctorHandoverForm | [Nối BE: JS window.DFHandover.submit() -> DoctorExaminationRestController (POST /api/doctor/visits/{visitId}/handover)] -->
                 <form id="doctorHandoverForm" class="d-flex flex-column flex-grow-1 overflow-hidden" style="min-height: 0;" novalidate onsubmit="event.preventDefault(); window.DFHandover.submit();">
                     <div class="modal-body p-4" style="background: #f8fafc; min-height: 0; overflow-y: auto;">
                         <div id="handoverModalError" class="alert alert-danger py-2 px-3 small d-none mb-3" role="alert"></div>
@@ -105,6 +107,7 @@
                             </div>
                             <div class="mb-2">
                                 <div class="form-check form-switch d-inline-flex align-items-center gap-2 ps-0 mb-0">
+                                    <!-- [ROLE:BAC_SI | doctor/fragments/doctor-handover-modal.html] [DHO-3] [Switch] Tự động phân phòng theo bác sĩ | [Thuần FE (JS: window.DFHandover.toggleAutoRoom(this.checked))] -->
                                     <input class="form-check-input ms-0 mt-0" type="checkbox" role="switch" id="hoAutoRoomSwitch" checked
                                            style="cursor: pointer; width: 2.3em; height: 1.25em;"
                                            onchange="window.DFHandover.toggleAutoRoom(this.checked)">
@@ -136,6 +139,7 @@
 
                         <!-- Lịch sử chuyển giao nếu có (mặc định thu gọn, có phân trang) -->
                         <div id="hoHistoryBox" class="d-none mt-3 rounded-3 bg-white border overflow-hidden">
+                            <!-- [ROLE:BAC_SI | doctor/fragments/doctor-handover-modal.html] [DHO-4] [Button] Mở/Thu gọn lịch sử bàn giao | [Thuần FE (JS: window.DFHandover.toggleHistory())] -->
                             <button type="button" id="hoHistoryToggleBtn"
                                     class="w-100 btn btn-link text-decoration-none d-flex align-items-center justify-content-between px-3 py-2 text-secondary small fw-bold"
                                     onclick="window.DFHandover.toggleHistory()"
@@ -154,9 +158,11 @@
                                 <div id="hoHistoryPagination" class="d-none d-flex align-items-center justify-content-between mt-3 pt-2 border-top small">
                                     <span id="hoHistoryPageInfo" class="text-muted"></span>
                                     <div class="d-flex align-items-center gap-2">
+                                        <!-- [ROLE:BAC_SI | doctor/fragments/doctor-handover-modal.html] [DHO-5] [Button] Trang trước lịch sử bàn giao | [Thuần FE (JS: window.DFHandover.setHistoryPage(-1))] -->
                                         <button type="button" id="hoHistoryPrevBtn" class="btn btn-sm btn-outline-secondary py-1 px-2" onclick="window.DFHandover.setHistoryPage(-1)">
                                             <i class="bi bi-chevron-left"></i> Trước
                                         </button>
+                                        <!-- [ROLE:BAC_SI | doctor/fragments/doctor-handover-modal.html] [DHO-6] [Button] Trang sau lịch sử bàn giao | [Thuần FE (JS: window.DFHandover.setHistoryPage(1))] -->
                                         <button type="button" id="hoHistoryNextBtn" class="btn btn-sm btn-outline-secondary py-1 px-2" onclick="window.DFHandover.setHistoryPage(1)">
                                             Sau <i class="bi bi-chevron-right"></i>
                                         </button>
@@ -167,7 +173,9 @@
                     </div>
 
                     <div class="modal-footer bg-white py-3 px-4 border-top justify-content-between">
+                        <!-- [ROLE:BAC_SI | doctor/fragments/doctor-handover-modal.html] [DHO-7] [Button] Hủy chuyển bác sĩ | [Thuần FE (đóng modal)] -->
                         <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-2 fw-semibold" data-bs-dismiss="modal">Hủy</button>
+                        <!-- [ROLE:BAC_SI | doctor/fragments/doctor-handover-modal.html] [DHO-8] [Button] Xác nhận chuyển BS | [Nối BE: Submit #doctorHandoverForm -> JS DFHandover.submit() -> DoctorExaminationRestController (POST /api/doctor/visits/{visitId}/handover)] -->
                         <button type="submit" id="btnConfirmHandover" class="btn btn-sm btn-primary rounded-pill px-4 py-2 fw-bold text-white">
                             <i class="bi bi-send-check me-1"></i>Xác nhận chuyển BS
                         </button>

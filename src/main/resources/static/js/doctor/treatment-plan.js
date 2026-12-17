@@ -114,6 +114,13 @@ if (typeof window.dfConfirm !== 'function') {
  * Chuyển hướng sang trang chuyên dụng tạo kế hoạch điều trị mới (treatment-plan-create.html)
  */
 function openAddPlanModal(preselectedDiagId = null) {
+    if (typeof window.switchMainTab === 'function' && document.getElementById('tab-treatment-plan-create')) {
+        window.switchMainTab('tab-treatment-plan-create');
+        if (typeof window.openCreatePlanWorkspace === 'function') {
+            window.openCreatePlanWorkspace(preselectedDiagId);
+        }
+        return;
+    }
     const pathParts = window.location.pathname.split('/');
     const examIdx = pathParts.indexOf('examination');
     const visitId = examIdx !== -1 && pathParts[examIdx + 1] ? pathParts[examIdx + 1] : '';
@@ -978,6 +985,7 @@ function renderTreatmentPlanDetailHtml(plan) {
     const isPlanImmutable = plan.status === 'COMPLETED' || plan.status === 'CANCELLED';
     const editLinkHtml = (visitToken && !isClinicalLocked && !isPlanImmutable)
         ? `<a href="/doctor/examination/${encodeURIComponent(visitToken)}/treatment-plans/create?planId=${plan.planId}"
+              onclick="if (typeof window.switchMainTab === 'function' && document.getElementById('tab-treatment-plan-create')) { event.preventDefault(); window.switchMainTab('tab-treatment-plan-create'); if (typeof window.openEditPlanWorkspace === 'function') window.openEditPlanWorkspace(${Number(plan.planId)}); }"
               class="df-btn-plan-detail text-decoration-none"
               title="Chỉnh sửa kế hoạch điều trị">
                <i class="bi bi-pencil-square"></i>

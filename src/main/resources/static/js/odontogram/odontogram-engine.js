@@ -988,47 +988,87 @@
       if (!matched.length) {
         return `<div class="rao-summary-row"><span class="cat-lbl">${cat.label}:</span><span class="cat-empty">${cat.empty}</span></div>`;
       }
-      const pills = matched.map(({ it, idx }) => {
+      const groupedMap = new Map();
+      matched.forEach(({ it, idx }) => {
         const toothObj = TeethCollkv[String(it.Teethid)] || { TeethName: it.Teethid };
+        const toothLabel = String(toothObj.TeethName || it.Teethid);
         const dis = VT_DATA?.DiseaseList?.[String(it.Diseaseid)];
         const dName = dis ? dis.Name : it.Diseaseid;
         const pName = Dendis_RenderPathName(it.Part, it.Teethid);
-        const isProb = !isPlanView && PROBLEM_IDS.has(String(it.Diseaseid));
+        const surfaceSuffix = (pName && it.Part !== 'root' && it.Part !== 'face') ? ' - ' + pName : '';
+        const key = `${String(it.Diseaseid)}::${surfaceSuffix}`;
+        if (!groupedMap.has(key)) {
+          groupedMap.set(key, {
+            diseaseId: String(it.Diseaseid),
+            dName: dName,
+            surfaceSuffix: surfaceSuffix,
+            teeth: [],
+            teethSet: new Set(),
+            indices: []
+          });
+        }
+        const g = groupedMap.get(key);
+        g.indices.push(idx);
+        if (!g.teethSet.has(toothLabel)) {
+          g.teethSet.add(toothLabel);
+          g.teeth.push(toothLabel);
+        }
+      });
+
+      const pills = Array.from(groupedMap.values()).map(g => {
+        g.teeth.sort((a, b) => {
+          const na = Number(a);
+          const nb = Number(b);
+          if (!isNaN(na) && !isNaN(nb)) return na - nb;
+          return String(a).localeCompare(String(b));
+        });
+        const isProb = !isPlanView && PROBLEM_IDS.has(g.diseaseId);
         const numCls = isPlanView ? 'fw-bold' : (isProb ? 'text-danger fw-bold fst-italic' : 'text-primary fw-bold');
         const numStyle = isPlanView ? ' style="color:#b45309;"' : '';
+        const idxsAttr = g.indices.join(',');
         const actionBtns = ReadOnlyMode ? '' : (
           (isPlanView
-            ? `<button type="button" class="rao-swap-btn to-status" data-swap-idx="${idx}" title="Hoàn thành: chuyển sang Hiện trạng"><i class="bi bi-check-circle-fill"></i></button>`
-            : `<button type="button" class="rao-swap-btn to-plan" data-swap-idx="${idx}" title="Chuyển sang Kế hoạch"><i class="bi bi-arrow-left-right"></i></button>`) +
-          `<button type="button" class="rao-swap-btn del-item" data-del-idx="${idx}" title="Xóa mục này"><i class="bi bi-x-lg"></i></button>`
+            ? `<button type="button" class="rao-swap-btn to-status" data-swap-idxs="${idxsAttr}" title="Hoàn thành: chuyển sang Hiện trạng"><i class="bi bi-check-circle-fill"></i></button>`
+            : `<button type="button" class="rao-swap-btn to-plan" data-swap-idxs="${idxsAttr}" title="Chuyển sang Kế hoạch"><i class="bi bi-arrow-left-right"></i></button>`) +
+          `<button type="button" class="rao-swap-btn del-item" data-del-idxs="${idxsAttr}" title="Xóa mục này"><i class="bi bi-x-lg"></i></button>`
         );
-        return `<span class="rao-item-pill ${isPlanView ? 'is-plan' : ''}"><span class="${numCls}"${numStyle}>${toothObj.TeethName}</span><span>${dName}${pName && it.Part !== 'root' && it.Part !== 'face' ? ' - ' + pName : ''}</span>${actionBtns}</span>`;
+        return `<span class="rao-item-pill ${isPlanView ? 'is-plan' : ''}"><span class="${numCls}"${numStyle}>${g.teeth.join(', ')}</span><span>${g.dName}${g.surfaceSuffix}</span>${actionBtns}</span>`;
       }).join('');
       return `<div class="rao-summary-row"><span class="cat-lbl">${cat.label}:</span>${pills}</div>`;
     }).join('');
 
-    summaryEl.querySelectorAll('[data-swap-idx]').forEach(btn => {
+    summaryEl.querySelectorAll('[data-swap-idxs]').forEach(btn => {
       btn.addEventListener('click', () => {
         if (ReadOnlyMode) return;
-        const i = Number(btn.dataset.swapIdx);
+        const idxs = String(btn.dataset.swapIdxs || '').split(',').map(Number).filter(n => !isNaN(n));
         const arr = getActiveDiseaseArray();
-        if (!arr[i]) return;
+        const validIdxs = idxs.filter(i => !!arr[i]);
+        if (!validIdxs.length) return;
         pushUndoState();
-        arr[i].Classification = Number(arr[i].Classification) === 2 ? 1 : 2;
-        Dencan_Draw1Teeth(arr[i].Teethid);
+        const touchedTeeth = new Set();
+        validIdxs.forEach(i => {
+          arr[i].Classification = Number(arr[i].Classification) === 2 ? 1 : 2;
+          touchedTeeth.add(arr[i].Teethid);
+        });
+        touchedTeeth.forEach(tid => Dencan_Draw1Teeth(tid));
         Dendis_RenderDisease();
       });
     });
 
-    summaryEl.querySelectorAll('[data-del-idx]').forEach(btn => {
+    summaryEl.querySelectorAll('[data-del-idxs]').forEach(btn => {
       btn.addEventListener('click', () => {
         if (ReadOnlyMode) return;
-        const i = Number(btn.dataset.delIdx);
+        const idxs = String(btn.dataset.delIdxs || '').split(',').map(Number).filter(n => !isNaN(n)).sort((a, b) => b - a);
         const arr = getActiveDiseaseArray();
-        if (!arr[i]) return;
+        const validIdxs = idxs.filter(i => !!arr[i]);
+        if (!validIdxs.length) return;
         pushUndoState();
-        const rem = arr.splice(i, 1)[0];
-        Dencan_Draw1Teeth(rem.Teethid);
+        const touchedTeeth = new Set();
+        validIdxs.forEach(i => {
+          const rem = arr.splice(i, 1)[0];
+          if (rem) touchedTeeth.add(rem.Teethid);
+        });
+        touchedTeeth.forEach(tid => Dencan_Draw1Teeth(tid));
         Dendis_RenderDisease();
         refreshSelectionChip();
       });

@@ -10,6 +10,7 @@
         <!-- MODAL: THEO DÕI CÁC BƯỚC QUY TRÌNH KỸ THUẬT TẠI GHẾ (CHAIRSIDE STEPS) -->
         <!-- Hướng dẫn Quy trình kỹ thuật Răng Hàm Mặt (Bộ Y Tế - QĐ 3207/QĐ-BYT)   -->
         <!-- ===================================================================== -->
+        <!-- [ROLE:BAC_SI | doctor/fragments/clinical-treatment.html] [CLT-1] [Modal] Quy trình kỹ thuật tại ghế (Chairside Workflow) | [Nối BE: JS openChairsideWorkflowModal() gọi GET /api/doctor/workflows/execution/{visitId}/{serviceId} & GET /api/doctor/workflows/by-service/{serviceId}; JS saveChairsideWorkflowProgress() gọi POST /api/doctor/workflows/execution/step (ClinicalWorkflowRestController)] -->
         <div class="modal fade" id="chairsideWorkflowModal" tabindex="-1" aria-labelledby="chairsideWorkflowModalLabel"
             aria-hidden="true">
             <div class="modal-dialog modal-xl modal-dialog-centered">
@@ -56,6 +57,7 @@
                                 <i class="bi bi-list-check text-primary"></i>
                                 <span>Checklist các bước kỹ thuật (Bác sĩ / Phụ tá thực hiện tại ghế):</span>
                             </h6>
+                            <!-- [ROLE:BAC_SI | doctor/fragments/clinical-treatment.html] [CLT-2] [Button] Hoàn thành tất cả các bước QTKT | [Thuần FE (JS: markAllWorkflowStepsComplete() tích toàn bộ checkbox trước khi lưu)] -->
                             <button type="button"
                                 class="btn btn-sm btn-outline-success rounded-pill px-3 py-1 fw-semibold"
                                 style="font-size: 12px;" onclick="markAllWorkflowStepsComplete()">
@@ -68,12 +70,15 @@
                         </div>
                     </div>
                     <div class="modal-footer bg-white border-top py-2 px-4">
+                        <!-- [ROLE:BAC_SI | doctor/fragments/clinical-treatment.html] [CLT-3] [Link] Mở trang Quản lý Quy trình Kỹ thuật | [Nối BE: GET /doctor/workflows (ClinicalWorkflowController)] -->
                         <a th:href="@{/doctor/workflows}" target="_blank"
                             class="btn btn-link text-primary text-decoration-none small me-auto">
                             <i class="bi bi-box-arrow-up-right"></i> Mở trang Quản lý Quy trình Kỹ thuật
                         </a>
+                        <!-- [ROLE:BAC_SI | doctor/fragments/clinical-treatment.html] [CLT-4] [Button] Đóng modal quy trình | [Thuần FE (đóng modal)] -->
                         <button type="button" class="btn btn-outline-secondary px-4 rounded-pill"
                             data-bs-dismiss="modal">Đóng</button>
+                        <!-- [ROLE:BAC_SI | doctor/fragments/clinical-treatment.html] [CLT-5] [Button] Lưu tiến độ quy trình | [Nối BE: JS saveChairsideWorkflowProgress() -> ClinicalWorkflowRestController (POST /api/doctor/workflows/execution/step)] -->
                         <button type="button" class="btn btn-primary px-4 rounded-pill fw-semibold"
                             onclick="saveChairsideWorkflowProgress()">
                             <i class="bi bi-check2-circle"></i> Lưu tiến độ quy trình
@@ -178,6 +183,7 @@
                 color: #94a3b8;
             }
         </style>
+        <!-- [ROLE:BAC_SI | doctor/fragments/clinical-treatment.html] [CLT-6] [Modal] Kê / Sửa đơn thuốc | [Nối BE: PrescriptionRestController (GET /api/doctor/medications/catalog, GET/PUT /api/doctor/prescriptions/{id}, POST /api/doctor/prescriptions)] -->
         <div class="modal fade" id="addPrescriptionModal" tabindex="-1" aria-labelledby="addPrescriptionModalLabel"
             aria-hidden="true">
             <div class="modal-dialog modal-xl modal-dialog-centered">
@@ -192,6 +198,7 @@
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
+                    <!-- [ROLE:BAC_SI | doctor/fragments/clinical-treatment.html] [CLT-7] [Form] prescriptionForm | [Nối BE: JS submitPrescription(event) -> PrescriptionRestController (POST /api/doctor/prescriptions hoặc PUT /api/doctor/prescriptions/{id})] -->
                     <form id="prescriptionForm" onsubmit="submitPrescription(event)">
                         <div class="modal-body px-3 py-3">
                             <input type="hidden" id="prescVisitId" th:value="${visit.visitId}">
@@ -267,6 +274,7 @@
                                     </label>
                                     <div class="d-flex align-items-center gap-2">
 
+                                        <!-- [ROLE:BAC_SI | doctor/fragments/clinical-treatment.html] [CLT-8] [Button] Thêm dòng thuốc | [Thuần FE (JS: addDrugRow() thêm dòng thuốc vào bảng #prescDrugsTableBody)] -->
                                         <button type="button" class="btn btn-sm btn-outline-primary fw-semibold"
                                             onclick="addDrugRow()">
                                             <i class="bi bi-plus-lg"></i> Thêm dòng
@@ -337,8 +345,10 @@
 
                         </div>
                         <div class="modal-footer bg-white border-top px-3 py-2">
+                            <!-- [ROLE:BAC_SI | doctor/fragments/clinical-treatment.html] [CLT-9] [Button] Đóng modal đơn thuốc | [Thuần FE (đóng modal)] -->
                             <button type="button" class="btn btn-outline-secondary btn-sm px-3"
                                 data-bs-dismiss="modal">Đóng</button>
+                            <!-- [ROLE:BAC_SI | doctor/fragments/clinical-treatment.html] [CLT-10] [Button] Lưu đơn thuốc | [Nối BE: Submit #prescriptionForm -> JS submitPrescription(event) -> PrescriptionRestController (POST /api/doctor/prescriptions hoặc PUT /api/doctor/prescriptions/{id})] -->
                             <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold" id="submitPrescBtn">
                                 <i class="bi bi-check-circle-fill me-1"></i> Lưu đơn thuốc
                             </button>
@@ -352,6 +362,7 @@
         <!-- MODAL XEM & IN ĐƠN THUỐC TIÊU CHUẨN (SCR-18.5)                        -->
         <!-- Chuẩn mẫu đơn thuốc phòng khám / Bộ Y Tế                              -->
         <!-- ===================================================================== -->
+        <!-- [ROLE:BAC_SI | doctor/fragments/clinical-treatment.html] [CLT-11] [Modal] Xem trước & In đơn thuốc | [Nối BE: JS openPrintPrescriptionModal() gọi GET /api/doctor/prescriptions/{id} -> PrescriptionRestController] -->
         <div class="modal fade" id="printPrescriptionModal" tabindex="-1" aria-labelledby="printPrescriptionModalLabel"
             aria-hidden="true">
             <div class="modal-dialog modal-lg modal-dialog-centered">
@@ -429,8 +440,10 @@
                         </div>
                     </div>
                     <div class="modal-footer bg-light px-4 py-3">
+                        <!-- [ROLE:BAC_SI | doctor/fragments/clinical-treatment.html] [CLT-12] [Button] Đóng modal in đơn thuốc | [Thuần FE (đóng modal)] -->
                         <button type="button" class="btn btn-outline-secondary btn-sm px-3"
                             data-bs-dismiss="modal">Đóng</button>
+                        <!-- [ROLE:BAC_SI | doctor/fragments/clinical-treatment.html] [CLT-13] [Button] In đơn thuốc (Print) | [Thuần FE (JS: window.print())] -->
                         <button type="button" class="btn btn-primary btn-sm px-4 fw-bold shadow-sm"
                             onclick="window.print()">
                             <i class="bi bi-printer-fill me-1"></i> In đơn thuốc (Print)
@@ -1128,21 +1141,18 @@
                         return res.json();
                     })
                     .then(saved => {
+                        const savedId = saved.diagnosisId || currentEditingDiagId;
                         showToast(`✓ Đã cập nhật chẩn đoán ${saved.icd10Code} thành công!`);
                         const oldRow = document.getElementById(`diag-row-${currentEditingDiagId}`);
                         if (oldRow) oldRow.remove();
                         addDiagnosisRowToTable(saved);
                         syncDiagnosedTeethFromTable();
-                        // Giữ nguyên form và răng đang chọn sau khi cập nhật thay vì xóa/ẩn đi
-                        currentEditingDiagId = saved.diagnosisId || null;
-                        document.querySelectorAll('#diagnosisTableBody tr').forEach(r => r.classList.remove('is-active-diag'));
-                        if (currentEditingDiagId) {
-                            const newRow = document.getElementById(`diag-row-${currentEditingDiagId}`);
-                            if (newRow) newRow.classList.add('is-active-diag');
+                        resetForm();
+                        if (typeof window.toggleDiagnosisInputBlock === 'function') {
+                            window.toggleDiagnosisInputBlock(false);
                         }
-                        const formTitle = document.getElementById('formTitleText');
-                        if (formTitle && saved.icd10Code) {
-                            formTitle.innerText = `Chỉnh sửa chẩn đoán #${saved.icd10Code}`;
+                        if (typeof window.dfHighlightSavedRow === 'function' && savedId) {
+                            window.dfHighlightSavedRow('#diag-row-' + savedId);
                         }
                     })
                     .catch(err => {
@@ -1175,10 +1185,17 @@
                     return res.json();
                 })
                 .then(saved => {
+                    const savedId = saved.diagnosisId;
                     showToast(`✓ Đã thêm chẩn đoán ${saved.icd10Code} (${saved.diagnosisText || ''}) thành công!`);
                     addDiagnosisRowToTable(saved);
                     syncDiagnosedTeethFromTable();
                     resetForm();
+                    if (typeof window.toggleDiagnosisInputBlock === 'function') {
+                        window.toggleDiagnosisInputBlock(false);
+                    }
+                    if (typeof window.dfHighlightSavedRow === 'function' && savedId) {
+                        window.dfHighlightSavedRow('#diag-row-' + savedId);
+                    }
                 })
                 .catch(err => {
                     showToast(err.message, true);
@@ -1262,15 +1279,15 @@
             tr.style.cursor = 'pointer';
             tr.title = 'Bấm để xem chi tiết, tô màu răng trên sơ đồ & chỉnh sửa';
             tr.innerHTML = `
-            <td style="padding: 16px 20px;"><span class="badge rounded-pill px-3 py-2" style="background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; font-size: 13.5px; font-weight: 800;">${toothDisplay}</span></td>
-            <td style="padding: 16px;"><span class="df-list-code" style="font-size: 13.5px; padding: 5px 12px;">${d.icd10Code}</span></td>
-            <td style="padding: 16px;">
-                <div class="fw-bold text-dark" style="font-size: 15px;">${d.diagnosisText || ''}</div>
-                ${d.diseaseNameEn ? `<div class="text-muted mt-1" style="font-size: 12.5px;">${d.diseaseNameEn}</div>` : ''}
+            <td class="df-num"><span class="chip-tooth">${toothDisplay}</span></td>
+            <td class="df-num"><span class="df-list-code">${d.icd10Code}</span></td>
+            <td>
+                <div class="fw-semibold text-dark">${d.diagnosisText || ''}</div>
+                ${d.diseaseNameEn ? `<div class="df-meta-tertiary mt-1">${d.diseaseNameEn}</div>` : ''}
             </td>
-            <td style="padding: 16px;">${badgeHtml}</td>
-            <td style="padding: 16px;"><span class="text-secondary" style="font-size: 13.5px; font-weight: 500;">${notesDisplay}</span></td>
-            <td class="text-center" style="padding: 14px 16px;">
+            <td>${badgeHtml}</td>
+            <td><span class="df-subtitle-secondary">${notesDisplay}</span></td>
+            <td class="text-center">
                 <div class="d-inline-flex align-items-center justify-content-center gap-2">
                     <button type="button" class="btn df-btn-tonal-primary btn-sm rounded-pill px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1" style="font-size: 12.5px;" title="Chuyển chẩn đoán & vị trí răng này sang Lập Kế hoạch điều trị" onclick="event.stopPropagation(); openPlanModalForSingleDiagRow(this.closest('tr'))">
                         <i class="bi bi-diagram-3"></i>
@@ -2746,6 +2763,10 @@
                     await loadMedicationsCatalogWithStock();
                     if (prescModalInstance) {
                         prescModalInstance.hide();
+                    }
+                    const savedPrescId = (result.data && result.data.prescriptionId) ? result.data.prescriptionId : editId;
+                    if (typeof window.dfHighlightSavedRow === 'function' && savedPrescId) {
+                        window.dfHighlightSavedRow('#pr-row-' + savedPrescId);
                     }
                 } catch (err) {
                     showToast(err.message, true);

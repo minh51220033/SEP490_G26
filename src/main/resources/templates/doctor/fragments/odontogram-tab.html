@@ -18,6 +18,7 @@
         <div id="odonListView" class="df-odon-card">
             <div class="df-tab-actionbar is-right-only">
                 <div class="df-tab-actions">
+                    <!-- [ROLE:BAC_SI | doctor/fragments/odontogram-tab.html] [ODO-1] [Button] Thêm mới sơ đồ răng | [Thuần FE (JS: odontogram-tab.js -> openCreateEditor())] -->
                     <button type="button"
                             id="btnOdonCreateTop"
                             class="df-tab-btn df-tab-btn-primary odon-write-only d-none">
@@ -33,9 +34,11 @@
             <div id="odonFilterToolbar" class="df-odon-toolbar d-none">
                 <div class="df-odon-search-wrap">
                     <i class="bi bi-search"></i>
+                    <!-- [ROLE:BAC_SI | doctor/fragments/odontogram-tab.html] [ODO-2] [Input] Tìm kiếm lịch sử sơ đồ răng | [Thuần FE (JS: odontogram-tab.js lọc bảng client-side)] -->
                     <input type="search" id="odonSearchInput" placeholder="Tìm theo ghi chú, mã ca, người tạo..." autocomplete="off">
                 </div>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <!-- [ROLE:BAC_SI | doctor/fragments/odontogram-tab.html] [ODO-3] [Select] Lọc theo loại hàm (Người lớn / Trẻ em) | [Thuần FE (JS: odontogram-tab.js)] -->
                     <select id="odonTypeFilter" class="form-select form-select-sm" style="width: 170px; height: 38px; border-radius: 10px;" aria-label="Lọc theo loại hàm">
                         <option value="ALL">Tất cả loại hàm</option>
                         <option value="ADULT">Người lớn (ADULT)</option>
@@ -60,6 +63,7 @@
                 <p class="text-secondary small mb-3" style="max-width: 420px; margin: 0 auto;">
                     Bệnh nhân chưa có bản ghi sơ đồ răng FDI nào được lưu trên hệ thống.
                 </p>
+                <!-- [ROLE:BAC_SI | doctor/fragments/odontogram-tab.html] [ODO-4] [Button] Tạo sơ đồ răng mới (Empty State) | [Thuần FE (JS: odontogram-tab.js -> openCreateEditor())] -->
                 <button type="button"
                         id="btnOdonCreateEmpty"
                         class="df-odon-primary-btn odon-write-only"
@@ -71,6 +75,7 @@
 
             <!-- History Table -->
             <div id="odonTableWrapper" class="table-responsive d-none">
+                <!-- [ROLE:BAC_SI | doctor/fragments/odontogram-tab.html] [ODO-5] [Table] Lịch sử sơ đồ tình trạng răng | [Nối BE: JS odontogram-tab.js -> OdontogramRestController (GET /api/patients/{patientId}/odontograms, GET /api/odontograms/{id})] -->
                 <table class="df-odon-table" id="odonListTable">
                     <thead>
                         <tr>
@@ -100,6 +105,7 @@
             <!-- Top Action Bar (Secondary left, single Primary CTA right) -->
             <div class="df-odon-editor-bar">
                 <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <!-- [ROLE:BAC_SI | doctor/fragments/odontogram-tab.html] [ODO-6] [Button] Quay lại danh sách sơ đồ răng | [Thuần FE (JS: odontogram-tab.js -> showListView())] -->
                     <button type="button" id="btnOdonBackToList" class="df-tab-btn df-tab-btn-secondary">
                         <i class="bi bi-arrow-left"></i>
                         <span>Quay lại danh sách</span>
@@ -113,7 +119,9 @@
                         <label for="odonChartDateInput" class="small fw-semibold text-secondary mb-0 text-nowrap">Ngày ghi nhận:</label>
                         <input type="date" id="odonChartDateInput" class="form-control form-control-sm" style="width: 150px; height: 36px; border-radius: 8px;">
                     </div>
+                    <!-- [ROLE:BAC_SI | doctor/fragments/odontogram-tab.html] [ODO-7] [Button] Hủy chỉnh sửa sơ đồ răng | [Thuần FE (JS: odontogram-tab.js -> showListView())] -->
                     <button type="button" id="btnOdonCancelEdit" class="df-odon-secondary-btn">Hủy</button>
+                    <!-- [ROLE:BAC_SI | doctor/fragments/odontogram-tab.html] [ODO-8] [Button] Lưu sơ đồ răng | [Nối BE: JS odontogram-tab.js -> saveCurrentOdontogram() -> OdontogramRestController (POST /api/patients/{patientId}/odontograms hoặc PUT /api/odontograms/{id})] -->
                     <button type="button" id="btnSaveOdontogram" class="df-odon-primary-btn odon-write-only">
                         <i class="bi bi-check2-circle"></i>
                         <span>Lưu sơ đồ răng</span>
@@ -136,6 +144,7 @@
                             </div>
 
                             <!-- Compact Clinical Toolbar -->
+                            <!-- [ROLE:BAC_SI | doctor/fragments/odontogram-tab.html] [ODO-9] [Toolbar] Bộ công cụ tương tác sơ đồ răng FDI (Người lớn/Trẻ em, Hiện trạng/Kế hoạch, Q1-Q4) | [Thuần FE (JS: odontogram-engine.js & odontogram-tab.js)] -->
                             <div class="rao-inline-bar ms-auto mt-2 mt-lg-0">
                                 <div class="rao-seg" role="group" aria-label="Chế độ hàm răng">
                                     <button type="button" class="active" data-chart-type="1">Người lớn (32)</button>
@@ -219,6 +228,7 @@
                                             </div>
                                         </div>
                                         <div class="d-flex flex-wrap align-items-center gap-2">
+                                            <!-- [ROLE:BAC_SI | doctor/fragments/odontogram-tab.html] [ODO-10] [Group] Hoàn tác / Làm lại thao tác sơ đồ răng (Undo/Redo) | [Thuần FE (JS: odontogram-engine.js)] -->
                                             <div class="btn-group btn-group-sm" role="group" aria-label="Hoàn tác và Làm lại">
                                                 <button type="button" class="btn btn-outline-secondary py-1 px-2" id="btnUndo" title="Hoàn tác (Ctrl+Z)" disabled>
                                                     <i class="bi bi-arrow-counterclockwise"></i>
@@ -227,9 +237,11 @@
                                                     <i class="bi bi-arrow-clockwise"></i>
                                                 </button>
                                             </div>
+                                            <!-- [ROLE:BAC_SI | doctor/fragments/odontogram-tab.html] [ODO-11] [Button] Làm mới sơ đồ răng | [Thuần FE (JS: odontogram-engine.js)] -->
                                             <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" id="btnResetAll" title="Xóa toàn bộ tình trạng đang hiển thị" style="border-radius:8px;">
                                                 <i class="bi bi-arrow-repeat me-1"></i>Làm mới
                                             </button>
+                                            <!-- [ROLE:BAC_SI | doctor/fragments/odontogram-tab.html] [ODO-12] [Dropdown] Xuất sơ đồ răng (PNG / JSON / Print) | [Thuần FE (JS: odontogram-tab.js & window.print())] -->
                                             <div class="dropdown">
                                                 <button class="btn btn-sm btn-outline-secondary dropdown-toggle py-1 px-3 fw-semibold" type="button" id="btnActionsMenu" data-bs-toggle="dropdown" aria-expanded="false" style="border-radius:8px;">
                                                     <i class="bi bi-download me-1"></i>Xuất
@@ -321,6 +333,7 @@
     </div>
 
     <!-- Delete Confirmation Modal (Secondary left / Danger right) -->
+    <!-- [ROLE:BAC_SI | doctor/fragments/odontogram-tab.html] [ODO-13] [Modal] Xác nhận xóa bản ghi sơ đồ răng | [Thuần FE (mở modal) -> Nối BE: JS confirmDeleteRecord() -> OdontogramRestController (DELETE /api/odontograms/{id})] -->
     <div class="modal fade" id="odonDeleteConfirmModal" tabindex="-1" aria-labelledby="odonDeleteConfirmLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">
             <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">

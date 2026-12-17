@@ -14,6 +14,7 @@
             <!-- Header Panel -->
             <div class="df-tab-actionbar is-right-only">
                 <div class="df-tab-actions">
+                    <!-- [ROLE:BAC_SI | doctor/fragments/patient-care-tab.html] [PCR-1] [Link] DS Tái khám & CSKH Bác sĩ | [Nối BE: GET /doctor/recalls (DiagnosisController)] -->
                     <a th:href="@{/doctor/recalls}"
                         class="df-tab-btn df-tab-btn-secondary"
                         title="Xem danh sách nhắc hẹn tái khám và công việc CSKH của Bác sĩ">
@@ -22,6 +23,7 @@
                     </a>
 
                     <!-- NÚT GHI NHẬN CUỘC GỌI / CSKH HOÀN CHỈNH -->
+                    <!-- [ROLE:BAC_SI | doctor/fragments/patient-care-tab.html] [PCR-2] [Button] Ghi nhận cuộc gọi / CSKH | [Thuần FE (JS: openDoctorCareModal() mở #doctorCareModal) -> Nối BE khi lưu: CustomerCareRestController (POST /api/customer-care/visits/{visitId}/interactions)] -->
                     <button type="button"
                         class="df-tab-btn df-tab-btn-primary"
                         onclick="openDoctorCareModal()"
@@ -181,6 +183,7 @@
                             <!-- Table Card Container -->
                             <div class="table-responsive flex-grow-1"
                                 style="overflow: hidden;">
+                                <!-- [ROLE:BAC_SI | doctor/fragments/patient-care-tab.html] [PCR-3] [Table] Lịch sử liên hệ & phản hồi của bệnh nhân | [Nối BE: dữ liệu careInteractions từ Model Thymeleaf (DiagnosisController)] -->
                                 <table class="table df-clean-table table-hover align-middle mb-0 custom-care-table"
                                     id="doctorCareInteractionsTable" data-disable-floating-actions="true">
                                     <thead>
@@ -339,6 +342,7 @@
         <!-- MODAL: GHI NHẬN CUỘC GỌI & TƯƠNG TÁC CSKH (SCR-44.4 - POPUP THẬT)    -->
         <!-- Đặt style z-index cao và hỗ trợ tự động append vào document.body       -->
         <!-- ===================================================================== -->
+        <!-- [ROLE:BAC_SI | doctor/fragments/patient-care-tab.html] [PCR-4] [Modal] Ghi nhận cuộc gọi & tương tác CSKH | [Thuần FE (mở modal) -> Nối BE: JS submitDoctorCareInteraction() -> CustomerCareRestController (POST /api/customer-care/visits/{visitId}/interactions)] -->
         <div class="modal fade" id="doctorCareModal" tabindex="-1" aria-labelledby="doctorCareModalLabel"
             aria-hidden="true" style="z-index: 2050 !important;"
             th:data-visit-id="${visit != null ? visit.visitId : ''}"
@@ -417,6 +421,7 @@
                                     Kênh liên hệ: <span class="text-danger">*</span>
                                 </label>
                                 <div class="d-flex flex-wrap gap-2">
+                                    <!-- [ROLE:BAC_SI | doctor/fragments/patient-care-tab.html] [PCR-5] [Radio] Kênh liên hệ (Gọi điện / Zalo / SMS / Trực tiếp) | [Thuần FE (JS: onDcChannelChange() cập nhật trạng thái nút chọn)] -->
                                     <label class="btn btn-sm btn-primary text-white rounded-pill px-3 py-2 active"
                                         id="dcChannelPhoneLbl" style="font-size: 13px;">
                                         <input type="radio" name="dcChannelRadio" value="PHONE_CALL" checked
@@ -449,6 +454,7 @@
                                 <label class="form-label small fw-bold text-secondary mb-2">
                                     Kết quả liên hệ: <span class="text-danger">*</span>
                                 </label>
+                                <!-- [ROLE:BAC_SI | doctor/fragments/patient-care-tab.html] [PCR-6] [Select] Kết quả liên hệ | [Thuần FE (JS: onDcResultChange(this.value) ẩn/hiện ô hẹn gọi lại #dcRetryAtContainer)] -->
                                 <select class="form-select rounded-3" id="dcContactResultSelect"
                                     onchange="onDcResultChange(this.value)"
                                     style="font-size: 13.5px; padding: 7px 12px; border-color: #cbd5e1;">
@@ -485,6 +491,7 @@
                             <label class="form-label small fw-semibold text-secondary mb-1">
                                 Gợi ý mẫu phản hồi nhanh (Bấm để chèn nhanh vào lời nhắn):
                             </label>
+                            <!-- [ROLE:BAC_SI | doctor/fragments/patient-care-tab.html] [PCR-7] [Group] Gợi ý mẫu phản hồi nhanh (4 chip) | [Thuần FE (JS: appendDcQuickNote(...) chèn mẫu câu vào #dcNotesTextarea)] -->
                             <div class="d-flex flex-wrap gap-2">
                                 <button type="button"
                                     class="btn btn-sm btn-light border rounded-pill px-2 py-1 text-secondary"
@@ -549,11 +556,13 @@
                             customer_care_interactions
                         </span>
                         <div class="d-flex align-items-center gap-2">
+                            <!-- [ROLE:BAC_SI | doctor/fragments/patient-care-tab.html] [PCR-8] [Button] Hủy bỏ modal CSKH | [Thuần FE (đóng modal)] -->
                             <button type="button"
                                 class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-2 fw-semibold"
                                 data-bs-dismiss="modal">
                                 Hủy bỏ
                             </button>
+                            <!-- [ROLE:BAC_SI | doctor/fragments/patient-care-tab.html] [PCR-9] [Button] Lưu kết quả liên hệ | [Nối BE: JS submitDoctorCareInteraction() -> CustomerCareRestController (POST /api/customer-care/visits/{visitId}/interactions)] -->
                             <button type="button"
                                 class="btn btn-sm btn-primary rounded-pill px-4 py-2 fw-semibold text-white d-flex align-items-center gap-2"
                                 id="dcSubmitBtn" onclick="submitDoctorCareInteraction()">

@@ -31,6 +31,7 @@
         <div id="generalExamSummaryCard" class="d-none bg-white">
             <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom" style="background: #f8fafc;">
                 <div class="d-flex align-items-center gap-2">
+                    <!-- [ROLE:BAC_SI | doctor/fragments/general-examination.html] [DG-25] [Button] Quay lại danh sách khám sơ bộ | [Thuần FE (JS: closeGeneralExamPanels())] -->
                     <button type="button" class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
                             onclick="closeGeneralExamPanels()">
                         <i class="bi bi-arrow-left"></i>
@@ -38,6 +39,7 @@
                     </button>
                     <span class="fw-bold text-dark small" id="detailGeneralExamTitle">Chi tiết lần khám sơ bộ</span>
                 </div>
+                <!-- [ROLE:BAC_SI | doctor/fragments/general-examination.html] [DG-26] [Button] Chỉnh sửa lần khám sơ bộ | [Thuần FE (JS: editCurrentGeneralExam() mở form sửa)] -->
                 <button type="button" id="btnEditInsideGeneralExam"
                         th:if="${isClinicalLocked != true and isReadOnlyView != true}"
                         class="btn btn-sm df-btn-tonal-primary fw-semibold d-inline-flex align-items-center gap-1"
@@ -143,6 +145,7 @@
                                 oninput="filterAllergyDropdown()"
                                 placeholder="Dị ứng thuốc — gõ để tìm, nhập tự do hoặc chọn..."
                                 th:value="${generalExam != null ? generalExam.allergyDetails : (patient != null and patient.hasAllergies == true ? patient.allergyDetails : '')}">
+                            <!-- [ROLE:BAC_SI | doctor/fragments/general-examination.html] [DG-27] [Button] Chọn nhanh thuốc dị ứng | [Thuần FE (JS: toggleAllergyDropdown(event)) ; dữ liệu danh mục thuốc tải qua GET /api/doctor/medications/catalog] -->
                             <button type="button" class="btn border" id="btnToggleAllergyDropdown"
                                 th:disabled="${isClinicalLocked}"
                                 style="background: #e2e8f0; border-color: #cbd5e1; color: #334155;"
@@ -167,6 +170,7 @@
                                 oninput="filterUnderlyingDropdown()"
                                 placeholder="Gõ để tìm, nhập tự do hoặc chọn bệnh nền khác..."
                                 th:value="${generalExam != null ? generalExam.underlyingDiseaseDetails : (patient != null ? patient.underlyingDiseaseDetails : '')}">
+                            <!-- [ROLE:BAC_SI | doctor/fragments/general-examination.html] [DG-28] [Button] Chọn nhanh bệnh nền khác | [Thuần FE (JS: toggleUnderlyingDropdown(event))] -->
                             <button type="button" class="btn border" id="btnToggleUnderlyingDropdown"
                                 th:disabled="${isClinicalLocked}"
                                 style="background: #e2e8f0; border-color: #cbd5e1; color: #334155;"
@@ -288,30 +292,11 @@
                         </tr>
                     </thead>
                     <tbody id="generalExamHistoryTableBody">
-                        <tr th:if="${(generalExam == null or generalExam.examHistory == null or generalExam.examHistory.isEmpty()) and !hasGeneralExamData}"
+                        <tr th:if="${generalExam == null or generalExam.examHistory == null or generalExam.examHistory.isEmpty()}"
                             id="emptyGeneralExamHistoryRow">
                             <td colspan="5" class="text-center py-4 text-muted small" style="background: #f8fafc;">
                                 Chưa có lần khám sơ bộ nào. Nhấn <strong>Tạo mới</strong> để ghi nhận lần khám đầu tiên.
                             </td>
-                        </tr>
-                        <tr th:if="${(generalExam == null or generalExam.examHistory == null or generalExam.examHistory.isEmpty()) and hasGeneralExamData}"
-                            style="cursor: pointer;" onclick="openGeneralExamDetail(0)">
-                            <td class="py-2 px-3 fw-semibold text-primary text-nowrap">#1</td>
-                            <td class="py-2 px-3 text-nowrap">
-                                <div class="fw-semibold text-dark"
-                                     th:text="${visit != null and visit.checkInAt != null ? #temporals.format(visit.checkInAt, 'HH:mm dd/MM/yyyy') : 'Hôm nay'}">Hôm nay</div>
-                                <div class="text-muted" style="font-size: 11.5px;"
-                                     th:text="${visit != null and visit.primaryDoctor != null ? visit.primaryDoctor.fullName : 'Bác sĩ khám'}">BS</div>
-                            </td>
-                            <td class="py-2 px-3 text-dark" th:text="${hasSymptoms ? displaySymptoms : '—'}">—</td>
-                            <td class="py-2 px-3">
-                                <div class="d-flex flex-wrap gap-1" style="font-size: 11.5px;">
-                                    <span class="badge bg-light text-dark border" th:text="'TMJ: ' + ${generalExam != null and generalExam.tmjStatus == 'CLICKING' ? 'Lục cục' : (generalExam != null and generalExam.tmjStatus == 'LIMITED' ? 'Hạn chế' : (generalExam != null and generalExam.tmjStatus == 'PAIN' ? 'Đau khớp' : 'Bình thường'))}">TMJ</span>
-                                    <span class="badge bg-light text-dark border" th:text="'VS: ' + ${generalExam != null and generalExam.hygieneStatus == 'GOOD' ? 'Tốt' : (generalExam != null and generalExam.hygieneStatus == 'POOR' ? 'Kém' : 'Trung bình')}">VS</span>
-                                    <span class="badge bg-light text-dark border" th:text="'Nướu: ' + ${generalExam != null and generalExam.gingivaStatus == 'GINGIVITIS' ? 'Viêm nướu' : (generalExam != null and generalExam.gingivaStatus == 'PERIODONTITIS' ? 'Viêm nha chu' : 'Săn chắc')}">Nướu</span>
-                                </div>
-                            </td>
-                            <td class="py-2 px-3 text-dark" th:text="${!#strings.isEmpty(displayAssessment) ? displayAssessment : '—'}">—</td>
                         </tr>
                         <tr th:each="item, stat : ${generalExam != null and generalExam.examHistory != null ? generalExam.examHistory : {}}"
                             style="cursor: pointer;" th:onclick="'openGeneralExamDetail(' + ${stat.index} + ')'">
@@ -348,10 +333,11 @@
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3 border-top bg-white small text-secondary" id="generalExamPaginationFooter">
                 <div>
                     Tổng số: <strong class="text-dark" id="geTotalCountText"
-                        th:text="${generalExam != null and generalExam.examHistory != null and !generalExam.examHistory.isEmpty() ? generalExam.examHistory.size() : (hasGeneralExamData ? 1 : 0)}">0</strong>
+                        th:text="${generalExam != null and generalExam.examHistory != null ? generalExam.examHistory.size() : 0}">0</strong>
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <span class="text-muted">Số dòng/trang</span>
+                    <!-- [ROLE:BAC_SI | doctor/fragments/general-examination.html] [DG-29] [Select] Số dòng/trang lịch sử khám sơ bộ | [Thuần FE (JS: changeGeneralExamPageSize(this.value))] -->
                     <select id="gePageSizeSelect" class="form-select form-select-sm" style="width: auto;" onchange="changeGeneralExamPageSize(this.value)">
                         <option value="5">5</option>
                         <option value="10" selected>10</option>
@@ -359,6 +345,7 @@
                     </select>
                     <span id="gePageRangeText" class="text-muted text-nowrap">0 - 0</span>
                     <div class="btn-group btn-group-sm">
+                        <!-- [ROLE:BAC_SI | doctor/fragments/general-examination.html] [DG-30] [Pagination] Điều hướng trang lịch sử khám sơ bộ (Đầu/Trước/Sau/Cuối) | [Thuần FE (JS: goToGeneralExamPage(...))] -->
                         <button type="button" class="btn btn-outline-secondary" id="geBtnFirst" onclick="goToGeneralExamPage(1)" title="Trang đầu"><i class="bi bi-chevron-bar-left"></i></button>
                         <button type="button" class="btn btn-outline-secondary" id="geBtnPrev" onclick="goToGeneralExamPage(window.generalExamPage - 1)" title="Trang trước"><i class="bi bi-chevron-left"></i></button>
                         <button type="button" class="btn btn-outline-secondary" id="geBtnNext" onclick="goToGeneralExamPage(window.generalExamPage + 1)" title="Trang sau"><i class="bi bi-chevron-right"></i></button>
@@ -554,6 +541,9 @@
                         }
                         if (typeof window.closeGeneralExamPanels === 'function') {
                             window.closeGeneralExamPanels();
+                        }
+                        if (typeof window.dfHighlightSavedRow === 'function') {
+                            window.dfHighlightSavedRow('#generalExamHistoryTableBody tr:first-child');
                         }
                     }
                 } else {
