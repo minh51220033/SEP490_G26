@@ -1001,12 +1001,16 @@
 
             const data = await res.json();
             if (res.ok && data.success) {
+                const uploadedPhotoId = data.data && data.data.photoId;
                 const modal = bootstrap.Modal.getInstance(document.getElementById('clinicalPhotoUploadModal'));
                 if (modal) modal.hide();
                 if (typeof showToast === 'function') {
                     showToast('✓ Đã tải ảnh lâm sàng lên thành công!');
                 }
                 await reloadClinicalPhotos();
+                if (typeof window.dfHighlightSavedRow === 'function' && uploadedPhotoId) {
+                    window.dfHighlightSavedRow('#clinicalPhotoGalleryGrid .df-photo-card-v2[data-id="' + uploadedPhotoId + '"]');
+                }
             } else {
                 if (errBox) {
                     errBox.textContent = data.message || 'Lỗi khi tải ảnh lên hệ thống.';
@@ -1063,6 +1067,9 @@
                 bootstrap.Modal.getInstance(document.getElementById('clinicalPhotoEditModal'))?.hide();
                 if (typeof showToast === 'function') showToast('✓ Đã cập nhật thông tin ảnh!');
                 await reloadClinicalPhotos();
+                if (typeof window.dfHighlightSavedRow === 'function' && photoId) {
+                    window.dfHighlightSavedRow('#clinicalPhotoGalleryGrid .df-photo-card-v2[data-id="' + photoId + '"]');
+                }
             } else if (errBox) {
                 errBox.textContent = data.message || 'Không thể cập nhật ảnh.';
                 errBox.classList.remove('d-none');

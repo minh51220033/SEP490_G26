@@ -727,6 +727,7 @@
                 uploadedImg = true;
             }
 
+            const savedOrderId = existingOrderItemId;
             if (createdIdEl) {
                 createdIdEl.value = '';
                 delete createdIdEl.dataset.orderCode;
@@ -744,6 +745,9 @@
                     : `✓ Đã lưu chỉ định cận lâm sàng (${orderCode})`);
             }
             await loadParaclinicalOrders();
+            if (typeof window.dfHighlightSavedRow === 'function' && savedOrderId) {
+                window.dfHighlightSavedRow('#order-row-' + savedOrderId);
+            }
             if (uploadedImg && typeof window.reloadClinicalPhotos === 'function') {
                 await window.reloadClinicalPhotos();
             }
@@ -1204,6 +1208,9 @@
                     showToast('✓ Đã tải ảnh kết quả & đồng bộ theo giai đoạn!');
                 }
                 await loadParaclinicalOrders();
+                if (typeof window.dfHighlightSavedRow === 'function' && orderItemId) {
+                    window.dfHighlightSavedRow('#order-row-' + orderItemId);
+                }
                 if (typeof window.reloadClinicalPhotos === 'function') {
                     await window.reloadClinicalPhotos();
                 }

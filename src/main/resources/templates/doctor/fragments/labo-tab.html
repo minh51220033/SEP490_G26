@@ -844,12 +844,16 @@
 
             const data = await res.json();
             if (res.ok && data.success) {
+                const savedLaboId = (data.data && data.data.laboId) ? data.data.laboId : formId;
                 const modalEl = document.getElementById('laboOrderModal');
                 if (modalEl) bootstrap.Modal.getInstance(modalEl)?.hide();
                 if (typeof showToast === 'function') {
                     showToast(isEdit ? '✓ Đã cập nhật phiếu đặt xưởng thành công!' : '✓ Đã tạo phiếu đặt xưởng / gửi mẫu thành công!');
                 }
                 await reloadLaboOrdersTable();
+                if (typeof window.dfHighlightSavedRow === 'function' && savedLaboId) {
+                    window.dfHighlightSavedRow('#labo-row-' + savedLaboId);
+                }
             } else {
                 alert('Không thể lưu phiếu: ' + (data.message || 'Lỗi không xác định'));
             }
@@ -952,6 +956,9 @@
                     showToast('✓ Đã cập nhật ảnh giấy kết quả xét nghiệm / phiếu xưởng!');
                 }
                 await reloadLaboOrdersTable();
+                if (typeof window.dfHighlightSavedRow === 'function' && laboId) {
+                    window.dfHighlightSavedRow('#labo-row-' + laboId);
+                }
             } else {
                 alert('Không thể tải ảnh: ' + (data.message || 'Lỗi không xác định'));
             }

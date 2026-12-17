@@ -1051,6 +1051,20 @@ public class DiagnosisController {
         model.addAttribute("workflowNavCount", resolveWorkflowNavCount(visitId));
         model.addAttribute("doctorCapabilityIssues", buildDoctorCapabilityIssues(visit, readOnly, defaultActingDoctor, activeServices, treatmentPlans));
 
+        if (!model.containsAttribute("preselectedDiagId")) {
+            model.addAttribute("preselectedDiagId", null);
+        }
+        List<com.cvdcms.DTO.WorkflowTemplateResponseDTO> workflowTemplates = (!readOnly && clinicalWorkflowService != null)
+                ? clinicalWorkflowService.getAllTemplates().stream()
+                        .filter(w -> w.getStatus() == null || "ACTIVE".equalsIgnoreCase(w.getStatus()))
+                        .toList()
+                : List.of();
+        model.addAttribute("workflowTemplates", workflowTemplates);
+        List<com.cvdcms.DTO.ServiceComboDTO> workflowCombos = (!readOnly && clinicalWorkflowService != null)
+                ? clinicalWorkflowService.getAllCombos(true)
+                : List.of();
+        model.addAttribute("workflowCombos", workflowCombos);
+
         model.addAttribute("pageTitle", "Khám & Điều trị - Chẩn đoán , Kế hoạch, Dịch vụ thực hiện , Ảnh lâm sàng  & Đơn thuốc ");
         model.addAttribute("activeMenu", "examination");
 
@@ -1117,7 +1131,9 @@ public class DiagnosisController {
             Model model) {
         Long visitId = decodeVisitRef(visitRef);
         doctorVisitAccess.require(session, visitId);
-        return showCreateTreatmentPlanPage(visitId, preselectedDiagId, model, redirectAttributes);
+        model.addAttribute("preselectedDiagId", preselectedDiagId);
+        model.addAttribute("initialMainTab", "tab-treatment-plan-create");
+        return examinationDiagnosesInternal(visitId, null, false, null, session, redirectAttributes, model);
     }
 
     /**

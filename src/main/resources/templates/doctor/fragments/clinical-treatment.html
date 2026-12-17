@@ -1141,21 +1141,18 @@
                         return res.json();
                     })
                     .then(saved => {
+                        const savedId = saved.diagnosisId || currentEditingDiagId;
                         showToast(`✓ Đã cập nhật chẩn đoán ${saved.icd10Code} thành công!`);
                         const oldRow = document.getElementById(`diag-row-${currentEditingDiagId}`);
                         if (oldRow) oldRow.remove();
                         addDiagnosisRowToTable(saved);
                         syncDiagnosedTeethFromTable();
-                        // Giữ nguyên form và răng đang chọn sau khi cập nhật thay vì xóa/ẩn đi
-                        currentEditingDiagId = saved.diagnosisId || null;
-                        document.querySelectorAll('#diagnosisTableBody tr').forEach(r => r.classList.remove('is-active-diag'));
-                        if (currentEditingDiagId) {
-                            const newRow = document.getElementById(`diag-row-${currentEditingDiagId}`);
-                            if (newRow) newRow.classList.add('is-active-diag');
+                        resetForm();
+                        if (typeof window.toggleDiagnosisInputBlock === 'function') {
+                            window.toggleDiagnosisInputBlock(false);
                         }
-                        const formTitle = document.getElementById('formTitleText');
-                        if (formTitle && saved.icd10Code) {
-                            formTitle.innerText = `Chỉnh sửa chẩn đoán #${saved.icd10Code}`;
+                        if (typeof window.dfHighlightSavedRow === 'function' && savedId) {
+                            window.dfHighlightSavedRow('#diag-row-' + savedId);
                         }
                     })
                     .catch(err => {
@@ -1188,10 +1185,17 @@
                     return res.json();
                 })
                 .then(saved => {
+                    const savedId = saved.diagnosisId;
                     showToast(`✓ Đã thêm chẩn đoán ${saved.icd10Code} (${saved.diagnosisText || ''}) thành công!`);
                     addDiagnosisRowToTable(saved);
                     syncDiagnosedTeethFromTable();
                     resetForm();
+                    if (typeof window.toggleDiagnosisInputBlock === 'function') {
+                        window.toggleDiagnosisInputBlock(false);
+                    }
+                    if (typeof window.dfHighlightSavedRow === 'function' && savedId) {
+                        window.dfHighlightSavedRow('#diag-row-' + savedId);
+                    }
                 })
                 .catch(err => {
                     showToast(err.message, true);
@@ -2759,6 +2763,10 @@
                     await loadMedicationsCatalogWithStock();
                     if (prescModalInstance) {
                         prescModalInstance.hide();
+                    }
+                    const savedPrescId = (result.data && result.data.prescriptionId) ? result.data.prescriptionId : editId;
+                    if (typeof window.dfHighlightSavedRow === 'function' && savedPrescId) {
+                        window.dfHighlightSavedRow('#pr-row-' + savedPrescId);
                     }
                 } catch (err) {
                     showToast(err.message, true);

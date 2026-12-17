@@ -667,7 +667,7 @@
                             : '';
 
                         return `
-                            <tr>
+                            <tr id="reexam-row-${item.appointmentId}">
                                 <td><span class="badge bg-light text-dark border fw-bold df-num">${escapeReExamHtml(item.appointmentCode || ('TK-' + item.appointmentId))}</span></td>
                                 <td>
                                     <strong class="text-dark df-num">${escapeReExamHtml(dateStr)}</strong>
@@ -773,6 +773,7 @@
 
                 if (res.ok) {
                     const saved = await res.json();
+                    const savedReExamId = saved.appointmentId || editingReExamId;
                     const successMsg = editingReExamId
                         ? `Đã cập nhật lịch hẹn tái khám mã: ${saved.appointmentCode || editingReExamId}!`
                         : `Đã tạo lịch hẹn tái khám thành công mã: ${saved.appointmentCode}!`;
@@ -782,9 +783,12 @@
                     } else {
                         alert(successMsg);
                     }
-                    loadPatientReExams();
                     const modal = bootstrap.Modal.getInstance(modalEl);
                     if (modal) modal.hide();
+                    await loadPatientReExams();
+                    if (typeof window.dfHighlightSavedRow === 'function' && savedReExamId) {
+                        window.dfHighlightSavedRow('#reexam-row-' + savedReExamId);
+                    }
                 } else {
                     const errData = await res.json().catch(() => ({}));
                     const errMsg = errData.message || 'Có lỗi khi lưu lịch hẹn tái khám. Vui lòng thử lại.';

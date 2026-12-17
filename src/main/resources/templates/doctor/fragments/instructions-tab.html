@@ -431,6 +431,9 @@
 
                     const modal = bootstrap.Modal.getInstance(modalEl) || bootstrap.Modal.getOrCreateInstance(modalEl);
                     if (modal) modal.hide();
+                    if (typeof window.dfHighlightSavedRow === 'function') {
+                        window.dfHighlightSavedRow('#displayDoctorAdviceText');
+                    }
                 } else {
                     const err = await res.json();
                     alert(err.message || 'Không thể lưu lời dặn. Vui lòng thử lại!');

@@ -214,7 +214,7 @@
            </div>`;
 
       return `
-        <tr>
+        <tr data-odon-row="${rec.odontogramId}">
           <td class="text-center text-muted fw-semibold">${index + 1}</td>
           <td>
             <a href="javascript:void(0)" class="df-odon-date-link" data-odon-edit="${rec.odontogramId}">
@@ -432,10 +432,14 @@
         throw new Error(json.message || 'Không thể lưu sơ đồ tình trạng răng.');
       }
 
+      const savedOdonId = (json.data && json.data.odontogramId) ? json.data.odontogramId : CurrentEditingId;
       window.OdontogramEngine.markClean();
       notify(json.message || 'Đã lưu sơ đồ tình trạng răng thành công.', false);
       showListView();
       await loadList();
+      if (typeof window.dfHighlightSavedRow === 'function' && savedOdonId) {
+        window.dfHighlightSavedRow(`tr[data-odon-row="${savedOdonId}"]`);
+      }
     } catch (err) {
       showEditorError(err.message);
     } finally {

@@ -16,7 +16,7 @@
                 style="padding: 0 !important; gap: 0 !important; background: #ffffff !important;">
                 <link rel="stylesheet" th:href="@{/css/diagnosis.css(v=20261127c)}">
 
-                <style>
+                <style th:fragment="treatmentPlanCreateStyle">
                     :root {
                         --df-font-sans: 'Roboto', -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
                         --df-font-mono: 'JetBrains Mono', monospace;
@@ -1057,6 +1057,7 @@
                 <!-- [ROLE:BAC_SI | treatment-plan-create] 2. VÙNG NỘI DUNG TAB LẬP KẾ HOẠCH (ĐỒNG BỘ CONTAINER VỚI BÀN KHÁM) -->
                 <div class="df-tab-content-container p-3 p-md-4" style="background: #f8fafc;">
                     <div class="df-exam-bound">
+                    <div id="tpCreateTabRoot" th:fragment="treatmentPlanCreateWorkspace">
 
                         <!-- [ROLE:BAC_SI | treatment-plan-create] KHỐI 1: DANH SÁCH CÁC KẾ HOẠCH ĐIỀU TRỊ (MẶC ĐỊNH HIỆN BÊN NGOÀI) -->
                         <div id="tpPlanListCard" class="df-unified-tab-card">
@@ -1692,7 +1693,7 @@
 
                             </section>
                         </div>
-
+                    </div>
                     </div>
                 </div>
 
@@ -1700,6 +1701,7 @@
         </div>
     </div>
 
+    <th:block th:fragment="treatmentPlanCreateOverlays">
     <!-- [ROLE:BAC_SI | treatment-plan-create] TOAST CONTAINER CHUẨN Y TẾ (Thay window.alert) -->
     <div id="dfToastContainer"
         style="position: fixed; top: 72px; right: 24px; z-index: 10500; display: flex; flex-direction: column; gap: 8px;">
@@ -1733,10 +1735,12 @@
             </div>
         </div>
     </div>
+    </th:block>
 
     <!-- ========================================================================= -->
     <!-- [ROLE:BAC_SI | treatment-plan-create] JAVASCRIPT LOGIC CHUẨN 100% TỪ DEMO_TREATMENT_PLAN_LOGIC.HTML -->
     <!-- ========================================================================= -->
+    <th:block th:fragment="treatmentPlanCreateScript">
     <script th:inline="javascript">
         /*<![CDATA[*/
         const CURRENT_VISIT_ID = /*[[${visit.visitId}]]*/ 0;
@@ -1848,7 +1852,7 @@
             const srvId = document.getElementById('selectedServiceIdHidden')?.value || '';
             if (srvId && !String(srvId).startsWith('COMBO:') && requiresSpecificTeeth(srvId)) {
                 const srv = SERVICES_DICT[srvId];
-                showToast(`Dịch vụ "${srv ? srv.name : ''}" tính giá theo từng ${srv ? srv.unit : 'Răng'}, không áp dụng "Toàn hàm". Vui lòng chọn số răng FDI!`, 'warning');
+                tpCreateShowToast(`Dịch vụ "${srv ? srv.name : ''}" tính giá theo từng ${srv ? srv.unit : 'Răng'}, không áp dụng "Toàn hàm". Vui lòng chọn số răng FDI!`, 'warning');
                 return;
             }
             const teethInp = document.getElementById('quickAddTeethInput');
@@ -2271,7 +2275,7 @@
             const groupItems = PLAN_SERVICES.filter(x => x.comboGroupId === groupId);
             if (groupItems.length === 0) return;
             if (groupItems.some(x => x.isBookedLocked || hasServiceLockedSteps(x))) {
-                showToast('Combo có dịch vụ đã đặt lịch hoặc đã có bước thực hiện, không thể xóa cả gói.', 'warning');
+                tpCreateShowToast('Combo có dịch vụ đã đặt lịch hoặc đã có bước thực hiện, không thể xóa cả gói.', 'warning');
                 return;
             }
             for (let i = PLAN_SERVICES.length - 1; i >= 0; i--) {
@@ -2285,7 +2289,7 @@
             }
             COLLAPSED_COMBO_GROUPS.delete(groupId);
             PLAN_SERVICES.forEach((item, idx) => { item.order = idx + 1; });
-            renderAll();
+            tpCreateRenderAll();
         }
 
         // UI Feedback & Progressive Disclosure Helpers (Atlassian / Polaris / Carbon UX)
@@ -2320,7 +2324,7 @@
             if (el) el.classList.remove('show');
         }
 
-        function showToast(message, type = 'warning') {
+        function tpCreateShowToast(message, type = 'warning') {
             const container = document.getElementById('dfToastContainer');
             if (!container) return;
             const isErr = type === 'error' || type === true;
@@ -2329,7 +2333,7 @@
             toast.style.cssText = `min-width: 280px; max-width: 420px; border-left: 4px solid ${isErr ? '#dc2626' : '#f59e0b'} !important; font-size: 13.5px;`;
             toast.innerHTML = `
             <i class="bi ${isErr ? 'bi-x-circle-fill text-danger' : 'bi-exclamation-triangle-fill text-warning'}"></i>
-            <span class="text-dark fw-medium flex-grow-1">${escapeHtml(message)}</span>
+            <span class="text-dark fw-medium flex-grow-1">${tpCreateEscapeHtml(message)}</span>
         `;
             container.appendChild(toast);
             setTimeout(() => {
@@ -2463,8 +2467,8 @@
                  onclick="selectComboFromPicker('${escapeJsAttr(c.comboId)}')">
                 <div class="d-flex align-items-center flex-wrap gap-1">
                     <span class="badge bg-primary text-white fw-semibold">COMBO</span>
-                    ${c.comboCode ? `<span class="badge bg-light text-primary border font-monospace">${escapeHtml(c.comboCode)}</span>` : ''}
-                    <span class="fw-semibold text-dark">${escapeHtml(c.comboName)}</span>
+                    ${c.comboCode ? `<span class="badge bg-light text-primary border font-monospace">${tpCreateEscapeHtml(c.comboCode)}</span>` : ''}
+                    <span class="fw-semibold text-dark">${tpCreateEscapeHtml(c.comboName)}</span>
                     <span class="text-muted small">(${count} dịch vụ)</span>
                 </div>
                 <span class="text-primary fw-bold small text-nowrap df-num">${formatMoney(c.totalBasePrice || 0)}</span>
@@ -2475,10 +2479,10 @@
             <div class="combobox-item d-flex justify-content-between align-items-center gap-2"
                  onclick="selectServiceFromCombo('${escapeJsAttr(s.id)}')">
                 <div>
-                    ${s.code ? `<span class="badge bg-light text-secondary border me-1 font-monospace">${escapeHtml(s.code)}</span>` : ''}
-                    <span class="fw-semibold text-dark">${escapeHtml(s.name)}</span>
+                    ${s.code ? `<span class="badge bg-light text-secondary border me-1 font-monospace">${tpCreateEscapeHtml(s.code)}</span>` : ''}
+                    <span class="fw-semibold text-dark">${tpCreateEscapeHtml(s.name)}</span>
                 </div>
-                <span class="text-primary fw-bold small text-nowrap df-num">${formatMoney(s.price)} / ${escapeHtml(s.unit)}</span>
+                <span class="text-primary fw-bold small text-nowrap df-num">${formatMoney(s.price)} / ${tpCreateEscapeHtml(s.unit)}</span>
             </div>
         `).join('');
 
@@ -2652,7 +2656,7 @@
             if (mustPickTeeth && (teethArr.length === 0 || teethArr.some(t => t.isFullJaw))) {
                 const msg = `Dịch vụ "${srv.name}" tính giá theo từng ${srv.unit} (${formatMoney(srv.price)}/${srv.unit}), không áp dụng "Toàn hàm". Vui lòng chọn cụ thể các số răng FDI (VD: 16, 26)!`;
                 showInlineBanner(msg, 'error');
-                showToast(msg, 'warning');
+                tpCreateShowToast(msg, 'warning');
                 if (teethInp && normalizeText(teethInp.value || '') === 'toan ham') teethInp.value = '';
                 teethInp?.focus();
                 return;
@@ -2741,7 +2745,7 @@
                                     : `Tổng thời gian làm thêm trong ca ~${totalAfterAdd} phút (vượt ngưỡng 60 phút)`));
                         const warnText = `Đang có ${DESK_WAITING_COUNT} bệnh nhân chờ — ${reasonMsg}: hệ thống tự chuyển lịch dự kiến sang buổi sau (+7 ngày).`;
                         showInlineBanner(warnText, 'info');
-                        showToast(warnText, 'warning');
+                        tpCreateShowToast(warnText, 'warning');
                     }
                 }
             }
@@ -2755,7 +2759,7 @@
                 updateQuickAddScopeControls('');
             }
             if (!skipRender) {
-                renderAll();
+                tpCreateRenderAll();
             }
         }
 
@@ -2765,7 +2769,7 @@
             const allCombos = Array.isArray(SERVER_WORKFLOW_COMBOS) ? SERVER_WORKFLOW_COMBOS : [];
             const combo = allCombos.find(c => String(c.comboId) === String(comboId));
             if (!combo || !Array.isArray(combo.items) || combo.items.length === 0) {
-                showToast('Gói Combo chưa có dịch vụ thành phần hợp lệ.', 'warning');
+                tpCreateShowToast('Gói Combo chưa có dịch vụ thành phần hợp lệ.', 'warning');
                 return;
             }
 
@@ -2795,7 +2799,7 @@
             });
 
             if (addedCount === 0) {
-                showToast('Các dịch vụ trong Combo chưa sẵn sàng trong Bảng giá hoạt động.', 'warning');
+                tpCreateShowToast('Các dịch vụ trong Combo chưa sẵn sàng trong Bảng giá hoạt động.', 'warning');
                 return;
             }
 
@@ -2811,12 +2815,12 @@
             if (qtyInp) qtyInp.value = '1';
 
             recalculatePlanEndDate();
-            renderAll();
+            tpCreateRenderAll();
             const titleEl = document.getElementById('planNameInput');
             if (titleEl && !EDIT_PLAN_ID && !userEditedPlanName) {
                 titleEl.value = 'Kế hoạch: ' + combo.comboName;
             }
-            showToast(`Đã thêm Combo "${combo.comboName}" (${addedCount} dịch vụ) vào cuối bảng Dịch vụ điều trị.`, 'success');
+            tpCreateShowToast(`Đã thêm Combo "${combo.comboName}" (${addedCount} dịch vụ) vào cuối bảng Dịch vụ điều trị.`, 'success');
         }
 
         function addServiceFromDiagnosis(diagId) {
@@ -2828,7 +2832,7 @@
                 : diag.teeth.map(t => t.num).join(', ');
             const matchedSrvId = diag.serviceId || findBestServiceForDiagnosis(diag.icd, diag.name, teethStr);
             if (!matchedSrvId || !SERVICES_DICT[matchedSrvId]) {
-                showToast('Chưa tìm thấy dịch vụ tương ứng trong Bảng giá. Vui lòng chọn trực tiếp ở ô tìm dịch vụ!', 'warning');
+                tpCreateShowToast('Chưa tìm thấy dịch vụ tương ứng trong Bảng giá. Vui lòng chọn trực tiếp ở ô tìm dịch vụ!', 'warning');
                 return;
             }
 
@@ -2874,7 +2878,7 @@
             }
 
             const chips = unmapped.map(d => `
-            <span class="badge bg-light text-dark border fw-medium">[${escapeHtml(d.icd || 'CĐ')}] ${escapeHtml(d.name)}</span>
+            <span class="badge bg-light text-dark border fw-medium">[${tpCreateEscapeHtml(d.icd || 'CĐ')}] ${tpCreateEscapeHtml(d.name)}</span>
         `).join('');
 
             bar.className = 'mt-2 d-flex flex-wrap align-items-center gap-2 small';
@@ -2892,23 +2896,23 @@
             const idx = PLAN_SERVICES.findIndex(x => x.id === id);
             if (idx < 0) return;
             if (PLAN_SERVICES[idx].isBookedLocked) {
-                showToast('Dịch vụ này bệnh nhân đã đăng ký từ lịch hẹn, đã khóa cố định cho ca khám.', 'warning');
+                tpCreateShowToast('Dịch vụ này bệnh nhân đã đăng ký từ lịch hẹn, đã khóa cố định cho ca khám.', 'warning');
                 return;
             }
             if (hasServiceLockedSteps(PLAN_SERVICES[idx])) {
-                showToast('Không thể xóa dịch vụ đã có bước thủ thuật đang thực hiện hoặc đã hoàn thành trong ca khám!', 'warning');
+                tpCreateShowToast('Không thể xóa dịch vụ đã có bước thủ thuật đang thực hiện hoặc đã hoàn thành trong ca khám!', 'warning');
                 return;
             }
             PLAN_SERVICES.splice(idx, 1);
             PLAN_SERVICES.forEach((item, i) => { item.order = i + 1; });
-            renderAll();
+            tpCreateRenderAll();
         }
 
         function promptEditServiceTeeth(id, anchorEl) {
             const d = PLAN_SERVICES.find(x => x.id === id);
             if (!d) return;
             if (hasServiceLockedSteps(d)) {
-                showToast('Dịch vụ này đã có bước thực hiện trong ca khám, không thể đổi toàn bộ phạm vi răng!', 'warning');
+                tpCreateShowToast('Dịch vụ này đã có bước thực hiện trong ca khám, không thể đổi toàn bộ phạm vi răng!', 'warning');
                 return;
             }
             const isPkg = isPackageService(d.serviceId);
@@ -2916,11 +2920,11 @@
             const initialTeeth = d.teeth.map(t => t.num);
             openFdiToothPopover(anchorEl || document.getElementById('tpPlanFormWorkspace'), (selectedArr) => {
                 if (!Array.isArray(selectedArr) || selectedArr.length === 0) {
-                    showToast(mustPickTeeth ? 'Vui lòng chọn ít nhất 1 vị trí răng FDI cụ thể.' : 'Vui lòng chọn ít nhất 1 vị trí răng trên sơ đồ hoặc bấm "Chọn Toàn hàm".', 'warning');
+                    tpCreateShowToast(mustPickTeeth ? 'Vui lòng chọn ít nhất 1 vị trí răng FDI cụ thể.' : 'Vui lòng chọn ít nhất 1 vị trí răng trên sơ đồ hoặc bấm "Chọn Toàn hàm".', 'warning');
                     return;
                 }
                 if (mustPickTeeth && selectedArr[0] === 'Toàn hàm') {
-                    showToast('Dịch vụ tính giá theo từng răng không áp dụng "Toàn hàm". Vui lòng chọn số răng FDI cụ thể!', 'warning');
+                    tpCreateShowToast('Dịch vụ tính giá theo từng răng không áp dụng "Toàn hàm". Vui lòng chọn số răng FDI cụ thể!', 'warning');
                     return;
                 }
                 d.userSelectedFullJaw = (selectedArr[0] === 'Toàn hàm');
@@ -2939,7 +2943,7 @@
                     });
                 });
                 hideInlineBanner();
-                renderAll();
+                tpCreateRenderAll();
             }, initialTeeth, !mustPickTeeth);
         }
 
@@ -3206,7 +3210,7 @@
             return Math.round(amount || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") + ' đ';
         }
 
-        function escapeHtml(str) {
+        function tpCreateEscapeHtml(str) {
             if (str == null) return '';
             return String(str)
                 .replace(/&/g, '&amp;')
@@ -3342,7 +3346,7 @@
                     ? '<span class="chip-tooth bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-semibold"><i class="bi bi-exclamation-circle me-1"></i>Chưa chọn răng</span>'
                     : (isFullJaw
                         ? '<span class="chip-tooth bg-info-subtle text-info fw-semibold">Toàn hàm</span>'
-                        : d.teeth.map(t => `<span class="chip-tooth">${escapeHtml(t.disp)}</span>`).join(' '));
+                        : d.teeth.map(t => `<span class="chip-tooth">${tpCreateEscapeHtml(t.disp)}</span>`).join(' '));
                 const srv = SERVICES_DICT[d.serviceId] || { id: d.serviceId, name: d.serviceName || 'Dịch vụ điều trị', price: 0, unit: 'Lần' };
                 const unitP = Number(srv.price || 0);
                 const hasSteps = (d.stages || []).some(st => st.steps && st.steps.length > 0);
@@ -3354,10 +3358,10 @@
                 let srvOpts = '';
                 const allServices = Object.values(SERVICES_DICT);
                 if (!SERVICES_DICT[d.serviceId] && d.serviceId) {
-                    srvOpts += `<option value="${escapeHtml(d.serviceId)}" selected>${escapeHtml(srv.name)}</option>`;
+                    srvOpts += `<option value="${tpCreateEscapeHtml(d.serviceId)}" selected>${tpCreateEscapeHtml(srv.name)}</option>`;
                 }
                 allServices.forEach(s => {
-                    srvOpts += `<option value="${s.id}" ${String(d.serviceId) === String(s.id) ? 'selected' : ''}>${escapeHtml(s.name)} (${formatMoney(s.price)})</option>`;
+                    srvOpts += `<option value="${s.id}" ${String(d.serviceId) === String(s.id) ? 'selected' : ''}>${tpCreateEscapeHtml(s.name)} (${formatMoney(s.price)})</option>`;
                 });
 
                 const currentWf = getWorkflowForService(d.serviceId);
@@ -3396,7 +3400,7 @@
                         : `<span class="badge bg-light text-secondary border fw-medium"><i class="bi bi-calendar-check me-1"></i>Hôm nay</span>`);
                 const reExamActionBtnHtml = isFutureStage
                     ? (matchedReExam
-                        ? `<button type="button" style="width: 32px; height: 32px; border: 1px solid #6ee7b7; background: #ecfdf5; color: #047857; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;" onclick="openReExamForService('${escapeJsAttr(d.id)}')" title="Đã hẹn lịch (${escapeHtml(matchedReExam.appointmentCode || '')}) — Bấm để xem hoặc đổi lịch"><i class="bi bi-calendar2-check-fill"></i></button>`
+                        ? `<button type="button" style="width: 32px; height: 32px; border: 1px solid #6ee7b7; background: #ecfdf5; color: #047857; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;" onclick="openReExamForService('${escapeJsAttr(d.id)}')" title="Đã hẹn lịch (${tpCreateEscapeHtml(matchedReExam.appointmentCode || '')}) — Bấm để xem hoặc đổi lịch"><i class="bi bi-calendar2-check-fill"></i></button>`
                         : `<button type="button" style="width: 32px; height: 32px; border: 1px solid #fdba74; background: #fff7ed; color: #c2410c; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;" onclick="openReExamForService('${escapeJsAttr(d.id)}')" title="Đặt lịch hẹn ca sau (đồng bộ CSKH) cho ngày ${formatIsoToVn(firstStageIsoDate)}"><i class="bi bi-calendar2-plus"></i></button>`)
                     : '';
                 const serviceDateInputHtml = `
@@ -3444,8 +3448,8 @@
                         </div>
                         <div class="form-control form-control-sm bg-light text-dark fw-medium d-flex align-items-center text-truncate"
                              style="height: 36px; font-size: 13px;"
-                             title="${escapeHtml(appliedWorkflowLabel)}">
-                            <span class="text-truncate">${escapeHtml(appliedWorkflowLabel)}</span>
+                             title="${tpCreateEscapeHtml(appliedWorkflowLabel)}">
+                            <span class="text-truncate">${tpCreateEscapeHtml(appliedWorkflowLabel)}</span>
                         </div>
                     </td>
                     <td>
@@ -3457,7 +3461,7 @@
                                        min="1" max="32" value="${d.qty}"
                                        ${hasLocked ? 'disabled' : `onchange="changeServiceQty('${escapeJsAttr(d.id)}', this.value)"`}
                                        title="Số lượng">
-                                <span class="text-muted small fw-medium">${escapeHtml(getServiceUnitLabel(d.serviceId))}</span>
+                                <span class="text-muted small fw-medium">${tpCreateEscapeHtml(getServiceUnitLabel(d.serviceId))}</span>
                             </div>
                             <div class="fw-bold text-dark fs-6">${formatMoney(total)}</div>
                         </div>
@@ -3501,8 +3505,8 @@
                                 ${isCollapsed ? '&#9656;' : '&#9662;'}
                             </button>
                             <span class="badge bg-primary text-white fw-semibold">COMBO</span>
-                            ${d.comboCode ? `<span class="badge bg-white text-primary border font-monospace">${escapeHtml(d.comboCode)}</span>` : ''}
-                            <strong class="text-dark">${escapeHtml(comboTitle)}</strong>
+                            ${d.comboCode ? `<span class="badge bg-white text-primary border font-monospace">${tpCreateEscapeHtml(d.comboCode)}</span>` : ''}
+                            <strong class="text-dark">${tpCreateEscapeHtml(comboTitle)}</strong>
                             <span class="badge bg-white text-secondary border">${groupItems.length} dịch vụ</span>
                         </div>
                     </td>
@@ -3559,7 +3563,7 @@
                     }
                 });
             }
-            renderAll();
+            tpCreateRenderAll();
         }
 
         // Đổi Mẫu phác đồ thủ công
@@ -3656,7 +3660,7 @@
             }
             recalculateStepPrices(d);
             recalculatePlanEndDate();
-            renderAll();
+            tpCreateRenderAll();
         }
 
         // Khi đổi Dịch vụ điều trị: MẪU PHÁC ĐỒ & LỘ TRÌNH TỰ ĐỘNG THAY ĐỔI THEO DỊCH VỤ
@@ -3664,7 +3668,7 @@
             const d = PLAN_SERVICES.find(x => x.id === id);
             if (!d || hasServiceLockedSteps(d)) return;
             if (d.isBookedLocked) {
-                showToast('Dịch vụ này bệnh nhân đã đăng ký từ lịch hẹn, đã khóa cố định cho ca khám.', 'warning');
+                tpCreateShowToast('Dịch vụ này bệnh nhân đã đăng ký từ lịch hẹn, đã khóa cố định cho ca khám.', 'warning');
                 return;
             }
             d.serviceId = String(srvId);
@@ -3683,7 +3687,7 @@
             initServiceStagesFromCatalog(d);
             recalculateStepPrices(d);
             recalculatePlanEndDate();
-            renderAll();
+            tpCreateRenderAll();
         }
 
         // =========================================================================
@@ -3707,7 +3711,7 @@
 
             if (isAdded) {
                 if (planItem.isBookedLocked || hasServiceLockedSteps(planItem)) {
-                    showToast('Dịch vụ này đã có bước thực hiện hoặc đã đặt lịch cố định, không thể bỏ.', 'warning');
+                    tpCreateShowToast('Dịch vụ này đã có bước thực hiện hoặc đã đặt lịch cố định, không thể bỏ.', 'warning');
                     return;
                 }
                 diag.selected = false;
@@ -3716,7 +3720,7 @@
             }
 
             if (!diag.serviceId || !SERVICES_DICT[diag.serviceId]) {
-                showToast('Vui lòng chọn dịch vụ điều trị ở cột Dịch vụ trước khi thêm!', 'warning');
+                tpCreateShowToast('Vui lòng chọn dịch vụ điều trị ở cột Dịch vụ trước khi thêm!', 'warning');
                 return;
             }
 
@@ -3760,8 +3764,8 @@
                         if (t.num === 'Toàn hàm' || t.isFullJaw) {
                             return `<span class="chip-tooth bg-info-subtle text-info border fw-bold">Toàn hàm</span>`;
                         }
-                        const surf = t.surf ? ` <span class="chip-surface">${escapeHtml(t.surf)}</span>` : '';
-                        return `<span class="chip-tooth">R-${escapeHtml(t.num)}${surf}</span>`;
+                        const surf = t.surf ? ` <span class="chip-surface">${tpCreateEscapeHtml(t.surf)}</span>` : '';
+                        return `<span class="chip-tooth">R-${tpCreateEscapeHtml(t.num)}${surf}</span>`;
                     }).join(' ');
 
                 const countBadge = (!hasDiagTeeth || isFullJaw)
@@ -3775,7 +3779,7 @@
                 let srvOptions = '<option value="">-- Chọn dịch vụ --</option>';
                 allServices.forEach(s => {
                     const selectedAttr = (d.serviceId && String(d.serviceId) === String(s.id)) ? 'selected' : '';
-                    srvOptions += `<option value="${escapeHtml(s.id)}" ${selectedAttr}>${escapeHtml(s.name)} (${formatMoney(s.price)})</option>`;
+                    srvOptions += `<option value="${tpCreateEscapeHtml(s.id)}" ${selectedAttr}>${tpCreateEscapeHtml(s.name)} (${formatMoney(s.price)})</option>`;
                 });
                 const serviceSelectHtml = `
                 <select class="form-select form-select-sm fw-medium text-dark" style="height: 36px; font-size: 13px;"
@@ -3808,10 +3812,10 @@
                         ${countBadge}
                     </td>
                     <td>
-                        <span class="badge bg-light text-dark border font-monospace">${escapeHtml(d.icd)}</span>
+                        <span class="badge bg-light text-dark border font-monospace">${tpCreateEscapeHtml(d.icd)}</span>
                     </td>
                     <td>
-                        <strong class="text-dark me-2">${escapeHtml(d.name)}</strong>
+                        <strong class="text-dark me-2">${tpCreateEscapeHtml(d.name)}</strong>
                         <span class="badge ${d.type === 'Chính' ? 'bg-danger-subtle text-danger border border-danger-subtle fw-semibold' : 'bg-light text-secondary border'}">
                             ${d.type === 'Chính' ? '★ Chính' : '⊕ Kèm theo'}
                         </span>
@@ -3895,8 +3899,8 @@
             }
 
             const attachedDiags = [
-                ...DIAGNOSES.filter(dx => dx.selected).map(dx => `[${escapeHtml(dx.icd || 'CĐ')}] ${escapeHtml(dx.name)}`),
-                ...CUSTOM_ICDS.map(cx => `[${escapeHtml(cx.code)}] ${escapeHtml(cx.name)}`)
+                ...DIAGNOSES.filter(dx => dx.selected).map(dx => `[${tpCreateEscapeHtml(dx.icd || 'CĐ')}] ${tpCreateEscapeHtml(dx.name)}`),
+                ...CUSTOM_ICDS.map(cx => `[${tpCreateEscapeHtml(cx.code)}] ${tpCreateEscapeHtml(cx.name)}`)
             ];
             let html = attachedDiags.length > 0
                 ? `<div class="mb-3 px-3 py-2 rounded-3 bg-light border d-flex align-items-center justify-content-between flex-wrap gap-2 small">
@@ -3930,7 +3934,7 @@
                         const poolOptions = pool.map(opt => `
                         <div class="combobox-item" onclick="chooseStepItem('${escapeJsAttr(d.id)}', ${sIdx}, ${spIdx}, '${escapeJsAttr(opt)}')">
                             <i class="bi bi-chevron-right text-primary me-1" style="font-size: 11px;"></i>
-                            <span>${escapeHtml(opt)}</span>
+                            <span>${tpCreateEscapeHtml(opt)}</span>
                         </div>
                     `).join('');
 
@@ -3941,7 +3945,7 @@
                                 <button type="button" class="df-tooth-toggle ${isChecked ? 'is-active' : ''}"
                                         ${isLocked ? 'disabled' : `onclick="toggleStepTooth('${escapeJsAttr(d.id)}', ${sIdx}, ${spIdx}, '${escapeJsAttr(t.num)}')" `}
                                         title="${isLocked ? 'Bước đã thực hiện' : (isChecked ? 'Bấm để bỏ chọn răng này' : 'Bấm để chọn răng này')}">
-                                    ${isChecked ? '<i class="bi bi-check"></i>' : ''}<span>${escapeHtml(t.disp)}</span>
+                                    ${isChecked ? '<i class="bi bi-check"></i>' : ''}<span>${tpCreateEscapeHtml(t.disp)}</span>
                                 </button>
                             `;
                             }).join(' ')
@@ -3986,7 +3990,7 @@
                         <tr class="${isLocked ? 'table-success bg-opacity-10' : ''}">
                             <td style="width: 32%;">
                                 <div class="combobox-box">
-                                    <input type="text" class="combobox-input" value="${escapeHtml(sp.name)}"
+                                    <input type="text" class="combobox-input" value="${tpCreateEscapeHtml(sp.name)}"
                                            placeholder="Nhập hoặc chọn bước chuẩn..."
                                            ${isLocked ? 'disabled' : `oninput="editStepName('${escapeJsAttr(d.id)}', ${sIdx}, ${spIdx}, this.value)"`}>
                                     ${comboboxMenuHtml}
@@ -4018,7 +4022,7 @@
                             </td>
                             <td style="width: 10%;">
                                 <input type="text" class="form-control form-control-sm" style="height: 34px;"
-                                       value="${escapeHtml(sp.notes || '')}" placeholder="Ghi chú..."
+                                       value="${tpCreateEscapeHtml(sp.notes || '')}" placeholder="Ghi chú..."
                                        ${isLocked ? 'disabled' : `oninput="editStepNotes('${escapeJsAttr(d.id)}', ${sIdx}, ${spIdx}, this.value)"`}>
                             </td>
                             <td style="width: 4%;" class="text-center">
@@ -4034,7 +4038,7 @@
                             <div class="d-flex align-items-center gap-2 flex-grow-1">
                                 <span class="badge bg-light text-secondary border fw-semibold px-2 py-1">Giai đoạn ${sIdx + 1}</span>
                                 <input type="text" class="form-control form-control-sm fw-semibold text-dark border-0 bg-light" style="max-width: 440px; font-size: 13.5px;"
-                                       value="${escapeHtml(st.name)}"
+                                       value="${tpCreateEscapeHtml(st.name)}"
                                        oninput="editStageName('${escapeJsAttr(d.id)}', ${sIdx}, this.value)">
                             </div>
                             <div class="d-flex align-items-center gap-2 small">
@@ -4095,8 +4099,8 @@
                         <div class="d-flex align-items-center flex-wrap gap-2">
                             <span class="text-primary fw-bold">${isExpanded ? '&#9662;' : '&#9656;'}</span>
                             <span class="badge bg-white text-dark border fw-semibold">DV #${d.order}</span>
-                            <strong class="text-dark">${escapeHtml(srvLabel)}</strong>
-                            <span class="df-meta-tertiary">(${escapeHtml(teethStr)} &bull; ${stageCnt} giai đoạn &bull; ${stepCnt} bước)</span>
+                            <strong class="text-dark">${tpCreateEscapeHtml(srvLabel)}</strong>
+                            <span class="df-meta-tertiary">(${tpCreateEscapeHtml(teethStr)} &bull; ${stageCnt} giai đoạn &bull; ${stepCnt} bước)</span>
                         </div>
                         <button type="button" class="btn btn-sm df-btn-tonal-primary py-1 px-3"
                                 onclick="event.stopPropagation(); EXPANDED_ROADMAP_SERVICES.add('${escapeJsAttr(d.id)}'); addNewStage('${escapeJsAttr(d.id)}')">
@@ -4138,8 +4142,8 @@
                                 ${isCollapsed ? '&#9656;' : '&#9662;'}
                             </button>
                             <span class="badge bg-primary text-white fw-semibold">COMBO</span>
-                            ${d.comboCode ? `<span class="badge bg-white text-primary border font-monospace">${escapeHtml(d.comboCode)}</span>` : ''}
-                            <strong class="text-dark">${escapeHtml(comboTitle)}</strong>
+                            ${d.comboCode ? `<span class="badge bg-white text-primary border font-monospace">${tpCreateEscapeHtml(d.comboCode)}</span>` : ''}
+                            <strong class="text-dark">${tpCreateEscapeHtml(comboTitle)}</strong>
                             <span class="df-meta-tertiary">(${groupItems.length} dịch vụ &bull; ${groupStagesCount} giai đoạn)</span>
                         </div>
                         <span class="small text-primary fw-semibold">${isCollapsed ? 'Mở rộng' : 'Thu gọn'}</span>
@@ -4289,12 +4293,12 @@
 
             openFdiToothPopover(anchorEl || document.getElementById('tpPlanFormWorkspace'), (selectedArr) => {
                 if (!Array.isArray(selectedArr) || selectedArr.length === 0) {
-                    showToast('Mỗi bước phải áp dụng cho ít nhất 1 răng/phạm vi.', 'warning');
+                    tpCreateShowToast('Mỗi bước phải áp dụng cho ít nhất 1 răng/phạm vi.', 'warning');
                     return;
                 }
                 const isPkg = isPackageService(d.serviceId);
                 if (requiresSpecificTeeth(d.serviceId) && selectedArr[0] === 'Toàn hàm') {
-                    showToast('Dịch vụ tính giá theo từng răng không áp dụng "Toàn hàm". Vui lòng chọn số răng FDI cụ thể!', 'warning');
+                    tpCreateShowToast('Dịch vụ tính giá theo từng răng không áp dụng "Toàn hàm". Vui lòng chọn số răng FDI cụ thể!', 'warning');
                     return;
                 }
                 if (selectedArr[0] === 'Toàn hàm') {
@@ -4321,7 +4325,7 @@
                 sp.activeTeeth = [...selectedArr];
                 sp.qty = getDefaultStepQtyForTeeth(d, sp.activeTeeth);
                 hideInlineBanner();
-                renderAll();
+                tpCreateRenderAll();
             }, sp.activeTeeth || [], !requiresSpecificTeeth(d.serviceId));
         }
 
@@ -4334,7 +4338,7 @@
             const i = sp.activeTeeth.indexOf(num);
             if (i >= 0) {
                 if (sp.activeTeeth.length === 1) {
-                    showToast('Mỗi bước phải áp dụng cho ít nhất 1 răng/phạm vi.', 'warning');
+                    tpCreateShowToast('Mỗi bước phải áp dụng cho ít nhất 1 răng/phạm vi.', 'warning');
                     return;
                 }
                 sp.activeTeeth.splice(i, 1);
@@ -4376,13 +4380,13 @@
             const uLabel = getServiceUnitLabel(d.serviceId);
 
             if (String(val).includes('.') || String(val).includes(',')) {
-                showToast('Số lượng phải là số nguyên (1, 2...), không được nhập số lẻ.', 'warning');
+                tpCreateShowToast('Số lượng phải là số nguyên (1, 2...), không được nhập số lẻ.', 'warning');
             }
 
             let num = Math.round(parseFloat(val));
             if (isNaN(num) || num < 1) num = 1;
             if (!isPackage && num > maxT) {
-                showToast(`Số lượng không được vượt quá ${maxT} ${uLabel}.`, 'warning');
+                tpCreateShowToast(`Số lượng không được vượt quá ${maxT} ${uLabel}.`, 'warning');
                 num = maxT;
             }
             d.stages[sIdx].steps[spIdx].qty = num;
@@ -4467,21 +4471,21 @@
             const currentIso = calculateIsoDateStr(baseDate, oldFirstDays);
 
             if (!dateVal || !/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
-                showToast('Vui lòng chọn ngày dự kiến hợp lệ.', 'warning');
+                tpCreateShowToast('Vui lòng chọn ngày dự kiến hợp lệ.', 'warning');
                 if (inputEl) inputEl.value = currentIso;
                 return;
             }
             if (dateVal < todayIso) {
                 const msg = `Ngày dự kiến không được nằm trong quá khứ (tối thiểu từ hôm nay ${formatIsoToVn(todayIso)}).`;
                 showInlineBanner(msg, 'error');
-                showToast(msg, 'warning');
+                tpCreateShowToast(msg, 'warning');
                 if (inputEl) inputEl.value = currentIso < todayIso ? todayIso : currentIso;
                 return;
             }
             if (dateVal < baseDate) {
                 const msg = `Ngày dự kiến không được trước ngày bắt đầu phác đồ (${formatIsoToVn(baseDate)}).`;
                 showInlineBanner(msg, 'error');
-                showToast(msg, 'warning');
+                tpCreateShowToast(msg, 'warning');
                 if (inputEl) inputEl.value = currentIso < baseDate ? baseDate : currentIso;
                 return;
             }
@@ -4489,7 +4493,7 @@
             if (newDays > 1825) {
                 const msg = 'Ngày dự kiến vượt quá giới hạn hợp lý (tối đa 5 năm).';
                 showInlineBanner(msg, 'error');
-                showToast(msg, 'warning');
+                tpCreateShowToast(msg, 'warning');
                 if (inputEl) inputEl.value = currentIso;
                 return;
             }
@@ -4525,7 +4529,7 @@
                     if (hasOtherToday && (srv.allowSameVisit === false || thisMins > 45 || totalTodayAfterChange > 60)) {
                         const warnMsg = `Lưu ý: Đang có ${DESK_WAITING_COUNT} bệnh nhân chờ — đưa dịch vụ "${srv.name}" (~${thisMins}p) về hôm nay nâng tổng thời lượng trong ngày lên ~${totalTodayAfterChange} phút (vượt ngưỡng hàng đợi).`;
                         showInlineBanner(warnMsg, 'info');
-                        showToast(warnMsg, 'warning');
+                        tpCreateShowToast(warnMsg, 'warning');
                     }
                 }
             }
@@ -4539,21 +4543,21 @@
             const currentIso = calculateIsoDateStr(baseDate, d.stages[sIdx].days);
 
             if (!dateVal || !/^\d{4}-\d{2}-\d{2}$/.test(dateVal)) {
-                showToast('Vui lòng chọn ngày dự kiến hợp lệ.', 'warning');
+                tpCreateShowToast('Vui lòng chọn ngày dự kiến hợp lệ.', 'warning');
                 if (inputEl) inputEl.value = currentIso;
                 return;
             }
             if (dateVal < todayIso) {
                 const msg = `Ngày dự kiến không được nằm trong quá khứ (tối thiểu từ hôm nay ${formatIsoToVn(todayIso)}).`;
                 showInlineBanner(msg, 'error');
-                showToast(msg, 'warning');
+                tpCreateShowToast(msg, 'warning');
                 if (inputEl) inputEl.value = currentIso < todayIso ? todayIso : currentIso;
                 return;
             }
             if (dateVal < baseDate) {
                 const msg = `Ngày dự kiến không được trước ngày bắt đầu phác đồ (${formatIsoToVn(baseDate)}).`;
                 showInlineBanner(msg, 'error');
-                showToast(msg, 'warning');
+                tpCreateShowToast(msg, 'warning');
                 if (inputEl) inputEl.value = currentIso < baseDate ? baseDate : currentIso;
                 return;
             }
@@ -4562,7 +4566,7 @@
                 if (dateVal < prevIso) {
                     const msg = `Giai đoạn ${sIdx + 1} không được sớm hơn Giai đoạn ${sIdx} (${formatIsoToVn(prevIso)}).`;
                     showInlineBanner(msg, 'error');
-                    showToast(msg, 'warning');
+                    tpCreateShowToast(msg, 'warning');
                     if (inputEl) inputEl.value = currentIso < prevIso ? prevIso : currentIso;
                     return;
                 }
@@ -4571,7 +4575,7 @@
             if (newDays > 1825) {
                 const msg = 'Ngày dự kiến vượt quá giới hạn hợp lý (tối đa 5 năm).';
                 showInlineBanner(msg, 'error');
-                showToast(msg, 'warning');
+                tpCreateShowToast(msg, 'warning');
                 if (inputEl) inputEl.value = currentIso;
                 return;
             }
@@ -4630,7 +4634,7 @@
             const d = PLAN_SERVICES.find(x => x.id === id);
             if (!d || !d.stages[sIdx] || !d.stages[sIdx].steps[spIdx]) return;
             if (d.stages[sIdx].steps[spIdx].isLocked) {
-                showToast('Không thể xóa bước thủ thuật đang thực hiện hoặc đã hoàn thành trong ca khám!', 'warning');
+                tpCreateShowToast('Không thể xóa bước thủ thuật đang thực hiện hoặc đã hoàn thành trong ca khám!', 'warning');
                 return;
             }
             d.stages[sIdx].steps.splice(spIdx, 1);
@@ -4696,11 +4700,11 @@
             const d = PLAN_SERVICES.find(x => x.id === id);
             if (!d || !d.stages[sIdx]) return;
             if ((d.stages[sIdx].steps || []).some(sp => sp.isLocked)) {
-                showToast('Không thể xóa giai đoạn có bước đã thực hiện trong ca khám!', 'warning');
+                tpCreateShowToast('Không thể xóa giai đoạn có bước đã thực hiện trong ca khám!', 'warning');
                 return;
             }
             if (d.stages.length <= 1) {
-                showToast('Mỗi dịch vụ cần ít nhất 1 giai đoạn điều trị.', 'warning');
+                tpCreateShowToast('Mỗi dịch vụ cần ít nhất 1 giai đoạn điều trị.', 'warning');
                 return;
             }
             d.stages.splice(sIdx, 1);
@@ -4754,7 +4758,7 @@
 
                 badges.push(`
                 <span class="badge bg-light text-dark border">
-                    DV #${d.order} (${escapeHtml(srvName)}): <strong>${formatMoney(effectiveSub)}</strong>
+                    DV #${d.order} (${tpCreateEscapeHtml(srvName)}): <strong>${formatMoney(effectiveSub)}</strong>
                 </span>
             `);
             });
@@ -4831,7 +4835,7 @@
             }
         }
 
-        function renderAll() {
+        function tpCreateRenderAll() {
             renderMappingTable();
             renderDiagnosisTable();
             renderServiceSuggestionsBar();
@@ -4940,7 +4944,7 @@
             ensureBookedServiceInPlan();
             renderPlanComboOptions();
             recalculatePlanEndDate();
-            renderAll();
+            tpCreateRenderAll();
             if (typeof renderInstallmentsTable === 'function') {
                 renderInstallmentsTable();
             }
@@ -5228,7 +5232,7 @@
                 console.warn('Lỗi tải chi tiết kế hoạch:', err);
             }
 
-            renderAll();
+            tpCreateRenderAll();
             if (typeof renderInstallmentsTable === 'function') {
                 renderInstallmentsTable();
             }
@@ -5243,18 +5247,20 @@
             resetPlanFormState();
             if (preDiagId && Number(preDiagId) > 0) {
                 addServiceFromDiagnosis(String(preDiagId));
-                renderAll();
+                tpCreateRenderAll();
             }
             const listCard = document.getElementById('tpPlanListCard');
             const formWrap = document.getElementById('tpPlanFormWorkspace');
             if (listCard) listCard.style.display = 'none';
             if (formWrap) formWrap.style.display = 'block';
             try {
-                history.replaceState(null, '', window.location.pathname + '?mode=create');
+                const hashSuffix = document.getElementById('tab-treatment-plan-create') ? '#tab-treatment-plan-create' : (window.location.hash || '');
+                history.replaceState(null, '', window.location.pathname + '?mode=create' + hashSuffix);
             } catch (e) { }
             formWrap?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             setTimeout(() => document.getElementById('planNameInput')?.focus(), 80);
         }
+        window.openCreatePlanWorkspace = openCreatePlanWorkspace;
 
         async function openEditPlanWorkspace(planId) {
             if (!planId) return;
@@ -5263,11 +5269,13 @@
             if (listCard) listCard.style.display = 'none';
             if (formWrap) formWrap.style.display = 'block';
             try {
-                history.replaceState(null, '', window.location.pathname + '?planId=' + encodeURIComponent(planId));
+                const hashSuffix = document.getElementById('tab-treatment-plan-create') ? '#tab-treatment-plan-create' : (window.location.hash || '');
+                history.replaceState(null, '', window.location.pathname + '?planId=' + encodeURIComponent(planId) + hashSuffix);
             } catch (e) { }
             await loadPlanIntoForm(planId);
             formWrap?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
+        window.openEditPlanWorkspace = openEditPlanWorkspace;
 
         function closePlanFormWorkspace() {
             const listCard = document.getElementById('tpPlanListCard');
@@ -5275,10 +5283,12 @@
             if (formWrap) formWrap.style.display = 'none';
             if (listCard) listCard.style.display = 'block';
             try {
-                history.replaceState(null, '', window.location.pathname);
+                const hashSuffix = document.getElementById('tab-treatment-plan-create') ? '#tab-treatment-plan-create' : (window.location.hash || '');
+                history.replaceState(null, '', window.location.pathname + hashSuffix);
             } catch (e) { }
             listCard?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
+        window.closePlanFormWorkspace = closePlanFormWorkspace;
 
         async function deletePlanFromList(planId) {
             if (!planId) return;
@@ -5293,7 +5303,7 @@
                 const resp = await fetch(`/api/doctor/treatment-plans/${planId}`, { method: 'DELETE' });
                 const resData = await resp.json().catch(() => ({}));
                 if (!resp.ok || resData.success === false) {
-                    showToast(resData.message || 'Không thể xóa kế hoạch điều trị này.', 'error');
+                    tpCreateShowToast(resData.message || 'Không thể xóa kế hoạch điều trị này.', 'error');
                     return;
                 }
                 const row = document.getElementById(`tp-list-row-${planId}`);
@@ -5311,9 +5321,9 @@
                     tbody.innerHTML = `<tr id="tpListEmptyRow"><td colspan="6" class="text-center py-5"><div class="text-secondary mb-2" style="font-size: 28px;"><i class="bi bi-inbox"></i></div><div class="fw-bold text-dark mb-1">Chưa có kế hoạch điều trị nào</div><div class="small text-muted">Nhấn nút &quot;Tạo thêm&quot; ở góc phải để lập kế hoạch &amp; lộ trình điều trị mới.</div></td></tr>`;
                 }
                 updateTpCreatePagination();
-                showToast('Đã xóa kế hoạch điều trị.', 'warning');
+                tpCreateShowToast('Đã xóa kế hoạch điều trị.', 'warning');
             } catch (e) {
-                showToast('Lỗi kết nối khi xóa kế hoạch điều trị.', 'error');
+                tpCreateShowToast('Lỗi kết nối khi xóa kế hoạch điều trị.', 'error');
             }
         }
 
@@ -5479,7 +5489,7 @@
 
         function autoGenerateInstallments() {
             if (IS_INSTALLMENT_LOCKED) {
-                showToast('Phác đồ đã phát sinh thanh toán, không thể tạo lại lộ trình chia đợt.', 'warning');
+                tpCreateShowToast('Phác đồ đã phát sinh thanh toán, không thể tạo lại lộ trình chia đợt.', 'warning');
                 return;
             }
             const switchEl = document.getElementById('isInstallmentSwitch');
@@ -5567,7 +5577,7 @@
 
         function generateInstallmentsFromStages() {
             if (IS_INSTALLMENT_LOCKED) {
-                showToast('Phác đồ đã phát sinh thanh toán, không thể tạo lại lộ trình chia đợt.', 'warning');
+                tpCreateShowToast('Phác đồ đã phát sinh thanh toán, không thể tạo lại lộ trình chia đợt.', 'warning');
                 return;
             }
             const switchEl = document.getElementById('isInstallmentSwitch');
@@ -5650,7 +5660,7 @@
                 tr.innerHTML = `
                 <td class="text-center fw-bold text-muted">${idx + 1}</td>
                 <td>
-                    <input type="text" class="form-control form-control-sm" value="${escapeHtml(inst.phaseName || '')}"
+                    <input type="text" class="form-control form-control-sm" value="${tpCreateEscapeHtml(inst.phaseName || '')}"
                            ${disabledAttr} onchange="onInstallmentFieldChange(${idx}, 'phaseName', this.value)">
                 </td>
                 <td>
@@ -5663,7 +5673,7 @@
                            ${disabledAttr} onchange="onInstallmentFieldChange(${idx}, 'expectedAmount', Number(this.value)); updateInstallmentTotal();">
                 </td>
                 <td>
-                    <input type="text" class="form-control form-control-sm" value="${escapeHtml(inst.notes || '')}"
+                    <input type="text" class="form-control form-control-sm" value="${tpCreateEscapeHtml(inst.notes || '')}"
                            placeholder="Ghi chú đợt..." ${disabledAttr} onchange="onInstallmentFieldChange(${idx}, 'notes', this.value)">
                 </td>
                 <td class="text-center">
@@ -5884,7 +5894,7 @@
                         switchPlanSubTab('installment', true);
                         const emptyInstMsg = 'Vui lòng thiết lập ít nhất 1 đợt thanh toán khi bật chế độ trả theo đợt.';
                         showInlineBanner(emptyInstMsg, 'error');
-                        showToast(emptyInstMsg, 'error');
+                        tpCreateShowToast(emptyInstMsg, 'error');
                         return;
                     }
                     let instSum = 0;
@@ -5894,7 +5904,7 @@
                             switchPlanSubTab('installment', true);
                             const negInstMsg = 'Số tiền dự kiến từng đợt không được nhỏ hơn 0!';
                             showInlineBanner(negInstMsg, 'error');
-                            showToast(negInstMsg, 'error');
+                            tpCreateShowToast(negInstMsg, 'error');
                             return;
                         }
                         instSum += Math.round(amt);
@@ -5906,7 +5916,7 @@
                             ? `Tổng tiền các đợt thanh toán (${formatMoney(instSum)}) đang vượt quá tổng chi phí phác đồ (${formatMoney(roundedTotal)})!`
                             : `Tổng tiền các đợt thanh toán (${formatMoney(instSum)}) phải bằng đúng tổng chi phí phác đồ (${formatMoney(roundedTotal)})!`;
                         showInlineBanner(mismatchMsg, 'error');
-                        showToast(mismatchMsg, 'error');
+                        tpCreateShowToast(mismatchMsg, 'error');
                         return;
                     }
                     window.CURRENT_INSTALLMENTS.forEach((inst, idx) => {
@@ -5965,16 +5975,25 @@
                 const result = await resp.json().catch(() => ({}));
 
                 if (resp.ok && (result.success || result.data || result.planId)) {
+                    const savedPlanId = result.planId || (result.data && result.data.planId) || EDIT_PLAN_ID;
+                    try {
+                        if (savedPlanId) sessionStorage.setItem('df_saved_tp_id', String(savedPlanId));
+                        sessionStorage.setItem('df_saved_tp_msg', EDIT_PLAN_ID ? '✓ Đã cập nhật kế hoạch điều trị thành công!' : '✓ Đã tạo kế hoạch điều trị thành công!');
+                    } catch (e) {}
                     btnSave.classList.remove('btn-primary');
                     btnSave.classList.add('btn-success');
                     btnSave.innerHTML = '<i class="bi bi-check-lg me-1"></i> Đã lưu thành công!';
 
                     setTimeout(() => {
-                        window.location.href = `/doctor/examination/${CURRENT_VISIT_TOKEN}/treatment-plans/create`;
+                        if (document.getElementById('tab-treatment-plan-create')) {
+                            window.location.href = `/doctor/examination/${CURRENT_VISIT_TOKEN}/diagnoses#tab-treatment-plan-create`;
+                        } else {
+                            window.location.href = `/doctor/examination/${CURRENT_VISIT_TOKEN}/treatment-plans/create`;
+                        }
                     }, 700);
                 } else {
                     const errMsg = 'Lỗi lưu kế hoạch: ' + (result.message || 'Không thể lưu vào cơ sở dữ liệu!');
-                    showToast(errMsg, 'error');
+                    tpCreateShowToast(errMsg, 'error');
                     showInlineBanner(errMsg, 'error');
                     btnSave.disabled = false;
                     btnSave.innerHTML = defaultBtnHtml;
@@ -5982,13 +6001,14 @@
             } catch (err) {
                 console.error('Lỗi khi gửi yêu cầu lưu phác đồ:', err);
                 const connErrMsg = 'Lỗi kết nối máy chủ khi lưu kế hoạch điều trị: ' + err.message;
-                showToast(connErrMsg, 'error');
+                tpCreateShowToast(connErrMsg, 'error');
                 showInlineBanner(connErrMsg, 'error');
                 btnSave.disabled = false;
                 btnSave.innerHTML = defaultBtnHtml;
             }
         }
     </script>
+    </th:block>
     <script>
         (function () {
             function initMainSubnavScroll() {
