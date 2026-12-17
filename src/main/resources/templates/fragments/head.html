@@ -16,6 +16,9 @@
     <meta name="color-scheme" content="light">
     <meta name="format-detection" content="telephone=no">
     <title th:text="${title} + ' | CV-DCMS'">CV-DCMS</title>
+    <link rel="icon" type="image/svg+xml" href="../../static/images/favicon.svg" th:href="@{/images/favicon.svg}">
+    <link rel="icon" type="image/x-icon" href="../../static/favicon.ico" th:href="@{/favicon.ico}">
+    <link rel="shortcut icon" href="../../static/favicon.ico" th:href="@{/favicon.ico}">
     <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}" />
     <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}" />
 
