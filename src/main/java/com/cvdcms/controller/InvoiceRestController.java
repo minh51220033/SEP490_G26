@@ -31,6 +31,12 @@ public class InvoiceRestController {
     private final VisitRepository visitRepository;
     private final UserRepository userRepository;
     private final StaffProfileRepository staffProfileRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.service.VisitPrescriptionStore visitPrescriptionStore;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.repository.PatientProfileRepository patientProfileRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.repository.InvoiceRepository invoiceRepository;
 
     public InvoiceRestController(
             InvoiceService invoiceService,
@@ -87,14 +93,47 @@ public class InvoiceRestController {
     @PostMapping("/preview")
     public ResponseEntity<?> calculatePreview(@RequestBody InvoiceCreateRequestDTO request, HttpSession session) {
         try {
-            if (session != null && session.getAttribute("loggedInUser") instanceof User u && u.getUserId() != null) {
-                Long branchId = request.getBranchId();
-                if (branchId == null && request.getVisitId() != null) {
-                    branchId = visitRepository.findById(request.getVisitId())
-                            .map(v -> v.getBranch().getBranchId()).orElse(null);
+            Long currentUserId = getCurrentUserId(session);
+            Long branchId = request != null ? request.getBranchId() : null;
+            if (branchId == null && request != null && request.getVisitId() != null) {
+                branchId = visitRepository.findById(request.getVisitId())
+                        .map(v -> v.getBranch() != null ? v.getBranch().getBranchId() : null).orElse(null);
+            }
+            if (branchId == null && request != null && request.getPrescriptionId() != null && visitPrescriptionStore != null) {
+                branchId = visitPrescriptionStore.findById(request.getPrescriptionId())
+                        .map(p -> p.getBranch() != null ? p.getBranch().getBranchId() : null).orElse(null);
+            }
+            if (branchId != null) {
+                verifyBranchAccess(currentUserId, branchId);
+            } else if (!userRepository.isSystemAdmin(currentUserId) && request != null && request.getProfileId() != null) {
+                java.util.Set<Long> allowed = new java.util.LinkedHashSet<>(userRepository.findManagedBranchIds(currentUserId));
+                staffProfileRepository.findByUser_UserId(currentUserId)
+                        .ifPresent(staff -> allowed.addAll(staff.getActiveBranchIds()));
+                if (allowed.isEmpty()) {
+                    userRepository.findById(currentUserId)
+                            .map(User::getBranch)
+                            .map(Branch::getBranchId)
+                            .ifPresent(allowed::add);
                 }
-                if (branchId != null) {
-                    verifyBranchAccess(u.getUserId(), branchId);
+                if (allowed.isEmpty()) {
+                    throw new AccessDeniedException("Tài khoản nhân viên chưa được phân công chi nhánh làm việc hợp lệ.");
+                }
+                Long pid = request.getProfileId();
+                boolean inScope = false;
+                if (patientProfileRepository != null) {
+                    inScope = patientProfileRepository.findById(pid)
+                            .map(p -> p.getPreferredBranch() != null && allowed.contains(p.getPreferredBranch().getBranchId()))
+                            .orElse(false);
+                }
+                if (!inScope) {
+                    inScope = visitRepository.findByPatientProfile_ProfileIdOrderByCheckInAtDesc(pid).stream()
+                            .anyMatch(v -> v.getBranch() != null && allowed.contains(v.getBranch().getBranchId()));
+                }
+                if (!inScope && invoiceRepository != null) {
+                    inScope = !invoiceRepository.findInvoicesByPatientAndBranches(pid, new java.util.ArrayList<>(allowed)).isEmpty();
+                }
+                if (!inScope) {
+                    throw new AccessDeniedException("Bạn không có quyền tạm tính hóa đơn cho bệnh nhân thuộc cơ sở khác.");
                 }
             }
             InvoiceCalculationPreviewDTO preview = invoiceService.calculatePreview(request);
@@ -149,7 +188,10 @@ public class InvoiceRestController {
                     "paymentStatus", updated.getPaymentStatus().name()
             ));
         } catch (AccessDeniedException ade) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("success", false, "error", ade.getMessage()));
+            HttpStatus status = (session != null && session.getAttribute("loggedInUser") instanceof User)
+                    ? HttpStatus.FORBIDDEN
+                    : HttpStatus.UNAUTHORIZED;
+            return ResponseEntity.status(status).body(Map.of("success", false, "error", ade.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("success", false, "error", e.getMessage()));
         }

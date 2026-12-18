@@ -377,7 +377,7 @@
                 </a>
             </div>
 
-            <div class="alert alert-success rounded-3 shadow-xs py-2 px-3 mb-2 d-flex align-items-center gap-2" style="font-size: 12.5px;" th:if="${successMessage}">
+            <div data-cv-toast-source="true" class="d-none" th:if="${successMessage}">
                 <i class="bi bi-check-circle-fill"></i>
                 <span th:text="${successMessage}"></span>
             </div>
@@ -1486,5 +1486,6 @@
         applyMyAttFilter();
     })();
 </script>
+<script th:src="@{/js/admin-ux-feedback.js(v='20261217-2')}"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 
 <head th:replace="~{fragments/head :: head('Kiểm duyệt bình luận')}"></head>
 
-<body class="app-body account-page-body staff-page-body">
+<body class="app-body account-page-body staff-page-body cv-icon-actions">
 
     <div class="app-shell">
 
@@ -18,9 +18,10 @@
                 <th:block th:replace="~{fragments/table_style :: tableStyle}"></th:block>
                 <link rel="stylesheet" th:href="@{/css/staff.css}">
                 <link rel="stylesheet" th:href="@{/css/account.css}">
+                <link rel="stylesheet" th:href="@{/css/admin-icon-actions.css(v='20261217')}">
 
                 <!-- THÔNG BÁO FLASH -->
-                <div th:if="${commentSuccess != null}" class="alert alert-success alert-dismissible fade show d-flex align-items-center py-2 px-3 mb-0" role="alert">
+                <div th:if="${commentSuccess != null}" data-cv-toast-source="true" class="d-none">
                     <i class="bi bi-check-circle-fill me-2 fs-5"></i>
                     <span th:text="${commentSuccess}">Thao tác thành công!</span>
                     <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
@@ -272,7 +273,7 @@
                                 <th data-col="status" style="min-width: 160px;">
                                     <div class="dv-th-inner"><span>Trạng thái</span></div>
                                 </th>
-                                <th data-col="actions" class="text-center" style="min-width: 360px;">
+                                <th data-col="actions" class="text-center" style="min-width: 145px;">
                                     <div class="dv-th-inner justify-content-center"><span>Nút ấn nhanh</span></div>
                                 </th>
                                 <th class="dv-floating-actions-track"></th>
@@ -343,7 +344,7 @@
                                 </td>
 
                                 <!-- 7. Cột Thao tác tĩnh (3 nút chuẩn kích thước 112px như Quản lý tài khoản) -->
-                                <td data-col="actions" class="text-center" style="min-width: 360px;">
+                                <td data-col="actions" class="text-center" style="min-width: 145px;">
                                     <div class="dv-actions-cell-always" onclick="event.stopPropagation()">
                                         <!-- Nút 1: Xem trên bài viết (dv-equal-btn-primary) -->
                                         <!-- [ROLE:ADMIN | admin/comments/list.html] [CMT-06] [Button] Xem bài | [Nối BE: GET '/news/' + ${comment.news.slug}] -->
@@ -693,5 +694,6 @@
         });
     });
     </script>
+    <script th:src="@{/js/admin-ux-feedback.js(v='20261217-3')}"></script>
 </body>
 </html>

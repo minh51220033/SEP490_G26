@@ -18,6 +18,8 @@ public class OperationalReportDTO {
     private long cancelledVisits = 0;
     private long waitingVisits = 0;
     private long inExamVisits = 0;
+    private long waitingParaclinicalVisits = 0;
+    private long waitingResultVisits = 0;
     private long inTreatmentVisits = 0;
     private long waitingPaymentVisits = 0;
     private double completionRate = 0.0;

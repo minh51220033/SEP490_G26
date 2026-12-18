@@ -176,6 +176,7 @@ public class WorkShiftController {
                     .orElse(shiftCode);
             workShiftService.update(id, lockedCode, shiftName, startTime, endTime);
             ra.addFlashAttribute("successMessage", "Cập nhật ca thành công.");
+            ra.addFlashAttribute("highlightId", "shift-" + id);
         } catch (IllegalArgumentException | IllegalStateException e) {
             ra.addFlashAttribute("errorMessage", e.getMessage());
         }
@@ -196,6 +197,7 @@ public class WorkShiftController {
             ra.addFlashAttribute("successMessage",
                     "Ca '" + s.getShiftName() + "' đã được " +
                     (Boolean.TRUE.equals(s.getIsActive()) ? "bật" : "tắt") + ".");
+            ra.addFlashAttribute("highlightId", "shift-" + id);
         } catch (IllegalArgumentException | IllegalStateException e) {
             ra.addFlashAttribute("errorMessage", e.getMessage());
         }
@@ -229,6 +231,7 @@ public class WorkShiftController {
         try {
             workShiftService.updateSessionWindow(id, startTime, endTime);
             ra.addFlashAttribute("successMessage", "Cập nhật khung giờ ca khám và đồng bộ ca làm thành công.");
+            ra.addFlashAttribute("highlightId", "window-" + id);
         } catch (IllegalArgumentException | IllegalStateException e) {
             ra.addFlashAttribute("errorMessage", e.getMessage());
         }
@@ -252,6 +255,7 @@ public class WorkShiftController {
             };
             ra.addFlashAttribute("successMessage",
                     label + " đã được " + (Boolean.TRUE.equals(w.getIsActive()) ? "bật nhận lịch hẹn" : "tắt nhận lịch hẹn") + ".");
+            ra.addFlashAttribute("highlightId", "window-" + id);
         } catch (IllegalArgumentException | IllegalStateException e) {
             ra.addFlashAttribute("errorMessage", e.getMessage());
         }

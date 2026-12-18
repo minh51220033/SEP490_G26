@@ -66,12 +66,12 @@
                             <i class="bi bi-arrow-left"></i> Quay lại
                         </a>
                         <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-4] [Link] In hóa đơn | [Nối BE: GET /invoices/{id}/print -> InvoicePageController#printInvoice() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice, FinancialTransaction] -->
-                        <a th:href="@{/invoices/{id}/print(id=${invoice.invoiceId})}" target="_blank" class="inv-btn inv-btn-outline">
+                        <a th:href="@{/invoices/{id}/print(id=${idCodec.encodeInvoice(invoice.invoiceId)})}" target="_blank" class="inv-btn inv-btn-outline">
                             <i class="bi bi-printer"></i> In hóa đơn
                         </a>
                         <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-5] [Link] Điều chỉnh / Hủy | [Nối BE: GET /invoices/{id}/adjust -> InvoicePageController#adjustInvoiceForm() -> InvoiceServiceImpl#getInvoiceWithDetails() & getInvoiceAuditLogs() | Invoice, InvoiceAuditLogView] -->
                         <a th:if="${invoice.status.name() != 'CANCELLED'}"
-                           th:href="@{/invoices/{id}/adjust(id=${invoice.invoiceId})}" class="inv-btn inv-btn-outline">
+                           th:href="@{/invoices/{id}/adjust(id=${idCodec.encodeInvoice(invoice.invoiceId)})}" class="inv-btn inv-btn-outline">
                             <i class="bi bi-pencil-square"></i> Điều chỉnh / Hủy
                         </a>
                         <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-6] [Nút] Thu tiền | [Thuần FE: gọi openInvoiceQuickPayModal() mở modal #quickPayModal, tải preview phân bổ FIFO và khởi tạo VietQrPaymentBox] -->
@@ -341,7 +341,7 @@
                                     <tr th:each="p : ${payments}">
                                         <td>
                                             <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-7] [Link] Mã phiếu thu (In biên lai) | [Nối BE: GET /payments/{id}/receipt -> PaymentPageController#printReceipt() -> PaymentServiceImpl#getPaymentById() & PaymentAllocationServiceImpl#getAllocationsByPaymentId() | FinancialTransaction, PaymentAllocationDTO] -->
-                                            <a th:href="@{/payments/{id}/receipt(id=${p.paymentId})}" target="_blank"
+                                            <a th:href="@{/payments/{id}/receipt(id=${idCodec.encodePayment(p.paymentId)})}" target="_blank"
                                                class="fw-bold text-primary text-decoration-none" th:text="${p.paymentCode}">TT1001</a>
                                         </td>
                                         <td class="text-nowrap" th:text="${#temporals.format(p.paidAt, 'dd/MM/yyyy HH:mm')}">24/10/2026</td>
@@ -364,7 +364,7 @@
                                                     <i class="bi bi-list-check"></i> Phân bổ
                                                 </button>
                                                 <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-9] [Link] Icon máy in (In phiếu thu) | [Nối BE: GET /payments/{id}/receipt -> PaymentPageController#printReceipt() -> PaymentServiceImpl#getPaymentById() & PaymentAllocationServiceImpl#getAllocationsByPaymentId() | FinancialTransaction, PaymentAllocationDTO] -->
-                                                <a th:href="@{/payments/{id}/receipt(id=${p.paymentId})}" target="_blank"
+                                                <a th:href="@{/payments/{id}/receipt(id=${idCodec.encodePayment(p.paymentId)})}" target="_blank"
                                                    class="inv-btn inv-btn-sm inv-btn-outline" title="In phiếu thu">
                                                     <i class="bi bi-printer"></i>
                                                 </a>
@@ -532,7 +532,7 @@
                                              th:text="${#numbers.formatDecimal(dep, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</div>
                                     </div>
                                     <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-11] [Link] Nạp tạm ứng | [Nối BE: GET /payments/deposits/create?profileId=... -> PaymentPageController#createDepositForm() -> PaymentServiceImpl#getPatientDepositHistory() | PatientProfile, FinancialTransaction] -->
-                                    <a th:href="@{/payments/deposits/create(profileId=${invoice.patientProfile.profileId})}"
+                                    <a th:href="@{/payments/deposits/create(profileId=${idCodec.encodePatient(invoice.patientProfile.profileId)})}"
                                        class="inv-btn inv-btn-sm inv-btn-tonal">
                                         <i class="bi bi-wallet2"></i> Nạp tạm ứng
                                     </a>
@@ -600,7 +600,7 @@
             <!-- [ROLE:KE_TOAN | finance/invoices/detail] [IND-14] [Form] Biểu mẫu ghi nhận thanh toán viện phí (#quickPayForm) | [Nối BE: POST /payments/create -> PaymentPageController#processPayment() -> PaymentServiceImpl#processPayment() | PaymentRequestDTO, FinancialTransaction, Invoice] -->
             <form id="quickPayForm" th:action="@{/payments/create}" method="post" novalidate>
                 <input type="hidden" name="returnUrl"
-                       th:value="${returnUrl != null and !returnUrl.isBlank() ? '/invoices/' + invoice.invoiceId + '?returnUrl=' + returnUrl : '/invoices/' + invoice.invoiceId}">
+                       th:value="${returnUrl != null and !returnUrl.isBlank() ? '/invoices/' + idCodec.encodeInvoice(invoice.invoiceId) + '?returnUrl=' + returnUrl : '/invoices/' + idCodec.encodeInvoice(invoice.invoiceId)}">
                 <input type="hidden" id="quickPayIdempotencyKey" name="idempotencyKey">
                 <div class="modal-header bg-primary text-white">
                     <h5 class="modal-title" id="quickPayModalLabel">

@@ -251,7 +251,7 @@
                                                  th:text="${p.patientProfile != null and p.patientProfile.fullName != null and !p.patientProfile.fullName.isEmpty() ? #strings.substring(p.patientProfile.fullName, 0, 1).toUpperCase() : 'BN'}">BN</div>
                                             <div>
                                                 <!-- [ROLE:KE_TOAN | finance/payments/deposits] [DEP-9] [Link] Tên bệnh nhân (Mở trang nạp thêm tạm ứng) | [Nối BE: GET /payments/deposits/create?profileId={profileId} -> PaymentPageController#createDepositForm() -> PaymentServiceImpl#getPatientDepositHistory() | PatientProfile, FinancialTransaction] -->
-                                                <a th:href="@{/payments/deposits/create(profileId=${p.patientProfile?.profileId})}" class="fw-bold text-dark text-decoration-none" style="font-size: 13.5px;" th:text="${p.patientProfile?.fullName}" title="Xem nộp thêm tạm ứng cho bệnh nhân này">Nguyễn Văn An</a>
+                                                <a th:href="@{/payments/deposits/create(profileId=${p.patientProfile != null ? idCodec.encodePatient(p.patientProfile.profileId) : ''})}" class="fw-bold text-dark text-decoration-none" style="font-size: 13.5px;" th:text="${p.patientProfile?.fullName}" title="Xem nộp thêm tạm ứng cho bệnh nhân này">Nguyễn Văn An</a>
                                                 <div class="small text-muted">
                                                     <span class="badge bg-light text-secondary border font-monospace px-2 py-1" th:text="${p.patientProfile?.patientCode}">BN0001</span>
                                                     <span th:if="${p.patientProfile?.phoneNumber != null}" th:text="' • ' + ${p.patientProfile?.phoneNumber}"></span>
@@ -311,12 +311,12 @@
                                     <td data-column-key="actions" data-column-action="true" class="text-center">
                                         <div class="fin-table-actions">
                                             <!-- [ROLE:KE_TOAN | finance/payments/deposits] [DEP-10] [Nút] In phiếu (Xem chi tiết & In phiếu thu tạm ứng) | [Nối BE: GET /payments/{id}/receipt -> PaymentPageController#printReceipt() -> PaymentServiceImpl#getPaymentById() | FinancialTransaction] -->
-                                            <a th:href="@{/payments/{id}/receipt(id=${p.paymentId})}" target="_blank"
+                                            <a th:href="@{/payments/{id}/receipt(id=${idCodec.encodePayment(p.paymentId)})}" target="_blank"
                                                class="fin-table-btn fin-table-btn-print" title="Xem chi tiết &amp; In phiếu thu">
                                                 <i class="bi bi-printer"></i> <span>In phiếu</span>
                                             </a>
                                             <!-- [ROLE:KE_TOAN | finance/payments/deposits] [DEP-11] [Nút] Nộp thêm tiền tạm ứng (icon +) | [Nối BE: GET /payments/deposits/create?profileId={profileId} -> PaymentPageController#createDepositForm() -> PaymentServiceImpl#getPatientDepositHistory() | PatientProfile, FinancialTransaction] -->
-                                            <a th:if="${p.patientProfile != null}" th:href="@{/payments/deposits/create(profileId=${p.patientProfile.profileId})}"
+                                            <a th:if="${p.patientProfile != null}" th:href="@{/payments/deposits/create(profileId=${idCodec.encodePatient(p.patientProfile.profileId)})}"
                                                class="fin-table-btn fin-table-btn-pay fin-table-btn-icon"
                                                title="Nộp thêm tiền tạm ứng cho bệnh nhân này">
                                                 <i class="bi bi-plus-circle"></i>
@@ -448,7 +448,7 @@
             if (data && data.length > 0) {
                 // [ROLE:KE_TOAN | finance/payments/deposits] [DEP-18] [Link] Chọn bệnh nhân (render động trong danh sách kết quả tìm kiếm) | [Nối BE: GET /payments/deposits/create?profileId={profileId} -> PaymentPageController#createDepositForm() -> PaymentServiceImpl#getPatientDepositHistory() | PatientProfile, FinancialTransaction]
                 resultsEl.innerHTML = data.map(p => `
-                    <a href="/payments/deposits/create?profileId=${p.profileId}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                    <a href="/payments/deposits/create?profileId=${encodeURIComponent(p.patientToken || '')}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
                         <div>
                             <strong>${p.fullName}</strong> (${p.patientCode})
                             <div class="small text-muted">SĐT: ${p.phoneNumber || 'N/A'} - Giới tính: ${p.gender || 'N/A'}</div>

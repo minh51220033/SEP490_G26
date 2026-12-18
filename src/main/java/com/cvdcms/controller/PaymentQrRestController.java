@@ -84,9 +84,7 @@ public class PaymentQrRestController {
             }
         }
 
-        boolean isMultiBranch = (activeBranchIds == null || activeBranchIds.isEmpty())
-                && userRepository.findById(userId).map(u -> u.getBranch() == null).orElse(false);
-        if (!isMultiBranch && (activeBranchIds == null || activeBranchIds.isEmpty() || !activeBranchIds.contains(targetBranchId))) {
+        if (activeBranchIds.isEmpty() || !activeBranchIds.contains(targetBranchId)) {
             throw new AccessDeniedException("Bạn không có quyền truy cập dữ liệu tài chính tại chi nhánh ID: " + targetBranchId);
         }
     }
@@ -145,6 +143,13 @@ public class PaymentQrRestController {
                 return ResponseEntity.ok(PaymentQrInfoDTO.builder()
                         .success(false)
                         .errorMessage("Chi nhánh yêu cầu (ID: " + branchId + ") mâu thuẫn với chi nhánh của hóa đơn (ID: " + invBranchId + ").")
+                        .build());
+            }
+            if (profileId != null && inv.getPatientProfile() != null
+                    && !profileId.equals(inv.getPatientProfile().getProfileId())) {
+                return ResponseEntity.ok(PaymentQrInfoDTO.builder()
+                        .success(false)
+                        .errorMessage("Hồ sơ bệnh nhân không khớp với hóa đơn yêu cầu.")
                         .build());
             }
             effectiveBranchId = invBranchId;

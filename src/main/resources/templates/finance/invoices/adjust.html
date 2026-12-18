@@ -26,7 +26,7 @@
                 </div>
                 <div>
                     <!-- [ROLE:KE_TOAN | finance/invoices/adjust] [INA-2] [Link] Quay lại chi tiết hóa đơn | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice] -->
-                    <a th:href="@{/invoices/{id}(id=${invoice.invoiceId})}" class="fin-btn fin-btn-outline">
+                    <a th:href="@{/invoices/{id}(id=${idCodec.encodeInvoice(invoice.invoiceId)})}" class="fin-btn fin-btn-outline">
                         <i class="bi bi-arrow-left"></i> Quay lại chi tiết hóa đơn
                     </a>
                 </div>
@@ -40,7 +40,7 @@
 
                         <!-- [ROLE:KE_TOAN | finance/invoices/adjust] [INA-3] [Form] Biểu mẫu điều chỉnh giảm giá và phụ thu hóa đơn (#invoiceAdjustmentForm) | [Nối BE: POST /invoices/{id}/adjust -> InvoicePageController#saveAdjustment() -> InvoiceServiceImpl#adjustInvoice() | InvoiceAdjustmentRequestDTO, Invoice, SystemAuditLog] -->
                         <form id="invoiceAdjustmentForm"
-                              th:action="@{/invoices/{id}/adjust(id=${invoice.invoiceId})}" method="post"
+                              th:action="@{/invoices/{id}/adjust(id=${idCodec.encodeInvoice(invoice.invoiceId)})}" method="post"
                               th:data-service-total="${invoice.totalServiceAmount}"
                               th:data-medicine-total="${invoice.totalMedicineAmount}"
                               th:data-promo-discount="${invoice.promotionDiscount}"
@@ -91,7 +91,7 @@
                                     <i class="bi bi-check-lg"></i> Xác nhận lưu điều chỉnh
                                 </button>
                                 <!-- [ROLE:KE_TOAN | finance/invoices/adjust] [INA-5] [Link] Hủy bỏ | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice] -->
-                                <a th:href="@{/invoices/{id}(id=${invoice.invoiceId})}" class="fin-btn fin-btn-outline">Hủy bỏ</a>
+                                <a th:href="@{/invoices/{id}(id=${idCodec.encodeInvoice(invoice.invoiceId)})}" class="fin-btn fin-btn-outline">Hủy bỏ</a>
                             </div>
                         </form>
 
@@ -104,7 +104,7 @@
                             Thao tác hủy hóa đơn sẽ chuyển trạng thái hóa đơn thành <strong>CANCELLED</strong>, đồng thời hoàn trả lại điểm loyalty và mã voucher (nếu có) cho bệnh nhân.
                         </p>
                         <!-- [ROLE:KE_TOAN | finance/invoices/adjust] [INA-6] [Form] Biểu mẫu hủy hóa đơn | [Nối BE: POST /invoices/{id}/cancel -> InvoicePageController#cancelInvoice() -> InvoiceServiceImpl#cancelInvoice() | Invoice, SystemAuditLog] -->
-                        <form th:action="@{/invoices/{id}/cancel(id=${invoice.invoiceId})}" method="post"
+                        <form th:action="@{/invoices/{id}/cancel(id=${idCodec.encodeInvoice(invoice.invoiceId)})}" method="post"
                               onsubmit="return confirm('Bạn có chắc chắn muốn hủy hóa đơn này? Thao tác không thể hoàn tác.');">
                             <div class="mb-3">
                                 <label for="cancelReason" class="form-label fw-bold text-danger">Lý do hủy hóa đơn <span class="text-danger">*</span></label>

@@ -45,26 +45,26 @@
                     <!-- [ROLE:KE_TOAN | finance/payroll/detail] [PRDT-3] [Link] Danh sách | [Nối BE: GET /payroll -> PayrollPageController#listPeriods() -> PayrollServiceImpl#getPeriods() | PayrollPeriodView] -->
                     <a th:href="@{/payroll}" class="fin-btn fin-btn-outline"><i class="bi bi-arrow-left"></i> Danh sách</a>
                     <!-- [ROLE:KE_TOAN | finance/payroll/detail] [PRDT-4] [Link] Xuất file Excel | [Nối BE: GET /payroll/{id}/export -> PayrollPageController#exportPayrollPeriodExcel() -> PayrollServiceImpl#getPeriodDetail(), getPeriodItems() | PayrollPeriodView, PayrollItemView] -->
-                    <a th:href="@{/payroll/{id}/export(id=${period.periodId})}" class="btn btn-success d-inline-flex align-items-center gap-1 shadow-sm" title="T&#7843;i xu&#7889;ng b&#7843;ng t&#237;nh Excel"><i class="bi bi-file-earmark-excel"></i> Xu&#7845;t file Excel</a>
+                    <a th:href="@{/payroll/{id}/export(id=${idCodec.encodePayroll(period.periodId)})}" class="btn btn-success d-inline-flex align-items-center gap-1 shadow-sm" title="T&#7843;i xu&#7889;ng b&#7843;ng t&#237;nh Excel"><i class="bi bi-file-earmark-excel"></i> Xu&#7845;t file Excel</a>
 
                     <!-- DRAFT Actions -->
                     <th:block th:if="${period.status.name() == 'DRAFT'}">
                         <!-- [ROLE:KE_TOAN | finance/payroll/detail] [PRDT-5] [Form] Tính lại dữ liệu bảng lương | [Nối BE: POST /payroll/{id}/recalculate -> PayrollPageController#recalculatePeriod() -> PayrollServiceImpl#recalculatePeriod() | Payroll, ServiceCommissionServiceImpl] -->
-                        <form th:action="@{/payroll/{id}/recalculate(id=${period.periodId})}" method="post" class="d-inline">
+                        <form th:action="@{/payroll/{id}/recalculate(id=${idCodec.encodePayroll(period.periodId)})}" method="post" class="d-inline">
                             <!-- [ROLE:KE_TOAN | finance/payroll/detail] [PRDT-6] [Nút] Tính lại dữ liệu | [Nối BE: POST /payroll/{id}/recalculate -> PayrollPageController#recalculatePeriod() -> PayrollServiceImpl#recalculatePeriod() | Payroll, ServiceCommissionServiceImpl] -->
                             <button type="submit" class="fin-btn fin-btn-outline" title="Cập nhật lại nhân viên và khấu trừ tạm ứng mới nhất">
                                 <i class="bi bi-arrow-clockwise"></i> Tính lại dữ liệu
                             </button>
                         </form>
                         <!-- [ROLE:KE_TOAN | finance/payroll/detail] [PRDT-7] [Form] Trình duyệt bảng lương | [Nối BE: POST /payroll/{id}/submit -> PayrollPageController#submitPeriod() -> PayrollServiceImpl#submitPeriod() | Payroll] -->
-                        <form th:action="@{/payroll/{id}/submit(id=${period.periodId})}" method="post" class="d-inline">
+                        <form th:action="@{/payroll/{id}/submit(id=${idCodec.encodePayroll(period.periodId)})}" method="post" class="d-inline">
                             <!-- [ROLE:KE_TOAN | finance/payroll/detail] [PRDT-8] [Nút] Trình Admin duyệt | [Nối BE: POST /payroll/{id}/submit -> PayrollPageController#submitPeriod() -> PayrollServiceImpl#submitPeriod() | Payroll] -->
                             <button type="submit" class="fin-btn fin-btn-primary" onclick="return confirm('Bạn có chắc chắn muốn trình duyệt bảng lương này lên Quản trị viên?')">
                                 <i class="bi bi-send-check"></i> Trình Admin duyệt
                             </button>
                         </form>
                         <!-- [ROLE:KE_TOAN | finance/payroll/detail] [PRDT-9] [Form] Xóa bản nháp bảng lương | [Nối BE: POST /payroll/{id}/delete -> PayrollPageController#deletePeriod() -> PayrollServiceImpl#deleteDraftPeriod() | Payroll] -->
-                        <form th:action="@{/payroll/{id}/delete(id=${period.periodId})}" method="post" class="d-inline">
+                        <form th:action="@{/payroll/{id}/delete(id=${idCodec.encodePayroll(period.periodId)})}" method="post" class="d-inline">
                             <!-- [ROLE:KE_TOAN | finance/payroll/detail] [PRDT-10] [Nút] Xóa nháp | [Nối BE: POST /payroll/{id}/delete -> PayrollPageController#deletePeriod() -> PayrollServiceImpl#deleteDraftPeriod() | Payroll] -->
                             <button type="submit" class="btn btn-outline-danger btn-sm" onclick="return confirm('Bạn có chắc chắn muốn xóa bản nháp bảng lương này?')">
                                 <i class="bi bi-trash"></i> Xóa nháp
@@ -75,7 +75,7 @@
                     <!-- SUBMITTED Actions (Admin only) -->
                     <th:block th:if="${period.status.name() == 'SUBMITTED' and isAdmin}">
                         <!-- [ROLE:KE_TOAN | finance/payroll/detail] [PRDT-11] [Form] Phê duyệt bảng lương | [Nối BE: POST /payroll/{id}/approve -> PayrollPageController#approvePeriod() -> PayrollServiceImpl#approvePeriod() | Payroll] -->
-                        <form th:action="@{/payroll/{id}/approve(id=${period.periodId})}" method="post" class="d-inline">
+                        <form th:action="@{/payroll/{id}/approve(id=${idCodec.encodePayroll(period.periodId)})}" method="post" class="d-inline">
                             <!-- [ROLE:KE_TOAN | finance/payroll/detail] [PRDT-12] [Nút] Phê duyệt bảng lương | [Nối BE: POST /payroll/{id}/approve -> PayrollPageController#approvePeriod() -> PayrollServiceImpl#approvePeriod() | Payroll] -->
                             <button type="submit" class="fin-btn fin-btn-primary" onclick="return confirm('Phê duyệt bảng lương này?')">
                                 <i class="bi bi-check2-circle"></i> Phê duyệt bảng lương
@@ -278,7 +278,7 @@
                             <td data-column-key="actions" class="text-center" th:if="${period.status.name() == 'DRAFT'}">
                                 <!-- [ROLE:KE_TOAN | finance/payroll/detail] [PRDT-19] [Nút] Sửa dòng lương (Icon bút chì) | [Thuần FE: gọi openEditItemModalFromButton(this) mở modal #editItemModal điều chỉnh thưởng/giảm trừ] -->
                                 <button type="button" class="btn btn-sm btn-outline-primary"
-                                        th:data-item-id="${it.itemId}"
+                                        th:data-item-id="${idCodec.encodePayrollItem(it.itemId)}"
                                         th:data-staff-name="${it.staff.fullName}"
                                         th:data-bonus="${it.bonusAmount}"
                                         th:data-deduction="${it.deductionAmount}"
@@ -309,7 +309,7 @@
         <!-- [ROLE:KE_TOAN | finance/payroll/detail] [PRDT-20] [Form] Điều chỉnh thưởng / giảm trừ dòng lương | [Nối BE: POST /payroll/items/{itemId}/update -> PayrollPageController#updateItem() -> PayrollServiceImpl#updateItem() | PayrollItemUpdateDTO, Payroll] -->
         <form id="editItemForm" method="post">
             <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
-            <input type="hidden" name="periodId" th:value="${period.periodId}">
+            <input type="hidden" name="periodId" th:value="${idCodec.encodePayroll(period.periodId)}">
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title"><i class="bi bi-pencil-square text-primary me-2"></i>Điều chỉnh lương: <span id="mStaffName" class="text-primary"></span></h5>
@@ -345,7 +345,7 @@
 <div class="modal fade" id="rejectModal" tabindex="-1" aria-hidden="true" th:if="${isAdmin}">
     <div class="modal-dialog modal-dialog-centered">
         <!-- [ROLE:KE_TOAN | finance/payroll/detail] [PRDT-24] [Form] Từ chối duyệt / trả về chỉnh sửa bảng lương | [Nối BE: POST /payroll/{id}/reject -> PayrollPageController#rejectPeriod() -> PayrollServiceImpl#rejectPeriod() | Payroll] -->
-        <form th:action="@{/payroll/{id}/reject(id=${period.periodId})}" method="post">
+        <form th:action="@{/payroll/{id}/reject(id=${idCodec.encodePayroll(period.periodId)})}" method="post">
             <div class="modal-content">
                 <div class="modal-header bg-danger text-white">
                     <h5 class="modal-title"><i class="bi bi-x-circle-fill me-2"></i>Từ chối duyệt bảng lương</h5>
@@ -375,7 +375,7 @@
 <div class="modal fade" id="payModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <!-- [ROLE:KE_TOAN | finance/payroll/detail] [PRDT-28] [Form] Xác nhận chi trả bảng lương | [Nối BE: POST /payroll/{id}/pay -> PayrollPageController#payPeriod() -> PayrollServiceImpl#payPeriod() | Payroll, FinancialTransaction, RefundMethod] -->
-        <form th:action="@{/payroll/{id}/pay(id=${period.periodId})}" method="post">
+        <form th:action="@{/payroll/{id}/pay(id=${idCodec.encodePayroll(period.periodId)})}" method="post">
             <div class="modal-content">
                 <div class="modal-header bg-success text-white">
                     <h5 class="modal-title"><i class="bi bi-cash-coin me-2"></i>Xác nhận chi trả bảng lương</h5>

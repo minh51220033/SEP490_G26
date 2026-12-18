@@ -428,13 +428,20 @@ public class ProfileController {
             @RequestParam(value = "profileRef", required = false) String profileRef,
             @RequestParam(value = "profileId", required = false) Long profileId,
             HttpSession session,
-            Model model) {
+            Model model,
+            RedirectAttributes redirectAttributes) {
 
         User user = getLoggedInUser(session);
 
         if (user == null) {
             session.invalidate();
             return "redirect:/login";
+        }
+
+        // Nhân sự / Admin chỉnh sửa Email & SĐT trực tiếp qua Modal tại /profile
+        if (!isPatientUser(user)) {
+            redirectAttributes.addFlashAttribute("openEditContactModal", true);
+            return "redirect:/profile";
         }
 
         loadEditProfileData(user, resolveProfileId(profileRef, profileId), session, model);
@@ -453,6 +460,11 @@ public class ProfileController {
 
         if (user == null) {
             return "redirect:/login";
+        }
+
+        if (!isPatientUser(user)) {
+            redirectAttributes.addFlashAttribute("openEditContactModal", true);
+            return "redirect:/profile";
         }
 
         if (profileId != null) {

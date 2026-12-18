@@ -175,7 +175,7 @@
                         <tr th:each="p : ${payments}">
                             <td data-column-key="payment_code">
                                 <!-- [ROLE:KE_TOAN | finance/payments/list] [PAY-6] [Link] Mã phiếu thu (Mở in phiếu thu) | [Nối BE: GET /payments/{id}/receipt -> PaymentPageController#printReceipt() -> PaymentServiceImpl#getPaymentById(), PaymentAllocationServiceImpl#getAllocationsByPaymentId() | FinancialTransaction, PaymentAllocationDTO] -->
-                                <a th:href="@{/payments/{id}/receipt(id=${p.paymentId})}" target="_blank"
+                                <a th:href="@{/payments/{id}/receipt(id=${idCodec.encodePayment(p.paymentId)})}" target="_blank"
                                    class="fw-bold text-success text-decoration-none" th:text="${p.paymentCode}">TT10001</a>
                             </td>
                             <td data-column-key="paid_at">
@@ -192,7 +192,7 @@
                             </td>
                             <td data-column-key="invoice_code">
                                 <!-- [ROLE:KE_TOAN | finance/payments/list] [PAY-7] [Link] Mã hóa đơn liên kết (Xem chi tiết hóa đơn) | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice] -->
-                                <a th:if="${p.invoice != null}" th:href="@{/invoices/{id}(id=${p.invoice.invoiceId})}"
+                                <a th:if="${p.invoice != null}" th:href="@{/invoices/{id}(id=${idCodec.encodeInvoice(p.invoice.invoiceId)})}"
                                    class="text-primary fw-bold text-decoration-none" th:text="${p.invoice.invoiceCode}">HD123456</a>
                                 <span th:if="${p.invoice == null}" class="text-muted small">-</span>
                             </td>
@@ -209,7 +209,7 @@
                             <td data-column-key="cashier" th:text="${p.cashier != null ? p.cashier.fullName : '-'}">Nguyễn Thu Ngân</td>
                             <td data-column-key="actions" data-column-action="true" class="text-center">
                                 <!-- [ROLE:KE_TOAN | finance/payments/list] [PAY-8] [Nút] In phiếu (In phiếu thu viện phí) | [Nối BE: GET /payments/{id}/receipt -> PaymentPageController#printReceipt() -> PaymentServiceImpl#getPaymentById(), PaymentAllocationServiceImpl#getAllocationsByPaymentId() | FinancialTransaction, PaymentAllocationDTO] -->
-                                <a th:href="@{/payments/{id}/receipt(id=${p.paymentId})}" target="_blank"
+                                <a th:href="@{/payments/{id}/receipt(id=${idCodec.encodePayment(p.paymentId)})}" target="_blank"
                                    class="fin-table-btn fin-table-btn-print" title="In phi&#7871;u thu vi&#7879;n ph&#237;">
                                     <i class="bi bi-printer"></i> <span>In phi&#7871;u</span>
                                 </a>

@@ -154,7 +154,7 @@
                                 <a th:href="${recordBasePath + '/' + p.id}" class="btn btn-sm btn-outline-primary" title="Xem hồ sơ chi tiết">
                                     <i class="bi bi-eye"></i> Chi tiết
                                 </a>
-                                <a th:href="@{/payments/dashboard(patientId=${p.id})}" class="btn btn-sm btn-outline-success" title="Dashboard tài chính">
+                                <a th:href="@{/payments/patient/{id}(id=${idCodec.encodePatient(p.id)})}" class="btn btn-sm btn-outline-success" title="Dashboard tài chính">
                                     <i class="bi bi-wallet2"></i>
                                 </a>
                             </div>

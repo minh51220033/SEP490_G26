@@ -22,4 +22,12 @@ public interface ReportService {
     long countWaitingPatients(Collection<Long> branchIds, LocalDate date);
 
     long countNewPatients(Collection<Long> branchIds, LocalDate startDate, LocalDate endDate);
+
+    default long countWaitingPaymentVisits(Collection<Long> branchIds) {
+        return 0L;
+    }
+
+    default long countPendingSalaryAdvances(Collection<Long> branchIds) {
+        return 0L;
+    }
 }

@@ -3,7 +3,7 @@
 
 <head th:replace="~{fragments/head :: head('Chấm công toàn chi nhánh')}"></head>
 
-<body class="app-body staff-page-body branch-attendance-body">
+<body class="app-body staff-page-body branch-attendance-body cv-icon-actions">
 
     <div class="app-shell">
 
@@ -18,6 +18,7 @@
                 <th:block th:replace="~{fragments/table_style :: tableStyle}"></th:block>
                 <link rel="stylesheet" th:href="@{/css/staff.css}">
                 <link rel="stylesheet" th:href="@{/css/attendance.css}">
+                <link rel="stylesheet" th:href="@{/css/admin-icon-actions.css(v='20261217')}">
 
 
 
@@ -291,7 +292,7 @@
                                 <th data-col="worked" class="text-end" style="min-width: 155px;">
                                     <div class="dv-th-inner justify-content-end"><span>Tổng thời gian làm</span></div>
                                 </th>
-                                <th data-col="actions" class="text-center" style="min-width: 180px;">
+                                <th data-col="actions" class="text-center" style="min-width: 120px;">
                                     <div class="dv-th-inner justify-content-center"><span>Thao tác</span></div>
                                 </th>
                                 <th class="dv-floating-actions-track"></th>
@@ -375,11 +376,11 @@
                                 </td>
 
                                 <!-- 8. Cột Thao tác tĩnh -->
-                                <td data-col="actions" class="text-center" style="min-width: 180px;">
+                                <td data-col="actions" class="text-center" style="min-width: 120px;">
                                     <div class="dv-actions-cell-always justify-content-center" onclick="event.stopPropagation()">
                                         <button type="button"
                                                 class="dv-equal-btn-primary btn-view-staff-att"
-                                                style="width: 88px !important; height: 32px !important; font-size: 12px !important; border-radius: 6px !important;"
+                                                title="Xem chi tiết chấm công"
                                                 th:data-staff-code="${s.staffCode}"
                                                 th:data-staff-name="${s.fullName}"
                                                 th:data-work-days="${s.workDays}"
@@ -394,7 +395,6 @@
                                         <a th:if="${s.staffId != null}"
                                            th:href="@{/admin/staffs/{id}(id=${idCodec.encodeStaff(s.staffId)})}"
                                            class="dv-equal-btn-secondary"
-                                           style="width: 78px !important; height: 32px !important; font-size: 12px !important; border-radius: 6px !important;"
                                            title="Xem hồ sơ nhân sự">
                                             <i class="bi bi-person-vcard text-primary"></i>
                                             <span>Hồ sơ</span>
@@ -407,7 +407,7 @@
                                     <div class="dv-floating-actions-bar" onclick="event.stopPropagation()">
                                         <button type="button"
                                                 class="dv-equal-btn-primary btn-view-staff-att"
-                                                style="width: 88px !important; height: 32px !important; font-size: 12px !important; border-radius: 6px !important;"
+                                                title="Xem chi tiết chấm công"
                                                 th:data-staff-code="${s.staffCode}"
                                                 th:data-staff-name="${s.fullName}"
                                                 th:data-work-days="${s.workDays}"
@@ -422,7 +422,6 @@
                                         <a th:if="${s.staffId != null}"
                                            th:href="@{/admin/staffs/{id}(id=${idCodec.encodeStaff(s.staffId)})}"
                                            class="dv-equal-btn-secondary"
-                                           style="width: 78px !important; height: 32px !important; font-size: 12px !important; border-radius: 6px !important;"
                                            title="Xem hồ sơ nhân sự">
                                             <i class="bi bi-person-vcard text-primary"></i>
                                             <span>Hồ sơ</span>
@@ -893,7 +892,7 @@
                 late: 140,
                 early: 140,
                 worked: 190,
-                actions: 260
+                actions: 120
             };
 
             let currentWidths = loadColWidths();
@@ -1200,6 +1199,7 @@
             });
         });
     </script>
+<script th:src="@{/js/admin-ux-feedback.js(v='20261217-3')}"></script>
 </body>
 
 </html>

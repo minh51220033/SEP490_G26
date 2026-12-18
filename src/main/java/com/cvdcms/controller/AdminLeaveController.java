@@ -194,6 +194,7 @@ public class AdminLeaveController {
                         + " lịch hẹn bị ảnh hưởng, gửi thông báo cho bệnh nhân và báo lễ tân dời lịch.";
             }
             ra.addFlashAttribute("successMessage", successMsg);
+            ra.addFlashAttribute("highlightId", leaveId);
         } catch (IllegalArgumentException | IllegalStateException e) {
             ra.addFlashAttribute("errorMessage", e.getMessage());
         }
@@ -225,6 +226,7 @@ public class AdminLeaveController {
             }
             leaveService.rejectLeaveRequest(leaveId, user.getUserId(), reviewNote);
             ra.addFlashAttribute("successMessage", "Đã từ chối đơn nghỉ phép #" + leaveId + ".");
+            ra.addFlashAttribute("highlightId", leaveId);
         } catch (IllegalArgumentException | IllegalStateException e) {
             ra.addFlashAttribute("errorMessage", e.getMessage());
         }

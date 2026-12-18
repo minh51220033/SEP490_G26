@@ -19,6 +19,8 @@ import com.cvdcms.repository.InvoiceRepository;
 import com.cvdcms.repository.PatientProfileRepository;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
+import com.cvdcms.repository.VisitRepository;
+import com.cvdcms.security.UrlIdCodec;
 import com.cvdcms.service.DebtService;
 import com.cvdcms.service.PaymentService;
 import com.cvdcms.service.RefundService;
@@ -71,6 +73,14 @@ public class PaymentPageController {
     private com.cvdcms.service.CashierOverviewService cashierOverviewService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.InvoiceService invoiceService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private VisitRepository visitRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private UrlIdCodec urlIdCodec;
+
+    private UrlIdCodec idCodec() {
+        return urlIdCodec != null ? urlIdCodec : UrlIdCodec.shared();
+    }
 
     public void setCashierOverviewService(com.cvdcms.service.CashierOverviewService cashierOverviewService) {
         this.cashierOverviewService = cashierOverviewService;
@@ -186,6 +196,94 @@ public class PaymentPageController {
             throw new AccessDeniedException("Bạn không có quyền truy cập dữ liệu tại chi nhánh ID: " + requestedBranchId);
         }
         return requestedBranchId;
+    }
+
+    private String sanitizeReturnUrl(String returnUrl) {
+        if (returnUrl == null || returnUrl.isBlank()) {
+            return null;
+        }
+        String trimmed = returnUrl.trim();
+        if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.contains("\\")
+                && !trimmed.contains("\r") && !trimmed.contains("\n")) {
+            return trimmed;
+        }
+        return null;
+    }
+
+    private void verifyPatientInBranchScope(PatientProfile patient, List<Long> allowedBranchIds) {
+        if (patient == null || allowedBranchIds == null) {
+            return;
+        }
+        if (allowedBranchIds.isEmpty()) {
+            throw new AccessDeniedException("Tài khoản nhân viên chưa được phân công chi nhánh làm việc hợp lệ.");
+        }
+        if (patient.getPreferredBranch() != null
+                && allowedBranchIds.contains(patient.getPreferredBranch().getBranchId())) {
+            return;
+        }
+        Long pid = patient.getProfileId();
+        if (invoiceRepository != null && !invoiceRepository.findInvoicesByPatientAndBranches(pid, allowedBranchIds).isEmpty()) {
+            return;
+        }
+        if (financialTransactionRepository != null) {
+            List<FinancialTransaction> txs = financialTransactionRepository.findByPatientAndBranchesAndCategories(
+                    pid, allowedBranchIds,
+                    List.of(FinancialTxCategory.PATIENT_PAYMENT, FinancialTxCategory.PATIENT_DEPOSIT, FinancialTxCategory.PATIENT_REFUND));
+            if (txs != null && !txs.isEmpty()) {
+                return;
+            }
+        }
+        if (visitRepository != null) {
+            boolean hasVisitInScope = visitRepository.findByPatientProfile_ProfileIdOrderByCheckInAtDesc(pid).stream()
+                    .anyMatch(v -> v.getBranch() != null && allowedBranchIds.contains(v.getBranch().getBranchId()));
+            if (hasVisitInScope) {
+                return;
+            }
+        }
+        if (treatmentPlanRepository != null) {
+            boolean hasPlanInScope = treatmentPlanRepository.findByProfileIdWithDetails(pid).stream()
+                    .anyMatch(tp -> tp.getBranch() != null && allowedBranchIds.contains(tp.getBranch().getBranchId()));
+            if (hasPlanInScope) {
+                return;
+            }
+        }
+        throw new AccessDeniedException("Bạn không có quyền truy cập hồ sơ tài chính của bệnh nhân thuộc cơ sở khác.");
+    }
+
+    private List<TreatmentPlan> filterTreatmentPlansByScope(List<TreatmentPlan> plans, List<Long> allowedBranchIds) {
+        if (plans == null || plans.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        if (allowedBranchIds == null) {
+            return plans;
+        }
+        return plans.stream()
+                .filter(tp -> tp != null && tp.getBranch() != null && allowedBranchIds.contains(tp.getBranch().getBranchId()))
+                .toList();
+    }
+
+    private Long decodeApiPatientIdOrThrow(String profileRef) {
+        if (profileRef == null || profileRef.isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "Đường dẫn không hợp lệ.");
+        }
+        String trimmed = profileRef.trim();
+        Long decoded = idCodec().decodePatientOrNull(trimmed);
+        if (decoded != null) {
+            return decoded;
+        }
+        if (trimmed.matches("^[0-9]+$")) {
+            try {
+                long raw = Long.parseLong(trimmed);
+                if (raw > 0) {
+                    return raw;
+                }
+            } catch (NumberFormatException ignored) {
+                // fall through
+            }
+        }
+        throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND, "Đường dẫn không hợp lệ.");
     }
 
     /**
@@ -359,7 +457,9 @@ public class PaymentPageController {
             HttpSession session
     ) {
         return patientFinancialDashboard(
-                profileId, patientId, keyword,
+                profileId != null ? idCodec().encodePatient(profileId) : null,
+                patientId != null ? idCodec().encodePatient(patientId) : null,
+                keyword,
                 null, null, null, null, null, null, null, null,
                 pendingPageNumber, 10, paymentPageNumber, invoicePageNumber,
                 invoicePaymentStatus,
@@ -370,13 +470,13 @@ public class PaymentPageController {
     }
 
     /**
-     * [Chức năng]: Hiển thị màn hình Tổng quan Thu ngân và Dashboard tài chính chi tiết theo bệnh nhân (`GET /payments/dashboard`, `/payments/patient/{profileId}`, view `finance/payments/dashboard`).
-     * [Mục đích]: Khi chưa chọn bệnh nhân: tổng hợp KPI doanh thu thực thu, hoàn tiền, thực thu ròng khách hàng, chỉ số hóa đơn và danh sách bệnh nhân chờ lập hóa đơn/thu tiền từ `CashierOverviewService` theo đúng chi nhánh phân quyền; khi đã chọn bệnh nhân: tải tổng hợp công nợ (`DebtService`), ví tạm ứng, danh sách hóa đơn/giao dịch phân trang theo ngày, kế hoạch điều trị và lịch sử hoàn tiền.
+     * [Chức năng]: Hiển thị màn hình Tổng quan Thu ngân và Dashboard tài chính chi tiết theo bệnh nhân (`GET /payments/dashboard`, `/payments/patient/{profileRef}`, view `finance/payments/dashboard`).
+     * [Mục đích]: Khi chưa chọn bệnh nhân: tổng hợp KPI doanh thu thực thu, hoàn tiền, thực thu ròng khách hàng, chỉ số hóa đơn và danh sách bệnh nhân chờ lập hóa đơn/thu tiền từ `CashierOverviewService` theo đúng chi nhánh phân quyền; khi đã chọn bệnh nhân: giải mã token `UrlIdCodec`, kiểm tra chặt phạm vi cơ sở của bệnh nhân, tải tổng hợp công nợ (`DebtService`), ví tạm ứng, danh sách hóa đơn/giao dịch phân trang theo ngày, kế hoạch điều trị (đã lọc theo cơ sở) và lịch sử hoàn tiền.
      */
-    @GetMapping({"/dashboard", "/patient/{profileId}"})
+    @GetMapping({"/dashboard", "/patient/{profileRef}"})
     public String patientFinancialDashboard(
-            @PathVariable(required = false) Long profileId,
-            @RequestParam(required = false) Long patientId,
+            @PathVariable(required = false) String profileRef,
+            @RequestParam(required = false) String patientId,
             @RequestParam(required = false) String keyword,
             @RequestParam(name = "pendingBranchId", required = false)
             Long pendingBranchId,
@@ -426,14 +526,24 @@ public class PaymentPageController {
         Long currentUserId = getCurrentUserId(session);
         populateUserAndSidebar(model, session, "dashboard_finance");
 
+        Long decodedProfileId = (profileRef != null && !profileRef.isBlank())
+                ? idCodec().decodePatientOrThrow(profileRef.trim())
+                : null;
+        Long decodedPatientId = (patientId != null && !patientId.isBlank())
+                ? idCodec().decodePatientOrThrow(patientId.trim())
+                : null;
+
         List<Branch> allowedBranches = resolveAllowedBranches(currentUserId);
         boolean isSysAdmin = isFinanceAdminOrAccountant(currentUserId);
         List<Long> allowedBranchIds = isSysAdmin ? null : allowedBranches.stream().map(Branch::getBranchId).toList();
 
-        Long targetProfileId = profileId != null ? profileId : patientId;
+        Long targetProfileId = decodedProfileId != null ? decodedProfileId : decodedPatientId;
         model.addAttribute("branches", allowedBranches);
 
-        Long effectivePendingBranchId = pendingBranchId != null ? pendingBranchId : branchId;
+        Long requestedPendingBranchId = pendingBranchId != null ? pendingBranchId : branchId;
+        Long effectivePendingBranchId = (requestedPendingBranchId != null)
+                ? resolveBranchId(requestedPendingBranchId, currentUserId)
+                : null;
         LocalDate effectivePendingFromDate = pendingFromDate != null ? pendingFromDate : fromDate;
         LocalDate effectivePendingToDate = pendingToDate != null ? pendingToDate : toDate;
         String effectivePendingStatus = (pendingStatus != null && !pendingStatus.isBlank()) ? pendingStatus : status;
@@ -596,6 +706,7 @@ public class PaymentPageController {
 
         if (targetProfileId != null) {
             patientProfileRepository.findById(targetProfileId).ifPresent(patient -> {
+                verifyPatientInBranchScope(patient, allowedBranchIds);
                 PatientDebtSummaryDTO summary = debtService.getPatientDebtDetail(patient.getProfileId(), allowedBranchIds);
                 List<Invoice> invoices = (allowedBranchIds != null)
                         ? invoiceRepository.findInvoicesByPatientAndBranches(patient.getProfileId(), allowedBranchIds)
@@ -779,7 +890,9 @@ public class PaymentPageController {
                         ))
                 );
                 model.addAttribute("branches", allowedBranches);
-                model.addAttribute("treatmentPlans", treatmentPlanRepository != null ? treatmentPlanRepository.findByProfileIdWithDetails(patient.getProfileId()) : java.util.Collections.emptyList());
+                model.addAttribute("treatmentPlans", treatmentPlanRepository != null
+                        ? filterTreatmentPlansByScope(treatmentPlanRepository.findByProfileIdWithDetails(patient.getProfileId()), allowedBranchIds)
+                        : java.util.Collections.emptyList());
                 model.addAttribute("refunds", refundService.getRefundsByProfileId(patient.getProfileId(), allowedBranchIds));
             });
         }
@@ -789,25 +902,27 @@ public class PaymentPageController {
 
     /**
      * [Chức năng]: Điều hướng đường dẫn tạo thanh toán cũ (`GET /payments/create`) sang trang chi tiết hóa đơn hoặc trang lập hóa đơn mới.
-     * [Mục đích]: Gom luồng thu tiền về trực tiếp trang chi tiết hóa đơn (`/invoices/{invoiceId}`) nếu đã có hóa đơn, hoặc về màn hình tạo hóa đơn (`/invoices/create`) nếu chưa lập hóa đơn.
+     * [Mục đích]: Gom luồng thu tiền về trực tiếp trang chi tiết hóa đơn (`/invoices/{invoiceRef}`) nếu đã có hóa đơn, hoặc về màn hình tạo hóa đơn (`/invoices/create`) nếu chưa lập hóa đơn (chặn ID số thô qua `UrlIdCodec`).
      */
     @GetMapping("/create")
     public String createPaymentForm(
-            @RequestParam(required = false) Long invoiceId,
-            @RequestParam(required = false) Long profileId
+            @RequestParam(required = false) String invoiceId,
+            @RequestParam(required = false) String profileId
     ) {
-        if (invoiceId != null) {
-            return "redirect:/invoices/" + invoiceId;
+        if (invoiceId != null && !invoiceId.isBlank()) {
+            Long decodedInvoiceId = idCodec().decodeInvoiceOrThrow(invoiceId.trim());
+            return "redirect:/invoices/" + idCodec().encodeInvoice(decodedInvoiceId);
         }
-        if (profileId != null) {
-            return "redirect:/invoices/create?profileId=" + profileId;
+        if (profileId != null && !profileId.isBlank()) {
+            Long decodedProfileId = idCodec().decodePatientOrThrow(profileId.trim());
+            return "redirect:/invoices/create?profileId=" + idCodec().encodePatient(decodedProfileId);
         }
         return "redirect:/invoices/create";
     }
 
     /**
      * [Chức năng]: Xử lý form ghi nhận một đợt thanh toán hóa đơn (`POST /payments/create`).
-     * [Mục đích]: Lấy ID thu ngân hiện tại, gọi `paymentService.processPayment` (hỗ trợ thu một phần hoặc thu đủ, trừ ví cọc/chuyển khoản/tiền mặt, phân bổ FIFO và chống ghi trùng theo `idempotencyKey`), gửi flash message và chuyển hướng về `returnUrl` hoặc trang chi tiết hóa đơn.
+     * [Mục đích]: Lấy ID thu ngân hiện tại, gọi `paymentService.processPayment` (hỗ trợ thu một phần hoặc thu đủ, trừ ví cọc/chuyển khoản/tiền mặt, phân bổ FIFO và chống ghi trùng theo `idempotencyKey`), kiểm tra an toàn `returnUrl` (chống Open Redirect), gửi flash message và chuyển hướng về `returnUrl` hoặc trang chi tiết hóa đơn mã hóa.
      */
     @PostMapping("/create")
     public String processPayment(
@@ -816,45 +931,55 @@ public class PaymentPageController {
             RedirectAttributes redirectAttributes,
             HttpSession session
     ) {
+        String safeReturnUrl = sanitizeReturnUrl(returnUrl);
         try {
             Long cashierUserId = getCurrentUserId(session);
             FinancialTransaction payment = paymentService.processPayment(request, cashierUserId);
             redirectAttributes.addFlashAttribute("successMessage", "Ghi nhận thanh toán " + payment.getPaymentCode() + " thành công (" + payment.getAmount() + " đ)!");
-            if (returnUrl != null && !returnUrl.isBlank()) {
-                return "redirect:" + returnUrl;
+            if (safeReturnUrl != null) {
+                return "redirect:" + safeReturnUrl;
             }
             if (payment.getInvoice() != null) {
-                return "redirect:/invoices/" + payment.getInvoice().getInvoiceId();
+                return "redirect:/invoices/" + idCodec().encodeInvoice(payment.getInvoice().getInvoiceId());
             }
             return "redirect:/payments";
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Lỗi thanh toán: " + e.getMessage());
-            if (returnUrl != null && !returnUrl.isBlank()) {
-                return "redirect:" + returnUrl;
+            if (safeReturnUrl != null) {
+                return "redirect:" + safeReturnUrl;
             }
-            return "redirect:" + (request.getInvoiceId() != null ? "/invoices/" + request.getInvoiceId() : "/invoices/create");
+            return "redirect:" + (request != null && request.getInvoiceId() != null
+                    ? "/invoices/" + idCodec().encodeInvoice(request.getInvoiceId())
+                    : "/invoices/create");
         }
     }
 
     /**
-     * [Chức năng]: API JSON trả về danh sách các hóa đơn còn công nợ (`UNPAID`/`PARTIAL`) của một bệnh nhân trong phạm vi chi nhánh được phép (`GET /payments/api/patients/{profileId}/unpaid-invoices`).
-     * [Mục đích]: Phục vụ modal thu nợ nhanh và các dropdown chọn hóa đơn cần thanh toán, đảm bảo thu ngân chỉ nhìn thấy hóa đơn thuộc chi nhánh mình quản lý.
+     * [Chức năng]: API JSON trả về danh sách các hóa đơn còn công nợ (`UNPAID`/`PARTIAL`) của một bệnh nhân trong phạm vi chi nhánh được phép (`GET /payments/api/patients/{profileRef}/unpaid-invoices`).
+     * [Mục đích]: Phục vụ modal thu nợ nhanh và các dropdown chọn hóa đơn cần thanh toán, xác thực bệnh nhân thuộc phạm vi cơ sở trước khi trả dữ liệu.
      */
-    @GetMapping("/api/patients/{profileId}/unpaid-invoices")
+    @GetMapping("/api/patients/{profileRef}/unpaid-invoices")
     @ResponseBody
     public org.springframework.http.ResponseEntity<?> getPatientUnpaidInvoices(
-            @PathVariable Long profileId,
+            @PathVariable String profileRef,
             @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) InvoicePaymentStatus paymentStatus,
             HttpSession session
     ) {
         try {
             Long currentUserId = getCurrentUserId(session);
+            Long profileId = decodeApiPatientIdOrThrow(profileRef);
             boolean isSysAdmin = isFinanceAdminOrAccountant(currentUserId);
             List<Branch> allowedBranches = resolveAllowedBranches(currentUserId);
             List<Long> allowedBranchIds = isSysAdmin ? null : allowedBranches.stream().map(Branch::getBranchId).toList();
             if (branchId != null) {
                 allowedBranchIds = List.of(resolveBranchId(branchId, currentUserId));
+            }
+            if (!isSysAdmin) {
+                PatientProfile patient = patientProfileRepository.findById(profileId).orElse(null);
+                if (patient != null) {
+                    verifyPatientInBranchScope(patient, allowedBranchIds);
+                }
             }
             List<Invoice> unpaid = debtService.getUnpaidInvoicesForPatient(profileId, allowedBranchIds);
             List<java.util.Map<String, Object>> data = unpaid.stream()
@@ -862,6 +987,7 @@ public class PaymentPageController {
                     .map(inv -> {
                 java.util.Map<String, Object> map = new java.util.HashMap<>();
                 map.put("invoiceId", inv.getInvoiceId());
+                map.put("invoiceRef", idCodec().encodeInvoice(inv.getInvoiceId()));
                 map.put("invoiceCode", inv.getInvoiceCode());
                 map.put("remainingDebt", inv.getRemainingDebt() != null ? inv.getRemainingDebt() : java.math.BigDecimal.ZERO);
                 map.put("totalAmount", inv.getTotalAmount() != null ? inv.getTotalAmount() : java.math.BigDecimal.ZERO);
@@ -871,23 +997,30 @@ public class PaymentPageController {
                 return map;
             }).toList();
             return org.springframework.http.ResponseEntity.ok(data);
+        } catch (AccessDeniedException e) {
+            return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                    .body(java.util.Map.of("success", false, "error", e.getMessage()));
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            return org.springframework.http.ResponseEntity.status(e.getStatusCode())
+                    .body(java.util.Map.of("success", false, "error", e.getReason() != null ? e.getReason() : "Không hợp lệ."));
         } catch (Exception e) {
             return org.springframework.http.ResponseEntity.badRequest().body(java.util.Map.of("success", false, "error", e.getMessage()));
         }
     }
 
     /**
-     * [Chức năng]: API JSON trả về các nguồn có thể hoàn tiền của một bệnh nhân gồm số dư ví tạm ứng và danh sách hóa đơn đã có tiền thực thu (`GET /payments/api/patients/{profileId}/refund-sources`).
-     * [Mục đích]: Cung cấp dữ liệu cho modal tạo phiếu hoàn tiền giúp kế toán chọn hoàn từ số dư ví cọc hoặc hoàn từ một hóa đơn cụ thể (`status != CANCELLED` và `paidAmount > 0`) thuộc chi nhánh được phân quyền.
+     * [Chức năng]: API JSON trả về các nguồn có thể hoàn tiền của một bệnh nhân gồm số dư ví tạm ứng và danh sách hóa đơn đã có tiền thực thu (`GET /payments/api/patients/{profileRef}/refund-sources`).
+     * [Mục đích]: Xác thực bệnh nhân thuộc phạm vi cơ sở trước khi trả về số dư ví cọc và danh sách hóa đơn có thể hoàn (`status != CANCELLED` và `paidAmount > 0`).
      */
-    @GetMapping("/api/patients/{profileId}/refund-sources")
+    @GetMapping("/api/patients/{profileRef}/refund-sources")
     @ResponseBody
     public org.springframework.http.ResponseEntity<?> getPatientRefundSources(
-            @PathVariable Long profileId,
+            @PathVariable String profileRef,
             HttpSession session
     ) {
         try {
             Long currentUserId = getCurrentUserId(session);
+            Long profileId = decodeApiPatientIdOrThrow(profileRef);
             boolean isSysAdmin = isFinanceAdminOrAccountant(currentUserId);
             List<Branch> allowedBranches = resolveAllowedBranches(currentUserId);
             List<Long> allowedBranchIds = isSysAdmin ? null : allowedBranches.stream().map(Branch::getBranchId).toList();
@@ -895,6 +1028,7 @@ public class PaymentPageController {
             BigDecimal depositBalance = BigDecimal.ZERO;
             var patientOpt = patientProfileRepository.findById(profileId);
             if (patientOpt.isPresent()) {
+                verifyPatientInBranchScope(patientOpt.get(), allowedBranchIds);
                 depositBalance = safeMoney(patientOpt.get().getDepositBalance());
             }
 
@@ -909,6 +1043,7 @@ public class PaymentPageController {
                     .map(inv -> {
                         java.util.Map<String, Object> map = new java.util.HashMap<>();
                         map.put("invoiceId", inv.getInvoiceId());
+                        map.put("invoiceRef", idCodec().encodeInvoice(inv.getInvoiceId()));
                         map.put("invoiceCode", inv.getInvoiceCode());
                         map.put("totalAmount", safeMoney(inv.getTotalAmount()));
                         map.put("paidAmount", safeMoney(inv.getPaidAmount()));
@@ -924,23 +1059,30 @@ public class PaymentPageController {
             result.put("depositBalance", depositBalance);
             result.put("invoices", refundableInvoices);
             return org.springframework.http.ResponseEntity.ok(result);
+        } catch (AccessDeniedException e) {
+            return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                    .body(java.util.Map.of("success", false, "error", e.getMessage()));
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            return org.springframework.http.ResponseEntity.status(e.getStatusCode())
+                    .body(java.util.Map.of("success", false, "error", e.getReason() != null ? e.getReason() : "Không hợp lệ."));
         } catch (Exception e) {
             return org.springframework.http.ResponseEntity.badRequest().body(java.util.Map.of("success", false, "error", e.getMessage()));
         }
     }
 
     /**
-     * [Chức năng]: Hiển thị trang in biên lai/phiếu thu cho một giao dịch thanh toán (`GET /payments/{id}/receipt`, view `finance/payments/receipt`).
-     * [Mục đích]: Tải chi tiết phiếu thu, kiểm tra quyền truy cập chi nhánh của phiếu thu và đính kèm bảng chi tiết phân bổ FIFO từng dòng (`PaymentAllocationDTO`) để in giao khách hàng.
+     * [Chức năng]: Hiển thị trang in biên lai/phiếu thu cho một giao dịch thanh toán (`GET /payments/{idRef}/receipt`, view `finance/payments/receipt`).
+     * [Mục đích]: Giải mã token phiếu thu (`UrlIdCodec`), tải chi tiết phiếu thu, kiểm tra quyền truy cập chi nhánh của phiếu thu và đính kèm bảng chi tiết phân bổ FIFO từng dòng (`PaymentAllocationDTO`) để in giao khách hàng.
      */
-    @GetMapping("/{id}/receipt")
+    @GetMapping("/{idRef}/receipt")
     public String printReceipt(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             Model model,
             HttpSession session
     ) {
         Long currentUserId = getCurrentUserId(session);
         populateUserAndSidebar(model, session, "payments");
+        Long id = idCodec().decodePaymentOrThrow(idRef);
         FinancialTransaction payment = paymentService.getPaymentById(id);
         resolveBranchId(payment.getBranch().getBranchId(), currentUserId);
         model.addAttribute("payment", payment);
@@ -959,7 +1101,7 @@ public class PaymentPageController {
      */
     @GetMapping("/deposits")
     public String listDeposits(
-            @RequestParam(required = false) Long profileId,
+            @RequestParam(required = false) String profileId,
             @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
@@ -1016,31 +1158,39 @@ public class PaymentPageController {
         model.addAttribute("filterPeriodLabel", formatFilterPeriodLabel(startDate, endDate));
         model.addAttribute("filterBranchLabel", resolveFilterBranchLabel(effectiveBranchId, allowedBranches));
 
-        if (profileId != null) {
-            return "redirect:/payments/deposits/create?profileId=" + profileId;
+        if (profileId != null && !profileId.isBlank()) {
+            Long decodedProfileId = idCodec().decodePatientOrThrow(profileId.trim());
+            return "redirect:/payments/deposits/create?profileId=" + idCodec().encodePatient(decodedProfileId);
         }
         return "finance/payments/deposits";
     }
 
     /**
      * [Chức năng]: Hiển thị biểu mẫu nạp tiền tạm ứng mới (`GET /payments/deposits/create`, view `finance/payments/deposit-create`).
-     * [Mục đích]: Nạp danh sách chi nhánh được phép và nếu có `profileId` thì hiển thị sẵn thông tin bệnh nhân cùng lịch sử các lần nạp cọc trước đó.
+     * [Mục đích]: Nạp danh sách chi nhánh được phép và nếu có `profileId` (token mã hóa) thì kiểm tra phạm vi cơ sở của bệnh nhân và hiển thị lịch sử nạp cọc thuộc phạm vi cơ sở đó.
      */
     @GetMapping("/deposits/create")
     public String createDepositForm(
-            @RequestParam(required = false) Long profileId,
+            @RequestParam(required = false) String profileId,
             Model model,
             HttpSession session
     ) {
         Long currentUserId = getCurrentUserId(session);
         populateUserAndSidebar(model, session, "deposits");
+        boolean isSysAdmin = isFinanceAdminOrAccountant(currentUserId);
         List<Branch> allowedBranches = resolveAllowedBranches(currentUserId);
+        List<Long> allowedBranchIds = isSysAdmin ? null : allowedBranches.stream().map(Branch::getBranchId).toList();
         model.addAttribute("branches", allowedBranches);
 
-        if (profileId != null) {
-            patientProfileRepository.findById(profileId).ifPresent(p -> {
+        if (profileId != null && !profileId.isBlank()) {
+            Long decodedProfileId = idCodec().decodePatientOrThrow(profileId.trim());
+            patientProfileRepository.findById(decodedProfileId).ifPresent(p -> {
+                verifyPatientInBranchScope(p, allowedBranchIds);
                 model.addAttribute("selectedPatient", p);
-                model.addAttribute("depositHistory", paymentService.getPatientDepositHistory(profileId));
+                List<FinancialTransaction> history = isSysAdmin
+                        ? paymentService.getPatientDepositHistory(decodedProfileId)
+                        : paymentService.getPatientDepositHistory(decodedProfileId, allowedBranchIds);
+                model.addAttribute("depositHistory", history);
             });
         }
         return "finance/payments/deposit-create";
@@ -1057,17 +1207,11 @@ public class PaymentPageController {
             RedirectAttributes redirectAttributes,
             HttpSession session
     ) {
-        String safeReturnUrl = null;
-        if (returnUrl != null && !returnUrl.isBlank()) {
-            String trimmed = returnUrl.trim();
-            if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.contains("\\")) {
-                safeReturnUrl = "redirect:" + trimmed;
-            }
-        }
+        String safeReturnUrl = sanitizeReturnUrl(returnUrl);
         String targetRedirect = safeReturnUrl != null
-                ? safeReturnUrl
-                : (request.getProfileId() != null
-                        ? "redirect:/payments/dashboard?patientId=" + request.getProfileId()
+                ? "redirect:" + safeReturnUrl
+                : (request != null && request.getProfileId() != null
+                        ? "redirect:/payments/patient/" + idCodec().encodePatient(request.getProfileId())
                         : "redirect:/payments/dashboard");
 
         try {
@@ -1180,12 +1324,12 @@ public class PaymentPageController {
             );
 
             if (returnToDashboard) {
-                return "redirect:/payments/dashboard?patientId="
-                        + refund.getPatientProfile().getProfileId();
+                return "redirect:/payments/patient/"
+                        + idCodec().encodePatient(refund.getPatientProfile().getProfileId());
             }
 
             if (request.getInvoiceId() != null) {
-                return "redirect:/invoices/" + request.getInvoiceId();
+                return "redirect:/invoices/" + idCodec().encodeInvoice(request.getInvoiceId());
             }
 
             return "redirect:/payments/refunds";
@@ -1195,9 +1339,9 @@ public class PaymentPageController {
                     "Lỗi hoàn tiền: " + e.getMessage()
             );
 
-            if (returnToDashboard && request.getProfileId() != null) {
-                return "redirect:/payments/dashboard?patientId="
-                        + request.getProfileId();
+            if (returnToDashboard && request != null && request.getProfileId() != null) {
+                return "redirect:/payments/patient/"
+                        + idCodec().encodePatient(request.getProfileId());
             }
 
             return "redirect:/payments/refunds";
@@ -1205,13 +1349,14 @@ public class PaymentPageController {
     }
 
     /**
-     * [Chức năng]: Hiển thị màn hình chi tiết công nợ và các khoản chờ lập hóa đơn/thu tiền của một bệnh nhân (`GET /payments/debts/{profileId}`, view `finance/payments/debt-detail`).
-     * [Mục đích]: Giới hạn dữ liệu theo phạm vi chi nhánh được phép của người dùng, tải chi tiết từ `cashierOverviewService.findDebtDetail` (ném 404 nếu không còn khoản chờ xử lý) cùng danh sách kế hoạch điều trị của bệnh nhân.
+     * [Chức năng]: Hiển thị màn hình chi tiết công nợ và các khoản chờ lập hóa đơn/thu tiền của một bệnh nhân (`GET /payments/debts/{profileRef}`, view `finance/payments/debt-detail`).
+     * [Mục đích]: Giải mã token bệnh nhân (`UrlIdCodec`), giới hạn dữ liệu theo phạm vi chi nhánh được phép của người dùng, tải chi tiết từ `cashierOverviewService.findDebtDetail` (ném 404 nếu không còn khoản chờ xử lý) cùng danh sách kế hoạch điều trị đã lọc theo cơ sở.
      */
-    @GetMapping("/debts/{profileId}")
-    public String viewDebtDetail(@PathVariable Long profileId, @RequestParam(required = false) Long branchId,
+    @GetMapping("/debts/{profileRef}")
+    public String viewDebtDetail(@PathVariable String profileRef, @RequestParam(required = false) Long branchId,
                                  Model model, HttpSession session) {
         Long userId = getCurrentUserId(session);
+        Long profileId = idCodec().decodePatientOrThrow(profileRef);
         List<Long> scope = null;
         if (branchId != null) {
             scope = List.of(resolveBranchId(branchId, userId));
@@ -1224,7 +1369,9 @@ public class PaymentPageController {
         populateUserAndSidebar(model, session, "debts");
         model.addAttribute("detail", detail);
         model.addAttribute("branchId", branchId);
-        model.addAttribute("treatmentPlans", treatmentPlanRepository != null ? treatmentPlanRepository.findByProfileIdWithDetails(profileId) : java.util.Collections.emptyList());
+        model.addAttribute("treatmentPlans", treatmentPlanRepository != null
+                ? filterTreatmentPlansByScope(treatmentPlanRepository.findByProfileIdWithDetails(profileId), scope)
+                : java.util.Collections.emptyList());
         return "finance/payments/debt-detail";
     }
 

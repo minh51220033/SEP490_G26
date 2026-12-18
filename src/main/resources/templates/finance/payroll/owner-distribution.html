@@ -100,14 +100,14 @@
                                         <!-- Approve / Reject if SUBMITTED and Admin -->
                                         <th:block th:if="${d.status.name() == 'SUBMITTED' and isAdmin}">
                                             <!-- [ROLE:KE_TOAN | finance/payroll/owner-distribution] [PRO-5] [Form] Duyệt đề xuất phân chia lợi nhuận | [Nối BE: POST /payroll/owner-distributions/{id}/approve -> PayrollPageController#approveDistribution() -> OwnerDistributionServiceImpl#approveDistribution() | FinancialTransaction] -->
-                                            <form th:action="@{/payroll/owner-distributions/{id}/approve(id=${d.distributionId})}" method="post" class="d-inline">
+                                            <form th:action="@{/payroll/owner-distributions/{id}/approve(id=${idCodec.encodeDistribution(d.distributionId)})}" method="post" class="d-inline">
                                                 <!-- [ROLE:KE_TOAN | finance/payroll/owner-distribution] [PRO-6] [Nút] Duyệt | [Nối BE: POST /payroll/owner-distributions/{id}/approve -> PayrollPageController#approveDistribution() -> OwnerDistributionServiceImpl#approveDistribution() | FinancialTransaction] -->
                                                 <button type="submit" class="fin-table-btn fin-table-btn-pay" title="Duyệt đề xuất">
                                                     <i class="bi bi-check-lg"></i> <span>Duyệt</span>
                                                 </button>
                                             </form>
                                             <!-- [ROLE:KE_TOAN | finance/payroll/owner-distribution] [PRO-7] [Form] Từ chối đề xuất phân chia lợi nhuận | [Nối BE: POST /payroll/owner-distributions/{id}/reject -> PayrollPageController#rejectDistribution() -> OwnerDistributionServiceImpl#rejectDistribution() | FinancialTransaction] -->
-                                            <form th:action="@{/payroll/owner-distributions/{id}/reject(id=${d.distributionId})}" method="post" class="d-inline">
+                                            <form th:action="@{/payroll/owner-distributions/{id}/reject(id=${idCodec.encodeDistribution(d.distributionId)})}" method="post" class="d-inline">
                                                 <!-- [ROLE:KE_TOAN | finance/payroll/owner-distribution] [PRO-8] [Nút] Từ chối (Icon X) | [Nối BE: POST /payroll/owner-distributions/{id}/reject -> PayrollPageController#rejectDistribution() -> OwnerDistributionServiceImpl#rejectDistribution() | FinancialTransaction] -->
                                                 <button type="submit" class="fin-table-btn fin-table-btn-danger fin-table-btn-icon" title="Từ chối" onclick="return confirm('Từ chối đề xuất này?')">
                                                     <i class="bi bi-x-lg"></i>
@@ -119,7 +119,7 @@
                                         <th:block th:if="${d.status.name() == 'APPROVED' and isAdmin}">
                                             <!-- [ROLE:KE_TOAN | finance/payroll/owner-distribution] [PRO-9] [Nút] Chi trả | [Thuần FE: gọi openPayDistModalFromButton(this) mở modal #payDistModal xác nhận chi trả lợi nhuận] -->
                                             <button type="button" class="fin-table-btn fin-table-btn-pay"
-                                                    th:data-dist-id="${d.distributionId}"
+                                                    th:data-dist-id="${idCodec.encodeDistribution(d.distributionId)}"
                                                     th:data-dist-code="${d.distributionCode}"
                                                     th:data-amount="${#numbers.formatDecimal(d.totalDistributedAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'"
                                                     onclick="openPayDistModalFromButton(this)">

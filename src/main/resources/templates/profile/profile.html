@@ -526,11 +526,8 @@
                         <span th:text="${isDoctorProfile ? 'Hồ sơ Nhân sự &amp; Chuyên môn' : 'Hồ sơ Nhân sự &amp; Công tác'}">Hồ sơ Nhân sự</span>
                     </h3>
                     <div class="d-flex gap-2 flex-wrap" th:if="${!isAdmin}">
-                        <a th:href="@{/schedules/my}" class="btn btn-sm btn-outline-primary" style="font-size:12.5px;">
-                            <i class="bi bi-calendar-check me-1"></i>Lịch làm việc của tôi
-                        </a>
-                        <a th:href="@{/attendance/my}" class="btn btn-sm btn-outline-secondary" style="font-size:12.5px;">
-                            <i class="bi bi-fingerprint me-1"></i>Chấm công vào/ra
+                        <a th:href="@{/attendance/my}" class="btn btn-sm btn-outline-primary" style="font-size:12.5px;">
+                            <i class="bi bi-calendar-check me-1"></i>Lịch trực &amp; Chấm công
                         </a>
                     </div>
                 </div>
@@ -542,8 +539,8 @@
                             <div class="pf-info-item__val text-primary fw-bold" th:text="${staffProfile.staffCode}">NV001</div>
                         </div>
 
-                        <!-- Cột 2: Bộ phận & Chức danh -->
-                        <div class="pf-info-item">
+                        <!-- Cột 2: Bộ phận & Chức danh (chỉ hiển thị cho Bác sĩ) -->
+                        <div class="pf-info-item" th:if="${isDoctorProfile}">
                             <div class="pf-info-item__label"><i class="bi bi-briefcase"></i> Bộ phận &amp; Chức danh</div>
                             <div class="pf-info-item__val"
                                  th:text="${(staffProfile.department != null and !#strings.isEmpty(staffProfile.department) and staffProfile.positionTitle != null and !#strings.isEmpty(staffProfile.positionTitle)) ? (staffProfile.department + ' — ' + staffProfile.positionTitle) : (staffProfile.positionTitle != null and !#strings.isEmpty(staffProfile.positionTitle) ? staffProfile.positionTitle : (staffProfile.department != null and !#strings.isEmpty(staffProfile.department) ? staffProfile.department : 'Chưa cập nhật'))}">Nhân sự</div>

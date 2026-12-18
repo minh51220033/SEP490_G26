@@ -201,7 +201,7 @@ public class FinancialReportTest {
 
         when(financialTransactionRepository.sumByCategoryAndBranches(eq(FinancialTxCategory.PATIENT_REFUND), any(), any(), any()))
                 .thenReturn(new BigDecimal("500000"));
-        when(financialTransactionRepository.findAllByCategoriesForReport(any(), any(), any(), any(), eq(false)))
+        when(financialTransactionRepository.findAllByCategoriesForReport(any(), any(), any(), any(), eq(true)))
                 .thenReturn(List.of(invRefund, walletRefund));
 
         FinancialReportDTO r = financial();
@@ -217,7 +217,7 @@ public class FinancialReportTest {
         verify(invoiceRepository).sumInvoiceBreakdownByBranches(
                 eq(List.of(1L)),
                 eq(reportStart.atStartOfDay()),
-                eq(reportEnd.atTime(java.time.LocalTime.MAX))
+                eq(reportEnd.plusDays(1).atStartOfDay())
         );
         verify(invoiceRepository).findAllPatientDebtsByBranches(List.of(1L));
     }

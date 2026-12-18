@@ -3,7 +3,7 @@
 
 <head th:replace="~{fragments/head :: head('Quản lý nhân sự')}"></head>
 
-<body class="app-body staff-page-body">
+<body class="app-body staff-page-body cv-icon-actions">
 
 <div class="app-shell">
 
@@ -17,9 +17,10 @@
         <main class="app-content">
             <th:block th:replace="~{fragments/table_style :: tableStyle}"></th:block>
             <link rel="stylesheet" th:href="@{/css/staff.css}">
+            <link rel="stylesheet" th:href="@{/css/admin-icon-actions.css(v='20261217')}">
 
             <!-- Thông báo thành công / lỗi -->
-            <div class="alert alert-success alert-dismissible fade show" th:if="${successMessage}">
+            <div data-cv-toast-source="true" class="d-none" th:if="${successMessage}">
                 <i class="bi bi-check-circle-fill me-2"></i>
                 <span th:text="${successMessage}"></span>
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
@@ -320,7 +321,7 @@
                             <th data-col="status" style="min-width: 160px;">
                                 <div class="dv-th-inner"><span>Trạng thái làm việc</span></div>
                             </th>
-                            <th data-col="actions" class="text-center" style="min-width: 280px;">
+                            <th data-col="actions" class="text-center" style="min-width: 125px;">
                                 <div class="dv-th-inner justify-content-center"><span>Nút ấn nhanh</span></div>
                             </th>
                             <th class="dv-floating-actions-track"></th>
@@ -415,7 +416,7 @@
                             </td>
 
                             <!-- 8. Cột Thao tác tĩnh (Luôn hiển thị đầy đủ cụm nút chuẩn như daily-visits) -->
-                            <td data-col="actions" class="text-center" style="width: 380px; min-width: 380px;">
+                            <td data-col="actions" class="text-center" style="width: 125px; min-width: 125px;">
                                 <div class="dv-actions-cell-always" onclick="event.stopPropagation()">
                                     <!-- [ROLE:ADMIN | staff/list.html] [STF-07] [Button] Chi tiết | [Nối BE: GET /admin/staffs/{id}] -->
                                     <a th:href="@{/admin/staffs/{id}(id=${idCodec.encodeStaff(staff.staffId)})}"
@@ -771,7 +772,7 @@
             cchn: 140,
             branch: 200,
             status: 200,
-            actions: 240
+            actions: 125
         };
         const STORAGE_WIDTH_KEY = 'cv_staff_table_widths_v17';
         const STORAGE_CONFIG_KEY = 'cv_staff_table_columns_v17';
@@ -1251,5 +1252,7 @@
     });
 </script>
 
+<span th:if="${highlightId != null}" th:attr="data-cv-highlight-id=${highlightId}" class="d-none"></span>
+<script th:src="@{/js/admin-ux-feedback.js(v='20261217-3')}"></script>
 </body>
 </html>

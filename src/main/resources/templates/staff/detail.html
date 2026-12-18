@@ -17,7 +17,7 @@
         <main class="app-content">
             <link rel="stylesheet" th:href="@{/css/staff.css}">
 
-            <div class="alert alert-success" th:if="${successMessage}" th:text="${successMessage}"></div>
+            <div data-cv-toast-source="true" class="d-none" th:if="${successMessage}" th:text="${successMessage}"></div>
             <div class="alert alert-danger" th:if="${errorMessage}" th:text="${errorMessage}"></div>
 
             <!-- BREADCRUMB PHÂN CẤP -->
@@ -539,7 +539,7 @@
 
 <!-- MODAL: THÊM PHÂN CÔNG CHI NHÁNH -->
 <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-09] [Modal] Thêm phân công chi nhánh | [Thuần FE (mở modal) -> Nối BE: POST /admin/staffs/{id}/assignments] -->
-<div class="modal fade" id="assignmentModal" tabindex="-1" aria-labelledby="assignmentModalTitle" aria-hidden="true">
+<div class="modal fade" id="assignmentModal" data-reset-on-close="true" tabindex="-1" aria-labelledby="assignmentModalTitle" aria-hidden="true">
     <div class="modal-dialog">
         <!-- [ROLE:ADMIN | staff/detail.html] [STF-DTL-10] [Form] assignments | [Nối BE: POST /admin/staffs/{id}/assignments] -->
         <form class="modal-content" th:action="@{/admin/staffs/{id}/assignments(id=${idCodec.encodeStaff(staff.staffId)})}"
@@ -739,6 +739,11 @@ document.addEventListener('DOMContentLoaded', function () {
     let selectedServiceIds = new Set();
 
     function showResAlert(msg, isError) {
+        if (!isError && typeof window.cvShowToast === 'function') {
+            window.cvShowToast(msg, false);
+            if (resAlert) resAlert.classList.add('d-none');
+            return;
+        }
         if (!resAlert) return;
         resAlert.className = 'alert py-2 px-3 small mb-3 ' + (isError ? 'alert-danger' : 'alert-success');
         resAlert.textContent = msg;
@@ -1117,5 +1122,6 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 </script>
+<script th:src="@{/js/admin-ux-feedback.js(v='20261217-2')}"></script>
 </body>
 </html>

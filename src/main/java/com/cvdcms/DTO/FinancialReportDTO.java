@@ -40,6 +40,8 @@ public class FinancialReportDTO {
     private BigDecimal netRevenue = BigDecimal.ZERO;           // Thực thu thuần = totalCollected - totalRefundAmount
     private BigDecimal operatingExpenses = BigDecimal.ZERO;    // Chi phí vận hành
     private BigDecimal operatingMargin = BigDecimal.ZERO;      // Chênh lệch thu - chi vận hành = netRevenue - operatingExpenses
+    private BigDecimal supplierPayments = BigDecimal.ZERO;     // Chi thanh toán nhà cung cấp vật tư / nhập kho
+    private BigDecimal netCashAfterSupplier = BigDecimal.ZERO; // Dòng tiền ròng sau chi NCC = operatingMargin - supplierPayments
 
     // 4. Công nợ
     private BigDecimal periodDebt = BigDecimal.ZERO;           // Nợ phát sinh của hóa đơn trong kỳ

@@ -197,6 +197,24 @@
                                                 </div>
                                             </div>
 
+                                            <!-- Bộ lọc trạng thái quyền (Thuần FE - mặc định hiển thị quyền Được phép) -->
+                                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2" id="editPermFilterBar">
+                                                <div class="btn-group btn-group-sm" role="group" aria-label="Lọc trạng thái quyền hạn">
+                                                    <button type="button" class="btn btn-outline-secondary edit-perm-filter-btn" data-filter="ALL">
+                                                        Tất cả <span class="badge bg-secondary-subtle text-secondary ms-1" id="cntEditPermAll">0</span>
+                                                    </button>
+                                                    <button type="button" class="btn btn-primary edit-perm-filter-btn active" data-filter="ALLOWED">
+                                                        Được phép <span class="badge bg-white text-primary ms-1" id="cntEditPermAllowed">0</span>
+                                                    </button>
+                                                    <button type="button" class="btn btn-outline-secondary edit-perm-filter-btn" data-filter="DENIED">
+                                                        Không được phép <span class="badge bg-secondary-subtle text-secondary ms-1" id="cntEditPermDenied">0</span>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <div id="editPermFilterEmpty" class="text-muted small fst-italic py-3 text-center border rounded-3 bg-white d-none">
+                                                Không có quyền nào thuộc nhóm lọc này.
+                                            </div>
+
                                             <div th:each="role : ${roles}"
                                                  th:if="${role.roleName != 'BENH_NHAN' and role.roleName != 'ROLE_BENH_NHAN' and role.roleName != 'PATIENT' and role.roleName != 'ROLE_PATIENT'}"
                                                  class="edit-role-perm-panel"
@@ -227,7 +245,7 @@
                                                                  th:id="'editPermMod_' + ${role.roleId} + '_' + ${grp.moduleKey()}">
                                                                 <div class="p-2">
                                                                     <div class="row g-2">
-                                                                        <div class="col-md-6" th:each="item : ${grp.items()}">
+                                                                        <div class="col-md-6 edit-perm-item-col" th:each="item : ${grp.items()}">
                                                                             <!-- Quyền thuộc vai trò: cho phép tích bật/tắt -->
                                                                             <label th:if="${item.inRole()}"
                                                                                    class="d-flex align-items-start gap-2 p-2 rounded border bg-white h-100 edit-perm-label"
@@ -339,12 +357,98 @@
         var permCounter = document.getElementById('editPermCounter');
         var btnCheckAll = document.getElementById('btnEditCheckAllPerms');
         var panels = document.querySelectorAll('.edit-role-perm-panel');
+        var filterButtons = document.querySelectorAll('.edit-perm-filter-btn');
+        var filterEmptyEl = document.getElementById('editPermFilterEmpty');
+        var cntAllEl = document.getElementById('cntEditPermAll');
+        var cntAllowedEl = document.getElementById('cntEditPermAllowed');
+        var cntDeniedEl = document.getElementById('cntEditPermDenied');
+        var currentPermFilter = 'ALLOWED';
         if (!roleSelect || panels.length === 0) return;
 
-        function updateCounter(activePanel) {
+        function getActivePanel() {
+            var found = null;
+            panels.forEach(function (p) {
+                if (p.style.display !== 'none') found = p;
+            });
+            return found;
+        }
+
+        function syncFilterButtonStyles() {
+            filterButtons.forEach(function (btn) {
+                var isActive = btn.getAttribute('data-filter') === currentPermFilter;
+                btn.classList.toggle('active', isActive);
+                btn.classList.toggle('btn-primary', isActive);
+                btn.classList.toggle('btn-outline-secondary', !isActive);
+                var badge = btn.querySelector('.badge');
+                if (badge) {
+                    badge.className = isActive
+                        ? 'badge bg-white text-primary ms-1'
+                        : 'badge bg-secondary-subtle text-secondary ms-1';
+                }
+            });
+        }
+
+        function updateFilterCounts(activePanel) {
+            if (!activePanel) {
+                if (cntAllEl) cntAllEl.textContent = '0';
+                if (cntAllowedEl) cntAllowedEl.textContent = '0';
+                if (cntDeniedEl) cntDeniedEl.textContent = '0';
+                return;
+            }
+            var totalAll = 0;
+            var totalAllowed = 0;
+            var totalDenied = 0;
+            activePanel.querySelectorAll('.edit-perm-item-col').forEach(function (col) {
+                totalAll++;
+                var cb = col.querySelector('.edit-role-perm-checkbox');
+                if (cb && cb.checked) totalAllowed++;
+                else totalDenied++;
+            });
+            if (cntAllEl) cntAllEl.textContent = String(totalAll);
+            if (cntAllowedEl) cntAllowedEl.textContent = String(totalAllowed);
+            if (cntDeniedEl) cntDeniedEl.textContent = String(totalDenied);
+        }
+
+        function applyPermFilter(activePanel) {
+            updateFilterCounts(activePanel);
+            if (!activePanel) {
+                if (filterEmptyEl) filterEmptyEl.classList.add('d-none');
+                return;
+            }
+            var visibleCards = 0;
+
+            activePanel.querySelectorAll('.edit-perm-mod-card').forEach(function (card) {
+                var visibleInCard = 0;
+                card.querySelectorAll('.edit-perm-item-col').forEach(function (col) {
+                    var cb = col.querySelector('.edit-role-perm-checkbox');
+                    var isAllowed = Boolean(cb && cb.checked);
+
+                    var showItem = currentPermFilter === 'ALL'
+                        || (currentPermFilter === 'ALLOWED' && isAllowed)
+                        || (currentPermFilter === 'DENIED' && !isAllowed);
+                    col.classList.toggle('d-none', !showItem);
+                    if (showItem) visibleInCard++;
+                });
+                card.classList.toggle('d-none', visibleInCard === 0);
+                if (visibleInCard > 0) visibleCards++;
+            });
+
+            if (filterEmptyEl) filterEmptyEl.classList.toggle('d-none', visibleCards > 0);
+            syncFilterButtonStyles();
+        }
+
+        filterButtons.forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                currentPermFilter = this.getAttribute('data-filter') || 'ALLOWED';
+                applyPermFilter(getActivePanel());
+            });
+        });
+
+        function updateCounter(activePanel, shouldRefilter) {
             if (!permCounter) return;
             if (!activePanel) {
                 permCounter.textContent = '0 / 0 quyền';
+                applyPermFilter(null);
                 return;
             }
             var boxes = activePanel.querySelectorAll('.edit-role-perm-checkbox');
@@ -356,12 +460,18 @@
 
             activePanel.querySelectorAll('.edit-perm-mod-card').forEach(function (card) {
                 var cbs = card.querySelectorAll('.edit-role-perm-checkbox');
-                var totalItems = card.querySelectorAll('.col-md-6').length;
+                var totalItems = card.querySelectorAll('.edit-perm-item-col').length;
                 var modChecked = 0;
                 cbs.forEach(function (cb) { if (cb.checked) modChecked++; });
                 var badge = card.querySelector('.edit-mod-counter');
                 if (badge) badge.textContent = modChecked + ' / ' + totalItems;
             });
+
+            if (shouldRefilter) {
+                applyPermFilter(activePanel);
+            } else {
+                updateFilterCounts(activePanel);
+            }
         }
 
         function syncPanels(userChangedRole) {
@@ -389,7 +499,7 @@
             if (permContainer) {
                 permContainer.style.display = activePanel ? 'block' : 'none';
             }
-            updateCounter(activePanel);
+            updateCounter(activePanel, true);
         }
 
         roleSelect.addEventListener('change', function () {
@@ -443,7 +553,7 @@
                         panel.querySelectorAll('.edit-role-perm-checkbox').forEach(function (cb) {
                             cb.checked = true;
                         });
-                        updateCounter(panel);
+                        updateCounter(panel, true);
                     }
                 });
             });

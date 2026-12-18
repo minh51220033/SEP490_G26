@@ -102,7 +102,7 @@
                                     <div class="fin-table-actions">
                                         <th:block th:if="${isAdmin}">
                                             <!-- [ROLE:KE_TOAN | finance/payroll/config] [PRC-5] [Form] Bật/tắt trạng thái chính sách hoa hồng | [Nối BE: POST /payroll/commission-config/{id}/toggle -> PayrollPageController#toggleCommissionPolicy() -> CommissionPolicyServiceImpl#togglePolicyStatus() | CommissionPolicyView, Service] -->
-                                            <form th:action="@{/payroll/commission-config/{id}/toggle(id=${pol.policyId})}" method="post" class="d-inline">
+                                            <form th:action="@{/payroll/commission-config/{id}/toggle(id=${idCodec.encodeCommissionPolicy(pol.policyId)})}" method="post" class="d-inline">
                                                 <input type="hidden" name="isActive" th:value="${!pol.isActive}">
                                                 <!-- [ROLE:KE_TOAN | finance/payroll/config] [PRC-6] [Nút] Bật / Tắt chính sách | [Nối BE: POST /payroll/commission-config/{id}/toggle -> PayrollPageController#toggleCommissionPolicy() -> CommissionPolicyServiceImpl#togglePolicyStatus() | CommissionPolicyView, Service] -->
                                                 <button type="submit" class="fin-table-btn" th:classappend="${pol.isActive} ? 'fin-table-btn-warning' : 'fin-table-btn-pay'">
@@ -111,7 +111,7 @@
                                                 </button>
                                             </form>
                                             <!-- [ROLE:KE_TOAN | finance/payroll/config] [PRC-7] [Form] Xóa chính sách hoa hồng | [Nối BE: POST /payroll/commission-config/{id}/delete -> PayrollPageController#deleteCommissionPolicy() -> CommissionPolicyServiceImpl#deletePolicy() | CommissionPolicyView, Service] -->
-                                            <form th:action="@{/payroll/commission-config/{id}/delete(id=${pol.policyId})}" method="post" class="d-inline">
+                                            <form th:action="@{/payroll/commission-config/{id}/delete(id=${idCodec.encodeCommissionPolicy(pol.policyId)})}" method="post" class="d-inline">
                                                 <!-- [ROLE:KE_TOAN | finance/payroll/config] [PRC-8] [Nút] Xóa chính sách (Icon thùng rác) | [Nối BE: POST /payroll/commission-config/{id}/delete -> PayrollPageController#deleteCommissionPolicy() -> CommissionPolicyServiceImpl#deletePolicy() | CommissionPolicyView, Service] -->
                                                 <button type="submit" class="fin-table-btn fin-table-btn-danger fin-table-btn-icon" onclick="return confirm('Bạn có chắc chắn muốn xóa chính sách này?')" title="Xóa chính sách">
                                                     <i class="bi bi-trash"></i>

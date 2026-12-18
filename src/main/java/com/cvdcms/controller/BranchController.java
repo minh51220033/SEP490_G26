@@ -157,6 +157,11 @@ public class BranchController {
             }
             branchService.createBranch(branch);
             redirectAttributes.addFlashAttribute("successMessage", "Thêm chi nhánh thành công.");
+            if (branch.getBranchId() != null) {
+                redirectAttributes.addFlashAttribute("highlightId", branch.getBranchId());
+            } else if (branch.getBranchCode() != null) {
+                redirectAttributes.addFlashAttribute("highlightId", branch.getBranchCode());
+            }
         } catch (IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
@@ -320,6 +325,7 @@ public class BranchController {
         try {
             branchService.deactivateBranch(id);
             redirectAttributes.addFlashAttribute("successMessage", "Đã ngừng hoạt động chi nhánh.");
+            redirectAttributes.addFlashAttribute("highlightId", id);
         } catch (IllegalArgumentException | IllegalStateException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
@@ -337,6 +343,7 @@ public class BranchController {
         try {
             branchService.activateBranch(id);
             redirectAttributes.addFlashAttribute("successMessage", "Đã kích hoạt chi nhánh.");
+            redirectAttributes.addFlashAttribute("highlightId", id);
         } catch (IllegalArgumentException | IllegalStateException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }

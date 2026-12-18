@@ -227,7 +227,7 @@
             </style>
 
             <!-- THÔNG BÁO THÀNH CÔNG -->
-            <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show d-flex align-items-center mb-3" role="alert">
+            <div th:if="${successMessage}" data-cv-toast-source="true" class="d-none">
                 <i class="bi bi-check-circle-fill me-2 fs-5"></i>
                 <span th:text="${successMessage}">Thành công</span>
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
@@ -653,7 +653,7 @@
 
 <!-- MODAL THÊM VAI TRÒ MỚI (PHONG CÁCH CV-DCMS) -->
 <!-- [ROLE:ADMIN | account/roles.html] [ACC-ROL-12] [Modal] Thêm vai trò mới | [Thuần FE (mở modal) -> Nối BE: POST /accounts/roles/create] -->
-<div class="modal fade" id="createRoleModal" tabindex="-1" aria-labelledby="createRoleModalLabel" aria-hidden="true">
+<div class="modal fade" id="createRoleModal" data-reset-on-close="true" tabindex="-1" aria-labelledby="createRoleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
         <!-- [ROLE:ADMIN | account/roles.html] [ACC-ROL-13] [Form] modalRoleMatrixContainer | [Nối BE: POST /accounts/roles/create] -->
         <form th:action="@{/accounts/roles/create}" method="post" class="modal-content" id="modalRoleMatrixContainer">
@@ -1302,5 +1302,6 @@
         }
     }
 </script>
+<script th:src="@{/js/admin-ux-feedback.js(v='20261217-2')}"></script>
 </body>
 </html>

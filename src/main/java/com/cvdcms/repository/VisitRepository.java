@@ -158,7 +158,7 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
         SELECT COUNT(v) FROM Visit v
         WHERE (:branchIds IS NULL OR v.branch.branchId IN :branchIds)
           AND v.status = com.cvdcms.entity.enums.VisitStatus.WAITING
-          AND v.checkInAt >= :startOfDay AND v.checkInAt <= :endOfDay
+          AND v.checkInAt >= :startOfDay AND v.checkInAt < :endOfDay
     """)
     long countWaitingVisitsByBranchesAndDate(
             @Param("branchIds") Collection<Long> branchIds,
@@ -167,11 +167,20 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
     );
 
     @Query("""
+        SELECT COUNT(v) FROM Visit v
+        WHERE (:branchIds IS NULL OR v.branch.branchId IN :branchIds)
+          AND v.status = com.cvdcms.entity.enums.VisitStatus.WAITING_PAYMENT
+    """)
+    long countWaitingPaymentVisitsByBranches(
+            @Param("branchIds") Collection<Long> branchIds
+    );
+
+    @Query("""
         SELECT v.status, COUNT(v)
         FROM Visit v
         WHERE (:branchIds IS NULL OR v.branch.branchId IN :branchIds)
           AND (:startDate IS NULL OR v.checkInAt >= :startDate)
-          AND (:endDate IS NULL OR v.checkInAt <= :endDate)
+          AND (:endDate IS NULL OR v.checkInAt < :endDate)
         GROUP BY v.status
     """)
     List<Object[]> countVisitsByStatusAndBranches(
@@ -185,7 +194,7 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
         FROM Visit v
         WHERE (:branchIds IS NULL OR v.branch.branchId IN :branchIds)
           AND (:startDate IS NULL OR v.checkInAt >= :startDate)
-          AND (:endDate IS NULL OR v.checkInAt <= :endDate)
+          AND (:endDate IS NULL OR v.checkInAt < :endDate)
         GROUP BY v.visitType
     """)
     List<Object[]> countVisitsByTypeAndBranches(
@@ -200,7 +209,7 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
         JOIN v.patientProfile pp
         WHERE (:branchIds IS NULL OR v.branch.branchId IN :branchIds)
           AND (:startDate IS NULL OR v.checkInAt >= :startDate)
-          AND (:endDate IS NULL OR v.checkInAt <= :endDate)
+          AND (:endDate IS NULL OR v.checkInAt < :endDate)
     """)
     List<com.cvdcms.entity.PatientProfile> findDistinctPatientsByVisitsAndBranches(
             @Param("branchIds") Collection<Long> branchIds,
@@ -228,7 +237,7 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
         FROM Visit v
         WHERE (:branchIds IS NULL OR v.branch.branchId IN :branchIds)
           AND (:startDate IS NULL OR v.checkInAt >= :startDate)
-          AND (:endDate IS NULL OR v.checkInAt <= :endDate)
+          AND (:endDate IS NULL OR v.checkInAt < :endDate)
         ORDER BY v.checkInAt ASC
     """)
     List<java.time.LocalDateTime> findVisitCheckInDates(
@@ -244,7 +253,7 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
         LEFT JOIN FETCH v.primaryDoctor d
         WHERE (:branchIds IS NULL OR b.branchId IN :branchIds)
           AND (:startDate IS NULL OR v.checkInAt >= :startDate)
-          AND (:endDate IS NULL OR v.checkInAt <= :endDate)
+          AND (:endDate IS NULL OR v.checkInAt < :endDate)
         ORDER BY v.checkInAt DESC
     """)
     List<Visit> findAllVisitsForReport(

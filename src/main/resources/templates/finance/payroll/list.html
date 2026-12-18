@@ -134,7 +134,7 @@
                                         <td data-column-key="period" class="fw-bold text-dark" th:text="${p.month} + '/' + ${p.year}"></td>
                                         <td data-column-key="name">
                                             <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-9] [Link] Tên bảng lương (Xem chi tiết kỳ lương) | [Nối BE: GET /payroll/{id} -> PayrollPageController#periodDetail() -> PayrollServiceImpl#getPeriodDetail(), getPeriodItems() | Payroll, PayrollPeriodView, PayrollItemView] -->
-                                            <a th:href="@{/payroll/{id}(id=${p.periodId})}"
+                                            <a th:href="@{/payroll/{id}(id=${idCodec.encodePayroll(p.periodId)})}"
                                                 class="fw-bold text-primary text-decoration-none"
                                                 th:text="${p.periodName}"></a>
                                         </td>
@@ -159,13 +159,13 @@
                                         <td data-column-key="actions" data-column-action="true" class="text-center">
                                             <div class="fin-table-actions">
                                                 <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-10] [Link] Xem chi tiết bảng lương (Icon mắt) | [Nối BE: GET /payroll/{id} -> PayrollPageController#periodDetail() -> PayrollServiceImpl#getPeriodDetail(), getPeriodItems() | Payroll, PayrollPeriodView, PayrollItemView] -->
-                                                <a th:href="@{/payroll/{id}(id=${p.periodId})}"
+                                                <a th:href="@{/payroll/{id}(id=${idCodec.encodePayroll(p.periodId)})}"
                                                     class="fin-table-btn fin-table-btn-view fin-table-btn-icon"
                                                     title="Xem chi tiết bảng lương">
                                                     <i class="bi bi-eye"></i>
                                                 </a>
                                                 <!-- [ROLE:KE_TOAN | finance/payroll/list] [PRL-11] [Link] Xuất Excel | [Nối BE: GET /payroll/{id}/export -> PayrollPageController#exportPayrollPeriodExcel() -> PayrollServiceImpl#getPeriodDetail(), getPeriodItems() | PayrollPeriodView, PayrollItemView] -->
-                                                <a th:href="@{/payroll/{id}/export(id=${p.periodId})}"
+                                                <a th:href="@{/payroll/{id}/export(id=${idCodec.encodePayroll(p.periodId)})}"
                                                     class="fin-table-btn fin-table-btn-pay" title="Xuất file Excel">
                                                     <i class="bi bi-file-earmark-excel"></i> <span>Xuất Excel</span>
                                                 </a>

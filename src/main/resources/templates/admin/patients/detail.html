@@ -206,7 +206,7 @@
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="tab-more-btn">
                         <li>
-                            <a class="dropdown-item" th:href="@{/payments/dashboard(patientId=${patient.id})}">
+                            <a class="dropdown-item" th:href="@{/payments/patient/{id}(id=${idCodec.encodePatient(patient.id)})}">
                                 <i class="bi bi-piggy-bank text-warning me-2"></i>Đặt cọc
                             </a>
                         </li>
@@ -941,7 +941,7 @@
                                 <span class="text-secondary small">Xem toàn bộ hóa đơn dịch vụ, hóa đơn thuốc và tiến độ thanh toán từng đợt.</span>
                             </div>
                             <div class="d-flex gap-2">
-                                <a th:href="@{/payments/dashboard(patientId=${patient.id})}" class="fin-btn fin-btn-sm fin-btn-success">
+                                <a th:href="@{/payments/patient/{id}(id=${idCodec.encodePatient(patient.id)})}" class="fin-btn fin-btn-sm fin-btn-success">
                                     <i class="bi bi-wallet2"></i> Dashboard tài chính
                                 </a>
                             </div>
@@ -951,7 +951,7 @@
                             <i class="bi bi-receipt text-secondary fs-1 d-block mb-2"></i>
                             <h6 class="text-secondary">Chưa có hóa đơn nào phát sinh</h6>
                             <p class="text-muted small mb-3">Bệnh nhân chưa có hóa đơn dịch vụ hay hóa đơn bán thuốc.</p>
-                            <a th:href="@{/invoices/create(profileId=${patient.id})}" class="fin-btn fin-btn-sm fin-btn-primary">
+                            <a th:href="@{/invoices/create(profileId=${idCodec.encodePatient(patient.id)})}" class="fin-btn fin-btn-sm fin-btn-primary">
                                 <i class="bi bi-plus-lg"></i> Lập hóa đơn ngay
                             </a>
                         </div>
@@ -975,7 +975,7 @@
                                 <tbody>
                                 <tr th:each="inv : ${invoices}">
                                     <td data-column-key="code">
-                                        <a th:href="@{/invoices/{id}(id=${inv.invoiceId})}" class="fw-bold text-decoration-none text-primary" th:text="${inv.invoiceCode}">HD123456</a>
+                                        <a th:href="@{/invoices/{id}(id=${idCodec.encodeInvoice(inv.invoiceId)})}" class="fw-bold text-decoration-none text-primary" th:text="${inv.invoiceCode}">HD123456</a>
                                         <div th:if="${inv.status != null and inv.status.name() == 'CANCELLED'}" class="badge bg-danger mt-1">Đã hủy</div>
                                     </td>
                                     <td data-column-key="type" class="text-center">
@@ -1001,10 +1001,10 @@
                                     </td>
                                     <td data-column-key="actions" class="text-center">
                                         <div class="d-inline-flex gap-1">
-                                            <a th:href="@{/invoices/{id}(id=${inv.invoiceId})}" class="btn btn-sm btn-outline-primary" title="Xem chi tiết">
+                                            <a th:href="@{/invoices/{id}(id=${idCodec.encodeInvoice(inv.invoiceId)})}" class="btn btn-sm btn-outline-primary" title="Xem chi tiết">
                                                 <i class="bi bi-eye"></i>
                                             </a>
-                                            <a th:href="@{/invoices/{id}/print(id=${inv.invoiceId})}" target="_blank" class="btn btn-sm btn-outline-secondary" title="In hóa đơn">
+                                            <a th:href="@{/invoices/{id}/print(id=${idCodec.encodeInvoice(inv.invoiceId)})}" target="_blank" class="btn btn-sm btn-outline-secondary" title="In hóa đơn">
                                                 <i class="bi bi-printer"></i>
                                             </a>
                                         </div>
@@ -1147,6 +1147,7 @@
 <script th:inline="javascript">
     /*<![CDATA[*/
     var patientId = /*[[${patient.id}]]*/ 0;
+    var patientRef = /*[[${idCodec.encodePatient(patient.id)}]]*/ '';
     var patientCode = /*[[${patient.code}]]*/ '';
     var canPerformClinical = /*[[${canPerformClinical}]]*/ false;
 
@@ -1186,7 +1187,7 @@
             slot.innerHTML = '<button type="button" onclick="openPhotoUploadModal()" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-2">' +
                 '<i class="bi bi-camera-fill"></i> Thêm phim ảnh</button>';
         } else if (cleanTabId === 'invoices') {
-            slot.innerHTML = '<a href="/invoices/create?profileId=' + patientId + '" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-2">' +
+            slot.innerHTML = '<a href="/invoices/create?profileId=' + encodeURIComponent(patientRef) + '" class="btn btn-sm btn-primary d-inline-flex align-items-center gap-2">' +
                 '<i class="bi bi-plus-circle"></i> Lập hóa đơn</a>';
         } else if (cleanTabId === 'prescriptions') {
             if (canPerformClinical) {

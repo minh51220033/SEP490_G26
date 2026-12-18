@@ -341,6 +341,7 @@
                                         <option value="">-- Chọn nhà cung cấp đang có công nợ --</option>
                                         <option th:each="s : ${payableSuppliers}"
                                                 th:value="${s.supplierId}"
+                                                th:data-supplier-ref="${idCodec.encodeSupplier(s.supplierId)}"
                                                 th:data-name="${s.supplierName}"
                                                 th:data-code="${s.supplierCode}"
                                                 th:data-import="${s.totalImportAmount}"
@@ -700,7 +701,9 @@
         };
 
         branchEl?.addEventListener('change', () => {
-            const supParam = supplierEl?.value ? `&supplierId=${encodeURIComponent(supplierEl.value)}` : '';
+            const selectedOpt = supplierEl?.selectedOptions?.[0];
+            const supRef = selectedOpt?.dataset?.supplierRef || '';
+            const supParam = supRef ? `&supplierId=${encodeURIComponent(supRef)}` : '';
             window.location.href = `/supplier-payments/create?branchId=${encodeURIComponent(branchEl.value)}${supParam}`;
         });
 

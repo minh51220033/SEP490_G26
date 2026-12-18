@@ -169,14 +169,14 @@
                             <tr th:each="s : ${supplierDebts}">
                                 <td data-column-key="supplier_code" class="fw-bold font-monospace">
                                     <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-9] [Link] Mã NCC (Xem chi tiết công nợ NCC) | [Nối BE: GET /supplier-payments/{supplierId} -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#getSupplierDebtDetailForFinance(), searchPaymentsForFinance(), getReceiptsForFinance() | SupplierDebtSummaryDTO, SupplierPaymentResponseDTO, StockReceiptResponseDTO] -->
-                                    <a th:href="@{/supplier-payments/{id}(id=${s.supplierId}, branchId=${selectedBranchId})}"
+                                    <a th:href="@{/supplier-payments/{id}(id=${idCodec.encodeSupplier(s.supplierId)}, branchId=${selectedBranchId})}"
                                        class="text-primary text-decoration-none"
                                        th:text="${s.supplierCode}"
                                        title="Xem chi tiết công nợ &amp; phiếu nhập của NCC">NCC01</a>
                                 </td>
                                 <td data-column-key="supplier_name">
                                     <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-10] [Link] Tên nhà cung cấp (Xem chi tiết công nợ NCC) | [Nối BE: GET /supplier-payments/{supplierId} -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#getSupplierDebtDetailForFinance(), searchPaymentsForFinance(), getReceiptsForFinance() | SupplierDebtSummaryDTO] -->
-                                    <a th:href="@{/supplier-payments/{id}(id=${s.supplierId}, branchId=${selectedBranchId})}"
+                                    <a th:href="@{/supplier-payments/{id}(id=${idCodec.encodeSupplier(s.supplierId)}, branchId=${selectedBranchId})}"
                                        class="fw-semibold text-dark text-decoration-none"
                                        th:text="${s.supplierName}">Công ty 3M</a>
                                 </td>
@@ -202,14 +202,14 @@
                                 <td data-column-key="actions" data-column-action="true" class="text-center">
                                     <div class="fin-table-actions">
                                         <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-11] [Link] Xem chi tiết công nợ NCC (Icon mắt) | [Nối BE: GET /supplier-payments/{supplierId} -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#getSupplierDebtDetailForFinance(), searchPaymentsForFinance(), getReceiptsForFinance() | SupplierDebtSummaryDTO] -->
-                                        <a th:href="@{/supplier-payments/{id}(id=${s.supplierId}, branchId=${selectedBranchId})}"
+                                        <a th:href="@{/supplier-payments/{id}(id=${idCodec.encodeSupplier(s.supplierId)}, branchId=${selectedBranchId})}"
                                            class="fin-table-btn fin-table-btn-view fin-table-btn-icon"
                                            title="Xem chi tiết công nợ &amp; phiếu nhập NCC">
                                             <i class="bi bi-eye"></i>
                                         </a>
                                         <!-- [ROLE:KE_TOAN | finance/supplier-payments/list] [SPL-12] [Link] Thanh toán | [Nối BE: GET /supplier-payments/create -> SupplierPaymentPageController#createSupplierPaymentPage() -> SupplierPaymentServiceImpl#getDebtSummariesForFinance(), getUnpaidReceiptsForFinance() | SupplierDebtSummaryDTO, StockReceiptResponseDTO] -->
                                         <a th:if="${s.remainingDebt > 0}"
-                                           th:href="@{/supplier-payments/create(branchId=${selectedBranchId}, supplierId=${s.supplierId})}"
+                                           th:href="@{/supplier-payments/create(branchId=${selectedBranchId}, supplierId=${idCodec.encodeSupplier(s.supplierId)})}"
                                            class="fin-table-btn fin-table-btn-pay">
                                             <i class="bi bi-cash-coin"></i> <span>Thanh toán</span>
                                         </a>

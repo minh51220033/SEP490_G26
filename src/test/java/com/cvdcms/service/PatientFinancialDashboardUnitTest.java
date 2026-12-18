@@ -95,6 +95,7 @@ public class PatientFinancialDashboardUnitTest {
         mockPatient.setPatientCode("BN100");
 
         lenient().when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);
+        lenient().when(userRepository.isSystemAdmin(1L)).thenReturn(true);
         lenient().when(branchRepository.findAll()).thenReturn(List.of(mockBranch));
         lenient().when(patientProfileRepository.findById(100L)).thenReturn(Optional.of(mockPatient));
 

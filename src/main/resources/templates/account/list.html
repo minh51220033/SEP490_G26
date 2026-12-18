@@ -3,7 +3,7 @@
 
 <head th:replace="~{fragments/head :: head('Quản lý tài khoản')}"></head>
 
-<body class="app-body account-page-body staff-page-body">
+<body class="app-body account-page-body staff-page-body cv-icon-actions">
 
     <div class="app-shell">
 
@@ -18,10 +18,10 @@
                 <th:block th:replace="~{fragments/table_style :: tableStyle}"></th:block>
                 <link rel="stylesheet" th:href="@{/css/staff.css}">
                 <link rel="stylesheet" th:href="@{/css/account.css}">
+                <link rel="stylesheet" th:href="@{/css/admin-icon-actions.css(v='20261217')}">
 
                 <!-- THÔNG BÁO THÀNH CÔNG / THẤT BẠI -->
-                <div th:if="${param.success}"
-                    class="alert alert-success alert-dismissible fade show d-flex align-items-center" role="alert">
+                <div th:if="${param.success}" data-cv-toast-source="true" class="d-none">
                     <i class="bi bi-check-circle-fill me-2 fs-5"></i>
                     <div>
                         <span th:if="${param.success[0] == 'created'}">Tạo tài khoản mới thành công!</span>
@@ -361,7 +361,7 @@
                                     <th data-col="status" style="min-width: 160px;">
                                         <div class="dv-th-inner"><span>Trạng thái</span></div>
                                     </th>
-                                    <th data-col="actions" class="text-center" style="min-width: 360px;">
+                                    <th data-col="actions" class="text-center" style="min-width: 145px;">
                                         <div class="dv-th-inner justify-content-center"><span>Nút ấn nhanh</span></div>
                                     </th>
                                     <th class="dv-floating-actions-track"></th>
@@ -485,7 +485,7 @@
                                     </td>
 
                                     <!-- 9. Cột Thao tác tĩnh (Luôn hiển thị đầy đủ cụm nút chuẩn như daily-visits) -->
-                                    <td data-col="actions" class="text-center" style="min-width: 330px;">
+                                    <td data-col="actions" class="text-center" style="min-width: 145px;">
                                         <div class="dv-actions-cell-always" onclick="event.stopPropagation()">
                                             <a th:href="@{/accounts/{id}(id=${idCodec.encodeAccount(account.userId)})}"
                                                 class="dv-equal-btn-primary" title="Xem chi tiết tài khoản">
@@ -838,7 +838,7 @@
                 type: 140,
                 branch: 200,
                 status: 160,
-                actions: 240
+                actions: 145
             };
 
             let currentWidths = loadColWidths();
@@ -1219,6 +1219,8 @@
         });
     </script>
 
+    <span th:if="${highlightId != null}" th:attr="data-cv-highlight-id=${highlightId}" class="d-none"></span>
+    <script th:src="@{/js/admin-ux-feedback.js(v='20261217-3')}"></script>
 </body>
 
 </html>

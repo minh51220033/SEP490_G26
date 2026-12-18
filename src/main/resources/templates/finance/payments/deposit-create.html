@@ -86,7 +86,7 @@
                         <form id="depositCreateForm" th:action="@{/payments/deposits}" method="post" novalidate>
                             <input type="hidden" name="profileId" th:value="${selectedPatient.profileId}">
                             <input type="hidden" name="paymentType" value="ADVANCE_DEPOSIT">
-                            <input type="hidden" name="returnUrl" th:value="'/payments/deposits/create?profileId=' + ${selectedPatient.profileId}">
+                            <input type="hidden" name="returnUrl" th:value="'/payments/deposits/create?profileId=' + ${idCodec.encodePatient(selectedPatient.profileId)}">
 
                             <div id="depositFormError" class="alert alert-danger py-2 px-3 small mb-3" style="display: none;">
                                 <i class="bi bi-exclamation-circle me-1"></i><span id="depositFormErrorText"></span>
@@ -180,7 +180,7 @@
                             <div class="small text-dark mt-1" th:if="${dh.notes != null and !dh.notes.isEmpty()}" th:text="${dh.notes}">Mục đích cọc</div>
                             <div class="text-end mt-2">
                                 <!-- [ROLE:KE_TOAN | finance/payments/deposit-create] [DPC-7] [Nút] In phiếu thu (Lịch sử nộp tạm ứng) | [Nối BE: GET /payments/{id}/receipt -> PaymentPageController#printReceipt() -> PaymentServiceImpl#getPaymentById() | FinancialTransaction] -->
-                                <a th:href="@{/payments/{id}/receipt(id=${dh.paymentId})}" target="_blank" class="btn btn-sm btn-outline-secondary">
+                                <a th:href="@{/payments/{id}/receipt(id=${idCodec.encodePayment(dh.paymentId)})}" target="_blank" class="btn btn-sm btn-outline-secondary">
                                     <i class="bi bi-printer"></i> In phiếu thu
                                 </a>
                             </div>
@@ -210,7 +210,7 @@
             if (data && data.length > 0) {
                 // [ROLE:KE_TOAN | finance/payments/deposit-create] [DPC-8] [Link] Chọn bệnh nhân (render động từ kết quả tìm kiếm) | [Nối BE: GET /payments/deposits/create?profileId={profileId} -> PaymentPageController#createDepositForm() -> PaymentServiceImpl#getPatientDepositHistory() | PatientProfile, FinancialTransaction]
                 resultsEl.innerHTML = data.map(p => `
-                    <a href="/payments/deposits/create?profileId=${p.profileId}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                    <a href="/payments/deposits/create?profileId=${encodeURIComponent(p.patientToken || '')}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
                         <div>
                             <strong>${p.fullName}</strong> (${p.patientCode})
                             <div class="small text-muted">SĐT: ${p.phoneNumber || 'N/A'} - Giới tính: ${p.gender || 'N/A'}</div>

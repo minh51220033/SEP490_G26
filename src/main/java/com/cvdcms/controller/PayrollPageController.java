@@ -8,6 +8,7 @@ import com.cvdcms.entity.enums.RefundMethod;
 import com.cvdcms.entity.enums.SalaryAdvanceStatus;
 import com.cvdcms.repository.*;
 import com.cvdcms.security.RbacCatalog;
+import com.cvdcms.security.UrlIdCodec;
 import com.cvdcms.service.CommissionPolicyService;
 import com.cvdcms.service.OwnerDistributionService;
 import com.cvdcms.service.PayrollService;
@@ -50,6 +51,12 @@ public class PayrollPageController {
     private final ServiceRepository serviceRepository;
     private final UserRepository userRepository;
     private final FinancialTransactionRepository financialTransactionRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private UrlIdCodec urlIdCodec;
+
+    private UrlIdCodec idCodec() {
+        return urlIdCodec != null ? urlIdCodec : UrlIdCodec.shared();
+    }
 
     public PayrollPageController(
             PayrollService payrollService,
@@ -170,12 +177,13 @@ public class PayrollPageController {
         populateUserAndSidebar(model, session, "payroll");
 
         boolean isAdmin = isCurrentUserAdmin(currentUserId, session);
+        boolean isSysAdmin = isFinanceAdminOrAccountant(currentUserId, session);
         List<Branch> allowedBranches = resolveAllowedBranches(currentUserId, session);
-        List<Long> allowedBranchIds = isAdmin ? null : allowedBranches.stream().map(Branch::getBranchId).toList();
-        if (!isAdmin && allowedBranchIds.isEmpty()) {
+        List<Long> allowedBranchIds = isSysAdmin ? null : allowedBranches.stream().map(Branch::getBranchId).toList();
+        if (!isSysAdmin && allowedBranchIds.isEmpty()) {
             throw new AccessDeniedException("Tài khoản nhân viên chưa được phân công chi nhánh làm việc hợp lệ.");
         }
-        if (!isAdmin && branchId != null && !allowedBranchIds.contains(branchId)) {
+        if (!isSysAdmin && branchId != null && !allowedBranchIds.contains(branchId)) {
             throw new AccessDeniedException("Bạn không có quyền truy cập dữ liệu tại chi nhánh ID: " + branchId);
         }
 
@@ -222,7 +230,7 @@ public class PayrollPageController {
             PayrollService.PayrollPeriodView period = payrollService.createPeriod(dto, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage",
                     "Khởi tạo bảng lương thành công: " + period.getPeriodName());
-            return "redirect:/payroll/" + period.getPeriodId();
+            return "redirect:/payroll/" + idCodec().encodePayroll(period.getPeriodId());
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Lỗi tạo kỳ lương: " + e.getMessage());
             return "redirect:/payroll";
@@ -230,18 +238,19 @@ public class PayrollPageController {
     }
 
     /**
-     * [Chức năng]: Hiển thị trang chi tiết kỳ bảng lương cùng danh sách dòng lương từng nhân sự, phiếu chi liên kết và cảnh báo hoa hồng phát sinh muộn (GET /payroll/{id}).
-     * [Mục đích]: Tải PayrollService.PayrollPeriodView, PayrollService.PayrollItemView, phiếu chi OperatingExpense nếu đã PAID và danh sách hoa hồng chưa gắn nếu kỳ đã qua trạng thái DRAFT để render trang finance/payroll/detail.
+     * [Chức năng]: Hiển thị trang chi tiết kỳ bảng lương cùng danh sách dòng lương từng nhân sự, phiếu chi liên kết và cảnh báo hoa hồng phát sinh muộn (GET /payroll/{idRef}).
+     * [Mục đích]: Giải mã token kỳ lương (`UrlIdCodec`), tải PayrollService.PayrollPeriodView, PayrollService.PayrollItemView, phiếu chi OperatingExpense nếu đã PAID và danh sách hoa hồng chưa gắn nếu kỳ đã qua trạng thái DRAFT để render trang finance/payroll/detail.
      */
-    @GetMapping("/{id:[0-9]+}")
+    @GetMapping("/{idRef:prl_[A-Za-z0-9_-]+}")
     public String periodDetail(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             Model model,
             HttpSession session
     ) {
         Long currentUserId = getCurrentUserId(session);
         populateUserAndSidebar(model, session, "payroll");
 
+        Long id = idCodec().decodePayrollOrThrow(idRef);
         boolean isAdmin = userRepository.hasActiveAdminRole(currentUserId);
         boolean canViewBranchAttendance = isAdmin || userRepository.hasActivePermission(currentUserId, "HR_BRANCH_ATTENDANCE");
         PayrollService.PayrollPeriodView period = payrollService.getPeriodDetail(id, currentUserId);
@@ -286,43 +295,48 @@ public class PayrollPageController {
     }
 
     /**
-     * [Chức năng]: Tính toán lại toàn bộ dữ liệu của một kỳ bảng lương DRAFT (POST /payroll/{id}/recalculate).
-     * [Mục đích]: Gọi PayrollService.recalculatePeriod để đồng bộ lại nhân sự, chấm công, hoa hồng và tạm ứng nhưng vẫn giữ điều chỉnh thủ công.
+     * [Chức năng]: Tính toán lại toàn bộ dữ liệu của một kỳ bảng lương DRAFT (POST /payroll/{idRef}/recalculate).
+     * [Mục đích]: Giải mã token kỳ lương, gọi PayrollService.recalculatePeriod để đồng bộ lại nhân sự, chấm công, hoa hồng và tạm ứng nhưng vẫn giữ điều chỉnh thủ công.
      */
-    @PostMapping("/{id}/recalculate")
+    @PostMapping("/{idRef}/recalculate")
     public String recalculatePeriod(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
         Long currentUserId = getCurrentUserId(session);
+        Long id = idCodec().decodePayrollOrThrow(idRef);
+        String encodedId = idCodec().encodePayroll(id);
         try {
             payrollService.recalculatePeriod(id, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage", "Đã tính toán lại dữ liệu bảng lương thành công.");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Lỗi tính toán lại: " + e.getMessage());
         }
-        return "redirect:/payroll/" + id;
+        return "redirect:/payroll/" + encodedId;
     }
 
     /**
-     * [Chức năng]: Cập nhật tiền thưởng, giảm trừ và ghi chú cho một dòng lương trong kỳ DRAFT (POST /payroll/items/{itemId}/update).
-     * [Mục đích]: Xác thực PayrollItemUpdateDTO và gọi PayrollService.updateItem để tính lại Net, phân bổ tạm ứng và tổng kỳ lương.
+     * [Chức năng]: Cập nhật tiền thưởng, giảm trừ và ghi chú cho một dòng lương trong kỳ DRAFT (POST /payroll/items/{itemRef}/update).
+     * [Mục đích]: Giải mã token dòng lương & kỳ lương, xác thực PayrollItemUpdateDTO và gọi PayrollService.updateItem để tính lại Net, phân bổ tạm ứng và tổng kỳ lương.
      */
-    @PostMapping("/items/{itemId}/update")
+    @PostMapping("/items/{itemRef}/update")
     public String updateItem(
-            @PathVariable Long itemId,
+            @PathVariable String itemRef,
             @jakarta.validation.Valid @ModelAttribute PayrollItemUpdateDTO dto,
             org.springframework.validation.BindingResult bindingResult,
-            @RequestParam Long periodId,
+            @RequestParam String periodId,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
         Long currentUserId = getCurrentUserId(session);
+        Long itemId = idCodec().decodePayrollItemOrThrow(itemRef);
+        Long decodedPeriodId = idCodec().decodePayrollOrThrow(periodId);
+        String encodedPeriodId = idCodec().encodePayroll(decodedPeriodId);
         if (bindingResult.hasErrors()) {
             String firstError = bindingResult.getAllErrors().get(0).getDefaultMessage();
             redirectAttributes.addFlashAttribute("errorMessage", "Dữ liệu không hợp lệ: " + firstError);
-            return "redirect:/payroll/" + periodId;
+            return "redirect:/payroll/" + encodedPeriodId;
         }
         try {
             payrollService.updateItem(itemId, dto, currentUserId);
@@ -330,83 +344,91 @@ public class PayrollPageController {
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Lỗi cập nhật dòng lương: " + e.getMessage());
         }
-        return "redirect:/payroll/" + periodId;
+        return "redirect:/payroll/" + encodedPeriodId;
     }
 
     /**
-     * [Chức năng]: Trình duyệt kỳ bảng lương từ DRAFT sang SUBMITTED (POST /payroll/{id}/submit).
-     * [Mục đích]: Gọi PayrollService.submitPeriod và chuyển hướng kèm thông báo kết quả về trang chi tiết kỳ lương.
+     * [Chức năng]: Trình duyệt kỳ bảng lương từ DRAFT sang SUBMITTED (POST /payroll/{idRef}/submit).
+     * [Mục đích]: Giải mã token kỳ lương, gọi PayrollService.submitPeriod và chuyển hướng kèm thông báo kết quả về trang chi tiết kỳ lương.
      */
-    @PostMapping("/{id}/submit")
+    @PostMapping("/{idRef}/submit")
     public String submitPeriod(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
         Long currentUserId = getCurrentUserId(session);
+        Long id = idCodec().decodePayrollOrThrow(idRef);
+        String encodedId = idCodec().encodePayroll(id);
         try {
             payrollService.submitPeriod(id, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage", "Trình duyệt bảng lương thành công!");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Lỗi trình duyệt: " + e.getMessage());
         }
-        return "redirect:/payroll/" + id;
+        return "redirect:/payroll/" + encodedId;
     }
 
     /**
-     * [Chức năng]: Phê duyệt kỳ bảng lương từ SUBMITTED sang APPROVED (POST /payroll/{id}/approve).
-     * [Mục đích]: Gọi PayrollService.approvePeriod và trả thông báo thành công/lỗi về trang chi tiết kỳ lương.
+     * [Chức năng]: Phê duyệt kỳ bảng lương từ SUBMITTED sang APPROVED (POST /payroll/{idRef}/approve).
+     * [Mục đích]: Giải mã token kỳ lương, gọi PayrollService.approvePeriod và trả thông báo thành công/lỗi về trang chi tiết kỳ lương.
      */
-    @PostMapping("/{id}/approve")
+    @PostMapping("/{idRef}/approve")
     public String approvePeriod(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
         Long currentUserId = getCurrentUserId(session);
+        Long id = idCodec().decodePayrollOrThrow(idRef);
+        String encodedId = idCodec().encodePayroll(id);
         try {
             payrollService.approvePeriod(id, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage", "Phê duyệt bảng lương thành công!");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Lỗi phê duyệt: " + e.getMessage());
         }
-        return "redirect:/payroll/" + id;
+        return "redirect:/payroll/" + encodedId;
     }
 
     /**
-     * [Chức năng]: Từ chối hoặc trả về chỉnh sửa kỳ bảng lương kèm lý do (POST /payroll/{id}/reject).
-     * [Mục đích]: Gọi PayrollService.rejectPeriod để đưa bảng lương về lại DRAFT và thông báo kết quả cho người dùng.
+     * [Chức năng]: Từ chối hoặc trả về chỉnh sửa kỳ bảng lương kèm lý do (POST /payroll/{idRef}/reject).
+     * [Mục đích]: Giải mã token kỳ lương, gọi PayrollService.rejectPeriod để đưa bảng lương về lại DRAFT và thông báo kết quả cho người dùng.
      */
-    @PostMapping("/{id}/reject")
+    @PostMapping("/{idRef}/reject")
     public String rejectPeriod(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             @RequestParam(required = false, defaultValue = "Yêu cầu kiểm tra lại số liệu") String reason,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
         Long currentUserId = getCurrentUserId(session);
+        Long id = idCodec().decodePayrollOrThrow(idRef);
+        String encodedId = idCodec().encodePayroll(id);
         try {
             payrollService.rejectPeriod(id, reason, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage", "Đã trả về bảng lương để điều chỉnh.");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Lỗi từ chối: " + e.getMessage());
         }
-        return "redirect:/payroll/" + id;
+        return "redirect:/payroll/" + encodedId;
     }
 
     /**
-     * [Chức năng]: Xác nhận chi trả kỳ bảng lương đã phê duyệt (POST /payroll/{id}/pay).
-     * [Mục đích]: Gọi PayrollService.payPeriod để tất toán tạm ứng, đánh dấu hoa hồng PAID, chuyển bảng lương sang PAID và tự động tạo phiếu chi nếu tổng thực chi > 0.
+     * [Chức năng]: Xác nhận chi trả kỳ bảng lương đã phê duyệt (POST /payroll/{idRef}/pay).
+     * [Mục đích]: Giải mã token kỳ lương, gọi PayrollService.payPeriod để tất toán tạm ứng, đánh dấu hoa hồng PAID, chuyển bảng lương sang PAID và tự động tạo phiếu chi nếu tổng thực chi > 0.
      */
-    @PostMapping("/{id}/pay")
+    @PostMapping("/{idRef}/pay")
     public String payPeriod(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             @RequestParam(required = false) RefundMethod paymentMethod,
             @RequestParam(required = false) String paymentReference,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
         Long currentUserId = getCurrentUserId(session);
+        Long id = idCodec().decodePayrollOrThrow(idRef);
+        String encodedId = idCodec().encodePayroll(id);
         try {
             PayrollService.PayrollPeriodView paidPeriod = payrollService.payPeriod(id, paymentMethod, paymentReference, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage",
@@ -415,26 +437,28 @@ public class PayrollPageController {
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Lỗi chi trả: " + e.getMessage());
         }
-        return "redirect:/payroll/" + id;
+        return "redirect:/payroll/" + encodedId;
     }
 
     /**
-     * [Chức năng]: Xóa kỳ bảng lương đang ở trạng thái Nháp (POST /payroll/{id}/delete).
-     * [Mục đích]: Gọi PayrollService.deleteDraftPeriod để xóa bản nháp cùng dữ liệu phân bổ tạm thời và điều hướng về danh sách /payroll.
+     * [Chức năng]: Xóa kỳ bảng lương đang ở trạng thái Nháp (POST /payroll/{idRef}/delete).
+     * [Mục đích]: Giải mã token kỳ lương, gọi PayrollService.deleteDraftPeriod để xóa bản nháp cùng dữ liệu phân bổ tạm thời và điều hướng về danh sách /payroll.
      */
-    @PostMapping("/{id}/delete")
+    @PostMapping("/{idRef}/delete")
     public String deletePeriod(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
         Long currentUserId = getCurrentUserId(session);
+        Long id = idCodec().decodePayrollOrThrow(idRef);
+        String encodedId = idCodec().encodePayroll(id);
         try {
             payrollService.deleteDraftPeriod(id, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage", "Đã xóa bản nháp bảng lương.");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Không thể xóa: " + e.getMessage());
-            return "redirect:/payroll/" + id;
+            return "redirect:/payroll/" + encodedId;
         }
         return "redirect:/payroll";
     }
@@ -479,6 +503,12 @@ public class PayrollPageController {
         );
 
         List<StaffProfile> activeStaff = staffProfileRepository.findByStatus(com.cvdcms.entity.enums.StaffStatus.ACTIVE);
+        if (!isPrivileged && allowedBranchIds != null) {
+            Set<Long> allowedSet = new HashSet<>(allowedBranchIds);
+            activeStaff = activeStaff.stream()
+                    .filter(s -> s != null && s.getActiveBranchIds().stream().anyMatch(allowedSet::contains))
+                    .toList();
+        }
 
         model.addAttribute("advances", advances);
         model.addAttribute("branches", allowedBranches);
@@ -508,10 +538,10 @@ public class PayrollPageController {
             Long currentUserId = getCurrentUserId(session);
             boolean isPrivileged = isFinanceAdminOrAccountant(currentUserId, session);
             if (!isPrivileged) {
-                Set<Long> activeBranchIds = staffProfileRepository.findByUserUserId(currentUserId)
-                        .map(StaffProfile::getActiveBranchIds)
-                        .orElseGet(Set::of);
-                if (!activeBranchIds.contains(branchId)) {
+                Set<Long> allowedSet = new LinkedHashSet<>(userRepository.findManagedBranchIds(currentUserId));
+                staffProfileRepository.findByUserUserId(currentUserId)
+                        .ifPresent(sp -> allowedSet.addAll(sp.getActiveBranchIds()));
+                if (!allowedSet.contains(branchId)) {
                     return ResponseEntity.status(HttpStatus.FORBIDDEN)
                             .body(Map.of("message", "Bạn không có quyền truy cập chi nhánh này."));
                 }
@@ -568,12 +598,13 @@ public class PayrollPageController {
      * [Chức năng]: Xử lý phê duyệt đơn tạm ứng lương theo ID (POST /payroll/advances/{id}/approve).
      * [Mục đích]: Gọi SalaryAdvanceService.approveAdvance để chuyển đơn từ PENDING sang APPROVED và thông báo kết quả.
      */
-    @PostMapping("/advances/{id}/approve")
+    @PostMapping("/advances/{idRef}/approve")
     public String approveAdvance(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
+        Long id = idCodec().decodeAdvanceOrThrow(idRef);
         try {
             Long currentUserId = getCurrentUserId(session);
             salaryAdvanceService.approveAdvance(id, currentUserId);
@@ -587,16 +618,17 @@ public class PayrollPageController {
     }
 
     /**
-     * [Chức năng]: Xử lý giải ngân (chi tiền) cho đơn tạm ứng lương đã duyệt (POST /payroll/advances/{id}/pay).
-     * [Mục đích]: Gọi SalaryAdvanceService.payAdvance để chuyển trạng thái PAID, tự động sinh phiếu chi vận hành và phản hồi kết quả về /payroll/advances.
+     * [Chức năng]: Xử lý giải ngân (chi tiền) cho đơn tạm ứng lương đã duyệt (POST /payroll/advances/{idRef}/pay).
+     * [Mục đích]: Giải mã token tạm ứng, gọi SalaryAdvanceService.payAdvance để chuyển trạng thái PAID, tự động sinh phiếu chi vận hành và phản hồi kết quả về /payroll/advances.
      */
-    @PostMapping("/advances/{id}/pay")
+    @PostMapping("/advances/{idRef}/pay")
     public String payAdvance(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             @RequestParam(required = false) RefundMethod paymentMethod,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
+        Long id = idCodec().decodeAdvanceOrThrow(idRef);
         try {
             Long currentUserId = getCurrentUserId(session);
             FinancialTransaction paid = salaryAdvanceService.payAdvance(id, paymentMethod, currentUserId);
@@ -612,16 +644,17 @@ public class PayrollPageController {
     }
 
     /**
-     * [Chức năng]: Xử lý từ chối đơn tạm ứng lương đang chờ duyệt kèm lý do (POST /payroll/advances/{id}/reject).
-     * [Mục đích]: Gọi SalaryAdvanceService.rejectAdvance để chuyển đơn sang REJECTED và điều hướng về danh sách tạm ứng.
+     * [Chức năng]: Xử lý từ chối đơn tạm ứng lương đang chờ duyệt kèm lý do (POST /payroll/advances/{idRef}/reject).
+     * [Mục đích]: Giải mã token tạm ứng, gọi SalaryAdvanceService.rejectAdvance để chuyển đơn sang REJECTED và điều hướng về danh sách tạm ứng.
      */
-    @PostMapping("/advances/{id}/reject")
+    @PostMapping("/advances/{idRef}/reject")
     public String rejectAdvance(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             @RequestParam(required = false, defaultValue = "Không đủ điều kiện") String reason,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
+        Long id = idCodec().decodeAdvanceOrThrow(idRef);
         try {
             Long currentUserId = getCurrentUserId(session);
             salaryAdvanceService.rejectAdvance(id, reason, currentUserId);
@@ -686,14 +719,15 @@ public class PayrollPageController {
      * [Chức năng]: Bật hoặc tắt trạng thái áp dụng của một chính sách hoa hồng (POST /payroll/commission-config/{id}/toggle).
      * [Mục đích]: Gọi CommissionPolicyService.togglePolicyStatus và chuyển hướng kèm thông báo về màn hình cấu hình hoa hồng.
      */
-    @PostMapping("/commission-config/{id}/toggle")
+    @PostMapping("/commission-config/{idRef}/toggle")
     public String toggleCommissionPolicy(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             @RequestParam boolean isActive,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
         Long currentUserId = getCurrentUserId(session);
+        Long id = idCodec().decodeCommissionPolicyOrThrow(idRef);
         try {
             commissionPolicyService.togglePolicyStatus(id, isActive, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage",
@@ -705,16 +739,17 @@ public class PayrollPageController {
     }
 
     /**
-     * [Chức năng]: Xóa một chính sách hoa hồng theo ID (POST /payroll/commission-config/{id}/delete).
-     * [Mục đích]: Gọi CommissionPolicyService.deletePolicy để xóa cấu hình không còn sử dụng và thông báo kết quả.
+     * [Chức năng]: Xóa một chính sách hoa hồng theo token (POST /payroll/commission-config/{idRef}/delete).
+     * [Mục đích]: Giải mã token chính sách, gọi CommissionPolicyService.deletePolicy để xóa cấu hình không còn sử dụng và thông báo kết quả.
      */
-    @PostMapping("/commission-config/{id}/delete")
+    @PostMapping("/commission-config/{idRef}/delete")
     public String deleteCommissionPolicy(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
         Long currentUserId = getCurrentUserId(session);
+        Long id = idCodec().decodeCommissionPolicyOrThrow(idRef);
         try {
             commissionPolicyService.deletePolicy(id, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage", "Đã xóa chính sách hoa hồng.");
@@ -754,6 +789,12 @@ public class PayrollPageController {
         Page<FinancialTransaction> distributions = ownerDistributionService.getDistributions(allowedBranchIds, month, year, status, pageable);
 
         List<StaffProfile> activeStaff = staffProfileRepository.findByStatus(com.cvdcms.entity.enums.StaffStatus.ACTIVE);
+        if (!isPrivileged && allowedBranchIds != null) {
+            Set<Long> allowedSet = new HashSet<>(allowedBranchIds);
+            activeStaff = activeStaff.stream()
+                    .filter(s -> s != null && s.getActiveBranchIds().stream().anyMatch(allowedSet::contains))
+                    .toList();
+        }
         List<com.cvdcms.DTO.StaffOptionDTO> staffOptions = activeStaff.stream()
                 .map(s -> new com.cvdcms.DTO.StaffOptionDTO(s.getStaffId(), s.getStaffCode(), s.getFullName()))
                 .toList();
@@ -802,13 +843,14 @@ public class PayrollPageController {
      * [Chức năng]: Xử lý phê duyệt đợt phân chia lợi nhuận theo ID (POST /payroll/owner-distributions/{id}/approve).
      * [Mục đích]: Gọi OwnerDistributionService.approveDistribution để chuyển trạng thái sang APPROVED và thông báo kết quả.
      */
-    @PostMapping("/owner-distributions/{id}/approve")
+    @PostMapping("/owner-distributions/{idRef}/approve")
     public String approveDistribution(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
         Long currentUserId = getCurrentUserId(session);
+        Long id = idCodec().decodeDistributionOrThrow(idRef);
         try {
             ownerDistributionService.approveDistribution(id, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage", "Phê duyệt đợt phân chia lợi nhuận thành công!");
@@ -819,17 +861,18 @@ public class PayrollPageController {
     }
 
     /**
-     * [Chức năng]: Xử lý từ chối đề xuất phân chia lợi nhuận kèm lý do (POST /payroll/owner-distributions/{id}/reject).
-     * [Mục đích]: Gọi OwnerDistributionService.rejectDistribution để chuyển trạng thái sang REJECTED và điều hướng về danh sách.
+     * [Chức năng]: Xử lý từ chối đề xuất phân chia lợi nhuận kèm lý do (POST /payroll/owner-distributions/{idRef}/reject).
+     * [Mục đích]: Giải mã token phân chia, gọi OwnerDistributionService.rejectDistribution để chuyển trạng thái sang REJECTED và điều hướng về danh sách.
      */
-    @PostMapping("/owner-distributions/{id}/reject")
+    @PostMapping("/owner-distributions/{idRef}/reject")
     public String rejectDistribution(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             @RequestParam(required = false, defaultValue = "Yêu cầu rà soát lại số liệu") String reason,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
         Long currentUserId = getCurrentUserId(session);
+        Long id = idCodec().decodeDistributionOrThrow(idRef);
         try {
             ownerDistributionService.rejectDistribution(id, reason, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage", "Đã từ chối đề xuất phân chia.");
@@ -840,18 +883,19 @@ public class PayrollPageController {
     }
 
     /**
-     * [Chức năng]: Xác nhận chi trả lợi nhuận cho đợt phân phối đã phê duyệt (POST /payroll/owner-distributions/{id}/pay).
-     * [Mục đích]: Gọi OwnerDistributionService.payDistribution để chuyển trạng thái PAID tách biệt khỏi chi phí vận hành phòng khám.
+     * [Chức năng]: Xác nhận chi trả lợi nhuận cho đợt phân phối đã phê duyệt (POST /payroll/owner-distributions/{idRef}/pay).
+     * [Mục đích]: Giải mã token phân chia, gọi OwnerDistributionService.payDistribution để chuyển trạng thái PAID tách biệt khỏi chi phí vận hành phòng khám.
      */
-    @PostMapping("/owner-distributions/{id}/pay")
+    @PostMapping("/owner-distributions/{idRef}/pay")
     public String payDistribution(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             @RequestParam(required = false) RefundMethod paymentMethod,
             @RequestParam(required = false) String paymentReference,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
         Long currentUserId = getCurrentUserId(session);
+        Long id = idCodec().decodeDistributionOrThrow(idRef);
         try {
             ownerDistributionService.payDistribution(id, paymentMethod, paymentReference, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage",
@@ -863,22 +907,23 @@ public class PayrollPageController {
     }
 
     /**
-     * [Chức năng]: API trả về danh sách JSON tóm tắt các dòng lương của một kỳ lương theo ID (GET /payroll/{id}/items-json).
-     * [Mục đích]: Cung cấp dữ liệu nhẹ PayrollItemSummaryDTO cho hộp thoại xem nhanh hoặc tương tác động trên giao diện bảng lương.
+     * [Chức năng]: API trả về danh sách JSON tóm tắt các dòng lương của một kỳ lương theo token (GET /payroll/{idRef}/items-json).
+     * [Mục đích]: Giải mã token kỳ lương, cung cấp dữ liệu nhẹ PayrollItemSummaryDTO cho hộp thoại xem nhanh hoặc tương tác động trên giao diện bảng lương.
      */
-    @GetMapping("/{id:[0-9]+}/items-json")
+    @GetMapping("/{idRef:prl_[A-Za-z0-9_-]+}/items-json")
     @ResponseBody
     public List<PayrollItemSummaryDTO> getPeriodItemsJson(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             HttpSession session
     ) {
         Long currentUserId = getCurrentUserId(session);
+        Long id = idCodec().decodePayrollOrThrow(idRef);
         List<PayrollService.PayrollItemView> items = payrollService.getPeriodItems(id, currentUserId);
         return items.stream().map(it -> new PayrollItemSummaryDTO(
                 it.getItemId(),
                 it.getStaff() != null ? it.getStaff().getStaffCode() : "",
                 it.getStaff() != null ? it.getStaff().getFullName() : "",
-                it.getStaff() != null ? (it.getStaff().getPositionTitle() != null ? it.getStaff().getPositionTitle() : (it.getStaff().getSpecialty() != null ? it.getStaff().getSpecialty() : "NhÃ¢n sá»±")) : "",
+                it.getStaff() != null ? (it.getStaff().getPositionTitle() != null ? it.getStaff().getPositionTitle() : (it.getStaff().getSpecialty() != null ? it.getStaff().getSpecialty() : "Nhân sự")) : "",
                 it.getActualWorkDays(),
                 it.getActualBaseSalary(),
                 it.getTotalAllowance(),
@@ -893,16 +938,17 @@ public class PayrollPageController {
     }
 
     /**
-     * [Chức năng]: Xuất tệp bảng lương chi tiết theo định dạng Excel (.xls) hoặc CSV (.csv) để tải về máy (GET /payroll/{id}/export).
-     * [Mục đích]: Tải thông tin kỳ lương và các dòng lương qua PayrollService, sinh nội dung UTF-8 BOM tương ứng với tham số format và trả về ResponseEntity kèm header tải tệp.
+     * [Chức năng]: Xuất tệp bảng lương chi tiết theo định dạng Excel (.xls) hoặc CSV (.csv) để tải về máy (GET /payroll/{idRef}/export).
+     * [Mục đích]: Giải mã token kỳ lương, tải thông tin kỳ lương và các dòng lương qua PayrollService, sinh nội dung UTF-8 BOM tương ứng với tham số format và trả về ResponseEntity kèm header tải tệp.
      */
-    @GetMapping("/{id:[0-9]+}/export")
+    @GetMapping("/{idRef:prl_[A-Za-z0-9_-]+}/export")
     public ResponseEntity<byte[]> exportPayrollPeriodExcel(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             @RequestParam(required = false, defaultValue = "xls") String format,
             HttpSession session
     ) {
         Long currentUserId = getCurrentUserId(session);
+        Long id = idCodec().decodePayrollOrThrow(idRef);
         PayrollService.PayrollPeriodView period = payrollService.getPeriodDetail(id, currentUserId);
         List<PayrollService.PayrollItemView> items = payrollService.getPeriodItems(id, currentUserId);
 

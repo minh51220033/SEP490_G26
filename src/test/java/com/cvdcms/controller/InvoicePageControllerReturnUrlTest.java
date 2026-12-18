@@ -5,6 +5,7 @@ import com.cvdcms.DTO.MedicineInvoiceCreateRequestDTO;
 import com.cvdcms.entity.Invoice;
 import com.cvdcms.entity.User;
 import com.cvdcms.repository.*;
+import com.cvdcms.security.UrlIdCodec;
 import com.cvdcms.service.InvoiceService;
 import com.cvdcms.service.PaymentService;
 import com.cvdcms.service.RefundService;
@@ -85,15 +86,15 @@ class InvoicePageControllerReturnUrlTest {
     @Test
     @DisplayName("GET /invoices/create stores valid returnUrl in model and ignores unsafe external URLs")
     void createInvoiceForm_handlesReturnUrl() {
-        when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);
+        when(userRepository.isSystemAdmin(1L)).thenReturn(true);
         when(branchRepository.findAll()).thenReturn(Collections.emptyList());
         when(visitRepository.findVisitsByStatusAndBranch(any(), any())).thenReturn(Collections.emptyList());
-        when(invoiceService.getHandedOverPrescriptions(any(), any(), any())).thenReturn(Collections.emptyList());
 
+        String encodedPatientReturn = "/payments/patient/" + UrlIdCodec.shared().encodePatient(15L);
         Model validModel = new ConcurrentModel();
-        String view = controller.createInvoiceForm(null, null, null, "/payments/patient/15", validModel, session);
+        String view = controller.createInvoiceForm(null, null, null, encodedPatientReturn, validModel, session);
         assertEquals("finance/invoices/create", view);
-        assertEquals("/payments/patient/15", validModel.getAttribute("returnUrl"));
+        assertEquals(encodedPatientReturn, validModel.getAttribute("returnUrl"));
 
         Model unsafeModel = new ConcurrentModel();
         controller.createInvoiceForm(null, null, null, "https://evil.example/phish", unsafeModel, session);
@@ -113,30 +114,35 @@ class InvoicePageControllerReturnUrlTest {
 
         when(invoiceService.createInvoice(eq(request), eq(1L))).thenReturn(created);
 
+        String encodedPatientReturn = "/payments/patient/" + UrlIdCodec.shared().encodePatient(15L);
         RedirectAttributesModelMap successRedirect = new RedirectAttributesModelMap();
-        String successView = controller.saveInvoice(request, "/payments/patient/15", successRedirect, session);
-        assertEquals("redirect:/invoices/501", successView);
-        assertEquals("/payments/patient/15", successRedirect.getAttribute("returnUrl"));
+        String successView = controller.saveInvoice(request, encodedPatientReturn, successRedirect, session);
+        assertEquals("redirect:/invoices/" + UrlIdCodec.shared().encodeInvoice(501L), successView);
+        assertEquals(encodedPatientReturn, successRedirect.getAttribute("returnUrl"));
 
         when(invoiceService.createInvoice(eq(request), eq(1L))).thenThrow(new RuntimeException("Validation error"));
 
         RedirectAttributesModelMap errorRedirect = new RedirectAttributesModelMap();
-        String errorView = controller.saveInvoice(request, "/payments/patient/15", errorRedirect, session);
+        String errorView = controller.saveInvoice(request, encodedPatientReturn, errorRedirect, session);
         assertEquals("redirect:/invoices/create", errorView);
-        assertEquals("99", errorRedirect.getAttribute("visitId"));
-        assertEquals("/payments/patient/15", errorRedirect.getAttribute("returnUrl"));
+        assertEquals(UrlIdCodec.shared().encodeVisit(99L), errorRedirect.getAttribute("visitId"));
+        assertEquals(encodedPatientReturn, errorRedirect.getAttribute("returnUrl"));
     }
 
     @Test
     @DisplayName("POST /invoices/prescriptions/{id}/choice preserves returnUrl when redirecting back to create")
     void updatePrescriptionChoice_preservesReturnUrl() {
         RedirectAttributesModelMap redirectAttributes = new RedirectAttributesModelMap();
-        String view = controller.updatePrescriptionChoice(7L, "EXTERNAL", "note", null, 15L, "/payments/patient/15", redirectAttributes, session);
+        String encodedPatient = UrlIdCodec.shared().encodePatient(15L);
+        String encodedPatientReturn = "/payments/patient/" + encodedPatient;
+        String view = controller.updatePrescriptionChoice(
+                UrlIdCodec.shared().encodePrescription(7L),
+                "EXTERNAL", "note", null, encodedPatient, encodedPatientReturn, redirectAttributes, session);
 
         verify(invoiceService).recordPrescriptionChoice(7L, "EXTERNAL", "note", 1L);
         assertEquals("redirect:/invoices/create", view);
-        assertEquals("15", redirectAttributes.getAttribute("profileId"));
-        assertEquals("/payments/patient/15", redirectAttributes.getAttribute("returnUrl"));
+        assertEquals(encodedPatient, redirectAttributes.getAttribute("profileId"));
+        assertEquals(encodedPatientReturn, redirectAttributes.getAttribute("returnUrl"));
     }
 
     @Test
@@ -144,16 +150,17 @@ class InvoicePageControllerReturnUrlTest {
     void invoiceDetail_setsReturnUrl() {
         Invoice invoice = new Invoice();
         invoice.setInvoiceId(501L);
-        when(userRepository.hasActiveAdminRole(1L)).thenReturn(true);
+        when(userRepository.isSystemAdmin(1L)).thenReturn(true);
         when(invoiceService.getInvoiceWithDetails(501L)).thenReturn(invoice);
         when(paymentService.getPaymentsByInvoiceId(501L)).thenReturn(Collections.emptyList());
         when(refundService.getRefundsByInvoiceId(501L)).thenReturn(Collections.emptyList());
         when(invoiceService.getInvoiceAuditLogs(501L)).thenReturn(Collections.emptyList());
 
+        String encodedPatientReturn = "/payments/patient/" + UrlIdCodec.shared().encodePatient(15L);
         Model model = new ConcurrentModel();
-        String view = controller.invoiceDetail(501L, "/payments/patient/15", model, session);
+        String view = controller.invoiceDetail(UrlIdCodec.shared().encodeInvoice(501L), encodedPatientReturn, model, session);
         assertEquals("finance/invoices/detail", view);
-        assertEquals("/payments/patient/15", model.getAttribute("returnUrl"));
+        assertEquals(encodedPatientReturn, model.getAttribute("returnUrl"));
     }
 
     @Test
@@ -170,7 +177,7 @@ class InvoicePageControllerReturnUrlTest {
 
         RedirectAttributesModelMap redirectAttributes = new RedirectAttributesModelMap();
         String view = controller.saveMedicineInvoice(request, "/payments/dashboard", redirectAttributes, session);
-        assertEquals("redirect:/invoices/602", view);
+        assertEquals("redirect:/invoices/" + UrlIdCodec.shared().encodeInvoice(602L), view);
         assertEquals("/payments/dashboard", redirectAttributes.getAttribute("returnUrl"));
     }
 }

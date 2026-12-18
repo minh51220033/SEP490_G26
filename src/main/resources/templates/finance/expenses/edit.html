@@ -232,7 +232,7 @@
                 </div>
 
                 <!-- [ROLE:KE_TOAN | finance/expenses/edit] [EXE-3] [Form] Biểu mẫu chỉnh sửa phiếu chi vận hành (#expenseVoucherForm) | [Nối BE: POST /expenses/{id}/edit -> ExpensePageController#updateExpense() -> OperatingExpenseServiceImpl#updateManualExpense() | OperatingExpenseRequestDTO, FinancialTransaction, SystemAuditLog] -->
-                <form id="expenseVoucherForm" th:action="@{/expenses/{id}/edit(id=${expense.expenseId})}" th:object="${expenseDTO}" method="post" novalidate>
+                <form id="expenseVoucherForm" th:action="@{/expenses/{id}/edit(id=${idCodec.encodeExpense(expense.expenseId)})}" th:object="${expenseDTO}" method="post" novalidate>
                     <input type="hidden" id="category" th:field="*{category}">
 
                     <div id="expenseInlineError" class="alert alert-danger py-2 px-3 small mb-3" style="display: none;">

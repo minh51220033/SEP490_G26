@@ -2156,15 +2156,17 @@ public class FinanceWorkflowUnitTest {
         p.setCashier(mockAccountantStaff);
 
         when(financialTransactionRepository.findWithDetailsById(101L)).thenReturn(Optional.of(p));
-        when(userRepository.hasActiveAdminRole(anyLong())).thenReturn(true);
+        when(userRepository.isSystemAdmin(anyLong())).thenReturn(true);
 
         org.springframework.ui.ExtendedModelMap model = new org.springframework.ui.ExtendedModelMap();
         MockHttpSession session = new MockHttpSession();
         session.setAttribute("loggedInUser", mockAccountantUser);
 
+        String encodedPaymentId = com.cvdcms.security.UrlIdCodec.shared().encodePayment(101L);
+
         // Case 1: Allocations is empty -> hasAllocations = false
         when(mockAllocationService.getAllocationsByPaymentId(101L)).thenReturn(Collections.emptyList());
-        String view = controller.printReceipt(101L, model, session);
+        String view = controller.printReceipt(encodedPaymentId, model, session);
         assertEquals("finance/payments/receipt", view);
         assertEquals(Boolean.FALSE, model.get("hasAllocations"));
         assertNotNull(model.get("allocations"));
@@ -2176,7 +2178,7 @@ public class FinanceWorkflowUnitTest {
         when(mockAllocationService.getAllocationsByPaymentId(101L)).thenReturn(List.of(alDto));
 
         org.springframework.ui.ExtendedModelMap model2 = new org.springframework.ui.ExtendedModelMap();
-        String view2 = controller.printReceipt(101L, model2, session);
+        String view2 = controller.printReceipt(encodedPaymentId, model2, session);
         assertEquals("finance/payments/receipt", view2);
         assertEquals(Boolean.TRUE, model2.get("hasAllocations"));
     }
