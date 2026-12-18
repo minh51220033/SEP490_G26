@@ -32,7 +32,7 @@
                             <td th:text="${v.unbilledServiceCount}"></td><td th:text="${v.unbilledPrescriptionCount}"></td>
                             <td>
                                 <!-- [ROLE:KE_TOAN | finance/payments/debt-detail] [DBD-2] [Nút] Lập hóa đơn (từ lượt khám chờ) | [Nối BE: GET /invoices/create -> InvoicePageController#createInvoiceForm() -> InvoiceServiceImpl#getUnbilledPerformedServices() | Invoice, Visit] -->
-                                <a class="fin-btn fin-btn-primary fin-btn-sm" th:href="@{/invoices/create(visitId=${v.visitId},branchId=${v.branchId})}">Lập hóa đơn</a>
+                                <a class="fin-btn fin-btn-primary fin-btn-sm" th:href="@{/invoices/create(visitId=${idCodec.encodeVisit(v.visitId)},branchId=${v.branchId})}">Lập hóa đơn</a>
                             </td>
                         </tr></tbody>
                     </table>
@@ -46,7 +46,7 @@
                         <tbody><tr th:each="i : ${detail.unpaidInvoices}">
                             <td>
                                 <!-- [ROLE:KE_TOAN | finance/payments/debt-detail] [DBD-3] [Link] Mã hóa đơn (Xem chi tiết hóa đơn còn nợ) | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice] -->
-                                <a th:href="@{/invoices/{id}(id=${i.invoiceId})}" th:text="${i.invoiceCode}"></a>
+                                <a th:href="@{/invoices/{id}(id=${idCodec.encodeInvoice(i.invoiceId)})}" th:text="${i.invoiceCode}"></a>
                             </td>
                             <td th:text="${i.branchName}"></td>
                             <td th:text="${#numbers.formatDecimal(i.totalAmount, 1, 'POINT', 0, 'COMMA')} + ' đ'"></td>
@@ -54,7 +54,7 @@
                             <td th:text="${#numbers.formatDecimal(i.remainingDebt, 1, 'POINT', 0, 'COMMA')} + ' đ'"></td>
                             <td>
                                 <!-- [ROLE:KE_TOAN | finance/payments/debt-detail] [DBD-4] [Nút] Thu tiền (Mở chi tiết hóa đơn để thu tiền) | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice] -->
-                                <a class="fin-btn fin-btn-success fin-btn-sm" th:href="@{/invoices/{id}(id=${i.invoiceId})}">Thu tiền</a>
+                                <a class="fin-btn fin-btn-success fin-btn-sm" th:href="@{/invoices/{id}(id=${idCodec.encodeInvoice(i.invoiceId)})}">Thu tiền</a>
                             </td>
                         </tr></tbody>
                     </table>
@@ -95,7 +95,7 @@
                                 </td>
                                 <td class="text-center">
                                     <!-- [ROLE:KE_TOAN | finance/payments/debt-detail] [DBD-5] [Nút] Xem lộ trình & Thu tiền | [Nối BE: GET /payments/dashboard?patientId={profileId} -> PaymentPageController#patientFinancialDashboard() -> DebtServiceImpl#getPatientDebtDetail() | PatientDebtSummaryDTO, TreatmentPlan] -->
-                                    <a class="fin-btn fin-btn-outline fin-btn-sm" th:href="@{/payments/dashboard(patientId=${detail.profileId})}">
+                                    <a class="fin-btn fin-btn-outline fin-btn-sm" th:href="@{/payments/patient/{id}(id=${idCodec.encodePatient(detail.profileId)})}">
                                         <i class="bi bi-eye"></i> Xem lộ trình &amp; Thu tiền
                                     </a>
                                 </td>

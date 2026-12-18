@@ -442,20 +442,99 @@ public class UserController {
             return populateCustomerPortalHome(model, session);
         }
 
-        if (isAdmin) {
-            populateAdminDashboard(model, session, branchId, startDate, endDate, tab);
+        boolean isSystemAdmin = RbacCatalog.isSystemAdmin(user);
+        boolean isUnrestrictedAdmin = RbacCatalog.isUnrestrictedAdmin(user);
+        boolean isAccountant = hasAccountantRole(roleNames);
+        boolean canViewOverviewTab = isUnrestrictedAdmin || hasPermissionCode(permissionCodes, "FINANCE_REPORTS");
+        boolean canViewFinancialTab = isUnrestrictedAdmin || hasPermissionCode(permissionCodes, "REPORT_FINANCIAL");
+        boolean canViewDebtsTab = isUnrestrictedAdmin || hasPermissionCode(permissionCodes, "REPORT_DEBTS");
+        boolean canViewOperationalTab = isUnrestrictedAdmin || hasPermissionCode(permissionCodes, "REPORT_OPERATIONAL");
+        boolean hasAnyReportTab = canViewOverviewTab || canViewFinancialTab || canViewDebtsTab || canViewOperationalTab;
+        boolean showHomeDashboard = isAdmin || isAccountant;
+
+        model.addAttribute("isSystemAdmin", isSystemAdmin);
+        model.addAttribute("isUnrestrictedAdmin", isUnrestrictedAdmin);
+        model.addAttribute("isAccountant", isAccountant);
+        model.addAttribute("showHomeDashboard", showHomeDashboard);
+        model.addAttribute("canViewOverviewTab", canViewOverviewTab);
+        model.addAttribute("canViewFinancialTab", canViewFinancialTab);
+        model.addAttribute("canViewDebtsTab", canViewDebtsTab);
+        model.addAttribute("canViewOperationalTab", canViewOperationalTab);
+        model.addAttribute("hasAnyReportTab", hasAnyReportTab);
+
+        if (showHomeDashboard) {
+            populateHomeDashboard(
+                    model, session, user, staffProfile,
+                    isAdmin, isSystemAdmin, isAccountant,
+                    canViewOverviewTab, canViewFinancialTab, canViewDebtsTab, canViewOperationalTab,
+                    hasAnyReportTab, permissionCodes,
+                    branchId, startDate, endDate, tab
+            );
         }
 
         return "user/home";
     }
 
+    private boolean hasAccountantRole(List<String> roleNames) {
+        if (roleNames == null) return false;
+        for (String r : roleNames) {
+            if (r == null) continue;
+            String norm = r.trim().toUpperCase(Locale.ROOT);
+            if ("KE_TOAN".equals(norm) || "ROLE_KE_TOAN".equals(norm)
+                    || "ACCOUNTANT".equals(norm) || "ROLE_ACCOUNTANT".equals(norm)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasPermissionCode(List<String> permissionCodes, String code) {
+        if (permissionCodes == null || code == null) return false;
+        for (String p : permissionCodes) {
+            if (p != null && code.equalsIgnoreCase(p.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String resolveAllowedReportTab(
+            String requestedTab,
+            boolean canOverview,
+            boolean canFinancial,
+            boolean canDebts,
+            boolean canOperational
+    ) {
+        String norm = requestedTab != null ? requestedTab.trim().toLowerCase(Locale.ROOT) : "overview";
+        if ("overview".equals(norm) && canOverview) return "overview";
+        if ("financial".equals(norm) && canFinancial) return "financial";
+        if ("debts".equals(norm) && canDebts) return "debts";
+        if ("operational".equals(norm) && canOperational) return "operational";
+        if (canOverview) return "overview";
+        if (canFinancial) return "financial";
+        if (canDebts) return "debts";
+        if (canOperational) return "operational";
+        return "overview";
+    }
+
     /**
-     * [Chức năng]: Nạp toàn bộ dữ liệu Dashboard quản trị, báo cáo tài chính thực thu trừ hoàn và báo cáo vận hành cho trang /home của Admin.
-     * [Mục đích]: Xác định chi nhánh lọc (ưu tiên tham số branchId, fallback currentBranchId trong session, null là toàn hệ thống), chuẩn hóa mốc ngày mặc định từ đầu tháng đến hiện tại, gọi ReportService tổng hợp ReportDashboardDTO, FinancialReportDTO (thực thu thuần = thu thực tế - hoàn tiền), OperationalReportDTO cùng số lịch hẹn hôm nay và số bệnh nhân đang chờ khám.
+     * [Chức năng]: Nạp toàn bộ dữ liệu Dashboard tổng quan (Admin & Kế toán), khóa chặt phạm vi chi nhánh theo phân quyền.
+     * [Mục đích]: Admin toàn hệ thống được xem toàn chuỗi hoặc lọc 1 cơ sở; Admin chi nhánh & Kế toán chỉ xem dữ liệu trong danh sách chi nhánh được phân công (chống IDOR).
      */
-    private void populateAdminDashboard(
+    private void populateHomeDashboard(
             Model model,
             HttpSession session,
+            User user,
+            StaffProfile staffProfile,
+            boolean isAdmin,
+            boolean isSystemAdmin,
+            boolean isAccountant,
+            boolean canViewOverviewTab,
+            boolean canViewFinancialTab,
+            boolean canViewDebtsTab,
+            boolean canViewOperationalTab,
+            boolean hasAnyReportTab,
+            List<String> permissionCodes,
             Long branchId,
             LocalDate startDate,
             LocalDate endDate,
@@ -466,21 +545,66 @@ public class UserController {
             return;
         }
 
-        Long effectiveBranchId = branchId;
-        if (effectiveBranchId == null && session != null) {
-            Object sId = session.getAttribute("currentBranchId");
-            if (sId instanceof Long sid) {
-                effectiveBranchId = sid;
+        List<Branch> allowedBranches;
+        Long effectiveBranchId = null;
+        Collection<Long> resolvedBranchIds;
+
+        if (isSystemAdmin) {
+            allowedBranches = branchRepository != null
+                    ? branchRepository.findByIsActiveTrueOrderByBranchNameAsc()
+                    : List.of();
+            effectiveBranchId = branchId;
+            if (effectiveBranchId == null && session != null) {
+                Object sId = session.getAttribute("currentBranchId");
+                if (sId instanceof Long sid && sid > 0) {
+                    effectiveBranchId = sid;
+                }
             }
+            resolvedBranchIds = (effectiveBranchId != null && effectiveBranchId > 0)
+                    ? List.of(effectiveBranchId)
+                    : null;
+        } else {
+            java.util.LinkedHashSet<Long> allowedIdSet = new java.util.LinkedHashSet<>(RbacCatalog.getManagedBranchIds(user));
+            if (staffProfile != null) {
+                allowedIdSet.addAll(staffProfile.getActiveBranchIds());
+            }
+            if (user.getBranch() != null && user.getBranch().getBranchId() != null) {
+                allowedIdSet.add(user.getBranch().getBranchId());
+            }
+            if (allowedIdSet.isEmpty()) {
+                model.addAttribute("branches", List.of());
+                model.addAttribute("selectedBranchId", null);
+                model.addAttribute("warningMessage", "Tài khoản chưa được phân công cơ sở làm việc hợp lệ. Vui lòng liên hệ Quản trị viên.");
+                return;
+            }
+            allowedBranches = branchRepository != null
+                    ? branchRepository.findAllById(allowedIdSet).stream()
+                        .sorted(java.util.Comparator.comparing(
+                                b -> b.getBranchName() != null ? b.getBranchName() : "",
+                                String.CASE_INSENSITIVE_ORDER))
+                        .toList()
+                    : List.of();
+
+            if (branchId != null && branchId > 0) {
+                if (allowedIdSet.contains(branchId)) {
+                    effectiveBranchId = branchId;
+                } else {
+                    model.addAttribute("warningMessage", "Bạn chỉ được xem số liệu tại các cơ sở được phân công.");
+                }
+            }
+            if (effectiveBranchId == null && session != null) {
+                Object sId = session.getAttribute("currentBranchId");
+                if (sId instanceof Long sid && allowedIdSet.contains(sid)) {
+                    effectiveBranchId = sid;
+                }
+            }
+            if (effectiveBranchId == null && allowedBranches.size() == 1) {
+                effectiveBranchId = allowedBranches.get(0).getBranchId();
+            }
+            resolvedBranchIds = (effectiveBranchId != null && effectiveBranchId > 0)
+                    ? List.of(effectiveBranchId)
+                    : new java.util.ArrayList<>(allowedIdSet);
         }
-
-        List<Branch> allowedBranches = branchRepository != null
-                ? branchRepository.findByIsActiveTrueOrderByBranchNameAsc()
-                : List.of();
-
-        Collection<Long> resolvedBranchIds = (effectiveBranchId != null && effectiveBranchId > 0)
-                ? List.of(effectiveBranchId)
-                : null;
 
         LocalDate safeEnd = (endDate != null) ? endDate : LocalDate.now();
         LocalDate safeStart = (startDate != null) ? startDate : safeEnd.withDayOfMonth(1);
@@ -489,37 +613,51 @@ public class UserController {
             model.addAttribute("warningMessage", "Ngày bắt đầu không được lớn hơn ngày kết thúc. Hệ thống đã tự động điều chỉnh về đầu tháng.");
         }
 
-        String branchDisplayName = resolveBranchDisplayName(effectiveBranchId, allowedBranches);
+        String branchDisplayName = resolveBranchDisplayName(effectiveBranchId, allowedBranches, isSystemAdmin);
+        String resolvedTab = resolveAllowedReportTab(tab, canViewOverviewTab, canViewFinancialTab, canViewDebtsTab, canViewOperationalTab);
 
-        ReportDashboardDTO dashboard = reportService.getDashboardReport(resolvedBranchIds, safeStart, safeEnd, branchDisplayName);
-        FinancialReportDTO financial = reportService.getFinancialReport(resolvedBranchIds, safeStart, safeEnd);
-        OperationalReportDTO operational = reportService.getOperationalReport(resolvedBranchIds, safeStart, safeEnd);
+        if (hasAnyReportTab) {
+            ReportDashboardDTO dashboard = reportService.getDashboardReport(resolvedBranchIds, safeStart, safeEnd, branchDisplayName);
+            FinancialReportDTO financial = reportService.getFinancialReport(resolvedBranchIds, safeStart, safeEnd);
+            OperationalReportDTO operational = reportService.getOperationalReport(resolvedBranchIds, safeStart, safeEnd);
+            model.addAttribute("dashboard", dashboard);
+            model.addAttribute("financial", financial);
+            model.addAttribute("operational", operational);
+        } else if (isAccountant && (hasPermissionCode(permissionCodes, "FINANCE_DEBT") || hasPermissionCode(permissionCodes, "FINANCE_DASHBOARD"))) {
+            FinancialReportDTO financial = reportService.getFinancialReport(resolvedBranchIds, safeStart, safeEnd);
+            model.addAttribute("financial", financial);
+        }
 
-        long todayAppointments = reportService.countTodayAppointments(resolvedBranchIds, LocalDate.now());
-        long waitingPatients = reportService.countWaitingPatients(resolvedBranchIds, LocalDate.now());
+        if (isAdmin) {
+            long todayAppointments = reportService.countTodayAppointments(resolvedBranchIds, LocalDate.now());
+            long waitingPatients = reportService.countWaitingPatients(resolvedBranchIds, LocalDate.now());
+            model.addAttribute("todayAppointments", todayAppointments);
+            model.addAttribute("waitingPatients", waitingPatients);
+        }
+        if (isAccountant) {
+            long waitingPaymentVisits = reportService.countWaitingPaymentVisits(resolvedBranchIds);
+            long pendingSalaryAdvances = reportService.countPendingSalaryAdvances(resolvedBranchIds);
+            model.addAttribute("waitingPaymentVisits", waitingPaymentVisits);
+            model.addAttribute("pendingSalaryAdvances", pendingSalaryAdvances);
+        }
 
         ReportFilterDTO filter = new ReportFilterDTO();
         filter.setBranchId(effectiveBranchId);
         filter.setStartDate(safeStart);
         filter.setEndDate(safeEnd);
-        filter.setTab(tab != null && !tab.isBlank() ? tab : "overview");
+        filter.setTab(resolvedTab);
 
         model.addAttribute("filter", filter);
-        model.addAttribute("dashboard", dashboard);
-        model.addAttribute("financial", financial);
-        model.addAttribute("operational", operational);
         model.addAttribute("branches", allowedBranches);
         model.addAttribute("selectedBranchId", effectiveBranchId);
         model.addAttribute("branchDisplayName", branchDisplayName);
-        model.addAttribute("activeTab", filter.getTab());
-        model.addAttribute("todayAppointments", todayAppointments);
-        model.addAttribute("waitingPatients", waitingPatients);
+        model.addAttribute("activeTab", resolvedTab);
     }
 
     /**
-     * [Hàm hỗ trợ]: Lấy tên chi nhánh hiển thị tương ứng với branchId đang lọc trên Dashboard quản trị (mặc định "Toàn bộ hệ thống").
+     * [Hàm hỗ trợ]: Lấy tên chi nhánh hiển thị tương ứng với branchId đang lọc trên Dashboard quản trị.
      */
-    private String resolveBranchDisplayName(Long branchId, List<Branch> allowedBranches) {
+    private String resolveBranchDisplayName(Long branchId, List<Branch> allowedBranches, boolean isSystemAdmin) {
         if (branchId != null && branchId > 0 && allowedBranches != null) {
             return allowedBranches.stream()
                     .filter(b -> b.getBranchId().equals(branchId))
@@ -527,7 +665,14 @@ public class UserController {
                     .findFirst()
                     .orElse("Chi nhánh " + branchId);
         }
-        return "Toàn bộ hệ thống";
+        if (isSystemAdmin) {
+            return "Toàn bộ hệ thống";
+        }
+        if (allowedBranches != null && allowedBranches.size() == 1) {
+            return allowedBranches.get(0).getBranchName();
+        }
+        int count = allowedBranches != null ? allowedBranches.size() : 0;
+        return "Các cơ sở được phân công (" + count + " cơ sở)";
     }
 
     // =====================================================

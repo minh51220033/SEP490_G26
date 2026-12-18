@@ -87,6 +87,13 @@ public class AdminReportController {
         staffProfileRepository.findByUserUserId(userId)
                 .ifPresent(sp -> branchIds.addAll(sp.getActiveBranchIds()));
         if (branchIds.isEmpty()) {
+            userRepository.findById(userId).ifPresent(u -> {
+                if (u.getBranch() != null && u.getBranch().getBranchId() != null) {
+                    branchIds.add(u.getBranch().getBranchId());
+                }
+            });
+        }
+        if (branchIds.isEmpty()) {
             return Collections.emptyList();
         }
         return branchRepository.findAllById(branchIds);
@@ -176,6 +183,13 @@ public class AdminReportController {
         boolean isPrivileged = isFinanceAdminOrAccountant(currentUserId);
         String branchDisplayName = resolveBranchDisplayName(branchId, resolvedBranchIds, allowedBranches, isPrivileged);
 
+        List<String> permCodes = extractPermissionCodes(session);
+        boolean canViewOverviewTab = isPrivileged || permCodes.contains("FINANCE_REPORTS");
+        boolean canViewFinancialTab = isPrivileged || permCodes.contains("REPORT_FINANCIAL");
+        boolean canViewDebtsTab = isPrivileged || permCodes.contains("REPORT_DEBTS");
+        boolean canViewOperationalTab = isPrivileged || permCodes.contains("REPORT_OPERATIONAL");
+        String resolvedTab = resolveAllowedTab(tab, canViewOverviewTab, canViewFinancialTab, canViewDebtsTab, canViewOperationalTab);
+
         // Lấy dữ liệu cho từng tab
         ReportDashboardDTO dashboard = reportService.getDashboardReport(resolvedBranchIds, safeStart, safeEnd, branchDisplayName);
         FinancialReportDTO financial = reportService.getFinancialReport(resolvedBranchIds, safeStart, safeEnd);
@@ -185,7 +199,7 @@ public class AdminReportController {
         filter.setBranchId(branchId);
         filter.setStartDate(safeStart);
         filter.setEndDate(safeEnd);
-        filter.setTab(tab);
+        filter.setTab(resolvedTab);
 
         model.addAttribute("filter", filter);
         model.addAttribute("dashboard", dashboard);
@@ -194,10 +208,38 @@ public class AdminReportController {
         model.addAttribute("branches", allowedBranches);
         model.addAttribute("selectedBranchId", branchId);
         model.addAttribute("branchDisplayName", branchDisplayName);
-        model.addAttribute("activeTab", tab);
+        model.addAttribute("activeTab", resolvedTab);
         model.addAttribute("isAdmin", isAdmin);
+        model.addAttribute("isSystemAdmin", isPrivileged);
+        model.addAttribute("canViewOverviewTab", canViewOverviewTab);
+        model.addAttribute("canViewFinancialTab", canViewFinancialTab);
+        model.addAttribute("canViewDebtsTab", canViewDebtsTab);
+        model.addAttribute("canViewOperationalTab", canViewOperationalTab);
 
         return "admin/reports/index";
+    }
+
+    private List<String> extractPermissionCodes(HttpSession session) {
+        if (session != null && session.getAttribute("permissionCodes") instanceof Collection<?> col) {
+            return col.stream()
+                    .filter(o -> o != null)
+                    .map(o -> o.toString().trim().toUpperCase())
+                    .toList();
+        }
+        return Collections.emptyList();
+    }
+
+    private String resolveAllowedTab(String requested, boolean canOverview, boolean canFinancial, boolean canDebts, boolean canOperational) {
+        String norm = requested != null ? requested.trim().toLowerCase() : "overview";
+        if ("overview".equals(norm) && canOverview) return "overview";
+        if ("financial".equals(norm) && canFinancial) return "financial";
+        if ("debts".equals(norm) && canDebts) return "debts";
+        if ("operational".equals(norm) && canOperational) return "operational";
+        if (canOverview) return "overview";
+        if (canFinancial) return "financial";
+        if (canDebts) return "debts";
+        if (canOperational) return "operational";
+        return norm;
     }
 
     /**

@@ -191,7 +191,7 @@
                         <tr th:each="inv : ${invoices}" th:id="'row-' + ${inv.invoiceId}">
                             <td data-column-key="invoice_code">
                                 <!-- [ROLE:KE_TOAN | finance/invoices/list] [INV-9] [Link] Mã hóa đơn (Xem chi tiết hóa đơn) | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice, FinancialTransaction] -->
-                                <a th:href="@{/invoices/{id}(id=${inv.invoiceId})}" class="fw-bold text-primary text-decoration-none"
+                                <a th:href="@{/invoices/{id}(id=${idCodec.encodeInvoice(inv.invoiceId)})}" class="fw-bold text-primary text-decoration-none"
                                    th:text="${inv.invoiceCode}">HD123456</a>
                                 <div th:if="${inv.status.name() == 'CANCELLED'}" class="badge bg-danger text-white mt-1" style="font-size: 10px;">Đã hủy</div>
                             </td>
@@ -233,13 +233,13 @@
                             <td data-column-key="actions" data-column-action="true" class="text-center">
                                 <div class="fin-table-actions">
                                     <!-- [ROLE:KE_TOAN | finance/invoices/list] [INV-10] [Link] Icon mắt (Xem chi tiết hóa đơn) | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice, FinancialTransaction] -->
-                                    <a th:href="@{/invoices/{id}(id=${inv.invoiceId})}"
+                                    <a th:href="@{/invoices/{id}(id=${idCodec.encodeInvoice(inv.invoiceId)})}"
                                        class="fin-table-btn fin-table-btn-view fin-table-btn-icon"
                                        title="Xem chi ti&#7871;t h&#243;a &#273;&#417;n">
                                         <i class="bi bi-eye"></i>
                                     </a>
                                     <!-- [ROLE:KE_TOAN | finance/invoices/list] [INV-11] [Link] Icon máy in (In hóa đơn) | [Nối BE: GET /invoices/{id}/print -> InvoicePageController#printInvoice() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice, FinancialTransaction] -->
-                                    <a th:href="@{/invoices/{id}/print(id=${inv.invoiceId})}" target="_blank"
+                                    <a th:href="@{/invoices/{id}/print(id=${idCodec.encodeInvoice(inv.invoiceId)})}" target="_blank"
                                        class="fin-table-btn fin-table-btn-print fin-table-btn-icon"
                                        title="In h&#243;a &#273;&#417;n">
                                         <i class="bi bi-printer"></i>

@@ -13,6 +13,7 @@ import com.cvdcms.entity.Visit;
 import com.cvdcms.entity.enums.AppointmentSource;
 import com.cvdcms.entity.enums.FinancialPaymentMethod;
 import com.cvdcms.entity.enums.FinancialTxCategory;
+import com.cvdcms.entity.enums.FinancialTxStatus;
 import com.cvdcms.entity.enums.VisitStatus;
 import com.cvdcms.entity.enums.VisitType;
 import com.cvdcms.repository.*;
@@ -97,7 +98,6 @@ public class ReportServiceImpl implements ReportService {
     @Override
     public ReportDashboardDTO getDashboardReport(Collection<Long> branchIds, LocalDate startDate, LocalDate endDate, String branchName) {
         LocalDateTime startDt = startDate.atStartOfDay();
-        LocalDateTime endDt = endDate.atTime(LocalTime.MAX);
         LocalDateTime endExclusive = endDate.plusDays(1).atStartOfDay();
 
         ReportDashboardDTO dto = new ReportDashboardDTO();
@@ -112,8 +112,8 @@ public class ReportServiceImpl implements ReportService {
         dto.setTotalRealRevenue(netRealRevenue);
         dto.setTotalRefundAmount(totalRefund);
 
-        // 2. Tổng giá trị hóa đơn & công nợ phát sinh trong kỳ
-        List<Object[]> invBreakdown = invoiceRepository.sumInvoiceBreakdownByBranches(branchIds, startDt, endDt);
+        // 2. Tổng giá trị hóa đơn & công nợ phát sinh trong kỳ theo [startDt, endExclusive)
+        List<Object[]> invBreakdown = invoiceRepository.sumInvoiceBreakdownByBranches(branchIds, startDt, endExclusive);
         if (!invBreakdown.isEmpty() && invBreakdown.get(0) != null) {
             Object[] row = invBreakdown.get(0);
             dto.setTotalInvoiceAmount(toBigDecimal(row[6]));
@@ -125,8 +125,8 @@ public class ReportServiceImpl implements ReportService {
         dto.setTotalExpenseAmount(totalExpense);
         dto.setOperatingMargin(netRealRevenue.subtract(dto.getTotalExpenseAmount()));
 
-        // 4. Lượt khám & Tỷ lệ hoàn tất
-        List<Object[]> visitStatuses = visitRepository.countVisitsByStatusAndBranches(branchIds, startDt, endDt);
+        // 4. Lượt khám & Tỷ lệ hoàn tất theo [startDt, endExclusive)
+        List<Object[]> visitStatuses = visitRepository.countVisitsByStatusAndBranches(branchIds, startDt, endExclusive);
         long totalVisits = 0;
         long completed = 0;
         long cancelled = 0;
@@ -180,22 +180,28 @@ public class ReportServiceImpl implements ReportService {
     public long countWaitingPatients(Collection<Long> branchIds, LocalDate date) {
         if (date == null) date = LocalDate.now();
         LocalDateTime start = date.atStartOfDay();
-        LocalDateTime end = date.atTime(LocalTime.MAX);
-        return visitRepository.countWaitingVisitsByBranchesAndDate(branchIds, start, end);
+        LocalDateTime endExclusive = date.plusDays(1).atStartOfDay();
+        return visitRepository.countWaitingVisitsByBranchesAndDate(branchIds, start, endExclusive);
     }
 
-    /**
-     * [Chức năng]: Đếm số lượng bệnh nhân mới đăng ký hồ sơ trong kỳ báo cáo theo phạm vi chi nhánh.
-     * [Mục đích]: Cung cấp chỉ số tăng trưởng bệnh nhân mới trên Dashboard tổng quan thông qua PatientProfileRepository.countNewPatientsByBranchesAndPeriod.
-     */
     @Override
     public long countNewPatients(Collection<Long> branchIds, LocalDate startDate, LocalDate endDate) {
         if (patientProfileRepository == null) {
             return 0L;
         }
         LocalDateTime startDt = startDate != null ? startDate.atStartOfDay() : null;
-        LocalDateTime endDt = endDate != null ? endDate.atTime(LocalTime.MAX) : null;
-        return patientProfileRepository.countNewPatientsByBranchesAndPeriod(branchIds, startDt, endDt);
+        LocalDateTime endExclusive = endDate != null ? endDate.plusDays(1).atStartOfDay() : null;
+        return patientProfileRepository.countNewPatientsByBranchesAndPeriod(branchIds, startDt, endExclusive);
+    }
+
+    @Override
+    public long countWaitingPaymentVisits(Collection<Long> branchIds) {
+        return visitRepository.countWaitingPaymentVisitsByBranches(branchIds);
+    }
+
+    @Override
+    public long countPendingSalaryAdvances(Collection<Long> branchIds) {
+        return financialTransactionRepository.countPendingSalaryAdvancesByBranches(branchIds);
     }
 
     /**
@@ -243,13 +249,12 @@ public class ReportServiceImpl implements ReportService {
     @Override
     public FinancialReportDTO getFinancialReport(Collection<Long> branchIds, LocalDate startDate, LocalDate endDate) {
         LocalDateTime startDt = startDate.atStartOfDay();
-        LocalDateTime endDt = endDate.atTime(LocalTime.MAX);
         LocalDateTime endExclusive = endDate.plusDays(1).atStartOfDay();
 
         FinancialReportDTO dto = new FinancialReportDTO();
 
-        // 1. Phân tích giá trị hóa đơn
-        List<Object[]> invBreakdown = invoiceRepository.sumInvoiceBreakdownByBranches(branchIds, startDt, endDt);
+        // 1. Phân tích giá trị hóa đơn theo [startDt, endExclusive)
+        List<Object[]> invBreakdown = invoiceRepository.sumInvoiceBreakdownByBranches(branchIds, startDt, endExclusive);
         if (!invBreakdown.isEmpty() && invBreakdown.get(0) != null) {
             Object[] row = invBreakdown.get(0);
             dto.setTotalServiceAmount(toBigDecimal(row[0]));
@@ -285,11 +290,16 @@ public class ReportServiceImpl implements ReportService {
                 FinancialTxCategory.PATIENT_REFUND, branchIds, startDt, endExclusive));
         dto.setTotalRefundAmount(totalRefund);
         List<FinancialTransaction> periodRefunds = safeList(financialTransactionRepository.findAllByCategoriesForReport(
-                REFUND_ONLY, branchIds, startDt, endExclusive, false));
+                REFUND_ONLY, branchIds, startDt, endExclusive, true));
         if (!periodRefunds.isEmpty()) {
             BigDecimal invRefund = BigDecimal.ZERO;
             BigDecimal walletRefund = BigDecimal.ZERO;
             for (FinancialTransaction ref : periodRefunds) {
+                if (ref.getStatus() != null
+                        && ref.getStatus() != FinancialTxStatus.COMPLETED
+                        && ref.getStatus() != FinancialTxStatus.PAID) {
+                    continue;
+                }
                 BigDecimal refAmt = nz(ref.getAmount());
                 if (ref.getInvoice() == null) {
                     walletRefund = walletRefund.add(refAmt);
@@ -308,6 +318,12 @@ public class ReportServiceImpl implements ReportService {
         BigDecimal activeExpenses = toBigDecimal(financialTransactionRepository.sumActiveOperatingExpenses(branchIds, startDt, endExclusive));
         dto.setOperatingExpenses(activeExpenses);
         dto.setOperatingMargin(dto.getNetRevenue().subtract(dto.getOperatingExpenses()));
+
+        // Chi thanh toán nhà cung cấp vật tư / nhập kho (theo dõi riêng bên cạnh chi phí vận hành)
+        BigDecimal supplierPayments = toBigDecimal(financialTransactionRepository.sumByCategoryAndBranches(
+                FinancialTxCategory.SUPPLIER_PAYMENT, branchIds, startDt, endExclusive));
+        dto.setSupplierPayments(supplierPayments);
+        dto.setNetCashAfterSupplier(dto.getOperatingMargin().subtract(supplierPayments));
 
         // 4. Danh sách công nợ chi tiết hiện tại của bệnh nhân
         List<PatientDebtSummaryDTO> patientDebts = invoiceRepository.findAllPatientDebtsByBranches(branchIds);
@@ -329,12 +345,12 @@ public class ReportServiceImpl implements ReportService {
     @Override
     public OperationalReportDTO getOperationalReport(Collection<Long> branchIds, LocalDate startDate, LocalDate endDate) {
         LocalDateTime startDt = startDate.atStartOfDay();
-        LocalDateTime endDt = endDate.atTime(LocalTime.MAX);
+        LocalDateTime endExclusive = endDate.plusDays(1).atStartOfDay();
 
         OperationalReportDTO dto = new OperationalReportDTO();
 
-        // 1. Thống kê theo trạng thái khám
-        List<Object[]> visitStatuses = visitRepository.countVisitsByStatusAndBranches(branchIds, startDt, endDt);
+        // 1. Thống kê theo trạng thái khám (đủ cả 8 trạng thái VisitStatus)
+        List<Object[]> visitStatuses = visitRepository.countVisitsByStatusAndBranches(branchIds, startDt, endExclusive);
         long total = 0;
         for (Object[] r : visitStatuses) {
             VisitStatus st = (VisitStatus) r[0];
@@ -344,6 +360,8 @@ public class ReportServiceImpl implements ReportService {
             else if (st == VisitStatus.CANCELLED) dto.setCancelledVisits(count);
             else if (st == VisitStatus.WAITING) dto.setWaitingVisits(count);
             else if (st == VisitStatus.IN_EXAM) dto.setInExamVisits(count);
+            else if (st == VisitStatus.WAITING_PARACLINICAL) dto.setWaitingParaclinicalVisits(count);
+            else if (st == VisitStatus.WAITING_RESULT) dto.setWaitingResultVisits(count);
             else if (st == VisitStatus.IN_TREATMENT) dto.setInTreatmentVisits(count);
             else if (st == VisitStatus.WAITING_PAYMENT) dto.setWaitingPaymentVisits(count);
         }
@@ -352,7 +370,7 @@ public class ReportServiceImpl implements ReportService {
         dto.setCompletionRate(BigDecimal.valueOf(rate).setScale(1, RoundingMode.HALF_UP).doubleValue());
 
         // 2. Thống kê theo hình thức tiếp nhận (VisitType)
-        List<Object[]> visitTypes = visitRepository.countVisitsByTypeAndBranches(branchIds, startDt, endDt);
+        List<Object[]> visitTypes = visitRepository.countVisitsByTypeAndBranches(branchIds, startDt, endExclusive);
         for (Object[] r : visitTypes) {
             VisitType vt = (VisitType) r[0];
             long count = ((Number) r[1]).longValue();
@@ -373,7 +391,7 @@ public class ReportServiceImpl implements ReportService {
         }
 
         // 4. Thống kê nguồn khách hàng (customerSource từ PatientProfile)
-        List<Object[]> sourceResults = visitRepository.countPatientSourcesByVisitsAndBranches(branchIds, startDt, endDt);
+        List<Object[]> sourceResults = visitRepository.countPatientSourcesByVisitsAndBranches(branchIds, startDt, endExclusive);
         long totalSourcesCount = 0;
         List<CustomerSourceStat> sources = new ArrayList<>();
 
@@ -412,7 +430,7 @@ public class ReportServiceImpl implements ReportService {
      */
     private List<DailyRevenueStat> buildDailyStats(Collection<Long> branchIds, LocalDate startDate, LocalDate endDate) {
         LocalDateTime startDt = startDate.atStartOfDay();
-        LocalDateTime endDt = endDate.atTime(LocalTime.MAX);
+        LocalDateTime endExclusive = endDate.plusDays(1).atStartOfDay();
 
         Map<LocalDate, DailyRevenueStat> map = new LinkedHashMap<>();
         LocalDate cur = startDate;
@@ -421,8 +439,8 @@ public class ReportServiceImpl implements ReportService {
             cur = cur.plusDays(1);
         }
 
-        // 1. Phân bổ doanh số hóa đơn theo ngày
-        List<Object[]> invAmounts = invoiceRepository.findInvoiceAmountsForPeriod(branchIds, startDt, endDt);
+        // 1. Phân bổ doanh số hóa đơn theo ngày theo [startDt, endExclusive)
+        List<Object[]> invAmounts = invoiceRepository.findInvoiceAmountsForPeriod(branchIds, startDt, endExclusive);
         for (Object[] r : invAmounts) {
             if (r[0] != null) {
                 LocalDate d = ((LocalDateTime) r[0]).toLocalDate();
@@ -435,7 +453,6 @@ public class ReportServiceImpl implements ReportService {
         }
 
         // 2. Phân bổ thực thu thanh toán theo ngày (đã trừ hoàn tiền trong ngày để khớp KPI thực thu ròng) theo [startDt, endExclusive)
-        LocalDateTime endExclusive = endDate.plusDays(1).atStartOfDay();
         List<Object[]> pmtAmounts = financialTransactionRepository.findDailyRealPaymentsForPeriod(PAYMENT_AND_DEPOSIT, branchIds, startDt, endExclusive);
         for (Object[] r : pmtAmounts) {
             if (r[0] != null) {
@@ -461,8 +478,8 @@ public class ReportServiceImpl implements ReportService {
             }
         }
 
-        // 3. Phân bổ lượt khám theo ngày
-        List<LocalDateTime> visitDates = visitRepository.findVisitCheckInDates(branchIds, startDt, endDt);
+        // 3. Phân bổ lượt khám theo ngày theo [startDt, endExclusive)
+        List<LocalDateTime> visitDates = visitRepository.findVisitCheckInDates(branchIds, startDt, endExclusive);
         for (LocalDateTime vt : visitDates) {
             if (vt != null) {
                 LocalDate d = vt.toLocalDate();
@@ -486,7 +503,7 @@ public class ReportServiceImpl implements ReportService {
     @Override
     public byte[] exportReportToExcel(String reportType, Collection<Long> branchIds, LocalDate startDate, LocalDate endDate, String branchName) {
         LocalDateTime startDt = startDate.atStartOfDay();
-        LocalDateTime endDt = endDate.atTime(LocalTime.MAX);
+        LocalDateTime endExclusive = endDate.plusDays(1).atStartOfDay();
 
         try (XSSFWorkbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
@@ -499,13 +516,13 @@ public class ReportServiceImpl implements ReportService {
                 case "FINANCIAL" -> {
                     FinancialReportDTO financialDTO = getFinancialReport(branchIds, startDate, endDate);
                     buildFinancialSummarySheet(workbook, styles, financialDTO, branchName, startDate, endDate);
-                    buildInvoicesDetailSheet(workbook, styles, branchIds, startDt, endDt);
+                    buildInvoicesDetailSheet(workbook, styles, branchIds, startDt, endExclusive);
                     buildDebtsDetailSheet(workbook, styles, financialDTO.getPatientDebts(), branchName);
                 }
                 case "OPERATIONAL" -> {
                     OperationalReportDTO operationalDTO = getOperationalReport(branchIds, startDate, endDate);
                     buildOperationalSummarySheet(workbook, styles, operationalDTO, branchName, startDate, endDate);
-                    buildVisitsDetailSheet(workbook, styles, branchIds, startDt, endDt);
+                    buildVisitsDetailSheet(workbook, styles, branchIds, startDt, endExclusive);
                 }
                 case "DEBTS" -> {
                     List<PatientDebtSummaryDTO> debts = invoiceRepository.findAllPatientDebtsByBranches(branchIds);
@@ -518,7 +535,7 @@ public class ReportServiceImpl implements ReportService {
                     buildFinancialSummarySheet(workbook, styles, financialDTO, branchName, startDate, endDate);
                     OperationalReportDTO operationalDTO = getOperationalReport(branchIds, startDate, endDate);
                     buildOperationalSummarySheet(workbook, styles, operationalDTO, branchName, startDate, endDate);
-                    buildInvoicesDetailSheet(workbook, styles, branchIds, startDt, endDt);
+                    buildInvoicesDetailSheet(workbook, styles, branchIds, startDt, endExclusive);
                     buildDebtsDetailSheet(workbook, styles, financialDTO.getPatientDebts(), branchName);
                 }
             }
@@ -548,12 +565,14 @@ public class ReportServiceImpl implements ReportService {
         createHeaderCell(rHeader, 2, "ĐƠN VỊ", s.headerStyle);
         createHeaderCell(rHeader, 3, "GHI CHÚ NGHIỆP VỤ", s.headerStyle);
 
-        r = writeMetricRow(sheet, s, r, "Thực thu dòng tiền (Net Revenue)", dto.getTotalRealRevenue(), "VNĐ", "Tiền mặt + Chuyển khoản + POS - Hoàn tiền (không tính ví cọc)");
+        r = writeMetricRow(sheet, s, r, "Thực thu dòng tiền (Net Revenue)", dto.getTotalRealRevenue(), "VNĐ", "Tiền mặt + Chuyển khoản + POS + Nạp cọc mới - Hoàn tiền (không tính ví cọc)");
+        r = writeMetricRow(sheet, s, r, "Tiền hoàn trả cho bệnh nhân", dto.getTotalRefundAmount(), "VNĐ", "Tổng hoàn hóa đơn và hoàn ví tạm ứng trong kỳ");
         r = writeMetricRow(sheet, s, r, "Tổng giá trị hóa đơn phát sinh", dto.getTotalInvoiceAmount(), "VNĐ", "Tổng viện phí đã xuất (trừ hóa đơn hủy)");
         r = writeMetricRow(sheet, s, r, "Công nợ phát sinh trong kỳ", dto.getTotalDebtAmount(), "VNĐ", "Số tiền chưa thanh toán của các hóa đơn lập trong kỳ");
         r = writeMetricRow(sheet, s, r, "Tổng số lượt khám tiếp nhận", dto.getTotalVisits(), "Lượt", "Đếm theo lượt khám thực tế (tránh trùng)");
         r = writeMetricRow(sheet, s, r, "Lượt khám hoàn tất", dto.getCompletedVisits(), "Lượt", "Trạng thái COMPLETED");
         r = writeMetricRow(sheet, s, r, "Tỷ lệ hoàn tất lượt khám", dto.getCompletionRate(), "%", "(Hoàn tất / Tổng lượt khám) * 100%");
+        r = writeMetricRow(sheet, s, r, "Bệnh nhân mới trong kỳ", dto.getNewPatientsCount(), "BN", "Hồ sơ bệnh nhân tạo mới theo bộ lọc kỳ");
         r = writeMetricRow(sheet, s, r, "Tổng chi phí vận hành hợp lệ", dto.getTotalExpenseAmount(), "VNĐ", "Chi phí hợp lệ phát sinh (đã trừ phiếu chi hủy)");
         r = writeMetricRow(sheet, s, r, "Chênh lệch Thu - Chi vận hành", dto.getOperatingMargin(), "VNĐ", "Thực thu - Chi phí vận hành");
 
@@ -626,10 +645,12 @@ public class ReportServiceImpl implements ReportService {
         r = writeMetricRow(sheet, s, r, "4. Thực thu thuần sau hoàn trả", dto.getNetRevenue(), "VNĐ", "= Tổng thực thu (2) - Tiền hoàn trả (3)");
         r = writeMetricRow(sheet, s, r, "5. Chi phí vận hành hợp lệ", dto.getOperatingExpenses(), "VNĐ", "Chi phí mặt bằng, điện nước, lương nhân sự...");
         r = writeMetricRow(sheet, s, r, "6. Chênh lệch Thu - Chi vận hành (Thặng dư hoạt động)", dto.getOperatingMargin(), "VNĐ", "= Thực thu thuần (4) - Chi phí vận hành (5)");
+        r = writeMetricRow(sheet, s, r, "7. Chi thanh toán Nhà cung cấp vật tư (SUPPLIER_PAYMENT)", dto.getSupplierPayments(), "VNĐ", "Tiền chi nhập kho / trả nợ NCC trong kỳ (theo dõi riêng ngoài chi phí vận hành)");
+        r = writeMetricRow(sheet, s, r, "8. Dòng tiền ròng sau chi NCC", dto.getNetCashAfterSupplier(), "VNĐ", "= Thặng dư hoạt động (6) - Chi thanh toán NCC (7)");
 
         // 4. Công nợ
-        r = writeMetricRow(sheet, s, r, "7. Công nợ hóa đơn phát sinh trong kỳ", dto.getPeriodDebt(), "VNĐ", "Số nợ chưa thu của các hóa đơn lập trong kỳ lọc");
-        r = writeMetricRow(sheet, s, r, "8. Tổng công nợ lũy kế hiện tại", dto.getCurrentTotalOutstandingDebt(), "VNĐ", "Toàn bộ công nợ còn tồn đọng của tất cả bệnh nhân");
+        r = writeMetricRow(sheet, s, r, "9. Công nợ hóa đơn phát sinh trong kỳ", dto.getPeriodDebt(), "VNĐ", "Số nợ chưa thu của các hóa đơn lập trong kỳ lọc");
+        r = writeMetricRow(sheet, s, r, "10. Tổng công nợ lũy kế hiện tại", dto.getCurrentTotalOutstandingDebt(), "VNĐ", "Toàn bộ công nợ còn tồn đọng của tất cả bệnh nhân");
 
         autoSizeColumns(sheet, 4);
     }
@@ -796,6 +817,8 @@ public class ReportServiceImpl implements ReportService {
         r = writeMetricRow(sheet, s, r, "   - Hủy lượt khám (CANCELLED)", dto.getCancelledVisits(), "Lượt", "Bệnh nhân hủy hoặc bác sĩ hủy ca");
         r = writeMetricRow(sheet, s, r, "   - Đang chờ khám (WAITING)", dto.getWaitingVisits(), "Lượt", "Bệnh nhân đang chờ tiếp nhận vào ghế");
         r = writeMetricRow(sheet, s, r, "   - Đang khám lâm sàng (IN_EXAM)", dto.getInExamVisits(), "Lượt", "Bác sĩ đang khám tổng quát/chẩn đoán");
+        r = writeMetricRow(sheet, s, r, "   - Chờ cận lâm sàng / X-quang (WAITING_PARACLINICAL)", dto.getWaitingParaclinicalVisits(), "Lượt", "Bệnh nhân đang chờ chụp phim / xét nghiệm");
+        r = writeMetricRow(sheet, s, r, "   - Chờ đọc kết quả (WAITING_RESULT)", dto.getWaitingResultVisits(), "Lượt", "Đã có kết quả CLS, chờ bác sĩ kết luận");
         r = writeMetricRow(sheet, s, r, "   - Đang điều trị ghế nha (IN_TREATMENT)", dto.getInTreatmentVisits(), "Lượt", "Đang thực hiện thủ thuật điều trị");
         r = writeMetricRow(sheet, s, r, "   - Chờ thanh toán viện phí (WAITING_PAYMENT)", dto.getWaitingPaymentVisits(), "Lượt", "Đã khám xong, chuyển thu ngân lập phiếu thu");
         r = writeMetricRow(sheet, s, r, "2. Tỷ lệ hoàn tất lượt khám", dto.getCompletionRate(), "%", "(COMPLETED / Tổng số lượt khám) * 100%");
@@ -811,10 +834,10 @@ public class ReportServiceImpl implements ReportService {
         r = writeMetricRow(sheet, s, r, "Khách đến trực tiếp vãng lai (WALK_IN)", dto.getWalkInVisits(), "Lượt", "Đến phòng khám không qua đặt lịch trước");
         r = writeMetricRow(sheet, s, r, "Khách có lịch hẹn trước (APPOINTMENT)", dto.getAppointmentVisits(), "Lượt", "Đã đặt lịch hẹn");
         r = writeMetricRow(sheet, s, r, "Ca cấp cứu nha khoa (EMERGENCY)", dto.getEmergencyVisits(), "Lượt", "Tiếp nhận khẩn cấp");
-        r = writeMetricRow(sheet, s, r, "Đặt hẹn qua Portal trực tuyến (ONLINE)", dto.getOnlineAppointments(), "Lượt", "Bệnh nhân tự đặt qua website/app");
-        r = writeMetricRow(sheet, s, r, "Đặt hẹn qua Lễ tân (RECEPTIONIST)", dto.getReceptionistAppointments(), "Lượt", "Lễ tân ghi nhận lịch hẹn");
-        r = writeMetricRow(sheet, s, r, "Đặt hẹn qua Tổng đài / Hotline (PHONE)", dto.getPhoneAppointments(), "Lượt", "Tư vấn viên tiếp nhận cuộc gọi");
-        r = writeMetricRow(sheet, s, r, "Đặt hẹn qua Trợ lý ảo (CHATBOT)", dto.getChatbotAppointments(), "Lượt", "AI Chatbot tiếp nhận");
+        r = writeMetricRow(sheet, s, r, "Đặt hẹn qua Portal trực tuyến (ONLINE)", dto.getOnlineAppointments(), "Lượt", "Bệnh nhân tự đặt qua website/app (không tính lịch hủy)");
+        r = writeMetricRow(sheet, s, r, "Đặt hẹn qua Lễ tân (RECEPTIONIST)", dto.getReceptionistAppointments(), "Lượt", "Lễ tân ghi nhận lịch hẹn (không tính lịch hủy)");
+        r = writeMetricRow(sheet, s, r, "Đặt hẹn qua Tổng đài / Hotline (PHONE)", dto.getPhoneAppointments(), "Lượt", "Tư vấn viên tiếp nhận cuộc gọi (không tính lịch hủy)");
+        r = writeMetricRow(sheet, s, r, "Đặt hẹn qua Trợ lý ảo (CHATBOT)", dto.getChatbotAppointments(), "Lượt", "AI Chatbot tiếp nhận (không tính lịch hủy)");
 
         // Bảng 3: Nguồn khách hàng
         r += 1;
@@ -828,8 +851,8 @@ public class ReportServiceImpl implements ReportService {
             Row row = sheet.createRow(r++);
             createCell(row, 0, sanitize(cs.getSourceName()), s.textStyle);
             createNumericCell(row, 1, cs.getPatientCount(), s.integerStyle);
-            createNumericCell(row, 2, BigDecimal.valueOf(cs.getPercentage()), s.percentStyle);
-            createCell(row, 3, "Hồ sơ bệnh nhân (customer_source)", s.textStyle);
+            createNumericCell(row, 2, BigDecimal.valueOf(cs.getPercentage()).divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP), s.percentStyle);
+            createCell(row, 3, "Bệnh nhân không trùng có lượt khám trong kỳ", s.textStyle);
         }
 
         autoSizeColumns(sheet, 4);
@@ -913,6 +936,8 @@ public class ReportServiceImpl implements ReportService {
         createCell(row, 0, metricName, s.textStyle);
         if (value instanceof BigDecimal bd) {
             createNumericCell(row, 1, bd, s.currencyStyle);
+        } else if (value instanceof Double || value instanceof Float) {
+            createNumericCell(row, 1, BigDecimal.valueOf(((Number) value).doubleValue()), s.decimalStyle);
         } else if (value instanceof Number num) {
             createNumericCell(row, 1, num.longValue(), s.integerStyle);
         } else {
@@ -1013,6 +1038,7 @@ public class ReportServiceImpl implements ReportService {
         final CellStyle textCenterStyle;
         final CellStyle dateCenterStyle;
         final CellStyle currencyStyle;
+        final CellStyle decimalStyle;
         final CellStyle integerStyle;
         final CellStyle percentStyle;
         final CellStyle totalHeaderStyle;
@@ -1093,6 +1119,12 @@ public class ReportServiceImpl implements ReportService {
             currencyStyle.setDataFormat(df.getFormat("#,##0"));
             currencyStyle.setAlignment(HorizontalAlignment.RIGHT);
             setBorder(currencyStyle, BorderStyle.THIN);
+
+            decimalStyle = wb.createCellStyle();
+            decimalStyle.setFont(fontBase);
+            decimalStyle.setDataFormat(df.getFormat("#,##0.0"));
+            decimalStyle.setAlignment(HorizontalAlignment.RIGHT);
+            setBorder(decimalStyle, BorderStyle.THIN);
 
             integerStyle = wb.createCellStyle();
             integerStyle.setFont(fontBase);

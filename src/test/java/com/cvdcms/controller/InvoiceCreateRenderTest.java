@@ -67,7 +67,7 @@ public class InvoiceCreateRenderTest {
         Long visitId = targetVisit.getVisitId();
 
         var result = mockMvc.perform(get("/invoices/create")
-                        .param("visitId", String.valueOf(visitId))
+                        .param("visitId", com.cvdcms.security.UrlIdCodec.shared().encodeVisit(visitId))
                         .sessionAttr("loggedInUser", user))
                 .andReturn();
 
@@ -107,7 +107,7 @@ public class InvoiceCreateRenderTest {
         var profile = patientProfileRepository.findAll().stream().findFirst().orElseThrow();
 
         var result = mockMvc.perform(get("/invoices/create")
-                        .param("profileId", String.valueOf(profile.getProfileId()))
+                        .param("profileId", com.cvdcms.security.UrlIdCodec.shared().encodePatient(profile.getProfileId()))
                         .sessionAttr("loggedInUser", user))
                 .andReturn();
 

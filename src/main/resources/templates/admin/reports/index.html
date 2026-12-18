@@ -341,7 +341,8 @@
                 <div class="d-flex align-items-center gap-2">
                     <div th:replace="~{fragments/header :: branchSelectInline}"></div>
                     <!-- [ROLE:ADMIN | admin/reports/index] [RPT-2] [Nút] Làm mới | [Nối BE: GET /admin/reports -> AdminReportController#viewReports() -> ReportServiceImpl#getDashboardReport(), getFinancialReport(), getOperationalReport() | ReportDashboardDTO, FinancialReportDTO, OperationalReportDTO] -->
-                    <a th:href="@{/admin/reports(branchId=${selectedBranchId}, startDate=${filter.startDate}, endDate=${filter.endDate}, tab=${activeTab})}"
+                    <a id="refreshReportBtn"
+                       th:href="@{/admin/reports(branchId=${selectedBranchId}, startDate=${filter.startDate}, endDate=${filter.endDate}, tab=${activeTab})}"
                        class="btn btn-outline-secondary fw-semibold px-3 py-2 rounded-3 shadow-sm d-inline-flex align-items-center gap-2" title="Làm mới dữ liệu">
                         <i class="bi bi-arrow-clockwise"></i> Làm mới
                     </a>
@@ -401,7 +402,7 @@
             <div class="d-flex flex-wrap gap-2 mb-4" id="reportTabs" role="tablist">
                 <!-- [ROLE:ADMIN | admin/reports/index] [RPT-9] [Tab] Tổng quan điều hành | [Thuần FE: chuyển tab Bootstrap #overview-pane và gọi switchReportTab('overview')] -->
                 <button class="report-tab-pill"
-                        th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_REPORTS'))}"
+                        th:if="${canViewOverviewTab != null ? canViewOverviewTab : (isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'FINANCE_REPORTS')))}"
                         th:classappend="${activeTab == 'overview' ? 'active' : ''}"
                         id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview-pane" type="button" role="tab"
                         onclick="switchReportTab('overview')">
@@ -410,7 +411,7 @@
                 </button>
                 <!-- [ROLE:ADMIN | admin/reports/index] [RPT-10] [Tab] Báo cáo Tài chính & Dòng tiền | [Thuần FE: chuyển tab Bootstrap #financial-pane và gọi switchReportTab('financial')] -->
                 <button class="report-tab-pill"
-                        th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and #lists.contains(permissionCodes, 'REPORT_FINANCIAL'))}"
+                        th:if="${canViewFinancialTab != null ? canViewFinancialTab : (isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'REPORT_FINANCIAL')))}"
                         th:classappend="${activeTab == 'financial' ? 'active' : ''}"
                         id="financial-tab" data-bs-toggle="tab" data-bs-target="#financial-pane" type="button" role="tab"
                         onclick="switchReportTab('financial')">
@@ -419,7 +420,7 @@
                 </button>
                 <!-- [ROLE:ADMIN | admin/reports/index] [RPT-11] [Tab] Công nợ Bệnh nhân | [Thuần FE: chuyển tab Bootstrap #debts-pane và gọi switchReportTab('debts')] -->
                 <button class="report-tab-pill"
-                        th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and #lists.contains(permissionCodes, 'REPORT_DEBTS'))}"
+                        th:if="${canViewDebtsTab != null ? canViewDebtsTab : (isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'REPORT_DEBTS')))}"
                         th:classappend="${activeTab == 'debts' ? 'active' : ''}"
                         id="debts-tab" data-bs-toggle="tab" data-bs-target="#debts-pane" type="button" role="tab"
                         onclick="switchReportTab('debts')">
@@ -429,7 +430,7 @@
                 </button>
                 <!-- [ROLE:ADMIN | admin/reports/index] [RPT-12] [Tab] Vận hành & Nguồn khách | [Thuần FE: chuyển tab Bootstrap #operational-pane và gọi switchReportTab('operational')] -->
                 <button class="report-tab-pill"
-                        th:if="${isAdmin or (roleNames != null and (#lists.contains(roleNames, 'KE_TOAN') or #lists.contains(roleNames, 'ROLE_KE_TOAN'))) or (permissionCodes != null and #lists.contains(permissionCodes, 'REPORT_OPERATIONAL'))}"
+                        th:if="${canViewOperationalTab != null ? canViewOperationalTab : (isAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'REPORT_OPERATIONAL')))}"
                         th:classappend="${activeTab == 'operational' ? 'active' : ''}"
                         id="operational-tab" data-bs-toggle="tab" data-bs-target="#operational-pane" type="button" role="tab"
                         onclick="switchReportTab('operational')">
@@ -613,8 +614,9 @@
                                         <!-- [ROLE:ADMIN | admin/reports/index] [RPT-17] [Bộ lọc] Phân loại phát sinh | [Thuần FE: gọi dailyStatsApplyFilters() lọc theo trạng thái phát sinh doanh số/lượt khám] -->
                                         <select id="dailyStatsFilterActivity" class="form-select dv-adv-control" onchange="dailyStatsApplyFilters()">
                                             <option value="ALL">Tất cả các ngày</option>
-                                            <option value="HAS_ANY">Có doanh số hoặc lượt khám</option>
+                                            <option value="HAS_ANY">Có phát sinh (doanh số / dòng tiền / lượt khám)</option>
                                             <option value="HAS_REVENUE">Chỉ ngày có thực thu &gt; 0 đ</option>
+                                            <option value="HAS_NEG_REAL">Chỉ ngày thực thu âm (hoàn tiền)</option>
                                             <option value="HAS_VISIT">Chỉ ngày có lượt khám &gt; 0</option>
                                             <option value="EMPTY">Ngày không phát sinh (0 đ)</option>
                                         </select>
@@ -700,19 +702,22 @@
                                         </td>
                                         <td class="fw-bold text-primary text-nowrap"
                                             th:text="${#numbers.formatDecimal(st.invoiceAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
-                                        <td class="fw-bold text-success text-nowrap"
+                                        <td class="fw-bold text-nowrap"
+                                            th:classappend="${st.realRevenue.signum() < 0 ? 'text-danger' : 'text-success'}"
                                             th:text="${#numbers.formatDecimal(st.realRevenue, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
                                         <td class="text-center">
                                             <span class="dv-status-pill badge bg-light text-dark border px-2 py-1 text-nowrap" th:text="${st.visitCount}">0</span>
                                         </td>
-                                        <td>
+                                        <td th:with="pct=${dashboard.totalRealRevenue.signum() > 0 ? (st.realRevenue.doubleValue() * 100.0 / dashboard.totalRealRevenue.doubleValue()) : 0.0},
+                                                     barWidth=${pct < 0 ? 0.0 : (pct > 100.0 ? 100.0 : pct)}">
                                             <div class="d-flex align-items-center gap-2">
                                                 <div class="mini-progress-bar flex-grow-1">
                                                     <div class="mini-progress-fill"
-                                                         th:style="'width:' + (${dashboard.totalRealRevenue.signum() > 0 ? (st.realRevenue.doubleValue() * 100 / dashboard.totalRealRevenue.doubleValue()) : 0}) + '%;'"></div>
+                                                         th:style="'width:' + ${barWidth} + '%;'"></div>
                                                 </div>
-                                                <span class="small text-muted text-nowrap" style="min-width: 45px;"
-                                                      th:text="${dashboard.totalRealRevenue.signum() > 0 ? #numbers.formatDecimal(st.realRevenue.doubleValue() * 100 / dashboard.totalRealRevenue.doubleValue(), 1, 'POINT', 1, 'POINT') + '%' : '0%'}">0%</span>
+                                                <span class="small text-nowrap" style="min-width: 52px;"
+                                                      th:classappend="${st.realRevenue.signum() < 0 ? 'text-danger fw-semibold' : 'text-muted'}"
+                                                      th:text="${dashboard.totalRealRevenue.signum() > 0 ? #numbers.formatDecimal(pct, 1, 'POINT', 1, 'POINT') + '%' : (st.realRevenue.signum() < 0 ? 'Hoàn tiền' : '0%')}">0%</span>
                                             </div>
                                         </td>
                                     </tr>
@@ -879,6 +884,19 @@
                                         th:text="${#numbers.formatDecimal(financial.operatingMargin, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
                                     <td class="small fw-semibold">Thặng dư thu - chi vận hành trong kỳ lọc</td>
                                 </tr>
+                                <tr>
+                                    <td class="fw-semibold">6. Chi thanh toán Nhà cung cấp vật tư (theo dõi riêng)</td>
+                                    <td class="text-end fw-bold text-danger"
+                                        th:text="'-' + ${#numbers.formatDecimal(financial.supplierPayments, 0, 'COMMA', 0, 'POINT')} + ' đ'">-0 đ</td>
+                                    <td class="small text-muted">Thanh toán phiếu nhập kho / công nợ nhà cung cấp (SUPPLIER_PAYMENT) trong kỳ</td>
+                                </tr>
+                                <tr class="table-light">
+                                    <td class="fw-bold text-uppercase">7. Dòng tiền ròng toàn cơ sở sau chi NCC (= 5 - 6)</td>
+                                    <td class="text-end fw-bold fs-5"
+                                        th:classappend="${financial.netCashAfterSupplier.signum() >= 0 ? 'text-success' : 'text-danger'}"
+                                        th:text="${#numbers.formatDecimal(financial.netCashAfterSupplier, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
+                                    <td class="small text-muted">Phản ánh biến động tiền mặt/ngân hàng thực tế sau khi đã trừ thanh toán NCC</td>
+                                </tr>
                                 </tbody>
                             </table>
                         </div>
@@ -915,7 +933,7 @@
                                     <th class="text-end">Đã thanh toán</th>
                                     <th class="text-end">Nợ còn lại</th>
                                     <th class="text-end">Số dư ví cọc</th>
-                                    <th class="text-center">Lần khám cuối</th>
+                                    <th class="text-center">Ngày HĐ nợ gần nhất</th>
                                 </tr>
                                 </thead>
                                 <tbody>
@@ -929,7 +947,7 @@
                                     <td class="text-center" th:text="${dStat.count}">1</td>
                                     <td>
                                         <!-- [ROLE:ADMIN | admin/reports/index] [RPT-24] [Link] Mã bệnh nhân (Xem Dashboard chi tiết bệnh nhân) | [Nối BE: GET /payments/dashboard -> PaymentPageController#patientFinancialDashboard() | PatientDebtSummaryDTO, PatientProfile] -->
-                                        <a th:href="@{/payments/dashboard(patientId=${d.profileId})}" class="fw-bold text-primary text-decoration-none"
+                                        <a th:href="@{/payments/patient/{id}(id=${idCodec.encodePatient(d.profileId)})}" class="fw-bold text-primary text-decoration-none"
                                            th:text="${d.patientCode}" title="Xem Dashboard chi tiết bệnh nhân">BN10001</a>
                                     </td>
                                     <td class="fw-semibold" th:text="${d.fullName}">Nguyễn Văn A</td>
@@ -985,6 +1003,14 @@
                                     <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                                         <span><i class="bi bi-person-gear text-info me-2"></i>Đang khám lâm sàng (IN_EXAM)</span>
                                         <span class="badge bg-info text-dark rounded-pill px-3" th:text="${operational.inExamVisits}">0</span>
+                                    </li>
+                                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                        <span><i class="bi bi-x-diamond text-warning me-2"></i>Chờ cận lâm sàng / X-quang (WAITING_PARACLINICAL)</span>
+                                        <span class="badge bg-warning text-dark rounded-pill px-3" th:text="${operational.waitingParaclinicalVisits}">0</span>
+                                    </li>
+                                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                        <span><i class="bi bi-file-earmark-medical text-info me-2"></i>Chờ đọc kết quả (WAITING_RESULT)</span>
+                                        <span class="badge bg-info text-dark rounded-pill px-3" th:text="${operational.waitingResultVisits}">0</span>
                                     </li>
                                     <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                                         <span><i class="bi bi-bandaid text-primary me-2"></i>Đang điều trị ghế nha (IN_TREATMENT)</span>
@@ -1058,7 +1084,7 @@
                     <div class="fin-card p-4 shadow-sm mb-4">
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <h4 class="fw-bold fs-5 text-dark mb-0">3. Phân bổ Nguồn Khách Hàng Thực Tế</h4>
-                            <span class="badge bg-light text-secondary border">Dữ liệu thực tế hồ sơ bệnh nhân</span>
+                            <span class="badge bg-light text-secondary border">Bệnh nhân không trùng có lượt khám trong kỳ</span>
                         </div>
                         <div class="table-responsive">
                             <table class="table table-hover align-middle table-report mb-0">
@@ -1122,10 +1148,10 @@
                             1. Chọn Loại Báo Cáo:
                         </label>
                         <select id="modalReportType" name="reportType" class="form-select">
-                            <option value="OVERVIEW" th:selected="${activeTab == 'overview'}">Báo cáo Tổng quan (Bao gồm đầy đủ các sheet)</option>
-                            <option value="FINANCIAL" th:selected="${activeTab == 'financial'}">Báo cáo Tài chính, Dòng tiền & Danh sách Hóa đơn</option>
-                            <option value="DEBTS" th:selected="${activeTab == 'debts'}">Báo cáo Chi tiết Công nợ Bệnh nhân</option>
-                            <option value="OPERATIONAL" th:selected="${activeTab == 'operational'}">Báo cáo Hoạt động Vận hành & Nguồn khách</option>
+                            <option th:if="${canViewOverviewTab == null or canViewOverviewTab}" value="OVERVIEW" th:selected="${activeTab == 'overview'}">Báo cáo Tổng quan (Bao gồm đầy đủ các sheet)</option>
+                            <option th:if="${canViewFinancialTab == null or canViewFinancialTab}" value="FINANCIAL" th:selected="${activeTab == 'financial'}">Báo cáo Tài chính, Dòng tiền &amp; Danh sách Hóa đơn</option>
+                            <option th:if="${canViewDebtsTab == null or canViewDebtsTab}" value="DEBTS" th:selected="${activeTab == 'debts'}">Báo cáo Chi tiết Công nợ Bệnh nhân</option>
+                            <option th:if="${canViewOperationalTab == null or canViewOperationalTab}" value="OPERATIONAL" th:selected="${activeTab == 'operational'}">Báo cáo Hoạt động Vận hành &amp; Nguồn khách</option>
                         </select>
                     </div>
 
@@ -1134,7 +1160,8 @@
                             2. Chi Nhánh Áp Dụng:
                         </label>
                         <select id="modalBranchSelect" name="branchId" class="form-select">
-                            <option th:if="${isAdmin}" value="" th:selected="${selectedBranchId == null}">Toàn bộ hệ thống</option>
+                            <option th:if="${isSystemAdmin}" value="" th:selected="${selectedBranchId == null}">Toàn bộ hệ thống</option>
+                            <option th:if="${!isSystemAdmin and branches != null and #lists.size(branches) > 1}" value="" th:selected="${selectedBranchId == null}">Tất cả cơ sở được phân công</option>
                             <option th:each="b : ${branches}"
                                     th:value="${b.branchId}"
                                     th:text="${b.branchName}"
@@ -1142,7 +1169,7 @@
                                 Chi nhánh Nha khoa
                             </option>
                         </select>
-                        <div class="form-text small" th:if="${!isAdmin}">
+                        <div class="form-text small" th:if="${!isSystemAdmin}">
                             <i class="bi bi-shield-lock me-1"></i> Tài khoản chỉ được xuất trong phạm vi chi nhánh được phân công.
                         </div>
                     </div>
@@ -1194,6 +1221,14 @@
             else if (tabName === 'operational') modalType.value = 'OPERATIONAL';
             else modalType.value = 'OVERVIEW';
         }
+        const refreshBtn = document.getElementById('refreshReportBtn');
+        if (refreshBtn && refreshBtn.href) {
+            try {
+                const u = new URL(refreshBtn.href, window.location.origin);
+                u.searchParams.set('tab', tabName);
+                refreshBtn.href = u.pathname + u.search;
+            } catch (e) {}
+        }
     }
 
     function setDateRange(rangeType) {
@@ -1240,6 +1275,14 @@
     // =========================================================================
     let dailyStatsCurrentPage = 1;
     let dailyStatsPageSize = 10;
+    let dailyStatsLastMatchedRows = [];
+
+    function formatLocalYmd(d) {
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+    }
 
     function dailyStatsToggleAdvPanel() {
         const panel = document.getElementById('dailyStatsAdvPanel');
@@ -1300,9 +1343,10 @@
         });
         let cutoffStr = '';
         if ((range === 'LAST_7' || range === 'LAST_14') && maxDateStr) {
-            const ref = new Date(maxDateStr + 'T00:00:00');
+            const parts = maxDateStr.split('-').map(Number);
+            const ref = new Date(parts[0], parts[1] - 1, parts[2]);
             ref.setDate(ref.getDate() - (range === 'LAST_7' ? 6 : 13));
-            cutoffStr = ref.toISOString().slice(0, 10);
+            cutoffStr = formatLocalYmd(ref);
         }
 
         const matched = rows.filter(r => {
@@ -1313,10 +1357,11 @@
 
             if (term && !r.textContent.toLowerCase().includes(term)) return false;
             if (cutoffStr && d < cutoffStr) return false;
-            if (activity === 'HAS_ANY' && inv <= 0 && real <= 0 && vis <= 0) return false;
+            if (activity === 'HAS_ANY' && inv === 0 && real === 0 && vis === 0) return false;
             if (activity === 'HAS_REVENUE' && real <= 0) return false;
+            if (activity === 'HAS_NEG_REAL' && real >= 0) return false;
             if (activity === 'HAS_VISIT' && vis <= 0) return false;
-            if (activity === 'EMPTY' && (inv > 0 || real > 0 || vis > 0)) return false;
+            if (activity === 'EMPTY' && (inv !== 0 || real !== 0 || vis !== 0)) return false;
             return true;
         });
 
@@ -1327,6 +1372,7 @@
             if (sortBy === 'VISIT_DESC') return Number(b.getAttribute('data-visits') || 0) - Number(a.getAttribute('data-visits') || 0);
             return (a.getAttribute('data-date') || '').localeCompare(b.getAttribute('data-date') || '');
         });
+        dailyStatsLastMatchedRows = matched;
 
         const emptyFilterRow = document.getElementById('dailyStatsFilterEmptyRow');
         rows.forEach(r => { r.style.display = 'none'; });
@@ -1370,11 +1416,12 @@
     function dailyStatsNextPage() { dailyStatsCurrentPage++; dailyStatsApplyFilters(); }
 
     function dailyStatsExportCsv() {
-        const rows = Array.from(document.querySelectorAll('#dailyStatsTbody tr.daily-stat-row'));
+        const rows = dailyStatsLastMatchedRows.length
+            ? dailyStatsLastMatchedRows
+            : Array.from(document.querySelectorAll('#dailyStatsTbody tr.daily-stat-row'));
         if (!rows.length) return;
         const lines = ['Ngay,Doanh so hoa don,Thuc thu dong tien,So luot kham'];
         rows.forEach(r => {
-            if (r.style.display === 'none') return;
             lines.push([
                 r.getAttribute('data-date-label') || '',
                 r.getAttribute('data-invoice') || '0',

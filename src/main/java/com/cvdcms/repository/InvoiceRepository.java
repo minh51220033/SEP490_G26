@@ -599,7 +599,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
         WHERE (:branchIds IS NULL OR i.branch.branchId IN :branchIds)
           AND i.paymentStatus <> com.cvdcms.entity.enums.InvoicePaymentStatus.CANCELLED
           AND (:startDate IS NULL OR i.issuedAt >= :startDate)
-          AND (:endDate IS NULL OR i.issuedAt <= :endDate)
+          AND (:endDate IS NULL OR i.issuedAt < :endDate)
         ORDER BY i.issuedAt ASC
         """)
     List<Object[]> findInvoiceAmountsForPeriod(
@@ -616,7 +616,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
         WHERE (:branchIds IS NULL OR b.branchId IN :branchIds)
           AND i.paymentStatus <> com.cvdcms.entity.enums.InvoicePaymentStatus.CANCELLED
           AND (:startDate IS NULL OR i.issuedAt >= :startDate)
-          AND (:endDate IS NULL OR i.issuedAt <= :endDate)
+          AND (:endDate IS NULL OR i.issuedAt < :endDate)
         ORDER BY i.issuedAt DESC
         """)
     List<Invoice> findAllInvoicesForReport(

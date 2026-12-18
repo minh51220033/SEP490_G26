@@ -123,7 +123,7 @@
                             </td>
                             <td data-column-key="patient_name">
                                 <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-5] [Link] Họ và tên bệnh nhân (Xem Dashboard tài chính bệnh nhân) | [Nối BE: GET /payments/patient/{id} -> PaymentPageController#patientFinancialDashboard() -> DebtServiceImpl#getPatientDebtDetail() | PatientDebtSummaryDTO, Invoice] -->
-                                <a th:href="@{/payments/patient/{id}(id=${d.profileId})}" class="fw-bold text-dark text-decoration-none patient-name" th:text="${d.fullName}" title="Xem Chi tiết công nợ &amp; Dashboard tài chính (SCR-24.2)">Nguyễn Văn An</a>
+                                <a th:href="@{/payments/patient/{id}(id=${idCodec.encodePatient(d.profileId)})}" class="fw-bold text-dark text-decoration-none patient-name" th:text="${d.fullName}" title="Xem Chi tiết công nợ &amp; Dashboard tài chính (SCR-24.2)">Nguyễn Văn An</a>
                             </td>
                             <td data-column-key="phone" th:text="${d.phoneNumber}">0987654321</td>
                             <td data-column-key="unpaid_count" class="text-center">
@@ -143,7 +143,7 @@
                                 <div class="fin-table-actions">
                                     <!-- [ROLE:KE_TOAN | finance/payments/debts] [DBT-6] [Nút] Xem chi tiết công nợ (icon mắt) | [Nối BE: GET /payments/debts/{id} -> PaymentPageController#viewDebtDetail() -> CashierOverviewServiceImpl#findDebtDetail() | CashierPendingPatientDTO] -->
                                     <a class="fin-table-btn fin-table-btn-view fin-table-btn-icon"
-                                       th:href="@{/payments/debts/{id}(id=${d.profileId},branchId=${selectedBranchId})}"
+                                       th:href="@{/payments/debts/{id}(id=${idCodec.encodePatient(d.profileId)},branchId=${selectedBranchId})}"
                                        title="Xem chi tiết công nợ">
                                         <i class="bi bi-eye"></i>
                                     </a>
@@ -151,7 +151,7 @@
                                     <button type="button"
                                             class="fin-table-btn fin-table-btn-pay"
                                             th:data-profile-id="${d.profileId}"
-                                            th:data-invoices-url="@{/payments/api/patients/{id}/unpaid-invoices(id=${d.profileId},branchId=${selectedBranchId},paymentStatus=${selectedPaymentStatus})}"
+                                            th:data-invoices-url="@{/payments/api/patients/{id}/unpaid-invoices(id=${idCodec.encodePatient(d.profileId)},branchId=${selectedBranchId},paymentStatus=${selectedPaymentStatus})}"
                                             th:data-patient-code="${d.patientCode}"
                                             th:data-patient-name="${d.fullName}"
                                             th:data-total-debt="${d.totalDebt}"

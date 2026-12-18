@@ -125,7 +125,7 @@ public interface PatientProfileRepository extends JpaRepository<PatientProfile, 
         SELECT COUNT(p) FROM PatientProfile p
         WHERE (:branchIds IS NULL OR p.preferredBranch.branchId IN :branchIds)
           AND (:startDate IS NULL OR p.createdAt >= :startDate)
-          AND (:endDate IS NULL OR p.createdAt <= :endDate)
+          AND (:endDate IS NULL OR p.createdAt < :endDate)
     """)
     long countNewPatientsByBranchesAndPeriod(
             @Param("branchIds") Collection<Long> branchIds,

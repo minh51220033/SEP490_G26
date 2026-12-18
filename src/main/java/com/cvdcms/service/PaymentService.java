@@ -30,5 +30,17 @@ public interface PaymentService {
 
     List<FinancialTransaction> getPatientDepositHistory(Long profileId);
 
+    default List<FinancialTransaction> getPatientDepositHistory(Long profileId, List<Long> allowedBranchIds) {
+        if (allowedBranchIds == null) {
+            return getPatientDepositHistory(profileId);
+        }
+        if (allowedBranchIds.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        return getPatientDepositHistory(profileId).stream()
+                .filter(tx -> tx.getBranch() != null && allowedBranchIds.contains(tx.getBranch().getBranchId()))
+                .toList();
+    }
+
     FinancialTransaction getPaymentById(Long paymentId);
 }

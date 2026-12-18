@@ -77,7 +77,7 @@
 
     function applyReportKpiFormatting() {
         document.querySelectorAll('#overview-pane .dv-kpi-num').forEach(function (el) {
-            formatOverviewMetric(el, 10_000_000, 10_000);
+            formatOverviewMetric(el, 100_000_000, 10_000);
         });
         document.querySelectorAll('#overview-pane .fin-card .fs-4').forEach(function (el) {
             formatOverviewMetric(el, 100_000_000, 100_000);

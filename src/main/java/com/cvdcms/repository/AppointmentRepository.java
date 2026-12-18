@@ -123,6 +123,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         WHERE (:branchIds IS NULL OR a.branch.branchId IN :branchIds)
           AND (:startDate IS NULL OR a.appointmentDate >= :startDate)
           AND (:endDate IS NULL OR a.appointmentDate <= :endDate)
+          AND (a.status IS NULL OR a.status <> com.cvdcms.entity.enums.AppointmentStatus.CANCELLED)
         GROUP BY a.source
     """)
     List<Object[]> countAppointmentsBySourceAndBranches(

@@ -60,7 +60,7 @@
                                         th:attr="autofocus=${selectedVisit == null and selectedPatient == null ? 'autofocus' : null}"
                                         onchange="onSelectWaitingVisit(this.value)">
                                     <option value="">-- Chọn ca khám đã được bác sĩ bàn giao sang thu ngân --</option>
-                                    <option th:each="wv : ${waitingVisits}" th:value="${wv.visitId}"
+                                    <option th:each="wv : ${waitingVisits}" th:value="${idCodec.encodeVisit(wv.visitId)}"
                                             th:selected="${selectedVisit != null and selectedVisit.visitId == wv.visitId}"
                                             th:text="${wv.visitCode + ' - ' + wv.patientProfile.fullName + ' (' + wv.patientProfile.patientCode + ') - BS: ' + (wv.primaryDoctor != null ? wv.primaryDoctor.fullName : 'BS trực')}">
                                     </option>
@@ -276,14 +276,14 @@
                                             <div class="d-flex align-items-center flex-wrap gap-2">
                                                 <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-7] [Link] Lập HĐ thuốc riêng | [Nối BE: GET /invoices/create-medicine?prescriptionId=... -> InvoicePageController#createMedicineInvoiceForm() -> VisitPrescriptionStore#findById() | VisitPrescriptionVO.PrescriptionEntryVO] -->
                                                 <a th:if="${pr.status != 'EXTERNAL_PURCHASE' and pr.status != 'CLINIC_PURCHASE_COMPLETED'}"
-                                                   th:href="@{/invoices/create-medicine(prescriptionId=${pr.prescriptionId}, returnUrl=${returnUrl})}"
+                                                   th:href="@{/invoices/create-medicine(prescriptionId=${idCodec.encodePrescription(pr.prescriptionId)}, returnUrl=${returnUrl})}"
                                                    class="inv-btn inv-btn-sm inv-btn-tonal">
                                                     <i class="bi bi-receipt"></i> Lập HĐ thuốc riêng
                                                 </a>
                                                 <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-8] [Nút] Tự mua ngoài | [Thuần FE: gọi openChoiceExternalModal(this) mở modal #modalChoiceExternal và gán action POST /invoices/prescriptions/{id}/choice] -->
                                                 <button th:if="${pr.status != 'EXTERNAL_PURCHASE' and pr.status != 'CLINIC_PURCHASE_COMPLETED'}"
                                                         type="button" class="inv-btn inv-btn-sm inv-btn-outline"
-                                                        th:data-presc-id="${pr.prescriptionId}"
+                                                        th:data-presc-ref="${idCodec.encodePrescription(pr.prescriptionId)}"
                                                         th:data-presc-code="${pr.prescriptionCode}"
                                                         onclick="openChoiceExternalModal(this)">
                                                     <i class="bi bi-shop"></i> Tự mua ngoài
@@ -291,8 +291,8 @@
                                                 <!-- [ROLE:KE_TOAN | finance/invoices/create] [INC-9] [Nút] Đổi sang mua tại PK (Chuyển sang mua tại phòng khám) | [Nối BE: POST /invoices/prescriptions/{id}/choice (qua JS submitSwitchToClinic() submit #formSwitchToClinic) -> InvoicePageController#updatePrescriptionChoice() -> InvoiceServiceImpl#recordPrescriptionChoice() | VisitPrescriptionVO.PrescriptionEntryVO] -->
                                                 <button th:if="${pr.status == 'EXTERNAL_PURCHASE'}" type="button"
                                                         class="inv-btn inv-btn-sm inv-btn-tonal"
-                                                        th:data-presc-id="${pr.prescriptionId}"
-                                                        onclick="submitSwitchToClinic(this.getAttribute('data-presc-id'))"
+                                                        th:data-presc-ref="${idCodec.encodePrescription(pr.prescriptionId)}"
+                                                        onclick="submitSwitchToClinic(this.getAttribute('data-presc-ref'))"
                                                         title="Chuyển sang mua tại phòng khám">
                                                     <i class="bi bi-arrow-repeat"></i> Đổi sang mua tại PK
                                                 </button>
@@ -633,9 +633,9 @@
                     <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                     <input type="hidden" name="choice" value="CLINIC">
                     <input type="hidden" name="visitId"
-                        th:value="${selectedVisit != null ? selectedVisit.visitId : ''}">
+                        th:value="${selectedVisit != null ? idCodec.encodeVisit(selectedVisit.visitId) : ''}">
                     <input type="hidden" name="profileId"
-                        th:value="${selectedPatient != null ? selectedPatient.profileId : ''}">
+                        th:value="${selectedPatient != null ? idCodec.encodePatient(selectedPatient.profileId) : ''}">
                     <input type="hidden" name="returnUrl" th:value="${returnUrl}">
                 </form>
 
@@ -648,9 +648,9 @@
                             <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
                             <input type="hidden" name="choice" value="EXTERNAL">
                             <input type="hidden" name="visitId"
-                                th:value="${selectedVisit != null ? selectedVisit.visitId : ''}">
+                                th:value="${selectedVisit != null ? idCodec.encodeVisit(selectedVisit.visitId) : ''}">
                             <input type="hidden" name="profileId"
-                                th:value="${selectedPatient != null ? selectedPatient.profileId : ''}">
+                                th:value="${selectedPatient != null ? idCodec.encodePatient(selectedPatient.profileId) : ''}">
                             <input type="hidden" name="returnUrl" th:value="${returnUrl}">
                             <div class="modal-content">
                                 <div class="modal-header bg-secondary text-white">
@@ -711,18 +711,18 @@
         }
 
         function openChoiceExternalModal(button) {
-            const prescId = button.getAttribute('data-presc-id');
+            const prescRef = button.getAttribute('data-presc-ref');
             const prescCode = button.getAttribute('data-presc-code');
             document.getElementById('modalPrescCode').textContent = prescCode;
-            document.getElementById('formChoiceExternal').action = '/invoices/prescriptions/' + prescId + '/choice';
+            document.getElementById('formChoiceExternal').action = '/invoices/prescriptions/' + encodeURIComponent(prescRef) + '/choice';
             const modal = new bootstrap.Modal(document.getElementById('modalChoiceExternal'));
             modal.show();
         }
 
-        function submitSwitchToClinic(prescId) {
-            if (!prescId) return;
+        function submitSwitchToClinic(prescRef) {
+            if (!prescRef) return;
             const form = document.getElementById('formSwitchToClinic');
-            form.action = '/invoices/prescriptions/' + prescId + '/choice';
+            form.action = '/invoices/prescriptions/' + encodeURIComponent(prescRef) + '/choice';
             form.submit();
         }
 

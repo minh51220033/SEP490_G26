@@ -35,6 +35,7 @@ import com.cvdcms.DTO.PrescriptionResponseDTO;
 import com.cvdcms.entity.enums.PrescriptionStatus;
 import com.cvdcms.entity.vo.VisitPrescriptionVO;
 import com.cvdcms.repository.TreatmentPlanRepository;
+import com.cvdcms.security.UrlIdCodec;
 import com.cvdcms.service.VisitPrescriptionStore;
 
 /**
@@ -61,6 +62,12 @@ public class InvoicePageController {
     private com.cvdcms.service.PaymentAllocationService paymentAllocationService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private InvoiceRepository invoiceRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private UrlIdCodec urlIdCodec;
+
+    private UrlIdCodec idCodec() {
+        return urlIdCodec != null ? urlIdCodec : UrlIdCodec.shared();
+    }
 
     public InvoicePageController(
             InvoiceService invoiceService,
@@ -157,6 +164,59 @@ public class InvoicePageController {
             throw new AccessDeniedException("Bạn không có quyền truy cập dữ liệu tại chi nhánh ID: " + requestedBranchId);
         }
         return requestedBranchId;
+    }
+
+    private List<Long> resolveAllowedBranchIds(Long userId) {
+        if (isFinanceAdminOrAccountant(userId)) {
+            return null;
+        }
+        return resolveAllowedBranches(userId).stream()
+                .map(Branch::getBranchId)
+                .toList();
+    }
+
+    private void verifyPatientInBranchScope(PatientProfile patient, List<Long> allowedBranchIds) {
+        if (patient == null || allowedBranchIds == null) {
+            return;
+        }
+        if (allowedBranchIds.isEmpty()) {
+            throw new AccessDeniedException("Tài khoản nhân viên chưa được phân công chi nhánh làm việc hợp lệ.");
+        }
+        if (patient.getPreferredBranch() != null
+                && allowedBranchIds.contains(patient.getPreferredBranch().getBranchId())) {
+            return;
+        }
+        Long pid = patient.getProfileId();
+        if (visitRepository != null) {
+            boolean hasVisitInScope = visitRepository.findByPatientProfile_ProfileIdOrderByCheckInAtDesc(pid).stream()
+                    .anyMatch(v -> v.getBranch() != null && allowedBranchIds.contains(v.getBranch().getBranchId()));
+            if (hasVisitInScope) {
+                return;
+            }
+        }
+        if (invoiceRepository != null && !invoiceRepository.findInvoicesByPatientAndBranches(pid, allowedBranchIds).isEmpty()) {
+            return;
+        }
+        if (treatmentPlanRepository != null) {
+            boolean hasPlanInScope = treatmentPlanRepository.findByProfileIdWithDetails(pid).stream()
+                    .anyMatch(tp -> tp.getBranch() != null && allowedBranchIds.contains(tp.getBranch().getBranchId()));
+            if (hasPlanInScope) {
+                return;
+            }
+        }
+        throw new AccessDeniedException("Bạn không có quyền truy cập hồ sơ tài chính của bệnh nhân thuộc cơ sở khác.");
+    }
+
+    private List<TreatmentPlan> filterTreatmentPlansByScope(List<TreatmentPlan> plans, List<Long> allowedBranchIds) {
+        if (plans == null || plans.isEmpty()) {
+            return List.of();
+        }
+        if (allowedBranchIds == null) {
+            return plans;
+        }
+        return plans.stream()
+                .filter(tp -> tp != null && tp.getBranch() != null && allowedBranchIds.contains(tp.getBranch().getBranchId()))
+                .toList();
     }
 
     /**
@@ -271,7 +331,8 @@ public class InvoicePageController {
             return null;
         }
         String trimmed = returnUrl.trim();
-        if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.contains("\\")) {
+        if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.contains("\\")
+                && !trimmed.contains("\r") && !trimmed.contains("\n")) {
             return trimmed;
         }
         return null;
@@ -279,12 +340,12 @@ public class InvoicePageController {
 
     /**
      * [Chức năng]: Trang `GET /invoices/create` hiển thị biểu mẫu lập hóa đơn mới (`finance/invoices/create`) theo `visitId`, `profileId` hoặc chọn từ danh sách lượt khám đang chờ thanh toán.
-     * [Mục đích]: Nạp danh sách lượt khám trạng thái `WAITING_PAYMENT` trong chi nhánh phụ trách, dịch vụ đã hoàn thành chưa lập hóa đơn (`getUnbilledPerformedServices`), đơn thuốc bác sĩ đã bàn giao (`getHandedOverPrescriptions`), ví điểm Loyalty, khuyến mãi/voucher khả dụng và kế hoạch điều trị tham khảo (tự động gắn lượt khám `WAITING_PAYMENT` đầu tiên nếu chỉ truyền `profileId`).
+     * [Mục đích]: Nạp danh sách lượt khám trạng thái `WAITING_PAYMENT` trong chi nhánh phụ trách, dịch vụ đã hoàn thành chưa lập hóa đơn (`getUnbilledPerformedServices`), đơn thuốc bác sĩ đã bàn giao (`getHandedOverPrescriptions`), ví điểm Loyalty, khuyến mãi/voucher khả dụng và kế hoạch điều trị tham khảo (được lọc chặt theo chi nhánh được phép).
      */
     @GetMapping("/create")
     public String createInvoiceForm(
-            @RequestParam(required = false) Long visitId,
-            @RequestParam(required = false) Long profileId,
+            @RequestParam(required = false) String visitId,
+            @RequestParam(required = false) String profileId,
             @RequestParam(required = false) Long branchId,
             @RequestParam(required = false) String returnUrl,
             Model model,
@@ -293,6 +354,13 @@ public class InvoicePageController {
         Long currentUserId = getCurrentUserId(session);
         populateUserAndSidebar(model, session);
 
+        Long decodedVisitId = (visitId != null && !visitId.isBlank())
+                ? idCodec().decodeVisitOrThrow(visitId.trim())
+                : null;
+        Long decodedProfileId = (profileId != null && !profileId.isBlank())
+                ? idCodec().decodePatientOrThrow(profileId.trim())
+                : null;
+
         String safeReturnUrl = sanitizeReturnUrl(returnUrl);
         if (safeReturnUrl != null) {
             model.addAttribute("returnUrl", safeReturnUrl);
@@ -300,6 +368,7 @@ public class InvoicePageController {
 
         Long effectiveBranchId = resolveBranchId(branchId, currentUserId);
         List<Branch> allowedBranches = resolveAllowedBranches(currentUserId);
+        List<Long> allowedBranchIds = resolveAllowedBranchIds(currentUserId);
         model.addAttribute("branches", allowedBranches);
         model.addAttribute("selectedBranchId", effectiveBranchId);
 
@@ -307,15 +376,15 @@ public class InvoicePageController {
         List<Visit> waitingVisits = visitRepository.findVisitsByStatusAndBranch(VisitStatus.WAITING_PAYMENT, effectiveBranchId);
         model.addAttribute("waitingVisits", waitingVisits);
 
-        if (visitId != null) {
-            visitRepository.findWithDetailsById(visitId).ifPresent(visit -> {
+        if (decodedVisitId != null) {
+            visitRepository.findWithDetailsById(decodedVisitId).ifPresent(visit -> {
                 // Kiểm tra phân công chi nhánh của lượt khám
                 resolveBranchId(visit.getBranch() != null ? visit.getBranch().getBranchId() : null, currentUserId);
 
                 model.addAttribute("selectedVisit", visit);
                 model.addAttribute("selectedPatient", visit.getPatientProfile());
                 model.addAttribute("selectedBranch", visit.getBranch());
-                model.addAttribute("unbilledServices", invoiceService.getUnbilledPerformedServices(visitId));
+                model.addAttribute("unbilledServices", invoiceService.getUnbilledPerformedServices(decodedVisitId));
 
                 Long pid = visit.getPatientProfile().getProfileId();
                 Integer pts = visit.getPatientProfile().getLoyaltyPointsBalance();
@@ -325,21 +394,29 @@ public class InvoicePageController {
                 model.addAttribute("availableVouchers", patientLoyaltyLedgerRepository.findAvailableVouchersForPatient(pid, LocalDateTime.now()));
 
                 // Bàn giao đơn thuốc từ ca khám này
-                List<PrescriptionResponseDTO> handedOverPrescriptions = invoiceService.getHandedOverPrescriptions(visit.getBranch().getBranchId(), visitId, pid);
+                List<PrescriptionResponseDTO> handedOverPrescriptions = invoiceService.getHandedOverPrescriptions(visit.getBranch().getBranchId(), decodedVisitId, pid);
                 model.addAttribute("handedOverPrescriptions", handedOverPrescriptions);
 
-                // Kế hoạch điều trị tham khảo (không tính vào hóa đơn)
-                model.addAttribute("referenceTreatmentPlans", treatmentPlanRepository.findByProfileIdWithDetails(pid));
+                // Kế hoạch điều trị tham khảo (chỉ hiển thị phác đồ thuộc phạm vi cơ sở được phép)
+                model.addAttribute("referenceTreatmentPlans",
+                        filterTreatmentPlansByScope(treatmentPlanRepository.findByProfileIdWithDetails(pid), allowedBranchIds));
             });
-        } else if (profileId != null) {
-            patientProfileRepository.findById(profileId).ifPresent(patient -> {
+        } else if (decodedProfileId != null) {
+            patientProfileRepository.findById(decodedProfileId).ifPresent(patient -> {
+                verifyPatientInBranchScope(patient, allowedBranchIds);
+
                 model.addAttribute("selectedPatient", patient);
-                List<Visit> visits = visitRepository.findByPatientProfile_ProfileIdOrderByCheckInAtDesc(profileId);
+                List<Visit> allVisits = visitRepository.findByPatientProfile_ProfileIdOrderByCheckInAtDesc(decodedProfileId);
+                List<Visit> visits = (allowedBranchIds == null)
+                        ? allVisits
+                        : allVisits.stream()
+                                .filter(v -> v.getBranch() != null && allowedBranchIds.contains(v.getBranch().getBranchId()))
+                                .toList();
                 model.addAttribute("patientVisits", visits);
                 Integer pts = patient.getLoyaltyPointsBalance();
                 model.addAttribute("loyaltyWallet", java.util.Map.of("currentPoints", pts != null ? pts : 0));
 
-                // Bàn giao đơn thuốc của bệnh nhân
+                // Chỉ tự động chọn ca khám WAITING_PAYMENT trong phạm vi chi nhánh được phép
                 Visit autoVisit = visits.stream()
                         .filter(v -> v.getStatus() == VisitStatus.WAITING_PAYMENT)
                         .findFirst()
@@ -350,21 +427,19 @@ public class InvoicePageController {
                     model.addAttribute("selectedBranch", autoVisit.getBranch());
                     model.addAttribute("unbilledServices", invoiceService.getUnbilledPerformedServices(autoVisit.getVisitId()));
                     model.addAttribute("availablePromotions", promotionRepository.findAvailablePromotions(autoVisit.getBranch().getBranchId(), LocalDateTime.now()));
-                    model.addAttribute("availableVouchers", patientLoyaltyLedgerRepository.findAvailableVouchersForPatient(profileId, LocalDateTime.now()));
+                    model.addAttribute("availableVouchers", patientLoyaltyLedgerRepository.findAvailableVouchersForPatient(decodedProfileId, LocalDateTime.now()));
 
-                    List<PrescriptionResponseDTO> handedOverPrescriptions = invoiceService.getHandedOverPrescriptions(autoVisit.getBranch().getBranchId(), autoVisit.getVisitId(), profileId);
+                    List<PrescriptionResponseDTO> handedOverPrescriptions = invoiceService.getHandedOverPrescriptions(autoVisit.getBranch().getBranchId(), autoVisit.getVisitId(), decodedProfileId);
                     model.addAttribute("handedOverPrescriptions", handedOverPrescriptions);
                 } else {
-                    List<PrescriptionResponseDTO> handedOverPrescriptions = invoiceService.getHandedOverPrescriptions(effectiveBranchId, null, profileId);
-                    model.addAttribute("handedOverPrescriptions", handedOverPrescriptions);
+                    List<PrescriptionResponseDTO> handedOverPrescriptions = (allowedBranchIds != null && effectiveBranchId == null)
+                            ? List.of()
+                            : invoiceService.getHandedOverPrescriptions(effectiveBranchId, null, decodedProfileId);
+                    model.addAttribute("handedOverPrescriptions", handedOverPrescriptions != null ? handedOverPrescriptions : List.of());
                 }
-                // old handedOverPrescriptions removed:
-                /*
-                model.addAttribute("handedOverPrescriptions", handedOverPrescriptions);
-
-                */
-                // Kế hoạch điều trị tham khảo
-                model.addAttribute("referenceTreatmentPlans", treatmentPlanRepository.findByProfileIdWithDetails(profileId));
+                // Kế hoạch điều trị tham khảo (chỉ hiển thị phác đồ thuộc phạm vi cơ sở được phép)
+                model.addAttribute("referenceTreatmentPlans",
+                        filterTreatmentPlansByScope(treatmentPlanRepository.findByProfileIdWithDetails(decodedProfileId), allowedBranchIds));
             });
         } else {
             // Chưa chọn lượt khám hoặc bệnh nhân -> không hiển thị tràn danh sách đơn thuốc toàn chi nhánh
@@ -416,13 +491,13 @@ public class InvoicePageController {
             if (safeReturnUrl != null) {
                 redirectAttributes.addAttribute("returnUrl", safeReturnUrl);
             }
-            return "redirect:/invoices/" + invoice.getInvoiceId();
+            return "redirect:/invoices/" + idCodec().encodeInvoice(invoice.getInvoiceId());
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Lỗi phát hành hóa đơn: " + e.getMessage());
             if (request != null && request.getVisitId() != null) {
-                redirectAttributes.addAttribute("visitId", request.getVisitId());
+                redirectAttributes.addAttribute("visitId", idCodec().encodeVisit(request.getVisitId()));
             } else if (request != null && request.getProfileId() != null) {
-                redirectAttributes.addAttribute("profileId", request.getProfileId());
+                redirectAttributes.addAttribute("profileId", idCodec().encodePatient(request.getProfileId()));
             }
             if (safeReturnUrl != null) {
                 redirectAttributes.addAttribute("returnUrl", safeReturnUrl);
@@ -433,11 +508,11 @@ public class InvoicePageController {
 
     /**
      * [Chức năng]: Trang `GET /invoices/create-medicine` hiển thị biểu mẫu tách lập hóa đơn thuốc riêng từ một đơn thuốc bác sĩ đã kê (`finance/invoices/create-medicine`).
-     * [Mục đích]: Tải chi tiết đơn thuốc theo `prescriptionId`, kiểm tra quyền chi nhánh (`resolveBranchId`) và chặn lập hóa đơn nếu đơn thuốc đã bị hủy (`CANCELLED`) hoặc đã mua đủ toàn bộ tại phòng khám (`CLINIC_PURCHASE_COMPLETED`).
+     * [Mục đích]: Tải chi tiết đơn thuốc theo `prescriptionId` (token mã hóa), kiểm tra quyền chi nhánh (`resolveBranchId`) và chặn lập hóa đơn nếu đơn thuốc đã bị hủy (`CANCELLED`) hoặc đã mua đủ toàn bộ tại phòng khám (`CLINIC_PURCHASE_COMPLETED`).
      */
     @GetMapping("/create-medicine")
     public String createMedicineInvoiceForm(
-            @RequestParam Long prescriptionId,
+            @RequestParam String prescriptionId,
             @RequestParam(required = false) String returnUrl,
             Model model,
             HttpSession session
@@ -445,13 +520,15 @@ public class InvoicePageController {
         Long currentUserId = getCurrentUserId(session);
         populateUserAndSidebar(model, session);
 
+        Long decodedPrescriptionId = idCodec().decodePrescriptionOrThrow(prescriptionId);
+
         String safeReturnUrl = sanitizeReturnUrl(returnUrl);
         if (safeReturnUrl != null) {
             model.addAttribute("returnUrl", safeReturnUrl);
         }
 
-        VisitPrescriptionVO.PrescriptionEntryVO prescription = visitPrescriptionStore.findById(prescriptionId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn thuốc ID: " + prescriptionId));
+        VisitPrescriptionVO.PrescriptionEntryVO prescription = visitPrescriptionStore.findById(decodedPrescriptionId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn thuốc ID: " + decodedPrescriptionId));
 
         resolveBranchId(prescription.getBranch() != null ? prescription.getBranch().getBranchId() : null, currentUserId);
 
@@ -473,7 +550,7 @@ public class InvoicePageController {
 
     /**
      * [Chức năng]: Xử lý `POST /invoices/create-medicine` để phát hành hóa đơn thuốc độc lập (`InvoiceType.MEDICINE`) và xuất kho thuốc theo đơn.
-     * [Mục đích]: Gọi `InvoiceService.createMedicineInvoice` với `cashierUserId` từ session; thành công chuyển hướng sang trang chi tiết `/invoices/{id}` kèm thông báo, thất bại chuyển hướng về `/invoices/create-medicine` kèm `prescriptionId` và thông báo lỗi.
+     * [Mục đích]: Gọi `InvoiceService.createMedicineInvoice` với `cashierUserId` từ session; thành công chuyển hướng sang trang chi tiết `/invoices/{idRef}` kèm thông báo, thất bại chuyển hướng về `/invoices/create-medicine` kèm `prescriptionId` mã hóa và thông báo lỗi.
      */
     @PostMapping("/create-medicine")
     public String saveMedicineInvoice(
@@ -490,11 +567,11 @@ public class InvoicePageController {
             if (safeReturnUrl != null) {
                 redirectAttributes.addAttribute("returnUrl", safeReturnUrl);
             }
-            return "redirect:/invoices/" + invoice.getInvoiceId();
+            return "redirect:/invoices/" + idCodec().encodeInvoice(invoice.getInvoiceId());
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Lỗi tạo hóa đơn thuốc: " + e.getMessage());
             if (request != null && request.getPrescriptionId() != null) {
-                redirectAttributes.addAttribute("prescriptionId", request.getPrescriptionId());
+                redirectAttributes.addAttribute("prescriptionId", idCodec().encodePrescription(request.getPrescriptionId()));
             }
             if (safeReturnUrl != null) {
                 redirectAttributes.addAttribute("returnUrl", safeReturnUrl);
@@ -504,20 +581,23 @@ public class InvoicePageController {
     }
 
     /**
-     * [Chức năng]: Xử lý `POST /invoices/prescriptions/{id}/choice` để lưu lựa chọn mua thuốc của bệnh nhân đối với một đơn thuốc (`EXTERNAL` tự mua ngoài hoặc `CLINIC` mua tại phòng khám).
-     * [Mục đích]: Gọi `InvoiceService.recordPrescriptionChoice` để cập nhật trạng thái và ghi chú lựa chọn đơn thuốc, sau đó quay lại `/invoices/create` giữ nguyên ngữ cảnh `visitId` / `profileId` / `returnUrl`.
+     * [Chức năng]: Xử lý `POST /invoices/prescriptions/{idRef}/choice` để lưu lựa chọn mua thuốc của bệnh nhân đối với một đơn thuốc (`EXTERNAL` tự mua ngoài hoặc `CLINIC` mua tại phòng khám).
+     * [Mục đích]: Gọi `InvoiceService.recordPrescriptionChoice` để cập nhật trạng thái và ghi chú lựa chọn đơn thuốc, sau đó quay lại `/invoices/create` giữ nguyên ngữ cảnh `visitId` / `profileId` mã hóa / `returnUrl`.
      */
-    @PostMapping("/prescriptions/{id}/choice")
+    @PostMapping("/prescriptions/{idRef}/choice")
     public String updatePrescriptionChoice(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             @RequestParam String choice,
             @RequestParam(required = false) String note,
-            @RequestParam(required = false) Long visitId,
-            @RequestParam(required = false) Long profileId,
+            @RequestParam(required = false) String visitId,
+            @RequestParam(required = false) String profileId,
             @RequestParam(required = false) String returnUrl,
             RedirectAttributes redirectAttributes,
             HttpSession session
     ) {
+        Long id = idCodec().decodePrescriptionOrThrow(idRef);
+        Long decodedVisitId = (visitId != null && !visitId.isBlank()) ? idCodec().decodeVisitOrNull(visitId.trim()) : null;
+        Long decodedProfileId = (profileId != null && !profileId.isBlank()) ? idCodec().decodePatientOrNull(profileId.trim()) : null;
         try {
             Long cashierUserId = getCurrentUserId(session);
             invoiceService.recordPrescriptionChoice(id, choice, note, cashierUserId);
@@ -527,10 +607,10 @@ public class InvoicePageController {
             redirectAttributes.addFlashAttribute("errorMessage", "Lỗi cập nhật lựa chọn đơn thuốc: " + e.getMessage());
         }
         String safeReturnUrl = sanitizeReturnUrl(returnUrl);
-        if (visitId != null) {
-            redirectAttributes.addAttribute("visitId", visitId);
-        } else if (profileId != null) {
-            redirectAttributes.addAttribute("profileId", profileId);
+        if (decodedVisitId != null) {
+            redirectAttributes.addAttribute("visitId", idCodec().encodeVisit(decodedVisitId));
+        } else if (decodedProfileId != null) {
+            redirectAttributes.addAttribute("profileId", idCodec().encodePatient(decodedProfileId));
         }
         if (safeReturnUrl != null) {
             redirectAttributes.addAttribute("returnUrl", safeReturnUrl);
@@ -539,12 +619,12 @@ public class InvoicePageController {
     }
 
     /**
-     * [Chức năng]: Trang `GET /invoices/{id}` hiển thị chi tiết hóa đơn cùng lịch sử thanh toán, hoàn tiền, phân bổ thanh toán theo từng dòng và nhật ký kiểm toán (`finance/invoices/detail`).
-     * [Mục đích]: Tải đầy đủ hóa đơn (`InvoiceService.getInvoiceWithDetails`), xác thực quyền chi nhánh (`resolveBranchId`), nạp `payments`, `refunds`, `auditLogs` và danh sách phân bổ công nợ chi tiết từ `PaymentAllocationService` (nếu có).
+     * [Chức năng]: Trang `GET /invoices/{idRef}` hiển thị chi tiết hóa đơn cùng lịch sử thanh toán, hoàn tiền, phân bổ thanh toán theo từng dòng và nhật ký kiểm toán (`finance/invoices/detail`).
+     * [Mục đích]: Giải mã token hóa đơn (`UrlIdCodec`), tải đầy đủ hóa đơn (`InvoiceService.getInvoiceWithDetails`), xác thực quyền chi nhánh (`resolveBranchId`), nạp `payments`, `refunds`, `auditLogs` và danh sách phân bổ công nợ chi tiết từ `PaymentAllocationService` (nếu có).
      */
-    @GetMapping("/{id}")
+    @GetMapping("/{idRef}")
     public String invoiceDetail(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             @RequestParam(required = false) String returnUrl,
             Model model,
             HttpSession session
@@ -552,6 +632,7 @@ public class InvoicePageController {
         Long currentUserId = getCurrentUserId(session);
         populateUserAndSidebar(model, session);
 
+        Long id = idCodec().decodeInvoiceOrThrow(idRef);
         Invoice invoice = invoiceService.getInvoiceWithDetails(id);
         Long branchId = (invoice.getBranch() != null) ? invoice.getBranch().getBranchId() : null;
         resolveBranchId(branchId, currentUserId);
@@ -581,12 +662,12 @@ public class InvoicePageController {
     }
 
     /**
-     * [Chức năng]: Trang `GET /invoices/{id}/print` hiển thị bản in hóa đơn theo khổ giấy yêu cầu (`A4`, `A5` hoặc `POS`) trên view `finance/invoices/print`.
-     * [Mục đích]: Tải chi tiết hóa đơn, kiểm tra quyền chi nhánh của nhân viên, nạp lịch sử thanh toán (`PaymentService.getPaymentsByInvoiceId`) và dữ liệu phân bổ thanh toán theo dòng (`PaymentAllocationService`) để render mẫu in chứng từ cho bệnh nhân.
+     * [Chức năng]: Trang `GET /invoices/{idRef}/print` hiển thị bản in hóa đơn theo khổ giấy yêu cầu (`A4`, `A5` hoặc `POS`) trên view `finance/invoices/print`.
+     * [Mục đích]: Giải mã token hóa đơn, tải chi tiết hóa đơn, kiểm tra quyền chi nhánh của nhân viên, nạp lịch sử thanh toán (`PaymentService.getPaymentsByInvoiceId`) và dữ liệu phân bổ thanh toán theo dòng (`PaymentAllocationService`) để render mẫu in chứng từ cho bệnh nhân.
      */
-    @GetMapping("/{id}/print")
+    @GetMapping("/{idRef}/print")
     public String printInvoice(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             @RequestParam(defaultValue = "A4") String format,
             Model model,
             HttpSession session
@@ -594,6 +675,7 @@ public class InvoicePageController {
         Long currentUserId = getCurrentUserId(session);
         populateUserAndSidebar(model, session);
 
+        Long id = idCodec().decodeInvoiceOrThrow(idRef);
         Invoice invoice = invoiceService.getInvoiceWithDetails(id);
         Long branchId = (invoice.getBranch() != null) ? invoice.getBranch().getBranchId() : null;
         resolveBranchId(branchId, currentUserId);
@@ -615,18 +697,19 @@ public class InvoicePageController {
     }
 
     /**
-     * [Chức năng]: Trang `GET /invoices/{id}/adjust` hiển thị biểu mẫu điều chỉnh hóa đơn (giảm giá, phụ thu, lý do điều chỉnh) kèm lịch sử kiểm toán (`finance/invoices/adjust`).
+     * [Chức năng]: Trang `GET /invoices/{idRef}/adjust` hiển thị biểu mẫu điều chỉnh hóa đơn (giảm giá, phụ thu, lý do điều chỉnh) kèm lịch sử kiểm toán (`finance/invoices/adjust`).
      * [Mục đích]: Cho phép kế toán/thu ngân có quyền tại chi nhánh mở màn hình điều chỉnh số tiền hóa đơn sau khi đã phát hành, nạp chi tiết hóa đơn và danh sách `InvoiceAuditLog` để đối chiếu.
      */
-    @GetMapping("/{id}/adjust")
+    @GetMapping("/{idRef}/adjust")
     public String adjustInvoiceForm(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             Model model,
             HttpSession session
     ) {
         Long currentUserId = getCurrentUserId(session);
         populateUserAndSidebar(model, session);
 
+        Long id = idCodec().decodeInvoiceOrThrow(idRef);
         Invoice invoice = invoiceService.getInvoiceWithDetails(id);
         Long branchId = (invoice.getBranch() != null) ? invoice.getBranch().getBranchId() : null;
         resolveBranchId(branchId, currentUserId);
@@ -640,38 +723,42 @@ public class InvoicePageController {
     }
 
     /**
-     * [Chức năng]: Xử lý `POST /invoices/{id}/adjust` để lưu thông tin điều chỉnh giảm giá/phụ thu/tổng tiền hóa đơn.
-     * [Mục đích]: Ủy quyền cho `InvoiceService.adjustInvoice` với `staffUserId` từ session; thành công chuyển hướng về trang chi tiết `/invoices/{id}`, thất bại quay lại `/invoices/{id}/adjust` kèm thông báo lỗi nghiệp vụ.
+     * [Chức năng]: Xử lý `POST /invoices/{idRef}/adjust` để lưu thông tin điều chỉnh giảm giá/phụ thu/tổng tiền hóa đơn.
+     * [Mục đích]: Giải mã token hóa đơn, ủy quyền cho `InvoiceService.adjustInvoice` với `staffUserId` từ session; thành công chuyển hướng về trang chi tiết `/invoices/{idRef}`, thất bại quay lại `/invoices/{idRef}/adjust` kèm thông báo lỗi nghiệp vụ.
      */
-    @PostMapping("/{id}/adjust")
+    @PostMapping("/{idRef}/adjust")
     public String saveAdjustment(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             @ModelAttribute InvoiceAdjustmentRequestDTO request,
             RedirectAttributes redirectAttributes,
             HttpSession session
     ) {
+        Long id = idCodec().decodeInvoiceOrThrow(idRef);
+        String encodedId = idCodec().encodeInvoice(id);
         try {
             Long staffUserId = getCurrentUserId(session);
             invoiceService.adjustInvoice(id, request, staffUserId);
             redirectAttributes.addFlashAttribute("successMessage", "Điều chỉnh hóa đơn thành công!");
-            return "redirect:/invoices/" + id;
+            return "redirect:/invoices/" + encodedId;
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Lỗi điều chỉnh hóa đơn: " + e.getMessage());
-            return "redirect:/invoices/" + id + "/adjust";
+            return "redirect:/invoices/" + encodedId + "/adjust";
         }
     }
 
     /**
-     * [Chức năng]: Xử lý `POST /invoices/{id}/cancel` để hủy hóa đơn kèm lý do hủy bắt buộc.
-     * [Mục đích]: Ủy quyền cho `InvoiceService.cancelInvoice` với `staffUserId` từ session (chỉ hủy được khi chưa phát sinh thanh toán và tự động hoàn nguyên điểm/voucher/lượt khuyến mãi), sau đó chuyển hướng về `/invoices/{id}` kèm thông báo kết quả.
+     * [Chức năng]: Xử lý `POST /invoices/{idRef}/cancel` để hủy hóa đơn kèm lý do hủy bắt buộc.
+     * [Mục đích]: Giải mã token hóa đơn, ủy quyền cho `InvoiceService.cancelInvoice` với `staffUserId` từ session (chỉ hủy được khi chưa phát sinh thanh toán và tự động hoàn nguyên điểm/voucher/lượt khuyến mãi), sau đó chuyển hướng về `/invoices/{idRef}` kèm thông báo kết quả.
      */
-    @PostMapping("/{id}/cancel")
+    @PostMapping("/{idRef}/cancel")
     public String cancelInvoice(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             @RequestParam String reason,
             RedirectAttributes redirectAttributes,
             HttpSession session
     ) {
+        Long id = idCodec().decodeInvoiceOrThrow(idRef);
+        String encodedId = idCodec().encodeInvoice(id);
         try {
             Long staffUserId = getCurrentUserId(session);
             invoiceService.cancelInvoice(id, reason, staffUserId);
@@ -679,6 +766,6 @@ public class InvoicePageController {
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Lỗi hủy hóa đơn: " + e.getMessage());
         }
-        return "redirect:/invoices/" + id;
+        return "redirect:/invoices/" + encodedId;
     }
 }

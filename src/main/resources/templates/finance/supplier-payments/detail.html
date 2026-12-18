@@ -210,7 +210,7 @@
 
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <!-- [ROLE:KE_TOAN | finance/supplier-payments/detail] [SPD-4] [Bộ lọc] Form chuyển chi nhánh xem công nợ NCC | [Nối BE: GET /supplier-payments/{supplierId} -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#getSupplierDebtDetailForFinance() | SupplierDebtSummaryDTO] -->
-                        <form th:action="@{/supplier-payments/{id}(id=${supplier.supplierId})}" method="get" class="d-flex align-items-center gap-2 m-0">
+                        <form th:action="@{/supplier-payments/{id}(id=${idCodec.encodeSupplier(supplier.supplierId)})}" method="get" class="d-flex align-items-center gap-2 m-0">
                             <input type="hidden" name="tab" th:value="${activeSubTab}">
                             <!-- [ROLE:KE_TOAN | finance/supplier-payments/detail] [SPD-5] [Bộ lọc] Chi nhánh xem công nợ (tự động submit) | [Nối BE: GET /supplier-payments/{supplierId} -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#getSupplierDebtDetailForFinance() | SupplierDebtSummaryDTO] -->
                             <select name="branchId" class="form-select form-select-sm" style="min-width: 190px;"
@@ -222,7 +222,7 @@
 
                         <!-- [ROLE:KE_TOAN | finance/supplier-payments/detail] [SPD-6] [Link] Lập phiếu thanh toán | [Nối BE: GET /supplier-payments/create -> SupplierPaymentPageController#createSupplierPaymentPage() -> SupplierPaymentServiceImpl#getDebtSummariesForFinance(), getUnpaidReceiptsForFinance() | SupplierDebtSummaryDTO, StockReceiptResponseDTO] -->
                         <a th:if="${debtSummary.remainingDebt > 0}"
-                           th:href="@{/supplier-payments/create(branchId=${selectedBranchId}, supplierId=${supplier.supplierId}, returnUrl='/supplier-payments/' + ${supplier.supplierId} + '?branchId=' + ${selectedBranchId})}"
+                           th:href="@{/supplier-payments/create(branchId=${selectedBranchId}, supplierId=${idCodec.encodeSupplier(supplier.supplierId)}, returnUrl='/supplier-payments/' + ${idCodec.encodeSupplier(supplier.supplierId)} + '?branchId=' + ${selectedBranchId})}"
                            class="fin-btn fin-btn-primary fin-btn-sm">
                             <i class="bi bi-cash-coin"></i> Lập phiếu thanh toán
                         </a>
@@ -360,14 +360,14 @@
                         </div>
                         <div class="d-flex align-items-center gap-2 flex-wrap">
                             <!-- [ROLE:KE_TOAN | finance/supplier-payments/detail] [SPD-8] [Tab] Lịch sử thanh toán | [Nối BE: GET /supplier-payments/{supplierId}?tab=payments -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#searchPaymentsForFinance() | SupplierPaymentResponseDTO] -->
-                            <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='payments', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize})}"
+                            <a th:href="@{/supplier-payments/{id}(id=${idCodec.encodeSupplier(supplier.supplierId)}, branchId=${selectedBranchId}, tab='payments', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize})}"
                                class="sp-subtab-pill" th:classappend="${activeSubTab == 'payments'} ? 'active' : ''">
                                 <i class="bi bi-credit-card-2-front"></i>
                                 <span>Lịch sử thanh toán</span>
                                 <span class="badge bg-light text-dark border" th:text="${paymentPage.totalElements}">0</span>
                             </a>
                             <!-- [ROLE:KE_TOAN | finance/supplier-payments/detail] [SPD-9] [Tab] Phiếu nhập kho | [Nối BE: GET /supplier-payments/{supplierId}?tab=receipts -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#getReceiptsForFinance() | StockReceiptResponseDTO] -->
-                            <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='receipts', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize})}"
+                            <a th:href="@{/supplier-payments/{id}(id=${idCodec.encodeSupplier(supplier.supplierId)}, branchId=${selectedBranchId}, tab='receipts', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize})}"
                                class="sp-subtab-pill" th:classappend="${activeSubTab == 'receipts'} ? 'active' : ''">
                                 <i class="bi bi-box-seam"></i>
                                 <span>Phiếu nhập kho</span>
@@ -379,7 +379,7 @@
                     <!-- Bộ lọc cho tab đang xem -->
                     <div class="p-3 bg-light border-bottom">
                         <!-- [ROLE:KE_TOAN | finance/supplier-payments/detail] [SPD-10] [Bộ lọc] Bộ lọc lịch sử thanh toán / phiếu nhập kho | [Nối BE: GET /supplier-payments/{supplierId} -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#searchPaymentsForFinance(), getReceiptsForFinance() | SupplierPaymentResponseDTO, StockReceiptResponseDTO] -->
-                        <form th:action="@{/supplier-payments/{id}(id=${supplier.supplierId})}" method="get" class="fin-filter-bar mb-0">
+                        <form th:action="@{/supplier-payments/{id}(id=${idCodec.encodeSupplier(supplier.supplierId)})}" method="get" class="fin-filter-bar mb-0">
                             <input type="hidden" name="branchId" th:value="${selectedBranchId}">
                             <input type="hidden" name="tab" th:value="${activeSubTab}">
                             <input type="hidden" name="size" th:value="${pageSize}">
@@ -404,7 +404,7 @@
                                     <i class="bi bi-search"></i> Lọc
                                 </button>
                                 <!-- [ROLE:KE_TOAN | finance/supplier-payments/detail] [SPD-12] [Link] Đặt lại | [Nối BE: GET /supplier-payments/{supplierId} -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#searchPaymentsForFinance(), getReceiptsForFinance() | SupplierPaymentResponseDTO, StockReceiptResponseDTO] -->
-                                <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab=${activeSubTab})}"
+                                <a th:href="@{/supplier-payments/{id}(id=${idCodec.encodeSupplier(supplier.supplierId)}, branchId=${selectedBranchId}, tab=${activeSubTab})}"
                                    class="fin-btn fin-btn-outline fin-btn-sm">
                                     <i class="bi bi-arrow-clockwise"></i> Đặt lại
                                 </a>
@@ -512,16 +512,16 @@
                                 </div>
                                 <div class="d-flex align-items-center gap-1" th:if="${paymentPage.totalPages > 1}">
                                     <!-- [ROLE:KE_TOAN | finance/supplier-payments/detail] [SPD-19] [Link] Trang đầu (Tab Lịch sử thanh toán) | [Nối BE: GET /supplier-payments/{supplierId}?tab=payments&page=0 -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#searchPaymentsForFinance() | SupplierPaymentResponseDTO] -->
-                                    <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='payments', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=0)}"
+                                    <a th:href="@{/supplier-payments/{id}(id=${idCodec.encodeSupplier(supplier.supplierId)}, branchId=${selectedBranchId}, tab='payments', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=0)}"
                                        class="cv-nav-btn" th:classappend="${paymentPage.first} ? 'disabled'"><i class="bi bi-chevron-bar-left"></i></a>
                                     <!-- [ROLE:KE_TOAN | finance/supplier-payments/detail] [SPD-20] [Link] Trang trước (Tab Lịch sử thanh toán) | [Nối BE: GET /supplier-payments/{supplierId}?tab=payments&page=... -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#searchPaymentsForFinance() | SupplierPaymentResponseDTO] -->
-                                    <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='payments', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${paymentPage.number - 1})}"
+                                    <a th:href="@{/supplier-payments/{id}(id=${idCodec.encodeSupplier(supplier.supplierId)}, branchId=${selectedBranchId}, tab='payments', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${paymentPage.number - 1})}"
                                        class="cv-nav-btn" th:classappend="${paymentPage.first} ? 'disabled'"><i class="bi bi-chevron-left"></i></a>
                                     <!-- [ROLE:KE_TOAN | finance/supplier-payments/detail] [SPD-21] [Link] Trang sau (Tab Lịch sử thanh toán) | [Nối BE: GET /supplier-payments/{supplierId}?tab=payments&page=... -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#searchPaymentsForFinance() | SupplierPaymentResponseDTO] -->
-                                    <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='payments', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${paymentPage.number + 1})}"
+                                    <a th:href="@{/supplier-payments/{id}(id=${idCodec.encodeSupplier(supplier.supplierId)}, branchId=${selectedBranchId}, tab='payments', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${paymentPage.number + 1})}"
                                        class="cv-nav-btn" th:classappend="${paymentPage.last} ? 'disabled'"><i class="bi bi-chevron-right"></i></a>
                                     <!-- [ROLE:KE_TOAN | finance/supplier-payments/detail] [SPD-22] [Link] Trang cuối (Tab Lịch sử thanh toán) | [Nối BE: GET /supplier-payments/{supplierId}?tab=payments&page=... -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#searchPaymentsForFinance() | SupplierPaymentResponseDTO] -->
-                                    <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='payments', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${paymentPage.totalPages - 1})}"
+                                    <a th:href="@{/supplier-payments/{id}(id=${idCodec.encodeSupplier(supplier.supplierId)}, branchId=${selectedBranchId}, tab='payments', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${paymentPage.totalPages - 1})}"
                                        class="cv-nav-btn" th:classappend="${paymentPage.last} ? 'disabled'"><i class="bi bi-chevron-bar-right"></i></a>
                                 </div>
                             </div>
@@ -571,7 +571,7 @@
                                     <td class="text-center">
                                         <!-- [ROLE:KE_TOAN | finance/supplier-payments/detail] [SPD-23] [Link] Thanh toán (theo phiếu nhập) | [Nối BE: GET /supplier-payments/create -> SupplierPaymentPageController#createSupplierPaymentPage() -> SupplierPaymentServiceImpl#getUnpaidReceiptsForFinance() | SupplierDebtSummaryDTO, StockReceiptResponseDTO] -->
                                         <a th:if="${r.remainingDebt > 0}"
-                                           th:href="@{/supplier-payments/create(branchId=${selectedBranchId}, supplierId=${supplier.supplierId}, receiptId=${r.receiptId}, returnUrl='/supplier-payments/' + ${supplier.supplierId} + '?branchId=' + ${selectedBranchId} + '&tab=receipts')}"
+                                           th:href="@{/supplier-payments/create(branchId=${selectedBranchId}, supplierId=${idCodec.encodeSupplier(supplier.supplierId)}, receiptId=${idCodec.encodeStockReceipt(r.receiptId)}, returnUrl='/supplier-payments/' + ${idCodec.encodeSupplier(supplier.supplierId)} + '?branchId=' + ${selectedBranchId} + '&tab=receipts')}"
                                            class="fin-table-btn fin-table-btn-pay">
                                             <i class="bi bi-cash-coin"></i> <span>Thanh toán</span>
                                         </a>
@@ -603,16 +603,16 @@
                                 </div>
                                 <div class="d-flex align-items-center gap-1" th:if="${receiptPage.totalPages > 1}">
                                     <!-- [ROLE:KE_TOAN | finance/supplier-payments/detail] [SPD-25] [Link] Trang đầu (Tab Phiếu nhập kho) | [Nối BE: GET /supplier-payments/{supplierId}?tab=receipts&page=0 -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#getReceiptsForFinance() | StockReceiptResponseDTO] -->
-                                    <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='receipts', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=0)}"
+                                    <a th:href="@{/supplier-payments/{id}(id=${idCodec.encodeSupplier(supplier.supplierId)}, branchId=${selectedBranchId}, tab='receipts', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=0)}"
                                        class="cv-nav-btn" th:classappend="${receiptPage.first} ? 'disabled'"><i class="bi bi-chevron-bar-left"></i></a>
                                     <!-- [ROLE:KE_TOAN | finance/supplier-payments/detail] [SPD-26] [Link] Trang trước (Tab Phiếu nhập kho) | [Nối BE: GET /supplier-payments/{supplierId}?tab=receipts&page=... -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#getReceiptsForFinance() | StockReceiptResponseDTO] -->
-                                    <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='receipts', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${receiptPage.number - 1})}"
+                                    <a th:href="@{/supplier-payments/{id}(id=${idCodec.encodeSupplier(supplier.supplierId)}, branchId=${selectedBranchId}, tab='receipts', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${receiptPage.number - 1})}"
                                        class="cv-nav-btn" th:classappend="${receiptPage.first} ? 'disabled'"><i class="bi bi-chevron-left"></i></a>
                                     <!-- [ROLE:KE_TOAN | finance/supplier-payments/detail] [SPD-27] [Link] Trang sau (Tab Phiếu nhập kho) | [Nối BE: GET /supplier-payments/{supplierId}?tab=receipts&page=... -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#getReceiptsForFinance() | StockReceiptResponseDTO] -->
-                                    <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='receipts', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${receiptPage.number + 1})}"
+                                    <a th:href="@{/supplier-payments/{id}(id=${idCodec.encodeSupplier(supplier.supplierId)}, branchId=${selectedBranchId}, tab='receipts', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${receiptPage.number + 1})}"
                                        class="cv-nav-btn" th:classappend="${receiptPage.last} ? 'disabled'"><i class="bi bi-chevron-right"></i></a>
                                     <!-- [ROLE:KE_TOAN | finance/supplier-payments/detail] [SPD-28] [Link] Trang cuối (Tab Phiếu nhập kho) | [Nối BE: GET /supplier-payments/{supplierId}?tab=receipts&page=... -> SupplierPaymentPageController#supplierPaymentDetail() -> SupplierPaymentServiceImpl#getReceiptsForFinance() | StockReceiptResponseDTO] -->
-                                    <a th:href="@{/supplier-payments/{id}(id=${supplier.supplierId}, branchId=${selectedBranchId}, tab='receipts', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${receiptPage.totalPages - 1})}"
+                                    <a th:href="@{/supplier-payments/{id}(id=${idCodec.encodeSupplier(supplier.supplierId)}, branchId=${selectedBranchId}, tab='receipts', keyword=${keyword}, startDate=${startDate}, endDate=${endDate}, size=${pageSize}, page=${receiptPage.totalPages - 1})}"
                                        class="cv-nav-btn" th:classappend="${receiptPage.last} ? 'disabled'"><i class="bi bi-chevron-bar-right"></i></a>
                                 </div>
                             </div>

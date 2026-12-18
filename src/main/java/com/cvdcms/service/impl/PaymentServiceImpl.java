@@ -681,6 +681,19 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<FinancialTransaction> getPatientDepositHistory(Long profileId, List<Long> allowedBranchIds) {
+        if (allowedBranchIds == null) {
+            return getPatientDepositHistory(profileId);
+        }
+        if (allowedBranchIds.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        return financialTransactionRepository.findByPatientAndBranchesAndCategories(
+                profileId, allowedBranchIds, List.of(FinancialTxCategory.PATIENT_DEPOSIT));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public FinancialTransaction getPaymentById(Long paymentId) {
         return financialTransactionRepository.findWithDetailsById(paymentId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu thu ID: " + paymentId));

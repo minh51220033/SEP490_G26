@@ -147,7 +147,7 @@
                                         <th:block th:if="${a.status.name() == 'PENDING'}">
                                             <th:block th:if="${isAdmin}">
                                                 <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-8] [Form] Duyệt đơn tạm ứng | [Nối BE: POST /payroll/advances/{id}/approve -> PayrollPageController#approveAdvance() -> SalaryAdvanceServiceImpl#approveAdvance() | FinancialTransaction] -->
-                                                <form th:action="@{/payroll/advances/{id}/approve(id=${a.advanceId})}" method="post" class="d-inline">
+                                                <form th:action="@{/payroll/advances/{id}/approve(id=${idCodec.encodeAdvance(a.advanceId)})}" method="post" class="d-inline">
                                                     <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-9] [Nút] Duyệt | [Nối BE: POST /payroll/advances/{id}/approve -> PayrollPageController#approveAdvance() -> SalaryAdvanceServiceImpl#approveAdvance() | FinancialTransaction] -->
                                                     <button type="submit" class="fin-table-btn fin-table-btn-pay" title="Duyệt đơn tạm ứng">
                                                         <i class="bi bi-check-lg"></i> <span>Duyệt</span>
@@ -155,7 +155,7 @@
                                                 </form>
                                                 <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-10] [Nút] Từ chối (Icon X) | [Thuần FE: gọi openRejectModalFromButton(this) mở modal #rejectAdvanceModal nhập lý do từ chối] -->
                                                 <button type="button" class="fin-table-btn fin-table-btn-danger fin-table-btn-icon"
-                                                        th:data-advance-id="${a.advanceId}"
+                                                        th:data-advance-id="${idCodec.encodeAdvance(a.advanceId)}"
                                                         th:data-advance-code="${a.advanceCode}"
                                                         onclick="openRejectModalFromButton(this)" title="Từ chối">
                                                     <i class="bi bi-x-lg"></i>
@@ -170,7 +170,7 @@
                                         <th:block th:if="${a.status.name() == 'APPROVED'}">
                                             <!-- [ROLE:KE_TOAN | finance/payroll/advance-list] [PRA-11] [Nút] Chi tiền | [Thuần FE: gọi openPayModalFromButton(this) mở modal #payAdvanceModal xác nhận giải ngân] -->
                                             <button type="button" class="fin-table-btn fin-table-btn-pay"
-                                                    th:data-advance-id="${a.advanceId}"
+                                                    th:data-advance-id="${idCodec.encodeAdvance(a.advanceId)}"
                                                     th:data-advance-code="${a.advanceCode}"
                                                     th:data-staff-name="${a.staff.fullName}"
                                                     th:data-amount="${#numbers.formatDecimal(a.amount, 0, 'COMMA', 0, 'POINT')} + ' đ'"

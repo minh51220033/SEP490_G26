@@ -179,7 +179,7 @@
                             </td>
                             <td data-column-key="invoice">
                                 <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-7] [Link] Mã hóa đơn liên quan (Xem chi tiết hóa đơn) | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice] -->
-                                <a th:if="${rf.invoice != null}" th:href="@{/invoices/{id}(id=${rf.invoice.invoiceId})}"
+                                <a th:if="${rf.invoice != null}" th:href="@{/invoices/{id}(id=${idCodec.encodeInvoice(rf.invoice.invoiceId)})}"
                                    class="text-primary fw-bold text-decoration-none" th:text="${rf.invoice.invoiceCode}">HD123456</a>
                                 <span th:if="${rf.invoice == null}" class="badge bg-warning text-dark"><i class="bi bi-wallet2"></i> Ví tạm ứng</span>
                             </td>
@@ -193,7 +193,7 @@
                             <td data-column-key="creator" th:text="${rf.refundedBy.fullName}">Thu ngân A</td>
                             <td data-column-key="actions" class="text-end">
                                 <!-- [ROLE:KE_TOAN | finance/payments/refunds] [RFD-8] [Nút] Xem HĐ (Xem hóa đơn liên quan) | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice] -->
-                                <a th:if="${rf.invoice != null}" th:href="@{/invoices/{id}(id=${rf.invoice.invoiceId})}"
+                                <a th:if="${rf.invoice != null}" th:href="@{/invoices/{id}(id=${idCodec.encodeInvoice(rf.invoice.invoiceId)})}"
                                    class="fin-btn fin-btn-sm fin-btn-outline" title="Xem hóa đơn liên quan">
                                     <i class="bi bi-receipt"></i> Xem HĐ
                                 </a>

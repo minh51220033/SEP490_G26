@@ -77,7 +77,7 @@
                         <i class="bi bi-plus-slash-minus me-1"></i> Điều chỉnh điểm thủ công
                     </button>
                     <!-- [ROLE:LE_TAN | reception/memberships/detail] [RMD-5] [Link] Lập hóa đơn viện phí | [Nối BE: GET /invoices/create -> InvoicePageController#createInvoiceForm() | Invoice, PatientProfile] -->
-                    <a th:href="@{/invoices/create(profileId=${card.profileId})}" class="fin-btn fin-btn-primary">
+                    <a th:href="@{/invoices/create(profileId=${idCodec.encodePatient(card.profileId)})}" class="fin-btn fin-btn-primary">
                         <i class="bi bi-receipt me-1"></i> Lập hóa đơn viện phí
                     </a>
                 </div>
@@ -193,7 +193,7 @@
                             <td class="text-center">
                                 <!-- [ROLE:LE_TAN | reception/memberships/detail] [RMD-6] [Link] Chứng từ hóa đơn (HD #{id}) | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() | Invoice] -->
                                 <a th:if="${tx.referenceType == 'INVOICE' and tx.referenceId != null}"
-                                   th:href="@{/invoices/{id}(id=${tx.referenceId})}"
+                                   th:href="@{/invoices/{id}(id=${idCodec.encodeInvoice(tx.referenceId)})}"
                                    class="badge bg-light text-primary border text-decoration-none"
                                    th:text="'HD #' + ${tx.referenceId}">HD #1</a>
                                 <span th:if="${tx.referenceType != null and tx.referenceType != 'INVOICE'}"

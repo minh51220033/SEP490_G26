@@ -151,7 +151,7 @@ public class FinanceAccessInterceptor implements HandlerInterceptor {
                 response.sendError(HttpServletResponse.SC_FORBIDDEN, "Tài khoản của bạn không có quyền chỉnh sửa cấu hình hoa hồng.");
                 return false;
             }
-            if (uri.matches(".*/payroll/advances/\\d+/(approve|reject).*")
+            if (uri.matches(".*/payroll/advances/[^/]+/(approve|reject).*")
                     && !isUnrestrictedAdmin
                     && !userRepository.hasActivePermission(userId, "FINANCE_PAYROLL_ADVANCES")) {
                 response.sendError(HttpServletResponse.SC_FORBIDDEN, "Tài khoản của bạn không có quyền duyệt tạm ứng lương.");

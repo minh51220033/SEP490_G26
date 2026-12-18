@@ -143,7 +143,7 @@ class CvDcmsApplicationTests {
         if (anyVisit.isPresent()) {
             Long visitId = anyVisit.get().getVisitId();
             mockMvc.perform(get("/invoices/create")
-                            .param("visitId", visitId.toString())
+                            .param("visitId", com.cvdcms.security.UrlIdCodec.shared().encodeVisit(visitId))
                             .sessionAttr("loggedInUser", adminUser)
                             .sessionAttr("displayName", "Admin User"))
                     .andExpect(status().isOk())

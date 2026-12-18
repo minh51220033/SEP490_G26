@@ -13,6 +13,7 @@ import com.cvdcms.repository.BranchRepository;
 import com.cvdcms.repository.FinancialTransactionRepository;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.UserRepository;
+import com.cvdcms.security.UrlIdCodec;
 import com.cvdcms.service.OperatingExpenseService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -57,6 +58,12 @@ public class ExpensePageController {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private FinancialTransactionRepository financialTransactionRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private UrlIdCodec urlIdCodec;
+
+    private UrlIdCodec idCodec() {
+        return urlIdCodec != null ? urlIdCodec : UrlIdCodec.shared();
+    }
 
     public ExpensePageController(
             OperatingExpenseService operatingExpenseService,
@@ -325,6 +332,11 @@ public class ExpensePageController {
         List<Branch> allowedBranches = resolveAllowedBranches(currentUserId);
         OperatingExpenseRequestDTO dto = new OperatingExpenseRequestDTO();
         if (branchId != null) {
+            boolean isSysAdmin = userRepository.isSystemAdmin(currentUserId);
+            boolean allowed = isSysAdmin || allowedBranches.stream().anyMatch(b -> branchId.equals(b.getBranchId()));
+            if (!allowed) {
+                throw new AccessDeniedException("Bạn không có quyền lập phiếu chi cho chi nhánh ID: " + branchId);
+            }
             dto.setBranchId(branchId);
         } else if (!allowedBranches.isEmpty()) {
             dto.setBranchId(allowedBranches.get(0).getBranchId());
@@ -377,15 +389,16 @@ public class ExpensePageController {
      * [Chức năng]: Hiển thị form chỉnh sửa phiếu chi vận hành thủ công theo ID (GET /expenses/{id}/edit).
      * [Mục đích]: Tải chi tiết phiếu chi, chặn chỉnh sửa nếu phiếu chi sinh tự động (không phải MANUAL) hoặc đã bị hủy, và đổ dữ liệu hiện tại vào trang finance/expenses/edit.
      */
-    @GetMapping("/{id}/edit")
+    @GetMapping("/{idRef}/edit")
     public String showEditForm(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             Model model,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
         Long currentUserId = getCurrentUserId(session);
         populateUserAndSidebar(model, session, "expenses");
+        Long id = idCodec().decodeExpenseOrThrow(idRef);
 
         try {
             FinancialTransaction expense = operatingExpenseService.getExpenseDetail(id, currentUserId);
@@ -413,6 +426,8 @@ public class ExpensePageController {
             populateFormOptions(model, currentUserId);
 
             return "finance/expenses/edit";
+        } catch (AccessDeniedException e) {
+            throw e;
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Lỗi: " + e.getMessage());
             return "redirect:/expenses";
@@ -420,12 +435,12 @@ public class ExpensePageController {
     }
 
     /**
-     * [Chức năng]: Xử lý cập nhật thông tin phiếu chi vận hành thủ công kèm lý do chỉnh sửa (POST /expenses/{id}/edit).
-     * [Mục đích]: Bắt buộc nhập lý do chỉnh sửa, xác thực biểu mẫu và gọi OperatingExpenseService.updateManualExpense để cập nhật bản ghi và lưu nhật ký kiểm toán.
+     * [Chức năng]: Xử lý cập nhật thông tin phiếu chi vận hành thủ công kèm lý do chỉnh sửa (POST /expenses/{idRef}/edit).
+     * [Mục đích]: Giải mã token phiếu chi (`UrlIdCodec`), bắt buộc nhập lý do chỉnh sửa, xác thực biểu mẫu và gọi OperatingExpenseService.updateManualExpense để cập nhật bản ghi và lưu nhật ký kiểm toán.
      */
-    @PostMapping("/{id}/edit")
+    @PostMapping("/{idRef}/edit")
     public String updateExpense(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             @Valid @ModelAttribute("expenseDTO") OperatingExpenseRequestDTO dto,
             BindingResult bindingResult,
             @RequestParam(required = false) String editReason,
@@ -434,6 +449,7 @@ public class ExpensePageController {
             RedirectAttributes redirectAttributes
     ) {
         Long currentUserId = getCurrentUserId(session);
+        Long id = idCodec().decodeExpenseOrThrow(idRef);
 
         if (editReason == null || editReason.trim().isEmpty()) {
             bindingResult.rejectValue("description", "required", "Bắt buộc nhập lý do chỉnh sửa chi phí.");
@@ -463,17 +479,18 @@ public class ExpensePageController {
     }
 
     /**
-     * [Chức năng]: Xử lý hủy phiếu chi vận hành thủ công theo ID và lý do hủy (POST /expenses/{id}/cancel).
-     * [Mục đích]: Gọi OperatingExpenseService.cancelExpense để đánh dấu hủy mềm phiếu chi và trả thông báo kết quả về trang danh sách /expenses.
+     * [Chức năng]: Xử lý hủy phiếu chi vận hành thủ công theo token và lý do hủy (POST /expenses/{idRef}/cancel).
+     * [Mục đích]: Giải mã token phiếu chi (`UrlIdCodec`), gọi OperatingExpenseService.cancelExpense để đánh dấu hủy mềm phiếu chi và trả thông báo kết quả về trang danh sách /expenses.
      */
-    @PostMapping("/{id}/cancel")
+    @PostMapping("/{idRef}/cancel")
     public String cancelExpense(
-            @PathVariable Long id,
+            @PathVariable String idRef,
             @RequestParam(required = false, defaultValue = "Hủy phiếu chi theo yêu cầu") String reason,
             HttpSession session,
             RedirectAttributes redirectAttributes
     ) {
         Long currentUserId = getCurrentUserId(session);
+        Long id = idCodec().decodeExpenseOrThrow(idRef);
         try {
             FinancialTransaction cancelled = operatingExpenseService.cancelExpense(id, reason, currentUserId);
             redirectAttributes.addFlashAttribute("successMessage",

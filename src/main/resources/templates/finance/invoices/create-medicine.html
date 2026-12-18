@@ -32,7 +32,7 @@
                 </div>
                 <div class="d-flex gap-2">
                     <!-- [ROLE:KE_TOAN | finance/invoices/create-medicine] [INM-3] [Link] Quay lại ca khám | [Nối BE: GET /invoices/create?visitId=... -> InvoicePageController#createInvoiceForm() -> InvoiceServiceImpl#getUnbilledPerformedServices() | Visit, Invoice] -->
-                    <a th:href="@{/invoices/create(visitId=${selectedVisit != null ? selectedVisit.visitId : ''}, returnUrl=${returnUrl})}" class="fin-btn fin-btn-outline">
+                    <a th:href="@{/invoices/create(visitId=${selectedVisit != null ? idCodec.encodeVisit(selectedVisit.visitId) : ''}, returnUrl=${returnUrl})}" class="fin-btn fin-btn-outline">
                         <i class="bi bi-arrow-left"></i> Quay lại ca khám
                     </a>
                     <!-- [ROLE:KE_TOAN | finance/invoices/create-medicine] [INM-4] [Link] Quay lại / Danh sách hóa đơn | [Nối BE: GET /invoices (hoặc returnUrl nội bộ) -> InvoicePageController#listInvoices() -> InvoiceServiceImpl#getInvoices() | Invoice] -->
@@ -232,7 +232,7 @@
                                     <i class="bi bi-box-arrow-up-right fs-5"></i> PHÁT HÀNH HÓA ĐƠN &amp; XUẤT THUỐC
                                 </button>
                                 <!-- [ROLE:KE_TOAN | finance/invoices/create-medicine] [INM-7] [Link] Hủy bỏ / Quay lại | [Nối BE: GET /invoices/create?visitId=... -> InvoicePageController#createInvoiceForm() -> InvoiceServiceImpl#getUnbilledPerformedServices() | Visit, Invoice] -->
-                                <a th:href="@{/invoices/create(visitId=${selectedVisit != null ? selectedVisit.visitId : ''})}" class="fin-btn fin-btn-outline">
+                                <a th:href="@{/invoices/create(visitId=${selectedVisit != null ? idCodec.encodeVisit(selectedVisit.visitId) : ''})}" class="fin-btn fin-btn-outline">
                                     Hủy bỏ / Quay lại
                                 </a>
                             </div>

@@ -183,6 +183,7 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
         SELECT COALESCE(SUM(t.amount), 0) FROM FinancialTransaction t
         WHERE t.txCategory IN :categories
           AND (:branchId IS NULL OR t.branch.branchId = :branchId)
+          AND t.status IN (com.cvdcms.entity.enums.FinancialTxStatus.COMPLETED, com.cvdcms.entity.enums.FinancialTxStatus.PAID)
           AND (:startDate IS NULL OR t.transactedAt >= :startDate)
           AND (:endDate IS NULL OR t.transactedAt <= :endDate)
         """)
@@ -198,6 +199,7 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
         WHERE t.txCategory IN :categories
           AND (:branchId IS NULL OR t.branch.branchId = :branchId)
           AND t.txPaymentMethod <> com.cvdcms.entity.enums.FinancialPaymentMethod.WALLET_DEPOSIT
+          AND t.status IN (com.cvdcms.entity.enums.FinancialTxStatus.COMPLETED, com.cvdcms.entity.enums.FinancialTxStatus.PAID)
           AND (:startDate IS NULL OR t.transactedAt >= :startDate)
           AND (:endDate IS NULL OR t.transactedAt <= :endDate)
         """)
@@ -213,6 +215,7 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
         WHERE t.txCategory IN :categories
           AND (:branchId IS NULL OR t.branch.branchId = :branchId)
           AND t.txPaymentMethod = com.cvdcms.entity.enums.FinancialPaymentMethod.WALLET_DEPOSIT
+          AND t.status IN (com.cvdcms.entity.enums.FinancialTxStatus.COMPLETED, com.cvdcms.entity.enums.FinancialTxStatus.PAID)
           AND (:startDate IS NULL OR t.transactedAt >= :startDate)
           AND (:endDate IS NULL OR t.transactedAt <= :endDate)
         """)
@@ -228,6 +231,7 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
         WHERE t.txCategory IN :categories
           AND (:branchIds IS NULL OR t.branch.branchId IN :branchIds)
           AND t.txPaymentMethod IN :methods
+          AND t.status IN (com.cvdcms.entity.enums.FinancialTxStatus.COMPLETED, com.cvdcms.entity.enums.FinancialTxStatus.PAID)
           AND (:startDate IS NULL OR t.transactedAt >= :startDate)
           AND (:endExclusive IS NULL OR t.transactedAt < :endExclusive)
         """)
@@ -244,6 +248,7 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
         WHERE t.txCategory IN :categories
           AND (:branchIds IS NULL OR t.branch.branchId IN :branchIds)
           AND t.txPaymentMethod <> com.cvdcms.entity.enums.FinancialPaymentMethod.WALLET_DEPOSIT
+          AND t.status IN (com.cvdcms.entity.enums.FinancialTxStatus.COMPLETED, com.cvdcms.entity.enums.FinancialTxStatus.PAID)
           AND (:startDate IS NULL OR t.transactedAt >= :startDate)
           AND (:endExclusive IS NULL OR t.transactedAt < :endExclusive)
         """)
@@ -259,6 +264,7 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
         WHERE t.txCategory IN :categories
           AND (:branchIds IS NULL OR t.branch.branchId IN :branchIds)
           AND t.txPaymentMethod = com.cvdcms.entity.enums.FinancialPaymentMethod.WALLET_DEPOSIT
+          AND t.status IN (com.cvdcms.entity.enums.FinancialTxStatus.COMPLETED, com.cvdcms.entity.enums.FinancialTxStatus.PAID)
           AND (:startDate IS NULL OR t.transactedAt >= :startDate)
           AND (:endExclusive IS NULL OR t.transactedAt < :endExclusive)
         """)
@@ -273,6 +279,7 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
         SELECT COALESCE(SUM(t.amount), 0) FROM FinancialTransaction t
         WHERE t.txCategory = :category
           AND (:branchIds IS NULL OR t.branch.branchId IN :branchIds)
+          AND t.status IN (com.cvdcms.entity.enums.FinancialTxStatus.COMPLETED, com.cvdcms.entity.enums.FinancialTxStatus.PAID)
           AND (:startDate IS NULL OR t.transactedAt >= :startDate)
           AND (:endExclusive IS NULL OR t.transactedAt < :endExclusive)
         """)
@@ -289,6 +296,7 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
         WHERE t.txCategory IN :categories
           AND (:branchIds IS NULL OR t.branch.branchId IN :branchIds)
           AND t.txPaymentMethod <> com.cvdcms.entity.enums.FinancialPaymentMethod.WALLET_DEPOSIT
+          AND t.status IN (com.cvdcms.entity.enums.FinancialTxStatus.COMPLETED, com.cvdcms.entity.enums.FinancialTxStatus.PAID)
           AND (:startDate IS NULL OR t.transactedAt >= :startDate)
           AND (:endExclusive IS NULL OR t.transactedAt < :endExclusive)
         ORDER BY t.transactedAt ASC
@@ -305,6 +313,7 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
         FROM FinancialTransaction t
         WHERE t.txCategory = com.cvdcms.entity.enums.FinancialTxCategory.PATIENT_REFUND
           AND (:branchIds IS NULL OR t.branch.branchId IN :branchIds)
+          AND t.status IN (com.cvdcms.entity.enums.FinancialTxStatus.COMPLETED, com.cvdcms.entity.enums.FinancialTxStatus.PAID)
           AND (:startDate IS NULL OR t.transactedAt >= :startDate)
           AND (:endExclusive IS NULL OR t.transactedAt < :endExclusive)
         """)
@@ -446,7 +455,7 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
           AND (:branchIds IS NULL OR t.branch.branchId IN :branchIds)
           AND (:startDate IS NULL OR t.transactedAt >= :startDate)
           AND (:endExclusive IS NULL OR t.transactedAt < :endExclusive)
-          AND t.status <> com.cvdcms.entity.enums.FinancialTxStatus.CANCELLED
+          AND t.status IN (com.cvdcms.entity.enums.FinancialTxStatus.COMPLETED, com.cvdcms.entity.enums.FinancialTxStatus.PAID)
         """)
     BigDecimal sumActiveOperatingExpenses(
             @Param("branchIds") Collection<Long> branchIds,
@@ -460,7 +469,7 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
           AND (:branchIds IS NULL OR t.branch.branchId IN :branchIds)
           AND (:startDate IS NULL OR t.transactedAt >= :startDate)
           AND (:endExclusive IS NULL OR t.transactedAt < :endExclusive)
-          AND t.status <> com.cvdcms.entity.enums.FinancialTxStatus.CANCELLED
+          AND t.status IN (com.cvdcms.entity.enums.FinancialTxStatus.COMPLETED, com.cvdcms.entity.enums.FinancialTxStatus.PAID)
         GROUP BY t.branch.branchId
         """)
     List<Object[]> sumActiveOperatingExpensesByBranch(
@@ -468,6 +477,14 @@ public interface FinancialTransactionRepository extends JpaRepository<FinancialT
             @Param("startDate") LocalDateTime startDate,
             @Param("endExclusive") LocalDateTime endExclusive
     );
+
+    @Query("""
+        SELECT COUNT(t) FROM FinancialTransaction t
+        WHERE t.txCategory = com.cvdcms.entity.enums.FinancialTxCategory.SALARY_ADVANCE
+          AND t.status = com.cvdcms.entity.enums.FinancialTxStatus.PENDING
+          AND (:branchIds IS NULL OR t.branch.branchId IN :branchIds)
+        """)
+    long countPendingSalaryAdvancesByBranches(@Param("branchIds") Collection<Long> branchIds);
 
     List<FinancialTransaction> findByPayroll_PayrollIdAndTxCategoryIn(Long payrollId, Collection<FinancialTxCategory> categories);
 

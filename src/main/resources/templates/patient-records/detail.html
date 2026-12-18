@@ -927,7 +927,7 @@
                         <div class="ds-header-right" th:if="${canViewBilling == true}">
                             <div class="ds-finance-grid" style="min-width: 390px;">
                                 <!-- Thẻ 1: Phát sinh -->
-                                <a th:href="@{/payments/dashboard(patientId=${patient.id})}"
+                                <a th:href="@{/payments/patient/{id}(id=${idCodec.encodePatient(patient.id)})}"
                                     class="ds-finance-card incurred" title="Bấm để mở Dashboard tài chính">
                                     <div>
                                         <span class="ds-finance-label"><i class="bi bi-receipt-cutoff me-1"></i>Phát
@@ -941,7 +941,7 @@
                                 </a>
 
                                 <!-- Thẻ 2: Đã thanh toán -->
-                                <a th:href="@{/payments/dashboard(patientId=${patient.id})}"
+                                <a th:href="@{/payments/patient/{id}(id=${idCodec.encodePatient(patient.id)})}"
                                     class="ds-finance-card paid" title="Bấm để mở Dashboard tài chính">
                                     <div>
                                         <span class="ds-finance-label"><i class="bi bi-check2-circle me-1"></i>Đã thanh
@@ -956,7 +956,7 @@
                                 </a>
 
                                 <!-- Thẻ 3: Công nợ -->
-                                <a th:href="@{/payments/dashboard(patientId=${patient.id})}"
+                                <a th:href="@{/payments/patient/{id}(id=${idCodec.encodePatient(patient.id)})}"
                                     class="ds-finance-card debt" title="Bấm để mở Dashboard tài chính">
                                     <div>
                                         <span class="ds-finance-label"><i class="bi bi-exclamation-circle me-1"></i>Công
@@ -3335,7 +3335,7 @@
                                                             </span>
                                                         </td>
                                                         <td data-column-key="actions" class="text-center text-nowrap">
-                                                            <a th:href="@{/invoices/{id}(id=${inv.invoiceId}, returnUrl=${recordBasePath + '/' + (patientRouteId != null ? patientRouteId : (recordBasePath == '/doctor/patient-records' ? idCodec.encodePatient(patient.id) : patient.id)) + '?tab=billing'})}"
+                                                            <a th:href="@{/invoices/{id}(id=${idCodec.encodeInvoice(inv.invoiceId)}, returnUrl=${recordBasePath + '/' + (patientRouteId != null ? patientRouteId : (recordBasePath == '/doctor/patient-records' ? idCodec.encodePatient(patient.id) : patient.id)) + '?tab=billing'})}"
                                                                 class="dv-equal-btn-primary"
                                                                 title="Xem chi tiết hóa đơn">
                                                                 <i class="bi bi-eye-fill"></i>

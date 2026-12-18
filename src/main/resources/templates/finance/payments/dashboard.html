@@ -41,7 +41,7 @@
                             <form method="get" th:action="@{/payments/dashboard}" id="cashierPendingFilterForm"
                                 class="fin-filter-bar d-flex flex-wrap gap-2 align-items-center">
                                 <input type="hidden" name="patientId" th:if="${patient != null}"
-                                    th:value="${patient.profileId}">
+                                    th:value="${idCodec.encodePatient(patient.profileId)}">
                                 <input type="hidden" name="size" th:value="${pageSize ?: 10}">
 
                                 <!-- Ô tìm kiếm keyword -->
@@ -104,7 +104,7 @@
                                         <i class="bi bi-search"></i> Tìm kiếm
                                     </button>
                                     <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-3] [Nút] Đặt lại | [Nối BE: GET /payments/dashboard -> PaymentPageController#patientFinancialDashboard() -> CashierOverviewServiceImpl#getPendingCashierPatients() | CashierPendingPatientDTO] -->
-                                    <a th:href="@{/payments/dashboard(patientId=${patient != null ? patient.profileId : null})}"
+                                    <a th:href="@{/payments/dashboard(patientId=${patient != null ? idCodec.encodePatient(patient.profileId) : null})}"
                                         class="fin-btn fin-btn-outline" title="Đặt lại toàn bộ bộ lọc">
                                         <i class="bi bi-arrow-clockwise"></i> Đặt lại
                                     </a>
@@ -246,7 +246,7 @@
                                             <td data-column-key="patient">
                                                 <div>
                                                     <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-5] [Link] Tên bệnh nhân (Xem chi tiết tài chính bệnh nhân) | [Nối BE: GET /payments/patient/{id} -> PaymentPageController#patientFinancialDashboard() -> DebtServiceImpl#getPatientDebtDetail(), RefundServiceImpl#getRefundsByProfileId() | PatientDebtSummaryDTO, Invoice, FinancialTransaction] -->
-                                                    <a th:href="@{/payments/patient/{id}(id=${p.profileId})}"
+                                                    <a th:href="@{/payments/patient/{id}(id=${idCodec.encodePatient(p.profileId)})}"
                                                        class="fw-bold text-dark text-decoration-none patient-name"
                                                        th:text="${p.fullName}"
                                                        title="Bấm để xem chi tiết tài chính của bệnh nhân này trên trang riêng">
@@ -328,7 +328,7 @@
                                             <!-- Thao tác: Bấm nhảy sang trang chi tiết bệnh nhân -->
                                             <td class="text-center" data-column-key="actions" data-column-action="true">
                                                 <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-6] [Nút] Xem thông tin (Xem chi tiết tài chính bệnh nhân) | [Nối BE: GET /payments/patient/{id} -> PaymentPageController#patientFinancialDashboard() -> DebtServiceImpl#getPatientDebtDetail(), RefundServiceImpl#getRefundsByProfileId() | PatientDebtSummaryDTO, Invoice, FinancialTransaction] -->
-                                                <a th:href="@{/payments/patient/{id}(id=${p.profileId})}"
+                                                <a th:href="@{/payments/patient/{id}(id=${idCodec.encodePatient(p.profileId)})}"
                                                    class="fin-table-btn fin-table-btn-view"
                                                    title="Xem thông tin chi tiết tài chính của bệnh nhân này trên trang riêng">
                                                     <i class="bi bi-eye"></i> <span>Xem thông tin</span>
@@ -361,22 +361,22 @@
                                     <div class="d-flex align-items-center gap-1">
                                         <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-8] [Link] Trang đầu | [Nối BE: GET /payments/dashboard?pendingPage=0 -> PaymentPageController#patientFinancialDashboard() -> CashierOverviewServiceImpl#getPendingCashierPatients() | CashierPendingPatientDTO] -->
                                         <a class="cv-nav-btn" th:classappend="${pendingPatientsPage == null or pendingPatientsPage.first} ? 'disabled' : ''"
-                                           th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=0, size=${pageSize ?: 10}, patientId=${patient != null ? patient.profileId : null})}" title="Trang đầu">
+                                           th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=0, size=${pageSize ?: 10}, patientId=${patient != null ? idCodec.encodePatient(patient.profileId) : null})}" title="Trang đầu">
                                             <i class="bi bi-chevron-bar-left"></i>
                                         </a>
                                         <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-9] [Link] Trang trước | [Nối BE: GET /payments/dashboard?pendingPage={page-1} -> PaymentPageController#patientFinancialDashboard() -> CashierOverviewServiceImpl#getPendingCashierPatients() | CashierPendingPatientDTO] -->
                                         <a class="cv-nav-btn" th:classappend="${pendingPatientsPage == null or pendingPatientsPage.first} ? 'disabled' : ''"
-                                           th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=${pendingPatientsPage != null and pendingPatientsPage.number > 0 ? pendingPatientsPage.number - 1 : 0}, size=${pageSize ?: 10}, patientId=${patient != null ? patient.profileId : null})}" title="Trang trước">
+                                           th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=${pendingPatientsPage != null and pendingPatientsPage.number > 0 ? pendingPatientsPage.number - 1 : 0}, size=${pageSize ?: 10}, patientId=${patient != null ? idCodec.encodePatient(patient.profileId) : null})}" title="Trang trước">
                                             <i class="bi bi-chevron-left"></i>
                                         </a>
                                         <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-10] [Link] Trang sau | [Nối BE: GET /payments/dashboard?pendingPage={page+1} -> PaymentPageController#patientFinancialDashboard() -> CashierOverviewServiceImpl#getPendingCashierPatients() | CashierPendingPatientDTO] -->
                                         <a class="cv-nav-btn" th:classappend="${pendingPatientsPage == null or pendingPatientsPage.last or pendingPatientsPage.totalPages == 0} ? 'disabled' : ''"
-                                           th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=${pendingPatientsPage != null and !pendingPatientsPage.last ? pendingPatientsPage.number + 1 : 0}, size=${pageSize ?: 10}, patientId=${patient != null ? patient.profileId : null})}" title="Trang sau">
+                                           th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=${pendingPatientsPage != null and !pendingPatientsPage.last ? pendingPatientsPage.number + 1 : 0}, size=${pageSize ?: 10}, patientId=${patient != null ? idCodec.encodePatient(patient.profileId) : null})}" title="Trang sau">
                                             <i class="bi bi-chevron-right"></i>
                                         </a>
                                         <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-11] [Link] Trang cuối | [Nối BE: GET /payments/dashboard?pendingPage={lastPage} -> PaymentPageController#patientFinancialDashboard() -> CashierOverviewServiceImpl#getPendingCashierPatients() | CashierPendingPatientDTO] -->
                                         <a class="cv-nav-btn" th:classappend="${pendingPatientsPage == null or pendingPatientsPage.last or pendingPatientsPage.totalPages == 0} ? 'disabled' : ''"
-                                           th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=${pendingPatientsPage != null and pendingPatientsPage.totalPages > 0 ? pendingPatientsPage.totalPages - 1 : 0}, size=${pageSize ?: 10}, patientId=${patient != null ? patient.profileId : null})}" title="Trang cuối">
+                                           th:href="@{/payments/dashboard(keyword=${pendingKeyword}, pendingBranchId=${pendingBranchId}, pendingFromDate=${pendingFromDate}, pendingToDate=${pendingToDate}, pendingStatus=${pendingStatus}, pendingPage=${pendingPatientsPage != null and pendingPatientsPage.totalPages > 0 ? pendingPatientsPage.totalPages - 1 : 0}, size=${pageSize ?: 10}, patientId=${patient != null ? idCodec.encodePatient(patient.profileId) : null})}" title="Trang cuối">
                                             <i class="bi bi-chevron-bar-right"></i>
                                         </a>
                                     </div>
@@ -442,7 +442,7 @@
                                                                             </td>
                                                                             <td class="text-center">
                                                                                 <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-12] [Nút] Lập hóa đơn ca này (Modal chọn ca khám) | [Nối BE: GET /invoices/create?visitId={visitId} -> InvoicePageController#createInvoiceForm() -> InvoiceServiceImpl#getUnbilledPerformedServices() | Invoice, Visit] -->
-                                                                                <a th:href="@{/invoices/create(visitId=${v.visitId}, returnUrl='/payments/dashboard')}"
+                                                                                <a th:href="@{/invoices/create(visitId=${idCodec.encodeVisit(v.visitId)}, returnUrl='/payments/dashboard')}"
                                                                                     class="btn btn-sm btn-primary">
                                                                                     <i
                                                                                         class="bi bi-file-earmark-plus"></i>
@@ -582,7 +582,7 @@
                                 </div>
                                 <div class="d-flex align-items-center gap-2 flex-wrap">
                                     <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-17] [Nút] Lập hóa đơn | [Nối BE: GET /invoices/create?profileId={profileId} -> InvoicePageController#createInvoiceForm() -> InvoiceServiceImpl#getUnbilledPerformedServices() | Invoice] -->
-                                    <a th:href="@{/invoices/create(profileId=${patient.profileId}, returnUrl='/payments/patient/' + ${patient.profileId})}"
+                                    <a th:href="@{/invoices/create(profileId=${idCodec.encodePatient(patient.profileId)}, returnUrl='/payments/patient/' + ${idCodec.encodePatient(patient.profileId)})}"
                                         class="fin-btn fin-btn-primary fin-btn-sm"
                                         title="Lập hóa đơn cho bệnh nhân đang chọn">
                                         <i class="bi bi-file-earmark-plus"></i> Lập hóa đơn
@@ -699,7 +699,7 @@
                                         </div>
                                         <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-21] [Form] Bộ lọc danh sách Hóa đơn điều trị (trạng thái thanh toán, từ ngày, đến ngày) | [Nối BE: GET /payments/dashboard?patientId={profileId} -> PaymentPageController#patientFinancialDashboard() -> InvoiceRepository#findInvoicesByPatientAndDates() | Invoice] -->
                                         <form th:action="@{/payments/dashboard}" method="get">
-                                            <input type="hidden" name="patientId" th:value="${patient.profileId}">
+                                            <input type="hidden" name="patientId" th:value="${idCodec.encodePatient(patient.profileId)}">
                                             <input type="hidden" name="invoicePage" value="0">
                                             <!-- Giữ trạng thái của bảng danh sách bệnh nhân và bảng thanh toán -->
                                             <input type="hidden" name="keyword" th:if="${pendingKeyword != null}"
@@ -746,7 +746,7 @@
                                                 </button>
                                                 <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-23] [Nút] Xóa lọc (Hóa đơn điều trị) | [Nối BE: GET /payments/dashboard?patientId={profileId} -> PaymentPageController#patientFinancialDashboard() -> InvoiceRepository#findInvoicesByPatientAndDates() | Invoice] -->
                                                 <a th:href="@{/payments/dashboard(
-                                                patientId=${patient.profileId},
+                                                patientId=${idCodec.encodePatient(patient.profileId)},
                                                 invoicePage=0,
                                                 paymentPage=${paymentPage.number},
                                                 paymentFromDate=${paymentFromDate},
@@ -787,7 +787,7 @@
                                                 <tr th:each="inv : ${invoiceRows}">
                                                     <td>
                                                         <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-24] [Link] Mã HĐ (Xem chi tiết hóa đơn) | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice] -->
-                                                        <a th:href="@{/invoices/{id}(id=${inv.invoiceId}, returnUrl='/payments/patient/' + ${patient.profileId})}"
+                                                        <a th:href="@{/invoices/{id}(id=${idCodec.encodeInvoice(inv.invoiceId)}, returnUrl='/payments/patient/' + ${idCodec.encodePatient(patient.profileId)})}"
                                                             class="fw-bold text-primary"
                                                             th:text="${inv.invoiceCode}">HD001</a>
                                                     </td>
@@ -830,7 +830,7 @@
                                                     <td class="text-center">
                                                         <div class="fin-table-actions">
                                                             <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-25] [Nút] Xem thông tin (Xem chi tiết hóa đơn) | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice] -->
-                                                            <a th:href="@{/invoices/{id}(id=${inv.invoiceId}, returnUrl='/payments/patient/' + ${patient.profileId})}"
+                                                            <a th:href="@{/invoices/{id}(id=${idCodec.encodeInvoice(inv.invoiceId)}, returnUrl='/payments/patient/' + ${idCodec.encodePatient(patient.profileId)})}"
                                                                 class="fin-table-btn fin-table-btn-view"
                                                                 title="Xem thông tin">
                                                                 <i class="bi bi-eye"></i> <span>Xem thông tin</span>
@@ -861,7 +861,7 @@
                                                     <span th:if="${invoicePage.first}" class="page-link">Trước</span>
                                                     <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-26] [Link] Trước (Phân trang hóa đơn) | [Nối BE: GET /payments/dashboard?invoicePage={page-1} -> PaymentPageController#patientFinancialDashboard() -> InvoiceRepository#findInvoicesByPatientAndDates() | Invoice] -->
                                                     <a th:unless="${invoicePage.first}" class="page-link" th:href="@{/payments/dashboard(
-                        patientId=${patient.profileId},
+                        patientId=${idCodec.encodePatient(patient.profileId)},
                         invoicePage=${invoicePage.number - 1},
                         invoicePaymentStatus=${invoicePaymentStatus},
                         invoiceFromDate=${invoiceFromDate},
@@ -883,7 +883,7 @@
                                                     </span>
                                                     <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-27] [Link] Số trang (Phân trang hóa đơn) | [Nối BE: GET /payments/dashboard?invoicePage={i} -> PaymentPageController#patientFinancialDashboard() -> InvoiceRepository#findInvoicesByPatientAndDates() | Invoice] -->
                                                     <a th:unless="${i == invoicePage.number}" class="page-link" th:href="@{/payments/dashboard(
-                        patientId=${patient.profileId},
+                        patientId=${idCodec.encodePatient(patient.profileId)},
                         invoicePage=${i},
                         invoicePaymentStatus=${invoicePaymentStatus},
                         invoiceFromDate=${invoiceFromDate},
@@ -901,7 +901,7 @@
                                                     <span th:if="${invoicePage.last}" class="page-link">Sau</span>
                                                     <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-28] [Link] Sau (Phân trang hóa đơn) | [Nối BE: GET /payments/dashboard?invoicePage={page+1} -> PaymentPageController#patientFinancialDashboard() -> InvoiceRepository#findInvoicesByPatientAndDates() | Invoice] -->
                                                     <a th:unless="${invoicePage.last}" class="page-link" th:href="@{/payments/dashboard(
-                        patientId=${patient.profileId},
+                        patientId=${idCodec.encodePatient(patient.profileId)},
                         invoicePage=${invoicePage.number + 1},
                         invoicePaymentStatus=${invoicePaymentStatus},
                         invoiceFromDate=${invoiceFromDate},
@@ -940,7 +940,7 @@
                                         </div>
                                         <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-29] [Form] Bộ lọc lịch sử Giao dịch thanh toán (từ ngày, đến ngày) | [Nối BE: GET /payments/dashboard?patientId={profileId} -> PaymentPageController#patientFinancialDashboard() -> FinancialTransactionRepository#findPatientPaymentsByDates() | FinancialTransaction] -->
                                         <form th:action="@{/payments/dashboard}" method="get">
-                                            <input type="hidden" name="patientId" th:value="${patient.profileId}">
+                                            <input type="hidden" name="patientId" th:value="${idCodec.encodePatient(patient.profileId)}">
                                             <input type="hidden" name="paymentPage" value="0">
                                             <!-- Giữ trạng thái của bảng bệnh nhân và bảng hóa đơn -->
                                             <input type="hidden" name="keyword" th:if="${pendingKeyword != null}"
@@ -972,7 +972,7 @@
                                                 </button>
                                                 <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-31] [Nút] Xóa lọc (Giao dịch thanh toán) | [Nối BE: GET /payments/dashboard?patientId={profileId} -> PaymentPageController#patientFinancialDashboard() -> FinancialTransactionRepository#findPatientPaymentsByDates() | FinancialTransaction] -->
                                                 <a th:href="@{/payments/dashboard(
-                                                patientId=${patient.profileId},
+                                                patientId=${idCodec.encodePatient(patient.profileId)},
                                                 paymentPage=0,
                                                 invoicePage=${invoicePage.number},
                                                 invoicePaymentStatus=${invoicePaymentStatus},
@@ -1046,7 +1046,7 @@
                                                     </td>
                                                     <td class="text-center">
                                                         <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-32] [Nút] In phiếu thu (icon máy in) | [Nối BE: GET /payments/{id}/receipt -> PaymentPageController#printReceipt() -> PaymentServiceImpl#getPaymentById(), PaymentAllocationServiceImpl#getAllocationsByPaymentId() | FinancialTransaction, PaymentAllocationDTO] -->
-                                                        <a th:href="@{/payments/{id}/receipt(id=${p.paymentId})}"
+                                                        <a th:href="@{/payments/{id}/receipt(id=${idCodec.encodePayment(p.paymentId)})}"
                                                             target="_blank" class="btn btn-sm btn-outline-secondary"
                                                             title="In phiếu thu">
                                                             <i class="bi bi-printer"></i>
@@ -1077,7 +1077,7 @@
                                                     <span th:if="${paymentPage.first}" class="page-link">Trước</span>
                                                     <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-33] [Link] Trước (Phân trang giao dịch thanh toán) | [Nối BE: GET /payments/dashboard?paymentPage={page-1} -> PaymentPageController#patientFinancialDashboard() -> FinancialTransactionRepository#findPatientPaymentsByDates() | FinancialTransaction] -->
                                                     <a th:unless="${paymentPage.first}" class="page-link" th:href="@{/payments/dashboard(
-                        patientId=${patient.profileId},
+                        patientId=${idCodec.encodePatient(patient.profileId)},
                         paymentPage=${paymentPage.number - 1},
                         paymentFromDate=${paymentFromDate},
                         paymentToDate=${paymentToDate},
@@ -1099,7 +1099,7 @@
                                                     </span>
                                                     <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-34] [Link] Số trang (Phân trang giao dịch thanh toán) | [Nối BE: GET /payments/dashboard?paymentPage={i} -> PaymentPageController#patientFinancialDashboard() -> FinancialTransactionRepository#findPatientPaymentsByDates() | FinancialTransaction] -->
                                                     <a th:unless="${i == paymentPage.number}" class="page-link" th:href="@{/payments/dashboard(
-                        patientId=${patient.profileId},
+                        patientId=${idCodec.encodePatient(patient.profileId)},
                         paymentPage=${i},
                         paymentFromDate=${paymentFromDate},
                         paymentToDate=${paymentToDate},
@@ -1117,7 +1117,7 @@
                                                     <span th:if="${paymentPage.last}" class="page-link">Sau</span>
                                                     <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-35] [Link] Sau (Phân trang giao dịch thanh toán) | [Nối BE: GET /payments/dashboard?paymentPage={page+1} -> PaymentPageController#patientFinancialDashboard() -> FinancialTransactionRepository#findPatientPaymentsByDates() | FinancialTransaction] -->
                                                     <a th:unless="${paymentPage.last}" class="page-link" th:href="@{/payments/dashboard(
-                        patientId=${patient.profileId},
+                        patientId=${idCodec.encodePatient(patient.profileId)},
                         paymentPage=${paymentPage.number + 1},
                         paymentFromDate=${paymentFromDate},
                         paymentToDate=${paymentToDate},
@@ -1435,7 +1435,7 @@
                                             <td>
                                                 <span th:if="${rf.invoice != null}">
                                                     <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-41] [Link] Mã hóa đơn hoàn tiền (Xem chi tiết hóa đơn) | [Nối BE: GET /invoices/{id} -> InvoicePageController#invoiceDetail() -> InvoiceServiceImpl#getInvoiceWithDetails() | Invoice] -->
-                                                    <a th:href="@{/invoices/{id}(id=${rf.invoice.invoiceId}, returnUrl='/payments/patient/' + ${patient.profileId})}"
+                                                    <a th:href="@{/invoices/{id}(id=${idCodec.encodeInvoice(rf.invoice.invoiceId)}, returnUrl='/payments/patient/' + ${idCodec.encodePatient(patient.profileId)})}"
                                                         class="text-primary fw-bold text-decoration-none"
                                                         th:text="'HĐ: ' + ${rf.invoice.invoiceCode}">HĐ01</a>
                                                 </span>
@@ -1743,7 +1743,7 @@
                                 <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-56] [Form] Ghi nhận Thanh toán Viện phí (kèm preview FIFO & VietQR) | [Nối BE: POST /payments/create -> PaymentPageController#processPayment() -> PaymentServiceImpl#processPayment(); GET /api/payments/allocation-preview -> PaymentRestController#previewAllocation() -> PaymentAllocationServiceImpl#previewPaymentAllocation(); GET /api/finance/qr-info -> PaymentQrRestController#getQrInfo() | PaymentRequestDTO, FinancialTransaction] -->
                                 <form th:action="@{/payments/create}" method="post">
                                     <input type="hidden" name="returnUrl"
-                                        th:value="${patient != null ? '/payments/dashboard?patientId=' + patient.profileId : '/payments/dashboard'}">
+                                        th:value="${patient != null ? '/payments/patient/' + idCodec.encodePatient(patient.profileId) : '/payments/dashboard'}">
                                     <input type="hidden" id="quickPayIdempotencyKey" name="idempotencyKey">
                                     <div class="modal-header bg-primary text-white">
                                         <h5 class="modal-title" id="quickPayModalLabel"><i
@@ -1931,7 +1931,7 @@
                                 <!-- [ROLE:KE_TOAN | finance/payments/dashboard] [FDB-60] [Form] Nạp tiền Tạm ứng điều trị (kèm VietQR chi nhánh) | [Nối BE: POST /payments/deposits -> PaymentPageController#saveAdvanceDeposit() -> PaymentServiceImpl#processAdvanceDeposit(); GET /api/finance/qr-info -> PaymentQrRestController#getQrInfo() -> BranchBankAccountServiceImpl#getQrInfo() | PaymentRequestDTO, FinancialTransaction] -->
                                 <form th:action="@{/payments/deposits}" method="post">
                                     <input type="hidden" name="returnUrl"
-                                        th:value="${patient != null ? '/payments/dashboard?patientId=' + patient.profileId : '/payments/dashboard'}">
+                                        th:value="${patient != null ? '/payments/patient/' + idCodec.encodePatient(patient.profileId) : '/payments/dashboard'}">
                                     <input type="hidden" id="depositIdempotencyKey" name="idempotencyKey">
                                     <div class="modal-header bg-warning text-dark">
                                         <h5 class="modal-title" id="depositModalLabel"><i

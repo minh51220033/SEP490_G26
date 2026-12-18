@@ -11,6 +11,7 @@ import com.cvdcms.repository.BranchRepository;
 import com.cvdcms.repository.StaffProfileRepository;
 import com.cvdcms.repository.SupplierRepository;
 import com.cvdcms.repository.UserRepository;
+import com.cvdcms.security.UrlIdCodec;
 import com.cvdcms.service.SupplierPaymentService;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.data.domain.Page;
@@ -56,6 +57,12 @@ public class SupplierPaymentPageController {
     private final SupplierRepository supplierRepository;
     private final UserRepository userRepository;
     private final StaffProfileRepository staffProfileRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private UrlIdCodec urlIdCodec;
+
+    private UrlIdCodec idCodec() {
+        return urlIdCodec != null ? urlIdCodec : UrlIdCodec.shared();
+    }
 
     public SupplierPaymentPageController(
             SupplierPaymentService supplierPaymentService,
@@ -324,14 +331,21 @@ public class SupplierPaymentPageController {
     @GetMapping("/create")
     public String createSupplierPaymentPage(
             @RequestParam(required = false) Long branchId,
-            @RequestParam(required = false) Long supplierId,
-            @RequestParam(required = false) Long receiptId,
+            @RequestParam(required = false) String supplierId,
+            @RequestParam(required = false) String receiptId,
             @RequestParam(required = false) String returnUrl,
             Model model,
             HttpSession session
     ) {
         Long currentUserId = getCurrentUserId(session);
         populateUserAndSidebar(model, session);
+
+        Long decodedSupplierId = (supplierId != null && !supplierId.isBlank())
+                ? idCodec().decodeSupplierOrThrow(supplierId.trim())
+                : null;
+        Long decodedReceiptId = (receiptId != null && !receiptId.isBlank())
+                ? idCodec().decodeStockReceiptOrThrow(receiptId.trim())
+                : null;
 
         List<Branch> allowedBranches = resolveAllowedBranches(currentUserId);
         if (allowedBranches.isEmpty()) {
@@ -343,17 +357,18 @@ public class SupplierPaymentPageController {
                 effectiveBranchId, null, currentUserId);
         List<SupplierDebtSummaryDTO> payableSuppliers = allSuppliers.stream()
                 .filter(s -> (s.getRemainingDebt() != null && s.getRemainingDebt().compareTo(BigDecimal.ZERO) > 0)
-                        || (supplierId != null && supplierId.equals(s.getSupplierId())))
+                        || (decodedSupplierId != null && decodedSupplierId.equals(s.getSupplierId())))
                 .toList();
 
-        List<StockReceiptResponseDTO> unpaidReceipts = supplierId != null
-                ? supplierPaymentService.getUnpaidReceiptsForFinance(effectiveBranchId, supplierId, currentUserId)
+        List<StockReceiptResponseDTO> unpaidReceipts = decodedSupplierId != null
+                ? supplierPaymentService.getUnpaidReceiptsForFinance(effectiveBranchId, decodedSupplierId, currentUserId)
                 : List.of();
 
         String safeReturnUrl = null;
         if (returnUrl != null && !returnUrl.isBlank()) {
             String trimmed = returnUrl.trim();
-            if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.contains("\\")) {
+            if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.contains("\\")
+                    && !trimmed.contains("\r") && !trimmed.contains("\n")) {
                 safeReturnUrl = trimmed;
             }
         }
@@ -361,8 +376,8 @@ public class SupplierPaymentPageController {
         model.addAttribute("branches", allowedBranches);
         model.addAttribute("selectedBranchId", effectiveBranchId);
         model.addAttribute("payableSuppliers", payableSuppliers);
-        model.addAttribute("selectedSupplierId", supplierId);
-        model.addAttribute("selectedReceiptId", receiptId);
+        model.addAttribute("selectedSupplierId", decodedSupplierId);
+        model.addAttribute("selectedReceiptId", decodedReceiptId);
         model.addAttribute("unpaidReceipts", unpaidReceipts);
         model.addAttribute("todayDate", LocalDate.now());
         model.addAttribute("returnUrl", safeReturnUrl != null ? safeReturnUrl : "/supplier-payments?branchId=" + effectiveBranchId);
@@ -393,9 +408,9 @@ public class SupplierPaymentPageController {
      * @param session    phiên HTTP
      * @return tên template {@code "finance/supplier-payments/detail"} hoặc redirect về danh sách
      */
-    @GetMapping("/{supplierId:\\d+}")
+    @GetMapping("/{supplierRef:sup_[A-Za-z0-9_-]+}")
     public String supplierPaymentDetail(
-            @PathVariable Long supplierId,
+            @PathVariable String supplierRef,
             @RequestParam(required = false) Long branchId,
             @RequestParam(required = false, defaultValue = "payments") String tab,
             @RequestParam(required = false) String keyword,
@@ -408,6 +423,8 @@ public class SupplierPaymentPageController {
     ) {
         Long currentUserId = getCurrentUserId(session);
         populateUserAndSidebar(model, session);
+
+        Long supplierId = idCodec().decodeSupplierOrThrow(supplierRef);
 
         List<Branch> allowedBranches = resolveAllowedBranches(currentUserId);
         if (allowedBranches.isEmpty()) {
