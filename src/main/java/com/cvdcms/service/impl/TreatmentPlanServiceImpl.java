@@ -1496,6 +1496,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                                 .estimatedDurationMinutes(estMins)
                                 .allowSameVisit(svc == null || !Boolean.FALSE.equals(svc.getAllowSameVisit()))
                                 .isParaclinical(svc != null && Boolean.TRUE.equals(svc.getIsParaclinical()))
+                                .requiresWorkflow(svc != null && svc.requiresStepByStepWorkflow())
                                 .build());
                     }
                 }

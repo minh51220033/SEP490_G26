@@ -2,6 +2,10 @@ package com.cvdcms.entity;
 
 import com.cvdcms.entity.enums.ServiceStatus;
 import com.cvdcms.entity.enums.ServiceType;
+import com.cvdcms.entity.enums.StepStatus;
+import com.cvdcms.entity.enums.StepType;
+import com.cvdcms.entity.enums.WorkflowTemplateStatus;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.cvdcms.entity.vo.ServiceClinicalSpecsVO;
 import com.cvdcms.entity.vo.ServiceCommercialPolicyVO;
 import com.cvdcms.entity.vo.ServiceSchedulingConfigVO;
@@ -366,6 +370,33 @@ public class Service {
 
     public void setAllowSameVisit(Boolean allowSameVisit) {
         getOrCreateSchedulingConfig().setAllowSameVisit(allowSameVisit == null || allowSameVisit);
+    }
+
+    /** Kiểm tra dịch vụ có quy trình đang kích hoạt kèm bước Cận lâm sàng / Labo bắt buộc (không cho bỏ qua bằng nút Làm nhanh). */
+    @Transient
+    @JsonIgnore
+    public boolean requiresStepByStepWorkflow() {
+        if (this.workflowDefinition == null
+                || this.workflowDefinition.getStatus() != WorkflowTemplateStatus.ACTIVE) {
+            return false;
+        }
+        var ver = this.workflowDefinition.getActiveOrLatestVersion();
+        if (ver == null || ver.getSteps().isEmpty()) {
+            return false;
+        }
+        return ver.getSteps().stream().anyMatch(st -> {
+            if (st == null || Boolean.TRUE.equals(st.getIsOptional()) || st.getStatus() == StepStatus.INACTIVE) {
+                return false;
+            }
+            if (st.getStepType() == StepType.PARACLINICAL
+                    || "PROSTHETICS_LABO".equalsIgnoreCase(st.getFrameKey())
+                    || "XRAY".equalsIgnoreCase(st.getFrameKey())) {
+                return true;
+            }
+            String name = st.getStepName() != null ? st.getStepName().toLowerCase() : "";
+            return name.contains("labo") || name.contains("mão")
+                    || name.contains("thử sườn") || name.contains("lấy dấu");
+        });
     }
 
     @Transient

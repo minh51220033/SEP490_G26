@@ -455,15 +455,20 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                                             <span>Chưa làm</span>
                                         </span>
                                     `;
+                                const hideFastExecute = isInProg || it.requiresWorkflow === true;
+                                const fastBtnTitle = hideFastExecute
+                                    ? 'Thực hiện qua quy trình từng bước (CLS / Labo bắt buộc)'
+                                    : 'Làm nhanh (hoàn tất ngay dịch vụ này)';
                                 actionBtnHtml = `
                                     <div class="d-inline-flex align-items-center justify-content-center gap-2 text-nowrap">
                                         <button type="button" class="btn btn-sm btn-outline-primary rounded-circle d-inline-flex align-items-center justify-content-center p-0"
                                                 style="width: 34px; height: 34px;"
-                                                title="${isInProg ? 'Tiếp tục thực hiện theo từng bước' : 'Thực hiện theo từng bước quy trình'}"
+                                                title="${hideFastExecute ? fastBtnTitle : 'Thực hiện theo từng bước quy trình'}"
                                                 aria-label="${isInProg ? 'Tiếp tục bước' : 'Theo bước'}"
                                                 onclick="startPlanItemWorkflow(${it.planItemId}, ${it.serviceId}, ${st.stageId ? Number(st.stageId) : 'null'})">
                                             <i class="bi bi-list-check" style="font-size: 15px;"></i>
                                         </button>
+                                        ${hideFastExecute ? '' : `
                                         <button type="button" class="btn btn-sm df-btn-tonal-primary rounded-circle d-inline-flex align-items-center justify-content-center p-0"
                                                 style="width: 34px; height: 34px;"
                                                 title="Làm nhanh (hoàn tất ngay dịch vụ này)"
@@ -472,6 +477,7 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                                                 onclick="executePlanItemDirectly(${it.planItemId}, false, ${Number(it.serviceId || 0)}, this.getAttribute('data-service-name'))">
                                             <i class="bi bi-lightning-charge-fill" style="font-size: 14px;"></i>
                                         </button>
+                                        `}
                                     </div>
                                 `;
                             }
