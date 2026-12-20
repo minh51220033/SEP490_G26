@@ -334,4 +334,22 @@ public class PatientProfile {
     public void setMedicalHistoryCompleted(Boolean medicalHistoryCompleted) {
         getOrCreateMedicalHistory().setMedicalHistoryCompleted(medicalHistoryCompleted);
     }
+
+    @Transient
+    public String getGenderDisplay() {
+        if (this.gender == null || this.gender.isBlank()) {
+            return "Chưa cập nhật";
+        }
+        String g = this.gender.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("MALE".equals(g) || "NAM".equals(g) || "M".equals(g)) {
+            return "Nam";
+        }
+        if ("FEMALE".equals(g) || "NỮ".equals(g) || "NU".equals(g) || "F".equals(g)) {
+            return "Nữ";
+        }
+        if ("OTHER".equals(g) || "KHÁC".equals(g) || "KHAC".equals(g)) {
+            return "Khác";
+        }
+        return this.gender.trim();
+    }
 }

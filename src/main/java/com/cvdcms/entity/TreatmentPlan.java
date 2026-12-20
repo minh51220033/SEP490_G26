@@ -337,6 +337,21 @@ public class TreatmentPlan {
     }
 
     @Transient
+    public String getStatusLabel() {
+        if (this.status == null) {
+            return "Chưa xác định";
+        }
+        return switch (this.status) {
+            case DRAFT -> "Bản nháp";
+            case PROPOSED -> "Đã đề xuất";
+            case ACCEPTED -> "BN đã đồng ý";
+            case IN_PROGRESS -> "Đang điều trị";
+            case COMPLETED -> "Hoàn thành";
+            case CANCELLED -> "Đã hủy";
+        };
+    }
+
+    @Transient
     public TreatmentPlanInstallmentVO getNextUnpaidInstallment() {
         List<TreatmentPlanInstallmentVO> list = getInstallments();
         if (list == null || list.isEmpty()) {

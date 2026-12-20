@@ -57,7 +57,7 @@
                     <div class="col-md-4">
                         <span class="text-muted small d-block">SỐ ĐIỆN THOẠI &amp; GIỚI TÍNH</span>
                         <span th:text="${selectedPatient != null ? selectedPatient.phoneNumber : ''}">0987654321</span>
-                        <span class="text-muted" th:text="'(' + ${selectedPatient != null ? selectedPatient.gender : ''} + ')'"></span>
+                        <span class="text-muted" th:text="'(' + ${selectedPatient != null ? selectedPatient.genderDisplay : ''} + ')'"></span>
                     </div>
                     <div class="col-md-4">
                         <span class="text-muted small d-block">CƠ SỞ ĐIỀU TRỊ</span>

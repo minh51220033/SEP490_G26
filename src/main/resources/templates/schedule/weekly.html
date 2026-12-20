@@ -146,9 +146,9 @@
 
                         <select name="filterStatus" class="form-select form-select-sm schedule-filter-control">
                             <option value="ALL" th:selected="${filterStatus == 'ALL'}">Mọi trạng thái</option>
-                            <option value="ACTIVE" th:selected="${filterStatus == 'ACTIVE'}">Đang trực (ACTIVE)</option>
-                            <option value="ON_LEAVE" th:selected="${filterStatus == 'ON_LEAVE'}">Nghỉ phép (ON_LEAVE)</option>
-                            <option value="REPLACED" th:selected="${filterStatus == 'REPLACED'}">Đã thay thế (REPLACED)</option>
+                            <option value="ACTIVE" th:selected="${filterStatus == 'ACTIVE'}">Đang trực</option>
+                            <option value="ON_LEAVE" th:selected="${filterStatus == 'ON_LEAVE'}">Nghỉ phép</option>
+                            <option value="REPLACED" th:selected="${filterStatus == 'REPLACED'}">Đã thay thế</option>
                             <option value="EMPTY_ROOM" th:selected="${filterStatus == 'EMPTY_ROOM'}">Phòng chưa có bác sĩ</option>
                         </select>
 
@@ -469,7 +469,9 @@
                                                     <span class="badge bg-light text-secondary border"
                                                           th:if="${dsa.chair == null and #strings.toString(dsa.status) == 'ACTIVE'}">Linh hoạt</span>
                                                 </span>
-                                                <span class="badge bg-light text-dark border" th:text="${dsa.status}">ACTIVE</span>
+                                                <span class="badge bg-light text-dark border"
+                                                      th:with="dsaSt=${dsa.status != null ? #strings.toString(dsa.status) : ''}"
+                                                      th:text="${dsaSt == 'ACTIVE' ? 'Đang trực' : (dsaSt == 'ON_LEAVE' ? 'Nghỉ phép' : (dsaSt == 'REPLACED' ? 'Đã thay thế' : (dsaSt == 'CANCELLED' ? 'Đã hủy' : dsaSt)))}">Đang trực</span>
                                             </div>
                                         </div>
                                         <!-- [ROLE:ADMIN | schedule/weekly.html] [SCH-13] [Button] + Thêm phòng / bác sĩ | [Thuần FE (mở modal #doctorRoomAssignModal)] -->

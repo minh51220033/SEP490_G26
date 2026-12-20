@@ -875,7 +875,7 @@
                                         <span class="gender-pill me-1"
                                             th:classappend="${patient.genderShort == 'N' ? 'female' : 'male'}"
                                             th:text="${patient.genderShort}">M</span>
-                                        <span th:text="${patient.gender}">Nam</span>
+                                        <span th:text="${patient.genderDisplay}">Nam</span>
                                     </span>
                                     <span class="text-muted">•</span>
                                     <span>
@@ -1107,7 +1107,7 @@
                                             <span class="gender-pill me-1"
                                                 th:classappend="${patient.genderShort == 'N' ? 'female' : 'male'}"
                                                 th:text="${patient.genderShort}">M</span>
-                                            <span th:text="${patient.gender}">Nam</span>
+                                            <span th:text="${patient.genderDisplay}">Nam</span>
                                         </span>
                                     </div>
                                     <div class="ds-info-row">

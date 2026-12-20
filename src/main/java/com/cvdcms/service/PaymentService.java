@@ -2,13 +2,16 @@ package com.cvdcms.service;
 
 import com.cvdcms.DTO.PaymentRequestDTO;
 import com.cvdcms.entity.FinancialTransaction;
+import com.cvdcms.entity.TreatmentPlan;
 import com.cvdcms.entity.enums.PaymentMethod;
 import com.cvdcms.entity.enums.PaymentType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 public interface PaymentService {
 
@@ -43,4 +46,14 @@ public interface PaymentService {
     }
 
     FinancialTransaction getPaymentById(Long paymentId);
+
+    default Map<Long, BigDecimal> snapshotPlanSettledAmountsForInvoice(Long invoiceId) {
+        return Map.of();
+    }
+
+    default void syncTreatmentPlansAfterInvoiceChange(Long invoiceId, Map<Long, BigDecimal> settledBefore) {
+    }
+
+    default void reconcileTreatmentPlansFromInvoices(List<TreatmentPlan> plans) {
+    }
 }
