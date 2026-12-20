@@ -109,10 +109,32 @@ public interface ServiceRepository extends JpaRepository<Service, Long> {
         return findById(serviceId);
     }
 
+    default String resolveCategoryCodeById(List<Service> services, Long categoryId) {
+        if (categoryId == null) return null;
+        return services.stream()
+                .filter(s -> s.getCategory() != null && Objects.equals(categoryId, s.getCategory().getCategoryId()))
+                .map(Service::getCategoryCode)
+                .filter(code -> code != null && !code.isBlank())
+                .findFirst()
+                .orElse(null);
+    }
+
+    default boolean matchesCategoryFilter(Service s, Long categoryId, String targetCategoryCode) {
+        if (categoryId == null) return true;
+        if (s.getCategory() != null && Objects.equals(categoryId, s.getCategory().getCategoryId())) {
+            return true;
+        }
+        return targetCategoryCode != null
+                && s.getCategoryCode() != null
+                && s.getCategoryCode().equalsIgnoreCase(targetCategoryCode);
+    }
+
     default List<Service> findByCategory_CategoryIdOrderByServiceNameAsc(Long categoryId) {
         if (categoryId == null) return List.of();
-        return findAllByOrderByServiceNameAsc().stream()
-                .filter(s -> s.getCategory() != null && Objects.equals(categoryId, s.getCategory().getCategoryId()))
+        List<Service> all = findAllByOrderByServiceNameAsc();
+        String targetCode = resolveCategoryCodeById(all, categoryId);
+        return all.stream()
+                .filter(s -> matchesCategoryFilter(s, categoryId, targetCode))
                 .toList();
     }
 
@@ -133,6 +155,17 @@ public interface ServiceRepository extends JpaRepository<Service, Long> {
         return searchPublicServices(status, categoryId, serviceType, "");
     }
 
+    default boolean matchesServiceTypeFilter(Service s, ServiceType serviceType) {
+        if (serviceType == null) return true;
+        if (serviceType == ServiceType.PARACLINICAL) {
+            return s.getServiceType() == ServiceType.PARACLINICAL
+                    || s.getServiceType() == ServiceType.XRAY
+                    || s.getServiceType() == ServiceType.LAB
+                    || Boolean.TRUE.equals(s.getIsParaclinical());
+        }
+        return s.getServiceType() == serviceType;
+    }
+
     default List<Service> searchPublicServices(
             ServiceStatus status,
             Long categoryId,
@@ -141,12 +174,14 @@ public interface ServiceRepository extends JpaRepository<Service, Long> {
     ) {
         boolean active = (status == null || status == ServiceStatus.ACTIVE);
         String kw = keyword == null ? "" : keyword.replace("!!", "!").replace("!%", "%").replace("!_", "_").trim().toLowerCase(Locale.ROOT);
-        return findByIsActiveOrderByServiceNameAsc(active).stream()
+        List<Service> allActive = findByIsActiveOrderByServiceNameAsc(active);
+        String targetCode = resolveCategoryCodeById(allActive, categoryId);
+        return allActive.stream()
                 .filter(s -> {
                     ServiceCategoryDTO cat = s.getCategory();
                     if (cat != null && !Boolean.TRUE.equals(cat.getIsActive())) return false;
-                    if (categoryId != null && (cat == null || !Objects.equals(categoryId, cat.getCategoryId()))) return false;
-                    if (serviceType != null && s.getServiceType() != serviceType) return false;
+                    if (!matchesCategoryFilter(s, categoryId, targetCode)) return false;
+                    if (!matchesServiceTypeFilter(s, serviceType)) return false;
                     if (!kw.isEmpty()) {
                         String name = s.getServiceName() != null ? s.getServiceName().toLowerCase(Locale.ROOT) : "";
                         String code = s.getServiceCode() != null ? s.getServiceCode().toLowerCase(Locale.ROOT) : "";
@@ -193,10 +228,12 @@ public interface ServiceRepository extends JpaRepository<Service, Long> {
             String itemKind
     ) {
         String kw = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
-        return findAllByOrderByServiceNameAsc().stream()
-                .filter(s -> categoryId == null || (s.getCategory() != null && Objects.equals(categoryId, s.getCategory().getCategoryId())))
+        List<Service> all = findAllByOrderByServiceNameAsc();
+        String targetCode = resolveCategoryCodeById(all, categoryId);
+        return all.stream()
+                .filter(s -> matchesCategoryFilter(s, categoryId, targetCode))
                 .filter(s -> status == null || s.getStatus() == status)
-                .filter(s -> serviceType == null || s.getServiceType() == serviceType)
+                .filter(s -> matchesServiceTypeFilter(s, serviceType))
                 .filter(s -> {
                     if (itemKind == null || itemKind.isBlank()) return true;
                     if ("PRODUCT".equalsIgnoreCase(itemKind)) return s.getServiceType() == ServiceType.PRODUCT;

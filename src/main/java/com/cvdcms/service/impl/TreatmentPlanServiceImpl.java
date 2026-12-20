@@ -131,20 +131,32 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
 
         Long profileId = visit.getPatientProfile().getProfileId();
         List<TreatmentPlan> existingPlans = treatmentPlanRepository.findByProfileIdWithDetails(profileId);
-        TreatmentPlan visitPlan = existingPlans == null ? null : existingPlans.stream()
+        List<TreatmentPlan> visitPlans = existingPlans == null ? List.of() : existingPlans.stream()
                 .filter(p -> p.getVisit() != null && Objects.equals(visitId, p.getVisit().getVisitId())
                         && p.getStatus() != TreatmentPlanStatus.CANCELLED)
+                .toList();
+
+        // Nếu BẤT KỲ KHDT nào của ca khám hôm nay đã chứa dịch vụ đặt lịch (kể cả đã COMPLETED), tuyệt đối không chèn trùng sang KHDT mới.
+        TreatmentPlan planCoveringBooked = visitPlans.stream()
+                .filter(p -> p.getStages() != null && p.getStages().stream()
+                        .filter(st -> st.getItems() != null)
+                        .flatMap(st -> st.getItems().stream())
+                        .anyMatch(it -> it.getStatus() != TreatmentPlanItemStatus.CANCELLED
+                                && it.getService() != null
+                                && Objects.equals(bookedSvc.getServiceId(), it.getService().getServiceId())))
                 .findFirst()
+                .orElse(null);
+        if (planCoveringBooked != null) {
+            return mapToResponseDTO(planCoveringBooked);
+        }
+
+        TreatmentPlan visitPlan = visitPlans.stream()
+                .min(Comparator.comparing(TreatmentPlan::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(TreatmentPlan::getPlanId, Comparator.nullsLast(Comparator.naturalOrder())))
                 .orElse(null);
 
         if (visitPlan != null) {
-            boolean alreadyHasBooked = visitPlan.getStages() != null && visitPlan.getStages().stream()
-                    .filter(st -> st.getItems() != null)
-                    .flatMap(st -> st.getItems().stream())
-                    .anyMatch(it -> it.getStatus() != TreatmentPlanItemStatus.CANCELLED
-                            && it.getService() != null
-                            && Objects.equals(bookedSvc.getServiceId(), it.getService().getServiceId()));
-            if (alreadyHasBooked || visitPlan.getStatus() == TreatmentPlanStatus.COMPLETED
+            if (visitPlan.getStatus() == TreatmentPlanStatus.COMPLETED
                     || Boolean.TRUE.equals(visitPlan.getIsInstallment())) {
                 return mapToResponseDTO(visitPlan);
             }

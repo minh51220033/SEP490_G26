@@ -2702,7 +2702,9 @@
                 });
             }
             const alreadyHasBookedRow = PLAN_SERVICES.some(x => x.isBookedLocked && String(x.serviceId) === String(srvId));
-            const isBookedMatch = Boolean(!alreadyHasBookedRow && SERVER_BOOKED_SERVICE && String(SERVER_BOOKED_SERVICE.serviceId) === String(srvId));
+            const bookedCoveredByOtherPlan = typeof isBookedServiceCoveredByOtherPlan === 'function'
+                && isBookedServiceCoveredByOtherPlan(EDIT_PLAN_ID);
+            const isBookedMatch = Boolean(!alreadyHasBookedRow && !bookedCoveredByOtherPlan && SERVER_BOOKED_SERVICE && String(SERVER_BOOKED_SERVICE.serviceId) === String(srvId));
             if (isBookedMatch) {
                 serviceEntry.isBookedLocked = true;
             } else if (Number(DESK_WAITING_COUNT || 0) > 0) {
@@ -5037,18 +5039,27 @@
             switchPlanSubTab(null);
         }
 
+        function isBookedServiceCoveredByOtherPlan(excludePlanId) {
+            if (!SERVER_BOOKED_SERVICE || !SERVER_BOOKED_SERVICE.serviceId) return false;
+            const bookedId = String(SERVER_BOOKED_SERVICE.serviceId);
+            return Array.isArray(SERVER_TREATMENT_PLANS) && SERVER_TREATMENT_PLANS.some(p =>
+                p && String(p.status || '').toUpperCase() !== 'CANCELLED'
+                && (excludePlanId == null || String(p.planId) !== String(excludePlanId))
+                && Number(p.visitId || 0) === Number(CURRENT_VISIT_ID || 0)
+                && Array.isArray(p.stages) && p.stages.some(st =>
+                    Array.isArray(st.items) && st.items.some(it =>
+                        it && String(it.status || '').toUpperCase() !== 'CANCELLED'
+                        && String(it.serviceId) === bookedId
+                    )
+                )
+            );
+        }
+
         function ensureBookedServiceInPlan() {
             if (!SERVER_BOOKED_SERVICE || !SERVER_BOOKED_SERVICE.serviceId) return;
             const bookedId = String(SERVER_BOOKED_SERVICE.serviceId);
             if (!SERVICES_DICT[bookedId]) return;
-            const alreadyCoveredInTodayVisit = Array.isArray(SERVER_TREATMENT_PLANS) && SERVER_TREATMENT_PLANS.some(p =>
-                p && String(p.status || '').toUpperCase() !== 'CANCELLED'
-                && Number(p.visitId || 0) === Number(CURRENT_VISIT_ID || 0)
-                && Array.isArray(p.stages) && p.stages.some(st =>
-                    Array.isArray(st.items) && st.items.some(it => it && String(it.serviceId) === bookedId)
-                )
-            );
-            if (alreadyCoveredInTodayVisit) return;
+            if (isBookedServiceCoveredByOtherPlan(EDIT_PLAN_ID)) return;
             const existing = PLAN_SERVICES.find(x => String(x.serviceId) === bookedId);
             if (existing) {
                 existing.isBookedLocked = true;
@@ -5177,7 +5188,11 @@
                                         presetKey: 'CUSTOM',
                                         workflowTemplateId: null,
                                         workflowTemplateName: '',
-                                        isBookedLocked: Boolean(SERVER_BOOKED_SERVICE && String(SERVER_BOOKED_SERVICE.serviceId) === String(rawSrvId)),
+                                        isBookedLocked: Boolean(
+                                            !isBookedServiceCoveredByOtherPlan(editPlanId)
+                                            && SERVER_BOOKED_SERVICE
+                                            && String(SERVER_BOOKED_SERVICE.serviceId) === String(rawSrvId)
+                                        ),
                                         stepsPool: [],
                                         stages: []
                                     });
