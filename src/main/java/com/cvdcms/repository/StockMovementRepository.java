@@ -166,4 +166,12 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
           AND m.movementCode = :movementCode
         """)
     BigDecimal sumReceiptTotalByMovementCode(@Param("movementCode") String movementCode);
+
+    @Query("""
+        SELECT m.item.itemId, MAX(m.movementAt)
+        FROM StockMovement m
+        WHERE m.branch.branchId = :branchId
+        GROUP BY m.item.itemId
+        """)
+    List<Object[]> findLatestMovementAtByBranch(@Param("branchId") Long branchId);
 }

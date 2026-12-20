@@ -40,7 +40,7 @@ public interface StaffShiftRepository extends JpaRepository<StaffShift, Long> {
                                                                   @Param("to") LocalDate to,
                                                                   @Param("status") String status);
 
-    @Query("SELECT s FROM StaffShift s JOIN FETCH s.staff JOIN FETCH s.branch " +
+    @Query("SELECT s FROM StaffShift s JOIN FETCH s.staff JOIN FETCH s.branch LEFT JOIN FETCH s.workShift " +
             "WHERE s.branch.branchId = :branchId AND s.shiftDate BETWEEN :from AND :to " +
             "ORDER BY s.shiftDate ASC, s.startTime ASC, s.shiftId ASC")
     List<StaffShift> findByBranchAndDateRangeWithDetails(@Param("branchId") Long branchId,

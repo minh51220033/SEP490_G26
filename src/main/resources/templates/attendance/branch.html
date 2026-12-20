@@ -60,7 +60,7 @@
                     <div class="col-xl-3 col-sm-6">
                         <div class="dv-kpi-card active-kpi" style="--kpi-accent: #0284c7; padding: 12px 16px;">
                             <div>
-                                <div class="dv-kpi-num" style="font-size: 24px;" th:text="${summary.workDays}">0</div>
+                                <div class="dv-kpi-num" style="font-size: 24px;" th:text="${summary.totalRecords != null ? summary.totalRecords : #lists.size(records)}">0</div>
                                 <div class="dv-kpi-label" style="font-size: 13px; margin-top: 2px;">Tổng lượt chấm công</div>
                                 <div class="dv-kpi-sub" style="font-size: 11.5px;">
                                     Tổng thời gian: <strong class="text-primary" th:text="${(summary.workedMinutes / 60 > 0 ? (summary.workedMinutes / 60) + ' giờ ' : '') + (summary.workedMinutes % 60) + ' phút'}">0 phút</strong>

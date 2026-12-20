@@ -10,8 +10,19 @@ public record PatientView(
         String status, String guardianName, String guardianPhone, String guardianRelationship,
         String idCardNumber, String healthInsuranceNumber, String avatarUrl,
         String allergyDetails, String underlyingDiseaseDetails, LocalDateTime createdAt,
-        LocalDateTime updatedAt, String customerSource
+        LocalDateTime updatedAt, String customerSource, String paymentStatus
 ) {
+    public PatientView(Long id, String code, String fullName, LocalDate dob, String gender,
+                       String phoneNumber, String address, Long branchId, String branchName,
+                       String status, String guardianName, String guardianPhone, String guardianRelationship,
+                       String idCardNumber, String healthInsuranceNumber, String avatarUrl,
+                       String allergyDetails, String underlyingDiseaseDetails, LocalDateTime createdAt,
+                       LocalDateTime updatedAt, String customerSource) {
+        this(id, code, fullName, dob, gender, phoneNumber, address, branchId, branchName, status,
+                guardianName, guardianPhone, guardianRelationship, idCardNumber, healthInsuranceNumber,
+                avatarUrl, allergyDetails, underlyingDiseaseDetails, createdAt, updatedAt, customerSource, null);
+    }
+
     public PatientView(Long id, String code, String fullName, LocalDate dob, String gender,
                        String phoneNumber, String address, Long branchId, String branchName,
                        String status, String guardianName, String guardianPhone, String guardianRelationship,
@@ -20,7 +31,7 @@ public record PatientView(
                        LocalDateTime updatedAt) {
         this(id, code, fullName, dob, gender, phoneNumber, address, branchId, branchName, status,
                 guardianName, guardianPhone, guardianRelationship, idCardNumber, healthInsuranceNumber,
-                avatarUrl, allergyDetails, underlyingDiseaseDetails, createdAt, updatedAt, null);
+                avatarUrl, allergyDetails, underlyingDiseaseDetails, createdAt, updatedAt, null, null);
     }
 
     public Integer getBirthYear() {
@@ -52,27 +63,39 @@ public record PatientView(
     }
 
     public String getPaymentStatus() {
-        // Deterministic presentation consistent with CV-DCMS
-        if (id == null) return "Chưa có DV";
-        long mod = id % 3;
-        if (mod == 0) return "Chưa TT hết";
-        if (mod == 1) return "Đã TT hết";
-        return "Chưa có DV";
+        return paymentStatus != null && !paymentStatus.isBlank() ? paymentStatus : "Chưa có DV";
     }
 
     public String getCustomerSourceDisplay() {
-        if (customerSource != null && !customerSource.isBlank()) {
-            return customerSource;
+        return formatCustomerSource(customerSource);
+    }
+
+    public static String formatCustomerSource(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "Vãng lai";
         }
-        if (id == null) return "Vãng lai";
-        long mod = id % 4;
-        if (mod == 0) return "Google";
-        if (mod == 1) return "Facebook";
-        if (mod == 2) return "Giới thiệu";
-        return "Vãng lai";
+        String trimmed = raw.trim();
+        String norm = trimmed.toUpperCase(java.util.Locale.ROOT);
+        return switch (norm) {
+            case "ONLINE", "BOOKING_ONLINE", "ĐẶT LỊCH ONLINE" -> "Đặt lịch Online";
+            case "WEB_PORTAL", "PORTAL", "WEBSITE", "WEB" -> "Website";
+            case "FACEBOOK", "FB" -> "Facebook";
+            case "GOOGLE", "GG" -> "Google";
+            case "REFERRAL", "GIOI_THIEU", "GIỚI THIỆU", "NGƯỜI QUEN GIỚI THIỆU" -> "Giới thiệu";
+            case "RECEPTION", "RECEPTIONIST", "TAI_QUAY", "TẠI QUẦY" -> "Tại quầy";
+            case "WALK_IN", "WALKIN", "VANG_LAI", "VÃNG LAI" -> "Vãng lai";
+            case "ZALO" -> "Zalo";
+            case "PHONE", "HOTLINE", "ĐIỆN THOẠI" -> "Điện thoại";
+            case "CHATBOT", "AI_CHATBOT" -> "Chatbot";
+            default -> trimmed;
+        };
     }
 
     public static PatientView from(PatientProfile profile) {
+        return from(profile, null);
+    }
+
+    public static PatientView from(PatientProfile profile, String paymentStatus) {
         return new PatientView(
                 profile.getProfileId(), profile.getPatientCode(), profile.getFullName(),
                 profile.getDob(), profile.getGender(), profile.getPhoneNumber(), profile.getAddress(),
@@ -82,7 +105,7 @@ public record PatientView(
                 profile.getGuardianRelationship(), profile.getIdCardNumber(),
                 profile.getHealthInsuranceNumber(), profile.getAvatarUrl(), profile.getAllergyDetails(),
                 profile.getUnderlyingDiseaseDetails(), profile.getCreatedAt(), profile.getUpdatedAt(),
-                profile.getCustomerSource()
+                profile.getCustomerSource(), paymentStatus
         );
     }
 }

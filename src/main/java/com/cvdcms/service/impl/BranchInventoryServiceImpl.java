@@ -2,7 +2,9 @@ package com.cvdcms.service.impl;
 
 import com.cvdcms.DTO.InventoryItemDTO;
 import com.cvdcms.repository.InventoryBatchRepository;
+import com.cvdcms.repository.StockMovementRepository;
 import com.cvdcms.service.BranchInventoryService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -14,12 +16,16 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class BranchInventoryServiceImpl implements BranchInventoryService {
 
     private final InventoryBatchRepository batchRepository;
+    @Autowired(required = false)
+    private StockMovementRepository stockMovementRepository;
 
     public BranchInventoryServiceImpl(InventoryBatchRepository batchRepository) {
         this.batchRepository = batchRepository;
@@ -42,6 +48,18 @@ public class BranchInventoryServiceImpl implements BranchInventoryService {
 
         String normalizedKeyword = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
 
+        Map<Long, LocalDateTime> latestMovementByItem = new HashMap<>();
+        if (stockMovementRepository != null) {
+            List<Object[]> movRows = stockMovementRepository.findLatestMovementAtByBranch(branchId);
+            if (movRows != null) {
+                for (Object[] mr : movRows) {
+                    if (mr != null && mr.length >= 2 && mr[0] instanceof Number idNum && mr[1] instanceof LocalDateTime ldt) {
+                        latestMovementByItem.put(idNum.longValue(), ldt);
+                    }
+                }
+            }
+        }
+
         List<Object[]> rows = batchRepository.aggregateStockByBranch(branchId, normalizedKeyword);
         List<InventoryItemDTO> items = new ArrayList<>();
         if (rows != null) {
@@ -58,6 +76,10 @@ public class BranchInventoryServiceImpl implements BranchInventoryService {
                 BigDecimal currentStock = toBigDecimal(row[8]);
                 BigDecimal threshold = toBigDecimal(row[9]);
                 LocalDateTime lastUpdated = row[10] instanceof LocalDateTime ldt ? ldt : null;
+                LocalDateTime movAt = matId != null ? latestMovementByItem.get(matId) : null;
+                if (movAt != null && (lastUpdated == null || movAt.isAfter(lastUpdated))) {
+                    lastUpdated = movAt;
+                }
 
                 boolean isLow = currentStock.compareTo(threshold) <= 0;
                 if (Boolean.TRUE.equals(lowStock) && !isLow) continue;

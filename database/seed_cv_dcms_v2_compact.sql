@@ -677,7 +677,7 @@ INSERT INTO `invoices` (
 ) VALUES
 (1, 'INV-20261202-001', 'MIXED', 1, 1, 1, 1, 6, 3, 1,
  2712000.00, 2712000.00, 'PAID',
- JSON_OBJECT('totalServiceAmount', 2650000, 'totalMedicineAmount', 312000, 'discountAmount', 250000, 'promotionDiscount', 250000, 'totalVatAmount', 0, 'invoiceStatus', 'ISSUED'),
+ JSON_OBJECT('totalServiceAmount', 2650000, 'totalMedicineAmount', 312000, 'discountAmount', 0, 'promotionDiscount', 250000, 'totalVatAmount', 0, 'invoiceStatus', 'ISSUED'),
  'Thanh toán đợt 1: X-Quang + Nhổ răng khôn 48 + Đơn thuốc sau nhổ'),
 (2, 'INV-TEST-NAM-03', 'SERVICE', 3, 4, 3, 1, 6, NULL, NULL,
  300000.00, 0.00, 'UNPAID',

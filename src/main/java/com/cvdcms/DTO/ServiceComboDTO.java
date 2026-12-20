@@ -20,6 +20,7 @@ public class ServiceComboDTO {
     private String description;
     private String status;
     private BigDecimal totalBasePrice;
+    private BigDecimal originalBasePrice;
     private Integer totalDurationMinutes;
     private Integer serviceCount;
 

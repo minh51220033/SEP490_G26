@@ -3738,7 +3738,20 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
         if (comboItems.isEmpty()) {
             throw new IllegalArgumentException("Danh sách dịch vụ thành phần của Combo không hợp lệ.");
         }
-        combo.setBasePrice(totalBase);
+        java.math.BigDecimal requestedComboPrice = null;
+        Object rawComboPrice = payload.get("totalBasePrice") != null ? payload.get("totalBasePrice") : payload.get("basePrice");
+        if (rawComboPrice != null && !String.valueOf(rawComboPrice).isBlank()) {
+            try {
+                java.math.BigDecimal parsed = new java.math.BigDecimal(String.valueOf(rawComboPrice).trim());
+                if (parsed.compareTo(java.math.BigDecimal.ZERO) > 0) {
+                    requestedComboPrice = parsed;
+                }
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        combo.setBasePrice(requestedComboPrice != null ? requestedComboPrice
+                : (comboId != null && combo.getBasePrice() != null && combo.getBasePrice().compareTo(java.math.BigDecimal.ZERO) > 0
+                        ? combo.getBasePrice() : totalBase));
 
         com.cvdcms.entity.Service saved = serviceRepo.save(combo);
         writeAudit(userId, null, "COMBO_SAVE", "services", saved.getServiceId(), null,
@@ -3999,7 +4012,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             Map<Long, com.cvdcms.entity.Service> serviceById,
             Map<Long, WorkflowDefinitionVO> activeTplByService,
             Map<Long, Integer> stepCountByService) {
-        java.math.BigDecimal totalBasePrice = java.math.BigDecimal.ZERO;
+        java.math.BigDecimal componentTotalPrice = java.math.BigDecimal.ZERO;
         int totalDurationMinutes = 0;
         List<ServiceComboDTO.ComboItemDTO> itemDTOs = new ArrayList<>();
         List<com.cvdcms.entity.vo.ServiceCommercialPolicyVO.ComboItemVO> ordered = c.getComboItems().stream()
@@ -4016,7 +4029,7 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             int srvDur = resolveServiceDuration(s);
             totalDurationMinutes += srvDur * Math.max(1, qty);
             java.math.BigDecimal price = s.getBasePrice() != null ? s.getBasePrice() : java.math.BigDecimal.ZERO;
-            totalBasePrice = totalBasePrice.add(price.multiply(java.math.BigDecimal.valueOf(qty)));
+            componentTotalPrice = componentTotalPrice.add(price.multiply(java.math.BigDecimal.valueOf(qty)));
             WorkflowDefinitionVO tpl = activeTplByService.get(s.getServiceId());
             itemDTOs.add(ServiceComboDTO.ComboItemDTO.builder()
                     .comboItemId(ci.getComboItemId())
@@ -4036,13 +4049,17 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                     .allowSameVisit(!Boolean.FALSE.equals(s.getAllowSameVisit()))
                     .build());
         }
+        java.math.BigDecimal effectiveComboPrice = (c.getBasePrice() != null && c.getBasePrice().compareTo(java.math.BigDecimal.ZERO) > 0)
+                ? c.getBasePrice()
+                : componentTotalPrice;
         return ServiceComboDTO.builder()
                 .comboId(c.getServiceId())
                 .comboCode(c.getServiceCode())
                 .comboName(c.getServiceName())
                 .description(c.getDescription())
                 .status(Boolean.TRUE.equals(c.getIsActive()) ? "ACTIVE" : "INACTIVE")
-                .totalBasePrice(totalBasePrice)
+                .totalBasePrice(effectiveComboPrice)
+                .originalBasePrice(componentTotalPrice)
                 .totalDurationMinutes(totalDurationMinutes)
                 .serviceCount(itemDTOs.size())
                 .items(itemDTOs)

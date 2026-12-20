@@ -1498,11 +1498,20 @@
             EVENING: { label: 'Ca Tối', lower: 'ca tối', start: '17:30', end: '20:30' }
         };
 
+        function parseTimeToHHMM(raw, fallback) {
+            if (!raw) return fallback;
+            if (Array.isArray(raw) && raw.length >= 2) {
+                return `${String(raw[0]).padStart(2, '0')}:${String(raw[1]).padStart(2, '0')}`;
+            }
+            const str = String(raw).trim();
+            return str.length >= 5 ? str.slice(0, 5) : fallback;
+        }
+
         function getSessionRangeMinutes(sessionKey) {
             const def = defaultSessionMeta[sessionKey] || defaultSessionMeta.MORNING;
             const win = dynamicSessionWindows[sessionKey];
-            const startStr = win?.startTime ? win.startTime.slice(0, 5) : def.start;
-            const endStr = win?.endTime ? win.endTime.slice(0, 5) : def.end;
+            const startStr = parseTimeToHHMM(win?.startTime || win?.start, def.start);
+            const endStr = parseTimeToHHMM(win?.endTime || win?.end, def.end);
             const [sH, sM] = startStr.split(':').map(n => parseInt(n, 10));
             const [eH, eM] = endStr.split(':').map(n => parseInt(n, 10));
             const startMin = sH * 60 + (Number.isNaN(sM) ? 0 : sM);
@@ -1790,10 +1799,10 @@
                 }
                 if (!res || !res.available) {
                     help.innerHTML = `<span class="text-danger fw-semibold"><i class="bi bi-exclamation-triangle-fill me-1"></i>${escapeHtml(res?.reason || 'Ca khám không khả dụng hoặc đã hết giờ làm việc.')}</span>`;
-                    if (submitBtn) submitBtn.disabled = false;
+                    validateModalServiceTimeWindow();
                     return;
                 }
-                if (submitBtn) submitBtn.disabled = false;
+                validateModalServiceTimeWindow();
                 const sessNames = { MORNING: 'Ca Sáng', AFTERNOON: 'Ca Chiều', EVENING: 'Ca Tối' };
                 help.innerHTML = list.length
                     ? `<span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Có ${list.length} bác sĩ trực (${sessNames[session] || 'Ca Sáng'}) ngày ${dateLabel(date)}. Còn ${res.remainingBranch} lượt tiếp nhận.</span>`
@@ -1801,7 +1810,7 @@
             } catch (err) {
                 if (select) select.replaceChildren(option('', 'Tự động điều phối (bất kỳ bác sĩ trực)'));
                 help.innerHTML = `<span class="text-danger fw-semibold">${escapeHtml(err?.message || 'Chưa có bác sĩ phân ca trực hoặc ca khám không khả dụng.')}</span>`;
-                if (submitBtn) submitBtn.disabled = false;
+                validateModalServiceTimeWindow();
             }
         }
 
@@ -1816,11 +1825,11 @@
                 return true;
             }
             const sess = $('modalSession')?.value || 'MORNING';
-            const win = dynamicSessionWindows[sess] || defaultSessionMeta[sess] || { label: 'Ca khám', end: '17:30' };
-            const endStr = String(win.end || '17:30').slice(0, 5);
-            const [endH, endM] = endStr.split(':').map(Number);
+            const def = defaultSessionMeta[sess] || { label: 'Ca khám', end: '17:30' };
+            const win = dynamicSessionWindows[sess];
+            const { endStr, endMin } = getSessionRangeMinutes(sess);
+            const sessLabel = win?.sessionName || def.label || 'ca';
             const startMin = Number(hour) * 60 + Number(minute);
-            const endMin = endH * 60 + endM;
             const svcId = $('modalServiceId')?.value ? Number($('modalServiceId').value) : null;
             const svc = svcId && Array.isArray(options?.services)
                 ? options.services.find(s => Number(s.id) === svcId)
@@ -1832,7 +1841,7 @@
                 const finM = String(finishMin % 60).padStart(2, '0');
                 const svcLabel = svc ? `Dịch vụ "${svc.name}"` : 'Lịch khám';
                 if (warnEl) {
-                    warnEl.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i>${escapeHtml(svcLabel)} cần ${dur} phút (dự kiến kết thúc ${finH}:${finM}), vượt quá giờ kết thúc ${escapeHtml(win.label || 'ca')} (${endStr}). Vui lòng chọn giờ sớm hơn.`;
+                    warnEl.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i>${escapeHtml(svcLabel)} cần ${dur} phút (dự kiến kết thúc ${finH}:${finM}), vượt quá giờ kết thúc ${escapeHtml(sessLabel)} (${endStr}). Vui lòng chọn giờ sớm hơn.`;
                     warnEl.classList.remove('d-none');
                 }
                 if (saveBtn) saveBtn.disabled = true;
@@ -1992,6 +2001,7 @@
             const bId = $('modalBranchId')?.value;
             if (bId) await loadModalSessionWindows(bId);
             setModalSession($('modalSession')?.value || '');
+            validateModalServiceTimeWindow();
             loadModalDoctors(doctor?.value || '');
             loadModalPatients($('modalPatientSearch')?.value || '');
         });
@@ -2001,6 +2011,7 @@
                 e.target.value = today();
             }
             setModalSession($('modalSession')?.value || '');
+            validateModalServiceTimeWindow();
             loadModalDoctors();
         });
 
@@ -2085,10 +2096,6 @@
             if (!modalBranchId) {
                 (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Vui lòng chọn chi nhánh cho lịch hẹn.');
                 $('modalBranchId').focus();
-                return;
-            }
-            if (!editSessionHasDoctors || $('editDoctorId')?.disabled) {
-                (window.ReceptionUI ? window.ReceptionUI.alert : window.alert)('Không thể đổi lịch do không có bác sĩ trực.');
                 return;
             }
             if (!date) {

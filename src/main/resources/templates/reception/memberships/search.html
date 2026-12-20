@@ -480,7 +480,7 @@
                         <div class="dv-kpi-card" style="--kpi-accent: #f59e0b;">
                             <div>
                                 <div class="dv-kpi-num text-warning" id="kpiVipCards"
-                                    th:text="${#lists.size(memberCards.?[tierCode == 'GOLD' or tierCode == 'DIAMOND'])}">
+                                    th:text="${#lists.size(memberCards.?[tierCode != null and (#strings.endsWith(#strings.toUpperCase(tierCode), 'GOLD') or #strings.endsWith(#strings.toUpperCase(tierCode), 'DIAMOND'))])}">
                                     0</div>
                                 <div class="dv-kpi-label">Hạng VIP (Vàng/KC)</div>
                                 <div class="dv-kpi-sub">Hội viên đặc quyền cao cấp</div>
@@ -494,7 +494,7 @@
                         <div class="dv-kpi-card" style="--kpi-accent: #6366f1;">
                             <div>
                                 <div class="dv-kpi-num" id="kpiStandardCards" style="color: #4f46e5;"
-                                    th:text="${#lists.size(memberCards.?[tierCode == 'SILVER' or tierCode == 'STANDARD'])}">
+                                    th:text="${#lists.size(memberCards.?[tierCode == null or (!#strings.endsWith(#strings.toUpperCase(tierCode), 'GOLD') and !#strings.endsWith(#strings.toUpperCase(tierCode), 'DIAMOND'))])}">
                                     0</div>
                                 <div class="dv-kpi-label">Tiêu chuẩn / Bạc</div>
                                 <div class="dv-kpi-sub">Hội viên đang tích lũy</div>
@@ -547,20 +547,20 @@
                                     Tất cả <span class="dv-seg-count" id="segCountAll" th:text="${#lists.size(memberCards)}">0</span>
                                 </button>
                                 <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-7] [Bộ lọc] Kim Cương | [Thuần FE: gọi setQuickTier('DIAMOND') lọc nhanh thẻ hạng DIAMOND] -->
-                                <button type="button" class="dv-seg-btn" th:classappend="${selectedTierCode == 'DIAMOND' ? 'active' : ''}" data-seg="DIAMOND" onclick="setQuickTier('DIAMOND')">
-                                    <i class="bi bi-gem text-primary"></i> Kim Cương <span class="dv-seg-count" id="segCountDiamond" th:text="${#lists.size(memberCards.?[tierCode == 'DIAMOND'])}">0</span>
+                                <button type="button" class="dv-seg-btn" th:classappend="${selectedTierCode != null and #strings.endsWith(#strings.toUpperCase(selectedTierCode), 'DIAMOND') ? 'active' : ''}" data-seg="DIAMOND" onclick="setQuickTier('DIAMOND')">
+                                    <i class="bi bi-gem text-primary"></i> Kim Cương <span class="dv-seg-count" id="segCountDiamond" th:text="${#lists.size(memberCards.?[tierCode != null and #strings.endsWith(#strings.toUpperCase(tierCode), 'DIAMOND')])}">0</span>
                                 </button>
                                 <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-8] [Bộ lọc] Vàng | [Thuần FE: gọi setQuickTier('GOLD') lọc nhanh thẻ hạng GOLD] -->
-                                <button type="button" class="dv-seg-btn" th:classappend="${selectedTierCode == 'GOLD' ? 'active' : ''}" data-seg="GOLD" onclick="setQuickTier('GOLD')">
-                                    <i class="bi bi-award text-warning"></i> Vàng <span class="dv-seg-count" id="segCountGold" th:text="${#lists.size(memberCards.?[tierCode == 'GOLD'])}">0</span>
+                                <button type="button" class="dv-seg-btn" th:classappend="${selectedTierCode != null and #strings.endsWith(#strings.toUpperCase(selectedTierCode), 'GOLD') ? 'active' : ''}" data-seg="GOLD" onclick="setQuickTier('GOLD')">
+                                    <i class="bi bi-award text-warning"></i> Vàng <span class="dv-seg-count" id="segCountGold" th:text="${#lists.size(memberCards.?[tierCode != null and #strings.endsWith(#strings.toUpperCase(tierCode), 'GOLD')])}">0</span>
                                 </button>
                                 <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-9] [Bộ lọc] Bạc | [Thuần FE: gọi setQuickTier('SILVER') lọc nhanh thẻ hạng SILVER] -->
-                                <button type="button" class="dv-seg-btn" th:classappend="${selectedTierCode == 'SILVER' ? 'active' : ''}" data-seg="SILVER" onclick="setQuickTier('SILVER')">
-                                    Bạc <span class="dv-seg-count" id="segCountSilver" th:text="${#lists.size(memberCards.?[tierCode == 'SILVER'])}">0</span>
+                                <button type="button" class="dv-seg-btn" th:classappend="${selectedTierCode != null and #strings.endsWith(#strings.toUpperCase(selectedTierCode), 'SILVER') ? 'active' : ''}" data-seg="SILVER" onclick="setQuickTier('SILVER')">
+                                    Bạc <span class="dv-seg-count" id="segCountSilver" th:text="${#lists.size(memberCards.?[tierCode != null and #strings.endsWith(#strings.toUpperCase(tierCode), 'SILVER')])}">0</span>
                                 </button>
                                 <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-10] [Bộ lọc] Tiêu chuẩn | [Thuần FE: gọi setQuickTier('STANDARD') lọc nhanh thẻ hạng STANDARD] -->
-                                <button type="button" class="dv-seg-btn" th:classappend="${selectedTierCode == 'STANDARD' ? 'active' : ''}" data-seg="STANDARD" onclick="setQuickTier('STANDARD')">
-                                    Tiêu chuẩn <span class="dv-seg-count" id="segCountStandard" th:text="${#lists.size(memberCards.?[tierCode == 'STANDARD'])}">0</span>
+                                <button type="button" class="dv-seg-btn" th:classappend="${selectedTierCode != null and #strings.endsWith(#strings.toUpperCase(selectedTierCode), 'STANDARD') ? 'active' : ''}" data-seg="STANDARD" onclick="setQuickTier('STANDARD')">
+                                    Tiêu chuẩn <span class="dv-seg-count" id="segCountStandard" th:text="${#lists.size(memberCards.?[tierCode == null or (!#strings.endsWith(#strings.toUpperCase(tierCode), 'DIAMOND') and !#strings.endsWith(#strings.toUpperCase(tierCode), 'GOLD') and !#strings.endsWith(#strings.toUpperCase(tierCode), 'SILVER'))])}">0</span>
                                 </button>
                                 <!-- [ROLE:LE_TAN | reception/memberships/search] [RMS-11] [Bộ lọc] Có điểm | [Thuần FE: gọi setQuickTier('HAS_POINTS') lọc nhanh thẻ có điểm khả dụng > 0] -->
                                 <button type="button" class="dv-seg-btn" th:classappend="${selectedPointRange == 'HAS_POINTS' ? 'active' : ''}" data-seg="HAS_POINTS" onclick="setQuickTier('HAS_POINTS')">
@@ -704,7 +704,8 @@
                         <div class="vip-card-box h-100">
                             <!-- Header thẻ VIP với gradient tương ứng hạng -->
                             <div class="vip-card-header"
-                                th:classappend="${card.tierCode == 'DIAMOND' ? 'card-tier-diamond' : (card.tierCode == 'GOLD' ? 'card-tier-gold' : (card.tierCode == 'SILVER' ? 'card-tier-silver' : 'card-tier-standard'))}">
+                                th:with="tc=${card.tierCode != null ? #strings.toUpperCase(card.tierCode) : 'STANDARD'}"
+                                th:classappend="${#strings.endsWith(tc, 'DIAMOND') ? 'card-tier-diamond' : (#strings.endsWith(tc, 'GOLD') ? 'card-tier-gold' : (#strings.endsWith(tc, 'SILVER') ? 'card-tier-silver' : 'card-tier-standard'))}">
                                 <div>
                                     <span class="badge bg-dark bg-opacity-50 text-white me-1 font-monospace"
                                         th:text="${card.patientCode}">BN0001</span>
@@ -831,17 +832,18 @@
                                     <td>
                                         <span class="text-secondary fw-semibold" th:text="${card.preferredBranchName ?: 'Toàn hệ thống'}">Cơ sở 1</span>
                                     </td>
-                                    <td class="text-center">
+                                    <td class="text-center"
+                                        th:with="tc=${card.tierCode != null ? #strings.toUpperCase(card.tierCode) : 'STANDARD'}">
                                         <span class="tier-badge-pill"
-                                              th:classappend="${card.tierCode == 'DIAMOND' ? 'tier-pill-diamond' : (card.tierCode == 'GOLD' ? 'tier-pill-gold' : (card.tierCode == 'SILVER' ? 'tier-pill-silver' : 'tier-pill-standard'))}">
-                                            <i class="bi" th:classappend="${card.tierCode == 'DIAMOND' ? 'bi-gem' : (card.tierCode == 'GOLD' ? 'bi-award' : 'bi-credit-card')}"></i>
+                                              th:classappend="${#strings.endsWith(tc, 'DIAMOND') ? 'tier-pill-diamond' : (#strings.endsWith(tc, 'GOLD') ? 'tier-pill-gold' : (#strings.endsWith(tc, 'SILVER') ? 'tier-pill-silver' : 'tier-pill-standard'))}">
+                                            <i class="bi" th:classappend="${#strings.endsWith(tc, 'DIAMOND') ? 'bi-gem' : (#strings.endsWith(tc, 'GOLD') ? 'bi-award' : 'bi-credit-card')}"></i>
                                             <span th:text="${card.tierName}">Vàng</span>
                                         </span>
                                         <div class="small text-muted mt-1" style="font-size: 11px;" th:text="'Giảm ' + ${card.discountPercent} + '%'">Giảm 10%</div>
                                     </td>
                                     <td class="text-end">
                                         <span class="badge bg-success-subtle text-success border border-success-subtle fw-bold fs-6"
-                                              th:text="${card.currentPoints} + ' đ'">0 đ</span>
+                                              th:text="${card.currentPoints} + ' điểm'">0 điểm</span>
                                     </td>
                                     <td class="text-end fw-bold text-primary"
                                         th:text="${#numbers.formatDecimal(card.totalSpentAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
@@ -933,6 +935,17 @@
             }
         }
 
+        function normalizeTierKey(raw) {
+            const up = String(raw || 'STANDARD').trim().toUpperCase();
+            if (!up || up === 'ALL') return 'ALL';
+            if (up === 'HAS_POINTS') return 'HAS_POINTS';
+            if (up.endsWith('DIAMOND')) return 'DIAMOND';
+            if (up.endsWith('GOLD')) return 'GOLD';
+            if (up.endsWith('SILVER')) return 'SILVER';
+            if (up.endsWith('STANDARD')) return 'STANDARD';
+            return up.replace(/^TIER[-_]/, '');
+        }
+
         function setQuickTier(seg) {
             // Cập nhật trạng thái active trên các nút Quick Segment
             document.querySelectorAll('.dv-seg-btn').forEach(btn => {
@@ -949,7 +962,10 @@
                 if (tierSelect) tierSelect.value = 'ALL';
                 if (pointSelect) pointSelect.value = 'HAS_POINTS';
             } else {
-                if (tierSelect) tierSelect.value = seg;
+                if (tierSelect) {
+                    const matchedOpt = Array.from(tierSelect.options).find(o => normalizeTierKey(o.value) === normalizeTierKey(seg));
+                    tierSelect.value = matchedOpt ? matchedOpt.value : 'ALL';
+                }
                 if (pointSelect && pointSelect.value === 'HAS_POINTS') pointSelect.value = 'ALL';
             }
 
@@ -1011,6 +1027,7 @@
             const sortSel = document.getElementById('advSortSelect');
 
             const tierVal = (tierSel?.value || 'ALL').trim();
+            const normTierVal = normalizeTierKey(tierVal);
             const branchVal = (branchSel?.value || '').trim();
             const pointVal = (pointSel?.value || 'ALL').trim();
             const spentVal = (spentSel?.value || 'ALL').trim();
@@ -1020,17 +1037,17 @@
             const activeSegBtn = document.querySelector('.dv-seg-btn.active');
             let currentQuickTier = activeSegBtn ? activeSegBtn.getAttribute('data-seg') : 'ALL';
 
-            if (tierVal !== 'ALL') {
-                currentQuickTier = tierVal;
+            if (normTierVal !== 'ALL') {
+                currentQuickTier = normTierVal;
                 document.querySelectorAll('.dv-seg-btn').forEach(btn => {
-                    btn.classList.toggle('active', btn.getAttribute('data-seg') === tierVal);
+                    btn.classList.toggle('active', btn.getAttribute('data-seg') === normTierVal);
                 });
             } else if (pointVal === 'HAS_POINTS') {
                 currentQuickTier = 'HAS_POINTS';
                 document.querySelectorAll('.dv-seg-btn').forEach(btn => {
                     btn.classList.toggle('active', btn.getAttribute('data-seg') === 'HAS_POINTS');
                 });
-            } else if (currentQuickTier !== 'ALL' && currentQuickTier !== 'HAS_POINTS' && tierVal === 'ALL') {
+            } else if (currentQuickTier !== 'ALL' && currentQuickTier !== 'HAS_POINTS' && normTierVal === 'ALL') {
                 currentQuickTier = 'ALL';
                 document.querySelectorAll('.dv-seg-btn').forEach(btn => {
                     btn.classList.toggle('active', btn.getAttribute('data-seg') === 'ALL');
@@ -1039,7 +1056,7 @@
 
             // Tính số lượng bộ lọc nâng cao đang áp dụng
             let activeFiltersCount = 0;
-            if (tierVal && tierVal !== 'ALL') activeFiltersCount++;
+            if (normTierVal && normTierVal !== 'ALL') activeFiltersCount++;
             if (branchVal) activeFiltersCount++;
             if (pointVal && pointVal !== 'ALL') activeFiltersCount++;
             if (spentVal && spentVal !== 'ALL') activeFiltersCount++;
@@ -1059,6 +1076,9 @@
             const tableRows = Array.from(document.querySelectorAll('.card-item-row'));
 
             let visibleCount = 0;
+            let visibleVip = 0;
+            let visibleStandard = 0;
+            let visiblePoints = 0;
             let totalMatchingGeneral = 0;
             let countDiamond = 0;
             let countGold = 0;
@@ -1068,7 +1088,7 @@
 
             const evaluateItem = (el) => {
                 const elKw = el.getAttribute('data-keyword') || '';
-                const elTier = (el.getAttribute('data-tier') || 'STANDARD').toUpperCase();
+                const elTier = normalizeTierKey(el.getAttribute('data-tier') || 'STANDARD');
                 const elBId = (el.getAttribute('data-branch-id') || '').trim();
                 const elPts = parseInt(el.getAttribute('data-points') || '0', 10);
                 const elSpent = parseFloat(el.getAttribute('data-spent') || '0');
@@ -1089,11 +1109,11 @@
                 if (currentQuickTier === 'HAS_POINTS') {
                     if (elPts <= 0) matchTierAndPoints = false;
                 } else if (currentQuickTier !== 'ALL') {
-                    if (elTier !== currentQuickTier.toUpperCase()) matchTierAndPoints = false;
+                    if (elTier !== normalizeTierKey(currentQuickTier)) matchTierAndPoints = false;
                 }
 
-                if (tierVal !== 'ALL') {
-                    if (elTier !== tierVal.toUpperCase()) matchTierAndPoints = false;
+                if (normTierVal !== 'ALL') {
+                    if (elTier !== normTierVal) matchTierAndPoints = false;
                 }
 
                 if (pointVal === 'HAS_POINTS' && elPts <= 0) matchTierAndPoints = false;
@@ -1125,6 +1145,9 @@
 
                 if (res.isVisible) {
                     visibleCount++;
+                    if (res.tier === 'DIAMOND' || res.tier === 'GOLD') visibleVip++;
+                    else visibleStandard++;
+                    if (res.points > 0) visiblePoints++;
                 }
             });
 
@@ -1187,6 +1210,15 @@
 
             const kpiTotal = document.getElementById('kpiTotalCards');
             if (kpiTotal) kpiTotal.innerText = visibleCount;
+
+            const kpiVip = document.getElementById('kpiVipCards');
+            if (kpiVip) kpiVip.innerText = visibleVip;
+
+            const kpiStd = document.getElementById('kpiStandardCards');
+            if (kpiStd) kpiStd.innerText = visibleStandard;
+
+            const kpiPts = document.getElementById('kpiActivePointsCards');
+            if (kpiPts) kpiPts.innerText = visiblePoints;
 
             // Cập nhật trạng thái rỗng
             const emptyBox = document.getElementById('cardsEmptyState');

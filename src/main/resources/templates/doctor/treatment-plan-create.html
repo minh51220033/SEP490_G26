@@ -2443,6 +2443,8 @@
             if (!menu) return;
             const normQ = normalizeText(filterQuery);
             const allCombos = Array.isArray(SERVER_WORKFLOW_COMBOS) ? SERVER_WORKFLOW_COMBOS : [];
+            const comboIdSet = new Set(allCombos.map(c => String(c.comboId)));
+            const comboCodeSet = new Set(allCombos.map(c => String(c.comboCode || '').trim().toUpperCase()).filter(Boolean));
             const comboList = allCombos.filter(c => {
                 if (!normQ) return true;
                 const childNames = Array.isArray(c.items)
@@ -2450,9 +2452,11 @@
                     : '';
                 return normalizeText(`combo ${c.comboCode || ''} ${c.comboName || ''} ${childNames}`).includes(normQ);
             });
-            const list = Object.values(SERVICES_DICT).filter(s =>
-                !normQ || normalizeText(`${s.code} ${s.name}`).includes(normQ)
-            );
+            const list = Object.values(SERVICES_DICT).filter(s => {
+                if (comboIdSet.has(String(s.id))) return false;
+                if (s.code && comboCodeSet.has(String(s.code).trim().toUpperCase())) return false;
+                return !normQ || normalizeText(`${s.code} ${s.name}`).includes(normQ);
+            });
 
             if (comboList.length === 0 && list.length === 0) {
                 menu.innerHTML = `<div class="p-3 text-center text-muted small">Không tìm thấy dịch vụ hoặc combo phù hợp.</div>`;
@@ -3205,6 +3209,87 @@
                 });
             });
         }
+
+        function buildDiagnosisEntryFromRaw(raw, orderIndex, existingEntry) {
+            const rawTeeth = raw.toothNumbers || '';
+            const rawNotes = raw.notes || '';
+            const icd = (raw.icd10Code || '').toUpperCase();
+
+            let surfaceTag = '';
+            const surfaceMatch = (rawTeeth + ' ' + rawNotes).match(/mặt\s*([a-zA-Z]+)/i);
+            if (surfaceMatch) {
+                surfaceTag = 'Mặt ' + surfaceMatch[1].toUpperCase();
+            } else if (/\(O\)/i.test(rawTeeth + rawNotes)) {
+                surfaceTag = 'Mặt O';
+            } else if (/\(M\)/i.test(rawTeeth + rawNotes)) {
+                surfaceTag = 'Mặt M';
+            } else if (/\(D\)/i.test(rawTeeth + rawNotes)) {
+                surfaceTag = 'Mặt D';
+            }
+
+            const matchedSrvId = (existingEntry && existingEntry.serviceId)
+                ? existingEntry.serviceId
+                : findBestServiceForDiagnosis(icd, raw.diagnosisText || raw.diseaseNameVi, rawTeeth);
+
+            let teethArray = [];
+            const numMatches = rawTeeth.match(/\b([1-4][1-8]|[5-8][1-5])\b/g);
+            if (numMatches && numMatches.length > 0) {
+                const uniqueNums = Array.from(new Set(numMatches));
+                teethArray = uniqueNums.map(n => ({
+                    num: n,
+                    surf: surfaceTag,
+                    disp: `R-${n}` + (surfaceTag ? ` (${surfaceTag})` : ''),
+                    isFullJaw: false
+                }));
+            } else if (normalizeText(rawTeeth) === 'toan ham') {
+                teethArray = [{ num: 'Toàn hàm', surf: '', disp: 'Toàn hàm', isFullJaw: true }];
+            } else if (rawTeeth.trim()) {
+                teethArray = [{
+                    num: rawTeeth.trim(),
+                    surf: surfaceTag,
+                    disp: rawTeeth.trim() + (surfaceTag ? ` (${surfaceTag})` : ''),
+                    isFullJaw: false
+                }];
+            } else if (isDefaultFullJawService(matchedSrvId) || icd.startsWith('K05')) {
+                teethArray = [{ num: 'Toàn hàm', surf: '', disp: 'Toàn hàm', isFullJaw: true }];
+            }
+
+            const isMain = String(raw.diagnosisType || '').toUpperCase() === 'MAIN';
+            return {
+                id: String(raw.diagnosisId),
+                order: orderIndex + 1,
+                type: isMain ? 'Chính' : 'Kèm theo',
+                icd: raw.icd10Code || '',
+                name: raw.diagnosisText || raw.diseaseNameVi || 'Bệnh lý răng',
+                teeth: teethArray,
+                selected: existingEntry ? existingEntry.selected : true,
+                serviceId: matchedSrvId
+            };
+        }
+
+        function syncDiagnosesFromDom() {
+            const tbody = document.getElementById('diagnosisTableBody');
+            if (!tbody) return;
+            const domRows = Array.from(tbody.querySelectorAll('tr.df-diag-interactive-row[data-id]'));
+            const prevById = new Map(DIAGNOSES.map(d => [String(d.id), d]));
+            DIAGNOSES.length = 0;
+            domRows.forEach((tr, idx) => {
+                const id = tr.getAttribute('data-id');
+                if (!id) return;
+                const entry = buildDiagnosisEntryFromRaw({
+                    diagnosisId: id,
+                    toothNumbers: tr.getAttribute('data-teeth') || '',
+                    icd10Code: tr.getAttribute('data-icd') || '',
+                    diagnosisText: tr.getAttribute('data-text') || '',
+                    diseaseNameVi: tr.getAttribute('data-name-vi') || '',
+                    notes: tr.getAttribute('data-notes') || '',
+                    diagnosisType: tr.getAttribute('data-type') || 'SECONDARY'
+                }, idx, prevById.get(String(id)));
+                DIAGNOSES.push(entry);
+            });
+            renderDiagnosisTable();
+        }
+        window.syncDiagnosesFromDom = syncDiagnosesFromDom;
 
         function formatMoney(amount) {
             return Math.round(amount || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") + ' đ';
@@ -5244,6 +5329,9 @@
         }
 
         function openCreatePlanWorkspace(preDiagId) {
+            if (typeof syncDiagnosesFromDom === 'function') {
+                syncDiagnosesFromDom();
+            }
             resetPlanFormState();
             if (preDiagId && Number(preDiagId) > 0) {
                 addServiceFromDiagnosis(String(preDiagId));
@@ -5308,6 +5396,16 @@
                 }
                 const row = document.getElementById(`tp-list-row-${planId}`);
                 if (row) row.remove();
+                if (Array.isArray(SERVER_TREATMENT_PLANS)) {
+                    const idx = SERVER_TREATMENT_PLANS.findIndex(p => p && String(p.planId) === String(planId));
+                    if (idx !== -1) SERVER_TREATMENT_PLANS.splice(idx, 1);
+                }
+                if (Array.isArray(window.INITIAL_TREATMENT_PLANS)) {
+                    window.INITIAL_TREATMENT_PLANS = window.INITIAL_TREATMENT_PLANS.filter(p => p && String(p.planId) !== String(planId));
+                }
+                if (typeof window.renderDiagnosisProgressTables === 'function') {
+                    window.renderDiagnosisProgressTables();
+                }
                 const tbody = document.getElementById('tpPlanListTableBody');
                 const remaining = tbody ? tbody.querySelectorAll('tr[data-plan-id]').length : 0;
                 const listBadge = document.getElementById('tpListCountBadge');

@@ -596,14 +596,12 @@
                         id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview-pane" type="button" role="tab"
                         onclick="switchReportTab('overview')">
                     <i class="bi bi-speedometer2 text-primary me-1"></i> Tổng quan điều hành
-                    <span class="badge rounded-pill bg-light text-secondary border ms-1">29.1</span>
                 </button>
                 <!-- [ROLE:CHUNG | user/home] [HOME-12] [Tab] Báo cáo Tài chính & Dòng tiền | [Thuần FE: chuyển tab Bootstrap #financial-pane và gọi switchReportTab('financial')] -->
                 <button th:if="${canViewFinancialTab}" class="report-tab-pill" th:classappend="${activeTab == 'financial' ? 'active' : ''}"
                         id="financial-tab" data-bs-toggle="tab" data-bs-target="#financial-pane" type="button" role="tab"
                         onclick="switchReportTab('financial')">
                     <i class="bi bi-cash-stack text-success me-1"></i> Báo cáo Tài chính & Dòng tiền
-                    <span class="badge rounded-pill bg-light text-secondary border ms-1">29.2</span>
                 </button>
                 <!-- [ROLE:CHUNG | user/home] [HOME-13] [Tab] Công nợ Bệnh nhân | [Thuần FE: chuyển tab Bootstrap #debts-pane và gọi switchReportTab('debts')] -->
                 <button th:if="${canViewDebtsTab}" class="report-tab-pill" th:classappend="${activeTab == 'debts' ? 'active' : ''}"
@@ -960,7 +958,8 @@
                                     </li>
                                     <li class="list-group-item d-flex justify-content-between align-items-center px-0 text-muted">
                                         <span>Tổng giảm trừ (Ưu đãi hạng thẻ, Voucher KM, Đổi điểm)</span>
-                                        <span class="text-danger" th:text="'-' + ${#numbers.formatDecimal(financial.totalDiscount, 0, 'COMMA', 0, 'POINT')} + ' đ'">-0 đ</span>
+                                        <span th:classappend="${financial.totalDiscount != null and financial.totalDiscount.signum() > 0 ? 'text-danger' : 'text-muted'}"
+                                              th:text="${(financial.totalDiscount != null and financial.totalDiscount.signum() > 0 ? '-' : '') + #numbers.formatDecimal(financial.totalDiscount ?: 0, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</span>
                                     </li>
                                     <li class="list-group-item d-flex justify-content-between align-items-center px-0 bg-light py-2 px-2 rounded mt-2 border">
                                         <strong class="text-primary text-uppercase">Tổng Giá Trị Hóa Đơn Lập Trong Kỳ</strong>
@@ -1034,8 +1033,9 @@
                                 </tr>
                                 <tr>
                                     <td class="fw-semibold">2. Tiền hoàn trả cho bệnh nhân</td>
-                                    <td class="text-end fw-bold text-danger"
-                                        th:text="'-' + ${#numbers.formatDecimal(financial.totalRefundAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">-0 đ</td>
+                                    <td class="text-end fw-bold"
+                                        th:classappend="${financial.totalRefundAmount != null and financial.totalRefundAmount.signum() > 0 ? 'text-danger' : 'text-muted'}"
+                                        th:text="${(financial.totalRefundAmount != null and financial.totalRefundAmount.signum() > 0 ? '-' : '') + #numbers.formatDecimal(financial.totalRefundAmount ?: 0, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
                                     <td class="small text-muted">
                                         Hoàn hóa đơn: <b th:text="${#numbers.formatDecimal(financial.invoiceRefundAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</b>
                                         | Hoàn ví tạm ứng: <b th:text="${#numbers.formatDecimal(financial.walletRefundAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</b>
@@ -1049,8 +1049,9 @@
                                 </tr>
                                 <tr>
                                     <td class="fw-semibold">4. Chi phí vận hành hợp lệ</td>
-                                    <td class="text-end fw-bold text-danger"
-                                        th:text="'-' + ${#numbers.formatDecimal(financial.operatingExpenses, 0, 'COMMA', 0, 'POINT')} + ' đ'">-0 đ</td>
+                                    <td class="text-end fw-bold"
+                                        th:classappend="${financial.operatingExpenses != null and financial.operatingExpenses.signum() > 0 ? 'text-danger' : 'text-muted'}"
+                                        th:text="${(financial.operatingExpenses != null and financial.operatingExpenses.signum() > 0 ? '-' : '') + #numbers.formatDecimal(financial.operatingExpenses ?: 0, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
                                     <td class="small text-muted">Tiền mặt bằng, điện nước, lương nhân sự, tạm ứng và chi phí hoạt động</td>
                                 </tr>
                                 <tr class="table-primary">
@@ -1062,9 +1063,10 @@
                                 </tr>
                                 <tr>
                                     <td class="fw-semibold">6. Chi thanh toán Nhà cung cấp vật tư (theo dõi riêng)</td>
-                                    <td class="text-end fw-bold text-danger"
-                                        th:text="'-' + ${#numbers.formatDecimal(financial.supplierPayments, 0, 'COMMA', 0, 'POINT')} + ' đ'">-0 đ</td>
-                                    <td class="small text-muted">Thanh toán phiếu nhập kho / công nợ nhà cung cấp (SUPPLIER_PAYMENT) trong kỳ</td>
+                                    <td class="text-end fw-bold"
+                                        th:classappend="${financial.supplierPayments != null and financial.supplierPayments.signum() > 0 ? 'text-danger' : 'text-muted'}"
+                                        th:text="${(financial.supplierPayments != null and financial.supplierPayments.signum() > 0 ? '-' : '') + #numbers.formatDecimal(financial.supplierPayments ?: 0, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</td>
+                                    <td class="small text-muted">Thanh toán phiếu nhập kho / công nợ nhà cung cấp trong kỳ</td>
                                 </tr>
                                 <tr class="table-light">
                                     <td class="fw-bold text-uppercase">7. Dòng tiền ròng toàn cơ sở sau chi NCC (= 5 - 6)</td>

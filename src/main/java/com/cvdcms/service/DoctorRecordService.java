@@ -44,6 +44,8 @@ public class DoctorRecordService {
     private final PatientAuditRepository auditRepository;
     @Autowired(required = false)
     private PatientOverviewService overviewService;
+    @Autowired(required = false)
+    private InvoiceRepository invoiceRepository;
 
     public DoctorRecordService(UserRepository users, StaffProfileRepository staffProfiles,
             DoctorRecordRepository profiles, PatientVisitReadRepository visits,
@@ -171,9 +173,39 @@ public class DoctorRecordService {
         String term = query == null || query.isBlank() ? null : query.trim();
         String state = status == null || status.isBlank() ? null : status.trim();
         int safeSize = (size == 10 || size == 25 || size == 50 || size == 100) ? size : 10;
-        return profiles.search(allowed, branchId, dob, state, term,
-                PageRequest.of(Math.max(0, page), safeSize, Sort.by(Sort.Direction.DESC, "profileId")))
-                .map(PatientView::from);
+        Page<PatientProfile> pageResult = profiles.search(allowed, branchId, dob, state, term,
+                PageRequest.of(Math.max(0, page), safeSize, Sort.by(Sort.Direction.DESC, "profileId")));
+        Map<Long, String> paymentMap = resolvePaymentStatusMap(pageResult.getContent());
+        return pageResult.map(p -> PatientView.from(p, paymentMap.get(p.getProfileId())));
+    }
+
+    private Map<Long, String> resolvePaymentStatusMap(List<PatientProfile> list) {
+        if (invoiceRepository == null || list == null || list.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> ids = list.stream().map(PatientProfile::getProfileId).filter(Objects::nonNull).toList();
+        if (ids.isEmpty()) return Map.of();
+        Map<Long, String> result = new HashMap<>();
+        try {
+            List<Object[]> rows = invoiceRepository.summarizeActiveInvoicePaymentByProfileIds(ids);
+            if (rows != null) {
+                for (Object[] r : rows) {
+                    if (r == null || r.length < 3 || r[0] == null) continue;
+                    Long pid = ((Number) r[0]).longValue();
+                    long totalCount = r[1] != null ? ((Number) r[1]).longValue() : 0L;
+                    long debtCount = r[2] != null ? ((Number) r[2]).longValue() : 0L;
+                    if (totalCount <= 0) {
+                        result.put(pid, "Chưa có DV");
+                    } else if (debtCount > 0) {
+                        result.put(pid, "Chưa TT hết");
+                    } else {
+                        result.put(pid, "Đã TT hết");
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return result;
     }
 
     public PatientView get(HttpSession session, Long id) {
@@ -188,7 +220,8 @@ public class DoctorRecordService {
             if (!preferredOk && !visitInScope)
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        return PatientView.from(profile);
+        Map<Long, String> paymentMap = resolvePaymentStatusMap(List.of(profile));
+        return PatientView.from(profile, paymentMap.get(profile.getProfileId()));
     }
 
     public List<Branch> allowedBranches(HttpSession session) {

@@ -696,8 +696,16 @@ public class InvoiceServiceImpl implements InvoiceService {
         preview.setMaxPointsAllowed(Math.min(walletPoints, maxPointsForInvoice));
 
         preview.setTotalDiscountAmount(benefit.totalDiscount);
-        preview.setTotalAmount(benefit.netAmount.add(totalMedicine).setScale(2, RoundingMode.HALF_UP));
-        preview.setPointsEarnable(benefit.netAmount.divide(new BigDecimal("10000"), 0, RoundingMode.DOWN).intValue());
+        BigDecimal finalTotalAmount = benefit.netAmount.add(totalMedicine).setScale(2, RoundingMode.HALF_UP);
+        preview.setTotalAmount(finalTotalAmount);
+        BigDecimal spendPerPoint = new BigDecimal("10000");
+        if (patientOpt.isPresent()
+                && patientOpt.get().getMembershipTier() != null
+                && patientOpt.get().getMembershipTier().getSpendPerPoint() != null
+                && patientOpt.get().getMembershipTier().getSpendPerPoint().compareTo(BigDecimal.ZERO) > 0) {
+            spendPerPoint = patientOpt.get().getMembershipTier().getSpendPerPoint();
+        }
+        preview.setPointsEarnable(finalTotalAmount.divide(spendPerPoint, 0, RoundingMode.DOWN).intValue());
 
         return preview;
     }

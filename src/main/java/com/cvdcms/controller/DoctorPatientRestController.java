@@ -988,6 +988,9 @@ public class DoctorPatientRestController {
         boolean isBookedOnTime = Boolean.TRUE.equals(v.getIsBookedAndOnTime())
                 && (v.getAppointmentId() != null || v.getVisitType() == VisitType.APPOINTMENT);
         String priorityReason = turnInfo != null ? turnInfo.priorityReason() : null;
+        boolean isFlexibleBooked = !isBookedOnTime
+                && (v.getAppointmentId() != null || v.getVisitType() == VisitType.APPOINTMENT)
+                && priorityReason != null && priorityReason.toLowerCase(Locale.ROOT).contains("linh hoạt");
         int priorityRank;
         String priorityLabel;
         boolean isEarlyWaiting = queueCoordinator != null
@@ -996,9 +999,9 @@ public class DoctorPatientRestController {
         if (isEmergency) {
             priorityRank = 1;
             priorityLabel = "Ưu tiên 1 · Cấp cứu";
-        } else if (isBookedOnTime) {
+        } else if (isBookedOnTime || isFlexibleBooked) {
             priorityRank = 2;
-            priorityLabel = "Ưu tiên 2 · Lịch hẹn đúng giờ";
+            priorityLabel = isFlexibleBooked ? "Ưu tiên 2 · Lịch hẹn đúng ca (Linh động)" : "Ưu tiên 2 · Lịch hẹn đúng giờ";
         } else if (v.getAppointmentId() == null && v.getVisitType() != VisitType.APPOINTMENT) {
             priorityRank = 3;
             priorityLabel = "Ưu tiên 3 · Vãng lai (Walk-in)";

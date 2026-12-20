@@ -428,7 +428,7 @@
                                                 <label for="pointsToRedeem" class="inv-field-label m-0">Đổi điểm</label>
                                                 <span class="inv-pill inv-pill-cyan py-0 px-2" style="font-size: 11px;"
                                                       th:if="${loyaltyWallet != null}"
-                                                      th:text="${loyaltyWallet.currentPoints} + ' đ'">0 đ</span>
+                                                      th:text="${loyaltyWallet.currentPoints} + ' điểm'">0 điểm</span>
                                             </div>
                                             <div class="input-group input-group-sm">
                                                 <input type="number" id="pointsToRedeem" name="pointsToRedeem"
@@ -958,7 +958,7 @@
             document.getElementById('lblPromoDiscount').textContent = '-0 đ';
             document.getElementById('lblPointDiscount').textContent = '-0 đ';
             document.getElementById('lblFinalPay').textContent = formatMoney(total);
-            document.getElementById('lblPointsEarnable').textContent = '+' + Math.floor((clientServiceTotal || 0) / 10000) + ' điểm';
+            document.getElementById('lblPointsEarnable').textContent = '+' + Math.floor(total / 10000) + ' điểm';
         }
 
         async function triggerRecalculate() {

@@ -1256,8 +1256,20 @@
                                         <span th:case="'Website'" class="source-tag website">
                                             <i class="bi bi-globe"></i> Website
                                         </span>
+                                        <span th:case="'Đặt lịch Online'" class="source-tag website">
+                                            <i class="bi bi-calendar-check"></i> Đặt lịch Online
+                                        </span>
+                                        <span th:case="'Tại quầy'" class="source-tag walkin">
+                                            <i class="bi bi-building"></i> Tại quầy
+                                        </span>
+                                        <span th:case="'Zalo'" class="source-tag facebook">
+                                            <i class="bi bi-chat-dots"></i> Zalo
+                                        </span>
+                                        <span th:case="'Điện thoại'" class="source-tag referral">
+                                            <i class="bi bi-telephone"></i> Điện thoại
+                                        </span>
                                         <span th:case="*" class="source-tag walkin">
-                                            <i class="bi bi-person"></i> Vãng lai
+                                            <i class="bi bi-person"></i> <span th:text="${patient.customerSourceDisplay}">Vãng lai</span>
                                         </span>
                                     </td>
 
@@ -1601,10 +1613,14 @@
                                 <label class="form-label fw-bold small text-secondary">Nguồn tiếp nhận</label>
                                 <select class="form-select rounded-3" id="editCustomerSource">
                                     <option value="Vãng lai">Vãng lai</option>
+                                    <option value="Đặt lịch Online">Đặt lịch Online</option>
+                                    <option value="Tại quầy">Tại quầy</option>
                                     <option value="Facebook">Facebook</option>
                                     <option value="Google">Google</option>
                                     <option value="Giới thiệu">Giới thiệu</option>
                                     <option value="Website">Website</option>
+                                    <option value="Zalo">Zalo</option>
+                                    <option value="Điện thoại">Điện thoại</option>
                                     <option value="Khác">Khác</option>
                                 </select>
                             </div>

@@ -227,7 +227,7 @@
             </div>
 
             <!-- 1. THANH DẪN HƯỚNG QUY TRÌNH TIẾP ĐÓN THỐNG NHẤT -->
-            <nav th:replace="~{fragments/reception-ui :: stepper('checkin', ${dashboard.branchId}, ${(dashboard.appointments != null ? dashboard.appointments.size() : 0) + (dashboard.visits != null ? dashboard.visits.size() : 0)})}"></nav>
+            <nav th:replace="~{fragments/reception-ui :: stepper('checkin', ${dashboard.branchId}, ${(dashboard.appointments != null ? #lists.size(dashboard.appointments.?[status.name() != 'CHECKED_IN']) : 0) + (dashboard.visits != null ? dashboard.visits.size() : 0)})}"></nav>
 
             <!-- 2. FLASH SUCCESS NOTIFICATION ACTION BAR -->
             <div th:if="${notice}" class="alert alert-success alert-dismissible fade show d-flex align-items-center justify-content-between gap-3 shadow-sm rounded-4 p-3 mb-3 border-0 bg-success-subtle text-success-emphasis" role="alert">
@@ -826,12 +826,15 @@
                                         </div>
                                         <div class="small text-muted mb-2">
                                             <i class="bi bi-telephone text-primary me-1"></i><span th:text="${a.patient != null ? a.patient.phone : ''}"></span> &middot;
-                                            <i class="bi bi-clock text-primary me-1"></i>Giờ hẹn: <span class="fw-bold text-dark" th:text="${a.expectedTime}"></span> &middot;
+                                            <i class="bi bi-clock text-primary me-1"></i>Giờ hẹn: <span class="fw-bold text-dark" th:text="${a.expectedTime != null ? a.expectedTime : 'Linh động theo ca'}"></span> &middot;
                                             <i class="bi bi-stethoscope text-primary me-1"></i><span th:text="${a.doctorName != null ? a.doctorName : 'BS linh hoạt'}"></span>
                                         </div>
                                         <!-- Trạng thái Grace Period (<=15p / 16-45p Standby / >45p NO_SHOW) -->
                                         <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
-                                            <span th:if="${a.lateMinutes <= 15}" class="badge bg-success-subtle text-success border border-success-subtle">
+                                            <span th:if="${a.expectedTime == null}" class="badge bg-success-subtle text-success border border-success-subtle">
+                                                <i class="bi bi-check-circle me-1"></i>Linh động theo ca · Tiếp đón đúng ca đã đặt
+                                            </span>
+                                            <span th:if="${a.expectedTime != null and a.lateMinutes <= 15}" class="badge bg-success-subtle text-success border border-success-subtle">
                                                 <i class="bi bi-check-circle me-1"></i>Đúng giờ (≤ 15p) · Giữ nguyên slot khám
                                             </span>
                                             <span th:if="${a.lateMinutes > 15 and a.lateMinutes <= 45}" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">

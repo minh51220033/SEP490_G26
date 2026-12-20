@@ -44,6 +44,8 @@ public class PatientService {
     private final MedicalAttachmentRepository attachments;
     @Autowired(required = false)
     private PatientOverviewService overviewService;
+    @Autowired(required = false)
+    private InvoiceRepository invoiceRepository;
 
     public PatientService(PatientAccess access, ReceptionPatientRepository profiles,
                           PatientSearchRepository search, PatientVisitReadRepository visits,
@@ -97,15 +99,47 @@ public class PatientService {
         int safeSize = Math.min(100, Math.max(1, size));
         String term = blankToNull(query);
         String state = blankToNull(status);
-        return search.search(selectedBranchId, term, dob, state,
-                PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "profileId")))
-                .map(PatientView::from);
+        Page<PatientProfile> pageResult = search.search(selectedBranchId, term, dob, state,
+                PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "profileId")));
+        Map<Long, String> paymentMap = resolvePaymentStatusMap(pageResult.getContent());
+        return pageResult.map(p -> PatientView.from(p, paymentMap.get(p.getProfileId())));
+    }
+
+    private Map<Long, String> resolvePaymentStatusMap(List<PatientProfile> list) {
+        if (invoiceRepository == null || list == null || list.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> ids = list.stream().map(PatientProfile::getProfileId).filter(Objects::nonNull).toList();
+        if (ids.isEmpty()) return Map.of();
+        Map<Long, String> result = new HashMap<>();
+        try {
+            List<Object[]> rows = invoiceRepository.summarizeActiveInvoicePaymentByProfileIds(ids);
+            if (rows != null) {
+                for (Object[] r : rows) {
+                    if (r == null || r.length < 3 || r[0] == null) continue;
+                    Long pid = ((Number) r[0]).longValue();
+                    long totalCount = r[1] != null ? ((Number) r[1]).longValue() : 0L;
+                    long debtCount = r[2] != null ? ((Number) r[2]).longValue() : 0L;
+                    if (totalCount <= 0) {
+                        result.put(pid, "Chưa có DV");
+                    } else if (debtCount > 0) {
+                        result.put(pid, "Chưa TT hết");
+                    } else {
+                        result.put(pid, "Đã TT hết");
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return result;
     }
 
     @Transactional(readOnly = true)
     public PatientView get(HttpSession session, Long id) {
         var scope = access.require(session);
-        return PatientView.from(visibleProfile(scope, id));
+        PatientProfile profile = visibleProfile(scope, id);
+        Map<Long, String> paymentMap = resolvePaymentStatusMap(List.of(profile));
+        return PatientView.from(profile, paymentMap.get(profile.getProfileId()));
     }
 
     @Transactional(readOnly = true)
