@@ -388,6 +388,8 @@ public class StaffController {
         addLayoutAttributes(session, model);
         StaffFormDTO form = new StaffFormDTO();
         if (userId != null) {
+            User actor = getSessionUser(session);
+            boolean sysAdmin = isSystemAdmin(session);
             userRepository.findById(userId).ifPresent(u -> {
                 if (com.cvdcms.security.RbacCatalog.isRootAdmin(u)) {
                     throw new ResponseStatusException(HttpStatus.FORBIDDEN,
@@ -396,6 +398,11 @@ public class StaffController {
                 if (com.cvdcms.security.RbacCatalog.isAdmin(u) && !isRootAdmin(session)) {
                     throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                             "Chỉ Admin tổng mới có quyền tạo hồ sơ nhân sự cho Admin phụ.");
+                }
+                if (!sysAdmin && actor != null && u.getBranch() != null
+                        && !branchService.canUserAccessBranch(actor.getUserId(), u.getBranch().getBranchId())) {
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                            "Tài khoản này có cơ sở chính thuộc chi nhánh khác. Chỉ Admin cơ sở chính mới có quyền khởi tạo hồ sơ nhân sự.");
                 }
                 form.setUserId(u.getUserId());
                 form.setEmail(u.getEmail());
@@ -430,6 +437,15 @@ public class StaffController {
                     && !branchService.canUserAccessBranch(actor.getUserId(), form.getBranchId())) {
                 throw new IllegalArgumentException(
                         "Bạn chỉ được phép tạo nhân sự thuộc các cơ sở trong phạm vi quản lý của mình.");
+            }
+            if (!isSystemAdmin(session) && actor != null && form.getUserId() != null) {
+                userRepository.findById(form.getUserId()).ifPresent(u -> {
+                    if (u.getBranch() != null
+                            && !branchService.canUserAccessBranch(actor.getUserId(), u.getBranch().getBranchId())) {
+                        throw new IllegalArgumentException(
+                                "Tài khoản này có cơ sở chính thuộc chi nhánh khác. Chỉ Admin cơ sở chính mới có quyền khởi tạo hồ sơ nhân sự.");
+                    }
+                });
             }
             StaffProfile saved = staffService.createStaff(form, isRootAdmin(session));
             redirectAttributes.addFlashAttribute("successMessage",
