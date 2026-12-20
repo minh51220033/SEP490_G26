@@ -1209,9 +1209,9 @@
 
                                     <!-- 4. G.T -->
                                     <td class="text-center" data-col="gender">
-                                        <span th:if="${patient.gender == 'Nữ' or patient.gender == 'Female'}"
+                                        <span th:if="${patient.genderShort == 'N'}"
                                             class="gender-pill female" title="Nữ">N</span>
-                                        <span th:unless="${patient.gender == 'Nữ' or patient.gender == 'Female'}"
+                                        <span th:unless="${patient.genderShort == 'N'}"
                                             class="gender-pill male" title="Nam">M</span>
                                     </td>
 

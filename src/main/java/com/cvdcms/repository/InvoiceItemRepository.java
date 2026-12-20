@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -54,6 +55,30 @@ public interface InvoiceItemRepository extends JpaRepository<InvoiceItem, Long> 
         """)
     boolean existsByPerformedIdAndInvoiceNotCancelledInternal(
             @Param("performedId") Long performedId,
+            @Param("cancelledStatus") InvoicePaymentStatus cancelledStatus
+    );
+
+    @Query("""
+        SELECT ii FROM InvoiceItem ii
+        JOIN FETCH ii.invoice inv
+        JOIN FETCH ii.performedService ps
+        JOIN FETCH ps.planItem pli
+        JOIN FETCH pli.plan pl
+        WHERE inv.invoiceId = :invoiceId
+        """)
+    List<InvoiceItem> findWithPlanDetailsByInvoiceId(@Param("invoiceId") Long invoiceId);
+
+    @Query("""
+        SELECT ii FROM InvoiceItem ii
+        JOIN FETCH ii.invoice inv
+        JOIN FETCH ii.performedService ps
+        JOIN FETCH ps.planItem pli
+        JOIN FETCH pli.plan pl
+        WHERE pl.planId IN :planIds
+          AND inv.paymentStatus <> :cancelledStatus
+        """)
+    List<InvoiceItem> findActivePlanInvoiceItems(
+            @Param("planIds") Collection<Long> planIds,
             @Param("cancelledStatus") InvoicePaymentStatus cancelledStatus
     );
 

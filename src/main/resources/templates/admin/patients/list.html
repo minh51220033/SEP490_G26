@@ -130,7 +130,7 @@
                             <small class="text-muted font-monospace" th:title="${p.code}" th:text="${p.code}">BN0001</small>
                         </td>
                         <td data-column-key="gender">
-                            <span class="badge bg-light text-dark border" th:text="${p.gender}">Nam</span>
+                            <span class="badge bg-light text-dark border" th:text="${p.genderDisplay}">Nam</span>
                         </td>
                         <td data-column-key="dob" th:text="${p.dob != null ? #temporals.format(p.dob, 'dd/MM/yyyy') : '—'}">01/01/1990</td>
                         <td data-column-key="phone">

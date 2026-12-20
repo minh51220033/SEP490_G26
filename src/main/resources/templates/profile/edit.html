@@ -215,7 +215,7 @@
                         </div>
                         <div class="pe-tile">
                             <div class="pe-tile-label"><i class="bi bi-gender-ambiguous text-primary"></i> Giới tính</div>
-                            <div class="pe-tile-val" th:text="${profileGender != null ? profileGender : 'Chưa cập nhật'}">Nữ</div>
+                            <div class="pe-tile-val" th:text="${profileGender == 'MALE' or profileGender == 'Nam' ? 'Nam' : (profileGender == 'FEMALE' or profileGender == 'Nữ' ? 'Nữ' : (profileGender == 'OTHER' or profileGender == 'Khác' ? 'Khác' : (profileGender != null and !#strings.isEmpty(profileGender) ? profileGender : 'Chưa cập nhật')))}">Nữ</div>
                         </div>
                         <div class="pe-tile">
                             <div class="pe-tile-label"><i class="bi bi-calendar-check text-primary"></i> Ngày vào làm</div>
@@ -529,7 +529,7 @@
                                     <div class="pe-tile-label"><i class="bi bi-gender-ambiguous text-primary"></i> Giới
                                         tính</div>
                                     <div class="pe-tile-val"
-                                        th:text="${profileGender != null ? profileGender : 'Chưa cập nhật'}">Nữ</div>
+                                        th:text="${profileGender == 'MALE' or profileGender == 'Nam' ? 'Nam' : (profileGender == 'FEMALE' or profileGender == 'Nữ' ? 'Nữ' : (profileGender == 'OTHER' or profileGender == 'Khác' ? 'Khác' : (profileGender != null and !#strings.isEmpty(profileGender) ? profileGender : 'Chưa cập nhật')))}">Nữ</div>
                                 </div>
                                 <div class="pe-tile">
                                     <div class="pe-tile-label"><i class="bi bi-calendar-check text-primary"></i> Ngày

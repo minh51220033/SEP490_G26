@@ -55,7 +55,7 @@
                             <div class="d-flex align-items-center gap-2 flex-wrap">
                                 <h4 class="fw-bold m-0 text-dark" th:text="${patient.fullName}">Nguyễn Văn An</h4>
                                 <span class="badge bg-primary-subtle text-primary border" th:text="${patient.code}">BN000101</span>
-                                <span class="badge bg-light text-dark border" th:text="${patient.gender}">Nam</span>
+                                <span class="badge bg-light text-dark border" th:text="${patient.genderDisplay}">Nam</span>
                             </div>
                             <small class="text-muted" th:text="'Hồ sơ tạo ngày: ' + (${patient.createdAt != null ? #temporals.format(patient.createdAt, 'dd/MM/yyyy') : '—'})">Ngày tạo</small>
                         </div>
@@ -292,11 +292,11 @@
                                     </div>
                                     <div class="info-row"><span class="info-label">Mã bệnh nhân</span><span class="info-val text-primary" th:text="${patient.code}">BN0001</span></div>
                                     <div class="info-row"><span class="info-label">Họ và tên</span><span class="info-val" th:text="${patient.fullName}">Nguyễn Văn A</span></div>
-                                    <div class="info-row"><span class="info-label">Giới tính</span><span class="info-val" th:text="${patient.gender}">Nam</span></div>
+                                    <div class="info-row"><span class="info-label">Giới tính</span><span class="info-val" th:text="${patient.genderDisplay}">Nam</span></div>
                                     <div class="info-row"><span class="info-label">Ngày sinh</span><span class="info-val" th:text="${patient.dob != null ? #temporals.format(patient.dob, 'dd/MM/yyyy') : 'Chưa có'}">01/01/1990</span></div>
                                     <div class="info-row"><span class="info-label">Số CCCD / CMND</span><span class="info-val" th:text="${patient.idCardNumber ?: 'Chưa cập nhật'}">—</span></div>
                                     <div class="info-row"><span class="info-label">Bảo hiểm y tế</span><span class="info-val" th:text="${patient.healthInsuranceNumber ?: 'Chưa cập nhật'}">—</span></div>
-                                    <div class="info-row"><span class="info-label">Trạng thái</span><span class="badge bg-success" th:text="${patient.status}">ACTIVE</span></div>
+                                    <div class="info-row"><span class="info-label">Trạng thái</span><span class="badge" th:classappend="${patient.status == null or #strings.equalsIgnoreCase(patient.status, 'ACTIVE') ? 'bg-success' : 'bg-secondary'}" th:text="${patient.statusDisplay}">Đang hoạt động</span></div>
                                 </div>
                             </div>
 
@@ -459,7 +459,7 @@
                                         <div class="p-2 border rounded bg-light" th:each="plan : ${plans}">
                                             <div class="d-flex justify-content-between align-items-center">
                                                 <strong class="text-primary small" th:text="${plan.planName}">Niềng răng Invisalign</strong>
-                                                <span class="badge bg-info-subtle text-info border" th:text="${plan.status}">ACTIVE</span>
+                                                <span class="badge bg-info-subtle text-info border" th:text="${plan.statusLabel}">Đang điều trị</span>
                                             </div>
                                             <div class="small text-secondary mt-1" th:text="${plan.notes ?: 'Không có mô tả chi tiết'}">Giai đoạn điều chỉnh khớp cắn</div>
                                         </div>
@@ -504,7 +504,10 @@
                                     <td data-column-key="total" class="text-end fw-bold text-dark" th:text="${#numbers.formatDecimal(ps.finalPrice, 0, 'COMMA', 0, 'POINT')} + ' đ'">300.000 đ</td>
                                     <td data-column-key="doctor" class="small" th:text="${ps.doctor != null ? ps.doctor.fullName : '—'}">BS. Hoàng Huy</td>
                                     <td data-column-key="status" class="text-center">
-                                        <span class="badge bg-success-subtle text-success border border-success-subtle" th:text="${ps.status}">COMPLETED</span>
+                                        <span class="badge border"
+                                              th:with="psSt=${ps.status != null ? ps.status.name() : ''}"
+                                              th:classappend="${psSt == 'COMPLETED' ? 'bg-success-subtle text-success border-success-subtle' : (psSt == 'CANCELLED' ? 'bg-danger-subtle text-danger border-danger-subtle' : 'bg-warning-subtle text-warning border-warning-subtle')}"
+                                              th:text="${psSt == 'COMPLETED' ? 'Hoàn thành' : (psSt == 'IN_PROGRESS' ? 'Đang thực hiện' : (psSt == 'CANCELLED' ? 'Đã hủy' : 'Chưa xác định'))}">Hoàn thành</span>
                                     </td>
                                 </tr>
                                 </tbody>
@@ -624,14 +627,17 @@
                                 <tr th:each="app : ${appointments}">
                                     <td data-column-key="code" class="fw-bold text-primary" th:text="${app.appointmentCode}">AP123456</td>
                                     <td data-column-key="date" class="fw-semibold text-dark" th:text="${app.appointmentDate != null ? #temporals.format(app.appointmentDate, 'dd/MM/yyyy') : '—'}">01/01/2026</td>
-                                    <td data-column-key="time" th:text="${app.expectedTime != null ? app.expectedTime : (app.preferredSession != null ? app.preferredSession : 'Giờ hành chính')}">09:00</td>
+                                    <td data-column-key="time"
+                                        th:with="sess=${app.preferredSession != null ? #strings.toString(app.preferredSession) : ''}"
+                                        th:text="${app.expectedTime != null ? app.expectedTime : (sess == 'MORNING' ? 'Buổi sáng' : (sess == 'AFTERNOON' ? 'Buổi chiều' : (sess == 'EVENING' ? 'Buổi tối' : (sess != '' ? sess : 'Giờ hành chính'))))}">09:00</td>
                                     <td data-column-key="branch" class="text-secondary small" th:text="${app.branch != null ? app.branch.branchName : '—'}">Chi nhánh 1</td>
                                     <td data-column-key="doctor" class="small" th:text="${app.doctor != null ? app.doctor.fullName : 'Chưa phân BS'}">BS. Hoàng Huy</td>
                                     <td data-column-key="service" class="small" th:text="${app.service != null ? app.service.serviceName : 'Khám tổng quát'}">Khám &amp; Tư vấn</td>
                                     <td data-column-key="status" class="text-center">
                                         <span class="badge"
-                                              th:classappend="${app.status != null and app.status.name() == 'CONFIRMED' ? 'bg-success' : (app.status != null and app.status.name() == 'PENDING' ? 'bg-warning text-dark' : 'bg-secondary')}"
-                                              th:text="${app.status}">CONFIRMED</span>
+                                              th:with="appSt=${app.status != null ? app.status.name() : ''}"
+                                              th:classappend="${appSt == 'CONFIRMED' or appSt == 'COMPLETED' ? 'bg-success' : (appSt == 'PENDING' ? 'bg-warning text-dark' : (appSt == 'CHECKED_IN' ? 'bg-primary' : (appSt == 'CANCELLED' or appSt == 'NO_SHOW' ? 'bg-danger' : 'bg-secondary')))}"
+                                              th:text="${appSt == 'PENDING' ? 'Chờ xác nhận' : (appSt == 'CONFIRMED' ? 'Đã xác nhận' : (appSt == 'CHECKED_IN' ? 'Đã tiếp đón' : (appSt == 'COMPLETED' ? 'Hoàn thành' : (appSt == 'CANCELLED' ? 'Đã hủy' : (appSt == 'NO_SHOW' ? 'Không đến' : 'Chưa xác định')))))}">Đã xác nhận</span>
                                     </td>
                                     <td data-column-key="notes" class="small text-muted" th:text="${app.initialSymptoms ?: '—'}">—</td>
                                 </tr>
@@ -714,7 +720,10 @@
                                         <span class="text-secondary small" th:text="${pres.createdAt != null ? #temporals.format(pres.createdAt, 'dd/MM/yyyy HH:mm') : '—'}">01/01/2026</span>
                                         <span class="badge bg-secondary-subtle text-secondary" th:text="'BS: ' + ${pres.doctor != null ? pres.doctor.fullName : '—'}">BS Huy</span>
                                     </div>
-                                    <span class="badge bg-success" th:text="${pres.status}">PRESCRIBED</span>
+                                    <span class="badge"
+                                          th:with="presSt=${pres.status != null ? pres.status.name() : ''}"
+                                          th:classappend="${presSt == 'CANCELLED' ? 'bg-danger' : (presSt == 'PENDING' ? 'bg-warning text-dark' : (presSt == 'EXTERNAL_PURCHASE' ? 'bg-secondary' : 'bg-success'))}"
+                                          th:text="${presSt == 'PENDING' ? 'Chờ tiếp nhận' : (presSt == 'EXTERNAL_PURCHASE' ? 'Tự mua ngoài' : (presSt == 'CLINIC_PURCHASE_PARTIAL' ? 'Đã mua 1 phần' : (presSt == 'CLINIC_PURCHASE_COMPLETED' ? 'Đã mua đủ tại PK' : (presSt == 'DISPENSED' ? 'Đã cấp phát' : (presSt == 'CANCELLED' ? 'Đã hủy' : 'Đã kê đơn')))))}">Đã kê đơn</span>
                                 </div>
                                 <div class="p-3">
                                     <div class="small mb-2" th:if="${pres.diagnosisText != null}">

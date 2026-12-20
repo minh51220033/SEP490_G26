@@ -54,6 +54,10 @@ public class PaymentServiceImpl implements PaymentService {
     private org.springframework.context.ApplicationEventPublisher careEventPublisher;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cvdcms.service.ServiceCommissionService serviceCommissionService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private InvoiceItemRepository invoiceItemRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private TreatmentPlanRepository treatmentPlanRepository;
 
     @org.springframework.beans.factory.annotation.Autowired
     public PaymentServiceImpl(
@@ -322,6 +326,8 @@ public class PaymentServiceImpl implements PaymentService {
             savedPayment = payment;
         }
 
+        java.util.Map<Long, BigDecimal> planSettledBefore = snapshotPlanSettledAmountsForInvoice(invoice.getInvoiceId());
+
         if (paymentAllocationService != null) {
             paymentAllocationService.allocatePayment(savedPayment, request.getAmount());
         }
@@ -348,6 +354,8 @@ public class PaymentServiceImpl implements PaymentService {
         }
         invoiceRepository.save(invoice);
 
+        syncTreatmentPlansAfterInvoiceChange(invoice.getInvoiceId(), planSettledBefore);
+
         SystemAuditLog auditLog = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
                 invoice,
                 "PAYMENT",
@@ -358,7 +366,9 @@ public class PaymentServiceImpl implements PaymentService {
                 oldPaid,
                 newPaid,
                 "Thanh toán hóa đơn (" + savedPayment.getPaymentCode() + ")",
-                "Phương thức: " + savedPayment.getPaymentMethod() + ", Số tiền: " + savedPayment.getAmount() + " đ, Nợ còn lại: " + invoice.getRemainingDebt() + " đ",
+                "Phương thức: " + formatPaymentMethodLabel(savedPayment.getPaymentMethod())
+                        + ", Số tiền: " + formatVndAmount(savedPayment.getAmount())
+                        + " đ, Nợ còn lại: " + formatVndAmount(invoice.getRemainingDebt()) + " đ",
                 cashier
         );
         invoiceAuditLogRepository.save(auditLog);
@@ -709,5 +719,189 @@ public class PaymentServiceImpl implements PaymentService {
             case POS_CARD -> List.of(FinancialPaymentMethod.CARD);
             case DEPOSIT_WALLET -> List.of(FinancialPaymentMethod.WALLET_DEPOSIT);
         };
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Map<Long, BigDecimal> snapshotPlanSettledAmountsForInvoice(Long invoiceId) {
+        if (invoiceId == null || invoiceItemRepository == null) {
+            return java.util.Collections.emptyMap();
+        }
+        List<InvoiceItem> planItems = invoiceItemRepository.findWithPlanDetailsByInvoiceId(invoiceId);
+        if (planItems == null || planItems.isEmpty()) {
+            return java.util.Collections.emptyMap();
+        }
+        java.util.Map<Long, BigDecimal> map = new java.util.LinkedHashMap<>();
+        for (InvoiceItem ii : planItems) {
+            TreatmentPlan plan = (ii.getPerformedService() != null && ii.getPerformedService().getPlanItem() != null)
+                    ? ii.getPerformedService().getPlanItem().getPlan() : null;
+            if (plan == null || plan.getPlanId() == null || plan.getStatus() == TreatmentPlanStatus.CANCELLED) {
+                continue;
+            }
+            BigDecimal settled = computeSettledAmountForPlanItem(ii);
+            map.merge(plan.getPlanId(), settled, BigDecimal::add);
+        }
+        return map;
+    }
+
+    @Override
+    public void syncTreatmentPlansAfterInvoiceChange(Long invoiceId, java.util.Map<Long, BigDecimal> settledBefore) {
+        if (invoiceId == null || invoiceItemRepository == null || treatmentPlanRepository == null) {
+            return;
+        }
+        java.util.Map<Long, BigDecimal> settledAfter = snapshotPlanSettledAmountsForInvoice(invoiceId);
+        java.util.Set<Long> affectedPlanIds = new java.util.LinkedHashSet<>();
+        if (settledBefore != null) {
+            affectedPlanIds.addAll(settledBefore.keySet());
+        }
+        affectedPlanIds.addAll(settledAfter.keySet());
+        if (affectedPlanIds.isEmpty()) {
+            return;
+        }
+        for (Long planId : affectedPlanIds) {
+            BigDecimal before = settledBefore != null ? settledBefore.getOrDefault(planId, BigDecimal.ZERO) : BigDecimal.ZERO;
+            BigDecimal after = settledAfter.getOrDefault(planId, BigDecimal.ZERO);
+            BigDecimal delta = after.subtract(before);
+            if (delta.compareTo(BigDecimal.ZERO) == 0) {
+                continue;
+            }
+            TreatmentPlan plan = treatmentPlanRepository.findByIdForUpdate(planId).orElse(null);
+            if (plan == null || plan.getStatus() == TreatmentPlanStatus.CANCELLED) {
+                continue;
+            }
+            BigDecimal currentPaid = plan.getTotalPaidAmount() != null ? plan.getTotalPaidAmount() : BigDecimal.ZERO;
+            BigDecimal updatedPaid = currentPaid.add(delta).max(BigDecimal.ZERO);
+            BigDecimal estimated = plan.getEstimatedCost();
+            if (estimated != null && estimated.compareTo(BigDecimal.ZERO) > 0 && updatedPaid.compareTo(estimated) > 0) {
+                updatedPaid = estimated;
+            }
+            plan.setTotalPaidAmount(updatedPaid);
+            recalculatePlanInstallments(plan);
+            treatmentPlanRepository.save(plan);
+        }
+    }
+
+    @Override
+    public void reconcileTreatmentPlansFromInvoices(List<TreatmentPlan> plans) {
+        if (plans == null || plans.isEmpty() || invoiceItemRepository == null || treatmentPlanRepository == null) {
+            return;
+        }
+        List<Long> planIds = plans.stream()
+                .filter(p -> p != null && p.getPlanId() != null && p.getStatus() != TreatmentPlanStatus.CANCELLED)
+                .map(TreatmentPlan::getPlanId)
+                .distinct()
+                .toList();
+        if (planIds.isEmpty()) {
+            return;
+        }
+        List<InvoiceItem> items = invoiceItemRepository.findActivePlanInvoiceItems(planIds, InvoicePaymentStatus.CANCELLED);
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        java.util.Map<Long, BigDecimal> settledByPlan = new java.util.LinkedHashMap<>();
+        for (InvoiceItem ii : items) {
+            TreatmentPlan plan = (ii.getPerformedService() != null && ii.getPerformedService().getPlanItem() != null)
+                    ? ii.getPerformedService().getPlanItem().getPlan() : null;
+            if (plan == null || plan.getPlanId() == null) {
+                continue;
+            }
+            BigDecimal settled = computeSettledAmountForPlanItem(ii);
+            if (settled.compareTo(BigDecimal.ZERO) > 0) {
+                settledByPlan.merge(plan.getPlanId(), settled, BigDecimal::add);
+            }
+        }
+        for (TreatmentPlan tp : plans) {
+            if (tp == null || tp.getPlanId() == null || tp.getStatus() == TreatmentPlanStatus.CANCELLED) {
+                continue;
+            }
+            BigDecimal settledFromInvoices = settledByPlan.getOrDefault(tp.getPlanId(), BigDecimal.ZERO);
+            BigDecimal currentPaid = tp.getTotalPaidAmount() != null ? tp.getTotalPaidAmount() : BigDecimal.ZERO;
+            if (settledFromInvoices.compareTo(currentPaid) > 0) {
+                BigDecimal estimated = tp.getEstimatedCost();
+                BigDecimal targetPaid = (estimated != null && estimated.compareTo(BigDecimal.ZERO) > 0
+                        && settledFromInvoices.compareTo(estimated) > 0)
+                        ? estimated : settledFromInvoices;
+                TreatmentPlan managed = treatmentPlanRepository.findByIdForUpdate(tp.getPlanId()).orElse(null);
+                if (managed != null && managed.getStatus() != TreatmentPlanStatus.CANCELLED) {
+                    BigDecimal managedPaid = managed.getTotalPaidAmount() != null ? managed.getTotalPaidAmount() : BigDecimal.ZERO;
+                    if (targetPaid.compareTo(managedPaid) > 0) {
+                        managed.setTotalPaidAmount(targetPaid);
+                        recalculatePlanInstallments(managed);
+                        treatmentPlanRepository.save(managed);
+                    }
+                }
+                tp.setTotalPaidAmount(targetPaid);
+                recalculatePlanInstallments(tp);
+            }
+        }
+    }
+
+    private BigDecimal computeSettledAmountForPlanItem(InvoiceItem ii) {
+        if (ii == null) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal paid = ii.getPaidAmount() != null ? ii.getPaidAmount() : BigDecimal.ZERO;
+        BigDecimal payable = ii.getPayableAmount() != null ? ii.getPayableAmount() : BigDecimal.ZERO;
+        BigDecimal gross = ii.getFinalAmount() != null ? ii.getFinalAmount() : payable;
+        if (gross.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO;
+        }
+        boolean itemFullyPaid = ii.getPaymentStatus() == InvoiceItemPaymentStatus.PAID
+                || (payable.compareTo(BigDecimal.ZERO) > 0 && paid.compareTo(payable) >= 0)
+                || (payable.compareTo(BigDecimal.ZERO) == 0
+                && ii.getInvoice() != null
+                && ii.getInvoice().getPaymentStatus() == InvoicePaymentStatus.PAID);
+        if (itemFullyPaid) {
+            return gross;
+        }
+        return paid.compareTo(BigDecimal.ZERO) > 0 ? paid.min(gross) : BigDecimal.ZERO;
+    }
+
+    private void recalculatePlanInstallments(TreatmentPlan plan) {
+        if (plan == null || plan.getInstallments() == null || plan.getInstallments().isEmpty()) {
+            return;
+        }
+        BigDecimal unallocated = plan.getTotalPaidAmount() != null ? plan.getTotalPaidAmount() : BigDecimal.ZERO;
+        LocalDate today = LocalDate.now();
+        for (com.cvdcms.entity.vo.TreatmentPlanInstallmentVO inst : plan.getInstallments()) {
+            BigDecimal expected = inst.getExpectedAmount() != null ? inst.getExpectedAmount() : BigDecimal.ZERO;
+            if (unallocated.compareTo(BigDecimal.ZERO) <= 0) {
+                inst.setPaidAmount(BigDecimal.ZERO);
+                inst.setStatus(inst.getExpectedDate() != null && inst.getExpectedDate().isBefore(today)
+                        ? TreatmentPlanInstallmentStatus.OVERDUE
+                        : TreatmentPlanInstallmentStatus.PENDING);
+            } else if (unallocated.compareTo(expected) >= 0) {
+                inst.setPaidAmount(expected);
+                inst.setStatus(TreatmentPlanInstallmentStatus.PAID);
+                unallocated = unallocated.subtract(expected);
+            } else {
+                inst.setPaidAmount(unallocated);
+                inst.setStatus(TreatmentPlanInstallmentStatus.PARTIAL);
+                unallocated = BigDecimal.ZERO;
+            }
+        }
+        if (unallocated.compareTo(BigDecimal.ZERO) > 0) {
+            com.cvdcms.entity.vo.TreatmentPlanInstallmentVO last = plan.getInstallments().get(plan.getInstallments().size() - 1);
+            last.setPaidAmount((last.getPaidAmount() != null ? last.getPaidAmount() : BigDecimal.ZERO).add(unallocated));
+        }
+    }
+
+    private static String formatPaymentMethodLabel(PaymentMethod method) {
+        if (method == null) {
+            return "Khác";
+        }
+        return switch (method) {
+            case CASH -> "Tiền mặt";
+            case BANK_TRANSFER -> "Chuyển khoản ngân hàng";
+            case POS_CARD -> "Thẻ POS";
+            case DEPOSIT_WALLET -> "Ví tạm ứng";
+        };
+    }
+
+    private static String formatVndAmount(BigDecimal amount) {
+        if (amount == null) {
+            return "0";
+        }
+        return String.format(java.util.Locale.US, "%,.0f", amount);
     }
 }

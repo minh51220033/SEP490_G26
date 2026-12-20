@@ -38,8 +38,17 @@ public record PatientView(
     public String getGenderShort() {
         if (gender == null) return "?";
         String g = gender.trim().toLowerCase();
-        if (g.startsWith("nữ") || g.startsWith("f") || g.contains("female")) return "N";
+        if (g.startsWith("nữ") || g.startsWith("nu") || g.startsWith("f") || g.contains("female")) return "N";
         return "M";
+    }
+
+    public String getGenderDisplay() {
+        if (gender == null || gender.isBlank()) return "Chưa cập nhật";
+        String g = gender.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("MALE".equals(g) || "NAM".equals(g) || "M".equals(g)) return "Nam";
+        if ("FEMALE".equals(g) || "NỮ".equals(g) || "NU".equals(g) || "F".equals(g)) return "Nữ";
+        if ("OTHER".equals(g) || "KHÁC".equals(g) || "KHAC".equals(g)) return "Khác";
+        return gender.trim();
     }
 
     public String getPaymentStatus() {

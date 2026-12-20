@@ -52,6 +52,36 @@ public class PatientOverviewDTO {
     private BigDecimal totalDebt = BigDecimal.ZERO;
     private int unpaidInvoicesCount = 0;
 
+    public String getGenderDisplay() {
+        if (gender == null || gender.isBlank()) {
+            return "Chưa cập nhật";
+        }
+        String g = gender.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("MALE".equals(g) || "NAM".equals(g) || "M".equals(g)) {
+            return "Nam";
+        }
+        if ("FEMALE".equals(g) || "NỮ".equals(g) || "NU".equals(g) || "F".equals(g)) {
+            return "Nữ";
+        }
+        if ("OTHER".equals(g) || "KHÁC".equals(g) || "KHAC".equals(g)) {
+            return "Khác";
+        }
+        return gender.trim();
+    }
+
+    public String getStatusDisplay() {
+        if (status == null || status.isBlank()) {
+            return "Đang hoạt động";
+        }
+        return switch (status.trim().toUpperCase(java.util.Locale.ROOT)) {
+            case "ACTIVE" -> "Đang hoạt động";
+            case "INACTIVE" -> "Ngưng hoạt động";
+            case "MERGED" -> "Đã gộp hồ sơ";
+            case "ARCHIVED" -> "Lưu trữ";
+            default -> status.trim();
+        };
+    }
+
     public static PatientOverviewDTO from(PatientProfile p, PatientDebtSummaryDTO debt) {
         if (p == null) return null;
         PatientOverviewDTO dto = new PatientOverviewDTO();

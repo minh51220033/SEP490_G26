@@ -2333,7 +2333,7 @@
                 }
 
                 // 5. Giới tính
-                if (filterState.advGender !== 'ALL' && v.gender !== filterState.advGender) {
+                if (filterState.advGender !== 'ALL' && normalizeGenderDisplay(v.gender) !== filterState.advGender) {
                     return false;
                 }
 
@@ -2827,11 +2827,23 @@
             `;
         }
 
+        function normalizeGenderDisplay(raw) {
+            if (!raw) return 'Khác';
+            const g = String(raw).trim().toUpperCase();
+            if (g === 'FEMALE' || g === 'NỮ' || g === 'NU' || g === 'F') return 'Nữ';
+            if (g === 'MALE' || g === 'NAM' || g === 'M') return 'Nam';
+            if (g === 'OTHER' || g === 'KHÁC' || g === 'KHAC') return 'Khác';
+            return String(raw).trim();
+        }
+
         function renderCellByColumnId(colId, v) {
             const firstLetter = v.fullName ? v.fullName.trim().charAt(0).toUpperCase() : 'B';
-            const genderHtml = v.gender === 'Nữ'
+            const genderLabel = normalizeGenderDisplay(v.gender);
+            const genderHtml = genderLabel === 'Nữ'
                 ? '<span class="badge rounded-pill" style="background:#ffe4e6;color:#e11d48;font-size:11.5px;"><i class="bi bi-gender-female"></i> Nữ</span>'
-                : '<span class="badge rounded-pill" style="background:#e0f2fe;color:#0284c7;font-size:11.5px;"><i class="bi bi-gender-male"></i> Nam</span>';
+                : (genderLabel === 'Nam'
+                    ? '<span class="badge rounded-pill" style="background:#e0f2fe;color:#0284c7;font-size:11.5px;"><i class="bi bi-gender-male"></i> Nam</span>'
+                    : `<span class="badge rounded-pill" style="background:#f1f5f9;color:#475569;font-size:11.5px;"><i class="bi bi-gender-ambiguous"></i> ${escapeHtml(genderLabel)}</span>`);
             const ageHtml = v.age ? `<span class="text-secondary fw-semibold">${v.age} tuổi</span>` : '';
 
             switch (colId) {
