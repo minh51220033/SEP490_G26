@@ -228,13 +228,7 @@ public class ReceptionService {
             visit.setNotes(visit.getNotes() == null ? "[ƯU TIÊN]" : "[ƯU TIÊN] · " + visit.getNotes());
         }
         visits.saveAndFlush(visit);
-        if (Boolean.TRUE.equals(appointment.getIsDoctorRequested()) && appointment.getDoctor() != null) {
-            visit.setPrimaryDoctor(appointment.getDoctor());
-            visits.saveAndFlush(visit);
-            if (examinations != null) {
-                examinations.ensureForAssignedVisit(visit.getVisitId());
-            }
-        }
+        assignDoctorOnAppointmentCheckIn(branch, visit, appointment, nowDateTime);
         storeKey(requestKey, visit);
 
         appointments.save(appointment);
@@ -353,13 +347,7 @@ public class ReceptionService {
             visit.setNotes(visit.getNotes() == null ? "[ƯU TIÊN]" : "[ƯU TIÊN] · " + visit.getNotes());
         }
         visits.saveAndFlush(visit);
-        if (Boolean.TRUE.equals(appointment.getIsDoctorRequested()) && appointment.getDoctor() != null) {
-            visit.setPrimaryDoctor(appointment.getDoctor());
-            visits.saveAndFlush(visit);
-            if (examinations != null) {
-                examinations.ensureForAssignedVisit(visit.getVisitId());
-            }
-        }
+        assignDoctorOnAppointmentCheckIn(branch, visit, appointment, nowDateTime);
         storeKey(requestKey, visit);
 
         appointments.save(appointment);
@@ -956,8 +944,23 @@ public class ReceptionService {
      * - Trễ > 45 phút sau expected_time -> quá hạn NO_SHOW, không cho check-in bằng lịch hẹn cũ (giải phóng ghế).
      */
     private boolean evaluateGracePeriodAndRejectExpired(Appointment appointment, LocalDateTime checkInTime) {
-        if (appointment.getExpectedTime() == null || appointment.getAppointmentDate() == null) {
+        if (appointment.getAppointmentDate() == null) {
             return false;
+        }
+        if (appointment.getExpectedTime() == null) {
+            // Lịch hẹn linh động cả ca: đúng ngày và nằm trong khung giờ ca đã đăng ký (cho phép đến sớm tối đa 15 phút) -> Đúng giờ (Priority 2)
+            if (!appointment.getAppointmentDate().equals(checkInTime.toLocalDate())) {
+                return false;
+            }
+            if (policyService != null && appointment.getBranch() != null && appointment.getPreferredSession() != null) {
+                var range = policyService.sessionRange(appointment.getBranch(), appointment.getPreferredSession());
+                if (range != null && range.start() != null && range.end() != null) {
+                    LocalTime checkTime = checkInTime.toLocalTime();
+                    LocalTime earliest = range.start().minusMinutes(com.cvdcms.service.AppointmentSlotService.GRACE_PERIOD_MINUTES);
+                    return !checkTime.isBefore(earliest) && !checkTime.isAfter(range.end());
+                }
+            }
+            return true;
         }
         LocalDateTime expectedDateTime = LocalDateTime.of(appointment.getAppointmentDate(), appointment.getExpectedTime());
         if (checkInTime.isAfter(expectedDateTime.plusMinutes(com.cvdcms.service.AppointmentSlotService.NO_SHOW_CUTOFF_MINUTES))) {
@@ -969,7 +972,80 @@ public class ReceptionService {
         return !checkInTime.isBefore(earliestOnTime) && !checkInTime.isAfter(latestOnTime);
     }
 
+    private void assignDoctorOnAppointmentCheckIn(Branch branch, Visit visit, Appointment appointment, LocalDateTime nowDateTime) {
+        if (appointment != null && Boolean.TRUE.equals(appointment.getIsDoctorRequested()) && appointment.getDoctor() != null) {
+            visit.setPrimaryDoctor(appointment.getDoctor());
+            fillRoomAndChairFromDoctorShiftIfMissing(branch, visit, appointment.getDoctor(), nowDateTime);
+            visits.saveAndFlush(visit);
+            if (examinations != null) {
+                examinations.ensureForAssignedVisit(visit.getVisitId());
+            }
+            return;
+        }
+        autoAssignDoctorOnCheckIn(branch, visit, appointment, nowDateTime);
+    }
+
+    private void fillRoomAndChairFromDoctorShiftIfMissing(Branch branch, Visit visit, StaffProfile doctor, LocalDateTime nowDateTime) {
+        if (staffShifts == null || branch == null || visit == null || doctor == null || doctor.getStaffId() == null) {
+            return;
+        }
+        if (visit.getRoomId() != null && visit.getChairId() != null) {
+            return;
+        }
+        try {
+            LocalDate day = nowDateTime.toLocalDate();
+            LocalTime now = nowDateTime.toLocalTime();
+            List<StaffShift> docShifts = staffShifts.findByStaffAndDateAndStatus(doctor.getStaffId(), day, "ACTIVE").stream()
+                    .filter(s -> s.getBranch() != null && Objects.equals(branch.getBranchId(), s.getBranch().getBranchId()))
+                    .filter(s -> s.getRoomResourceId() != null)
+                    .toList();
+            StaffShift activeShift = docShifts.stream()
+                    .filter(s -> s.getStartTime() != null && s.getEndTime() != null
+                            && !now.isBefore(s.getStartTime()) && !now.isAfter(s.getEndTime()))
+                    .sorted(Comparator.comparing((StaffShift s) -> !isShiftCheckedIn(s)))
+                    .findFirst()
+                    .orElse(docShifts.isEmpty() ? null : docShifts.get(0));
+            if (activeShift != null) {
+                if (visit.getRoomId() == null && activeShift.getRoomResourceId() != null) {
+                    visit.setRoomId(activeShift.getRoomResourceId());
+                }
+                if (visit.getChairId() == null && activeShift.getChairResourceId() != null) {
+                    visit.setChairId(activeShift.getChairResourceId());
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static boolean isShiftCheckedIn(StaffShift s) {
+        if (s == null) return false;
+        if ("CHECKED_IN".equalsIgnoreCase(s.getAttendanceStatus())) {
+            return true;
+        }
+        return s.getActualCheckIn() != null && s.getActualCheckOut() == null;
+    }
+
+    private static boolean matchesPreferredSession(StaffShift s, PreferredSession session) {
+        if (s == null || session == null || session == PreferredSession.ANY) {
+            return true;
+        }
+        ShiftCode code = s.getShiftCode();
+        if (code == ShiftCode.FULL_DAY) {
+            return true;
+        }
+        return switch (session) {
+            case MORNING -> code == ShiftCode.MORNING;
+            case AFTERNOON -> code == ShiftCode.AFTERNOON;
+            case EVENING -> code == ShiftCode.EVENING;
+            default -> true;
+        };
+    }
+
     private void autoAssignDoctorOnCheckIn(Branch branch, Visit visit, LocalDateTime nowDateTime) {
+        autoAssignDoctorOnCheckIn(branch, visit, null, nowDateTime);
+    }
+
+    private void autoAssignDoctorOnCheckIn(Branch branch, Visit visit, Appointment appointment, LocalDateTime nowDateTime) {
         if (staffShifts == null || branch == null || visit == null || visit.getPrimaryDoctor() != null) {
             return;
         }
@@ -978,64 +1054,63 @@ public class ReceptionService {
             LocalTime now = nowDateTime.toLocalTime();
             List<StaffShift> todaySchedules = staffShifts.findByBranchAndDateAndStatus(branch.getBranchId(), day, "ACTIVE");
             if (todaySchedules == null || todaySchedules.isEmpty()) {
+                fallbackAssignAppointmentDoctorIfPresent(branch, visit, appointment, nowDateTime);
                 return;
             }
             List<LeaveRequest> approvedLeaves = leaveRequests != null
                     ? leaveRequests.findApprovedOn(branch.getBranchId(), day, LeaveStatus.APPROVED)
                     : List.of();
             Long targetServiceId = null;
-            if (visit.getAppointmentId() != null) {
+            if (appointment != null && appointment.getService() != null) {
+                targetServiceId = appointment.getService().getServiceId();
+            } else if (visit.getAppointmentId() != null) {
                 targetServiceId = appointments.findById(visit.getAppointmentId())
                         .map(Appointment::getService)
                         .map(com.cvdcms.entity.Service::getServiceId)
                         .orElse(null);
             }
             boolean hasShiftRoomAssigns = todaySchedules.stream().anyMatch(s -> s.getRoomResourceId() != null);
-            Map<Long, StaffProfile> onDutyDoctors = new LinkedHashMap<>();
-            for (StaffShift s : todaySchedules) {
-                StaffProfile doc = s.getStaff();
-                if (doc == null || s.getStartTime() == null || s.getEndTime() == null) continue;
-                if (doc.getStatus() != null && doc.getStatus() != StaffStatus.ACTIVE) continue;
-                if (!doc.getActiveBranchIds(day).contains(branch.getBranchId())) continue;
-                boolean isDoc = com.cvdcms.security.RbacCatalog.hasRole(doc.getUser(), "DOCTOR", "BAC_SI")
-                        || (doc.getStaffCode() != null && doc.getStaffCode().toUpperCase(Locale.ROOT).startsWith("BS"));
-                if (!isDoc) continue;
-                if (now.isBefore(s.getStartTime()) || now.isAfter(s.getEndTime())) continue;
-                boolean onLeave = approvedLeaves.stream().anyMatch(l ->
-                        l.getStaff() != null && doc.getStaffId().equals(l.getStaff().getStaffId())
-                                && (l.getShiftCode() == null || l.getShiftCode() == s.getShiftCode()));
-                if (onLeave) continue;
-                if (hasShiftRoomAssigns) {
-                    if (s.getRoomResourceId() == null) continue;
-                    ClinicResource room = clinicResources != null
-                            ? clinicResources.findByResourceIdAndResourceType(s.getRoomResourceId(), ClinicResourceType.ROOM).orElse(null)
-                            : null;
-                    if (room != null && targetServiceId == null
-                            && (room.getRoomType() == RoomType.XRAY || room.getRoomType() == RoomType.LAB)) {
-                        continue;
-                    }
-                    if (room != null && targetServiceId != null && capabilityService != null
-                            && !capabilityService.doesRoomMatchServiceRequirement(room, targetServiceId)) {
-                        continue;
-                    }
-                }
-                if (capabilityService != null) {
-                    if (targetServiceId != null) {
-                        if (!capabilityService.checkDoctorServicePermission(branch.getBranchId(), doc.getStaffId(), targetServiceId).allowed()) {
-                            continue;
-                        }
-                    } else if (!capabilityService.canDoctorServeGeneralExamVisit(branch.getBranchId(), doc.getStaffId())) {
-                        continue;
-                    }
-                }
-                onDutyDoctors.putIfAbsent(doc.getStaffId(), doc);
+
+            Map<Long, StaffShift> onDutyShiftByDoctor = collectEligibleDoctorShifts(
+                    branch, day, todaySchedules, approvedLeaves, targetServiceId, hasShiftRoomAssigns,
+                    s -> s.getStartTime() != null && s.getEndTime() != null
+                            && !now.isBefore(s.getStartTime()) && !now.isAfter(s.getEndTime()));
+
+            if (onDutyShiftByDoctor.isEmpty() && appointment != null) {
+                LocalTime expectedTime = appointment.getExpectedTime();
+                PreferredSession prefSession = appointment.getPreferredSession();
+                onDutyShiftByDoctor = collectEligibleDoctorShifts(
+                        branch, day, todaySchedules, approvedLeaves, targetServiceId, hasShiftRoomAssigns,
+                        s -> {
+                            if (expectedTime != null && s.getStartTime() != null && s.getEndTime() != null
+                                    && !expectedTime.isBefore(s.getStartTime()) && !expectedTime.isAfter(s.getEndTime())) {
+                                return true;
+                            }
+                            return prefSession != null && prefSession != PreferredSession.ANY
+                                    && matchesPreferredSession(s, prefSession);
+                        });
             }
-            if (onDutyDoctors.isEmpty()) {
+
+            if (onDutyShiftByDoctor.isEmpty()) {
+                fallbackAssignAppointmentDoctorIfPresent(branch, visit, appointment, nowDateTime);
                 return;
             }
-            // Cân bằng tải dựa trên số ca đang chờ / đang khám trong ngày của từng bác sĩ (1 query)
+
+            // Ưu tiên nhóm bác sĩ đã chấm công vào ca (CHECKED_IN); nếu chưa ai chấm công thì vẫn phân theo lịch trực hợp lệ
+            Map<Long, StaffShift> checkedInPool = new LinkedHashMap<>();
+            for (Map.Entry<Long, StaffShift> entry : onDutyShiftByDoctor.entrySet()) {
+                if (isShiftCheckedIn(entry.getValue())) {
+                    checkedInPool.put(entry.getKey(), entry.getValue());
+                }
+            }
+            Map<Long, StaffShift> candidatePool = !checkedInPool.isEmpty() ? checkedInPool : onDutyShiftByDoctor;
+
+            // Cân bằng tải dựa trên số ca đang chờ / đang khám trong ngày của từng bác sĩ (ít người hơn được ưu tiên)
             Map<Long, Long> waitingCounts = new HashMap<>();
             for (Visit dayVisit : visits.forDay(branch.getBranchId(), day.atStartOfDay(), day.plusDays(1).atStartOfDay())) {
+                if (dayVisit.getVisitId() != null && dayVisit.getVisitId().equals(visit.getVisitId())) {
+                    continue;
+                }
                 if (dayVisit.getPrimaryDoctor() != null
                         && (dayVisit.getStatus() == VisitStatus.WAITING
                         || dayVisit.getStatus() == VisitStatus.IN_EXAM
@@ -1043,19 +1118,99 @@ public class ReceptionService {
                     waitingCounts.merge(dayVisit.getPrimaryDoctor().getStaffId(), 1L, Long::sum);
                 }
             }
-            StaffProfile chosen = onDutyDoctors.values().stream()
-                    .min(Comparator.comparingLong((StaffProfile d) -> waitingCounts.getOrDefault(d.getStaffId(), 0L))
-                            .thenComparingLong(StaffProfile::getStaffId))
+            StaffShift chosenShift = candidatePool.values().stream()
+                    .min(Comparator.comparingLong((StaffShift s) -> waitingCounts.getOrDefault(s.getStaff().getStaffId(), 0L))
+                            .thenComparingLong(s -> s.getStaff().getStaffId()))
                     .orElse(null);
-            if (chosen != null) {
+            if (chosenShift != null && chosenShift.getStaff() != null) {
+                StaffProfile chosen = chosenShift.getStaff();
                 visit.setPrimaryDoctor(chosen);
+                if (visit.getRoomId() == null && chosenShift.getRoomResourceId() != null) {
+                    visit.setRoomId(chosenShift.getRoomResourceId());
+                }
+                if (visit.getChairId() == null && chosenShift.getChairResourceId() != null) {
+                    visit.setChairId(chosenShift.getChairResourceId());
+                }
                 visits.saveAndFlush(visit);
+                if (appointment != null && appointment.getDoctor() == null) {
+                    appointment.setDoctor(chosen);
+                }
                 if (examinations != null) {
                     examinations.ensureForAssignedVisit(visit.getVisitId());
                 }
             }
         } catch (Exception ignored) {
             // Không làm gián đoạn luồng check-in nếu thiếu dữ liệu lịch trực chi tiết
+        }
+    }
+
+    private Map<Long, StaffShift> collectEligibleDoctorShifts(
+            Branch branch,
+            LocalDate day,
+            List<StaffShift> todaySchedules,
+            List<LeaveRequest> approvedLeaves,
+            Long targetServiceId,
+            boolean hasShiftRoomAssigns,
+            java.util.function.Predicate<StaffShift> timeMatcher) {
+        Map<Long, StaffShift> eligible = new LinkedHashMap<>();
+        for (StaffShift s : todaySchedules) {
+            StaffProfile doc = s.getStaff();
+            if (doc == null || s.getStartTime() == null || s.getEndTime() == null) continue;
+            if (doc.getStatus() != null && doc.getStatus() != StaffStatus.ACTIVE) continue;
+            if (!doc.getActiveBranchIds(day).contains(branch.getBranchId())) continue;
+            boolean isDoc = com.cvdcms.security.RbacCatalog.hasRole(doc.getUser(), "DOCTOR", "BAC_SI")
+                    || (doc.getStaffCode() != null && doc.getStaffCode().toUpperCase(Locale.ROOT).startsWith("BS"));
+            if (!isDoc) continue;
+            if (!timeMatcher.test(s)) continue;
+            boolean onLeave = approvedLeaves.stream().anyMatch(l ->
+                    l.getStaff() != null && doc.getStaffId().equals(l.getStaff().getStaffId())
+                            && (l.getShiftCode() == null || l.getShiftCode() == s.getShiftCode()));
+            if (onLeave) continue;
+            if (hasShiftRoomAssigns) {
+                if (s.getRoomResourceId() == null) continue;
+                ClinicResource room = clinicResources != null
+                        ? clinicResources.findByResourceIdAndResourceType(s.getRoomResourceId(), ClinicResourceType.ROOM).orElse(null)
+                        : null;
+                if (room != null && targetServiceId == null
+                        && (room.getRoomType() == RoomType.XRAY || room.getRoomType() == RoomType.LAB)) {
+                    continue;
+                }
+                if (room != null && targetServiceId != null && capabilityService != null) {
+                    if (!capabilityService.doesRoomMatchServiceRequirement(room, targetServiceId)) {
+                        continue;
+                    }
+                    Set<Long> restricted = capabilityService.resolveRestrictedRoomIds(branch.getBranchId(), doc.getStaffId(), targetServiceId);
+                    if (restricted != null && !restricted.contains(s.getRoomResourceId())) {
+                        continue;
+                    }
+                }
+            }
+            if (capabilityService != null) {
+                if (targetServiceId != null) {
+                    if (!capabilityService.checkDoctorServicePermission(branch.getBranchId(), doc.getStaffId(), targetServiceId).allowed()) {
+                        continue;
+                    }
+                } else if (!capabilityService.canDoctorServeGeneralExamVisit(branch.getBranchId(), doc.getStaffId())) {
+                    continue;
+                }
+            }
+            StaffShift existing = eligible.get(doc.getStaffId());
+            if (existing == null || (!isShiftCheckedIn(existing) && isShiftCheckedIn(s))) {
+                eligible.put(doc.getStaffId(), s);
+            }
+        }
+        return eligible;
+    }
+
+    private void fallbackAssignAppointmentDoctorIfPresent(Branch branch, Visit visit, Appointment appointment, LocalDateTime nowDateTime) {
+        if (appointment == null || appointment.getDoctor() == null || visit.getPrimaryDoctor() != null) {
+            return;
+        }
+        visit.setPrimaryDoctor(appointment.getDoctor());
+        fillRoomAndChairFromDoctorShiftIfMissing(branch, visit, appointment.getDoctor(), nowDateTime);
+        visits.saveAndFlush(visit);
+        if (examinations != null) {
+            examinations.ensureForAssignedVisit(visit.getVisitId());
         }
     }
 
@@ -1186,7 +1341,7 @@ public class ReceptionService {
                 && a.getService().getEstimatedDurationMinutes() > 0)
                 ? a.getService().getEstimatedDurationMinutes() : 30;
         int requiredDurationMin = Math.max(snapshotDuration, serviceDuration);
-        LocalTime sessionEnd = resolveSessionEndTime(a.getPreferredSession());
+        LocalTime sessionEnd = resolveSessionEndTime(a);
         long remainingSessionMin = 999L;
         if (a.getAppointmentDate() != null && a.getAppointmentDate().isEqual(today) && sessionEnd != null) {
             remainingSessionMin = Duration.between(LocalTime.now(CLINIC_ZONE), sessionEnd).toMinutes();
@@ -1200,6 +1355,49 @@ public class ReceptionService {
                 a.getDoctor() == null ? "Chưa chỉ định" : a.getDoctor().getFullName(),
                 a.getStatus(), UUID.randomUUID().toString(), lateMinutes, canRevert,
                 serviceName, requiredDurationMin, Math.max(0, remainingSessionMin), nearEndOfShiftOverflow);
+    }
+
+    private LocalTime resolveSessionEndTime(Appointment a) {
+        if (a == null) {
+            return LocalTime.of(17, 30);
+        }
+        PreferredSession session = a.getPreferredSession();
+        if (staffShifts != null && a.getAppointmentDate() != null) {
+            Long branchId = a.getBranch() != null ? a.getBranch().getBranchId() : null;
+            List<StaffShift> candidates = List.of();
+            if (a.getDoctor() != null && a.getDoctor().getStaffId() != null) {
+                candidates = staffShifts.findByStaffAndDateAndStatus(a.getDoctor().getStaffId(), a.getAppointmentDate(), "ACTIVE");
+            } else if (branchId != null) {
+                candidates = staffShifts.findByBranchAndDateAndStatus(branchId, a.getAppointmentDate(), "ACTIVE");
+            }
+            if (candidates != null && !candidates.isEmpty()) {
+                List<StaffShift> matching = candidates.stream()
+                        .filter(s -> s != null && s.getEndTime() != null)
+                        .filter(s -> branchId == null || s.getBranch() == null || branchId.equals(s.getBranch().getBranchId()))
+                        .filter(s -> matchesPreferredSession(s, session))
+                        .toList();
+                LocalTime expected = a.getExpectedTime();
+                if (expected != null) {
+                    Optional<LocalTime> exactEnd = matching.stream()
+                            .filter(s -> s.getStartTime() != null && !expected.isBefore(s.getStartTime()) && !expected.isAfter(s.getEndTime()))
+                            .map(StaffShift::getEndTime)
+                            .max(Comparator.naturalOrder());
+                    if (exactEnd.isPresent()) {
+                        return exactEnd.get();
+                    }
+                }
+                Optional<LocalTime> sessionMaxEnd = matching.stream()
+                        .map(StaffShift::getEndTime)
+                        .max(Comparator.naturalOrder());
+                if (sessionMaxEnd.isPresent()) {
+                    return sessionMaxEnd.get();
+                }
+            }
+        }
+        if (session == PreferredSession.EVENING && a.getBranch() != null && a.getBranch().getClosingTime() != null) {
+            return a.getBranch().getClosingTime();
+        }
+        return resolveSessionEndTime(session);
     }
 
     private LocalTime resolveSessionEndTime(com.cvdcms.entity.enums.PreferredSession session) {
@@ -1381,26 +1579,33 @@ public class ReceptionService {
                 || v.getVisitType() == VisitType.EMERGENCY
                 || (t != null && Boolean.TRUE.equals(t.getIsEmergency()));
         boolean isBookedOnTime = Boolean.TRUE.equals(v.getIsBookedAndOnTime());
-        boolean isPriority = isEmergency || isBookedOnTime
-                || (t != null && Boolean.TRUE.equals(t.getIsPriority()))
-                || (v.getNotes() != null && v.getNotes().contains("ƯU TIÊN"));
         boolean isEarlyWaiting = false;
         if (!isEmergency && !isBookedOnTime && v.getVisitType() == VisitType.APPOINTMENT) {
-            if (t != null && t.getPriorityReason() != null
-                    && t.getPriorityReason().toUpperCase(Locale.ROOT).contains("EARLY_WAITING")) {
-                isEarlyWaiting = true;
-            } else if (v.getAppointmentId() != null && v.getCheckInAt() != null) {
-                Appointment linkedAppt = appointmentById != null ? appointmentById.get(v.getAppointmentId()) : null;
+            Appointment linkedAppt = null;
+            if (v.getAppointmentId() != null) {
+                linkedAppt = appointmentById != null ? appointmentById.get(v.getAppointmentId()) : null;
                 if (linkedAppt == null && appointments != null) {
                     linkedAppt = appointments.findById(v.getAppointmentId()).orElse(null);
                 }
-                if (linkedAppt != null && linkedAppt.getExpectedTime() != null && linkedAppt.getAppointmentDate() != null) {
-                    LocalDateTime earlyCutoff = LocalDateTime.of(linkedAppt.getAppointmentDate(), linkedAppt.getExpectedTime())
-                            .minusMinutes(com.cvdcms.service.AppointmentSlotService.GRACE_PERIOD_MINUTES);
-                    isEarlyWaiting = v.getCheckInAt().isBefore(earlyCutoff);
-                }
+            }
+            boolean isFlexibleSessionAppt = (linkedAppt != null && linkedAppt.getExpectedTime() == null)
+                    || (t != null && t.getPriorityReason() != null
+                        && t.getPriorityReason().toLowerCase(Locale.ROOT).contains("linh hoạt"));
+            if (isFlexibleSessionAppt) {
+                isBookedOnTime = true;
+            } else if (t != null && t.getPriorityReason() != null
+                    && t.getPriorityReason().toUpperCase(Locale.ROOT).contains("EARLY_WAITING")) {
+                isEarlyWaiting = true;
+            } else if (v.getCheckInAt() != null && linkedAppt != null
+                    && linkedAppt.getExpectedTime() != null && linkedAppt.getAppointmentDate() != null) {
+                LocalDateTime earlyCutoff = LocalDateTime.of(linkedAppt.getAppointmentDate(), linkedAppt.getExpectedTime())
+                        .minusMinutes(com.cvdcms.service.AppointmentSlotService.GRACE_PERIOD_MINUTES);
+                isEarlyWaiting = v.getCheckInAt().isBefore(earlyCutoff);
             }
         }
+        boolean isPriority = isEmergency || isBookedOnTime
+                || (t != null && Boolean.TRUE.equals(t.getIsPriority()))
+                || (v.getNotes() != null && v.getNotes().contains("ƯU TIÊN"));
         boolean canRevert = v.getAppointmentId() != null && canRevertVisit(v);
         return new VisitRow(v.getVisitId(), v.getVisitCode(), patientRow(v.getPatientProfile()),
                 v.getVisitType(), v.getStatus(), v.getCheckInAt(), v.getInitialSymptoms(),

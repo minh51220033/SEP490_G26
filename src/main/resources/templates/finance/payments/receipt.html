@@ -181,7 +181,7 @@
         <!-- Thông tin công nợ hóa đơn sau thu -->
         <div th:if="${payment.invoice != null}" class="p-2 mb-3 bg-white rounded border d-flex justify-content-between align-items-center">
             <span class="small text-muted">
-                Tổng nợ hóa đơn hiện tại:
+                Tổng giá trị hóa đơn:
                 <strong class="text-dark" th:text="${#numbers.formatDecimal(payment.invoice.totalAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'"></strong>
                 | Đã thanh toán lũy kế:
                 <strong class="text-success" th:text="${#numbers.formatDecimal(payment.invoice.paidAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'"></strong>

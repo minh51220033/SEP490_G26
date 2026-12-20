@@ -45,7 +45,46 @@ public class EmrViewText {
             Map.entry("XRAY", "Phim X-Quang / CT"),
             Map.entry("PANORAMIC", "Phim toàn cảnh Panorama"),
             Map.entry("CEPHALOMETRIC", "Phim sọ nghiêng Cephalo"),
-            Map.entry("CT_CONEBEAM", "Phim CT ConeBeam 3D"));
+            Map.entry("CT_CONEBEAM", "Phim CT ConeBeam 3D"),
+            Map.entry("MALE", "Nam"),
+            Map.entry("FEMALE", "Nữ"),
+            Map.entry("CLINIC_PURCHASE_COMPLETED", "Đã mua đủ tại PK"),
+            Map.entry("CLINIC_PURCHASE_PARTIAL", "Đã mua 1 phần"),
+            Map.entry("EXTERNAL_PURCHASE", "Tự mua ngoài"),
+            Map.entry("DISPENSED", "Đã cấp phát"),
+            Map.entry("PRESCRIBED", "Đã kê đơn"));
+
+    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+    public String gender(Object value) {
+        if (value == null || value.toString().isBlank())
+            return "Chưa rõ";
+        String norm = value.toString().trim().toUpperCase(java.util.Locale.ROOT);
+        if ("MALE".equals(norm) || "M".equals(norm) || "NAM".equals(norm)) return "Nam";
+        if ("FEMALE".equals(norm) || "F".equals(norm) || "NỮ".equals(norm) || "NU".equals(norm)) return "Nữ";
+        if ("OTHER".equals(norm) || "KHÁC".equals(norm) || "KHAC".equals(norm)) return "Khác";
+        return value.toString().trim();
+    }
+
+    public String dateTime(Object value) {
+        if (value == null || value.toString().isBlank())
+            return "";
+        if (value instanceof java.time.LocalDateTime ldt) {
+            return ldt.format(DATE_TIME);
+        }
+        String raw = value.toString().trim();
+        try {
+            return java.time.LocalDateTime.parse(raw).format(DATE_TIME);
+        } catch (RuntimeException ex) {
+            if (raw.length() >= 16 && raw.charAt(10) == 'T') {
+                try {
+                    return java.time.LocalDateTime.parse(raw.substring(0, 16)).format(DATE_TIME);
+                } catch (RuntimeException ignored) {
+                }
+            }
+            return date(raw);
+        }
+    }
 
     public String date(Object value) {
         if (value == null || value.toString().isBlank())

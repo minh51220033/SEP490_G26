@@ -947,7 +947,13 @@ public class ClinicQueueCoordinatorService {
             }
         } else {
             if (!eligibleNow) {
-                bannerText = "Vui lòng chấm công vào ca trực (hoặc ca đã kết thúc) — " + waitingList.size() + " lượt chờ";
+                String unclosedPastShift = findUnclosedPastShiftLabel(branchId, doctor, today);
+                if (unclosedPastShift != null) {
+                    bannerText = "Bạn chưa check-out ca trước (" + unclosedPastShift
+                            + "). Vui lòng chấm công kết thúc ca cũ rồi check-in ca hiện tại — " + waitingList.size() + " lượt chờ";
+                } else {
+                    bannerText = "Vui lòng chấm công vào ca trực (hoặc ca đã kết thúc) — " + waitingList.size() + " lượt chờ";
+                }
             } else if (waitingBlockReason != null) {
                 bannerText = waitingBlockReason + " (" + waitingList.size() + " lượt chờ)";
             } else if (hasCallableWaiting) {
@@ -1063,6 +1069,12 @@ public class ClinicQueueCoordinatorService {
         boolean eligibleToCall = isDoctorEligibleToCallToday(branchId, doctor, today)
                 || (hasEmergencyWaitingOrCalled && hasCheckedInShiftToday(branchId, doctorId, today));
         if (!eligibleToCall) {
+            String unclosedPastShift = findUnclosedPastShiftLabel(branchId, doctor, today);
+            if (unclosedPastShift != null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Bạn chưa check-out ca trực trước (" + unclosedPastShift
+                                + "). Vui lòng chấm công kết thúc ca cũ rồi check-in ca hiện tại trước khi bắt đầu khám.");
+            }
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Vui lòng chấm công vào ca trực trước khi bắt đầu khám.");
         }
@@ -1765,6 +1777,26 @@ public class ClinicQueueCoordinatorService {
         return staffShifts.findByBranchAndDateAndStatus(branchId, today, "ACTIVE").stream()
                 .filter(s -> s.getStaff() != null && Objects.equals(doctorId, s.getStaff().getStaffId()))
                 .anyMatch(ClinicQueueCoordinatorService::isShiftCheckedIn);
+    }
+
+    private String findUnclosedPastShiftLabel(Long branchId, StaffProfile doctor, LocalDate today) {
+        if (staffShifts == null || doctor == null || doctor.getStaffId() == null || today == null) {
+            return null;
+        }
+        java.time.LocalTime nowTime = java.time.LocalTime.now(clock);
+        java.time.format.DateTimeFormatter tf = java.time.format.DateTimeFormatter.ofPattern("HH:mm");
+        List<StaffShift> doctorShifts = staffShifts.findByStaffAndDateAndStatus(doctor.getStaffId(), today, "ACTIVE");
+        for (StaffShift s : doctorShifts) {
+            if (s == null || !isShiftCheckedIn(s)) {
+                continue;
+            }
+            if (s.getEndTime() != null && nowTime.isAfter(s.getEndTime())) {
+                String shiftName = s.getShiftCode() != null ? s.getShiftCode().getDefaultName() : "Ca trước";
+                String timeWindow = (s.getStartTime() != null ? s.getStartTime().format(tf) + "–" : "") + s.getEndTime().format(tf);
+                return shiftName + " " + timeWindow;
+            }
+        }
+        return null;
     }
 
     /**

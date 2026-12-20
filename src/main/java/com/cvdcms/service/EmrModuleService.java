@@ -220,7 +220,7 @@ public class EmrModuleService {
                 documentRows, documentFields, attachmentRows, signatureRows, versionRows, auditRows,
                 EmrStatePolicy.canRefresh(record.getStatus()), EmrStatePolicy.canValidate(record.getStatus()),
                 EmrStatePolicy.canLock(record.getStatus()),
-                EmrStatePolicy.canDoctorSign(record.getStatus()),
+                EmrStatePolicy.canDoctorSign(record.getStatus()) && isAuthorizedDoctorOrCover(visit, scope.user()),
                 EmrStatePolicy.canAmend(record.getStatus()));
     }
 
@@ -1157,6 +1157,11 @@ public class EmrModuleService {
             }
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Chỉ bác sĩ phụ trách ca khám hoặc bác sĩ được ủy quyền khám thay mới có quyền chỉnh sửa bệnh án này.");
+        }
+        if (scope.admin()) {
+            Long branchId = visit.getBranch() != null ? visit.getBranch().getBranchId() : null;
+            access.requireBranch(scope, branchId);
+            return;
         }
         if (isAuthorizedDoctorOrCover(visit, scope.user())) {
             return;

@@ -488,20 +488,24 @@ public class StaffScheduleController {
         requireAdmin(session);
         requireBranchAccess(session, branchId);
         LocalDate monday = StaffScheduleService.mondayOf(week);
-        StaffScheduleService.CopyWeekReport report = scheduleService.copyWeekWithReport(branchId, monday.minusWeeks(1), monday);
-        if (report.copied() > 0) {
-            if (report.skipped() > 0 && !report.summaryReasons().isBlank()) {
-                ra.addFlashAttribute("successMessage",
-                        "Đã sao chép " + report.copied() + " ca từ tuần trước (bỏ qua " + report.skipped() + " ca: " + report.summaryReasons() + ").");
+        try {
+            StaffScheduleService.CopyWeekReport report = scheduleService.copyWeekWithReport(branchId, monday.minusWeeks(1), monday);
+            if (report.copied() > 0) {
+                if (report.skipped() > 0 && !report.summaryReasons().isBlank()) {
+                    ra.addFlashAttribute("successMessage",
+                            "Đã sao chép " + report.copied() + " ca từ tuần trước (bỏ qua " + report.skipped() + " ca: " + report.summaryReasons() + ").");
+                } else {
+                    ra.addFlashAttribute("successMessage", "Đã sao chép " + report.copied() + " ca từ tuần trước.");
+                }
+            } else if (report.activeSources() == 0) {
+                ra.addFlashAttribute("errorMessage", "Tuần trước không có ca nào để sao chép.");
+            } else if (!report.summaryReasons().isBlank()) {
+                ra.addFlashAttribute("errorMessage", "Không thể sao chép ca nào từ tuần trước (" + report.summaryReasons() + ").");
             } else {
-                ra.addFlashAttribute("successMessage", "Đã sao chép " + report.copied() + " ca từ tuần trước.");
+                ra.addFlashAttribute("errorMessage", "Tuần trước không có ca nào để sao chép (hoặc đã được xếp đủ).");
             }
-        } else if (report.activeSources() == 0) {
-            ra.addFlashAttribute("errorMessage", "Tuần trước không có ca nào để sao chép.");
-        } else if (!report.summaryReasons().isBlank()) {
-            ra.addFlashAttribute("errorMessage", "Không thể sao chép ca nào từ tuần trước (" + report.summaryReasons() + ").");
-        } else {
-            ra.addFlashAttribute("errorMessage", "Tuần trước không có ca nào để sao chép (hoặc đã được xếp đủ).");
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            ra.addFlashAttribute("errorMessage", ex.getMessage());
         }
         return redirectWeek(branchId, monday);
     }

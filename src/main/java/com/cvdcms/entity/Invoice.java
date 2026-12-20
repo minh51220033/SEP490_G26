@@ -281,8 +281,32 @@ public class Invoice {
 
     @Transient
     public BigDecimal getDiscountAmount() {
-        return pricingBreakdown != null && pricingBreakdown.getDiscountAmount() != null
+        BigDecimal raw = pricingBreakdown != null && pricingBreakdown.getDiscountAmount() != null
                 ? pricingBreakdown.getDiscountAmount() : BigDecimal.ZERO;
+        if (raw.signum() > 0 && this.invoiceId != null && this.totalAmount != null) {
+            BigDecimal promo = getPromotionDiscount();
+            BigDecimal pt = getPointDiscount();
+            if (promo.signum() > 0 || pt.signum() > 0) {
+                BigDecimal gross = getTotalServiceAmount()
+                        .add(getTotalMedicineAmount())
+                        .add(getSurchargeAmount())
+                        .add(getTotalVatAmount());
+                BigDecimal impliedDiscount = gross.subtract(this.totalAmount);
+                if (gross.signum() > 0 && impliedDiscount.signum() >= 0
+                        && raw.add(promo).add(pt).compareTo(impliedDiscount) > 0) {
+                    if (promo.signum() > 0 && raw.compareTo(promo) >= 0
+                            && raw.add(pt).compareTo(impliedDiscount) == 0) {
+                        return raw.subtract(promo);
+                    }
+                    BigDecimal promoAndPt = promo.add(pt);
+                    if (raw.compareTo(promoAndPt) >= 0
+                            && raw.compareTo(impliedDiscount) == 0) {
+                        return raw.subtract(promoAndPt);
+                    }
+                }
+            }
+        }
+        return raw;
     }
 
     public void setDiscountAmount(BigDecimal v) {

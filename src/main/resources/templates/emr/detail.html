@@ -230,7 +230,7 @@
                                     <div class="emr-patient-meta-item">
                                         <i class="bi bi-gender-ambiguous"></i>
                                         <span><span class="meta-label">Giới tính:</span> <strong class="meta-value"
-                                                th:text="${@emrViewText.effective(dental, 'gender', patient['gender'] ?: 'Chưa rõ')}">Nữ</strong></span>
+                                                th:text="${@emrViewText.gender(@emrViewText.effective(dental, 'gender', patient['gender'] ?: 'Chưa rõ'))}">Nữ</strong></span>
                                     </div>
                                     <div class="emr-patient-meta-item">
                                         <i class="bi bi-telephone"></i>
@@ -601,12 +601,12 @@
                                     <div class="moh-info-row">
                                         <span>Ngày giờ tiếp nhận:</span>
                                         <input type="text" name="admissionAt" class="emr-inline-input fw-bold"
-                                            th:value="${@emrViewText.effective(cover, 'admissionAt', visit['checkInAt'] ?: '')}"
+                                            th:value="${@emrViewText.dateTime(@emrViewText.effective(cover, 'admissionAt', visit['checkInAt'] ?: ''))}"
                                             placeholder="" style="width: 170px;">
                                         <span class="mx-2">·</span>
                                         <span>Ngày giờ kết thúc:</span>
                                         <input type="text" name="dischargeAt" class="emr-inline-input fw-bold"
-                                            th:value="${@emrViewText.effective(cover, 'dischargeAt', visit['completedAt'] ?: '')}"
+                                            th:value="${@emrViewText.dateTime(@emrViewText.effective(cover, 'dischargeAt', visit['completedAt'] ?: ''))}"
                                             placeholder="" style="width: 170px;">
                                     </div>
 
@@ -1966,7 +1966,7 @@
                                     <div>
                                         <label>Ngày giờ tiếp nhận</label>
                                         <input type="text" class="form-control" name="admissionAt"
-                                            th:value="${@emrViewText.effective(cover, 'admissionAt', visit['checkInAt'] ?: '')}">
+                                            th:value="${@emrViewText.dateTime(@emrViewText.effective(cover, 'admissionAt', visit['checkInAt'] ?: ''))}">
                                     </div>
                                     <div>
                                         <label>Ngày giờ kết thúc</label>

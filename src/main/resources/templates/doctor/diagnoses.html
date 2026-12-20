@@ -1184,7 +1184,7 @@
                         <div>
                             <h5 class="modal-title fw-bold mb-0 fs-6 text-dark" id="completeExaminationModalLabel">Hoàn
                                 tất ca khám lâm sàng</h5>
-                            <p class="mb-0 small text-muted">Khóa bệnh án BR-EMR-02 &amp; chuyển thanh toán (nếu có)</p>
+                            <p class="mb-0 small text-muted">Khóa chỉnh sửa ca khám lâm sàng &amp; chuyển thanh toán (nếu có)</p>
                         </div>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
@@ -1195,8 +1195,7 @@
                         style="background: #f8fafc;">
                         <div class="d-flex align-items-start gap-2 mb-1">
                             <i class="bi bi-lock-fill text-primary mt-1"></i>
-                            <span>Hồ sơ bệnh án lâm sàng của lượt khám sẽ được khóa theo quy chuẩn
-                                <strong>BR-EMR-02</strong>.</span>
+                            <span>Dữ liệu khám lâm sàng của lượt khám sẽ được khóa chỉnh sửa (bệnh án điện tử BA-18 có thể mở kiểm tra và ký chốt tại mục Hồ sơ bệnh án).</span>
                         </div>
                         <div class="d-flex align-items-start gap-2">
                             <i class="bi bi-cash-coin text-success mt-1"></i>
@@ -1257,7 +1256,7 @@
                         <div>
                             <h5 class="modal-title fw-bold mb-0 text-dark" id="examCompletedSuccessModalLabel">Hoàn tất
                                 ca khám thành công!</h5>
-                            <p class="mb-0 small text-muted">Hồ sơ lâm sàng đã được khóa theo chuẩn BR-EMR-02</p>
+                            <p class="mb-0 small text-muted">Dữ liệu khám lâm sàng đã khóa chỉnh sửa — mở Bệnh án điện tử (BA-18) để kiểm tra và ký chốt</p>
                         </div>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
@@ -1393,8 +1392,15 @@
                 activePane.style.display = 'block';
                 activePane.classList.add('active');
 
-                if (tabId === 'tab-performed-services' && typeof window.renderDiagnosisProgressTables === 'function') {
-                    window.renderDiagnosisProgressTables();
+                if (tabId === 'tab-performed-services') {
+                    if (typeof window.refreshPerformedServicesTable === 'function') {
+                        window.refreshPerformedServicesTable();
+                    } else if (typeof window.renderDiagnosisProgressTables === 'function') {
+                        window.renderDiagnosisProgressTables();
+                    }
+                }
+                if (tabId === 'tab-treatment-plan-create' && typeof window.syncDiagnosesFromDom === 'function') {
+                    window.syncDiagnosesFromDom();
                 }
                 if (tabId === 'tab-workflow-execution' && window.FT43 && typeof window.FT43.reload === 'function') {
                     window.FT43.reload();
@@ -2378,7 +2384,7 @@
 
             if (!skipConfirm) {
                 const ok = await window.dfConfirm(
-                    '• Hồ sơ bệnh án sẽ được khóa bất biến theo quy chuẩn BR-EMR-02.\n• Các dịch vụ thực hiện, chỉ định cận lâm sàng và đơn thuốc sẽ được chuyển sang Kế toán nếu có phát sinh chi phí.',
+                    '• Dữ liệu khám lâm sàng của lượt khám sẽ được khóa chỉnh sửa.\n• Các dịch vụ thực hiện, chỉ định cận lâm sàng và đơn thuốc sẽ được chuyển sang Kế toán nếu có phát sinh chi phí.',
                     { title: 'Xác nhận Hoàn tất ca khám lâm sàng?', confirmText: 'Hoàn tất khám', cancelText: 'Hủy', variant: 'primary' }
                 );
                 if (!ok) return;

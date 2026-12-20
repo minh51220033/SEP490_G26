@@ -87,7 +87,8 @@
             <div class="row g-4 mb-4">
                 <div class="col-lg-6">
                     <div class="vip-card-banner h-100"
-                         th:classappend="${card.tierCode == 'DIAMOND' ? 'banner-diamond' : (card.tierCode == 'GOLD' ? 'banner-gold' : (card.tierCode == 'SILVER' ? 'banner-silver' : 'banner-standard'))}">
+                         th:with="tc=${card.tierCode != null ? #strings.toUpperCase(card.tierCode) : 'STANDARD'}"
+                         th:classappend="${#strings.endsWith(tc, 'DIAMOND') ? 'banner-diamond' : (#strings.endsWith(tc, 'GOLD') ? 'banner-gold' : (#strings.endsWith(tc, 'SILVER') ? 'banner-silver' : 'banner-standard'))}">
                         <div class="d-flex justify-content-between align-items-center mb-4">
                             <div class="d-flex align-items-center gap-2">
                                 <div class="card-chip"></div>

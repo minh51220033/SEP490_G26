@@ -121,6 +121,17 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
             List<InvoicePaymentStatus> statuses
     );
 
+    @Query("""
+        SELECT i.patientProfile.profileId,
+               COUNT(i),
+               SUM(CASE WHEN i.totalAmount > i.paidAmount THEN 1 ELSE 0 END)
+        FROM Invoice i
+        WHERE i.patientProfile.profileId IN :profileIds
+          AND i.paymentStatus <> com.cvdcms.entity.enums.InvoicePaymentStatus.CANCELLED
+        GROUP BY i.patientProfile.profileId
+        """)
+    List<Object[]> summarizeActiveInvoicePaymentByProfileIds(@Param("profileIds") Collection<Long> profileIds);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM Invoice i WHERE i.invoiceId = :invoiceId")
     Optional<Invoice> findByIdForUpdate(@Param("invoiceId") Long invoiceId);

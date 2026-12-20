@@ -396,12 +396,10 @@ public class ReportServiceImpl implements ReportService {
         List<CustomerSourceStat> sources = new ArrayList<>();
 
         for (Object[] r : sourceResults) {
-            String name = (String) r[0];
-            if (name == null || name.trim().isEmpty()) {
-                name = "Chưa xác định";
-            } else {
-                name = name.trim();
-            }
+            String rawName = (String) r[0];
+            String name = (rawName == null || rawName.trim().isEmpty())
+                    ? "Chưa xác định"
+                    : com.cvdcms.DTO.PatientView.formatCustomerSource(rawName);
             long count = ((Number) r[1]).longValue();
             totalSourcesCount += count;
             sources.add(new CustomerSourceStat(name, count, 0.0));

@@ -382,6 +382,54 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
 
         plan.setNotes(buildPlanNotesWithDiagnosis(request.getNotes(), request.getDiagnosisText()));
 
+        // Chống tạo trùng dịch vụ đã có trong KHDT đang hoạt động của cùng ca khám (VD: KHDT tự sinh từ dịch vụ đặt hẹn)
+        if (linkedVisit != null && request.getStages() != null && !request.getStages().isEmpty()) {
+            final Long targetVisitId = linkedVisit.getVisitId();
+            List<TreatmentPlan> existingVisitPlans = treatmentPlanRepository.findByProfileIdWithDetails(patient.getProfileId());
+            if (existingVisitPlans != null && !existingVisitPlans.isEmpty()) {
+                List<TreatmentPlan> activeSameVisitPlans = existingVisitPlans.stream()
+                        .filter(p -> p.getVisit() != null
+                                && Objects.equals(targetVisitId, p.getVisit().getVisitId())
+                                && p.getStatus() != TreatmentPlanStatus.CANCELLED)
+                        .toList();
+                if (!activeSameVisitPlans.isEmpty()) {
+                    for (TreatmentPlanStageRequestDTO stageReq : request.getStages()) {
+                        if (stageReq == null || stageReq.getItems() == null) continue;
+                        for (TreatmentPlanItemRequestDTO itemReq : stageReq.getItems()) {
+                            if (itemReq == null || itemReq.getServiceId() == null) continue;
+                            String reqScope = normalizeClinicalScopeText(itemReq.getToothNumbers());
+                            for (TreatmentPlan existingPlan : activeSameVisitPlans) {
+                                if (existingPlan.getStages() == null) continue;
+                                for (TreatmentPlanStageVO exStage : existingPlan.getStages()) {
+                                    if (exStage.getItems() == null) continue;
+                                    for (TreatmentPlanItem exItem : exStage.getItems()) {
+                                        if (exItem.getStatus() == TreatmentPlanItemStatus.CANCELLED
+                                                || exItem.getService() == null
+                                                || !Objects.equals(itemReq.getServiceId(), exItem.getService().getServiceId())) {
+                                            continue;
+                                        }
+                                        String exScope = normalizeClinicalScopeText(exItem.getToothNumbers());
+                                        boolean sameOrOverlappingScope = reqScope.isEmpty() || exScope.isEmpty()
+                                                || reqScope.equals(exScope)
+                                                || "toan ham".equals(reqScope) || "toan ham".equals(exScope);
+                                        if (sameOrOverlappingScope) {
+                                            String svcLabel = exItem.getService().getServiceName() != null
+                                                    ? exItem.getService().getServiceName()
+                                                    : (exItem.getStepName() != null ? exItem.getStepName() : "Dịch vụ");
+                                            String codeLabel = existingPlan.getPlanCode() != null ? existingPlan.getPlanCode() : ("#" + existingPlan.getPlanId());
+                                            throw new IllegalStateException(
+                                                    "Dịch vụ '" + svcLabel + "' đã có trong kế hoạch điều trị " + codeLabel
+                                                            + " của ca khám hôm nay. Vui lòng chỉnh sửa kế hoạch hiện có thay vì tạo mới trùng lặp.");
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         BigDecimal totalEstimated = BigDecimal.ZERO;
         List<com.cvdcms.entity.Service> allServices = serviceRepository.findAll();
 
@@ -1496,6 +1544,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                                 .estimatedDurationMinutes(estMins)
                                 .allowSameVisit(svc == null || !Boolean.FALSE.equals(svc.getAllowSameVisit()))
                                 .isParaclinical(svc != null && Boolean.TRUE.equals(svc.getIsParaclinical()))
+                                .requiresWorkflow(svc != null && svc.requiresStepByStepWorkflow())
                                 .build());
                     }
                 }

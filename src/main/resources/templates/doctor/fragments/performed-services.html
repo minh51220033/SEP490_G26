@@ -414,6 +414,76 @@
             }
         }
 
+        window.refreshPerformedServicesTable = async function (visitIdParam) {
+            const vid = Number(visitIdParam
+                || (typeof getCurrentVisitId === 'function' ? getCurrentVisitId() : null)
+                || document.getElementById('visitId')?.value
+                || (typeof CURRENT_VISIT_ID !== 'undefined' ? CURRENT_VISIT_ID : 0));
+            const pid = Number(document.getElementById('patientId')?.value
+                || document.getElementById('profileId')?.value
+                || (typeof CURRENT_PATIENT_ID !== 'undefined' ? CURRENT_PATIENT_ID : 0));
+
+            if (vid > 0) {
+                try {
+                    const res = await fetch(`/api/doctor/performed-services?visitId=${encodeURIComponent(vid)}`);
+                    if (res.ok) {
+                        const list = await res.json();
+                        const tbody = document.getElementById('performedServicesTableBody');
+                        if (tbody && Array.isArray(list)) {
+                            const emptyRow = document.getElementById('emptyPerformedRow');
+                            if (emptyRow) emptyRow.remove();
+
+                            // Giữ lại các dòng thuộc ca khám trước (nếu có) và cập nhật lại các dòng thuộc ca hiện tại
+                            const existingRows = Array.from(tbody.querySelectorAll('tr.dv-data-row'));
+                            existingRows.forEach(r => {
+                                const isPastVisit = r.textContent && r.textContent.includes('Ca trước');
+                                if (!isPastVisit) {
+                                    r.remove();
+                                }
+                            });
+
+                            const activeList = list.filter(ps => ps && String(ps.status || '').toUpperCase() !== 'CANCELLED');
+                            activeList.slice().reverse().forEach(ps => {
+                                window.addPerformedRowToTable(ps);
+                            });
+
+                            if (tbody.querySelectorAll('tr.dv-data-row').length === 0) {
+                                const hasActionCol = document.querySelectorAll('#performedServicesTable thead th').length >= 10;
+                                tbody.innerHTML = `<tr id="emptyPerformedRow"><td colspan="${hasActionCol ? 10 : 9}" class="text-center py-4 px-3" style="background: #f8fafc;"><div class="d-flex flex-column align-items-center justify-content-center" style="min-height: 120px;"><h6 class="fw-bold text-dark mb-1">Chưa có dịch vụ nào được ghi nhận</h6><p class="df-meta-tertiary mb-3" style="max-width: 480px;">Chọn các bước thủ thuật trong <strong>Kế hoạch điều trị</strong> và nhấn <em>"Làm trong ca này"</em> để tự động ghi nhận.</p><button type="button" class="btn btn-sm df-btn-tonal-primary px-3 py-2 rounded-pill fw-semibold" onclick="switchMainTab('tab-treatment-plan')">Mở Kế hoạch điều trị &amp; Chọn bước thực hiện</button></div></td></tr>`;
+                            }
+                            window.recalcPerformedTableTotals();
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Silent refreshPerformedServicesTable error:', e);
+                }
+            }
+
+            if (pid > 0) {
+                try {
+                    const pRes = await fetch(`/api/doctor/treatment-plans?patientId=${encodeURIComponent(pid)}`);
+                    if (pRes.ok) {
+                        const plans = await pRes.json();
+                        if (Array.isArray(plans)) {
+                            window.INITIAL_TREATMENT_PLANS = plans;
+                            const planProgressSection = document.getElementById('planProgressSection');
+                            if (planProgressSection) {
+                                const hasActivePlans = plans.some(p => p && String(p.status || '').toUpperCase() !== 'CANCELLED');
+                                planProgressSection.style.display = hasActivePlans ? '' : 'none';
+                            }
+                            if (typeof window.renderDiagnosisProgressTables === 'function') {
+                                window.renderDiagnosisProgressTables();
+                            }
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Silent refresh treatment plans progress error:', e);
+                }
+            } else if (typeof window.renderDiagnosisProgressTables === 'function') {
+                window.renderDiagnosisProgressTables();
+            }
+        };
+
         if (typeof window.renderDiagnosisProgressTables === 'function') {
             window.renderDiagnosisProgressTables();
         }

@@ -146,7 +146,7 @@ public class InvoiceAuditLogView {
                 .replace("Loại: SERVICE", "Loại: Dịch vụ")
                 .replace("Loại: MEDICINE", "Loại: Thuốc")
                 .replace("Loại: MIXED", "Loại: Dịch vụ & Thuốc");
-        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("(\\d+)\\.0+\\s*đ").matcher(text);
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("(?<![,\\d])(\\d{4,})(?:\\.0+)?\\s*đ").matcher(text);
         StringBuffer sb = new StringBuffer();
         while (matcher.find()) {
             try {

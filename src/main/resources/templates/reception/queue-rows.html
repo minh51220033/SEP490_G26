@@ -98,10 +98,11 @@
                                 <span th:attr="data-priority-reason-raw=${t.priorityReason}"
                                       th:text="${t.priorityReason == 'WAITING_RESULT' ? 'Quay lại sau cận lâm sàng'
                                               : (t.priorityReason == 'ON_TIME_APPOINTMENT' ? 'Đúng giờ lịch hẹn'
+                                              : (#strings.startsWith(t.priorityReason, 'EARLY_WAITING') ? 'Đến sớm · Chờ tới giờ hẹn'
                                               : (t.priorityReason == 'EMERGENCY' ? 'Ca cấp cứu ưu tiên'
                                               : (t.priorityReason == 'ELDERLY' ? 'Người cao tuổi (≥ 65 tuổi)'
                                               : (t.priorityReason == 'PREGNANT' ? 'Phụ nữ có thai'
-                                              : (t.priorityReason == 'CHILD' ? 'Trẻ nhỏ (≤ 6 tuổi)' : t.priorityReason)))))}">Đúng giờ lịch hẹn</span>
+                                              : (t.priorityReason == 'CHILD' ? 'Trẻ nhỏ (≤ 6 tuổi)' : t.priorityReason))))))}">Đúng giờ lịch hẹn</span>
                             </div>
 
                             <!-- Location Info -->

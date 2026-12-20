@@ -1032,8 +1032,13 @@
                                         </span>
                                     </div>
                                 </td>
-                                <td class="text-end align-top py-3 fw-bold text-primary text-nowrap"
-                                    th:text="${c.totalBasePrice != null ? #numbers.formatInteger(c.totalBasePrice, 1, 'POINT') + ' đ' : '0 đ'}">0 đ</td>
+                                <td class="text-end align-top py-3 text-nowrap">
+                                    <div class="fw-bold text-primary"
+                                         th:text="${c.totalBasePrice != null ? #numbers.formatInteger(c.totalBasePrice, 1, 'POINT') + ' đ' : '0 đ'}">0 đ</div>
+                                    <div class="small text-muted text-decoration-line-through"
+                                         th:if="${c.originalBasePrice != null and c.totalBasePrice != null and c.originalBasePrice.compareTo(c.totalBasePrice) > 0}"
+                                         th:text="${#numbers.formatInteger(c.originalBasePrice, 1, 'POINT') + ' đ'}">0 đ</div>
+                                </td>
                                 <td class="text-end pe-4 align-top py-3 text-nowrap">
                                     <!-- [ROLE:BAC_SI | workflows] [WF-31] [Nút] Chỉnh sửa Combo | [Thuần FE: gọi openComboModal(comboId) nạp dữ liệu từ combosData và mở modal #comboEditorModal] -->
                                     <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 me-1"
@@ -1933,7 +1938,10 @@
                     <td class="align-top py-3">
                         <div class="d-flex flex-wrap align-items-center gap-2">${chips}</div>
                     </td>
-                    <td class="text-end align-top py-3 fw-bold text-primary text-nowrap">${formatVnd(c.totalBasePrice)}</td>
+                    <td class="text-end align-top py-3 text-nowrap">
+                        <div class="fw-bold text-primary">${formatVnd(c.totalBasePrice)}</div>
+                        ${(Number(c.originalBasePrice || 0) > Number(c.totalBasePrice || 0)) ? `<div class="small text-muted text-decoration-line-through">${formatVnd(c.originalBasePrice)}</div>` : ''}
+                    </td>
                     <td class="text-end pe-4 align-top py-3 text-nowrap">
                         <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 me-1" title="Chỉnh sửa Combo" onclick="openComboModal(${c.comboId})">
                             <i class="bi bi-pencil"></i>

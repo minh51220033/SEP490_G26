@@ -2506,7 +2506,10 @@
                                                 th:text="'BS: ' + ${pres.doctor != null ? pres.doctor.fullName : '—'}">BS
                                                 Huy</span>
                                         </div>
-                                        <span class="badge bg-success" th:text="${pres.status}">PRESCRIBED</span>
+                                        <span class="badge"
+                                            th:with="presSt=${pres.status != null ? pres.status.toString() : ''}"
+                                            th:classappend="${presSt == 'CANCELLED' ? 'bg-danger' : (presSt == 'PENDING' ? 'bg-warning text-dark' : (presSt == 'EXTERNAL_PURCHASE' ? 'bg-secondary' : 'bg-success'))}"
+                                            th:text="${presSt == 'PENDING' ? 'Chờ tiếp nhận' : (presSt == 'EXTERNAL_PURCHASE' ? 'Tự mua ngoài' : (presSt == 'CLINIC_PURCHASE_PARTIAL' ? 'Đã mua 1 phần' : (presSt == 'CLINIC_PURCHASE_COMPLETED' ? 'Đã mua đủ tại PK' : (presSt == 'DISPENSED' ? 'Đã cấp phát' : (presSt == 'CANCELLED' ? 'Đã hủy' : 'Đã kê đơn')))))}">Đã kê đơn</span>
                                     </div>
                                     <div class="p-3">
                                         <div class="small mb-2" th:if="${pres.diagnosisText != null}">

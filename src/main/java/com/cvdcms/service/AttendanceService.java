@@ -390,6 +390,7 @@ public class AttendanceService {
             if (a.getWorkedMinutes() != null) minutes += a.getWorkedMinutes();
         }
         Map<String, Long> m = new LinkedHashMap<>();
+        m.put("totalRecords", (long) (records != null ? records.size() : 0));
         m.put("workDays", workDays);
         m.put("onTime", onTime);
         m.put("late", late);

@@ -616,6 +616,17 @@
      * @param {number} totalPages tổng số trang
      * @param {string|null} [idPrefix] tiền tố ID nút/select nếu khác {@code labelPrefix.toLowerCase()}
      */
+    function extractPageMeta(data, rowsLength = 0) {
+        const pageObj = data?.page || {};
+        const rawTotal = data?.totalElements ?? pageObj.totalElements;
+        const totalElements = rawTotal != null ? Number(rawTotal) : Number(rowsLength || 0);
+        const rawPages = data?.totalPages ?? pageObj.totalPages;
+        const totalPages = rawPages != null
+            ? Number(rawPages)
+            : (totalElements > 0 ? Math.ceil(totalElements / Math.max(1, state.pageSize)) : 0);
+        return { totalElements, totalPages };
+    }
+
     function updatePagination(labelPrefix, page, totalElements, totalPages, idPrefix = null) {
         const idPfx = idPrefix || labelPrefix.toLowerCase();
         const fromItem = totalElements === 0 ? 0 : (page * state.pageSize) + 1;
@@ -710,8 +721,8 @@
         try {
             const data = await request(`/api/inventory?${params}`, { signal: getAbortSignal("inventory") });
             const rows = Array.isArray(data?.content) ? data.content : [];
-            state.inventoryTotalPages = Number(data?.totalPages || 0);
-            const totalElements = Number(data?.totalElements || rows.length);
+            const { totalElements, totalPages } = extractPageMeta(data, rows.length);
+            state.inventoryTotalPages = totalPages;
 
             $("inventoryTable").innerHTML = rows.length ? rows.map(item => {
                 const current = Number(item.currentStock ?? 0);
@@ -780,7 +791,8 @@
         try {
             const data = await request(`/api/inventory/batches?${params}`, { signal: getAbortSignal("batches") });
             const rows = Array.isArray(data?.content) ? data.content : [];
-            state.batchesTotalPages = Number(data?.totalPages || 0);
+            const { totalElements: totalBatches, totalPages: batchesTotalPages } = extractPageMeta(data, rows.length);
+            state.batchesTotalPages = batchesTotalPages;
             $("batchesTable").innerHTML = rows.length ? rows.map(item => {
                 const warning = item.expiryWarning || "NONE";
                 const outOfStock = Number(item.quantityRemaining || 0) <= 0;
@@ -802,7 +814,6 @@
                     <td><span class="status ${cls}">${escapeHtml(label)}</span></td>
                 </tr>`;
             }).join("") : '<tr><td colspan="9" class="empty">Không có lô vật tư phù hợp.</td></tr>';
-            const totalBatches = Number(data?.totalElements || 0);
             updatePagination("Batches", page, totalBatches, state.batchesTotalPages);
         } catch (error) {
             if (error.name === "AbortError") return;
@@ -1227,7 +1238,8 @@
         try {
             const data = await request(`/api/inventory/receipts?${params}`, { signal: getAbortSignal("receipts") });
             const rows = Array.isArray(data?.content) ? data.content : [];
-            state.receiptsTotalPages = Number(data?.totalPages || 0);
+            const { totalElements: totalReceipts, totalPages: receiptsTotalPages } = extractPageMeta(data, rows.length);
+            state.receiptsTotalPages = receiptsTotalPages;
 
             $("receiptHistoryTable").innerHTML = rows.length ? rows.map(r => {
                 const debt = Number(r.remainingDebt || 0);
@@ -1252,7 +1264,6 @@
                 </tr>`;
             }).join("") : '<tr><td colspan="8" class="empty">Chưa có phiếu nhập kho phù hợp.</td></tr>';
 
-            const totalReceipts = Number(data?.totalElements || 0);
             updatePagination("Receipts", page, totalReceipts, state.receiptsTotalPages, "receiptHistory");
         } catch (error) {
             if (error.name === "AbortError") return;
@@ -1660,7 +1671,8 @@
         try {
             const data = await request(`/api/inventory/issues?${params}`, { signal: getAbortSignal("issues") });
             const rows = Array.isArray(data?.content) ? data.content : [];
-            state.issuesTotalPages = Number(data?.totalPages || 0);
+            const { totalElements: totalIssues, totalPages: issuesTotalPages } = extractPageMeta(data, rows.length);
+            state.issuesTotalPages = issuesTotalPages;
 
             $("issueHistoryTable").innerHTML = rows.length ? rows.map(si => {
                 const isDiscard = si.issueType === "DISCARD_EXPIRED";
@@ -1697,7 +1709,6 @@
                 </tr>`;
             }).join("") : '<tr><td colspan="8" class="empty">Chưa có phiếu xuất kho phù hợp.</td></tr>';
 
-            const totalIssues = Number(data?.totalElements || 0);
             updatePagination("Issues", page, totalIssues, state.issuesTotalPages, "issueHistory");
         } catch (error) {
             if (error.name === "AbortError") return;
@@ -1730,7 +1741,8 @@
         try {
             const data = await request(`/api/inventory/transfers?${params}`, { signal: getAbortSignal("transfers") });
             const rows = Array.isArray(data?.content) ? data.content : [];
-            state.transfersTotalPages = Number(data?.totalPages || 0);
+            const { totalElements: totalTransfers, totalPages: transfersTotalPages } = extractPageMeta(data, rows.length);
+            state.transfersTotalPages = transfersTotalPages;
 
             $("transferHistoryTable").innerHTML = rows.length ? rows.map(si => {
                 const isOutbound = Number(si.branchId) === Number(state.branchId);
@@ -1755,7 +1767,6 @@
                 </tr>`;
             }).join("") : '<tr><td colspan="9" class="empty">Chưa có giao dịch điều chuyển kho.</td></tr>';
 
-            const totalTransfers = Number(data?.totalElements || 0);
             updatePagination("Transfers", page, totalTransfers, state.transfersTotalPages, "transferHistory");
         } catch (error) {
             if (error.name === "AbortError") return;
@@ -1866,7 +1877,8 @@
             populateCategoryFilterAndDatalist(categories);
 
             const rows = Array.isArray(data?.content) ? data.content : [];
-            state.materialsTotalPages = Number(data?.totalPages || 0);
+            const { totalElements: totalMaterials, totalPages: materialsTotalPages } = extractPageMeta(data, rows.length);
+            state.materialsTotalPages = materialsTotalPages;
 
             $("materialsTable").innerHTML = rows.length ? rows.map(m => `
                 <tr>
@@ -1892,7 +1904,6 @@
                 </tr>
             `).join("") : '<tr><td colspan="7" class="empty">Không tìm thấy vật tư phù hợp.</td></tr>';
 
-            const totalMaterials = Number(data?.totalElements || 0);
             updatePagination("Materials", page, totalMaterials, state.materialsTotalPages);
         } catch (error) {
             if (error.name === "AbortError") return;
@@ -2148,7 +2159,8 @@
         try {
             const data = await request(`/api/inventory/supplier-payments?${params}`, { signal: getAbortSignal("payments") });
             const rows = Array.isArray(data?.content) ? data.content : [];
-            state.paymentsTotalPages = Number(data?.totalPages || 0);
+            const { totalElements: totalPayments, totalPages: paymentsTotalPages } = extractPageMeta(data, rows.length);
+            state.paymentsTotalPages = paymentsTotalPages;
 
             $("supplierPaymentHistoryTable").innerHTML = rows.length ? rows.map(p => `
                 <tr>
@@ -2164,7 +2176,6 @@
                 </tr>
             `).join("") : '<tr><td colspan="9" class="empty">Chưa có giao dịch thanh toán nhà cung cấp.</td></tr>';
 
-            const totalPayments = Number(data?.totalElements || 0);
             updatePagination("Payments", page, totalPayments, state.paymentsTotalPages, "paymentHistory");
         } catch (error) {
             if (error.name === "AbortError") return;

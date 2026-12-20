@@ -216,7 +216,9 @@
                             </td>
                             <td data-column-key="branch" th:text="${inv.branch.branchName}">Cơ sở Quận 1</td>
                             <td data-column-key="cashier" th:text="${inv.cashier != null ? inv.cashier.fullName : 'N/A'}">Nguyễn Thu Ngân</td>
-                            <td data-column-key="service_amount" class="text-end" th:text="${#numbers.formatDecimal(inv.totalServiceAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">1.000.000 đ</td>
+                            <td data-column-key="service_amount" class="text-end"
+                                th:with="grossAmount=${inv.totalServiceAmount.add(inv.totalMedicineAmount).add(inv.surchargeAmount)}"
+                                th:text="${#numbers.formatDecimal(grossAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">1.000.000 đ</td>
                             <td data-column-key="discount" class="text-end text-success">
                                 <span th:text="'-' + ${#numbers.formatDecimal(inv.totalDiscount, 0, 'COMMA', 0, 'POINT')} + ' đ'">-0 đ</span>
                             </td>

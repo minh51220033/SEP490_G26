@@ -93,6 +93,9 @@ public class StaffScheduleService {
     @Autowired(required = false)
     private WorkShiftService workShiftService;
 
+    @Autowired(required = false)
+    private org.springframework.transaction.PlatformTransactionManager transactionManager;
+
     public StaffScheduleService(StaffShiftRepository staffShiftRepository,
                                 StaffProfileRepository staffRepository,
                                 BranchRepository branchRepository,
@@ -358,12 +361,10 @@ public class StaffScheduleService {
         return hadAttendance;
     }
 
-    @Transactional
     public int copyWeek(Long branchId, LocalDate fromMonday, LocalDate toMonday) {
         return copyWeekWithReport(branchId, fromMonday, toMonday).copied();
     }
 
-    @Transactional
     public CopyWeekReport copyWeekWithReport(Long branchId, LocalDate fromMonday, LocalDate toMonday) {
         int copied = 0;
         int skipped = 0;
@@ -400,7 +401,7 @@ public class StaffScheduleService {
                             null);
                 } else {
                     WorkShiftView shiftView = resolveShiftViewForCopy(branch, src);
-                    assignInternal(branch, src.getStaff().getStaffId(), shiftView, target, src.getNotes());
+                    assignSupportShiftIsolated(branchId, src.getStaff().getStaffId(), shiftView, target, src.getNotes());
                 }
                 copied++;
             } catch (IllegalArgumentException | IllegalStateException ex) {
@@ -417,6 +418,24 @@ public class StaffScheduleService {
             }
         }
         return new CopyWeekReport(copied, skipped, activeSources, new ArrayList<>(reasons));
+    }
+
+    private void assignSupportShiftIsolated(Long branchId, Long staffId, WorkShiftView shiftView, LocalDate target, String note) {
+        if (transactionManager == null) {
+            Branch managedBranch = branchRepository.findById(branchId)
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh."));
+            assignInternal(managedBranch, staffId, shiftView, target, note);
+            return;
+        }
+        org.springframework.transaction.support.TransactionTemplate tx =
+                new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+        tx.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        tx.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
+        tx.executeWithoutResult(status -> {
+            Branch managedBranch = branchRepository.findById(branchId)
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh."));
+            assignInternal(managedBranch, staffId, shiftView, target, note);
+        });
     }
 
     private Long resolveBranchShiftIdForCopy(Branch branch, StaffShift src) {
