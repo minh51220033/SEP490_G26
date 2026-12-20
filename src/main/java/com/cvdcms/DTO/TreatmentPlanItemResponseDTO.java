@@ -30,4 +30,5 @@ public class TreatmentPlanItemResponseDTO {
     private Integer estimatedDurationMinutes;
     private Boolean allowSameVisit;
     private Boolean isParaclinical;
+    private Boolean requiresWorkflow;
 }

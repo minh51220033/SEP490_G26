@@ -421,7 +421,9 @@ public class StaffScheduleController {
 
     private static boolean matchesStatusFilter(DoctorShiftAssignmentStatus status, String filterStatus) {
         if (filterStatus == null || "ALL".equalsIgnoreCase(filterStatus) || "EMPTY_ROOM".equalsIgnoreCase(filterStatus)) {
-            return status != DoctorShiftAssignmentStatus.REPLACED;
+            // Mặc định ẩn bác sĩ đã bị thay thế (REPLACED) và đã gỡ khỏi phòng (CANCELLED)
+            return status != DoctorShiftAssignmentStatus.REPLACED
+                    && status != DoctorShiftAssignmentStatus.CANCELLED;
         }
         return status != null && status.name().equalsIgnoreCase(filterStatus.trim());
     }

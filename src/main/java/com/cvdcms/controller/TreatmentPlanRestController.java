@@ -313,6 +313,19 @@ public class TreatmentPlanRestController {
                         "message", "Bước thủ thuật này đã ở trạng thái Đã thực hiện, không thể thực hiện lại."
                 ));
             }
+            if (item.getStatus() == com.cvdcms.entity.enums.TreatmentPlanItemStatus.IN_PROGRESS) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "success", false,
+                        "message", "Bước thủ thuật này đang được thực hiện dở trong Quy trình điều trị. Vui lòng mở tab Quy trình điều trị để tiếp tục và hoàn tất."
+                ));
+            }
+            if (item.getService() != null && item.getService().requiresStepByStepWorkflow()) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "success", false,
+                        "message", "Dịch vụ \"" + item.getService().getServiceName()
+                                + "\" có bước Cận lâm sàng / Labo bắt buộc. Vui lòng thực hiện qua tab Quy trình điều trị."
+                ));
+            }
 
             boolean alreadyPerformed = performedServiceRepository.existsByPlanItem_PlanItemIdAndStatusNot(
                     itemId, com.cvdcms.entity.enums.PerformedServiceStatus.CANCELLED);
