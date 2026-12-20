@@ -1341,7 +1341,7 @@ public class ReceptionService {
                 && a.getService().getEstimatedDurationMinutes() > 0)
                 ? a.getService().getEstimatedDurationMinutes() : 30;
         int requiredDurationMin = Math.max(snapshotDuration, serviceDuration);
-        LocalTime sessionEnd = resolveSessionEndTime(a.getPreferredSession());
+        LocalTime sessionEnd = resolveSessionEndTime(a);
         long remainingSessionMin = 999L;
         if (a.getAppointmentDate() != null && a.getAppointmentDate().isEqual(today) && sessionEnd != null) {
             remainingSessionMin = Duration.between(LocalTime.now(CLINIC_ZONE), sessionEnd).toMinutes();
@@ -1355,6 +1355,49 @@ public class ReceptionService {
                 a.getDoctor() == null ? "Chưa chỉ định" : a.getDoctor().getFullName(),
                 a.getStatus(), UUID.randomUUID().toString(), lateMinutes, canRevert,
                 serviceName, requiredDurationMin, Math.max(0, remainingSessionMin), nearEndOfShiftOverflow);
+    }
+
+    private LocalTime resolveSessionEndTime(Appointment a) {
+        if (a == null) {
+            return LocalTime.of(17, 30);
+        }
+        PreferredSession session = a.getPreferredSession();
+        if (staffShifts != null && a.getAppointmentDate() != null) {
+            Long branchId = a.getBranch() != null ? a.getBranch().getBranchId() : null;
+            List<StaffShift> candidates = List.of();
+            if (a.getDoctor() != null && a.getDoctor().getStaffId() != null) {
+                candidates = staffShifts.findByStaffAndDateAndStatus(a.getDoctor().getStaffId(), a.getAppointmentDate(), "ACTIVE");
+            } else if (branchId != null) {
+                candidates = staffShifts.findByBranchAndDateAndStatus(branchId, a.getAppointmentDate(), "ACTIVE");
+            }
+            if (candidates != null && !candidates.isEmpty()) {
+                List<StaffShift> matching = candidates.stream()
+                        .filter(s -> s != null && s.getEndTime() != null)
+                        .filter(s -> branchId == null || s.getBranch() == null || branchId.equals(s.getBranch().getBranchId()))
+                        .filter(s -> matchesPreferredSession(s, session))
+                        .toList();
+                LocalTime expected = a.getExpectedTime();
+                if (expected != null) {
+                    Optional<LocalTime> exactEnd = matching.stream()
+                            .filter(s -> s.getStartTime() != null && !expected.isBefore(s.getStartTime()) && !expected.isAfter(s.getEndTime()))
+                            .map(StaffShift::getEndTime)
+                            .max(Comparator.naturalOrder());
+                    if (exactEnd.isPresent()) {
+                        return exactEnd.get();
+                    }
+                }
+                Optional<LocalTime> sessionMaxEnd = matching.stream()
+                        .map(StaffShift::getEndTime)
+                        .max(Comparator.naturalOrder());
+                if (sessionMaxEnd.isPresent()) {
+                    return sessionMaxEnd.get();
+                }
+            }
+        }
+        if (session == PreferredSession.EVENING && a.getBranch() != null && a.getBranch().getClosingTime() != null) {
+            return a.getBranch().getClosingTime();
+        }
+        return resolveSessionEndTime(session);
     }
 
     private LocalTime resolveSessionEndTime(com.cvdcms.entity.enums.PreferredSession session) {

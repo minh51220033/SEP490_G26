@@ -70,6 +70,7 @@ public class PaymentAllocationServiceImpl implements PaymentAllocationService {
         }
 
         BigDecimal allocatedDiscountSum = BigDecimal.ZERO;
+        int discountScale = totalDiscount.stripTrailingZeros().scale() <= 0 ? 0 : 2;
 
         for (int i = 0; i < services.size(); i++) {
             InvoiceItem item = services.get(i);
@@ -78,17 +79,18 @@ public class PaymentAllocationServiceImpl implements PaymentAllocationService {
 
             BigDecimal itemDiscount = BigDecimal.ZERO;
             if (totalService.compareTo(BigDecimal.ZERO) > 0 && totalDiscount.compareTo(BigDecimal.ZERO) > 0) {
+                BigDecimal remainingDiscount = totalDiscount.subtract(allocatedDiscountSum).max(BigDecimal.ZERO);
                 if (i == services.size() - 1) {
-                    itemDiscount = totalDiscount.subtract(allocatedDiscountSum);
+                    itemDiscount = remainingDiscount.min(lineAmount);
                 } else {
                     itemDiscount = totalDiscount.multiply(lineAmount)
-                            .divide(totalService, 2, RoundingMode.HALF_UP);
-                    allocatedDiscountSum = allocatedDiscountSum.add(itemDiscount);
+                            .divide(totalService, discountScale, RoundingMode.HALF_UP)
+                            .min(lineAmount)
+                            .min(remainingDiscount)
+                            .max(BigDecimal.ZERO);
                 }
-            }
-
-            if (itemDiscount.compareTo(lineAmount) > 0) {
-                itemDiscount = lineAmount;
+                itemDiscount = itemDiscount.setScale(2, RoundingMode.HALF_UP);
+                allocatedDiscountSum = allocatedDiscountSum.add(itemDiscount);
             }
 
             item.setDiscountAmount(itemDiscount);

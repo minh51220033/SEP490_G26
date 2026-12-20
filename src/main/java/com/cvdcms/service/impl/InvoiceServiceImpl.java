@@ -879,20 +879,24 @@ public class InvoiceServiceImpl implements InvoiceService {
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
 
             BigDecimal allocatedDiscountSum = BigDecimal.ZERO;
+            int discountScale = totalDiscount.stripTrailingZeros().scale() <= 0 ? 0 : 2;
             for (int i = 0; i < services.size(); i++) {
                 InvoiceItem it = services.get(i);
                 BigDecimal lineAmount = it.getFinalAmount() != null ? it.getFinalAmount() : BigDecimal.ZERO;
                 BigDecimal itDiscount = BigDecimal.ZERO;
                 if (totalServiceAmount.compareTo(BigDecimal.ZERO) > 0 && totalDiscount.compareTo(BigDecimal.ZERO) > 0) {
+                    BigDecimal remainingDiscount = totalDiscount.subtract(allocatedDiscountSum).max(BigDecimal.ZERO);
                     if (i == services.size() - 1) {
-                        itDiscount = totalDiscount.subtract(allocatedDiscountSum);
+                        itDiscount = remainingDiscount.min(lineAmount);
                     } else {
-                        itDiscount = totalDiscount.multiply(lineAmount).divide(totalServiceAmount, 2, RoundingMode.HALF_UP);
-                        allocatedDiscountSum = allocatedDiscountSum.add(itDiscount);
+                        itDiscount = totalDiscount.multiply(lineAmount)
+                                .divide(totalServiceAmount, discountScale, RoundingMode.HALF_UP)
+                                .min(lineAmount)
+                                .min(remainingDiscount)
+                                .max(BigDecimal.ZERO);
                     }
-                }
-                if (itDiscount.compareTo(lineAmount) > 0) {
-                    itDiscount = lineAmount;
+                    itDiscount = itDiscount.setScale(2, RoundingMode.HALF_UP);
+                    allocatedDiscountSum = allocatedDiscountSum.add(itDiscount);
                 }
                 it.setDiscountAmount(itDiscount);
                 BigDecimal payable = lineAmount.subtract(itDiscount);

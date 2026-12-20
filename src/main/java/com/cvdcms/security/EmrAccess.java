@@ -51,37 +51,46 @@ public class EmrAccess {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản đã bị khóa.");
         }
         boolean admin = RbacCatalog.isAdmin(user);
+        boolean systemAdmin = RbacCatalog.isSystemAdmin(user);
+        boolean unrestrictedAdmin = RbacCatalog.isUnrestrictedAdmin(user);
         boolean doctor = RbacCatalog.hasRole(user, "BAC_SI", "DOCTOR")
                 || RbacCatalog.hasPermission(user, "MEDICAL_RECORD_VIEW");
-        if (!admin && !doctor) {
+        if (!unrestrictedAdmin && !doctor) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Tài khoản không có quyền truy cập module bệnh án điện tử.");
         }
         Set<Long> branchIds = new HashSet<>();
-        if (staffProfiles != null) {
-            staffProfiles.findByUser_UserId(user.getUserId())
-                    .map(StaffProfile::getActiveBranchIds)
-                    .ifPresent(branchIds::addAll);
+        if (!systemAdmin) {
+            if (staffProfiles != null) {
+                staffProfiles.findByUser_UserId(user.getUserId())
+                        .map(StaffProfile::getActiveBranchIds)
+                        .ifPresent(branchIds::addAll);
+            }
+            if (user.getBranch() != null && user.getBranch().getBranchId() != null) {
+                branchIds.add(user.getBranch().getBranchId());
+            }
+            branchIds.addAll(RbacCatalog.getManagedBranchIds(user));
         }
-        if (user.getBranch() != null && user.getBranch().getBranchId() != null) {
-            branchIds.add(user.getBranch().getBranchId());
-        }
-        if (!admin && branchIds.isEmpty()) {
+        if (!systemAdmin && branchIds.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Tài khoản chưa được phân chi nhánh hợp lệ.");
         }
-        return new Scope(user, admin, doctor, Set.copyOf(branchIds));
+        return new Scope(user, admin, doctor, Set.copyOf(branchIds), systemAdmin);
     }
 
     public void requireBranch(Scope scope, Long branchId) {
-        if (!scope.admin() && (branchId == null || !scope.branchIds().contains(branchId))) {
+        if (scope == null || !scope.permits(branchId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ trong phạm vi được phân công.");
         }
     }
 
-    public record Scope(User user, boolean admin, boolean doctor, Set<Long> branchIds) {
+    public record Scope(User user, boolean admin, boolean doctor, Set<Long> branchIds, boolean systemAdmin) {
+        public Scope(User user, boolean admin, boolean doctor, Set<Long> branchIds) {
+            this(user, admin, doctor, branchIds, admin && (branchIds == null || branchIds.isEmpty()));
+        }
+
         public boolean permits(Long branchId) {
-            return admin || (branchId != null && branchIds.contains(branchId));
+            return systemAdmin || (branchId != null && branchIds != null && branchIds.contains(branchId));
         }
     }
 }
