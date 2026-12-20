@@ -89,14 +89,52 @@ body.cv-icon-actions .bank-action-row {
     justify-content: center !important;
 }
 
+/* Mặc định (khi cột Nút ấn nhanh đang thấy rõ): tắt thanh nổi để icon đứng yên 100% không bị nhảy khi hover */
 body.cv-icon-actions .dv-floating-actions-bar {
-    padding: 0 12px 0 24px !important;
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
 }
 
-/* Thu gọn cột Nút ấn nhanh cho cân đối với bộ icon */
+body.cv-icon-actions .dv-data-table tbody tr.dv-data-row:hover .dv-floating-actions-bar,
+body.cv-icon-actions .dv-data-table tbody tr.is-row-hovered .dv-floating-actions-bar,
+body.cv-icon-actions .staff-modern-table tbody tr.dv-data-row:hover .dv-floating-actions-bar,
+body.cv-icon-actions .staff-modern-table tbody tr.is-row-hovered .dv-floating-actions-bar {
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+/* Khi kéo rộng cột làm cột Nút ấn nhanh bị khuất sang phải (.cv-actions-clipped): tự bật thanh nổi khi hover dòng */
+body.cv-icon-actions .cv-actions-clipped .dv-floating-actions-bar {
+    display: flex !important;
+    padding: 0 12px 0 18px !important;
+    background: linear-gradient(90deg, rgba(240, 249, 255, 0) 0%, #f0f9ff 18%, #f0f9ff 100%) !important;
+}
+
+body.cv-icon-actions .cv-actions-clipped .dv-data-table tbody tr.dv-data-row:hover .dv-floating-actions-bar,
+body.cv-icon-actions .cv-actions-clipped .dv-data-table tbody tr.is-row-hovered .dv-floating-actions-bar,
+body.cv-icon-actions .cv-actions-clipped .staff-modern-table tbody tr.dv-data-row:hover .dv-floating-actions-bar,
+body.cv-icon-actions .cv-actions-clipped .staff-modern-table tbody tr.is-row-hovered .dv-floating-actions-bar {
+    display: flex !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+}
+
+/* Giữ cột Nút ấn nhanh là cột bảng bình thường (không sticky đè cột bên cạnh, kéo co thoải mái như Quản lý danh mục) */
 body.cv-icon-actions th[data-col="actions"],
 body.cv-icon-actions td[data-col="actions"] {
-    min-width: 120px !important;
+    min-width: 110px !important;
+}
+
+body.cv-icon-actions tbody tr.dv-data-row:hover td[data-col="actions"] .dv-actions-cell-always,
+body.cv-icon-actions tbody tr.is-row-hovered td[data-col="actions"] .dv-actions-cell-always {
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
 }
 
 /* Cho phép nút disabled vẫn hiện tooltip giải thích lý do bị khóa khi di chuột */

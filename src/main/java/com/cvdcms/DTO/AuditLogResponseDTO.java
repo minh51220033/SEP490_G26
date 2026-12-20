@@ -32,6 +32,7 @@ public class AuditLogResponseDTO {
     private String entityTable;
     private String entityTableLabel;
     private Long entityId;
+    private String entityDisplayName;
 
     private String oldValuesJson;
     private String newValuesJson;

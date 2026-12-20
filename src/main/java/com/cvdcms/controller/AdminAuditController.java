@@ -64,7 +64,7 @@ public class AdminAuditController {
         }
 
         Page<AuditLogResponseDTO> logsPage = auditService.getAuditLogsPage(filter);
-        AuditSummaryStatsDTO stats = auditService.getSummaryStats();
+        AuditSummaryStatsDTO stats = auditService.getSummaryStats(filter.getBranchId(), filter.getAllowedBranchIds());
         List<String> actions = auditService.getDistinctActions();
         List<String> entityTables = auditService.getDistinctEntityTables();
 
@@ -104,6 +104,12 @@ public class AdminAuditController {
         }
         try {
             AuditLogDetailDTO detail = auditService.getAuditLogDetail(logId);
+            boolean isSysAdmin = userRepository == null || branchService == null || userRepository.isSystemAdmin(user.getUserId());
+            if (!isSysAdmin) {
+                if (detail.getBranchId() == null || !branchService.canUserAccessBranch(user.getUserId(), detail.getBranchId())) {
+                    return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).build();
+                }
+            }
             return ResponseEntity.ok(detail);
         } catch (IllegalArgumentException e) {
             log.warn("Không tìm thấy log: {}", e.getMessage());
