@@ -136,7 +136,7 @@
                       class="form-select">
                 <option value="">Tất cả loại</option>
                 <option th:each="stype : ${serviceTypes}"
-                        th:if="${stype.name() != 'PRODUCT'}"
+                        th:if="${stype.name() != 'PRODUCT' and stype.name() != 'PARACLINICAL'}"
                         th:value="${stype.name()}"
                         th:selected="${selectedType != null and selectedType == stype}"
                         th:text="${stype.label}">
@@ -228,13 +228,14 @@
 
               <td data-column-key="cat_type" th:switch="${category.categoryType.name()}">
                 <span th:case="'PROCEDURE'">Thủ thuật nha khoa</span>
+                <span th:case="'COMBO'">Gói / Combo dịch vụ</span>
                 <span th:case="'LAB'">Xét nghiệm</span>
                 <span th:case="'XRAY'">X-Ray</span>
                 <span th:case="'CONSULTATION'">Khám / Tư vấn</span>
                 <span th:case="'PRODUCT'" class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
                   <i class="bi bi-bag-check me-1" aria-hidden="true"></i>Sản phẩm
                 </span>
-                <span th:case="*" th:text="${category.categoryType}"></span>
+                <span th:case="*" th:text="${category.categoryType.label}"></span>
               </td>
 
               <td data-column-key="display_order" th:text="${category.displayOrder}"></td>
@@ -414,6 +415,7 @@
                 <option value="LAB" th:selected="${categoryForm?.categoryType?.name() == 'LAB'}">Xét nghiệm</option>
                 <option value="XRAY" th:selected="${categoryForm?.categoryType?.name() == 'XRAY'}">X-Ray</option>
                 <option value="CONSULTATION" th:selected="${categoryForm?.categoryType?.name() == 'CONSULTATION'}">Khám / Tư vấn</option>
+                <option value="COMBO" th:selected="${categoryForm?.categoryType?.name() == 'COMBO'}">Gói / Combo dịch vụ</option>
               </select>
             </div>
 

@@ -532,7 +532,7 @@ INSERT INTO `services` (
  JSON_OBJECT('categoryId', 4, 'categoryType', 'PROCEDURE', 'categoryDisplayOrder', 4, 'categoryIsActive', true, 'technicalRequirements', 'Thực hiện tại phòng tiểu phẫu vô trùng P102', 'description', 'Trụ Implant Osstem chính hãng Hàn Quốc kèm khớp nối Abutment, bảo hành 10 năm.'),
  NULL, 1),
 
-(9, 'CAN_LAM_SANG', 'Cận lâm sàng – Chẩn đoán hình ảnh', 'DV-XQUANG-CC', 'Chụp phim X-Quang cận chóp (NanoPix)',
+(9, 'CDHA_XRAY', 'Cận lâm sàng – Chẩn đoán hình ảnh', 'DV-XQUANG-CC', 'Chụp phim X-Quang cận chóp (NanoPix)',
  'XRAY', 'Phim', 150000.00, 1, 1, 0,
  JSON_OBJECT('estimatedDurationMinutes', 15, 'preparationDurationMinutes', 2, 'procedureDurationMinutes', 8, 'turnoverDurationMinutes', 5, 'requiresChair', false, 'allowSameVisit', true),
  JSON_OBJECT('surchargeAmount', 0, 'vatRate', 0, 'commissionPolicies', JSON_ARRAY(
@@ -546,7 +546,7 @@ INSERT INTO `services` (
  ),
  NULL, 1),
 
-(10, 'CAN_LAM_SANG', 'Cận lâm sàng – Chẩn đoán hình ảnh', 'DV-XQUANG-PANO', 'Chụp phim toàn cảnh Panorama 2D',
+(10, 'CDHA_XRAY', 'Cận lâm sàng – Chẩn đoán hình ảnh', 'DV-XQUANG-PANO', 'Chụp phim toàn cảnh Panorama 2D',
  'XRAY', 'Phim', 350000.00, 0, 1, 1,
  JSON_OBJECT('estimatedDurationMinutes', 20, 'preparationDurationMinutes', 5, 'procedureDurationMinutes', 10, 'turnoverDurationMinutes', 5, 'requiresChair', false, 'allowSameVisit', true),
  JSON_OBJECT('surchargeAmount', 0, 'vatRate', 0, 'commissionPolicies', JSON_ARRAY()),
@@ -582,6 +582,18 @@ INSERT INTO `services` (
    )
  ),
  JSON_OBJECT('categoryId', 6, 'categoryType', 'COMBO', 'categoryDisplayOrder', 6, 'categoryIsActive', true, 'description', 'Trọn gói điều trị tủy và bọc sứ Zirconia cao cấp, tiết kiệm 350.000đ.'),
+ NULL, 1),
+
+(13, 'XET_NGHIEM', 'Cận lâm sàng – Xét nghiệm', 'CLS-XN-MAU', 'Xét nghiệm máu đông (PT/APTT/INR)',
+ 'LAB', 'Lần', 200000.00, 0, 1, 0,
+ JSON_OBJECT('estimatedDurationMinutes', 20, 'preparationDurationMinutes', 5, 'procedureDurationMinutes', 10, 'turnoverDurationMinutes', 5, 'requiresChair', false, 'allowSameVisit', true),
+ JSON_OBJECT('surchargeAmount', 0, 'vatRate', 0, 'commissionPolicies', JSON_ARRAY()),
+ JSON_OBJECT(
+   'categoryId', 7, 'categoryType', 'LAB', 'categoryDisplayOrder', 7, 'categoryIsActive', true,
+   'technicalRequirements', 'Lấy mẫu máu xét nghiệm đông máu cơ bản trước tiểu phẫu / cấy ghép Implant',
+   'description', 'Đánh giá thời gian đông máu PT, APTT, chỉ số INR đảm bảo an toàn trước nhổ răng khôn và phẫu thuật.',
+   'resultTemplateJson', '{"parameters":[{"key":"pt","label":"Thời gian Prothrombin (PT)","type":"NUMBER","required":true,"unit":"giây","referenceRange":"11 - 13.5"},{"key":"aptt","label":"Thời gian APTT","type":"NUMBER","required":true,"unit":"giây","referenceRange":"25 - 35"},{"key":"inr","label":"Chỉ số INR","type":"NUMBER","required":true,"unit":"","referenceRange":"0.8 - 1.2"}]}'
+ ),
  NULL, 1);
 
 -- ============================================================================

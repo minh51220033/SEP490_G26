@@ -289,7 +289,9 @@ public class ReceptionAppointmentService {
                 .map(b -> new BranchOption(b.getBranchId(), b.getBranchName())).toList();
         List<ServiceOption> serviceOptions = services
                 .findByStatusOrderByCategory_DisplayOrderAscServiceNameAsc(ServiceStatus.ACTIVE)
-                .stream().filter(s -> Boolean.TRUE.equals(s.getCategory().getIsActive())
+                .stream().filter(s -> s.getCategory() != null
+                        && Boolean.TRUE.equals(s.getCategory().getIsActive())
+                        && Boolean.TRUE.equals(s.getIsBookableOnline())
                         && s.getServiceType() != com.cvdcms.entity.enums.ServiceType.PRODUCT)
                 .map(s -> new ServiceOption(s.getServiceId(), s.getServiceName(),
                         AppointmentSlotService.duration(s)))
@@ -879,7 +881,7 @@ public class ReceptionAppointmentService {
             }
             LocalTime resolvedEngineTime = requestedTime;
             if (resolvedEngineTime == null) {
-                com.cvdcms.entity.Service svcForResolve = service(effectiveServiceId);
+                com.cvdcms.entity.Service svcForResolve = service(effectiveServiceId, a.getService());
                 resolvedEngineTime = slots.resolveFlexibly(
                         a.getBranch(), request.date(), request.session(), effectiveTargetDoctorId,
                         AppointmentSlotService.duration(svcForResolve), id, null, AppointmentActorType.RECEPTIONIST);
@@ -917,7 +919,7 @@ public class ReceptionAppointmentService {
             return view(updated);
         }
         StaffProfile targetDoctor = doctor(effectiveTargetDoctorId);
-        com.cvdcms.entity.Service targetService = service(request.serviceId());
+        com.cvdcms.entity.Service targetService = service(request.serviceId(), a.getService());
         if (targetDoctor != null && targetService != null && capabilityService != null) {
             var cap = capabilityService.checkDoctorServicePermission(a.getBranch().getBranchId(),
                     targetDoctor.getStaffId(), targetService.getServiceId());
@@ -1341,13 +1343,21 @@ public class ReceptionAppointmentService {
     }
 
     private com.cvdcms.entity.Service service(Long id) {
-        return id == null ? null
-                : services.findById(id)
-                        .filter(s -> s.getStatus() == ServiceStatus.ACTIVE
-                                && s.getCategory() != null
-                                && Boolean.TRUE.equals(s.getCategory().getIsActive())
-                                && s.getServiceType() != com.cvdcms.entity.enums.ServiceType.PRODUCT)
-                        .orElseThrow(() -> bad("Dịch vụ không khả dụng hoặc không áp dụng đặt lịch khám."));
+        return service(id, null);
+    }
+
+    private com.cvdcms.entity.Service service(Long id, com.cvdcms.entity.Service existingService) {
+        if (id == null) {
+            return null;
+        }
+        boolean unchangedExisting = existingService != null && Objects.equals(existingService.getServiceId(), id);
+        return services.findById(id)
+                .filter(s -> s.getStatus() == ServiceStatus.ACTIVE
+                        && s.getCategory() != null
+                        && Boolean.TRUE.equals(s.getCategory().getIsActive())
+                        && (unchangedExisting || Boolean.TRUE.equals(s.getIsBookableOnline()))
+                        && s.getServiceType() != com.cvdcms.entity.enums.ServiceType.PRODUCT)
+                .orElseThrow(() -> bad("Dịch vụ không khả dụng hoặc không áp dụng đặt lịch khám."));
     }
 
     private void requireManageAppointments(PatientAccess.Scope scope) {

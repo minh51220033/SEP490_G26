@@ -312,7 +312,15 @@ public class ServiceCatalogServiceImpl
 
         ServiceUpdateDTO dto = new ServiceUpdateDTO();
 
-        dto.setCategoryId(service.getCategory().getCategoryId());
+        Long canonicalCategoryId = service.getCategory() != null ? service.getCategory().getCategoryId() : null;
+        if (service.getCategoryCode() != null) {
+            canonicalCategoryId = buildCategoriesFromServices().stream()
+                    .filter(c -> c.getCategoryCode() != null && c.getCategoryCode().equalsIgnoreCase(service.getCategoryCode()))
+                    .map(ServiceCategoryDTO::getCategoryId)
+                    .findFirst()
+                    .orElse(canonicalCategoryId);
+        }
+        dto.setCategoryId(canonicalCategoryId);
         dto.setServiceName(service.getServiceName());
         dto.setServiceType(service.getServiceType());
         dto.setUnit(service.getUnit());
@@ -1093,7 +1101,9 @@ public class ServiceCatalogServiceImpl
                 ? keyword.trim().toLowerCase(Locale.ROOT)
                 : null;
         return buildCategoriesFromServices().stream()
-                .filter(c -> categoryType == null || c.getCategoryType() == categoryType)
+                .filter(c -> categoryType == null
+                        || c.getCategoryType() == categoryType
+                        || (categoryType == ServiceType.PARACLINICAL && isParaclinicalType(c.getCategoryType())))
                 .filter(c -> isActive == null || Objects.equals(c.getIsActive(), isActive))
                 .filter(c -> {
                     if (cleanKeyword == null) return true;

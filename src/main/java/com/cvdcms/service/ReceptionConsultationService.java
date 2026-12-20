@@ -248,6 +248,7 @@ public class ReceptionConsultationService {
                 .stream()
                 .filter(s -> s.getCategory() != null
                         && Boolean.TRUE.equals(s.getCategory().getIsActive())
+                        && Boolean.TRUE.equals(s.getIsBookableOnline())
                         && s.getServiceType() != com.cvdcms.entity.enums.ServiceType.PRODUCT)
                 .map(s -> new ServiceOption(
                         s.getServiceId(),

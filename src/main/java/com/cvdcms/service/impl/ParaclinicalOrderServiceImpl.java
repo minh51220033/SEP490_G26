@@ -15,6 +15,8 @@ import com.cvdcms.service.ParaclinicalOrderService;
 import com.cvdcms.service.PerformedParaclinicalStore;
 import com.cvdcms.service.PerformedWorkflowStore;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -846,24 +848,128 @@ public class ParaclinicalOrderServiceImpl implements ParaclinicalOrderService {
         ).collect(Collectors.toList());
     }
 
+    @EventListener(ApplicationReadyEvent.class)
+    @Transactional
+    public void normalizeParaclinicalServiceCategoriesOnStartup() {
+        try {
+            normalizeParaclinicalServiceCategories();
+        } catch (Exception ex) {
+            log.warn("Không thể tự chuẩn hóa nhóm dịch vụ cận lâm sàng khi khởi động: {}", ex.getMessage());
+        }
+    }
+
+    private void normalizeParaclinicalServiceCategories() {
+        List<com.cvdcms.entity.Service> allServices = serviceRepository.findAll();
+        if (allServices.isEmpty()) {
+            return;
+        }
+
+        com.cvdcms.DTO.ServiceCategoryDTO canonicalXrayCategory = resolveXrayCategory(allServices);
+        com.cvdcms.DTO.ServiceCategoryDTO labCategory = resolveLabCategory(allServices);
+        List<com.cvdcms.entity.Service> toSave = new ArrayList<>();
+
+        for (com.cvdcms.entity.Service s : allServices) {
+            boolean isOldCombinedCode = "CAN_LAM_SANG".equalsIgnoreCase(s.getCategoryCode());
+            if (s.getServiceType() == ServiceType.LAB) {
+                ServiceType currentCatType = s.getCategory() != null ? s.getCategory().getCategoryType() : null;
+                boolean isShortLabName = "XET_NGHIEM".equalsIgnoreCase(s.getCategoryCode())
+                        && "Xét nghiệm".equals(s.getCategoryName());
+                if (isOldCombinedCode || currentCatType != ServiceType.LAB || isShortLabName) {
+                    s.setCategory(labCategory);
+                    toSave.add(s);
+                }
+            } else if (s.getServiceType() == ServiceType.XRAY) {
+                Long currentCatId = s.getClinicalSpecs() != null ? s.getClinicalSpecs().getCategoryId() : null;
+                boolean isOldShortXrayName = "CDHA_XRAY".equalsIgnoreCase(s.getCategoryCode())
+                        && "Chẩn đoán hình ảnh – X-Quang".equals(s.getCategoryName());
+                if (isOldCombinedCode || currentCatId == null || isOldShortXrayName) {
+                    s.setCategory(canonicalXrayCategory);
+                    toSave.add(s);
+                }
+            }
+        }
+
+        if (!toSave.isEmpty()) {
+            serviceRepository.saveAll(toSave);
+        }
+    }
+
+    private com.cvdcms.DTO.ServiceCategoryDTO resolveXrayCategory(List<com.cvdcms.entity.Service> allServices) {
+        return allServices.stream()
+                .filter(s -> s.getServiceType() == ServiceType.XRAY
+                        && s.getCategoryCode() != null
+                        && !"CAN_LAM_SANG".equalsIgnoreCase(s.getCategoryCode())
+                        && !"Chẩn đoán hình ảnh – X-Quang".equals(s.getCategoryName())
+                        && s.getClinicalSpecs() != null
+                        && s.getClinicalSpecs().getCategoryId() != null)
+                .map(com.cvdcms.entity.Service::getCategory)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElseGet(() -> {
+                    Long existingId = allServices.stream()
+                            .filter(s -> "CAN_LAM_SANG".equalsIgnoreCase(s.getCategoryCode())
+                                    && s.getClinicalSpecs() != null
+                                    && s.getClinicalSpecs().getCategoryId() != null)
+                            .map(s -> s.getClinicalSpecs().getCategoryId())
+                            .findFirst()
+                            .orElse(5L);
+                    com.cvdcms.DTO.ServiceCategoryDTO c = new com.cvdcms.DTO.ServiceCategoryDTO();
+                    c.setCategoryId(existingId);
+                    c.setCategoryCode("CDHA_XRAY");
+                    c.setCategoryName("Cận lâm sàng – Chẩn đoán hình ảnh");
+                    c.setCategoryType(ServiceType.XRAY);
+                    c.setDisplayOrder(5);
+                    c.setIsActive(true);
+                    return c;
+                });
+    }
+
+    private com.cvdcms.DTO.ServiceCategoryDTO resolveLabCategory(List<com.cvdcms.entity.Service> allServices) {
+        return allServices.stream()
+                .filter(s -> s.getServiceType() == ServiceType.LAB
+                        && s.getCategoryCode() != null
+                        && !"CAN_LAM_SANG".equalsIgnoreCase(s.getCategoryCode())
+                        && !"Xét nghiệm".equals(s.getCategoryName())
+                        && s.getCategory() != null
+                        && s.getCategory().getCategoryType() == ServiceType.LAB)
+                .map(com.cvdcms.entity.Service::getCategory)
+                .findFirst()
+                .orElseGet(() -> {
+                    long nextId = allServices.stream()
+                            .map(com.cvdcms.entity.Service::getClinicalSpecs)
+                            .filter(Objects::nonNull)
+                            .map(com.cvdcms.entity.vo.ServiceClinicalSpecsVO::getCategoryId)
+                            .filter(Objects::nonNull)
+                            .mapToLong(Long::longValue)
+                            .max()
+                            .orElse(6L) + 1L;
+                    com.cvdcms.DTO.ServiceCategoryDTO c = new com.cvdcms.DTO.ServiceCategoryDTO();
+                    c.setCategoryId(Math.max(7L, nextId));
+                    c.setCategoryCode("XET_NGHIEM");
+                    c.setCategoryName("Cận lâm sàng – Xét nghiệm");
+                    c.setCategoryType(ServiceType.LAB);
+                    c.setDisplayOrder(7);
+                    c.setIsActive(true);
+                    return c;
+                });
+    }
+
     @Transactional
     public synchronized void initDefaultParaclinicalServicesIfMissing() {
+        normalizeParaclinicalServiceCategories();
         if (serviceRepository.findByServiceCode("CLS-XQ-CHOP").isPresent()) {
             return;
         }
 
-        com.cvdcms.DTO.ServiceCategoryDTO category = new com.cvdcms.DTO.ServiceCategoryDTO();
-        category.setCategoryCode("CAN_LAM_SANG");
-        category.setCategoryName("Cận lâm sàng & Chẩn đoán hình ảnh");
-        category.setCategoryType(ServiceType.XRAY);
-        category.setDisplayOrder(6);
-        category.setIsActive(true);
+        List<com.cvdcms.entity.Service> allServices = serviceRepository.findAll();
+        com.cvdcms.DTO.ServiceCategoryDTO xrayCategory = resolveXrayCategory(allServices);
+        com.cvdcms.DTO.ServiceCategoryDTO labCategory = resolveLabCategory(allServices);
 
-        createServiceIfMissing("CLS-XQ-CHOP", "Chụp X-quang quanh chóp (Periapical)", ServiceType.XRAY, new BigDecimal("50000"), "Phim", true, category);
-        createServiceIfMissing("CLS-PANO", "Chụp Panorama toàn cảnh (Toàn hàm)", ServiceType.XRAY, new BigDecimal("150000"), "Phim", false, category);
-        createServiceIfMissing("CLS-CT-3D", "Chụp CT ConeBeam 3D khảo sát xương", ServiceType.XRAY, new BigDecimal("500000"), "Lần", false, category);
-        createServiceIfMissing("CLS-XN-MAU", "Xét nghiệm máu đông (PT/APTT/INR)", ServiceType.LAB, new BigDecimal("200000"), "Lần", false, category);
-        createServiceIfMissing("CLS-CEPHALO", "Chụp Cephalometric sọ nghiêng", ServiceType.XRAY, new BigDecimal("200000"), "Phim", false, category);
+        createServiceIfMissing("CLS-XQ-CHOP", "Chụp X-quang quanh chóp (Periapical)", ServiceType.XRAY, new BigDecimal("50000"), "Phim", true, xrayCategory);
+        createServiceIfMissing("CLS-PANO", "Chụp Panorama toàn cảnh (Toàn hàm)", ServiceType.XRAY, new BigDecimal("150000"), "Phim", false, xrayCategory);
+        createServiceIfMissing("CLS-CT-3D", "Chụp CT ConeBeam 3D khảo sát xương", ServiceType.XRAY, new BigDecimal("500000"), "Lần", false, xrayCategory);
+        createServiceIfMissing("CLS-XN-MAU", "Xét nghiệm máu đông (PT/APTT/INR)", ServiceType.LAB, new BigDecimal("200000"), "Lần", false, labCategory);
+        createServiceIfMissing("CLS-CEPHALO", "Chụp Cephalometric sọ nghiêng", ServiceType.XRAY, new BigDecimal("200000"), "Phim", false, xrayCategory);
     }
 
     private void createServiceIfMissing(String code, String name, ServiceType type, BigDecimal price, String unit, boolean reqTooth, com.cvdcms.DTO.ServiceCategoryDTO cat) {

@@ -74,7 +74,7 @@
                 </label>
                 <select id="typeFilter" name="type" class="form-select">
                   <option value="">Tất cả loại</option>
-                  <option th:each="stype : ${serviceTypes}" th:if="${stype.name() != 'PRODUCT'}" th:value="${stype.name()}"
+                  <option th:each="stype : ${serviceTypes}" th:if="${stype.name() != 'PRODUCT' and stype.name() != 'PARACLINICAL'}" th:value="${stype.name()}"
                     th:selected="${selectedServiceType != null and selectedServiceType == stype}"
                     th:text="${stype.label}">
                   </option>
@@ -192,6 +192,8 @@
 
                   <td data-column-key="type" th:switch="${service.serviceType.name()}">
                     <span th:case="'PROCEDURE'">Thủ thuật nha khoa</span>
+                    <span th:case="'PARACLINICAL'">Cận lâm sàng</span>
+                    <span th:case="'COMBO'">Gói / Combo dịch vụ</span>
                     <span th:case="'LAB'">Xét nghiệm</span>
                     <span th:case="'XRAY'">X-Ray</span>
                     <span th:case="'CONSULTATION'">Khám / Tư vấn</span>
@@ -199,7 +201,7 @@
                       class="badge bg-info-subtle text-info-emphasis border border-info-subtle text-nowrap">
                       <i class="bi bi-bag-check me-1" aria-hidden="true"></i>Sản phẩm
                     </span>
-                    <span th:case="*" th:text="${service.serviceType}"></span>
+                    <span th:case="*" th:text="${service.serviceType.label}"></span>
                   </td>
 
                   <td data-column-key="base_price" class="text-end text-nowrap">
@@ -496,6 +498,7 @@
                   <option value="XRAY" th:selected="${serviceForm?.serviceType?.name() == 'XRAY'}">X-Ray</option>
                   <option value="CONSULTATION" th:selected="${serviceForm?.serviceType?.name() == 'CONSULTATION'}">Khám
                     / Tư vấn</option>
+                  <option value="COMBO" th:selected="${serviceForm?.serviceType?.name() == 'COMBO'}">Gói / Combo dịch vụ</option>
                 </select>
                 <div class="form-text text-muted small">Tự động đồng bộ theo nhóm danh mục</div>
               </div>
