@@ -137,6 +137,14 @@ public class LaboOrderResponseDTO {
             }
         }
 
+        int safeQty = (entity.getQuantity() != null && entity.getQuantity() > 0) ? entity.getQuantity() : 1;
+        BigDecimal safeCost = entity.getCostToClinic() != null ? entity.getCostToClinic() : BigDecimal.ZERO;
+        BigDecimal safeUnit = entity.getUnitPrice() != null ? entity.getUnitPrice() : BigDecimal.ZERO;
+        if (safeCost.compareTo(BigDecimal.ZERO) > 0
+                && safeUnit.multiply(BigDecimal.valueOf(safeQty)).compareTo(safeCost) != 0) {
+            safeUnit = safeCost.divide(BigDecimal.valueOf(safeQty), 2, java.math.RoundingMode.HALF_UP);
+        }
+
         return LaboOrderResponseDTO.builder()
                 .laboId(entity.getLaboId())
                 .laboCode(entity.getLaboCode())
@@ -159,9 +167,9 @@ public class LaboOrderResponseDTO {
                 .toothPositions(entity.getToothPositions())
                 .materialType(entity.getMaterialType())
                 .shadeColor(entity.getShadeColor())
-                .quantity(entity.getQuantity() != null ? entity.getQuantity() : 1)
-                .unitPrice(entity.getUnitPrice() != null ? entity.getUnitPrice() : BigDecimal.ZERO)
-                .costToClinic(entity.getCostToClinic() != null ? entity.getCostToClinic() : BigDecimal.ZERO)
+                .quantity(safeQty)
+                .unitPrice(safeUnit)
+                .costToClinic(safeCost)
                 .sentDate(entity.getSentDate())
                 .sentDateFormatted(entity.getSentDate() != null ? entity.getSentDate().format(DATE_FMT) : "")
                 .tryInDate(entity.getTryInDate())

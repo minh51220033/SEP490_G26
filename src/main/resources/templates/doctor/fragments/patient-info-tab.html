@@ -27,7 +27,7 @@
                                         th:text="${patient != null ? patient.patientCode : 'BN0001'}">BN0001</span>
                                 </div>
                                 <div><span class="text-muted">Giới tính:</span> <strong
-                                        th:text="${patient != null and patient.gender != null ? patient.gender : 'Chưa rõ'}">Nam</strong>
+                                        th:text="${@emrViewText.gender(patient != null ? patient.gender : null)}">Nam</strong>
                                 </div>
                                 <div><span class="text-muted">Ngày sinh:</span> <span class="df-num"
                                         th:text="${patient != null and patient.dob != null ? #temporals.format(patient.dob, 'dd/MM/yyyy') : 'Chưa cập nhật'}">01/01/1990</span>
@@ -60,7 +60,7 @@
                                         th:text="${patient != null and patient.address != null ? patient.address : 'Chưa có'}">Hà
                                         Nội</span></div>
                                 <div><span class="text-muted">Người bảo hộ / Liên hệ:</span> <span class="df-num"
-                                        th:text="${patient != null and patient.guardianName != null ? (patient.guardianName + (patient.guardianPhone != null ? ' (' + patient.guardianPhone + ')' : '') + (patient.guardianRelationship != null ? ' - ' + patient.guardianRelationship : '')) : 'Chưa có'}">-</span>
+                                        th:text="${patient != null and patient.guardianName != null ? (patient.guardianName + (patient.guardianPhone != null ? ' (' + patient.guardianPhone + ')' : '') + (patient.guardianRelationship != null and !#strings.isEmpty(patient.guardianRelationship) ? ' - ' + @emrViewText.relationship(patient.guardianRelationship) : '')) : 'Chưa có'}">-</span>
                                 </div>
                             </div>
                         </div>
@@ -82,11 +82,11 @@
                                         Không có ghi nhận dị ứng
                                     </span>
                                 </div>
-                                <div>
+                                <div th:with="hasCardio=${patient != null and (patient.hasCardiovascularDisease == true or (patient.hasUnderlyingDisease == true and patient.underlyingDiseaseDetails != null and (#strings.containsIgnoreCase(patient.underlyingDiseaseDetails, 'tim mạch') or #strings.containsIgnoreCase(patient.underlyingDiseaseDetails, 'huyết áp'))))}">
                                     <span class="text-muted">Bệnh tim mạch:</span>
                                     <span id="patientInfoCardioText"
-                                        th:classappend="${patient != null and patient.hasCardiovascularDisease == true} ? 'text-danger fw-semibold' : ''"
-                                        th:text="${patient != null and patient.hasCardiovascularDisease == true ? (patient.cardiovascularDetails != null and !#strings.isEmpty(patient.cardiovascularDetails) ? patient.cardiovascularDetails : 'Có bệnh tim mạch') : 'Bình thường'}">
+                                        th:classappend="${hasCardio} ? 'text-danger fw-semibold' : ''"
+                                        th:text="${hasCardio ? (patient.cardiovascularDetails != null and !#strings.isEmpty(patient.cardiovascularDetails) ? patient.cardiovascularDetails : (patient.underlyingDiseaseDetails != null and !#strings.isEmpty(patient.underlyingDiseaseDetails) ? patient.underlyingDiseaseDetails : 'Có bệnh tim mạch')) : 'Bình thường'}">
                                         Bình thường
                                     </span>
                                 </div>

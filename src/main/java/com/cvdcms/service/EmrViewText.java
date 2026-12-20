@@ -132,4 +132,90 @@ public class EmrViewText {
         }
         return source == null ? "" : source.toString();
     }
+
+    public String dayOfWeekVi(Object value) {
+        if (value == null) return "";
+        java.time.DayOfWeek dow = null;
+        if (value instanceof java.time.DayOfWeek d) {
+            dow = d;
+        } else if (value instanceof java.time.LocalDate ld) {
+            dow = ld.getDayOfWeek();
+        } else if (value instanceof java.time.LocalDateTime ldt) {
+            dow = ldt.getDayOfWeek();
+        } else {
+            String raw = value.toString().trim().toUpperCase(java.util.Locale.ROOT);
+            try {
+                dow = java.time.DayOfWeek.valueOf(raw);
+            } catch (IllegalArgumentException ignored) {
+                try {
+                    dow = LocalDate.parse(raw.length() >= 10 ? raw.substring(0, 10) : raw).getDayOfWeek();
+                } catch (RuntimeException ignored2) {
+                    return value.toString();
+                }
+            }
+        }
+        return switch (dow) {
+            case MONDAY -> "Thứ Hai";
+            case TUESDAY -> "Thứ Ba";
+            case WEDNESDAY -> "Thứ Tư";
+            case THURSDAY -> "Thứ Năm";
+            case FRIDAY -> "Thứ Sáu";
+            case SATURDAY -> "Thứ Bảy";
+            case SUNDAY -> "Chủ Nhật";
+        };
+    }
+
+    public String roleLabel(Object rawRole) {
+        if (rawRole == null || rawRole.toString().isBlank()) return "Chưa xác định";
+        String r = rawRole.toString().trim().toUpperCase(java.util.Locale.ROOT);
+        return switch (r) {
+            case "ADMIN", "SYSTEM_ADMIN", "ROLE_ADMIN" -> "Quản trị viên";
+            case "BRANCH_ADMIN", "ADMIN_CHI_NHANH" -> "Quản trị chi nhánh";
+            case "BAC_SI", "DOCTOR", "ROLE_DOCTOR" -> "Bác sĩ";
+            case "LE_TAN", "RECEPTIONIST" -> "Lễ tân";
+            case "KE_TOAN", "ACCOUNTANT", "THU_NGAN", "CASHIER" -> "Kế toán";
+            case "PHU_TA", "ASSISTANT" -> "Phụ tá";
+            case "KTV_XQUANG", "XRAY_TECH", "XRAY" -> "KTV X-Quang";
+            case "CSKH", "CUSTOMER_CARE" -> "CSKH";
+            case "QUAN_LY_KHO", "WAREHOUSE", "INVENTORY" -> "Quản lý kho";
+            case "NHAN_SU", "HR" -> "Nhân sự";
+            case "BENH_NHAN", "PATIENT", "USER" -> "Bệnh nhân";
+            default -> rawRole.toString().trim();
+        };
+    }
+
+    public String roleLabels(Object rolesObj) {
+        if (rolesObj == null) return "Chưa xác định";
+        if (rolesObj instanceof java.util.Collection<?> col) {
+            if (col.isEmpty()) return "Chưa xác định";
+            java.util.List<String> out = new java.util.ArrayList<>();
+            for (Object item : col) {
+                if (item != null && !item.toString().isBlank()) {
+                    out.add(roleLabel(item));
+                }
+            }
+            return out.isEmpty() ? "Chưa xác định" : String.join(", ", out);
+        }
+        return roleLabel(rolesObj);
+    }
+
+    public String relationship(Object value) {
+        if (value == null || value.toString().isBlank()) return "—";
+        String raw = value.toString().trim();
+        String norm = raw.toUpperCase(java.util.Locale.ROOT);
+        return switch (norm) {
+            case "CON", "CHILD" -> "Con";
+            case "CHA", "FATHER" -> "Cha";
+            case "BO", "BỐ" -> "Bố";
+            case "ME", "MẸ", "MOTHER" -> "Mẹ";
+            case "VO", "VỢ", "WIFE" -> "Vợ";
+            case "CHONG", "CHỒNG", "HUSBAND" -> "Chồng";
+            case "ANH_CHI_EM", "SIBLING" -> "Anh/Chị/Em";
+            case "NGUOI_THAN", "RELATIVE" -> "Người thân";
+            case "NGUOI_GIAM_HO", "GUARDIAN" -> "Người giám hộ";
+            case "BAN_THAN", "SELF" -> "Bản thân";
+            case "KHAC", "KHÁC", "OTHER" -> "Khác";
+            default -> raw;
+        };
+    }
 }

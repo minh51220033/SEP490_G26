@@ -326,10 +326,7 @@
                         </div>
 
                         <div class="d-flex align-items-center gap-2">
-                            <!-- [ROLE:BAC_SI | labo-management] [LB-6] [Nút] Thêm phiếu | [Thuần FE (mở modal)] -->
-                            <button type="button" class="btn btn-sm btn-primary rounded-pill px-3 py-1 fw-bold" onclick="openCreateLaboModalMain()">
-                                <i class="bi bi-plus-lg me-1"></i>Thêm phiếu
-                            </button>
+                            <span class="small text-muted fw-medium">Tìm nhanh phiếu theo mã, bệnh nhân, xưởng hoặc trạng thái</span>
                         </div>
                     </div>
                 </form>
@@ -464,8 +461,8 @@
                                 </div>
                             </td>
                             <td class="text-end">
-                                <strong class="text-dark" th:text="${#numbers.formatDecimal(order.costToClinic, 0, 'COMMA', 0, 'POINT')} + ' đ'">1.500.000 đ</strong>
-                                <div class="small text-muted" th:text="${order.quantity} + ' x ' + ${#numbers.formatDecimal(order.unitPrice, 0, 'COMMA', 0, 'POINT')} + ' đ'">1 x 1.500.000 đ</div>
+                                <strong class="text-dark" th:text="${#numbers.formatDecimal(order.costToClinic, 0, 'POINT', 0, 'COMMA')} + ' đ'">1.500.000 đ</strong>
+                                <div class="small text-muted" th:text="${order.quantity} + ' x ' + ${#numbers.formatDecimal(order.unitPrice, 0, 'POINT', 0, 'COMMA')} + ' đ'">1 x 1.500.000 đ</div>
                             </td>
                             <td class="text-center">
                                 <!-- [ROLE:BAC_SI | labo-management] NẾU CÓ ẢNH -->
@@ -577,30 +574,34 @@
                             <!-- [ROLE:BAC_SI | labo-management] Cụm 4 nút phân trang (|< < > >|) -->
                             <div class="d-flex align-items-center gap-1">
                                 <!-- [ROLE:BAC_SI | labo-management] 1. Về trang đầu -->
-                                <a th:href="@{/doctor/labo(page=0, size=${pageSize}, keyword=${keyword}, status=${status}, supplierId=${supplierId}, tab=${currentTab})}"
+                                <a th:href="${currentPage > 0} ? @{/doctor/labo(page=0, size=${pageSize}, keyword=${keyword}, status=${status}, supplierId=${supplierId}, tab=${currentTab})} : null"
                                    class="cv-nav-btn"
                                    th:classappend="${currentPage == 0} ? 'disabled' : ''"
+                                   th:attr="aria-disabled=${currentPage == 0}"
                                    title="Trang đầu">
                                     <i class="bi bi-chevron-bar-left"></i>
                                 </a>
                                 <!-- [ROLE:BAC_SI | labo-management] 2. Trang trước -->
-                                <a th:href="@{/doctor/labo(page=${currentPage - 1}, size=${pageSize}, keyword=${keyword}, status=${status}, supplierId=${supplierId}, tab=${currentTab})}"
+                                <a th:href="${currentPage > 0} ? @{/doctor/labo(page=${currentPage - 1}, size=${pageSize}, keyword=${keyword}, status=${status}, supplierId=${supplierId}, tab=${currentTab})} : null"
                                    class="cv-nav-btn"
                                    th:classappend="${currentPage == 0} ? 'disabled' : ''"
+                                   th:attr="aria-disabled=${currentPage == 0}"
                                    title="Trang trước">
                                     <i class="bi bi-chevron-left"></i>
                                 </a>
                                 <!-- [ROLE:BAC_SI | labo-management] 3. Trang sau -->
-                                <a th:href="@{/doctor/labo(page=${currentPage + 1}, size=${pageSize}, keyword=${keyword}, status=${status}, supplierId=${supplierId}, tab=${currentTab})}"
+                                <a th:href="${currentPage < totalPages - 1} ? @{/doctor/labo(page=${currentPage + 1}, size=${pageSize}, keyword=${keyword}, status=${status}, supplierId=${supplierId}, tab=${currentTab})} : null"
                                    class="cv-nav-btn"
                                    th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
+                                   th:attr="aria-disabled=${currentPage >= totalPages - 1 or totalPages == 0}"
                                    title="Trang sau">
                                     <i class="bi bi-chevron-right"></i>
                                 </a>
                                 <!-- [ROLE:BAC_SI | labo-management] 4. Đến trang cuối -->
-                                <a th:href="@{/doctor/labo(page=${totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, keyword=${keyword}, status=${status}, supplierId=${supplierId}, tab=${currentTab})}"
+                                <a th:href="${currentPage < totalPages - 1} ? @{/doctor/labo(page=${totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, keyword=${keyword}, status=${status}, supplierId=${supplierId}, tab=${currentTab})} : null"
                                    class="cv-nav-btn"
                                    th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
+                                   th:attr="aria-disabled=${currentPage >= totalPages - 1 or totalPages == 0}"
                                    title="Trang cuối">
                                     <i class="bi bi-chevron-bar-right"></i>
                                 </a>

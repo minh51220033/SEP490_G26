@@ -20,6 +20,43 @@
     const RECALLED_TEXT = 'Tin nhắn đã được thu hồi';
     const TEN_MINUTES_MS = 10 * 60 * 1000;
 
+    // Shared WebSocket hub để các trang (daily-visits, diagnoses, customer-care) dùng chung 1 kết nối /ws-chat
+    const externalSubs = [];
+    const onConnectCallbacks = [];
+    window.cvdcmsSharedWs = {
+        isConnected: function () {
+            return !!(state.stompClient && state.connected);
+        },
+        onConnect: function (cb) {
+            if (typeof cb !== 'function') return;
+            if (!onConnectCallbacks.includes(cb)) onConnectCallbacks.push(cb);
+            if (state.stompClient && state.connected) {
+                try { cb(state.stompClient, false); } catch (_) { }
+            }
+        },
+        subscribe: function (topic, handler) {
+            if (!topic || typeof handler !== 'function') return { unsubscribe: function () { } };
+            let entry = externalSubs.find(e => e.topic === topic && e.handler === handler);
+            if (!entry) {
+                entry = { topic: topic, handler: handler, sub: null };
+                externalSubs.push(entry);
+            }
+            if (state.stompClient && state.connected && !entry.sub) {
+                try { entry.sub = state.stompClient.subscribe(topic, handler); } catch (_) { }
+            }
+            return {
+                unsubscribe: function () {
+                    if (entry.sub) {
+                        try { entry.sub.unsubscribe(); } catch (_) { }
+                        entry.sub = null;
+                    }
+                    const idx = externalSubs.indexOf(entry);
+                    if (idx !== -1) externalSubs.splice(idx, 1);
+                }
+            };
+        }
+    };
+
     const state = {
         userId: null,
         username: null,
@@ -1083,6 +1120,17 @@
                         });
                     }
                 }
+
+                // Đăng ký các kênh dùng chung từ trang nghiệp vụ (daily-visits, diagnoses, customer-care)
+                const isReconnectFlag = state.reconnectAttempts > 0;
+                externalSubs.forEach(function (entry) {
+                    try {
+                        entry.sub = stomp.subscribe(entry.topic, entry.handler);
+                    } catch (_) { }
+                });
+                onConnectCallbacks.forEach(function (cb) {
+                    try { cb(stomp, isReconnectFlag); } catch (_) { }
+                });
             },
             function () {
                 state.connected = false;

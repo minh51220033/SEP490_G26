@@ -160,7 +160,7 @@
                             th:href="${hasFullAdmin or (permissionCodes != null and #lists.contains(permissionCodes, 'CLINICAL_DAILY_VISITS'))} ? @{/doctor/daily-visits} : (${permissionCodes != null and #lists.contains(permissionCodes, 'CLINICAL_XRAY')} ? @{/xray} : (${permissionCodes != null and #lists.contains(permissionCodes, 'CLINICAL_DISPATCH')} ? @{/reception/dispatch} : @{/reception/patients}))"
                             class="side-link side-sublink"
                             th:classappend="${activeMenu == 'daily-visits' or activeMenu == 'examination' or activeMenu == 'doctor-dashboard'} ? 'is-active' : ''"
-                            title="Danh sách ca khám trong ngày, lọc theo ngày / tuần">
+                            title="Danh sách bệnh nhân chờ khám trong ngày">
                             <i class="bi bi-calendar2-week" aria-hidden="true"></i><span class="side-link__label">Khám
                                 trong ngày</span>
                         </a>
@@ -363,34 +363,35 @@
         <!-- CHÂN SIDEBAR: thẻ người dùng + popup dropup + nút thu gọn (desktop) -->
         <div class="app-sidebar__foot">
             <div class="sidebar-user-dropdown" data-dropdown th:if="${session.loggedInUser != null}">
-                <!-- Nút / Thẻ kích hoạt dropup -->
-                <div class="app-sidebar__user" data-dropdown-toggle role="button" tabindex="0"
-                    aria-label="Tùy chọn tài khoản" aria-haspopup="true" aria-expanded="false"
-                    title="Tùy chọn tài khoản &amp; Cài đặt">
-                    <span class="user-card__avatar" th:text="${displayName != null and !#strings.isEmpty(displayName)
-                              ? #strings.substring(displayName, 0, 1).toUpperCase()
-                              : (session.loggedInUser.username != null and !#strings.isEmpty(session.loggedInUser.username)
-                                 ? #strings.substring(session.loggedInUser.username, 0, 1).toUpperCase()
-                                 : 'U')}">A</span>
-                    <span class="user-card__info">
-                        <span class="user-card__name" th:text="${displayName != null and !#strings.isEmpty(displayName)
-                                  ? displayName : session.loggedInUser.username}">admin</span>
-                        <span class="user-card__role" th:text="${roleNames != null and !#lists.isEmpty(roleNames)
-                                  ? #strings.listJoin(roleNames, ', ') : 'Chưa xác định'}">Admin</span>
-                        <span th:if="${inactiveBranchWarning != null}" class="badge bg-danger text-wrap text-start mt-1"
-                            style="font-size: 0.7rem; line-height: 1.2;">
-                            <i class="bi bi-exclamation-triangle-fill me-1"></i>Cơ sở ngừng HĐ
+                <!-- Thẻ người dùng: tách riêng vùng mở menu (role=button) và form Đăng xuất để không lồng button trong button -->
+                <div class="app-sidebar__user">
+                    <div class="d-flex align-items-center gap-2 flex-grow-1" style="min-width: 0; cursor: pointer;"
+                        data-dropdown-toggle role="button" tabindex="0"
+                        aria-label="Tùy chọn tài khoản" aria-haspopup="true" aria-expanded="false"
+                        title="Tùy chọn tài khoản &amp; Cài đặt">
+                        <span class="user-card__avatar" th:text="${displayName != null and !#strings.isEmpty(displayName)
+                                  ? #strings.substring(displayName, 0, 1).toUpperCase()
+                                  : (session.loggedInUser.username != null and !#strings.isEmpty(session.loggedInUser.username)
+                                     ? #strings.substring(session.loggedInUser.username, 0, 1).toUpperCase()
+                                     : 'U')}">A</span>
+                        <span class="user-card__info">
+                            <span class="user-card__name" th:text="${displayName != null and !#strings.isEmpty(displayName)
+                                      ? displayName : session.loggedInUser.username}">admin</span>
+                            <span class="user-card__role" th:text="${@emrViewText.roleLabels(roleNames)}">Quản trị viên</span>
+                            <span th:if="${inactiveBranchWarning != null}" class="badge bg-danger text-wrap text-start mt-1"
+                                style="font-size: 0.7rem; line-height: 1.2;">
+                                <i class="bi bi-exclamation-triangle-fill me-1"></i>Cơ sở ngừng HĐ
+                            </span>
                         </span>
-                    </span>
 
-                    <!-- Icon cài đặt / Tùy chọn tài khoản (trực quan theo ảnh minh họa) -->
-                    <span class="icon-button user-card__gear" aria-hidden="true" title="Tùy chọn tài khoản">
-                        <i class="bi bi-person-gear"></i>
-                    </span>
+                        <!-- Icon cài đặt / Tùy chọn tài khoản -->
+                        <span class="icon-button user-card__gear" aria-hidden="true" title="Tùy chọn tài khoản">
+                            <i class="bi bi-person-gear"></i>
+                        </span>
+                    </div>
 
-                    <!-- Đăng xuất nhanh (tùy chọn) -->
-                    <form th:action="@{/logout}" method="post" class="m-0 user-card__action"
-                        onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()">
+                    <!-- Đăng xuất nhanh (anh em với toggle, không lồng bên trong button) -->
+                    <form th:action="@{/logout}" method="post" class="m-0 user-card__action flex-shrink-0">
                         <button type="submit" class="icon-button" aria-label="Đăng xuất" title="Đăng xuất">
                             <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
                         </button>
@@ -403,8 +404,7 @@
                         <div class="user-dropdown__name" th:text="${displayName != null and !#strings.isEmpty(displayName)
                                  ? displayName : session.loggedInUser.username}">Người dùng
                         </div>
-                        <div class="user-dropdown__role" th:text="${roleNames != null and !#lists.isEmpty(roleNames)
-                                 ? #strings.listJoin(roleNames, ', ') : 'Chưa xác định'}">Vai trò
+                        <div class="user-dropdown__role" th:text="${@emrViewText.roleLabels(roleNames)}">Vai trò
                         </div>
                     </div>
 

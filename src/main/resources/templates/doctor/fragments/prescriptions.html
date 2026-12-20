@@ -135,7 +135,7 @@
                                 <div class="d-flex flex-wrap gap-1">
                                     <span th:each="it : ${pr.items}"
                                         class="badge bg-light text-dark border small df-num"
-                                        th:text="${it.drugName + ' (' + it.quantity + ' ' + it.unit + (it.finalPrice != null ? ' · ' + #numbers.formatDecimal(it.finalPrice, 0, 'COMMA', 0, 'POINT') + 'đ' : '') + ')'}">
+                                        th:text="${it.drugName + ' (' + it.quantity + ' ' + it.unit + (it.finalPrice != null ? ' · ' + #numbers.formatDecimal(it.finalPrice, 0, 'POINT', 0, 'COMMA') + 'đ' : '') + ')'}">
                                         Paracetamol 500mg (6 Viên · 15.000đ)
                                     </span>
                                 </div>
@@ -147,7 +147,7 @@
                             <td class="text-end">
                                 <div class="fw-bold text-success fs-6 presc-row-amount df-num"
                                     th:data-amount="${pr.totalAmount != null ? pr.totalAmount : 0}"
-                                    th:text="${pr.totalAmount != null ? #numbers.formatDecimal(pr.totalAmount, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">
+                                    th:text="${pr.totalAmount != null ? #numbers.formatDecimal(pr.totalAmount, 0, 'POINT', 0, 'COMMA') + ' đ' : '0 đ'}">
                                     0 đ</div>
                                 <small class="text-muted d-block df-num"
                                     th:text="${pr.items != null ? pr.items.size() : 0} + ' loại thuốc'"></small>

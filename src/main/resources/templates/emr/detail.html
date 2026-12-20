@@ -92,15 +92,15 @@
                                 <div class="d-flex align-items-center gap-2 flex-wrap">
                                     <h1 class="emr-sub-header__title mb-0">
                                         <span>Bệnh án ngoại trú Răng Hàm Mặt</span>
-                                        <button class="btn btn-sm btn-link text-muted p-0 ms-1" type="button"
+                                        <button th:if="${detail.canRefresh}" class="btn btn-sm btn-link text-muted p-0 ms-1" type="button"
                                             title="Chỉnh sửa thông tin">
                                             <i class="bi bi-pencil" style="font-size: 14px;"></i>
                                         </button>
                                     </h1>
-                                    <span class="badge rounded-pill px-3 py-1.5 fw-bold"
+                                    <span class="badge rounded-pill px-3 py-1 fw-bold"
                                         th:classappend="${detail.record.status.name() == 'SIGNED' ? 'bg-success-subtle text-success border border-success-subtle' : (detail.record.status.name() == 'LOCKED' ? 'bg-secondary-subtle text-secondary border' : 'bg-primary-subtle text-primary border border-primary-subtle')}"
                                         style="font-size: 12.5px;">
-                                        <span class="rounded-circle d-inline-block me-1.5"
+                                        <span class="rounded-circle d-inline-block me-1"
                                             th:style="${detail.record.status.name() == 'SIGNED' ? 'background:#16a34a;' : (detail.record.status.name() == 'LOCKED' ? 'background:#64748b;' : 'background:#0284c7;')}"
                                             style="width: 7px; height: 7px;"></span>
                                         <span
@@ -204,7 +204,7 @@
 
                             <!-- Thẻ thông tin bệnh nhân màu xanh Mint chuẩn CV-DCMS (Item 8) -->
                             <div class="emr-patient-summary-card is-green">
-                                <button type="button" class="emr-btn-quick-edit" data-bs-toggle="modal"
+                                <button th:if="${detail.canRefresh}" type="button" class="emr-btn-quick-edit" data-bs-toggle="modal"
                                     data-bs-target="#modalEditPatient" title="Cập nhật thông tin bệnh nhân">
                                     <i class="bi bi-pencil"></i>
                                 </button>
@@ -248,7 +248,7 @@
                             </div>
 
                             <!-- Cụm 2 nút tác vụ: "Thêm phiếu", "Thêm tài liệu" (Item 8) -->
-                            <div class="emr-action-cluster">
+                            <div class="emr-action-cluster" th:if="${detail.canRefresh}">
                                 <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal"
                                     data-bs-target="#modalAddDocument">
                                     <i class="bi bi-file-earmark-plus"></i> Thêm phiếu
@@ -401,7 +401,7 @@
                                         <span class="doc-title-badge"><i class="bi bi-file-earmark-person"></i> Tờ 1:
                                             Bìa hồ sơ bệnh án ngoại trú</span>
                                         <div class="d-flex align-items-center gap-2">
-                                            <button class="btn btn-sm btn-outline-primary" type="button"
+                                            <button th:if="${detail.canRefresh}" class="btn btn-sm btn-outline-primary" type="button"
                                                 data-bs-toggle="modal" data-bs-target="#modalEditCover"
                                                 title="Chỉnh sửa bìa qua hộp thoại">
                                                 <i class="bi bi-pencil-square"></i> Sửa nhanh (Modal)
@@ -1438,7 +1438,7 @@
                                     <span class="doc-title-badge"><i class="bi bi-paperclip"></i> Tờ 4: Danh mục tài
                                         liệu đính kèm &amp; Cận lâm sàng</span>
                                     <div class="d-flex align-items-center gap-2">
-                                        <button class="btn btn-sm btn-primary" type="button" data-bs-toggle="modal"
+                                        <button th:if="${detail.canRefresh}" class="btn btn-sm btn-primary" type="button" data-bs-toggle="modal"
                                             data-bs-target="#modalAddAttachment">
                                             <i class="bi bi-cloud-upload"></i> Đính kèm tệp
                                         </button>

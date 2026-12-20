@@ -961,7 +961,7 @@ function renderDiagnosisProgressTables() {
 
     const totalBadge = document.getElementById('psTotalServicesDoneBadge');
     if (totalBadge) {
-        totalBadge.innerText = `${totalServicesDoneAcrossAll} dịch vụ đã làm`;
+        totalBadge.innerText = `${totalServicesDoneAcrossAll} dịch vụ KHDT đã làm (toàn hồ sơ)`;
     }
 }
 window.renderDiagnosisProgressTables = renderDiagnosisProgressTables;

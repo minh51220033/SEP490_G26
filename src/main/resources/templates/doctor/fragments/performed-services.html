@@ -124,8 +124,8 @@
         <div class="df-tab-actionbar">
             <span class="df-tab-count-pill"
                   id="psTotalServicesDoneBadge"
-                  th:text="${performedServices != null ? performedServices.size() : 0} + ' dịch vụ đã làm'">
-                0 dịch vụ đã làm
+                  th:text="${performedServices != null ? performedServices.size() : 0} + ' dịch vụ KHDT đã làm (toàn hồ sơ)'">
+                0 dịch vụ KHDT đã làm
             </span>
             <div class="df-tab-actions">
                 <!-- [ROLE:BAC_SI | doctor/performed-services] [PFS-1] [Nút] Kế hoạch điều trị | [Thuần FE: gọi switchMainTab('tab-treatment-plan') chuyển sang tab Kế hoạch điều trị] -->
@@ -308,8 +308,12 @@
             const rows = Array.from(tbody.querySelectorAll('tr.dv-data-row'));
             const totalCount = rows.length;
             let visitTotal = 0;
+            let visitOnlyCount = 0;
             rows.forEach(r => {
                 visitTotal += Number(r.getAttribute('data-final-price') || 0);
+                if (!(r.textContent && r.textContent.includes('Ca trước'))) {
+                    visitOnlyCount++;
+                }
             });
 
             const countBadge = document.getElementById('performedCountBadge');
@@ -323,8 +327,8 @@
 
             const navBadge = document.getElementById('tabBadge-tab-performed-services');
             if (navBadge) {
-                navBadge.textContent = String(totalCount);
-                navBadge.classList.toggle('d-none', totalCount === 0);
+                navBadge.textContent = String(visitOnlyCount);
+                navBadge.classList.toggle('d-none', visitOnlyCount === 0);
             }
         };
 

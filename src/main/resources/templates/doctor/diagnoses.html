@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 
-<head th:replace="~{fragments/head :: head('Chẩn đoán bệnh lý ICD-10')}"></head>
+<head th:replace="~{fragments/head :: head(${initialMainTab == 'tab-treatment-plan-create' ? 'Lập Kế hoạch điều trị' : 'Khám lâm sàng &amp; Chẩn đoán'})}"></head>
 
 <body class="app-body" th:classappend="${isReadOnlyView == true ? 'is-readonly-exam-view' : ''}">
     <div class="app-shell">
@@ -2711,6 +2711,25 @@
             window.addEventListener('DOMContentLoaded', async () => {
                 const st = await pollStatus();
                 if (!st || (!st.doctorId && !st.branchId)) return;
+                const onMsg = (frame) => {
+                    let msgFallback = null;
+                    try {
+                        const ev = JSON.parse(frame.body || '{}');
+                        if (ev && ev.eventType === 'EMERGENCY_REPORTED') {
+                            msgFallback = ev.message;
+                        }
+                    } catch (_) { }
+                    pollStatus().then((data) => {
+                        if (msgFallback && (!data || !Array.isArray(data.emergencyAlerts) || data.emergencyAlerts.length === 0)) {
+                            renderAlerts([], msgFallback);
+                        }
+                    });
+                };
+                if (window.cvdcmsSharedWs && typeof window.cvdcmsSharedWs.subscribe === 'function') {
+                    if (st.doctorId) window.cvdcmsSharedWs.subscribe(`/topic/queue/doctor/${st.doctorId}`, onMsg);
+                    if (st.branchId) window.cvdcmsSharedWs.subscribe(`/topic/queue/branch/${st.branchId}`, onMsg);
+                    return;
+                }
                 await loadScript('https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js', () => !!window.SockJS);
                 await loadScript('https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js', () => !!window.Stomp);
                 if (!window.SockJS || !window.Stomp) return;
@@ -2719,20 +2738,6 @@
                     const stomp = window.Stomp.over(sock);
                     stomp.debug = null;
                     stomp.connect({}, () => {
-                        const onMsg = (frame) => {
-                            let msgFallback = null;
-                            try {
-                                const ev = JSON.parse(frame.body || '{}');
-                                if (ev && ev.eventType === 'EMERGENCY_REPORTED') {
-                                    msgFallback = ev.message;
-                                }
-                            } catch (_) { }
-                            pollStatus().then((data) => {
-                                if (msgFallback && (!data || !Array.isArray(data.emergencyAlerts) || data.emergencyAlerts.length === 0)) {
-                                    renderAlerts([], msgFallback);
-                                }
-                            });
-                        };
                         if (st.doctorId) stomp.subscribe(`/topic/queue/doctor/${st.doctorId}`, onMsg);
                         if (st.branchId) stomp.subscribe(`/topic/queue/branch/${st.branchId}`, onMsg);
                     }, () => { });

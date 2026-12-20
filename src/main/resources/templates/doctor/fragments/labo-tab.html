@@ -46,9 +46,9 @@
                 <div class="col-6 col-md-3">
                     <div class="df-soft-panel p-3 d-flex align-items-center justify-content-between">
                         <div>
-                            <span class="df-meta-tertiary fw-semibold">Đang chế tác / Chờ KQ</span>
+                            <span class="df-meta-tertiary fw-semibold">Mới gửi / Đang chế tác</span>
                             <div class="h4 fw-bold text-warning-emphasis mb-0 mt-1 df-num" id="statLaboProcessing"
-                                 th:text="${laboStats != null and laboStats.processing != null ? laboStats.processing : 0}">0</div>
+                                 th:text="${(laboStats != null and laboStats['sent'] != null ? laboStats['sent'] : 0) + (laboStats != null and laboStats['processing'] != null ? laboStats['processing'] : 0)}">0</div>
                         </div>
                         <i class="bi bi-hourglass-split text-warning fs-3 opacity-75"></i>
                     </div>
@@ -156,8 +156,8 @@
                             </div>
                         </td>
                         <td class="text-end">
-                            <strong class="text-dark df-num" th:text="${#numbers.formatDecimal(order.costToClinic, 0, 'COMMA', 0, 'POINT')} + ' đ'">1.500.000 đ</strong>
-                            <div class="small text-muted df-num" th:text="${order.quantity} + ' x ' + ${#numbers.formatDecimal(order.unitPrice, 0, 'COMMA', 0, 'POINT')} + ' đ'">1 x 1.500.000 đ</div>
+                            <strong class="text-dark df-num" th:text="${#numbers.formatDecimal(order.costToClinic, 0, 'POINT', 0, 'COMMA')} + ' đ'">1.500.000 đ</strong>
+                            <div class="small text-muted df-num" th:text="${order.quantity} + ' x ' + ${#numbers.formatDecimal(order.unitPrice, 0, 'POINT', 0, 'COMMA')} + ' đ'">1 x 1.500.000 đ</div>
                         </td>
                         <td class="text-center">
                             <!-- NẾU ĐÃ CÓ ẢNH GIẤY XÉT NGHIỆM / PHIẾU GỬI -->
@@ -1053,7 +1053,7 @@
             if (badge) badge.innerText = `${list.length} phiếu`;
 
             if (document.getElementById('statLaboTotal')) document.getElementById('statLaboTotal').innerText = stats.total || list.length;
-            if (document.getElementById('statLaboProcessing')) document.getElementById('statLaboProcessing').innerText = stats.processing || 0;
+            if (document.getElementById('statLaboProcessing')) document.getElementById('statLaboProcessing').innerText = (Number(stats.sent || 0) + Number(stats.processing || 0));
             if (document.getElementById('statLaboDelivered')) document.getElementById('statLaboDelivered').innerText = stats.delivered || 0;
             if (document.getElementById('statLaboFitted')) document.getElementById('statLaboFitted').innerText = stats.fitted || 0;
 

@@ -401,7 +401,7 @@
                             <div class="d-flex align-items-center justify-content-between gap-2">
                                 <div class="d-flex align-items-baseline gap-2">
                                     <span id="liveClock" style="color: #0284c7; font-weight: 800; font-size: 1.4rem; line-height: 1; letter-spacing: 0.5px;">--:--:--</span>
-                                    <span class="text-secondary fw-semibold" style="font-size: 12px;" th:text="${#temporals.dayOfWeekName(today)} + ', ' + ${#temporals.format(today, 'dd/MM/yyyy')}">Thứ hai, 01/01/2026</span>
+                                    <span class="text-secondary fw-semibold" style="font-size: 12px;" th:text="${@emrViewText.dayOfWeekVi(today)} + ', ' + ${#temporals.format(today, 'dd/MM/yyyy')}">Thứ Hai, 01/01/2026</span>
                                 </div>
                                 <div th:if="${#lists.isEmpty(todayShifts)}" class="badge bg-light text-muted border py-1 px-2" style="font-size: 11px;">
                                     <i class="bi bi-calendar-x me-1"></i>Hôm nay không có ca
@@ -569,7 +569,7 @@
                         <div th:each="entry : ${myWeek}" class="my-day"
                              th:classappend="${entry.key == today} ? 'is-today' : ''">
                             <div class="my-day__head">
-                                <span th:text="${#temporals.dayOfWeekName(entry.key)}">Thứ hai</span>
+                                <span th:text="${@emrViewText.dayOfWeekVi(entry.key)}">Thứ Hai</span>
                                 <strong th:text="${#temporals.format(entry.key, 'dd/MM')}">01/01</strong>
                             </div>
                             <div th:if="${#lists.isEmpty(entry.value)}" class="my-day__empty">Nghỉ</div>

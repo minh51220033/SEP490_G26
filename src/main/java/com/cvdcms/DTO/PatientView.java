@@ -66,6 +66,26 @@ public record PatientView(
         return paymentStatus != null && !paymentStatus.isBlank() ? paymentStatus : "Chưa có DV";
     }
 
+    public String getGuardianRelationshipDisplay() {
+        if (guardianRelationship == null || guardianRelationship.isBlank()) return "—";
+        String raw = guardianRelationship.trim();
+        String norm = raw.toUpperCase(java.util.Locale.ROOT);
+        return switch (norm) {
+            case "CON", "CHILD" -> "Con";
+            case "CHA", "FATHER" -> "Cha";
+            case "BO", "BỐ" -> "Bố";
+            case "ME", "MẸ", "MOTHER" -> "Mẹ";
+            case "VO", "VỢ", "WIFE" -> "Vợ";
+            case "CHONG", "CHỒNG", "HUSBAND" -> "Chồng";
+            case "ANH_CHI_EM", "SIBLING" -> "Anh/Chị/Em";
+            case "NGUOI_THAN", "RELATIVE" -> "Người thân";
+            case "NGUOI_GIAM_HO", "GUARDIAN" -> "Người giám hộ";
+            case "BAN_THAN", "SELF" -> "Bản thân";
+            case "KHAC", "KHÁC", "OTHER" -> "Khác";
+            default -> raw;
+        };
+    }
+
     public String getCustomerSourceDisplay() {
         return formatCustomerSource(customerSource);
     }

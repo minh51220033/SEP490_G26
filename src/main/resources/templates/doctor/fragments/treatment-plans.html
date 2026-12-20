@@ -969,13 +969,13 @@
                                     </div>
                                 </td>
                                 <td data-col-id="status" class="text-center" th:id="'plan-status-cell-' + ${plan.planId}">
-                                    <span th:if="${plan.status == 'COMPLETED' or plan.status == 'CANCELLED'}"
+                                    <span th:if="${isClinicalLocked == true or isReadOnlyView == true or plan.status == 'COMPLETED' or plan.status == 'CANCELLED'}"
                                           class="badge rounded-pill px-2 py-1 fw-bold border d-inline-flex align-items-center gap-1"
                                           th:classappend="${plan.statusBadgeClass}"
                                           th:text="${plan.statusDisplayName}">
                                         Đã hoàn thành
                                     </span>
-                                    <div th:unless="${plan.status == 'COMPLETED' or plan.status == 'CANCELLED'}"
+                                    <div th:unless="${isClinicalLocked == true or isReadOnlyView == true or plan.status == 'COMPLETED' or plan.status == 'CANCELLED'}"
                                          class="dropdown d-inline-block"
                                          th:with="cannotCancel=${(plan.completedItems != null and plan.completedItems > 0) or (plan.completedStages != null and plan.completedStages > 0) or (plan.totalPaidAmount != null and plan.totalPaidAmount.signum() > 0)}">
                                         <!-- [ROLE:BAC_SI | doctor/treatment-plans] [TPL-2] [Nút] Đổi trạng thái phác đồ | [Thuần FE: mở dropdown chọn trạng thái kế hoạch điều trị] -->

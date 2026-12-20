@@ -49,7 +49,8 @@
                         <tr th:if="${paraclinicalOrders == null or #lists.isEmpty(paraclinicalOrders)}" id="emptyOrdersRow">
                             <td colspan="7" class="text-center py-4 text-muted">
                                 <i class="bi bi-images fs-3 d-block mb-1 text-secondary"></i>
-                                <span>Chưa có chỉ định cận lâm sàng trong ca khám này. Nhấn <strong>"+ Thêm chỉ định"</strong> để tạo phiếu chụp phim hoặc xét nghiệm.</span>
+                                <span th:if="${isClinicalLocked == true}">Chưa có chỉ định cận lâm sàng trong ca khám này.</span>
+                                <span th:unless="${isClinicalLocked == true}">Chưa có chỉ định cận lâm sàng trong ca khám này. Nhấn <strong>"+ Thêm chỉ định"</strong> để tạo phiếu chụp phim hoặc xét nghiệm.</span>
                             </td>
                         </tr>
                         <tr th:each="ord : ${paraclinicalOrders}" th:id="'order-row-' + ${ord.orderItemId}">
@@ -68,6 +69,7 @@
                                          th:src="${ord.primaryImageUrl}"
                                          alt="X-ray thumbnail"
                                          loading="lazy" decoding="async"
+                                         onerror="this.onerror=null; this.src=window.DF_PHOTO_FALLBACK_SVG || 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2248%22%20height%3D%2248%22%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20fill%3D%22%230f172a%22/%3E%3Ctext%20x%3D%2250%25%22%20y%3D%2254%25%22%20fill%3D%22%2394a3b8%22%20font-size%3D%2210%22%20text-anchor%3D%22middle%22%3EX-Ray%3C/text%3E%3C/svg%3E';"
                                          class="rounded border shadow-sm"
                                          style="width: 48px; height: 48px; object-fit: contain; cursor: pointer; background: #0f172a;"
                                          th:data-url="${ord.primaryImageUrl}"
@@ -210,7 +212,7 @@
                                 <option th:each="srv : ${paraclinicalServices}"
                                         th:value="${srv.serviceId}"
                                         th:attr="data-service-type=${srv.serviceType}"
-                                        th:text="${srv.serviceName + ' (' + #numbers.formatDecimal(srv.basePrice, 0, 'COMMA', 0, 'POINT') + ' đ / ' + srv.unit + ')'}">
+                                        th:text="${srv.serviceName + ' (' + #numbers.formatDecimal(srv.basePrice, 0, 'POINT', 0, 'COMMA') + ' đ / ' + srv.unit + ')'}">
                                     Chụp X-quang quanh chóp
                                 </option>
                             </select>
@@ -353,6 +355,7 @@
                 <div class="modal-body p-0 d-flex align-items-center justify-content-center position-relative"
                      style="background: #0f172a; min-height: 520px; max-height: 75vh; overflow: hidden;">
                     <img id="docXrayViewerImg" src="" alt="Phim X-quang bệnh nhân"
+                         onerror="this.onerror=null; this.src=window.DF_PHOTO_FALLBACK_SVG || 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22240%22%20height%3D%22180%22%3E%3Crect%20width%3D%22240%22%20height%3D%22180%22%20fill%3D%22%230f172a%22/%3E%3Ctext%20x%3D%2250%25%22%20y%3D%2252%25%22%20fill%3D%22%2394a3b8%22%20font-size%3D%2214%22%20text-anchor%3D%22middle%22%3EKh%C3%B4ng%20t%E1%BA%A3i%20%C4%91%C6%B0%E1%BB%A3c%20%E1%BA%A3nh%20X-Quang%3C/text%3E%3C/svg%3E';"
                          style="max-width: 92%; max-height: 70vh; object-fit: contain; transition: transform 0.15s ease, filter 0.15s ease;" />
                 </div>
                 <div class="modal-footer border-top bg-light justify-content-between py-2 px-4">
@@ -876,11 +879,12 @@
         }
 
         if (!orders || orders.length === 0) {
+            const isLockedEmpty = typeof isClinicalLockedVal !== 'undefined' && isClinicalLockedVal;
             tbody.innerHTML = `
                 <tr id="emptyOrdersRow">
                     <td colspan="7" class="text-center py-4 text-muted">
                         <i class="bi bi-images fs-3 d-block mb-1 text-secondary"></i>
-                        <span>Chưa có chỉ định cận lâm sàng trong ca khám này. Nhấn <strong>"+ Thêm chỉ định"</strong> để tạo phiếu chụp phim hoặc xét nghiệm.</span>
+                        <span>${isLockedEmpty ? 'Chưa có chỉ định cận lâm sàng trong ca khám này.' : 'Chưa có chỉ định cận lâm sàng trong ca khám này. Nhấn <strong>"+ Thêm chỉ định"</strong> để tạo phiếu chụp phim hoặc xét nghiệm.'}</span>
                     </td>
                 </tr>
             `;
@@ -922,6 +926,7 @@
             ` : `
                 <img src="${esc(ord.primaryImageUrl)}"
                      alt="X-ray"
+                     onerror="this.onerror=null; this.src=window.DF_PHOTO_FALLBACK_SVG || 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2248%22%20height%3D%2248%22%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20fill%3D%22%230f172a%22/%3E%3Ctext%20x%3D%2250%25%22%20y%3D%2254%25%22%20fill%3D%22%2394a3b8%22%20font-size%3D%2210%22%20text-anchor%3D%22middle%22%3EX-Ray%3C/text%3E%3C/svg%3E';"
                      class="rounded border shadow-sm"
                      style="width: 48px; height: 48px; object-fit: cover; cursor: pointer; background: #0f172a;"
                      data-url="${esc(ord.primaryImageUrl)}"

@@ -14,7 +14,6 @@
                 <link rel="stylesheet" th:href="@{/css/patient-emr.css}">
                 <link rel="stylesheet" th:href="@{/css/finance.css}">
                 <link rel="stylesheet" th:href="@{/css/patient-management.css}">
-                <link rel="stylesheet" th:href="@{/css/enhanced-table.css}">
                 <style>
                     /* Đồng bộ hệ thống điều phối chuẩn /doctor/daily-visits */
                     .ds-header-card {
@@ -1104,10 +1103,9 @@
                                     <div class="ds-info-row">
                                         <span class="ds-info-label">Giới tính</span>
                                         <span class="ds-info-val">
-                                            <span class="gender-pill me-1"
-                                                th:classappend="${patient.genderShort == 'N' ? 'female' : 'male'}"
-                                                th:text="${patient.genderShort}">M</span>
-                                            <span th:text="${patient.genderDisplay}">Nam</span>
+                                            <span class="badge rounded-pill px-2 py-1 fw-semibold"
+                                                th:classappend="${patient.genderShort == 'N' ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-primary-subtle text-primary border border-primary-subtle'}"
+                                                th:text="${patient.genderDisplay}">Nam</span>
                                         </span>
                                     </div>
                                     <div class="ds-info-row">
@@ -1132,7 +1130,7 @@
                                     <div class="ds-info-row">
                                         <span class="ds-info-label">Quan hệ giám hộ</span>
                                         <span class="ds-info-val"
-                                            th:text="${patient.guardianRelationship != null and !patient.guardianRelationship.isBlank() ? patient.guardianRelationship : '—'}">—</span>
+                                            th:text="${patient.guardianRelationshipDisplay}">—</span>
                                     </div>
                                     <div class="ds-info-row">
                                         <span class="ds-info-label">Trạng thái hồ sơ</span>
@@ -1172,7 +1170,7 @@
                                     <div class="ds-info-row">
                                         <span class="ds-info-label">Người liên hệ khẩn cấp</span>
                                         <span class="ds-info-val"
-                                            th:text="${patient.guardianName != null and !patient.guardianName.isBlank() ? patient.guardianName + ' (' + (patient.guardianRelationship != null ? patient.guardianRelationship : 'Người thân') + ' - ' + (patient.guardianPhone != null ? patient.guardianPhone : '') + ')' : 'Chưa có thông tin'}">—</span>
+                                            th:text="${patient.guardianName != null and !patient.guardianName.isBlank() ? patient.guardianName + ' (' + (patient.guardianRelationship != null and !patient.guardianRelationship.isBlank() ? patient.guardianRelationshipDisplay : 'Người thân') + ' - ' + (patient.guardianPhone != null ? patient.guardianPhone : '') + ')' : 'Chưa có thông tin'}">—</span>
                                     </div>
                                     <div class="ds-info-row">
                                         <span class="ds-info-label">Chi nhánh phụ trách</span>
@@ -1575,9 +1573,9 @@
                                                         class="badge rounded-pill px-3 py-2 fw-bold d-inline-flex align-items-center gap-2 text-decoration-none text-nowrap"
                                                         style="background: #ecfdf5; color: #047857; border: 1.5px solid #6ee7b7; font-size: 12.5px;">
                                                         <i class="bi bi-file-earmark-medical-fill"></i>
-                                                        <span th:text="${item.emrRecordCode}">EMR-001</span>
+                                                        <span th:text="${item.emrRecordCode != null and !#strings.isEmpty(item.emrRecordCode) ? item.emrRecordCode : 'Xem BAĐT'}">EMR-001</span>
                                                     </a>
-                                                    <form th:if="${item.emrRecordId == null}"
+                                                    <form th:if="${item.emrRecordId == null and item.status != 'CANCELLED'}"
                                                         th:action="@{/emr/records}" method="post" class="d-inline">
                                                         <input type="hidden" name="visitId" th:value="${item.visitId}">
                                                         <button type="submit"
@@ -1588,6 +1586,8 @@
                                                             <span>Tạo Bệnh án</span>
                                                         </button>
                                                     </form>
+                                                    <span th:if="${item.emrRecordId == null and item.status == 'CANCELLED'}"
+                                                        class="text-muted small">—</span>
                                                 </td>
                                                 <td class="text-center">
                                                     <a th:href="${(recordBasePath != null ? recordBasePath : '/reception/patients') + '/' + idCodec.encodePatient(patient.id) + '/visits/' + idCodec.encodeVisit(item.visitId)}"
@@ -5109,7 +5109,7 @@
      JAVASCRIPT HỖ TRỢ CHUYỂN TAB & BỘ LỌC CLIENT-SIDE
      ========================================================================= -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script th:src="@{/js/enhanced-table.js}"></script>
+    <!-- enhanced-table.js đã nạp sẵn qua fragments/head.html -->
     <script th:inline="javascript">
         /*<![CDATA[*/
         const recordBasePath = /*[[${recordBasePath}]]*/ '/doctor/patient-records';

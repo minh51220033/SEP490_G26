@@ -295,7 +295,8 @@
                         <tr th:if="${generalExam == null or generalExam.examHistory == null or generalExam.examHistory.isEmpty()}"
                             id="emptyGeneralExamHistoryRow">
                             <td colspan="5" class="text-center py-4 text-muted small" style="background: #f8fafc;">
-                                Chưa có lần khám sơ bộ nào. Nhấn <strong>Tạo mới</strong> để ghi nhận lần khám đầu tiên.
+                                <span th:if="${isClinicalLocked == true}">Chưa có lần khám sơ bộ nào được ghi nhận.</span>
+                                <span th:unless="${isClinicalLocked == true}">Chưa có lần khám sơ bộ nào. Nhấn <strong>Tạo mới</strong> để ghi nhận lần khám đầu tiên.</span>
                             </td>
                         </tr>
                         <tr th:each="item, stat : ${generalExam != null and generalExam.examHistory != null ? generalExam.examHistory : {}}"
@@ -589,9 +590,10 @@
             if (total === 0) {
                 if (rangeEl) rangeEl.textContent = '0 - 0';
                 [btnFirst, btnPrev, btnNext, btnLast].forEach(b => { if (b) b.disabled = true; });
+                const geLocked = !document.getElementById('btnOpenGeneralExamCreate') && !document.querySelector('[onclick*="openGeneralExamCreate"]');
                 tbody.innerHTML = `<tr id="emptyGeneralExamHistoryRow">
                     <td colspan="5" class="text-center py-4 text-muted small" style="background: #f8fafc;">
-                        Chưa có lần khám sơ bộ nào. Nhấn <strong>Tạo mới</strong> để ghi nhận lần khám đầu tiên.
+                        ${geLocked ? 'Chưa có lần khám sơ bộ nào được ghi nhận.' : 'Chưa có lần khám sơ bộ nào. Nhấn <strong>Tạo mới</strong> để ghi nhận lần khám đầu tiên.'}
                     </td>
                 </tr>`;
                 return;

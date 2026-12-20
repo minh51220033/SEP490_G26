@@ -3278,6 +3278,20 @@
      * @param {boolean} isReconnect true nếu đây là lần kết nối lại tự động
      */
     function initWebSocket(isReconnect = false) {
+        if (!isReconnect && window.cvdcmsSharedWs && typeof window.cvdcmsSharedWs.onConnect === "function") {
+            window.cvdcmsSharedWs.onConnect((sharedClient, sharedReconnect) => {
+                state.wsClient = sharedClient;
+                state.wsConnected = true;
+                state.wsReconnectAttempt = 0;
+                setWsStatusBadge("connected", "Trực tuyến");
+                subscribeWsTopics();
+                if (sharedReconnect) {
+                    refreshAllData();
+                    loadNotifications();
+                }
+            });
+            return;
+        }
         if (typeof SockJS === "undefined" || typeof Stomp === "undefined") {
             setWsStatusBadge("offline", "Thiếu thư viện WS");
             return;

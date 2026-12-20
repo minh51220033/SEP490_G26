@@ -1096,7 +1096,7 @@
                                                 <div class="text-secondary mb-2" style="font-size: 28px;"><i
                                                         class="bi bi-inbox"></i></div>
                                                 <div class="fw-bold text-dark mb-1">Chưa có kế hoạch điều trị nào</div>
-                                                <div class="small text-muted">Nhấn nút &quot;Tạo thêm&quot; ở góc phải
+                                                <div class="small text-muted" th:unless="${isClinicalLocked}">Nhấn nút &quot;Tạo thêm&quot; ở góc phải
                                                     để lập kế hoạch &amp; lộ trình điều trị mới.</div>
                                             </td>
                                         </tr>
@@ -1146,7 +1146,7 @@
                                             <td class="text-center" onclick="event.stopPropagation()">
                                                 <div
                                                     class="d-flex align-items-center justify-content-center gap-2 flex-nowrap"
-                                                    th:with="isImmutablePlan=${plan.status == 'COMPLETED' or plan.status == 'CANCELLED'}">
+                                                    th:with="isImmutablePlan=${isClinicalLocked == true or plan.status == 'COMPLETED' or plan.status == 'CANCELLED'}">
                                                     <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-8] [Nút] Mở &amp; thêm dịch vụ vào KHDT ca hôm nay | [Nối BE: TreatmentPlanRestController.getPlanById (GET /api/doctor/treatment-plans/{id})] -->
                                                     <button type="button"
                                                         style="width: 32px; height: 32px; border: 1px solid #e2e8f0; background: #ffffff; color: #0284c7; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;"
@@ -1214,7 +1214,7 @@
                                             <td class="text-center" onclick="event.stopPropagation()">
                                                 <div
                                                     class="d-flex align-items-center justify-content-center gap-2 flex-nowrap"
-                                                    th:with="isImmutablePlan=${plan.status == 'COMPLETED' or plan.status == 'CANCELLED'}">
+                                                    th:with="isImmutablePlan=${isClinicalLocked == true or plan.status == 'COMPLETED' or plan.status == 'CANCELLED'}">
                                                     <!-- [ROLE:BAC_SI | treatment-plan-create] [TP-10] [Nút] Mở &amp; chỉnh sửa kế hoạch điều trị này | [Nối BE: TreatmentPlanRestController.getPlanById (GET /api/doctor/treatment-plans/{id})] -->
                                                     <button type="button"
                                                         style="width: 32px; height: 32px; border: 1px solid #e2e8f0; background: #ffffff; color: #0284c7; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;"
@@ -5431,7 +5431,8 @@
                     navBadge.classList.toggle('d-none', remaining === 0);
                 }
                 if (remaining === 0 && tbody) {
-                    tbody.innerHTML = `<tr id="tpListEmptyRow"><td colspan="6" class="text-center py-5"><div class="text-secondary mb-2" style="font-size: 28px;"><i class="bi bi-inbox"></i></div><div class="fw-bold text-dark mb-1">Chưa có kế hoạch điều trị nào</div><div class="small text-muted">Nhấn nút &quot;Tạo thêm&quot; ở góc phải để lập kế hoạch &amp; lộ trình điều trị mới.</div></td></tr>`;
+                    const lockedEmpty = (typeof IS_CLINICAL_LOCKED !== 'undefined' && IS_CLINICAL_LOCKED) || !document.getElementById('btnOpenCreatePlanWorkspace');
+                    tbody.innerHTML = `<tr id="tpListEmptyRow"><td colspan="6" class="text-center py-5"><div class="text-secondary mb-2" style="font-size: 28px;"><i class="bi bi-inbox"></i></div><div class="fw-bold text-dark mb-1">Chưa có kế hoạch điều trị nào</div>${lockedEmpty ? '' : '<div class="small text-muted">Nhấn nút &quot;Tạo thêm&quot; ở góc phải để lập kế hoạch &amp; lộ trình điều trị mới.</div>'}</td></tr>`;
                 }
                 updateTpCreatePagination();
                 tpCreateShowToast('Đã xóa kế hoạch điều trị.', 'warning');

@@ -1296,7 +1296,7 @@
                         var pSum = summarizeItems(planItems);
                         var pSub = planServiceCnt + ' dịch vụ'
                             + (planComboCnt > 0 ? (' (gồm ' + planComboCnt + ' combo)') : '')
-                            + ' · ' + pSum.totalStages + ' giai đoạn';
+                            + ' · ' + pSum.totalStages + ' giai đoạn quy trình';
                         var pToothHtml = pSum.toothNumbers
                             ? '<span class="badge bg-light text-dark border df-num">R-' + esc(pSum.toothNumbers) + '</span>'
                             : '<span class="text-muted small">Toàn hàm</span>';
@@ -1318,8 +1318,8 @@
                             + '</td>'
                             + '<td class="text-center df-num">' + pToothHtml + '</td>'
                             + '<td class="df-num">'
-                            + '  <div class="d-flex align-items-center justify-content-between small mb-1">'
-                            + '    <span class="text-secondary fw-semibold">' + pSum.completedStages + '/' + pSum.totalStages + ' giai đoạn</span>'
+                            + '  <div class="d-flex align-items-center justify-content-between small mb-1" title="Tiến độ các giai đoạn có gắn quy trình kỹ thuật">'
+                            + '    <span class="text-secondary fw-semibold">' + pSum.completedStages + '/' + pSum.totalStages + ' GĐ quy trình</span>'
                             + '    <strong class="text-primary">' + pSum.overallPct + '%</strong>'
                             + '  </div>'
                             + '  <div class="progress" style="height: 6px;">'

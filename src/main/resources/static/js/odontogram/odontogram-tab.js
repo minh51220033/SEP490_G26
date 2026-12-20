@@ -166,7 +166,7 @@
     tbody.innerHTML = filtered.map((rec, index) => {
       const isChild = String(rec.chartType || '').toUpperCase() === 'CHILD';
       const typeClass = isChild ? 'child' : 'adult';
-      const typeLabel = isChild ? 'CHILD' : 'ADULT';
+      const typeLabel = isChild ? 'Trẻ em' : 'Người lớn';
 
       const summaryPills = [];
       if (rec.statusCount > 0) {

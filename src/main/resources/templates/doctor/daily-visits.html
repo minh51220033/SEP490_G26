@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 
-<head th:replace="~{fragments/head :: head('Danh sách ca khám trong ngày')}"></head>
+<head th:replace="~{fragments/head :: head('Danh sách bệnh nhân chờ khám')}"></head>
 
 <body class="app-body">
     <div class="app-shell">
@@ -3050,6 +3050,13 @@
             currentViewMode = mode;
             document.getElementById('btnViewTable').classList.toggle('active', mode === 'TABLE');
             document.getElementById('btnViewCard').classList.toggle('active', mode === 'CARD');
+            const colWrap = document.getElementById('colCustomizerWrapper');
+            if (colWrap) {
+                colWrap.classList.toggle('d-none', mode === 'CARD');
+                if (mode === 'CARD' && typeof closeColumnCustomizer === 'function') {
+                    closeColumnCustomizer();
+                }
+            }
             renderMainView();
         }
 
@@ -3233,32 +3240,41 @@
             };
 
             if (currentDoctorStaffId || effectiveBranch) {
-                ensureRealtimeLibs(() => {
+                let refreshTimer = null;
+                const scheduleRefresh = (frame) => {
                     try {
-                        const sock = new window.SockJS('/ws-chat');
-                        const stomp = window.Stomp.over(sock);
-                        stomp.debug = null;
-                        let refreshTimer = null;
-                        const scheduleRefresh = (frame) => {
-                            try {
-                                const payload = frame && frame.body ? JSON.parse(frame.body) : null;
-                                if (payload && payload.eventType === 'EMERGENCY_REPORTED') {
-                                    fetchDoctorDeskStatus();
-                                }
-                            } catch (_) { }
-                            clearTimeout(refreshTimer);
-                            refreshTimer = setTimeout(() => fetchDailyVisits(), 300);
-                        };
-                        stomp.connect({}, () => {
-                            if (currentDoctorStaffId) {
-                                stomp.subscribe(`/topic/queue/doctor/${currentDoctorStaffId}`, scheduleRefresh);
-                            }
-                            if (effectiveBranch) {
-                                stomp.subscribe(`/topic/queue/branch/${effectiveBranch}`, scheduleRefresh);
-                            }
-                        }, () => { });
+                        const payload = frame && frame.body ? JSON.parse(frame.body) : null;
+                        if (payload && payload.eventType === 'EMERGENCY_REPORTED') {
+                            fetchDoctorDeskStatus();
+                        }
                     } catch (_) { }
-                });
+                    clearTimeout(refreshTimer);
+                    refreshTimer = setTimeout(() => fetchDailyVisits(), 300);
+                };
+                if (window.cvdcmsSharedWs && typeof window.cvdcmsSharedWs.subscribe === 'function') {
+                    if (currentDoctorStaffId) {
+                        window.cvdcmsSharedWs.subscribe(`/topic/queue/doctor/${currentDoctorStaffId}`, scheduleRefresh);
+                    }
+                    if (effectiveBranch) {
+                        window.cvdcmsSharedWs.subscribe(`/topic/queue/branch/${effectiveBranch}`, scheduleRefresh);
+                    }
+                } else {
+                    ensureRealtimeLibs(() => {
+                        try {
+                            const sock = new window.SockJS('/ws-chat');
+                            const stomp = window.Stomp.over(sock);
+                            stomp.debug = null;
+                            stomp.connect({}, () => {
+                                if (currentDoctorStaffId) {
+                                    stomp.subscribe(`/topic/queue/doctor/${currentDoctorStaffId}`, scheduleRefresh);
+                                }
+                                if (effectiveBranch) {
+                                    stomp.subscribe(`/topic/queue/branch/${effectiveBranch}`, scheduleRefresh);
+                                }
+                            }, () => { });
+                        } catch (_) { }
+                    });
+                }
             }
         });
     </script>

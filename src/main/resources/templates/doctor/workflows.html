@@ -901,30 +901,34 @@
                         <!-- [ROLE:BAC_SI | workflows] Cụm 4 nút phân trang (|< < > >|) -->
                         <div class="d-flex align-items-center gap-1">
                             <!-- [ROLE:BAC_SI | workflows] [WF-24] [Link] Trang đầu (Quy trình) | [Nối BE: GET /doctor/workflows?page=0 -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
-                            <a th:href="@{/doctor/workflows(page=0, size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId}, status=${selectedStatus})}"
+                            <a th:href="${currentPage > 0} ? @{/doctor/workflows(page=0, size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId}, status=${selectedStatus})} : null"
                                class="cv-nav-btn"
                                th:classappend="${currentPage == 0} ? 'disabled' : ''"
+                               th:attr="aria-disabled=${currentPage == 0}"
                                title="Trang đầu">
                                 <i class="bi bi-chevron-bar-left"></i>
                             </a>
                             <!-- [ROLE:BAC_SI | workflows] [WF-25] [Link] Trang trước (Quy trình) | [Nối BE: GET /doctor/workflows?page=... -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
-                            <a th:href="@{/doctor/workflows(page=${currentPage - 1}, size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId}, status=${selectedStatus})}"
+                            <a th:href="${currentPage > 0} ? @{/doctor/workflows(page=${currentPage - 1}, size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId}, status=${selectedStatus})} : null"
                                class="cv-nav-btn"
                                th:classappend="${currentPage == 0} ? 'disabled' : ''"
+                               th:attr="aria-disabled=${currentPage == 0}"
                                title="Trang trước">
                                 <i class="bi bi-chevron-left"></i>
                             </a>
                             <!-- [ROLE:BAC_SI | workflows] [WF-26] [Link] Trang sau (Quy trình) | [Nối BE: GET /doctor/workflows?page=... -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
-                            <a th:href="@{/doctor/workflows(page=${currentPage + 1}, size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId}, status=${selectedStatus})}"
+                            <a th:href="${currentPage < totalPages - 1} ? @{/doctor/workflows(page=${currentPage + 1}, size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId}, status=${selectedStatus})} : null"
                                class="cv-nav-btn"
                                th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
+                               th:attr="aria-disabled=${currentPage >= totalPages - 1 or totalPages == 0}"
                                title="Trang sau">
                                 <i class="bi bi-chevron-right"></i>
                             </a>
                             <!-- [ROLE:BAC_SI | workflows] [WF-27] [Link] Trang cuối (Quy trình) | [Nối BE: GET /doctor/workflows?page=... -> ClinicalWorkflowController#getWorkflowsPage() -> ClinicalWorkflowServiceImpl#getAllTemplates() | WorkflowTemplateResponseDTO] -->
-                            <a th:href="@{/doctor/workflows(page=${totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId}, status=${selectedStatus})}"
+                            <a th:href="${currentPage < totalPages - 1} ? @{/doctor/workflows(page=${totalPages > 0 ? totalPages - 1 : 0}, size=${pageSize}, keyword=${keyword}, serviceId=${selectedServiceId}, status=${selectedStatus})} : null"
                                class="cv-nav-btn"
                                th:classappend="${currentPage >= totalPages - 1 or totalPages == 0} ? 'disabled' : ''"
+                               th:attr="aria-disabled=${currentPage >= totalPages - 1 or totalPages == 0}"
                                title="Trang cuối">
                                 <i class="bi bi-chevron-bar-right"></i>
                             </a>
