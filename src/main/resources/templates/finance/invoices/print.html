@@ -101,7 +101,7 @@
             </div>
             <div class="col-6">
                 <strong>Năm sinh:</strong> <span th:text="${invoice.patientProfile.dob != null ? #temporals.format(invoice.patientProfile.dob, 'yyyy') : 'N/A'}">1990</span>
-                <span class="ms-3"><strong>Giới tính:</strong> <span th:text="${invoice.patientProfile.gender}">Nam</span></span>
+                <span class="ms-3"><strong>Giới tính:</strong> <span th:text="${invoice.patientProfile.genderDisplay}">Nam</span></span>
             </div>
             <div class="col-12">
                 <strong>Địa chỉ:</strong> <span th:text="${invoice.patientProfile.address}">123 Nguyễn Trãi, Q1</span>

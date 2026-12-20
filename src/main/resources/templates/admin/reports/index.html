@@ -806,15 +806,15 @@
                                 </h4>
                                 <ul class="list-group list-group-flush mb-3">
                                     <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                        <span><i class="bi bi-cash me-2 text-success"></i>Tiền mặt (CASH)</span>
+                                        <span><i class="bi bi-cash me-2 text-success"></i>Tiền mặt</span>
                                         <strong class="text-success" th:text="${#numbers.formatDecimal(financial.cashAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</strong>
                                     </li>
                                     <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                        <span><i class="bi bi-bank me-2 text-primary"></i>Chuyển khoản ngân hàng (BANK_TRANSFER)</span>
+                                        <span><i class="bi bi-bank me-2 text-primary"></i>Chuyển khoản ngân hàng</span>
                                         <strong class="text-primary" th:text="${#numbers.formatDecimal(financial.bankTransferAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</strong>
                                     </li>
                                     <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                        <span><i class="bi bi-credit-card me-2 text-info"></i>Thẻ POS tại quầy (POS_CARD)</span>
+                                        <span><i class="bi bi-credit-card me-2 text-info"></i>Thẻ POS tại quầy</span>
                                         <strong class="text-info" th:text="${#numbers.formatDecimal(financial.posCardAmount, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</strong>
                                     </li>
                                     <li class="list-group-item d-flex justify-content-between align-items-center px-0">
@@ -888,7 +888,7 @@
                                     <td class="fw-semibold">6. Chi thanh toán Nhà cung cấp vật tư (theo dõi riêng)</td>
                                     <td class="text-end fw-bold text-danger"
                                         th:text="'-' + ${#numbers.formatDecimal(financial.supplierPayments, 0, 'COMMA', 0, 'POINT')} + ' đ'">-0 đ</td>
-                                    <td class="small text-muted">Thanh toán phiếu nhập kho / công nợ nhà cung cấp (SUPPLIER_PAYMENT) trong kỳ</td>
+                                    <td class="small text-muted">Thanh toán phiếu nhập kho / công nợ nhà cung cấp trong kỳ</td>
                                 </tr>
                                 <tr class="table-light">
                                     <td class="fw-bold text-uppercase">7. Dòng tiền ròng toàn cơ sở sau chi NCC (= 5 - 6)</td>
@@ -989,35 +989,35 @@
 
                                 <ul class="list-group list-group-flush mb-0">
                                     <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                        <span><i class="bi bi-check-circle-fill text-success me-2"></i>Hoàn tất (COMPLETED)</span>
+                                        <span><i class="bi bi-check-circle-fill text-success me-2"></i>Hoàn tất</span>
                                         <span class="badge bg-success rounded-pill px-3" th:text="${operational.completedVisits}">0</span>
                                     </li>
                                     <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                        <span><i class="bi bi-x-circle-fill text-danger me-2"></i>Hủy lượt khám (CANCELLED)</span>
+                                        <span><i class="bi bi-x-circle-fill text-danger me-2"></i>Hủy lượt khám</span>
                                         <span class="badge bg-danger rounded-pill px-3" th:text="${operational.cancelledVisits}">0</span>
                                     </li>
                                     <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                        <span><i class="bi bi-clock-fill text-warning me-2"></i>Đang chờ khám (WAITING)</span>
+                                        <span><i class="bi bi-clock-fill text-warning me-2"></i>Đang chờ khám</span>
                                         <span class="badge bg-warning text-dark rounded-pill px-3" th:text="${operational.waitingVisits}">0</span>
                                     </li>
                                     <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                        <span><i class="bi bi-person-gear text-info me-2"></i>Đang khám lâm sàng (IN_EXAM)</span>
+                                        <span><i class="bi bi-person-gear text-info me-2"></i>Đang khám lâm sàng</span>
                                         <span class="badge bg-info text-dark rounded-pill px-3" th:text="${operational.inExamVisits}">0</span>
                                     </li>
                                     <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                        <span><i class="bi bi-x-diamond text-warning me-2"></i>Chờ cận lâm sàng / X-quang (WAITING_PARACLINICAL)</span>
+                                        <span><i class="bi bi-x-diamond text-warning me-2"></i>Chờ cận lâm sàng / X-quang</span>
                                         <span class="badge bg-warning text-dark rounded-pill px-3" th:text="${operational.waitingParaclinicalVisits}">0</span>
                                     </li>
                                     <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                        <span><i class="bi bi-file-earmark-medical text-info me-2"></i>Chờ đọc kết quả (WAITING_RESULT)</span>
+                                        <span><i class="bi bi-file-earmark-medical text-info me-2"></i>Chờ đọc kết quả</span>
                                         <span class="badge bg-info text-dark rounded-pill px-3" th:text="${operational.waitingResultVisits}">0</span>
                                     </li>
                                     <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                        <span><i class="bi bi-bandaid text-primary me-2"></i>Đang điều trị ghế nha (IN_TREATMENT)</span>
+                                        <span><i class="bi bi-bandaid text-primary me-2"></i>Đang điều trị ghế nha</span>
                                         <span class="badge bg-primary rounded-pill px-3" th:text="${operational.inTreatmentVisits}">0</span>
                                     </li>
                                     <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                                        <span><i class="bi bi-cash-coin text-secondary me-2"></i>Chờ thanh toán (WAITING_PAYMENT)</span>
+                                        <span><i class="bi bi-cash-coin text-secondary me-2"></i>Chờ thanh toán</span>
                                         <span class="badge bg-secondary rounded-pill px-3" th:text="${operational.waitingPaymentVisits}">0</span>
                                     </li>
                                 </ul>

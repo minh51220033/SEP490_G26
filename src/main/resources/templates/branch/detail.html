@@ -282,9 +282,11 @@
                                         <span th:text="${room.roomCode}">P01</span> ·
                                         <span th:text="${room.roomName}">Phòng khám</span>
                                     </h4>
-                                    <span class="room-card__meta">
-                                        <span th:text="${room.roomType}">TREATMENT</span> ·
-                                        <span th:text="${room.status}">ACTIVE</span> ·
+                                    <span class="room-card__meta"
+                                          th:with="rt=${room.roomType != null ? room.roomType.name() : ''},
+                                                   rs=${room.status != null ? #strings.toUpperCase(room.status) : ''}">
+                                        <span th:text="${rt == 'EXAM' ? 'Phòng khám' : (rt == 'TREATMENT' ? 'Phòng điều trị' : (rt == 'XRAY' ? 'Phòng X-quang' : (rt == 'LAB' ? 'Phòng Lab' : 'Phòng khác')))}">Phòng điều trị</span> ·
+                                        <span th:text="${rs == 'ACTIVE' ? 'Đang hoạt động' : (rs == 'MAINTENANCE' ? 'Bảo trì' : (rs == 'INACTIVE' ? 'Ngưng hoạt động' : room.status))}">Đang hoạt động</span> ·
                                         <span th:if="${room.floorLabel != null}" th:text="${room.floorLabel + ' · '}">Tầng 1 · </span>
                                         <span th:if="${room.zoneLabel != null}" th:text="${room.zoneLabel + ' · '}">Khu A · </span>
                                         <span th:text="${#lists.size(chairsByRoom[room.roomId])}">0</span> ghế

@@ -541,6 +541,9 @@ public class InvoiceServiceImpl implements InvoiceService {
         }
 
         // Ghi Audit log
+        String invoiceTypeVi = saved.getInvoiceType() == InvoiceType.MIXED
+                ? "Dịch vụ & Thuốc"
+                : (saved.getInvoiceType() == InvoiceType.MEDICINE ? "Thuốc" : "Dịch vụ");
         SystemAuditLog log = com.cvdcms.DTO.InvoiceAuditLogView.toAuditLog(
                 saved,
                 "CREATE",
@@ -551,7 +554,9 @@ public class InvoiceServiceImpl implements InvoiceService {
                 null,
                 saved.getPaidAmount(),
                 "Lập hóa đơn mới từ lượt khám " + visit.getVisitCode(),
-                "Loại: " + saved.getInvoiceType() + ", Dịch vụ: " + totalServiceAmount + " đ, Thuốc: " + totalMedicineAmount + " đ, Thực thu: " + saved.getTotalAmount() + " đ",
+                String.format(java.util.Locale.US,
+                        "Loại: %s, Dịch vụ: %,.0f đ, Thuốc: %,.0f đ, Thực thu: %,.0f đ",
+                        invoiceTypeVi, totalServiceAmount, totalMedicineAmount, saved.getTotalAmount()),
                 cashier
         );
         invoiceAuditLogRepository.save(log);

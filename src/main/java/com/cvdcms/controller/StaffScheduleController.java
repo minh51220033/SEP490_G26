@@ -421,7 +421,9 @@ public class StaffScheduleController {
 
     private static boolean matchesStatusFilter(DoctorShiftAssignmentStatus status, String filterStatus) {
         if (filterStatus == null || "ALL".equalsIgnoreCase(filterStatus) || "EMPTY_ROOM".equalsIgnoreCase(filterStatus)) {
-            return status != DoctorShiftAssignmentStatus.REPLACED;
+            // Mặc định ẩn bác sĩ đã bị thay thế (REPLACED) và đã gỡ khỏi phòng (CANCELLED)
+            return status != DoctorShiftAssignmentStatus.REPLACED
+                    && status != DoctorShiftAssignmentStatus.CANCELLED;
         }
         return status != null && status.name().equalsIgnoreCase(filterStatus.trim());
     }
@@ -486,9 +488,18 @@ public class StaffScheduleController {
         requireAdmin(session);
         requireBranchAccess(session, branchId);
         LocalDate monday = StaffScheduleService.mondayOf(week);
-        int n = scheduleService.copyWeek(branchId, monday.minusWeeks(1), monday);
-        if (n > 0) {
-            ra.addFlashAttribute("successMessage", "Đã sao chép " + n + " ca từ tuần trước.");
+        StaffScheduleService.CopyWeekReport report = scheduleService.copyWeekWithReport(branchId, monday.minusWeeks(1), monday);
+        if (report.copied() > 0) {
+            if (report.skipped() > 0 && !report.summaryReasons().isBlank()) {
+                ra.addFlashAttribute("successMessage",
+                        "Đã sao chép " + report.copied() + " ca từ tuần trước (bỏ qua " + report.skipped() + " ca: " + report.summaryReasons() + ").");
+            } else {
+                ra.addFlashAttribute("successMessage", "Đã sao chép " + report.copied() + " ca từ tuần trước.");
+            }
+        } else if (report.activeSources() == 0) {
+            ra.addFlashAttribute("errorMessage", "Tuần trước không có ca nào để sao chép.");
+        } else if (!report.summaryReasons().isBlank()) {
+            ra.addFlashAttribute("errorMessage", "Không thể sao chép ca nào từ tuần trước (" + report.summaryReasons() + ").");
         } else {
             ra.addFlashAttribute("errorMessage", "Tuần trước không có ca nào để sao chép (hoặc đã được xếp đủ).");
         }

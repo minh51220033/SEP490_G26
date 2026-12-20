@@ -616,7 +616,7 @@
                                 <div class="col-md-3">
                                     <span class="text-muted small d-block">GIỚI TÍNH / NGÀY SINH</span>
                                     <span
-                                        th:text="${patient.gender} + ' | ' + (${patient.dob != null ? #temporals.format(patient.dob, 'dd/MM/yyyy') : 'N/A'})">Nam</span>
+                                        th:text="${patient.genderDisplay} + ' | ' + (${patient.dob != null ? #temporals.format(patient.dob, 'dd/MM/yyyy') : 'N/A'})">Nam</span>
                                 </div>
                                 <div class="col-md-3">
                                     <span class="text-muted small d-block">ĐỊA CHỈ THƯỜNG TRÚ</span>
@@ -1169,8 +1169,9 @@
                                                 th:text="${tp.planCode}">KHDT</span>
                                             <h5 class="fw-bold text-dark m-0" th:text="${tp.planName}">Chỉnh nha mắc cài
                                             </h5>
-                                            <span class="badge bg-light text-secondary border font-monospace"
-                                                th:text="${tp.status}">ACCEPTED</span>
+                                            <span class="badge border"
+                                                th:classappend="${tp.status != null and tp.status.name() == 'COMPLETED' ? 'bg-success-subtle text-success border-success-subtle' : (tp.status != null and tp.status.name() == 'IN_PROGRESS' ? 'bg-primary-subtle text-primary border-primary-subtle' : (tp.status != null and tp.status.name() == 'CANCELLED' ? 'bg-danger-subtle text-danger border-danger-subtle' : 'bg-light text-secondary'))}"
+                                                th:text="${tp.statusLabel}">BN đã đồng ý</span>
                                         </div>
                                         <div class="text-muted small">
                                             <span>Bác sĩ phụ trách: <strong class="text-dark"

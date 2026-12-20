@@ -49,6 +49,10 @@ public class RefundServiceImpl implements RefundService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private VisitRepository visitRepository;
 
+    @org.springframework.context.annotation.Lazy
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.service.PaymentService paymentService;
+
     public void setInvoiceItemRepository(InvoiceItemRepository invoiceItemRepository) {
         this.invoiceItemRepository = invoiceItemRepository;
     }
@@ -252,6 +256,9 @@ public class RefundServiceImpl implements RefundService {
         }
 
         if (invoice != null) {
+            java.util.Map<Long, BigDecimal> planSettledBefore = paymentService != null
+                    ? paymentService.snapshotPlanSettledAmountsForInvoice(invoice.getInvoiceId())
+                    : java.util.Collections.emptyMap();
             BigDecimal oldPaid = invoice.getPaidAmount();
             BigDecimal newPaid = oldPaid.subtract(request.getAmount());
             invoice.setPaidAmount(newPaid);
@@ -441,6 +448,10 @@ public class RefundServiceImpl implements RefundService {
                         staff
                 );
                 invoiceAuditLogRepository.save(log);
+            }
+
+            if (paymentService != null) {
+                paymentService.syncTreatmentPlansAfterInvoiceChange(invoice.getInvoiceId(), planSettledBefore);
             }
         }
 

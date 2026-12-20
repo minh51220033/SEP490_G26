@@ -254,12 +254,15 @@ public class PaymentPageController {
         if (plans == null || plans.isEmpty()) {
             return java.util.Collections.emptyList();
         }
-        if (allowedBranchIds == null) {
-            return plans;
+        List<TreatmentPlan> scoped = allowedBranchIds == null
+                ? plans
+                : plans.stream()
+                        .filter(tp -> tp != null && tp.getBranch() != null && allowedBranchIds.contains(tp.getBranch().getBranchId()))
+                        .toList();
+        if (paymentService != null && !scoped.isEmpty()) {
+            paymentService.reconcileTreatmentPlansFromInvoices(scoped);
         }
-        return plans.stream()
-                .filter(tp -> tp != null && tp.getBranch() != null && allowedBranchIds.contains(tp.getBranch().getBranchId()))
-                .toList();
+        return scoped;
     }
 
     private Long decodeApiPatientIdOrThrow(String profileRef) {

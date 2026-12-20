@@ -111,9 +111,53 @@ public class InvoiceAuditLogView {
                 .oldPaidAmount(meta != null ? meta.getOldPaidAmount() : null)
                 .newPaidAmount(meta != null ? meta.getNewPaidAmount() : null)
                 .reason(meta != null ? meta.getReason() : null)
-                .details(meta != null ? meta.getDetails() : null)
+                .details(formatDetailsForDisplay(meta != null ? meta.getDetails() : null))
                 .performedBy(staff)
                 .performedAt(log != null ? log.getCreatedAt() : null)
                 .build();
+    }
+
+    public String getActionTypeLabel() {
+        if (actionType == null || actionType.isBlank()) {
+            return "Cập nhật";
+        }
+        return switch (actionType.trim().toUpperCase(java.util.Locale.ROOT)) {
+            case "CREATE" -> "Lập hóa đơn";
+            case "PAYMENT" -> "Thanh toán";
+            case "REFUND" -> "Hoàn tiền";
+            case "ADJUST" -> "Điều chỉnh";
+            case "CANCEL" -> "Hủy hóa đơn";
+            case "PROMOTION_REVOKE" -> "Thu hồi ưu đãi";
+            case "VOUCHER_REVOKE" -> "Thu hồi voucher";
+            default -> actionType;
+        };
+    }
+
+    private static String formatDetailsForDisplay(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return raw;
+        }
+        String text = raw
+                .replace("BANK_TRANSFER", "Chuyển khoản ngân hàng")
+                .replace("DEPOSIT_WALLET", "Ví tạm ứng")
+                .replace("POS_CARD", "Thẻ POS")
+                .replace("VIETQR", "Chuyển khoản VietQR")
+                .replace("CASH", "Tiền mặt")
+                .replace("Loại: SERVICE", "Loại: Dịch vụ")
+                .replace("Loại: MEDICINE", "Loại: Thuốc")
+                .replace("Loại: MIXED", "Loại: Dịch vụ & Thuốc");
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("(\\d+)\\.0+\\s*đ").matcher(text);
+        StringBuffer sb = new StringBuffer();
+        while (matcher.find()) {
+            try {
+                long val = Long.parseLong(matcher.group(1));
+                matcher.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(
+                        String.format(java.util.Locale.US, "%,d đ", val)));
+            } catch (NumberFormatException ignored) {
+                matcher.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(matcher.group(0)));
+            }
+        }
+        matcher.appendTail(sb);
+        return sb.toString();
     }
 }

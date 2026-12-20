@@ -42,6 +42,15 @@ import java.util.Set;
 @Service
 public class StaffScheduleService {
 
+    public record CopyWeekReport(int copied, int skipped, int activeSources, List<String> reasons) {
+        public String summaryReasons() {
+            if (reasons == null || reasons.isEmpty()) {
+                return "";
+            }
+            return reasons.stream().limit(3).collect(java.util.stream.Collectors.joining("; "));
+        }
+    }
+
     public static final class StaffScheduleView {
         private Long scheduleId;
         private StaffProfile staff;
@@ -198,11 +207,19 @@ public class StaffScheduleService {
         }
         Branch branch = branchRepository.findById(branchId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh."));
+        WorkShiftView shift = resolveShiftTemplate(branch, shiftId);
+        assignInternal(branch, staffId, shift, workDate, note);
+    }
+
+    private void assignInternal(Branch branch, Long staffId, WorkShiftView shift, LocalDate workDate, String note) {
+        if (workDate == null || workDate.isBefore(LocalDate.now())) {
+            throw new IllegalArgumentException("Không thể xếp ca cho ngày đã qua.");
+        }
+        Long branchId = branch.getBranchId();
         StaffProfile staff = staffRepository.lockById(staffId)
                 .or(() -> staffRepository.findById(staffId))
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân viên."));
 
-        WorkShiftView shift = resolveShiftTemplate(branch, shiftId);
         ShiftCode shiftCode = ShiftCode.fromCodeOrName(shift.getShiftCode(), shift.getShiftName(), shift.getStartTime(), shift.getEndTime());
 
         if (staff.getStatus() != StaffStatus.ACTIVE) {
@@ -343,24 +360,38 @@ public class StaffScheduleService {
 
     @Transactional
     public int copyWeek(Long branchId, LocalDate fromMonday, LocalDate toMonday) {
+        return copyWeekWithReport(branchId, fromMonday, toMonday).copied();
+    }
+
+    @Transactional
+    public CopyWeekReport copyWeekWithReport(Long branchId, LocalDate fromMonday, LocalDate toMonday) {
         int copied = 0;
+        int skipped = 0;
+        int activeSources = 0;
+        Set<String> reasons = new LinkedHashSet<>();
+        Branch branch = branchRepository.findById(branchId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chi nhánh."));
         List<StaffShift> sourceShifts = staffShiftRepository.findByBranchAndDateRangeWithDetails(
                 branchId, fromMonday, fromMonday.plusDays(6));
+        LocalDate today = LocalDate.now();
         for (StaffShift src : sourceShifts) {
             if (!"ACTIVE".equalsIgnoreCase(src.getStatus())) {
                 continue;
             }
+            activeSources++;
             LocalDate target = toMonday.plusDays(ChronoUnit.DAYS.between(fromMonday, src.getShiftDate()));
-            if (target.isBefore(LocalDate.now())) {
+            if (target.isBefore(today)) {
+                skipped++;
+                reasons.add("Các ngày đã qua không thể sao chép");
                 continue;
             }
-            Long canonicalShiftId = src.getShiftCode() != null ? src.getShiftCode().getCanonicalId() : ShiftCode.MORNING.getCanonicalId();
             try {
                 if (src.getRoomResourceId() != null && doctorShiftAssignmentService != null) {
+                    Long targetShiftId = resolveBranchShiftIdForCopy(branch, src);
                     doctorShiftAssignmentService.assignDoctorsToRoomIsolated(
                             branchId,
                             target,
-                            canonicalShiftId,
+                            targetShiftId,
                             src.getRoomResourceId(),
                             src.getChairResourceId(),
                             List.of(src.getStaff().getStaffId()),
@@ -368,14 +399,74 @@ public class StaffScheduleService {
                             src.getNotes(),
                             null);
                 } else {
-                    assign(branchId, src.getStaff().getStaffId(), canonicalShiftId, target, src.getNotes());
+                    WorkShiftView shiftView = resolveShiftViewForCopy(branch, src);
+                    assignInternal(branch, src.getStaff().getStaffId(), shiftView, target, src.getNotes());
                 }
                 copied++;
-            } catch (IllegalArgumentException | IllegalStateException ignored) {
-                // Trùng ca, hết quyền phòng hoặc nghỉ phép -> bỏ qua
+            } catch (IllegalArgumentException | IllegalStateException ex) {
+                skipped++;
+                if (ex.getMessage() != null && !ex.getMessage().isBlank()) {
+                    reasons.add(ex.getMessage());
+                }
+            } catch (org.springframework.web.server.ResponseStatusException ex) {
+                skipped++;
+                String msg = ex.getReason() != null && !ex.getReason().isBlank() ? ex.getReason() : ex.getMessage();
+                if (msg != null && !msg.isBlank()) {
+                    reasons.add(msg);
+                }
             }
         }
-        return copied;
+        return new CopyWeekReport(copied, skipped, activeSources, new ArrayList<>(reasons));
+    }
+
+    private Long resolveBranchShiftIdForCopy(Branch branch, StaffShift src) {
+        ShiftCode code = src.getShiftCode() != null ? src.getShiftCode() : ShiftCode.MORNING;
+        if (workShiftService != null && branch != null && branch.getBranchId() != null) {
+            List<WorkShiftView> branchShifts = workShiftService.getShiftsByBranch(branch.getBranchId());
+            if (src.getWorkShift() != null && src.getWorkShift().getWorkShiftId() != null) {
+                Long srcWsId = src.getWorkShift().getWorkShiftId();
+                for (WorkShiftView ws : branchShifts) {
+                    if (Objects.equals(ws.getShiftId(), srcWsId)) {
+                        return srcWsId;
+                    }
+                }
+            }
+            for (WorkShiftView ws : branchShifts) {
+                ShiftCode wsCode = ShiftCode.fromCodeOrName(ws.getShiftCode(), ws.getShiftName(), ws.getStartTime(), ws.getEndTime());
+                if (wsCode == code) {
+                    return ws.getShiftId();
+                }
+            }
+        }
+        return code.getCanonicalId();
+    }
+
+    private WorkShiftView resolveShiftViewForCopy(Branch branch, StaffShift src) {
+        ShiftCode code = src.getShiftCode() != null ? src.getShiftCode() : ShiftCode.MORNING;
+        if (workShiftService != null && branch != null && branch.getBranchId() != null) {
+            List<WorkShiftView> branchShifts = workShiftService.getShiftsByBranch(branch.getBranchId());
+            if (src.getWorkShift() != null && src.getWorkShift().getWorkShiftId() != null) {
+                Long srcWsId = src.getWorkShift().getWorkShiftId();
+                for (WorkShiftView ws : branchShifts) {
+                    if (Objects.equals(ws.getShiftId(), srcWsId)) {
+                        return ws;
+                    }
+                }
+            }
+            for (WorkShiftView ws : branchShifts) {
+                ShiftCode wsCode = ShiftCode.fromCodeOrName(ws.getShiftCode(), ws.getShiftName(), ws.getStartTime(), ws.getEndTime());
+                if (wsCode == code) {
+                    return ws;
+                }
+            }
+        }
+        LocalTime start = src.getStartTime() != null ? src.getStartTime() : code.getDefaultStartTime();
+        LocalTime end = src.getEndTime() != null ? src.getEndTime() : code.getDefaultEndTime();
+        if (Duration.between(start, end).toMinutes() <= 0 || Duration.between(start, end).toMinutes() > WorkShiftService.MAX_SHIFT_MINUTES) {
+            start = code.getDefaultStartTime();
+            end = code.getDefaultEndTime();
+        }
+        return buildShiftView(branch, code, start, end);
     }
 
     // ===================== SCR-33.3: LỊCH CÁ NHÂN =====================
