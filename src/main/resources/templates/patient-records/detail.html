@@ -871,10 +871,9 @@
                                             th:text="${patient.phoneNumber}">0901234567</strong></span>
                                     <span class="text-muted">•</span>
                                     <span>
-                                        <span class="gender-pill me-1"
-                                            th:classappend="${patient.genderShort == 'N' ? 'female' : 'male'}"
-                                            th:text="${patient.genderShort}">M</span>
-                                        <span th:text="${patient.genderDisplay}">Nam</span>
+                                        <span class="badge rounded-pill px-2 py-1 fw-semibold"
+                                            th:classappend="${patient.genderShort == 'N' ? 'bg-danger-subtle text-danger border border-danger-subtle' : 'bg-primary-subtle text-primary border border-primary-subtle'}"
+                                            th:text="${patient.genderDisplay}">Nam</span>
                                     </span>
                                     <span class="text-muted">•</span>
                                     <span>
