@@ -38,7 +38,12 @@ public interface SystemAuditLogRepository extends JpaRepository<SystemAuditLog, 
             LEFT JOIN FETCH l.branch b
             WHERE (:branchId IS NULL OR (b IS NOT NULL AND b.branchId = :branchId))
               AND (:userId IS NULL OR (u IS NOT NULL AND u.userId = :userId))
-              AND (:action IS NULL OR :action = '' OR l.action = :action)
+              AND (
+                  :action IS NULL OR :action = ''
+                  OR (:action = '__GROUP_UPDATE__' AND (l.action LIKE 'UPDATE%' OR l.action LIKE '%EDIT%' OR l.action LIKE '%CHANGE%'))
+                  OR (:action = '__GROUP_SENSITIVE__' AND (l.action LIKE 'DELETE%' OR l.action LIKE '%CANCEL%' OR l.action LIKE '%REFUND%' OR l.action LIKE '%BAN%' OR l.action LIKE '%REJECT%'))
+                  OR (:action <> '__GROUP_UPDATE__' AND :action <> '__GROUP_SENSITIVE__' AND l.action = :action)
+              )
               AND (:entityTable IS NULL OR :entityTable = '' OR l.entityTable = :entityTable)
               AND (:startDate IS NULL OR l.createdAt >= :startDate)
               AND (:endDate IS NULL OR l.createdAt <= :endDate)
@@ -57,7 +62,12 @@ public interface SystemAuditLogRepository extends JpaRepository<SystemAuditLog, 
             LEFT JOIN l.branch b
             WHERE (:branchId IS NULL OR (b IS NOT NULL AND b.branchId = :branchId))
               AND (:userId IS NULL OR (u IS NOT NULL AND u.userId = :userId))
-              AND (:action IS NULL OR :action = '' OR l.action = :action)
+              AND (
+                  :action IS NULL OR :action = ''
+                  OR (:action = '__GROUP_UPDATE__' AND (l.action LIKE 'UPDATE%' OR l.action LIKE '%EDIT%' OR l.action LIKE '%CHANGE%'))
+                  OR (:action = '__GROUP_SENSITIVE__' AND (l.action LIKE 'DELETE%' OR l.action LIKE '%CANCEL%' OR l.action LIKE '%REFUND%' OR l.action LIKE '%BAN%' OR l.action LIKE '%REJECT%'))
+                  OR (:action <> '__GROUP_UPDATE__' AND :action <> '__GROUP_SENSITIVE__' AND l.action = :action)
+              )
               AND (:entityTable IS NULL OR :entityTable = '' OR l.entityTable = :entityTable)
               AND (:startDate IS NULL OR l.createdAt >= :startDate)
               AND (:endDate IS NULL OR l.createdAt <= :endDate)

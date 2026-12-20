@@ -19,6 +19,10 @@ public interface SystemAuditLogService {
 
     AuditSummaryStatsDTO getSummaryStats();
 
+    default AuditSummaryStatsDTO getSummaryStats(Long branchId, java.util.Set<Long> allowedBranchIds) {
+        return getSummaryStats();
+    }
+
     List<String> getDistinctActions();
 
     List<String> getDistinctEntityTables();

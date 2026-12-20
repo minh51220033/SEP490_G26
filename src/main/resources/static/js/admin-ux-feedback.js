@@ -284,24 +284,53 @@
             '.bank-action-row .dv-equal-btn-danger'
         ].join(', ');
 
-        // Thu gọn lại độ rộng cột actions nếu localStorage cũ còn lưu width quá rộng (>180px)
+        // Thu gọn độ rộng cột actions nếu localStorage cũ còn lưu width quá rộng (>180px), vẫn cho phép kéo giãn lại bình thường
         setTimeout(() => {
-            const actCol = document.querySelector('colgroup col[data-col="actions"]');
             const actTh = document.querySelector('thead th[data-col="actions"]');
-            if (actCol && actTh) {
-                const curW = parseInt(actCol.style.width || actTh.style.width || '0', 10);
+            const actCol = document.querySelector('colgroup col[data-col="actions"]');
+            if (actTh) {
+                const curW = parseInt((actCol && actCol.style.width) || actTh.style.width || String(actTh.offsetWidth || 0), 10);
                 if (curW > 180) {
-                    const targetW = '145px';
-                    actCol.style.width = targetW;
+                    const targetW = '135px';
+                    if (actCol) actCol.style.width = targetW;
                     actTh.style.width = targetW;
-                    actTh.style.minWidth = targetW;
+                    actTh.style.minWidth = '110px';
                     document.querySelectorAll('tbody td[data-col="actions"]').forEach(td => {
                         td.style.width = targetW;
-                        td.style.minWidth = targetW;
+                        td.style.minWidth = '110px';
                     });
                 }
             }
-        }, 60);
+            syncClippedActionContainers();
+        }, 80);
+
+        // Tự động phát hiện khi cột Thao tác bị cuộn/kéo khuất sang phải để chỉ bật thanh nổi lúc cần
+        function syncClippedActionContainers() {
+            document.querySelectorAll('.dv-table-scroll-container, .staff-table-wrapper').forEach(container => {
+                const actTh = container.querySelector('thead th[data-col="actions"]');
+                if (!actTh || actTh.offsetParent === null) {
+                    container.classList.remove('cv-actions-clipped');
+                    return;
+                }
+                const cRect = container.getBoundingClientRect();
+                const aRect = actTh.getBoundingClientRect();
+                const isClipped = aRect.right > cRect.right + 4;
+                container.classList.toggle('cv-actions-clipped', isClipped);
+            });
+        }
+
+        document.querySelectorAll('.dv-table-scroll-container, .staff-table-wrapper').forEach(container => {
+            container.addEventListener('scroll', syncClippedActionContainers, { passive: true });
+            if (typeof ResizeObserver === 'function') {
+                const ro = new ResizeObserver(syncClippedActionContainers);
+                ro.observe(container);
+                const tbl = container.querySelector('table');
+                if (tbl) ro.observe(tbl);
+            }
+        });
+        window.addEventListener('resize', syncClippedActionContainers);
+        document.addEventListener('mouseup', () => setTimeout(syncClippedActionContainers, 20));
+        syncClippedActionContainers();
 
         let tipEl = document.getElementById('cvIconActionTooltip');
         if (!tipEl) {

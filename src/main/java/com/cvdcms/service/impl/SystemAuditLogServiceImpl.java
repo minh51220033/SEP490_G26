@@ -36,21 +36,71 @@ public class SystemAuditLogServiceImpl implements SystemAuditLogService {
     private final StaffProfileRepository staffProfileRepo;
     private final ObjectMapper objectMapper;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.repository.UserRepository userRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.repository.StaffShiftRepository staffShiftRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.repository.LeaveRequestRepository leaveRequestRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.repository.AppointmentRepository appointmentRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.repository.PatientProfileRepository patientProfileRepo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.cvdcms.repository.CmsPostRepository cmsPostRepo;
+
     private static final DateTimeFormatter DT_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
     private static final Map<String, String> TABLE_LABELS = Map.ofEntries(
             Map.entry("patient_profiles", "Hồ sơ Bệnh nhân"),
+            Map.entry("patient_profile", "Hồ sơ Bệnh nhân"),
+            Map.entry("patient", "Hồ sơ Bệnh nhân"),
+            Map.entry("appointments", "Lịch hẹn khám"),
+            Map.entry("appointment", "Lịch hẹn khám"),
             Map.entry("visits", "Lượt khám lâm sàng"),
+            Map.entry("visit", "Lượt khám lâm sàng"),
             Map.entry("queue_tickets", "Hàng chờ & Điều phối"),
+            Map.entry("clinical_queue_tickets", "Hàng chờ & Điều phối"),
+            Map.entry("treatment_plans", "Kế hoạch điều trị"),
+            Map.entry("treatment_plan", "Kế hoạch điều trị"),
+            Map.entry("prescriptions", "Đơn thuốc & Dặn dò"),
+            Map.entry("prescription", "Đơn thuốc & Dặn dò"),
+            Map.entry("clinical_photos", "Ảnh chụp lâm sàng"),
+            Map.entry("labo_orders", "Phiếu đặt Labo"),
             Map.entry("invoices", "Hóa đơn viện phí"),
+            Map.entry("invoice", "Hóa đơn viện phí"),
+            Map.entry("payments", "Giao dịch thanh toán"),
+            Map.entry("refunds", "Phiếu hoàn tiền"),
             Map.entry("operating_expenses", "Chi phí vận hành"),
-            Map.entry("leave_requests", "Đơn nghỉ phép"),
-            Map.entry("users", "Tài khoản người dùng"),
-            Map.entry("staff_profiles", "Hồ sơ nhân sự"),
-            Map.entry("services", "Danh mục dịch vụ"),
+            Map.entry("branches", "Cơ sở / Chi nhánh"),
+            Map.entry("branch", "Cơ sở / Chi nhánh"),
+            Map.entry("branch_bank_accounts", "Tài khoản VietQR cơ sở"),
+            Map.entry("branch_bank_account", "Tài khoản VietQR cơ sở"),
+            Map.entry("clinic_resources", "Phòng khám & Ghế nha"),
+            Map.entry("work_shifts", "Cấu hình ca làm việc"),
+            Map.entry("staff_shifts", "Lịch trực & Chấm công"),
+            Map.entry("staff_shift", "Lịch trực & Chấm công"),
+            Map.entry("doctor_shift_replacement", "Thay thế ca bác sĩ"),
             Map.entry("staff_schedules", "Lịch trực nhân viên"),
+            Map.entry("leave_requests", "Đơn nghỉ phép"),
+            Map.entry("leave_request", "Đơn nghỉ phép"),
+            Map.entry("users", "Tài khoản người dùng"),
+            Map.entry("user", "Tài khoản người dùng"),
+            Map.entry("roles", "Vai trò & Phân quyền"),
+            Map.entry("staff_profiles", "Hồ sơ nhân sự"),
+            Map.entry("staff_profile", "Hồ sơ nhân sự"),
+            Map.entry("services", "Danh mục dịch vụ"),
             Map.entry("clinical_workflow_templates", "Mẫu quy trình khám"),
             Map.entry("materials", "Vật tư kho"),
+            Map.entry("stock_receipts", "Phiếu nhập kho"),
+            Map.entry("stock_issues", "Phiếu xuất kho"),
+            Map.entry("promotions", "Chương trình ưu đãi"),
+            Map.entry("membership_tiers", "Hạng thẻ thành viên"),
+            Map.entry("cms_posts", "Tin tức & Bình luận"),
+            Map.entry("crm_consultations", "Yêu cầu tư vấn CRM"),
+            Map.entry("emr_document", "Hồ sơ bệnh án điện tử"),
+            Map.entry("medical_record", "Hồ sơ bệnh án điện tử"),
+            Map.entry("nanopix_xray", "Phim X-quang NanoPix"),
             Map.entry("bans", "Lệnh cấm tài khoản"),
             Map.entry("news_articles", "Bài viết tin tức"),
             Map.entry("comments", "Bình luận tin tức"),
@@ -74,7 +124,13 @@ public class SystemAuditLogServiceImpl implements SystemAuditLogService {
             Map.entry("reason", "Lý do thao tác"),
             Map.entry("role", "Vai trò"),
             Map.entry("branchId", "Mã chi nhánh"),
+            Map.entry("staffId", "Mã nhân sự"),
             Map.entry("doctorId", "Mã bác sĩ"),
+            Map.entry("roomResourceId", "Mã phòng khám"),
+            Map.entry("chairResourceId", "Mã ghế điều trị"),
+            Map.entry("workDate", "Ngày trực"),
+            Map.entry("shiftCode", "Ca làm việc"),
+            Map.entry("reviewNote", "Ghi chú xét duyệt"),
             Map.entry("chairName", "Ghế điều trị"),
             Map.entry("roomName", "Phòng khám")
     );
@@ -143,6 +199,7 @@ public class SystemAuditLogServiceImpl implements SystemAuditLogService {
                 .entityTable(logEntity.getEntityTable())
                 .entityTableLabel(formatTableLabel(logEntity.getEntityTable()))
                 .entityId(logEntity.getEntityId())
+                .entityDisplayName(resolveEntityDisplayName(logEntity))
                 .ipAddress(logEntity.getIpAddress() != null ? logEntity.getIpAddress() : "127.0.0.1")
                 .formattedCreatedAt(logEntity.getCreatedAt() != null ? logEntity.getCreatedAt().format(DT_FORMATTER) : "N/A")
                 .actionBadgeClass(determineBadgeClass(logEntity.getAction()))
@@ -202,6 +259,62 @@ public class SystemAuditLogServiceImpl implements SystemAuditLogService {
                 .createLogs(auditRepo.countCreateActions())
                 .updateLogs(auditRepo.countUpdateActions())
                 .sensitiveLogs(auditRepo.countSensitiveActions())
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AuditSummaryStatsDTO getSummaryStats(Long branchId, java.util.Set<Long> allowedBranchIds) {
+        if (branchId == null && allowedBranchIds == null) {
+            return getSummaryStats();
+        }
+        if (allowedBranchIds != null && allowedBranchIds.isEmpty()) {
+            return AuditSummaryStatsDTO.builder()
+                    .totalLogs(0L).todayLogs(0L).createLogs(0L).updateLogs(0L).sensitiveLogs(0L)
+                    .build();
+        }
+
+        List<SystemAuditLog> rows = auditRepo.findFilteredLogs(
+                branchId, null, null, null, null, null, null, Pageable.unpaged()
+        ).getContent();
+
+        if (branchId == null && allowedBranchIds != null) {
+            rows = rows.stream()
+                    .filter(l -> l.getBranch() != null && allowedBranchIds.contains(l.getBranch().getBranchId()))
+                    .toList();
+        }
+
+        LocalDateTime startToday = LocalDate.now().atStartOfDay();
+        LocalDateTime endToday = LocalDate.now().atTime(LocalTime.MAX);
+        long total = rows.size();
+        long today = 0L;
+        long creates = 0L;
+        long updates = 0L;
+        long sensitive = 0L;
+
+        for (SystemAuditLog l : rows) {
+            if (l.getCreatedAt() != null && !l.getCreatedAt().isBefore(startToday) && !l.getCreatedAt().isAfter(endToday)) {
+                today++;
+            }
+            String act = l.getAction() != null ? l.getAction().toUpperCase(Locale.ROOT) : "";
+            if (act.startsWith("CREATE") || act.contains("INSERT") || act.contains("ADD")) {
+                creates++;
+            }
+            if (act.startsWith("UPDATE") || act.contains("EDIT") || act.contains("CHANGE")) {
+                updates++;
+            }
+            if (act.startsWith("DELETE") || act.contains("CANCEL") || act.contains("REFUND")
+                    || act.contains("BAN") || act.contains("REJECT")) {
+                sensitive++;
+            }
+        }
+
+        return AuditSummaryStatsDTO.builder()
+                .totalLogs(total)
+                .todayLogs(today)
+                .createLogs(creates)
+                .updateLogs(updates)
+                .sensitiveLogs(sensitive)
                 .build();
     }
 
@@ -271,6 +384,7 @@ public class SystemAuditLogServiceImpl implements SystemAuditLogService {
                 .entityTable(logEntity.getEntityTable())
                 .entityTableLabel(formatTableLabel(logEntity.getEntityTable()))
                 .entityId(logEntity.getEntityId())
+                .entityDisplayName(resolveEntityDisplayName(logEntity))
                 .oldValuesJson(logEntity.getOldValuesJson())
                 .newValuesJson(logEntity.getNewValuesJson())
                 .hasChanges(hasChanges)
@@ -279,6 +393,118 @@ public class SystemAuditLogServiceImpl implements SystemAuditLogService {
                 .formattedCreatedAt(logEntity.getCreatedAt() != null ? logEntity.getCreatedAt().format(DT_FORMATTER) : "N/A")
                 .timeAgo(formatTimeAgo(logEntity.getCreatedAt()))
                 .build();
+    }
+
+    private String resolveEntityDisplayName(SystemAuditLog logEntity) {
+        if (logEntity == null) return null;
+        String table = logEntity.getEntityTable() != null ? logEntity.getEntityTable().trim().toLowerCase(Locale.ROOT) : "";
+        Long entityId = logEntity.getEntityId();
+
+        try {
+            if (entityId != null && entityId > 0) {
+                switch (table) {
+                    case "users", "user" -> {
+                        User targetUser = null;
+                        if (logEntity.getUser() != null && entityId.equals(logEntity.getUser().getUserId())) {
+                            targetUser = logEntity.getUser();
+                        } else if (userRepo != null) {
+                            targetUser = userRepo.findById(entityId).orElse(null);
+                        }
+                        if (targetUser != null) {
+                            String fullName = resolveUserFullName(targetUser);
+                            if (fullName != null && !fullName.equalsIgnoreCase(targetUser.getUsername())) {
+                                return targetUser.getUsername() + " (" + fullName + ")";
+                            }
+                            return targetUser.getUsername();
+                        }
+                    }
+                    case "staff_profiles", "staff_profile" -> {
+                        StaffProfile sp = staffProfileRepo.findById(entityId).orElse(null);
+                        if (sp != null && sp.getFullName() != null) {
+                            return sp.getFullName() + (sp.getStaffCode() != null ? " (" + sp.getStaffCode() + ")" : "");
+                        }
+                    }
+                    case "staff_shifts", "staff_shift", "staff_schedules" -> {
+                        if (staffShiftRepo != null) {
+                            var shift = staffShiftRepo.findById(entityId).orElse(null);
+                            if (shift != null && shift.getStaff() != null) {
+                                StaffProfile sp = shift.getStaff();
+                                return sp.getFullName() + (sp.getStaffCode() != null ? " (" + sp.getStaffCode() + ")" : "");
+                            }
+                        }
+                    }
+                    case "leave_requests", "leave_request" -> {
+                        if (leaveRequestRepo != null) {
+                            var lr = leaveRequestRepo.findById(entityId).orElse(null);
+                            if (lr != null && lr.getStaff() != null) {
+                                StaffProfile sp = lr.getStaff();
+                                return sp.getFullName() + (sp.getStaffCode() != null ? " (" + sp.getStaffCode() + ")" : "");
+                            }
+                        }
+                    }
+                    case "appointments", "appointment" -> {
+                        if (appointmentRepo != null) {
+                            var appt = appointmentRepo.findById(entityId).orElse(null);
+                            if (appt != null) {
+                                String pName = appt.getPatientProfile() != null ? appt.getPatientProfile().getFullName() : null;
+                                String code = appt.getAppointmentCode();
+                                if (pName != null && code != null) return pName + " (" + code + ")";
+                                if (pName != null) return pName;
+                                if (code != null) return code;
+                            }
+                        }
+                    }
+                    case "patient_profiles", "patient_profile", "patient" -> {
+                        if (patientProfileRepo != null) {
+                            var p = patientProfileRepo.findById(entityId).orElse(null);
+                            if (p != null && p.getFullName() != null) {
+                                return p.getFullName() + (p.getPatientCode() != null ? " (" + p.getPatientCode() + ")" : "");
+                            }
+                        }
+                    }
+                    case "branches", "branch" -> {
+                        var b = branchRepo.findById(entityId).orElse(null);
+                        if (b != null && b.getBranchName() != null) {
+                            return b.getBranchName();
+                        }
+                    }
+                    case "news_articles", "cms_posts" -> {
+                        if (cmsPostRepo != null) {
+                            var post = cmsPostRepo.findById(entityId).orElse(null);
+                            if (post != null && post.getTitle() != null && !post.getTitle().isBlank()) {
+                                String t = post.getTitle().trim();
+                                return t.length() > 42 ? t.substring(0, 42) + "…" : t;
+                            }
+                        }
+                    }
+                    default -> { /* fallback to JSON below */ }
+                }
+            }
+
+            // Fallback thông minh từ JSON before/after (hữu ích khi bản ghi gốc đã bị xóa hoặc bảng khác)
+            for (String raw : new String[]{logEntity.getNewValuesJson(), logEntity.getOldValuesJson(), logEntity.getMetadataJson()}) {
+                if (raw == null || raw.isBlank()) continue;
+                Map<String, Object> m = parseJsonSafe(raw);
+                for (String key : new String[]{"fullName", "username", "targetUsername", "doctorName", "patientName", "staffName", "title", "branchName", "accountNumber"}) {
+                    Object v = m.get(key);
+                    if (v != null && !String.valueOf(v).isBlank()) {
+                        String s = String.valueOf(v).trim();
+                        return s.length() > 42 ? s.substring(0, 42) + "…" : s;
+                    }
+                }
+                Object staffIdObj = m.get("staffId");
+                if (staffIdObj != null) {
+                    Long sid = Long.valueOf(String.valueOf(staffIdObj));
+                    StaffProfile sp = staffProfileRepo.findById(sid).orElse(null);
+                    if (sp != null && sp.getFullName() != null) {
+                        return sp.getFullName() + (sp.getStaffCode() != null ? " (" + sp.getStaffCode() + ")" : "");
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // Không bao giờ làm gián đoạn hiển thị danh sách audit log
+        }
+        return null;
     }
 
     private String resolveUserFullName(User user) {

@@ -33,6 +33,7 @@ public class AuditLogDetailDTO {
     private String entityTable;
     private String entityTableLabel;
     private Long entityId;
+    private String entityDisplayName;
 
     private String ipAddress;
     private String formattedCreatedAt;
