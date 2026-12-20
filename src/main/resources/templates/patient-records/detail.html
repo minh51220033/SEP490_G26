@@ -2317,7 +2317,7 @@
                                     <span class="text-secondary small">Theo dõi danh sách các cuộc hẹn khám mới và lịch
                                         hẹn tái khám của bệnh nhân.</span>
                                 </div>
-                                <div>
+                                <div th:if="${isAdmin == true or (permissionCodes != null and #lists.contains(permissionCodes, 'APPOINTMENT_MANAGE'))}">
                                     <button type="button" class="btn btn-sm btn-outline-primary"
                                         onclick="openPatientCreateAppointmentModal()">
                                         <i class="bi bi-calendar-plus me-1"></i> Đặt lịch hẹn mới
