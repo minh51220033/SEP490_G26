@@ -389,9 +389,14 @@ public class DoctorPatientRestController {
                 : null;
         Set<Long> allowedBranches = null;
         if (!isSysAdmin) {
-            Set<Long> resolved = doctorVisitAccess != null
-                    ? doctorVisitAccess.resolveAccessibleBranchIds(currentUser)
-                    : userRepository.findManagedBranchIds(currentUser.getUserId());
+            Set<Long> resolved;
+            if (doctorVisitAccess != null) {
+                resolved = doctorVisitAccess.resolveAccessibleBranchIds(currentUser);
+            } else if (currentDoctor != null && currentDoctor.hasExplicitBranchAssignments()) {
+                resolved = currentDoctor.getActiveBranchIds();
+            } else {
+                resolved = userRepository.findManagedBranchIds(currentUser.getUserId());
+            }
             allowedBranches = new LinkedHashSet<>(resolved != null ? resolved : Collections.emptySet());
             if (allowedBranches.isEmpty()) {
                 Branch assignedBranch = getDoctorAssignedBranch(currentUser);

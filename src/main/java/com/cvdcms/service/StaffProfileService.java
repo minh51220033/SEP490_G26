@@ -1347,13 +1347,15 @@ public class StaffProfileService {
             return;
         }
         LinkedHashSet<Long> activeBranchIds = new LinkedHashSet<>();
-        if (staff.getPrimaryBranch() != null && staff.getPrimaryBranch().getBranchId() != null) {
-            activeBranchIds.add(staff.getPrimaryBranch().getBranchId());
-        }
-        for (StaffEmploymentProfileVO.BranchAssignmentVO a : staff.getBranchAssignmentsList()) {
-            if (a != null && a.getStatus() == AssignmentStatus.ACTIVE && a.getBranchId() != null) {
-                activeBranchIds.add(a.getBranchId());
+        if (staff.hasExplicitBranchAssignments()) {
+            for (StaffEmploymentProfileVO.BranchAssignmentVO a : staff.getBranchAssignmentsList()) {
+                if (a != null && (a.getStatus() == null || a.getStatus() == AssignmentStatus.ACTIVE)
+                        && a.getBranchId() != null) {
+                    activeBranchIds.add(a.getBranchId());
+                }
             }
+        } else if (staff.getPrimaryBranch() != null && staff.getPrimaryBranch().getBranchId() != null) {
+            activeBranchIds.add(staff.getPrimaryBranch().getBranchId());
         }
         user.getOrCreateAccessControl().setManagedBranchIds(
                 activeBranchIds.size() > 1 ? new ArrayList<>(activeBranchIds) : null);

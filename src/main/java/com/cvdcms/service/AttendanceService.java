@@ -130,22 +130,7 @@ public class AttendanceService {
         }
 
         LocalTime currentTime = now.toLocalTime();
-        StaffShift target = null;
-        for (StaffShift s : shifts) {
-            if (s.getActualCheckIn() == null && !currentTime.isAfter(s.getEndTime())
-                    && isAllowedIp(s.getBranch().getAllowedIpRange(), clientIp)) {
-                target = s;
-                break;
-            }
-        }
-        if (target == null) {
-            for (StaffShift s : shifts) {
-                if (s.getActualCheckIn() == null && !currentTime.isAfter(s.getEndTime())) {
-                    target = s;
-                    break;
-                }
-            }
-        }
+        StaffShift target = findCheckInTarget(shifts, currentTime, clientIp);
         if (target == null) {
             boolean allDone = shifts.stream().allMatch(s -> s.getActualCheckOut() != null);
             if (allDone) {
@@ -166,21 +151,86 @@ public class AttendanceService {
         }
         requireValidNetwork(branch, clientIp);
 
-        target.setActualCheckIn(now);
+        boolean isReCheckIn = target.getActualCheckIn() != null;
+        if (!isReCheckIn) {
+            target.setActualCheckIn(now);
+        }
         target.setActualCheckOut(null);
 
+        LocalTime checkInTime = target.getActualCheckIn().toLocalTime();
         LocalTime lateAfter = target.getStartTime().plusMinutes(GRACE_MINUTES);
-        if (now.toLocalTime().isAfter(lateAfter)) {
+        if (checkInTime.isAfter(lateAfter)) {
             target.setAttendanceStatus(AttendanceStatus.LATE.name());
         } else {
             target.setAttendanceStatus(AttendanceStatus.ON_TIME.name());
         }
 
-        String shiftLog = "Vào " + shiftDisplayName(target) + " (IP:" + normalizeIp(clientIp) + ")";
+        String shiftLog = (isReCheckIn ? "Vào lại " : "Vào ")
+                + shiftDisplayName(target) + " (IP:" + normalizeIp(clientIp) + ")";
         target.setNotes(appendNote(target.getNotes(), shiftLog));
 
         staffShiftRepository.save(target);
         return aggregateDayToAttendanceRecord(staffShiftRepository.findByStaffAndDateRangeWithDetails(staff.getStaffId(), today, today));
+    }
+
+    private StaffShift findCheckInTarget(List<StaffShift> shifts, LocalTime currentTime, String clientIp) {
+        // 1. Ưu tiên ca chưa check-in đang trong khung giờ vào ca (từ trước giờ bắt đầu 60 phút đến hết ca)
+        for (StaffShift s : shifts) {
+            if (s.getActualCheckIn() == null && isWithinCheckInWindow(currentTime, s)
+                    && isAllowedIp(s.getBranch().getAllowedIpRange(), clientIp)) {
+                return s;
+            }
+        }
+        for (StaffShift s : shifts) {
+            if (s.getActualCheckIn() == null && isWithinCheckInWindow(currentTime, s)) {
+                return s;
+            }
+        }
+
+        // 2. Cho phép check-in lại ca đã lỡ check-out khi ca đó vẫn chưa kết thúc
+        StaffShift reCheckInMatchIp = shifts.stream()
+                .filter(s -> s.getActualCheckIn() != null && s.getActualCheckOut() != null
+                        && s.getEndTime() != null && !currentTime.isAfter(s.getEndTime())
+                        && isAllowedIp(s.getBranch().getAllowedIpRange(), clientIp))
+                .max(Comparator.comparing(StaffShift::getActualCheckOut))
+                .orElse(null);
+        if (reCheckInMatchIp != null) {
+            return reCheckInMatchIp;
+        }
+        StaffShift reCheckInAny = shifts.stream()
+                .filter(s -> s.getActualCheckIn() != null && s.getActualCheckOut() != null
+                        && s.getEndTime() != null && !currentTime.isAfter(s.getEndTime()))
+                .max(Comparator.comparing(StaffShift::getActualCheckOut))
+                .orElse(null);
+        if (reCheckInAny != null) {
+            return reCheckInAny;
+        }
+
+        // 3. Fallback: ca chưa check-in sắp tới trong ngày (check-in sớm hơn 60 phút)
+        for (StaffShift s : shifts) {
+            if (s.getActualCheckIn() == null && s.getEndTime() != null && !currentTime.isAfter(s.getEndTime())
+                    && isAllowedIp(s.getBranch().getAllowedIpRange(), clientIp)) {
+                return s;
+            }
+        }
+        for (StaffShift s : shifts) {
+            if (s.getActualCheckIn() == null && s.getEndTime() != null && !currentTime.isAfter(s.getEndTime())) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isWithinCheckInWindow(LocalTime currentTime, StaffShift s) {
+        if (s.getEndTime() == null || currentTime.isAfter(s.getEndTime())) {
+            return false;
+        }
+        if (s.getStartTime() == null) {
+            return true;
+        }
+        int startMinutes = s.getStartTime().toSecondOfDay() / 60;
+        int nowMinutes = currentTime.toSecondOfDay() / 60;
+        return nowMinutes >= Math.max(0, startMinutes - 60);
     }
 
     @Transactional

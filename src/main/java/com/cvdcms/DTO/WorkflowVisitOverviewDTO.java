@@ -45,6 +45,8 @@ public class WorkflowVisitOverviewDTO {
         private Boolean isParaclinical;
         /** true nếu dịch vụ đã nằm trong dịch vụ thực hiện của lượt khám (FT16) hoặc Kế hoạch điều trị. */
         private Boolean suggested;
+        private Long planId;
+        private String planCreatedAt;
         private Long planItemId;
         private Long planStageId;
         private Integer planStageOrder;

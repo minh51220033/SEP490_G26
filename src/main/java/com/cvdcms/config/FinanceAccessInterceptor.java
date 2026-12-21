@@ -88,34 +88,31 @@ public class FinanceAccessInterceptor implements HandlerInterceptor {
             return false;
         }
 
-        // 3. Kiểm tra vai trò hoặc quyền hạn phân hệ Tài chính trực tiếp từ database (không tin cờ cũ trong session)
-        boolean isAdmin = userRepository.hasActiveAdminRole(userId);
-        List<String> userRoles = userRepository.findActiveRoleNamesByUserId(userId);
+        // 3. Kiểm tra vai trò hoặc quyền hạn phân hệ Tài chính trực tiếp từ bản ghi dbUser vừa tải (không truy vấn lặp lại bảng users)
+        boolean isAdmin = com.cvdcms.security.RbacCatalog.isAdmin(dbUser);
+        List<String> userRoles = com.cvdcms.security.RbacCatalog.isUserActive(dbUser)
+                ? com.cvdcms.security.RbacCatalog.getEffectiveRoleCodes(dbUser)
+                : List.of();
         // Đồng bộ lại session ngay để phản ánh tức thì nếu tài khoản vừa bị đổi vai trò
         session.setAttribute("loggedInUser", dbUser);
         session.setAttribute("isAdmin", isAdmin);
         if (userRoles != null) {
             session.setAttribute("roleNames", userRoles);
         }
-        boolean hasFinancePermission = userRepository.hasActivePermission(userId, "INVOICE_VIEW")
-                || userRepository.hasActivePermission(userId, "INVOICE_CREATE")
-                || userRepository.hasActivePermission(userId, "PAYMENT_COLLECT")
-                || userRepository.hasActivePermission(userId, "REFUND_MANAGE")
-                || userRepository.hasActivePermission(userId, "FINANCE_DASHBOARD")
-                || userRepository.hasActivePermission(userId, "FINANCE_DEBT")
-                || userRepository.hasActivePermission(userId, "FINANCE_DEPOSIT")
-                || userRepository.hasActivePermission(userId, "FINANCE_EXPENSES")
-                || userRepository.hasActivePermission(userId, "FINANCE_PAYROLL")
-                || userRepository.hasActivePermission(userId, "FINANCE_PAYROLL_ADVANCES")
-                || userRepository.hasActivePermission(userId, "FINANCE_COMMISSION_CONFIG")
-                || userRepository.hasActivePermission(userId, "FINANCE_OWNER_DISTRIBUTIONS");
-        boolean isKeToan = userRoles != null && userRoles.stream().anyMatch(r -> {
-            String role = r != null ? r.trim().toUpperCase() : "";
-            return role.equals("KE_TOAN") || role.equals("ROLE_KE_TOAN")
-                    || role.equals("ACCOUNTANT") || role.equals("ROLE_ACCOUNTANT");
-        });
+        boolean hasFinancePermission = com.cvdcms.security.RbacCatalog.hasPermission(dbUser, "INVOICE_VIEW")
+                || com.cvdcms.security.RbacCatalog.hasPermission(dbUser, "INVOICE_CREATE")
+                || com.cvdcms.security.RbacCatalog.hasPermission(dbUser, "PAYMENT_COLLECT")
+                || com.cvdcms.security.RbacCatalog.hasPermission(dbUser, "REFUND_MANAGE")
+                || com.cvdcms.security.RbacCatalog.hasPermission(dbUser, "FINANCE_DASHBOARD")
+                || com.cvdcms.security.RbacCatalog.hasPermission(dbUser, "FINANCE_DEBT")
+                || com.cvdcms.security.RbacCatalog.hasPermission(dbUser, "FINANCE_DEPOSIT")
+                || com.cvdcms.security.RbacCatalog.hasPermission(dbUser, "FINANCE_EXPENSES")
+                || com.cvdcms.security.RbacCatalog.hasPermission(dbUser, "FINANCE_PAYROLL")
+                || com.cvdcms.security.RbacCatalog.hasPermission(dbUser, "FINANCE_PAYROLL_ADVANCES")
+                || com.cvdcms.security.RbacCatalog.hasPermission(dbUser, "FINANCE_COMMISSION_CONFIG")
+                || com.cvdcms.security.RbacCatalog.hasPermission(dbUser, "FINANCE_OWNER_DISTRIBUTIONS");
         boolean isUnrestrictedAdmin = com.cvdcms.security.RbacCatalog.isUnrestrictedAdmin(dbUser);
-        boolean isFinanceRole = isUnrestrictedAdmin || hasFinancePermission || userRepository.hasActiveFinanceRole(userId);
+        boolean isFinanceRole = isUnrestrictedAdmin || hasFinancePermission || com.cvdcms.security.RbacCatalog.hasFinanceAccess(dbUser);
 
         if (!isFinanceRole) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Bạn không có quyền truy cập phân hệ Tài chính & Kế toán.");
@@ -130,12 +127,18 @@ public class FinanceAccessInterceptor implements HandlerInterceptor {
             return true;
         } else {
             java.util.LinkedHashSet<Long> mergedBranchIds = new java.util.LinkedHashSet<>();
-            staffProfileRepository.findByUserUserId(userId)
-                    .ifPresent(sp -> mergedBranchIds.addAll(sp.getActiveBranchIds()));
-            if (dbUser.getBranch() != null && dbUser.getBranch().getBranchId() != null) {
-                mergedBranchIds.add(dbUser.getBranch().getBranchId());
+            com.cvdcms.entity.StaffProfile staffProfile = staffProfileRepository.findByUserUserId(userId).orElse(null);
+            if (staffProfile != null && staffProfile.hasExplicitBranchAssignments()) {
+                mergedBranchIds.addAll(staffProfile.getActiveBranchIds());
+            } else {
+                if (staffProfile != null) {
+                    mergedBranchIds.addAll(staffProfile.getActiveBranchIds());
+                }
+                if (dbUser.getBranch() != null && dbUser.getBranch().getBranchId() != null) {
+                    mergedBranchIds.add(dbUser.getBranch().getBranchId());
+                }
+                mergedBranchIds.addAll(com.cvdcms.security.RbacCatalog.getManagedBranchIds(dbUser));
             }
-            mergedBranchIds.addAll(com.cvdcms.security.RbacCatalog.getManagedBranchIds(dbUser));
             List<Long> activeBranchIds = new ArrayList<>(mergedBranchIds);
             if (activeBranchIds.isEmpty()) {
                 response.sendError(HttpServletResponse.SC_FORBIDDEN, "Tài khoản nhân viên chưa được phân công chi nhánh làm việc hợp lệ.");
@@ -147,13 +150,13 @@ public class FinanceAccessInterceptor implements HandlerInterceptor {
             // Chặn nhân sự chưa được cấp quyền can thiệp cấu hình hoa hồng hoặc duyệt/từ chối tạm ứng
             if ((uri.contains("/payroll/commission-config") || uri.contains("/payroll/config"))
                     && !isUnrestrictedAdmin
-                    && !userRepository.hasActivePermission(userId, "FINANCE_COMMISSION_CONFIG")) {
+                    && !com.cvdcms.security.RbacCatalog.hasPermission(dbUser, "FINANCE_COMMISSION_CONFIG")) {
                 response.sendError(HttpServletResponse.SC_FORBIDDEN, "Tài khoản của bạn không có quyền chỉnh sửa cấu hình hoa hồng.");
                 return false;
             }
             if (uri.matches(".*/payroll/advances/[^/]+/(approve|reject).*")
                     && !isUnrestrictedAdmin
-                    && !userRepository.hasActivePermission(userId, "FINANCE_PAYROLL_ADVANCES")) {
+                    && !com.cvdcms.security.RbacCatalog.hasPermission(dbUser, "FINANCE_PAYROLL_ADVANCES")) {
                 response.sendError(HttpServletResponse.SC_FORBIDDEN, "Tài khoản của bạn không có quyền duyệt tạm ứng lương.");
                 return false;
             }

@@ -277,6 +277,36 @@ public interface VisitRepository extends JpaRepository<Visit, Long> {
         LEFT JOIN FETCH v.patientProfile pp
         LEFT JOIN FETCH v.branch b
         LEFT JOIN FETCH v.primaryDoctor d
+        WHERE v.prescriptionData IS NOT NULL
+    """)
+    List<Visit> findAllWithPrescriptions();
+
+    @Query("""
+        SELECT v FROM Visit v
+        LEFT JOIN FETCH v.patientProfile pp
+        LEFT JOIN FETCH v.branch b
+        LEFT JOIN FETCH v.primaryDoctor d
+        WHERE v.prescriptionData IS NOT NULL
+          AND b.branchId IN :branchIds
+    """)
+    List<Visit> findVisitsWithPrescriptionsByBranches(@Param("branchIds") Collection<Long> branchIds);
+
+    @Query("""
+        SELECT v FROM Visit v
+        LEFT JOIN FETCH v.patientProfile pp
+        LEFT JOIN FETCH v.branch b
+        LEFT JOIN FETCH v.primaryDoctor d
+        WHERE v.patientProfile.profileId = :profileId
+          AND v.prescriptionData IS NOT NULL
+        ORDER BY v.checkInAt DESC
+    """)
+    List<Visit> findVisitsWithPrescriptionsByPatientId(@Param("profileId") Long profileId);
+
+    @Query("""
+        SELECT v FROM Visit v
+        LEFT JOIN FETCH v.patientProfile pp
+        LEFT JOIN FETCH v.branch b
+        LEFT JOIN FETCH v.primaryDoctor d
         WHERE v.patientProfile.profileId = :profileId
           AND v.status = :status
           AND (:branchIds IS NULL OR b.branchId IN :branchIds)

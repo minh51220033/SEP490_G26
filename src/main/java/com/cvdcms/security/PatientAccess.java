@@ -72,15 +72,20 @@ public class PatientAccess {
         }
         Set<Long> accessibleBranchIds = new HashSet<>();
         if (!systemAdmin) {
-            if (user.getBranch() != null && user.getBranch().getBranchId() != null
-                    && !Boolean.FALSE.equals(user.getBranch().getIsActive())) {
-                accessibleBranchIds.add(user.getBranch().getBranchId());
-            }
-            accessibleBranchIds.addAll(RbacCatalog.getManagedBranchIds(user));
-            if (staffProfiles != null) {
-                staffProfiles.findByUser_UserId(user.getUserId())
-                        .map(StaffProfile::getActiveBranchIds)
-                        .ifPresent(accessibleBranchIds::addAll);
+            StaffProfile profile = staffProfiles != null
+                    ? staffProfiles.findByUser_UserId(user.getUserId()).orElse(null)
+                    : null;
+            if (profile != null && profile.hasExplicitBranchAssignments()) {
+                accessibleBranchIds.addAll(profile.getActiveBranchIds());
+            } else {
+                if (user.getBranch() != null && user.getBranch().getBranchId() != null
+                        && !Boolean.FALSE.equals(user.getBranch().getIsActive())) {
+                    accessibleBranchIds.add(user.getBranch().getBranchId());
+                }
+                accessibleBranchIds.addAll(RbacCatalog.getManagedBranchIds(user));
+                if (profile != null) {
+                    accessibleBranchIds.addAll(profile.getActiveBranchIds());
+                }
             }
         }
 
@@ -88,7 +93,8 @@ public class PatientAccess {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản của bạn chưa được phân công chi nhánh hoạt động.");
         }
 
-        Long branchId = (!systemAdmin && user.getBranch() != null && !Boolean.FALSE.equals(user.getBranch().getIsActive()))
+        Long branchId = (!systemAdmin && user.getBranch() != null && !Boolean.FALSE.equals(user.getBranch().getIsActive())
+                && accessibleBranchIds.contains(user.getBranch().getBranchId()))
                 ? user.getBranch().getBranchId()
                 : null;
         if (session != null) {

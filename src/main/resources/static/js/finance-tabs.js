@@ -506,12 +506,7 @@
         }
     }
 
-    document.addEventListener('mouseenter', function (e) {
-        const tab = e.target && e.target.closest ? e.target.closest('#financeTabsWrapper a.finance-subtab-btn, #financeTabsWrapper a.finance-group-btn') : null;
-        if (tab) {
-            prefetchFinanceUrl(tab.getAttribute('href'));
-        }
-    }, true);
+    // Đã tắt prefetch trên sự kiện mouseenter để tránh bắn nhiều request nặng nền khi rê chuột qua thanh tab.
 
     document.addEventListener('click', function (e) {
         if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {

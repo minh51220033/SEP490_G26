@@ -46,18 +46,23 @@ public class ReceptionAccess {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản không có quyền tiếp đón & check-in.");
         }
         Set<Long> merged = new LinkedHashSet<>();
-        if (!systemAdmin && staffProfiles != null) {
-            LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
-            staffProfiles.findByUser_UserId(user.getUserId())
-                    .map(sp -> sp.getActiveBranchIds(today))
-                    .ifPresent(merged::addAll);
-        }
         if (!systemAdmin) {
-            if (user.getBranch() != null && user.getBranch().getBranchId() != null
-                    && !Boolean.FALSE.equals(user.getBranch().getIsActive())) {
-                merged.add(user.getBranch().getBranchId());
+            LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+            StaffProfile profile = staffProfiles != null
+                    ? staffProfiles.findByUser_UserId(user.getUserId()).orElse(null)
+                    : null;
+            if (profile != null && profile.hasExplicitBranchAssignments()) {
+                merged.addAll(profile.getActiveBranchIds(today));
+            } else {
+                if (profile != null) {
+                    merged.addAll(profile.getActiveBranchIds(today));
+                }
+                if (user.getBranch() != null && user.getBranch().getBranchId() != null
+                        && !Boolean.FALSE.equals(user.getBranch().getIsActive())) {
+                    merged.add(user.getBranch().getBranchId());
+                }
+                merged.addAll(RbacCatalog.getManagedBranchIds(user));
             }
-            merged.addAll(RbacCatalog.getManagedBranchIds(user));
         }
         List<Long> branchIds = List.copyOf(merged);
         if (!systemAdmin && branchIds.isEmpty()) {

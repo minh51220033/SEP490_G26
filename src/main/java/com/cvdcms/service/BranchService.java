@@ -528,6 +528,14 @@ public class BranchService {
             );
         }
 
+        User user = userRepository.findById(userId).orElse(null);
+        if (!com.cvdcms.security.RbacCatalog.isSystemAdmin(user)) {
+            StaffProfile profile = staffProfileRepository.findByUser_UserId(userId).orElse(null);
+            if (profile != null && profile.hasExplicitBranchAssignments()) {
+                return getUserAccessibleBranches(userId);
+            }
+        }
+
         List<Branch> branches = branchRepository.findAccessibleBranchesByUserId(userId);
         List<Branch> extraManaged = getUserAccessibleBranches(userId);
         if (!extraManaged.isEmpty()) {
@@ -553,7 +561,8 @@ public class BranchService {
     /**
      * Lấy danh sách chi nhánh người dùng được phép truy cập cho toàn hệ thống (Branch Switcher).
      * - ADMIN toàn hệ thống (primary_branch_id == null hoặc root 'admin'): toàn bộ các cơ sở đang hoạt động.
-     * - ADMIN chi nhánh (primary_branch_id != null) & Nhân viên: chỉ các cơ sở trực thuộc / phân công ACTIVE.
+     * - Nhân sự đã có phân công chi nhánh (StaffProfile.branchAssignments): tuân theo đúng các phân công đang hiệu lực.
+     * - Tài khoản không có hồ sơ nhân sự / chưa có bản ghi phân công: fallback theo user.branch + managedBranchIds.
      */
     @Transactional(readOnly = true)
     public List<Branch> getUserAccessibleBranches(Long userId) {
@@ -572,6 +581,16 @@ public class BranchService {
                 .collect(Collectors.toMap(Branch::getBranchId, b -> b, (a, b) -> a));
 
         StaffProfile profile = staffProfileRepository.findByUser_UserId(userId).orElse(null);
+        if (profile != null && profile.hasExplicitBranchAssignments()) {
+            for (Long bId : profile.getActiveBranchIds()) {
+                Branch b = activeById.get(bId);
+                if (b != null) {
+                    branchMap.put(b.getBranchId(), b);
+                }
+            }
+            return new ArrayList<>(branchMap.values());
+        }
+
         if (profile != null) {
             for (Long bId : profile.getActiveBranchIds()) {
                 Branch b = activeById.get(bId);

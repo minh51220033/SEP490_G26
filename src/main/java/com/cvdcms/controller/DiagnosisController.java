@@ -137,6 +137,10 @@ public class DiagnosisController {
      */
     private java.util.Set<Long> resolveAllowedBranchIds(User currentUser, StaffProfile currentDoctor) {
         java.util.Set<Long> allowedBranchIds = new java.util.LinkedHashSet<>();
+        if (currentDoctor != null && currentDoctor.hasExplicitBranchAssignments()) {
+            allowedBranchIds.addAll(currentDoctor.getActiveBranchIds());
+            return allowedBranchIds;
+        }
         if (currentUser != null && currentUser.getUserId() != null) {
             allowedBranchIds.addAll(userRepository.findManagedBranchIds(currentUser.getUserId()));
             if (currentDoctor != null) {
@@ -260,22 +264,22 @@ public class DiagnosisController {
             allBranches = branchRepository.findAll();
         }
 
-        java.util.Set<Long> allowedBranchIds = new java.util.LinkedHashSet<>();
-        if (!isSysAdmin && currentUser != null && currentUser.getUserId() != null) {
-            allowedBranchIds.addAll(userRepository.findManagedBranchIds(currentUser.getUserId()));
-            if (currentDoctor != null) {
-                allowedBranchIds.addAll(currentDoctor.getActiveBranchIds());
-            }
-            if (allowedBranchIds.isEmpty()) {
-                Branch fallback = getDoctorAssignedBranch(currentUser);
-                if (fallback != null && fallback.getBranchId() != null) {
-                    allowedBranchIds.add(fallback.getBranchId());
-                }
-            }
-        }
+        java.util.Set<Long> allowedBranchIds = isSysAdmin
+                ? new java.util.LinkedHashSet<>()
+                : resolveAllowedBranchIds(currentUser, currentDoctor);
         List<Branch> accessibleBranches = isSysAdmin
                 ? allBranches
                 : allBranches.stream().filter(b -> b.getBranchId() != null && allowedBranchIds.contains(b.getBranchId())).toList();
+
+        // Nếu tài khoản bị giới hạn chi nhánh truy cập URL chứa branchId không được phân công -> ép chuyển về chi nhánh hợp lệ
+        if (!isSysAdmin && branchId != null && !allowedBranchIds.contains(branchId) && !accessibleBranches.isEmpty()) {
+            Long fallbackBranchId = accessibleBranches.get(0).getBranchId();
+            if (session != null) {
+                session.setAttribute("currentBranchId", fallbackBranchId);
+                session.setAttribute("doctorSelectedBranchId", fallbackBranchId);
+            }
+            return "redirect:/doctor/daily-visits?branchId=" + fallbackBranchId;
+        }
 
         Branch assignedBranch = !isSysAdmin && accessibleBranches.size() == 1 ? accessibleBranches.get(0) : null;
         boolean isDoctorRestricted = !isSysAdmin && assignedBranch != null;
@@ -288,6 +292,7 @@ public class DiagnosisController {
         if (isDoctorRestricted) {
             branchId = assignedBranch.getBranchId();
             if (session != null) {
+                session.setAttribute("currentBranchId", branchId);
                 session.setAttribute("doctorSelectedBranchId", branchId);
             }
         } else {
@@ -307,14 +312,39 @@ public class DiagnosisController {
                     && (isSysAdmin || allowedBranchIds.contains(sBranchId))) {
                 branchId = sBranchId;
                 session.setAttribute("doctorSelectedBranchId", branchId);
+            } else if (!isSysAdmin && !accessibleBranches.isEmpty()) {
+                branchId = accessibleBranches.get(0).getBranchId();
+                if (session != null) {
+                    session.setAttribute("currentBranchId", branchId);
+                    session.setAttribute("doctorSelectedBranchId", branchId);
+                }
             } else if (session != null) {
                 session.removeAttribute("doctorSelectedBranchId");
             }
         }
 
+        Branch resolvedBranch = null;
+        if (branchId != null) {
+            Long finalBranchId = branchId;
+            resolvedBranch = accessibleBranches.stream()
+                    .filter(b -> finalBranchId.equals(b.getBranchId()))
+                    .findFirst()
+                    .orElse(null);
+        }
+
         model.addAttribute("activeMenu", "daily-visits");
         model.addAttribute("branches", accessibleBranches);
+        model.addAttribute("accessibleBranches", accessibleBranches);
         model.addAttribute("selectedBranchId", branchId);
+        model.addAttribute("currentBranchId", branchId);
+        model.addAttribute("currentBranch", resolvedBranch);
+        if (resolvedBranch != null) {
+            String code = (resolvedBranch.getBranchCode() != null && !resolvedBranch.getBranchCode().isBlank())
+                    ? resolvedBranch.getBranchCode()
+                    : resolvedBranch.getBranchName();
+            model.addAttribute("currentBranchCode", code);
+            model.addAttribute("currentBranchName", resolvedBranch.getBranchName());
+        }
         model.addAttribute("isDoctorRestricted", isDoctorRestricted);
         model.addAttribute("doctorAssignedBranchId", assignedBranch != null ? assignedBranch.getBranchId() : null);
         model.addAttribute("doctorAssignedBranchCode", assignedBranch != null ? assignedBranch.getBranchCode() : "");

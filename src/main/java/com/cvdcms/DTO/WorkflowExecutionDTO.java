@@ -43,6 +43,8 @@ public class WorkflowExecutionDTO {
     private String lockedReason;
 
     // Liên kết Kế hoạch điều trị & ca nhiều buổi
+    private Long planId;
+    private String planCreatedAt;
     private Long planItemId;
     private Long planStageId;
     private Integer planStageOrder;

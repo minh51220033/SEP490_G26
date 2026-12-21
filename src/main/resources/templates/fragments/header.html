@@ -274,18 +274,29 @@
 <!-- ===================================================================== -->
 <!-- 3. BỘ CHỌN CHI NHÁNH INLINE CHUẨN CV-DCMS (TÍCH HỢP THANH TÌM KIẾM/BỘ LỌC) -->
 <!-- ===================================================================== -->
-<div th:fragment="branchSelectInline" class="df-tb-branch-wrapper position-relative d-inline-block">
-    <div class="dropdown d-inline-block">
+<div th:fragment="branchSelectInline" class="df-tb-branch-wrapper position-relative d-inline-block"
+    th:with="branchOptions=${accessibleBranches != null and !#lists.isEmpty(accessibleBranches) ? accessibleBranches : (dashboard != null and dashboard.branches != null ? dashboard.branches : (board != null and board.branches != null ? board.branches : (branches != null ? branches : (allActiveBranches != null ? allActiveBranches : {}))))},
+             isSysAdminUser=${isSystemAdmin != null ? isSystemAdmin : (isAdmin != null ? isAdmin : false)},
+             canSwitchBranch=${isSysAdminUser or (branchOptions != null and #lists.size(branchOptions) > 1)},
+             branchLabelText=${(currentBranchId == null or currentBranchId == 0) ? 'Toàn hệ thống' : ((currentBranch != null and currentBranch.branchCode != null and !#strings.isEmpty(currentBranch.branchCode)) ? currentBranch.branchCode : (currentBranch != null ? currentBranch.branchName : (selectedBranch != null ? (selectedBranch.branchCode != null ? selectedBranch.branchCode : selectedBranch.branchName) : (currentBranchCode != null and !#strings.isEmpty(currentBranchCode) ? currentBranchCode : (currentBranchName != null and !#strings.isEmpty(currentBranchName) ? currentBranchName : 'Toàn hệ thống')))))},
+             branchTooltipText=${'Cơ sở làm việc: ' + ((currentBranchId == null or currentBranchId == 0) ? 'Toàn hệ thống' : (currentBranch != null ? currentBranch.branchName : (currentBranchName != null ? currentBranchName : 'Toàn hệ thống')))}">
+    <!-- Trường hợp nhân sự chỉ thuộc 1 chi nhánh cố định: hiển thị badge tĩnh, không xổ dropdown chọn cơ sở khác -->
+    <span th:if="${!canSwitchBranch}"
+        class="btn btn-sm df-branch-btn d-inline-flex align-items-center gap-2 bg-white border fw-bold shadow-xs"
+        style="height: 36px; padding: 4px 12px; border-radius: 8px; border-color: #cbd5e1 !important; color: #1e293b; font-size: 13.5px; user-select: none; background-color: #ffffff; cursor: default;"
+        th:title="${branchTooltipText}">
+        <i class="bi bi-building text-primary" style="font-size: 13px;"></i>
+        <span th:text="${branchLabelText}">CN-Q1</span>
+    </span>
+    <!-- Trường hợp System Admin hoặc nhân sự kiêm nhiệm >= 2 chi nhánh: hiển thị dropdown chuyển đổi cơ sở -->
+    <div th:if="${canSwitchBranch}" class="dropdown d-inline-block">
         <button type="button"
-
                 class="btn btn-sm df-branch-btn d-inline-flex align-items-center gap-2 bg-white border fw-bold shadow-xs dropdown-toggle"
                 data-bs-toggle="dropdown" aria-expanded="false"
                 style="height: 36px; padding: 4px 12px; border-radius: 8px; border-color: #cbd5e1 !important; color: #1e293b; font-size: 13.5px; user-select: none; background-color: #ffffff;"
-                th:title="'Cơ sở làm việc: ' + (${(currentBranchId == null or currentBranchId == 0) ? 'Toàn hệ thống' : (currentBranch != null ? currentBranch.branchName : (currentBranchName != null ? currentBranchName : 'Toàn hệ thống'))})">
+                th:title="${branchTooltipText}">
                 <i class="bi bi-building text-primary" style="font-size: 13px;"></i>
-                <span
-                    th:text="${(currentBranchId == null or currentBranchId == 0) ? 'Toàn hệ thống' : ((currentBranch != null and currentBranch.branchCode != null and !#strings.isEmpty(currentBranch.branchCode)) ? currentBranch.branchCode : (currentBranch != null ? currentBranch.branchName : (selectedBranch != null ? (selectedBranch.branchCode != null ? selectedBranch.branchCode : selectedBranch.branchName) : (currentBranchCode != null and !#strings.isEmpty(currentBranchCode) ? currentBranchCode : (currentBranchName != null and !#strings.isEmpty(currentBranchName) ? currentBranchName : 'Toàn hệ thống')))))}">Toàn
-                    hệ thống</span>
+                <span th:text="${branchLabelText}">Toàn hệ thống</span>
                 <i class="bi bi-chevron-down ms-1" style="font-size: 11px; color: #64748b;"></i>
             </button>
             <ul class="dropdown-menu dropdown-menu-end shadow-sm border py-1"
@@ -295,7 +306,7 @@
                         <i class="bi bi-geo-alt-fill text-primary me-1"></i>Chọn cơ sở làm việc
                     </span>
                 </li>
-                <li th:if="${(isSystemAdmin != null ? isSystemAdmin : isAdmin) and activeMenu != 'work-shifts' and activeMenu != 'schedules'}">
+                <li th:if="${isSysAdminUser and activeMenu != 'work-shifts' and activeMenu != 'schedules'}">
                     <a class="dropdown-item py-2 fw-semibold small d-flex align-items-center justify-content-between"
                         href="javascript:void(0)"
                         onclick="window.switchAppBranchContext ? window.switchAppBranchContext('') : (location.href = location.pathname)">
@@ -304,8 +315,7 @@
                             class="bi bi-check2 text-primary fw-bold"></i>
                     </a>
                 </li>
-                <li
-                    th:each="b : ${accessibleBranches != null and !#lists.isEmpty(accessibleBranches) ? accessibleBranches : (dashboard != null and dashboard.branches != null ? dashboard.branches : (board != null and board.branches != null ? board.branches : (branches != null ? branches : (allActiveBranches != null ? allActiveBranches : {}))))}">
+                <li th:each="b : ${branchOptions}">
                     <a class="dropdown-item py-2 fw-semibold small d-flex align-items-center justify-content-between"
                         href="javascript:void(0)"
                         th:onclick="'window.switchAppBranchContext ? window.switchAppBranchContext(' + ${b.branchId} + ') : (location.href = \'?branchId=' + ${b.branchId} + '\')'"

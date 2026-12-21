@@ -116,9 +116,9 @@ public class GlobalBranchControllerAdvice {
             session.setAttribute("currentBranchId", currentBranchId);
         }
 
-        // Với phân hệ Tiếp đón & Điều phối: bắt buộc phải có cơ sở cụ thể để vận hành
+        // Với phân hệ Tiếp đón & Điều phối: Admin toàn hệ thống bắt buộc chọn 1 cơ sở cụ thể để vận hành
         String uri = request != null ? request.getRequestURI() : "";
-        if (currentBranchId == null && uri != null && uri.startsWith("/reception") && !allActiveBranches.isEmpty()) {
+        if (isSystemAdmin && currentBranchId == null && uri != null && uri.startsWith("/reception") && !allActiveBranches.isEmpty()) {
             currentBranchId = allActiveBranches.get(0).getBranchId();
             session.setAttribute("currentBranchId", currentBranchId);
         }
