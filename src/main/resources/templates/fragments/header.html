@@ -139,10 +139,9 @@
                                               : 'B'}">B</span>
                                 <span class="cp-user-pill__name" th:text="${displayName != null and !#strings.isEmpty(displayName)
                                               ? displayName : session.loggedInUser.username}">Bệnh nhân</span>
-                                <span data-chat-unread-badge class="cp-user-unread-badge"
-                                    th:hidden="${chatUnreadCount == null or chatUnreadCount <= 0}"
-                                    th:text="${chatUnreadCount != null and chatUnreadCount > 99 ? '99+' : (chatUnreadCount ?: 0)}"
-                                    title="Tin nhắn chưa đọc">0</span>
+                                <span data-doctor-notif-badge class="cp-user-unread-badge"
+                                    hidden
+                                    title="Thông báo chưa đọc">0</span>
                                 <i class="bi bi-chevron-down small text-muted" aria-hidden="true"></i>
                             </button>
 
@@ -202,8 +201,7 @@
                                 <div class="user-dropdown__header">
                                     <div class="user-dropdown__name" th:text="${displayName != null and !#strings.isEmpty(displayName)
                                                  ? displayName : session.loggedInUser.username}">Nhân viên</div>
-                                    <div class="user-dropdown__role" th:text="${roleNames != null and !#lists.isEmpty(roleNames)
-                                                 ? #strings.listJoin(roleNames, ', ') : 'Nhân sự nội bộ'}">Vai trò
+                                    <div class="user-dropdown__role" th:text="${@emrViewText.roleLabels(roleNames)}">Vai trò
                                     </div>
                                 </div>
 

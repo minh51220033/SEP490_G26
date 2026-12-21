@@ -23,8 +23,8 @@
                             <h1 class="dv-page-title mb-0">Chi tiết ca khám lâm sàng</h1>
                             <span class="dv-code-pill" th:text="${detail.visit.code}">VIS-0001</span>
                             <span class="rc-status-pill"
-                                  th:classappend="${detail.visit.completed ? 'st-done' : (detail.visit.inProgress ? 'st-active' : 'st-confirmed')}"
-                                  th:text="${detail.visit.completed ? 'Đã hoàn thành' : (detail.visit.inProgress ? 'Đang điều trị' : detail.visit.status)}">Đã hoàn thành</span>
+                                  th:classappend="${detail.visit.status == 'WAITING_PAYMENT' ? 'st-pending' : (detail.visit.status == 'CANCELLED' ? 'st-muted' : (detail.visit.completed ? 'st-done' : (detail.visit.inProgress ? 'st-active' : 'st-confirmed')))}"
+                                  th:text="${@emrViewText.label(detail.visit.status)}">Đã hoàn thành</span>
                         </div>
                         <p class="dv-page-subtitle">
                             Bệnh nhân: <strong class="text-dark" th:text="${record.fullName}">Nguyễn Văn An</strong>

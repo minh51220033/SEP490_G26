@@ -40,11 +40,30 @@ public class PortalAppointmentRestController {
         this.appointments = appointments; this.patients = patients;
     }
 
+    private static String normalizeRelationshipLabel(String raw) {
+        if (raw == null || raw.isBlank()) return "Người phụ thuộc";
+        String trimmed = raw.trim();
+        return switch (trimmed.toUpperCase(java.util.Locale.ROOT)) {
+            case "CON", "CHILD" -> "Con";
+            case "CHA", "FATHER" -> "Cha";
+            case "BO", "BỐ" -> "Bố";
+            case "ME", "MẸ", "MOTHER" -> "Mẹ";
+            case "VO", "VỢ", "WIFE" -> "Vợ";
+            case "CHONG", "CHỒNG", "HUSBAND" -> "Chồng";
+            case "ANH_CHI_EM", "SIBLING" -> "Anh/Chị/Em";
+            case "NGUOI_THAN", "RELATIVE" -> "Người thân";
+            case "NGUOI_GIAM_HO", "GUARDIAN" -> "Người giám hộ";
+            case "BAN_THAN", "SELF" -> "Bản thân";
+            case "KHAC", "KHÁC", "OTHER" -> "Khác";
+            default -> trimmed;
+        };
+    }
+
     @GetMapping("/options")
     public Options options(HttpSession session) {
         return new Options(patients.list(session).stream()
                 .map(p -> new ProfileOption(p.id(), p.code(), p.fullName(), p.self(),
-                        p.self() ? "Bản thân" : (p.guardianRelationship() != null && !p.guardianRelationship().isBlank() ? p.guardianRelationship() : "Người phụ thuộc"),
+                        p.self() ? "Bản thân" : normalizeRelationshipLabel(p.guardianRelationship()),
                         p.phoneNumber(), p.avatarUrl())).toList(),
                 appointments.branches(session).stream()
                         .map(b -> new BranchOption(b.getBranchId(), b.getBranchName())).toList(),

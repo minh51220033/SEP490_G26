@@ -115,9 +115,18 @@ public class Appointment {
 
     @Transient
     public PreferredSession getPreferredSession() {
-        return this.schedulingSnapshot != null && this.schedulingSnapshot.getSession() != null
-                ? this.schedulingSnapshot.getSession()
-                : PreferredSession.ANY;
+        if (this.schedulingSnapshot != null
+                && this.schedulingSnapshot.getSession() != null
+                && this.schedulingSnapshot.getSession() != PreferredSession.ANY) {
+            return this.schedulingSnapshot.getSession();
+        }
+        if (this.expectedTime != null) {
+            int hour = this.expectedTime.getHour();
+            if (hour < 12) return PreferredSession.MORNING;
+            if (hour < 18) return PreferredSession.AFTERNOON;
+            return PreferredSession.EVENING;
+        }
+        return PreferredSession.ANY;
     }
 
     public void setPreferredSession(PreferredSession preferredSession) {

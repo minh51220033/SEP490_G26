@@ -564,8 +564,20 @@
                 // 1. GIỜ HẸN (Chuẩn Lễ tân: Giờ font-monospace + Badge Ca + Ngày)
                 const tdTime = document.createElement('td');
                 tdTime.setAttribute('data-col', 'sessionTime');
-                const sessLabel = a.session === 'MORNING' ? 'Sáng' : (a.session === 'EVENING' ? 'Tối' : 'Chiều');
+                const resolveSessionShort = (sess, timeStr) => {
+                    if (sess === 'MORNING') return 'Sáng';
+                    if (sess === 'AFTERNOON') return 'Chiều';
+                    if (sess === 'EVENING') return 'Tối';
+                    if (timeStr && /^\d{2}:\d{2}/.test(timeStr)) {
+                        const h = parseInt(timeStr.slice(0, 2), 10);
+                        if (h < 12) return 'Sáng';
+                        if (h < 18) return 'Chiều';
+                        return 'Tối';
+                    }
+                    return 'Linh động';
+                };
                 const timeStr = a.expectedTime ? a.expectedTime.slice(0, 5) : 'Linh động';
+                const sessLabel = resolveSessionShort(a.session, a.expectedTime);
                 const parts = (a.date || '').split('-');
                 const dateFormatted = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : a.date;
                 tdTime.innerHTML = `
@@ -728,7 +740,11 @@
             if ($('sumBranchName')) $('sumBranchName').textContent = bName;
 
             const sSel = $('serviceId');
-            const sName = sSel?.value ? (sSel.selectedOptions?.[0]?.textContent || 'Khám tổng quát') : 'Khám tổng quát (30 phút)';
+            const sName = editing
+                ? (current?.serviceName
+                    ? `${current.serviceName}${current.durationMinutes ? ' (' + current.durationMinutes + ' phút)' : ''}`
+                    : 'Khám tổng quát')
+                : (sSel?.value ? (sSel.selectedOptions?.[0]?.textContent || 'Khám tổng quát') : 'Khám tổng quát (30 phút)');
             if ($('sumServiceName')) $('sumServiceName').textContent = sName;
 
             const dVal = $('appointmentDate')?.value;

@@ -132,7 +132,7 @@
                                     <div class="family-card-badges">
                                         <span class="role-badge dependent">
                                             <i class="bi bi-person-heart"></i>
-                                            <span th:text="${record.guardianRelationship != null ? record.guardianRelationship : 'Người phụ thuộc'}">Người phụ thuộc</span>
+                                            <span th:text="${record.guardianRelationship != null and !record.guardianRelationship.isBlank() ? @emrViewText.relationship(record.guardianRelationship) : 'Người phụ thuộc'}">Người phụ thuộc</span>
                                         </span>
                                     </div>
                                 </div>

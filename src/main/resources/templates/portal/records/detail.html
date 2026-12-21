@@ -519,7 +519,7 @@
                         </span>
                         <span th:unless="${p.self}" class="role-badge dependent">
                             <i class="bi bi-person-heart"></i>
-                            <span th:text="${p.guardianRelationship != null ? p.guardianRelationship : 'Người phụ thuộc'}">Người phụ thuộc</span>
+                            <span th:text="${p.guardianRelationship != null and !p.guardianRelationship.isBlank() ? @emrViewText.relationship(p.guardianRelationship) : 'Người phụ thuộc'}">Người phụ thuộc</span>
                         </span>
                         <span class="badge bg-info-subtle text-primary border border-info-subtle rounded-pill px-2 py-1"
                               th:text="${p.membershipTierName}">Thành viên tiêu chuẩn</span>
@@ -714,7 +714,7 @@
                 </li>
                 <li class="nav-item" role="presentation">
                     <button class="nav-link" id="btn-tab-billing" data-bs-toggle="tab" data-bs-target="#tab-billing"
-                            type="button" role="tab">
+                            type="button" role="tab" aria-controls="tab-billing">
                         <i class="bi bi-receipt"></i>
                         <span>Viện phí &amp; Hóa đơn</span>
                         <span class="pt-tab-badge" id="cnt-invoices"
@@ -771,7 +771,7 @@
                             <div class="pt-info-row">
                                 <span class="pt-info-label">Người giám hộ &amp; Quan hệ</span>
                                 <span class="pt-info-val"
-                                      th:text="${p.self ? 'Chính chủ tài khoản' : ((p.guardianName != null and !p.guardianName.isBlank() ? p.guardianName : 'Chủ tài khoản') + (p.guardianRelationship != null ? ' (' + p.guardianRelationship + ')' : ''))}">Chính chủ</span>
+                                      th:text="${p.self ? 'Chính chủ tài khoản' : ((p.guardianName != null and !p.guardianName.isBlank() ? p.guardianName : 'Chủ tài khoản') + (p.guardianRelationship != null and !p.guardianRelationship.isBlank() ? ' (' + @emrViewText.relationship(p.guardianRelationship) + ')' : ''))}">Chính chủ</span>
                             </div>
                             <div class="pt-info-row">
                                 <span class="pt-info-label">Trạng thái hồ sơ</span>
@@ -986,7 +986,7 @@
 
 
                 <!-- TAB 5: HÓA ĐƠN & VIỆN PHÍ (BẢNG KẺ LINE chuẩn CV-DCMS) -->
-                <div class="tab-pane fade" id="invoices" role="tabpanel">
+                <div class="tab-pane fade" id="tab-billing" role="tabpanel" aria-labelledby="btn-tab-billing">
 
                     <div class="dv-grid-card">
                         <div class="dv-grid-topbar">
@@ -1199,7 +1199,8 @@
         }
 
         window.switchPortalTab = function (targetId) {
-            const id = (targetId || 'info').replace(/^#/, '');
+            let id = (targetId || 'info').replace(/^#/, '');
+            if (id === 'invoices' || id === 'billing') id = 'tab-billing';
             const btn = document.querySelector(`#portalDetailTabs button[data-bs-target="#${id}"]`);
             if (btn && window.bootstrap && bootstrap.Tab) {
                 bootstrap.Tab.getOrCreateInstance(btn).show();
