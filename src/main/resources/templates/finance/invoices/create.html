@@ -1019,9 +1019,6 @@
                 return;
             }
 
-            // Hiển thị ngay tổng tạm tính trên client để UI phản hồi tức thì
-            applyClientFallbackTotals(clientServiceTotal, clientMedicineTotal);
-
             try {
                 const resp = await fetch('/api/invoices/preview', {
                     method: 'POST',
@@ -1041,6 +1038,8 @@
                     })
                 });
                 if (resp.ok) {
+                    clearInvoiceFieldError(document.getElementById('voucherId'));
+                    clearInvoiceFieldError(document.getElementById('promotionId'));
                     const data = await resp.json();
                     document.getElementById('lblTotalService').textContent = formatMoney(data.totalServiceAmount);
                     document.getElementById('lblTotalMedicine').textContent = formatMoney(data.totalMedicineAmount);
@@ -1067,9 +1066,18 @@
                             }
                         }
                     }
+                } else {
+                    const errData = await resp.json().catch(() => null);
+                    const errMsg = (errData && (errData.error || errData.message))
+                        || 'Không thể áp dụng ưu đãi đã chọn. Vui lòng kiểm tra lại.';
+                    const targetEl = voucherId
+                        ? document.getElementById('voucherId')
+                        : (promoId ? document.getElementById('promotionId') : null);
+                    showInvoiceInlineError(errMsg, targetEl);
                 }
             } catch (e) {
                 console.error('Calculation preview error:', e);
+                applyClientFallbackTotals(clientServiceTotal, clientMedicineTotal);
             }
         }
 

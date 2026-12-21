@@ -67,6 +67,11 @@ public interface PatientLoyaltyLedgerRepository extends JpaRepository<PatientLoy
         WHERE l.patientProfile.profileId = :profileId
           AND l.entryType = com.cvdcms.entity.enums.LoyaltyLedgerEntryType.VOUCHER_ISSUED
           AND (l.expiresAt IS NULL OR l.expiresAt >= :now)
+          AND NOT EXISTS (
+              SELECT 1 FROM Invoice i
+              WHERE i.loyaltyVoucherLedgerId = l.ledgerId
+                AND i.paymentStatus <> com.cvdcms.entity.enums.InvoicePaymentStatus.CANCELLED
+          )
         ORDER BY l.expiresAt ASC
     """)
     List<PatientLoyaltyLedger> findAvailableVouchersForPatient(
