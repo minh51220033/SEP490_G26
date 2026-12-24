@@ -31,4 +31,5 @@ public class TreatmentPlanItemResponseDTO {
     private Boolean allowSameVisit;
     private Boolean isParaclinical;
     private Boolean requiresWorkflow;
+    private Boolean requiresTooth;
 }

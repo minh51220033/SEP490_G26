@@ -1557,6 +1557,7 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                                 .allowSameVisit(svc == null || !Boolean.FALSE.equals(svc.getAllowSameVisit()))
                                 .isParaclinical(svc != null && Boolean.TRUE.equals(svc.getIsParaclinical()))
                                 .requiresWorkflow(svc != null && svc.requiresStepByStepWorkflow())
+                                .requiresTooth(svc != null && Boolean.TRUE.equals(svc.getRequiresTooth()))
                                 .build());
                     }
                 }
@@ -2291,6 +2292,13 @@ public class TreatmentPlanServiceImpl implements TreatmentPlanService {
                     ? itemReq.getCustomServiceName().trim()
                     : (service.getServiceName() != null ? service.getServiceName() : "Bước thủ thuật"));
         item.setStepName(stepName);
+        if (Boolean.TRUE.equals(service.getRequiresTooth())) {
+            String toothScope = normalizeClinicalScopeText(itemReq.getToothNumbers());
+            if (toothScope.isEmpty() || "toan ham".equals(toothScope)) {
+                throw new IllegalArgumentException(
+                        "Dịch vụ \"" + service.getServiceName() + "\" yêu cầu chọn vị trí răng cụ thể (FDI) trước khi lưu kế hoạch.");
+            }
+        }
         item.setToothNumbers(itemReq.getToothNumbers());
 
         BigDecimal qty = (itemReq.getQuantity() != null && itemReq.getQuantity().compareTo(BigDecimal.ZERO) > 0)

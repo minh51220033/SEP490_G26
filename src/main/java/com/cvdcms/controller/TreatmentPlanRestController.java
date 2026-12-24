@@ -326,6 +326,18 @@ public class TreatmentPlanRestController {
                                 + "\" có bước Cận lâm sàng / Labo bắt buộc. Vui lòng thực hiện qua tab Quy trình điều trị."
                 ));
             }
+            if (item.getService() != null && Boolean.TRUE.equals(item.getService().getRequiresTooth())) {
+                String effTeeth = (toothNumbers != null && !toothNumbers.isBlank())
+                        ? toothNumbers.trim()
+                        : (item.getToothNumbers() != null ? item.getToothNumbers().trim() : "");
+                if (effTeeth.isEmpty() || effTeeth.matches("(?i)^toàn\\s*hàm$") || effTeeth.matches("(?i)^toan\\s*ham$")) {
+                    return ResponseEntity.badRequest().body(Map.of(
+                            "success", false,
+                            "message", "Dịch vụ \"" + item.getService().getServiceName()
+                                    + "\" chưa chọn vị trí răng (FDI). Vui lòng bấm \"Sửa KHDT\" để chọn răng trước khi thực hiện."
+                    ));
+                }
+            }
 
             boolean alreadyPerformed = performedServiceRepository.existsByPlanItem_PlanItemIdAndStatusNot(
                     itemId, com.cvdcms.entity.enums.PerformedServiceStatus.CANCELLED);

@@ -699,12 +699,10 @@ public class ClinicQueueCoordinatorService {
             return Optional.empty();
         }
 
-        LocalDateTime nowCheck = LocalDateTime.now(clock);
         List<QueueTicket> orderedCandidates = tickets.findForBoard(branchId, today, QueueType.EXAM).stream()
                 .filter(t -> t.getStatus() == QueueStatus.WAITING
                         && t.getVisit() != null
                         && WAITING_VISIT_STATUSES.contains(t.getVisit().getStatus())
-                        && !isWaitingBeforeWindow(t, nowCheck)
                         && canDoctorServeVisit(branchId, doctorId, t.getVisit(), today))
                 .sorted(waitingQueueComparator())
                 .toList();
@@ -891,19 +889,14 @@ public class ClinicQueueCoordinatorService {
                 .findFirst()
                 .orElse(null);
 
-        LocalDateTime nowDesk = LocalDateTime.now(clock);
         List<QueueTicket> allWaitingTickets = doctorTickets.stream()
                 .filter(t -> t.getStatus() == QueueStatus.WAITING
                         && t.getVisit() != null
                         && WAITING_VISIT_STATUSES.contains(t.getVisit().getStatus()))
                 .toList();
         List<QueueTicket> waitingList = allWaitingTickets.stream()
-                .filter(t -> !isWaitingBeforeWindow(t, nowDesk))
                 .sorted(waitingQueueComparator())
                 .toList();
-        long earlyWaitingCount = allWaitingTickets.stream()
-                .filter(t -> isWaitingBeforeWindow(t, nowDesk))
-                .count();
 
         Visit reopenedActiveVisit = null;
         if (inServiceTicket == null) {
@@ -938,13 +931,9 @@ public class ClinicQueueCoordinatorService {
         } else if (calledSummary != null) {
             bannerText = "Đang gọi " + calledSummary.displayNumber() + " – " + calledSummary.patientName();
         } else if (waitingList.isEmpty()) {
-            if (earlyWaitingCount > 0) {
-                bannerText = "Chưa có lượt đủ điều kiện gọi (" + earlyWaitingCount + " bệnh nhân đến sớm đang chờ tới giờ hẹn)";
-            } else {
-                bannerText = isAdmin && !ALLOW_ADMIN_DESK_ACCESS_FOR_TESTING
-                        ? buildAdminDeskHintBanner(branchId, today, doctor.getFullName())
-                        : "Không có bệnh nhân đang chờ";
-            }
+            bannerText = isAdmin && !ALLOW_ADMIN_DESK_ACCESS_FOR_TESTING
+                    ? buildAdminDeskHintBanner(branchId, today, doctor.getFullName())
+                    : "Không có bệnh nhân đang chờ";
         } else {
             if (!eligibleNow) {
                 String unclosedPastShift = findUnclosedPastShiftLabel(branchId, doctor, today);

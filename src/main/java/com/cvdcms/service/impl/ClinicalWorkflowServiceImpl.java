@@ -543,6 +543,17 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             if (planStage == null) {
                 planStage = planItem.getStage();
             }
+            if (strict && planItem.getStatus() != TreatmentPlanItemStatus.COMPLETED
+                    && planItem.getService() != null
+                    && Boolean.TRUE.equals(planItem.getService().getRequiresTooth())) {
+                String itemTeeth = planItem.getToothNumbers() != null ? planItem.getToothNumbers().trim() : "";
+                if (itemTeeth.isEmpty()
+                        || itemTeeth.matches("(?i)^toàn\\s*hàm$")
+                        || itemTeeth.matches("(?i)^toan\\s*ham$")) {
+                    throw new IllegalStateException("Dịch vụ \"" + planItem.getService().getServiceName()
+                            + "\" chưa chọn vị trí răng (FDI). Vui lòng bấm \"Sửa KHDT\" để chọn răng trước khi thực hiện quy trình.");
+                }
+            }
         }
 
         if (planStage == null && planStageId != null && treatmentPlanStore != null) {

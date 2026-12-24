@@ -319,6 +319,10 @@ function groupStagesIntoCourses(stages, plan) {
 function renderPlanInlineRoadmapHtml(plan, options = {}) {
     if (!plan) return '';
     const omitHeader = options && options.omitHeader === true;
+    const tpSectionEl = document.getElementById('treatmentPlanSection');
+    const tpVisitToken = tpSectionEl ? (tpSectionEl.getAttribute('data-visit-token') || '') : '';
+    const tpClinicalLocked = tpSectionEl && tpSectionEl.getAttribute('data-clinical-locked') === 'true';
+    const tpPlanImmutable = plan.status === 'COMPLETED' || plan.status === 'CANCELLED';
 
     const courses = groupStagesIntoCourses(plan.stages || [], plan);
     const waitingCount = Number(window.DESK_WAITING_COUNT || 0);
@@ -369,8 +373,16 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                 let itemsRows = '';
                 if (st.items && st.items.length > 0) {
                     st.items.forEach((it, idx) => {
+                        const isComp = it.status === 'COMPLETED';
+                        const isInProg = it.status === 'IN_PROGRESS';
+                        const isToothMissingForRequiredService = !isComp
+                            && Boolean(it.requiresTooth)
+                            && (!it.toothNumbers || !String(it.toothNumbers).trim() || /^toàn\s*hàm$|^toan\s*ham$/i.test(String(it.toothNumbers).trim()));
+
                         let toothBadge = '<span class="text-muted">-</span>';
-                        if (it.toothNumbers) {
+                        if (isToothMissingForRequiredService) {
+                            toothBadge = `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" style="font-size: 11px;"><i class="bi bi-exclamation-triangle-fill me-1"></i>Chưa chọn răng</span>`;
+                        } else if (it.toothNumbers) {
                             const tn = String(it.toothNumbers).trim();
                             if (tn.toLowerCase().includes('toàn hàm') || tn.toLowerCase().includes('toan ham')) {
                                 toothBadge = `<span class="chip-tooth">Toàn hàm</span>`;
@@ -383,8 +395,6 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                             ? `<span class="badge bg-success-subtle text-success border df-num"><i class="bi bi-check-circle-fill me-1"></i>${it.completedAt}</span>`
                             : '<span class="text-muted">---</span>';
 
-                        const isComp = it.status === 'COMPLETED';
-                        const isInProg = it.status === 'IN_PROGRESS';
                         const isBookedItem = Boolean(bookedSrvId && it.serviceId && Number(it.serviceId) === bookedSrvId);
                         const isParaclinical = Boolean(it.isParaclinical);
                         const capIssueMsg = (!isComp && !isParaclinical && it.serviceId && window.DOCTOR_CAPABILITY_ISSUES)
@@ -441,6 +451,24 @@ function renderPlanInlineRoadmapHtml(plan, options = {}) {
                                         </button>
                                     </div>
                                 `;
+                            } else if (isToothMissingForRequiredService) {
+                                statusBadgeHtml = `
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 rounded-pill fw-semibold d-inline-flex align-items-center gap-1"
+                                          style="font-size: 12px;" title="Dịch vụ yêu cầu chọn vị trí răng (FDI) trước khi thực hiện">
+                                        <i class="bi bi-exclamation-triangle-fill"></i>
+                                        <span>Cần chọn răng</span>
+                                    </span>
+                                `;
+                                actionBtnHtml = (tpVisitToken && !tpClinicalLocked && !tpPlanImmutable)
+                                    ? `<a href="/doctor/examination/${encodeURIComponent(tpVisitToken)}/treatment-plans/create?planId=${plan.planId}"
+                                          onclick="if (typeof window.switchMainTab === 'function' && document.getElementById('tab-treatment-plan-create')) { event.preventDefault(); window.switchMainTab('tab-treatment-plan-create'); if (typeof window.openEditPlanWorkspace === 'function') window.openEditPlanWorkspace(${Number(plan.planId)}); }"
+                                          class="btn btn-sm btn-outline-warning rounded-pill px-2 py-1 fw-semibold d-inline-flex align-items-center gap-1 text-nowrap text-decoration-none"
+                                          style="font-size: 12px;"
+                                          title="Mở Sửa KHDT để chọn vị trí răng (FDI)">
+                                          <i class="bi bi-pencil-square"></i>
+                                          <span>Chọn răng</span>
+                                       </a>`
+                                    : `<span class="text-muted small">Chưa chọn răng</span>`;
                             } else {
                                 statusBadgeHtml = isInProg
                                     ? `

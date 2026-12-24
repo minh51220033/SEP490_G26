@@ -348,7 +348,17 @@ public class PerformedServiceServiceImpl implements PerformedServiceService {
         }
         ps.setStepName(stepName);
 
-        ps.setToothNumbers(requestDTO.getToothNumbers());
+        String resolvedToothNumbers = (requestDTO.getToothNumbers() != null && !requestDTO.getToothNumbers().isBlank())
+                ? requestDTO.getToothNumbers().trim()
+                : (linkedPlanItem != null && linkedPlanItem.getToothNumbers() != null ? linkedPlanItem.getToothNumbers().trim() : null);
+        if (service != null && Boolean.TRUE.equals(service.getRequiresTooth())) {
+            String toothCheck = resolvedToothNumbers != null ? resolvedToothNumbers : "";
+            if (toothCheck.isEmpty() || toothCheck.matches("(?i)^toàn\\s*hàm$") || toothCheck.matches("(?i)^toan\\s*ham$")) {
+                throw new IllegalArgumentException(
+                        "Dịch vụ \"" + service.getServiceName() + "\" chưa chọn vị trí răng (FDI). Vui lòng chọn răng trước khi thực hiện.");
+            }
+        }
+        ps.setToothNumbers(resolvedToothNumbers);
         ps.setQuantity(qty);
         ps.setUnitPrice(unitPrice);
         ps.setDiscountAmount(discount);
