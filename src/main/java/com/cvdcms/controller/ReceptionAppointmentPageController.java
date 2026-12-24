@@ -59,21 +59,10 @@ public class ReceptionAppointmentPageController {
         }
         return "reception/appointments/dashboard";
     }
-    @GetMapping("/new")
-    public String create(Model model) {
-        model.addAttribute("appointmentId", null);
-        return "reception/appointments/form";
-    }
     @GetMapping("/{id}")
     public String detail(HttpSession session, @PathVariable Long id) {
         appointments.detail(session, id);
         return "redirect:/reception/appointments";
-    }
-    @GetMapping("/{id}/edit")
-    public String edit(HttpSession session, @PathVariable Long id, Model model) {
-        appointments.detail(session, id);
-        model.addAttribute("appointmentId", id);
-        return "reception/appointments/form";
     }
 
     @PostMapping("/{id}/revert")
