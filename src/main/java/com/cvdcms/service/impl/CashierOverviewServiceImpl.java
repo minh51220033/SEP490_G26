@@ -377,16 +377,32 @@ public class CashierOverviewServiceImpl implements CashierOverviewService {
         // Bổ sung đơn thuốc chờ mua tại phòng khám không gắn với ca khám WAITING_PAYMENT
         List<PrescriptionResponseDTO> allPatientPrescriptions = invoiceService.getHandedOverPrescriptions(null, null, patient.getProfileId());
         int standalonePrescCount = 0;
-        if (allPatientPrescriptions != null) {
+        if (allPatientPrescriptions != null && !allPatientPrescriptions.isEmpty()) {
+            Map<Long, com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO> patientPrescById = null;
             for (PrescriptionResponseDTO p : allPatientPrescriptions) {
                 if (p.getPrescriptionId() != null && countedPrescriptionIds.contains(p.getPrescriptionId())) {
                     continue;
                 }
-                if (p.getPrescriptionId() != null) {
-                    // Kiểm tra cơ sở của đơn thuốc, nếu không thuộc allowedBranchIds thì bỏ qua để không đếm nhầm đơn cơ sở khác
-                    com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO pres = prescriptionRepository.findById(p.getPrescriptionId()).orElse(null);
+                if (!isPrescriptionEligibleForBilling(p)) {
+                    continue;
+                }
+                if (allowedBranchIds != null && p.getPrescriptionId() != null) {
+                    // Tải 1 lần theo bệnh nhân thay vì gọi findById (quét toàn bảng visits) trong vòng lặp
+                    if (patientPrescById == null) {
+                        patientPrescById = new HashMap<>();
+                        List<com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO> entries =
+                                prescriptionRepository.findByPatientId(patient.getProfileId());
+                        if (entries != null) {
+                            for (com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO entry : entries) {
+                                if (entry != null && entry.getPrescriptionId() != null) {
+                                    patientPrescById.put(entry.getPrescriptionId(), entry);
+                                }
+                            }
+                        }
+                    }
+                    com.cvdcms.entity.vo.VisitPrescriptionVO.PrescriptionEntryVO pres = patientPrescById.get(p.getPrescriptionId());
                     if (pres != null) {
-                        if (allowedBranchIds != null && pres.getBranch() != null && !allowedBranchIds.contains(pres.getBranch().getBranchId())) {
+                        if (pres.getBranch() != null && !allowedBranchIds.contains(pres.getBranch().getBranchId())) {
                             continue;
                         }
                         if (pres.getPurchaseChoice() == com.cvdcms.entity.enums.PrescriptionPurchaseChoice.EXTERNAL
@@ -397,9 +413,7 @@ public class CashierOverviewServiceImpl implements CashierOverviewService {
                         }
                     }
                 }
-                if (isPrescriptionEligibleForBilling(p)) {
-                    standalonePrescCount++;
-                }
+                standalonePrescCount++;
             }
         }
 

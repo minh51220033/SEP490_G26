@@ -342,8 +342,14 @@ public class DoctorVisitAccess {
         if (isSystemAdmin(user)) {
             return null;
         }
+        StaffProfile profile = staff.findByUserUserId(user.getUserId()).orElse(null);
+        if (profile != null && profile.hasExplicitBranchAssignments()) {
+            return Set.copyOf(profile.getActiveBranchIds());
+        }
         Set<Long> branchIds = new LinkedHashSet<>(users.findManagedBranchIds(user.getUserId()));
-        staff.findByUserUserId(user.getUserId()).ifPresent(sp -> branchIds.addAll(sp.getActiveBranchIds()));
+        if (profile != null) {
+            branchIds.addAll(profile.getActiveBranchIds());
+        }
         users.findById(user.getUserId()).ifPresentOrElse(fresh -> {
             if (fresh.getBranch() != null && fresh.getBranch().getBranchId() != null) {
                 branchIds.add(fresh.getBranch().getBranchId());

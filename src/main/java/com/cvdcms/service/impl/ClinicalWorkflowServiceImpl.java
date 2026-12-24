@@ -957,6 +957,8 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                                         .allowSameVisit(!Boolean.FALSE.equals(rep.getService().getAllowSameVisit()))
                                         .isParaclinical(Boolean.TRUE.equals(rep.getService().getIsParaclinical()))
                                         .suggested(true)
+                                        .planId(plan.getPlanId())
+                                        .planCreatedAt(plan.getCreatedAt() != null ? plan.getCreatedAt().toString() : null)
                                         .planItemId(rep.getPlanItemId())
                                         .planStageId(stage.getStageId())
                                         .planStageOrder(stage.getStageOrder())
@@ -978,11 +980,18 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
             }
 
             // Thống nhất 1 luồng: tab Quy trình điều trị chỉ nạp các dịch vụ/hạng mục từ Kế
-            // hoạch điều trị
+            // hoạch điều trị — ưu tiên chưa hoàn thành & kế hoạch mới lập lên đầu
             available.sort(Comparator
                     .comparing((WorkflowVisitOverviewDTO.ServiceOption o) -> o.getPlanItemId() == null
                             && o.getPlanStageId() == null)
                     .thenComparing(o -> !Boolean.TRUE.equals(o.getSuggested()))
+                    .thenComparing(o -> Boolean.TRUE.equals(o.getCompleted()))
+                    .thenComparing(WorkflowVisitOverviewDTO.ServiceOption::getPlanCreatedAt,
+                            Comparator.nullsLast(Comparator.reverseOrder()))
+                    .thenComparing(WorkflowVisitOverviewDTO.ServiceOption::getPlanId,
+                            Comparator.nullsLast(Comparator.reverseOrder()))
+                    .thenComparing(WorkflowVisitOverviewDTO.ServiceOption::getPlanStageOrder,
+                            Comparator.nullsLast(Comparator.naturalOrder()))
                     .thenComparing(o -> o.getServiceName() == null ? "" : o.getServiceName()));
         }
 
@@ -3573,6 +3582,8 @@ public class ClinicalWorkflowServiceImpl implements ClinicalWorkflowService {
                 .nextQueueType(currentQueue != null ? currentQueue.name() : null)
                 .locked(lockReason != null)
                 .lockedReason(lockReason)
+                .planId(parentPlan != null ? parentPlan.getPlanId() : null)
+                .planCreatedAt(parentPlan != null && parentPlan.getCreatedAt() != null ? parentPlan.getCreatedAt().toString() : null)
                 .planItemId(planItem != null ? planItem.getPlanItemId() : null)
                 .planStageId(planStage != null ? planStage.getStageId() : null)
                 .planStageOrder(planStage != null ? planStage.getStageOrder() : null)

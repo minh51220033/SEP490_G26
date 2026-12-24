@@ -99,7 +99,7 @@ INSERT INTO `users` (
 
 (2, 'bs_khoi', 'bs.khoi@cuongvietdental.vn', '0901000002',
  '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'DOCTOR', 1,
- JSON_OBJECT('managedBranchIds', JSON_ARRAY(1, 2)), 'ACTIVE'),
+ JSON_OBJECT('managedBranchIds', JSON_ARRAY(1)), 'ACTIVE'),
 
 (3, 'bs_nam', 'bs.nam@cuongvietdental.vn', '0901000003',
  '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'DOCTOR', 1,
@@ -115,7 +115,7 @@ INSERT INTO `users` (
 
 (6, 'letan_phuong', 'letan.phuong@cuongvietdental.vn', '0901000006',
  '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'RECEPTIONIST', 1,
- JSON_OBJECT('managedBranchIds', JSON_ARRAY(1, 2)), 'ACTIVE'),
+ JSON_OBJECT('managedBranchIds', JSON_ARRAY(1)), 'ACTIVE'),
 
 (7, 'ketoan_linh', 'ketoan.linh@cuongvietdental.vn', '0901000007',
  '$2a$10$yDBkY01w6Rd2BUxqfSN.dOPC20XsmPfdWGDIjjq0hz.pmP34V/sse', 'ACCOUNTANT', 1,

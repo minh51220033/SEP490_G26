@@ -61,15 +61,20 @@ public class EmrAccess {
         }
         Set<Long> branchIds = new HashSet<>();
         if (!systemAdmin) {
-            if (staffProfiles != null) {
-                staffProfiles.findByUser_UserId(user.getUserId())
-                        .map(StaffProfile::getActiveBranchIds)
-                        .ifPresent(branchIds::addAll);
+            StaffProfile profile = staffProfiles != null
+                    ? staffProfiles.findByUser_UserId(user.getUserId()).orElse(null)
+                    : null;
+            if (profile != null && profile.hasExplicitBranchAssignments()) {
+                branchIds.addAll(profile.getActiveBranchIds());
+            } else {
+                if (profile != null) {
+                    branchIds.addAll(profile.getActiveBranchIds());
+                }
+                if (user.getBranch() != null && user.getBranch().getBranchId() != null) {
+                    branchIds.add(user.getBranch().getBranchId());
+                }
+                branchIds.addAll(RbacCatalog.getManagedBranchIds(user));
             }
-            if (user.getBranch() != null && user.getBranch().getBranchId() != null) {
-                branchIds.add(user.getBranch().getBranchId());
-            }
-            branchIds.addAll(RbacCatalog.getManagedBranchIds(user));
         }
         if (!systemAdmin && branchIds.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,

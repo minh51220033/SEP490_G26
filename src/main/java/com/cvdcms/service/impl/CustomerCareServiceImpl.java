@@ -223,10 +223,18 @@ public class CustomerCareServiceImpl implements CustomerCareService {
             return allActive;
         }
 
-        Set<Long> allowedSet = new LinkedHashSet<>(userRepository.findManagedBranchIds(userId));
-        List<Long> explicitIds = taskRepository.findExplicitBranchIdsByUserId(userId);
-        if (explicitIds != null) {
-            allowedSet.addAll(explicitIds);
+        Set<Long> allowedSet = new LinkedHashSet<>();
+        StaffProfile staffProfile = staffRepository != null
+                ? staffRepository.findByUser_UserId(userId).orElse(null)
+                : null;
+        if (staffProfile != null && staffProfile.hasExplicitBranchAssignments()) {
+            allowedSet.addAll(staffProfile.getActiveBranchIds());
+        } else {
+            allowedSet.addAll(userRepository.findManagedBranchIds(userId));
+            List<Long> explicitIds = taskRepository.findExplicitBranchIdsByUserId(userId);
+            if (explicitIds != null) {
+                allowedSet.addAll(explicitIds);
+            }
         }
         if (allowedSet.isEmpty()) {
             return List.of();

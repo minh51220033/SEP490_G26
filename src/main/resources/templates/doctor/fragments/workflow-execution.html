@@ -837,17 +837,28 @@
                     function ensurePlanNode(raw) {
                         var pCode = raw.planCode ? String(raw.planCode) : null;
                         var pKey = pCode || 'STANDALONE';
+                        var rawPlanId = raw.planId != null ? Number(raw.planId) : 0;
+                        var rawCreatedTs = raw.planCreatedAt ? (Date.parse(raw.planCreatedAt) || 0) : 0;
+                        var rawRefId = Number(raw.planItemId || raw.executionId || 0);
                         if (!planMap[pKey]) {
                             planMap[pKey] = {
                                 key: pKey,
                                 planCode: pCode,
+                                planId: rawPlanId,
+                                planCreatedTs: rawCreatedTs,
+                                maxRefId: rawRefId,
                                 planName: pCode ? (raw.planName || ('Kế hoạch ' + pCode)) : 'Dịch vụ lẻ ngoài Kế hoạch điều trị',
                                 children: [],
                                 childMap: {}
                             };
                             plans.push(planMap[pKey]);
-                        } else if (pCode && raw.planName && planMap[pKey].planName === ('Kế hoạch ' + pCode)) {
-                            planMap[pKey].planName = raw.planName;
+                        } else {
+                            if (pCode && raw.planName && planMap[pKey].planName === ('Kế hoạch ' + pCode)) {
+                                planMap[pKey].planName = raw.planName;
+                            }
+                            if (rawPlanId > planMap[pKey].planId) planMap[pKey].planId = rawPlanId;
+                            if (rawCreatedTs > planMap[pKey].planCreatedTs) planMap[pKey].planCreatedTs = rawCreatedTs;
+                            if (rawRefId > planMap[pKey].maxRefId) planMap[pKey].maxRefId = rawRefId;
                         }
                         return planMap[pKey];
                     }
@@ -935,14 +946,74 @@
                         });
                     }
 
+                    function isItemCompleted(it) {
+                        return it.kind === 'EXEC' ? (it.data.status === 'COMPLETED') : Boolean(it.data.completed);
+                    }
+
+                    function collectItems(node) {
+                        if (node.type === 'COMBO') {
+                            var acc = [];
+                            node.services.forEach(function (sv) { Array.prototype.push.apply(acc, sv.items); });
+                            return acc;
+                        }
+                        if (Array.isArray(node.children)) {
+                            var pAcc = [];
+                            node.children.forEach(function (ch) { Array.prototype.push.apply(pAcc, collectItems(ch)); });
+                            return pAcc;
+                        }
+                        return node.items || [];
+                    }
+
+                    function isAllCompleted(items) {
+                        return items.length > 0 && items.every(isItemCompleted);
+                    }
+
+                    function minStageKey(items) {
+                        var minOrder = 999999;
+                        var minId = 999999999;
+                        items.forEach(function (it) {
+                            var o = it.data.planStageOrder != null ? Number(it.data.planStageOrder) : 999999;
+                            var id = it.data.planStageId != null ? Number(it.data.planStageId) : 999999999;
+                            if (o < minOrder) minOrder = o;
+                            if (id < minId) minId = id;
+                        });
+                        return { order: minOrder, id: minId };
+                    }
+
+                    function sortChildNodes(nodes) {
+                        nodes.sort(function (a, b) {
+                            var ia = collectItems(a);
+                            var ib = collectItems(b);
+                            var ca = isAllCompleted(ia) ? 1 : 0;
+                            var cb = isAllCompleted(ib) ? 1 : 0;
+                            if (ca !== cb) return ca - cb;
+                            var ma = minStageKey(ia);
+                            var mb = minStageKey(ib);
+                            if (ma.order !== mb.order) return ma.order - mb.order;
+                            return ma.id - mb.id;
+                        });
+                    }
+
                     plans.forEach(function (p) {
                         p.children.forEach(function (ch) {
                             if (ch.type === 'COMBO') {
                                 ch.services.forEach(function (sv) { sortItems(sv.items); });
+                                sortChildNodes(ch.services);
                             } else {
                                 sortItems(ch.items);
                             }
                         });
+                        sortChildNodes(p.children);
+                    });
+
+                    // Đưa kế hoạch chưa hoàn thành & mới lập lên đầu, kế hoạch đã hoàn thành xuống cuối
+                    plans.sort(function (a, b) {
+                        var ca = isAllCompleted(collectItems(a)) ? 1 : 0;
+                        var cb = isAllCompleted(collectItems(b)) ? 1 : 0;
+                        if (ca !== cb) return ca - cb;
+                        if (a.planCreatedTs !== b.planCreatedTs) return b.planCreatedTs - a.planCreatedTs;
+                        if (a.planId !== b.planId) return b.planId - a.planId;
+                        return b.maxRefId - a.maxRefId;
                     });
 
                     return { plans: plans, serviceGroupCount: serviceGroupCount };

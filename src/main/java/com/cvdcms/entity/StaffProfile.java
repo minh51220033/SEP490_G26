@@ -115,13 +115,17 @@ public class StaffProfile {
     // ==================== HELPER METHODS FOR ABSORBED TABLES ====================
 
     @Transient
+    public boolean hasExplicitBranchAssignments() {
+        return this.employmentProfile != null
+                && this.employmentProfile.getBranchAssignments() != null
+                && !this.employmentProfile.getBranchAssignments().isEmpty();
+    }
+
+    @Transient
     public Set<Long> getActiveBranchIds(LocalDate referenceDate) {
         LocalDate today = referenceDate != null ? referenceDate : LocalDate.now();
         Set<Long> ids = new LinkedHashSet<>();
-        if (this.primaryBranch != null && this.primaryBranch.getBranchId() != null) {
-            ids.add(this.primaryBranch.getBranchId());
-        }
-        if (this.employmentProfile != null && this.employmentProfile.getBranchAssignments() != null) {
+        if (hasExplicitBranchAssignments()) {
             for (StaffEmploymentProfileVO.BranchAssignmentVO a : this.employmentProfile.getBranchAssignments()) {
                 if (a == null || a.getBranchId() == null) continue;
                 if (a.getStatus() != null && a.getStatus() != AssignmentStatus.ACTIVE) continue;
@@ -129,6 +133,10 @@ public class StaffProfile {
                 if (a.getEndDate() != null && a.getEndDate().isBefore(today)) continue;
                 ids.add(a.getBranchId());
             }
+            return ids;
+        }
+        if (this.primaryBranch != null && this.primaryBranch.getBranchId() != null) {
+            ids.add(this.primaryBranch.getBranchId());
         }
         return ids;
     }

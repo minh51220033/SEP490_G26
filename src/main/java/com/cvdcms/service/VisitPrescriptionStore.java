@@ -58,7 +58,8 @@ public class VisitPrescriptionStore {
 
     public List<PrescriptionEntryVO> findByPatientId(Long profileId) {
         if (profileId == null || visits == null) return List.of();
-        List<Visit> patientVisits = visits.findByPatientProfile_ProfileIdOrderByCheckInAtDesc(profileId);
+        List<Visit> patientVisits = visits.findVisitsWithPrescriptionsByPatientId(profileId);
+        if (patientVisits == null || patientVisits.isEmpty()) return List.of();
         List<PrescriptionEntryVO> out = new ArrayList<>();
         for (Visit v : patientVisits) {
             out.addAll(extractAndHydrate(v));
@@ -69,7 +70,10 @@ public class VisitPrescriptionStore {
 
     public List<PrescriptionEntryVO> findByBranchOrderByCreatedAtDesc(Long branchId) {
         if (visits == null) return List.of();
-        List<Visit> all = visits.findAll();
+        List<Visit> all = (branchId == null)
+                ? visits.findAllWithPrescriptions()
+                : visits.findVisitsWithPrescriptionsByBranches(List.of(branchId));
+        if (all == null || all.isEmpty()) return List.of();
         List<PrescriptionEntryVO> out = new ArrayList<>();
         for (Visit v : all) {
             if (branchId != null && (v.getBranch() == null || !branchId.equals(v.getBranch().getBranchId()))) {
@@ -84,8 +88,13 @@ public class VisitPrescriptionStore {
     public List<Long> findPatientProfileIdsByStatusNotInAndBranches(
             Collection<PrescriptionStatus> excludedStatuses, Collection<Long> branchIds) {
         if (visits == null) return List.of();
+        if (branchIds != null && branchIds.isEmpty()) return List.of();
+        List<Visit> source = (branchIds == null)
+                ? visits.findAllWithPrescriptions()
+                : visits.findVisitsWithPrescriptionsByBranches(branchIds);
+        if (source == null || source.isEmpty()) return List.of();
         Set<Long> result = new LinkedHashSet<>();
-        for (Visit v : visits.findAll()) {
+        for (Visit v : source) {
             if (v.getPatientProfile() == null) continue;
             if (branchIds != null && (v.getBranch() == null || !branchIds.contains(v.getBranch().getBranchId()))) {
                 continue;
@@ -102,7 +111,9 @@ public class VisitPrescriptionStore {
 
     public Optional<PrescriptionEntryVO> findById(Long prescriptionId) {
         if (prescriptionId == null || visits == null) return Optional.empty();
-        for (Visit v : visits.findAll()) {
+        List<Visit> source = visits.findAllWithPrescriptions();
+        if (source == null || source.isEmpty()) return Optional.empty();
+        for (Visit v : source) {
             if (v.getPrescriptionData() == null) continue;
             for (PrescriptionEntryVO p : v.getPrescriptionData().getPrescriptions()) {
                 if (p != null && prescriptionId.equals(p.getPrescriptionId())) {
@@ -126,7 +137,9 @@ public class VisitPrescriptionStore {
 
     public Optional<PrescriptionEntryVO> findByClientRequestId(String clientRequestId) {
         if (clientRequestId == null || clientRequestId.isBlank() || visits == null) return Optional.empty();
-        for (Visit v : visits.findAll()) {
+        List<Visit> source = visits.findAllWithPrescriptions();
+        if (source == null || source.isEmpty()) return Optional.empty();
+        for (Visit v : source) {
             if (v.getPrescriptionData() == null) continue;
             for (PrescriptionEntryVO p : v.getPrescriptionData().getPrescriptions()) {
                 if (p != null && clientRequestId.equals(p.getClientRequestId())) {
@@ -139,7 +152,9 @@ public class VisitPrescriptionStore {
 
     public Optional<PrescriptionItemVO> findItemById(Long itemId) {
         if (itemId == null || visits == null) return Optional.empty();
-        for (Visit v : visits.findAll()) {
+        List<Visit> source = visits.findAllWithPrescriptions();
+        if (source == null || source.isEmpty()) return Optional.empty();
+        for (Visit v : source) {
             if (v.getPrescriptionData() == null) continue;
             for (PrescriptionEntryVO p : v.getPrescriptionData().getPrescriptions()) {
                 if (p == null) continue;
@@ -156,8 +171,10 @@ public class VisitPrescriptionStore {
 
     public long countItemsByMedicationId(Long medicationId) {
         if (medicationId == null || visits == null) return 0L;
+        List<Visit> source = visits.findAllWithPrescriptions();
+        if (source == null || source.isEmpty()) return 0L;
         long count = 0;
-        for (Visit v : visits.findAll()) {
+        for (Visit v : source) {
             if (v.getPrescriptionData() == null) continue;
             for (PrescriptionEntryVO p : v.getPrescriptionData().getPrescriptions()) {
                 if (p == null) continue;
